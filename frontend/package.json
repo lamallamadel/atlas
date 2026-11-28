@@ -61,7 +61,8 @@
     "cap:update": "cap update",
     "build:mobile": "ng build --configuration production && cap sync",
     "build:ios": "ng build --configuration production && cap sync ios && cap open ios",
-    "build:android": "ng build --configuration production && cap sync android && cap open android"
+    "build:android": "ng build --configuration production && cap sync android && cap open android",
+    "check:portal-i18n": "node scripts/check-portal-i18n.mjs"
   },
   "private": true,
   "overrides": {

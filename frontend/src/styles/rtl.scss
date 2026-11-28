@@ -124,3 +124,17 @@ body.rtl {
   .icon-arrow-left::before { content: '→'; }
   .icon-arrow-right::before { content: '←'; }
 }
+
+// Portail en arabe (PortalI18nService) : polices arabes et sens de lecture.
+html[lang='ar'] {
+  --ds-font-body: 'Noto Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --ds-font-display: 'Noto Kufi Arabic', 'Noto Sans Arabic', serif;
+}
+html[lang='ar'] body { font-family: var(--ds-font-body); }
+// Les montants, surfaces et numéros restent lisibles de gauche à droite dans un texte arabe.
+html[dir='rtl'] input[type='tel'],
+html[dir='rtl'] input[type='number'] { unicode-bidi: plaintext; }
+// Les flèches et chevrons de direction s'inversent.
+html[dir='rtl'] ds-icon[name='chevron-left'],
+html[dir='rtl'] ds-icon[name='chevron-right'],
+html[dir='rtl'] ds-icon[name='arrow-right'] { transform: scaleX(-1); }

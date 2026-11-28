@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsBadgeComponent, DsButtonComponent } from '../../../design-system';
@@ -10,31 +12,31 @@ import { serverMessage } from '../../../components/annonce-publication-panel.com
   selector: 'app-portal-alert',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, DsBadgeComponent, DsButtonComponent],
+  imports: [TranslatePipe, DatePipe, RouterLink, DsBadgeComponent, DsButtonComponent],
   template: `
     <div class="al-page">
-      <h1 class="al-title">Votre alerte WhatsApp</h1>
+      <h1 class="al-title">{{ 'Votre alerte WhatsApp' | t }}</h1>
       @if (alert(); as a) {
         <div class="al-card">
           <div class="al-row">
-            <span class="al-label">Recherche suivie</span>
-            <ds-badge [status]="a.status === 'ACTIVE' ? 'success' : 'neutral'">{{ a.status === 'ACTIVE' ? 'Active' : 'Arrêtée' }}</ds-badge>
+            <span class="al-label">{{ 'Recherche suivie' | t }}</span>
+            <ds-badge [status]="a.status === 'ACTIVE' ? 'success' : 'neutral'">{{ (a.status === 'ACTIVE' ? 'Active' : 'Arrêtée') | t }}</ds-badge>
           </div>
           <p class="al-value">{{ describe(a) }}</p>
-          <p class="al-muted">Numéro : {{ a.phone }} · créée le {{ a.createdAt | date: 'd MMMM y' }} · {{ a.sentCount }} envoi{{ a.sentCount > 1 ? 's' : '' }}@if (a.lastSentAt) {, dernier le {{ a.lastSentAt | date: 'd MMMM' }}}</p>
+          <p class="al-muted">{{ 'Numéro : {phone} · créée le {date} · {n} envoi(s)' | t: { phone: a.phone, date: (a.createdAt | date: 'd MMMM y'), n: a.sentCount } }}</p>
           @if (a.status === 'ACTIVE') {
             <div class="al-actions">
-              <ds-button variant="ghost" size="md" [routerLink]="'/recherche'">Voir les annonces</ds-button>
-              <ds-button variant="marine" size="md" [loading]="busy()" [disabled]="busy()" (dsClick)="stop(a)">Arrêter cette alerte</ds-button>
+              <ds-button variant="ghost" size="md" [routerLink]="'/recherche'">{{ 'Voir les annonces' | t }}</ds-button>
+              <ds-button variant="marine" size="md" [loading]="busy()" [disabled]="busy()" (dsClick)="stop(a)">{{ 'Arrêter cette alerte' | t }}</ds-button>
             </div>
           } @else {
-            <p class="al-muted" role="status">Vous ne recevrez plus de message pour cette recherche. Vous pouvez en créer une autre depuis la recherche.</p>
+            <p class="al-muted" role="status">{{ 'Vous ne recevrez plus de message pour cette recherche. Vous pouvez en créer une autre depuis la recherche.' | t }}</p>
           }
         </div>
       } @else if (error()) {
         <p class="al-muted" role="alert">{{ error() }}</p>
       }
-      <p class="al-legal">Atlas Immobilier utilise votre numéro uniquement pour ces alertes ; il n'est pas transmis aux agences. Loi 09-08 : vous pouvez exercer vos droits d'accès, de rectification et d'opposition en écrivant à Atlas Immobilier (<a routerLink="/confidentialite">politique de confidentialité</a>).</p>
+      <p class="al-legal">{{ "Atlas Immobilier utilise votre numéro uniquement pour ces alertes ; il n'est pas transmis aux agences. Loi 09-08 : vous pouvez exercer vos droits d'accès, de rectification et d'opposition en écrivant à Atlas Immobilier." | t }} (<a routerLink="/confidentialite">{{ 'politique de confidentialité' | t }}</a>).</p>
     </div>
   `,
   styles: [`
@@ -62,12 +64,14 @@ export class PortalAlertComponent implements OnInit {
     const token = this.route.snapshot.paramMap.get('token') ?? '';
     this.portail.getAlert(token).subscribe({
       next: a => this.alert.set(a),
-      error: () => this.error.set('Cette alerte est introuvable. Le lien a peut-être été mal copié.'),
+      error: () => this.error.set(this.i18n.t('Cette alerte est introuvable. Le lien a peut-être été mal copié.')),
     });
   }
 
+  private readonly i18n = inject(PortalI18nService);
+
   describe(a: PortalAlert): string {
-    return describeAlert(a.criteria);
+    return describeAlert(a.criteria, (x, p) => this.i18n.t(x, p), n => this.i18n.num(n));
   }
 
   stop(a: PortalAlert): void {

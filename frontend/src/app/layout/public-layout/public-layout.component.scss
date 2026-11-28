@@ -309,3 +309,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+// ── Langue du portail (français / arabe)
+.pub-lang-btn {
+  height: 40px;
+  padding: 0 var(--ds-space-3);
+  border-radius: var(--ds-radius-pill);
+  border: 1.5px solid var(--ds-border);
+  background: transparent;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--ds-transition-fast);
+}
+.pub-lang-btn:hover { border-color: var(--ds-marine); color: var(--ds-marine); }
+.pub-lang-btn:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+.pub-lang-btn[lang='ar'] { font-family: 'Noto Sans Arabic', var(--ds-font-body); }
+.pub-lang-mobile {
+  display: block;
+  width: 100%;
+  padding: var(--ds-space-3) var(--ds-space-6);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  color: var(--ds-marine);
+  text-align: start;
+  cursor: pointer;
+}
+.pub-fr-note { margin-inline-start: var(--ds-space-1); font-size: var(--ds-text-xs); opacity: 0.7; }

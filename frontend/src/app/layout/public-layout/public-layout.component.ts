@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, HostListener, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ViewEncapsulation, inject } from '@angular/core';
+import { PortalI18nService } from '../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../i18n/t.pipe';
 import { Router, NavigationEnd, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -8,7 +10,7 @@ import { filter } from 'rxjs/operators';
     templateUrl: './public-layout.component.html',
     styleUrls: ['./public-layout.component.scss'],
     encapsulation: ViewEncapsulation.None,
-    imports: [RouterLink, RouterOutlet]
+    imports: [RouterLink, RouterOutlet, TranslatePipe]
 })
 export class PublicLayoutComponent implements OnInit, OnDestroy {
 
@@ -18,6 +20,7 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
   currentRoute = '';
 
   private routerSub!: Subscription;
+  readonly i18n = inject(PortalI18nService);
 
   constructor(private router: Router) {}
 
@@ -44,16 +47,28 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
 
     // Track current route for active nav
     this.currentRoute = this.router.url;
+    this.i18n.setActive(this.isPortalPage());
     this.routerSub = this.router.events.pipe(
       filter(e => e instanceof NavigationEnd)
     ).subscribe((e: any) => {
       this.currentRoute = e.urlAfterRedirects;
       this.mobileMenuOpen = false;
+      this.i18n.setActive(this.isPortalPage());
     });
   }
 
   ngOnDestroy(): void {
     this.routerSub?.unsubscribe();
+    this.i18n.setActive(false);
+  }
+
+  /** Pages traduites en arabe : le portail, pas l'espace propriétaire ni la vitrine. */
+  isPortalPage(): boolean {
+    return !/^\/(biz|proprietaire|p\/)/.test(this.currentRoute);
+  }
+
+  toggleLang(): void {
+    this.i18n.setLang(this.i18n.lang() === 'ar' ? 'fr' : 'ar');
   }
 
   @HostListener('window:scroll', [])

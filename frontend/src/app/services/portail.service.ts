@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { PortalI18nService } from '../i18n/portal-i18n.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable, map } from 'rxjs';
 
@@ -94,15 +95,20 @@ export function alertCriteriaFrom(f: FilterState): AlertCriteria | null {
   };
 }
 
-/** « Appartement à vendre, Malabata, Tanger, jusqu'à 1 500 000 MAD ». */
-export function describeAlert(c: AlertCriteria): string {
-  const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, ' ');
-  const parts = [`${c.category || 'Bien'} ${c.transaction === 'RENT' ? 'à louer' : 'à vendre'}`,
-    c.district ? `${c.district}, ${c.city}` : c.city];
-  if (c.rooms) parts.push(c.rooms >= 4 ? `${c.rooms} pièces et plus` : `${c.rooms} pièces`);
-  if (c.priceMax) parts.push(`jusqu'à ${fmt(c.priceMax)} MAD`);
-  if (c.surfaceMin) parts.push(`dès ${c.surfaceMin} m²`);
-  return parts.join(', ');
+/**
+ * « Appartement à vendre, Malabata, Tanger, jusqu'à 1 500 000 MAD ». `t` traduit chaque morceau
+ * (portail en arabe) ; sans `t`, le texte reste en français.
+ */
+export function describeAlert(c: AlertCriteria, t: (s: string, p?: Record<string, string | number>) => string = (s, p) =>
+  p ? s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? '')) : s,
+  fmt: (n: number) => string = n => new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, ' ')): string {
+  const what = t(c.category || 'Bien');
+  const parts = [t(c.transaction === 'RENT' ? '{what} à louer' : '{what} à vendre', { what }),
+    c.district ? `${c.district}, ${t(c.city)}` : t(c.city)];
+  if (c.rooms) parts.push(t(c.rooms >= 4 ? '{n} pièces et plus' : '{n} pièces', { n: c.rooms }));
+  if (c.priceMax) parts.push(t("jusqu'à {price} MAD", { price: fmt(c.priceMax) }));
+  if (c.surfaceMin) parts.push(t('dès {n} m²', { n: c.surfaceMin }));
+  return parts.join(t(', '));
 }
 
 /** Page publique « Vérifié Atlas » d'une annonce (lien ajouté aux flux Mubawab et Avito). */
@@ -153,6 +159,7 @@ export const REPORT_REASONS: { value: string; label: string }[] = [
 @Injectable({ providedIn: 'root' })
 export class PortailService {
   readonly PAGE_SIZE = 9;
+  private readonly i18n = inject(PortalI18nService);
 
   readonly CITIES: City[] = [
     { name: 'Casablanca', count: 342, icon: '🏙️' },
@@ -311,8 +318,8 @@ export class PortailService {
   }
 
   formatPrice(price: number, tx: 'vente' | 'location'): string {
-    if (tx === 'location') return price.toLocaleString('fr-MA') + ' MAD/mois';
-    if (price >= 1000000)  return (price / 1000000).toFixed(price % 1000000 === 0 ? 0 : 2) + ' M MAD';
-    return price.toLocaleString('fr-MA') + ' MAD';
+    if (tx === 'location') return this.i18n.num(price) + ' ' + this.i18n.t('MAD/mois');
+    if (price >= 1000000)  return (price / 1000000).toFixed(price % 1000000 === 0 ? 0 : 2) + ' ' + this.i18n.t('M MAD');
+    return this.i18n.num(price) + ' ' + this.i18n.t('MAD');
   }
 }

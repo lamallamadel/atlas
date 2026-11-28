@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DsButtonComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent } from '../../../design-system';
@@ -13,34 +15,34 @@ import { serverMessage } from '../../../components/annonce-publication-panel.com
   selector: 'app-portal-alert-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsButtonComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent],
+  imports: [TranslatePipe, FormsModule, RouterLink, DsButtonComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent],
   template: `
     <section class="pa" aria-labelledby="pa-title">
       @if (created(); as a) {
         <div class="pa-done" role="status">
           <ds-icon name="check" [size]="20"></ds-icon>
           <div>
-            <h2 id="pa-title" class="pa-title">Alerte active</h2>
-            <p class="pa-text">Vous recevrez sur WhatsApp ({{ a.phone }}) les nouvelles annonces « {{ summary }} », au plus une fois par jour. Un message de confirmation vient de partir ; répondez STOP pour arrêter.</p>
-            <a class="pa-link" [routerLink]="['/alertes', a.token]">Gérer cette alerte</a>
+            <h2 id="pa-title" class="pa-title">{{ 'Alerte active' | t }}</h2>
+            <p class="pa-text">{{ 'Vous recevrez sur WhatsApp ({phone}) les nouvelles annonces « {summary} », au plus une fois par jour. Un message de confirmation vient de partir ; répondez STOP pour arrêter.' | t: { phone: a.phone, summary: summary } }}</p>
+            <a class="pa-link" [routerLink]="['/alertes', a.token]">{{ 'Gérer cette alerte' | t }}</a>
           </div>
         </div>
       } @else {
-        <h2 id="pa-title" class="pa-title">Recevoir les nouvelles annonces sur WhatsApp</h2>
+        <h2 id="pa-title" class="pa-title">{{ 'Recevoir les nouvelles annonces sur WhatsApp' | t }}</h2>
         @if (criteria) {
-          <p class="pa-text">Recherche suivie : <strong>{{ summary }}</strong>. Sans compte, sans mot de passe.</p>
+          <p class="pa-text">{{ 'Recherche suivie : ' | t }}<strong>{{ summary }}</strong>. {{ 'Sans compte, sans mot de passe.' | t }}</p>
           <form class="pa-form" (ngSubmit)="submit()" novalidate>
-            <ds-input label="Numéro WhatsApp" name="phone" type="tel" placeholder="06 12 34 56 78" autocomplete="tel"
+            <ds-input [label]="'Numéro WhatsApp' | t" name="phone" type="tel" placeholder="06 12 34 56 78" autocomplete="tel"
               [(ngModel)]="phone" [error]="phoneError()"></ds-input>
-            <ds-checkbox name="consent" [(ngModel)]="consent" [label]="consentText()"></ds-checkbox>
+            <ds-checkbox name="consent" [(ngModel)]="consent" [label]="consentText() | t"></ds-checkbox>
             <div class="pa-actions">
-              <ds-button variant="ghost" size="md" (dsClick)="closed.emit()">Annuler</ds-button>
-              <ds-button variant="copper" size="md" nativeType="submit" prefixIcon="bell" [loading]="busy()" [disabled]="busy() || !consent || !phone.trim()">Créer l'alerte</ds-button>
+              <ds-button variant="ghost" size="md" (dsClick)="closed.emit()">{{ 'Annuler' | t }}</ds-button>
+              <ds-button variant="copper" size="md" nativeType="submit" prefixIcon="bell" [loading]="busy()" [disabled]="busy() || !consent || !phone.trim()">{{ "Créer l'alerte" | t }}</ds-button>
             </div>
           </form>
         } @else {
-          <p class="pa-text">Choisissez d'abord une ville dans les filtres : l'alerte suit la recherche affichée.</p>
-          <div class="pa-actions"><ds-button variant="ghost" size="md" (dsClick)="closed.emit()">Fermer</ds-button></div>
+          <p class="pa-text">{{ "Choisissez d'abord une ville dans les filtres : l'alerte suit la recherche affichée." | t }}</p>
+          <div class="pa-actions"><ds-button variant="ghost" size="md" (dsClick)="closed.emit()">{{ 'Fermer' | t }}</ds-button></div>
         }
       }
     </section>
@@ -71,8 +73,10 @@ export class PortalAlertPanelComponent implements OnInit {
   phone = '';
   consent = false;
 
+  private readonly i18n = inject(PortalI18nService);
+
   get summary(): string {
-    return this.criteria ? describeAlert(this.criteria) : '';
+    return this.criteria ? describeAlert(this.criteria, (x, p) => this.i18n.t(x, p), n => this.i18n.num(n)) : '';
   }
 
   ngOnInit(): void {
@@ -83,11 +87,11 @@ export class PortalAlertPanelComponent implements OnInit {
     if (!this.criteria || !this.consent) return;
     this.phoneError.set(null);
     this.busy.set(true);
-    this.portail.createAlert({ phone: this.phone, criteria: this.criteria, consent: true, locale: document.documentElement.lang === 'ar' ? 'ar' : 'fr' }).subscribe({
+    this.portail.createAlert({ phone: this.phone, criteria: this.criteria, consent: true, locale: this.i18n.isArabic() ? 'ar' : 'fr' }).subscribe({
       next: a => { this.busy.set(false); this.created.set(a); },
       error: err => {
         this.busy.set(false);
-        this.phoneError.set(serverMessage(err, 'L’alerte n’a pas été créée. Vérifiez le numéro.'));
+        this.phoneError.set(this.i18n.isArabic() ? this.i18n.t("L'alerte n'a pas été créée. Vérifiez le numéro.") : serverMessage(err, 'L’alerte n’a pas été créée. Vérifiez le numéro.'));
       },
     });
   }

@@ -1,18 +1,23 @@
 import { DsBadgeComponent } from '../../../design-system';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PortailService, Listing, REPORT_REASONS } from '../../../services/portail.service';
 import { VitrineService, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 
 @Component({
     selector: 'app-annonce-detail',
     templateUrl: './annonce-detail.component.html',
     styleUrls: ['./annonce-detail.component.scss'],
-    imports: [RouterLink, FormsModule, DecimalPipe, DsBadgeComponent]
+    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe]
 })
 export class AnnonceDetailComponent implements OnInit {
+  private readonly i18n = inject(PortalI18nService);
+  num(n: number): string { return this.i18n.num(n); }
+
 
   listing: Listing | null = null;
   similarListings: Listing[] = [];

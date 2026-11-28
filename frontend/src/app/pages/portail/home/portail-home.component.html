@@ -2,42 +2,35 @@
 <section class="ph-hero">
   <div class="ph-hero-grid-overlay"></div>
   <div class="at-container ph-hero-content">
-    <span class="at-section-eyebrow">Portail immobilier — Maroc</span>
-    <h1 class="ph-hero-title">Trouvez votre bien<br><em>au Maroc</em></h1>
-    <p class="ph-hero-subtitle">Plus de 1 200 annonces vérifiées. Agences et particuliers. Vente et location dans toutes les villes.</p>
+    <span class="at-section-eyebrow">{{ 'Portail immobilier — Maroc' | t }}</span>
+    <h1 class="ph-hero-title">{{ 'Trouvez votre bien' | t }}<br><em>{{ 'au Maroc' | t }}</em></h1>
+    <p class="ph-hero-subtitle">{{ 'Plus de 1 200 annonces vérifiées. Agences et particuliers. Vente et location dans toutes les villes.' | t }}</p>
 
     <!-- SEARCH BOX -->
     <div class="ph-search-box">
       <div class="ph-search-tabs">
-        <button class="ph-search-tab" [class.active]="heroTab==='vente'" (click)="setHeroTab('vente')">Acheter</button>
-        <button class="ph-search-tab" [class.active]="heroTab==='location'" (click)="setHeroTab('location')">Louer</button>
+        <button class="ph-search-tab" [class.active]="heroTab==='vente'" (click)="setHeroTab('vente')">{{ 'Acheter' | t }}</button>
+        <button class="ph-search-tab" [class.active]="heroTab==='location'" (click)="setHeroTab('location')">{{ 'Louer' | t }}</button>
       </div>
       <div class="ph-search-fields" style="display: flex; gap: 16px; align-items: flex-end;">
         <div class="ph-search-field" style="flex: 1;">
           <ds-select
-            label="Ville ou zone"
+            [label]="'Ville ou zone' | t"
             [options]="villeOptions"
             [(ngModel)]="heroVille"
-            placeholder="Toutes les villes">
+            [placeholder]="'Toutes les villes' | t">
           </ds-select>
         </div>
         <div class="ph-search-field" style="flex: 1;">
           <ds-select
-            label="Budget max"
-            [options]="[
-              { value: '', label: 'Pas de limite' },
-              { value: '500000', label: '500 000 MAD' },
-              { value: '1000000', label: '1 000 000 MAD' },
-              { value: '2000000', label: '2 000 000 MAD' },
-              { value: '3000000', label: '3 000 000 MAD' },
-              { value: '5000000', label: '5 000 000 MAD' }
-            ]"
+            [label]="'Budget max' | t"
+            [options]="budgetOptions"
             [(ngModel)]="heroBudget">
           </ds-select>
         </div>
-        <ds-button variant="marine" size="lg" (dsClick)="submitSearch()" ariaLabel="Rechercher">
+        <ds-button variant="marine" size="lg" (dsClick)="submitSearch()" [ariaLabel]="'Rechercher' | t">
           <ds-icon name="search" [size]="20"></ds-icon>
-          Rechercher
+          {{ 'Rechercher' | t }}
         </ds-button>
       </div>
     </div>
@@ -49,18 +42,18 @@
   <div class="at-container">
     <div class="at-section-header--flex at-reveal">
       <div>
-        <p class="at-section-eyebrow">Explorer par ville</p>
-        <h2 class="at-section-title">Villes populaires</h2>
+        <p class="at-section-eyebrow">{{ 'Explorer par ville' | t }}</p>
+        <h2 class="at-section-title">{{ 'Villes populaires' | t }}</h2>
       </div>
-      <a routerLink="/recherche" class="at-btn at-btn-ghost at-btn-sm">Toutes les villes →</a>
+      <a routerLink="/recherche" class="at-btn at-btn-ghost at-btn-sm">{{ 'Toutes les villes →' | t }}</a>
     </div>
     <div class="ph-cities-grid at-reveal">
       @for (city of cities; track city.name; let i = $index) {
         <a class="ph-city-card animate-slide-up stagger-delay-{{ (i % 5) + 1 }}"
           routerLink="/recherche" [queryParams]="{ville: city.name}">
           <div class="ph-city-icon">{{city.icon}}</div>
-          <div class="ph-city-name">{{city.name}}</div>
-          <div class="ph-city-count">{{city.count}} annonces</div>
+          <div class="ph-city-name">{{ city.name | t }}</div>
+          <div class="ph-city-count">{{ '{n} annonces' | t: { n: city.count } }}</div>
         </a>
       }
     </div>
@@ -72,10 +65,10 @@
   <div class="at-container">
     <div class="at-section-header--flex at-reveal">
       <div>
-        <p class="at-section-eyebrow">Nouvelles annonces</p>
-        <h2 class="at-section-title">Annonces récentes</h2>
+        <p class="at-section-eyebrow">{{ 'Nouvelles annonces' | t }}</p>
+        <h2 class="at-section-title">{{ 'Annonces récentes' | t }}</h2>
       </div>
-      <a routerLink="/recherche" class="at-btn at-btn-ghost at-btn-sm">Voir tout →</a>
+      <a routerLink="/recherche" class="at-btn at-btn-ghost at-btn-sm">{{ 'Voir tout →' | t }}</a>
     </div>
     <div class="ph-listings-grid at-reveal">
       @for (listing of recentListings; track listing.id; let i = $index) {
@@ -88,13 +81,13 @@
           <div class="ph-listing-img">
             <img [src]="listing.imgs && listing.imgs.length > 0 ? listing.imgs[0] : 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80'" [alt]="listing.title" loading="lazy" width="400" height="250"/>
             <span class="ph-tx-badge" [class.tx-vente]="listing.tx==='vente'" [class.tx-location]="listing.tx==='location'">
-              {{listing.tx === 'vente' ? 'Vente' : 'Location'}}
+              {{ (listing.tx === 'vente' ? 'Vente' : 'Location') | t }}
             </span>
             @if (listing.verified) {
               <div class="ph-badges">
                 <span class="at-badge-trust">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                  Vérifié
+                  {{ 'Vérifié' | t }}
                 </span>
               </div>
             }
@@ -104,20 +97,20 @@
             <div class="ph-title">{{listing.title}}</div>
             <div class="ph-location">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              {{listing.zone}}, {{listing.city}}
+              {{listing.zone}}, {{ listing.city | t }}
             </div>
             <div class="ph-meta">
               <span class="ph-meta-item">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                {{listing.surface}} m²
+                <bdi>{{listing.surface}} m²</bdi>
               </span>
 @if (listing.pieces) {
               <span class="ph-meta-item">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 9V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2"/><path d="M2 11l1 9h18l1-9H2z"/></svg>
-                {{listing.pieces}} {{listing.pieces > 1 ? 'pièces' : 'pièce'}}
+                {{ (listing.pieces > 1 ? '{n} pièces' : '{n} pièce') | t: { n: listing.pieces } }}
               </span>
               }
-              <span class="ph-meta-date">{{listing.date}}</span>
+              <span class="ph-meta-date"><bdi>{{ listing.date | date: 'dd/MM/y' }}</bdi></span>
             </div>
           </div>
         </article>
@@ -131,26 +124,26 @@
   <div class="at-container">
     <div class="at-section-header--flex at-reveal">
       <div>
-        <p class="at-section-eyebrow">Pourquoi Atlasia</p>
-        <h2 class="at-section-title">Annonces fiables, pros vérifiés</h2>
+        <p class="at-section-eyebrow">{{ 'Pourquoi Atlasia' | t }}</p>
+        <h2 class="at-section-title">{{ 'Annonces fiables, pros vérifiés' | t }}</h2>
       </div>
     </div>
     <div class="ph-trust-grid at-reveal">
       <div class="ph-trust-card animate-scale-in stagger-delay-1">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
-        <div><div class="ph-trust-title">Annonces vérifiées</div><div class="ph-trust-desc">Chaque annonce est contrôlée par notre équipe. Les duplicatas et fraudes sont supprimés.</div></div>
+        <div><div class="ph-trust-title">{{ 'Annonces vérifiées' | t }}</div><div class="ph-trust-desc">{{ 'Chaque annonce est contrôlée par notre équipe. Les duplicatas et fraudes sont supprimés.' | t }}</div></div>
       </div>
       <div class="ph-trust-card animate-scale-in stagger-delay-2">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-        <div><div class="ph-trust-title">Pros certifiés</div><div class="ph-trust-desc">Les agences et promoteurs partenaires sont vérifiés et portent un badge de confiance visible.</div></div>
+        <div><div class="ph-trust-title">{{ 'Pros certifiés' | t }}</div><div class="ph-trust-desc">{{ 'Les agences et promoteurs partenaires sont vérifiés et portent un badge de confiance visible.' | t }}</div></div>
       </div>
       <div class="ph-trust-card animate-scale-in stagger-delay-3">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
-        <div><div class="ph-trust-title">Localisation précise</div><div class="ph-trust-desc">Ville, quartier, coordonnées. Vous savez exactement où se trouve chaque bien avant de vous déplacer.</div></div>
+        <div><div class="ph-trust-title">{{ 'Localisation précise' | t }}</div><div class="ph-trust-desc">{{ 'Ville, quartier, coordonnées. Vous savez exactement où se trouve chaque bien avant de vous déplacer.' | t }}</div></div>
       </div>
       <div class="ph-trust-card animate-scale-in stagger-delay-4">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2.24h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.06 6.06l1.75-1.75a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></div>
-        <div><div class="ph-trust-title">Contact direct</div><div class="ph-trust-desc">WhatsApp et formulaire de contact intégrés. Aucun intermédiaire inutile, juste vous et le vendeur.</div></div>
+        <div><div class="ph-trust-title">{{ 'Contact direct' | t }}</div><div class="ph-trust-desc">{{ 'WhatsApp et formulaire de contact intégrés. Aucun intermédiaire inutile, juste vous et le vendeur.' | t }}</div></div>
       </div>
     </div>
   </div>
@@ -160,10 +153,10 @@
 <section class="at-section at-section-dark">
   <div class="at-container" style="text-align:center;">
     <div class="at-reveal" style="max-width:540px;margin-inline:auto;">
-      <p class="at-section-eyebrow">Vous êtes professionnel ?</p>
-      <h2 style="font-family:var(--ds-font-display);font-size:var(--ds-text-2xl);color:white;margin-bottom:var(--ds-space-4);">Publiez vos annonces sur Atlasia</h2>
-      <p style="color:oklch(1 0 0 / 0.6);font-size:var(--ds-text-base);margin-bottom:var(--ds-space-8);">Rejoignez 150+ professionnels qui font confiance à Atlasia pour diffuser et gérer leurs annonces immobilières.</p>
-      <a routerLink="/biz" class="at-btn at-btn-primary at-btn-lg">Découvrir Atlasia Biz →</a>
+      <p class="at-section-eyebrow">{{ 'Vous êtes professionnel ?' | t }}</p>
+      <h2 style="font-family:var(--ds-font-display);font-size:var(--ds-text-2xl);color:white;margin-bottom:var(--ds-space-4);">{{ 'Publiez vos annonces sur Atlasia' | t }}</h2>
+      <p style="color:oklch(1 0 0 / 0.6);font-size:var(--ds-text-base);margin-bottom:var(--ds-space-8);">{{ 'Rejoignez 150+ professionnels qui font confiance à Atlasia pour diffuser et gérer leurs annonces immobilières.' | t }}</p>
+      <a routerLink="/biz" class="at-btn at-btn-primary at-btn-lg">{{ 'Découvrir Atlasia Biz →' | t }}</a>
     </div>
   </div>
 </section>

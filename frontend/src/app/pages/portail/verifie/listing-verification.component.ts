@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsIconComponent } from '../../../design-system';
@@ -12,41 +13,41 @@ import { ListingVerification, PortailService } from '../../../services/portail.s
   selector: 'app-listing-verification',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink, DsIconComponent],
+  imports: [TranslatePipe, DatePipe, RouterLink, DsIconComponent],
   template: `
     <div class="lv-page">
       @if (v(); as x) {
         <div class="lv-status" [class.lv-status--ok]="x.verified">
           <ds-icon [name]="x.verified ? 'check' : 'info'" [size]="28"></ds-icon>
           <div>
-            <p class="lv-eyebrow">Annonce n° {{ x.annonceId }}</p>
-            <h1 class="lv-title">{{ x.verified ? 'Vérifié Atlas' : (x.published ? 'Annonce non vérifiée' : 'Annonce plus en ligne') }}</h1>
+            <p class="lv-eyebrow">{{ 'Annonce n° {id}' | t: { id: x.annonceId } }}</p>
+            <h1 class="lv-title">{{ (x.verified ? 'Vérifié Atlas' : (x.published ? 'Annonce non vérifiée' : 'Annonce plus en ligne')) | t }}</h1>
           </div>
         </div>
         @if (x.published) {
-          <p class="lv-what">{{ x.title }} · {{ x.city }} · publiée par <strong>{{ x.publisherName }}</strong></p>
+          <p class="lv-what">{{ x.title }} · {{ x.city! | t }} · {{ 'publiée par' | t }} <strong>{{ x.publisherName | t }}</strong></p>
         }
         <ul class="lv-checks" role="list">
           <li [class.lv-yes]="x.agencyVerified">
             <ds-icon [name]="x.agencyVerified ? 'check' : 'close'" [size]="16"></ds-icon>
-            {{ x.agencyVerified ? 'Agence contrôlée par Atlas : registre de commerce et ICE vérifiés.' : 'L’annonceur n’est pas une agence vérifiée par Atlas.' }}
+            {{ (x.agencyVerified ? 'Agence contrôlée par Atlas : registre de commerce et ICE vérifiés.' : "L'annonceur n'est pas une agence vérifiée par Atlas.") | t }}
           </li>
           <li [class.lv-yes]="x.propertyVerified">
             <ds-icon [name]="x.propertyVerified ? 'check' : 'info'" [size]="16"></ds-icon>
-            {{ x.propertyVerified ? 'Titre foncier du bien vérifié.' : 'Titre foncier non vérifié par Atlas.' }}
+            {{ (x.propertyVerified ? 'Titre foncier du bien vérifié.' : 'Titre foncier non vérifié par Atlas.') | t }}
           </li>
           <li [class.lv-yes]="x.published">
             <ds-icon [name]="x.published ? 'check' : 'close'" [size]="16"></ds-icon>
-            {{ x.published ? 'Annonce en ligne sur le portail Atlas.' : 'L’annonce n’est plus publiée : le bien est peut-être vendu ou loué.' }}
+            {{ (x.published ? 'Annonce en ligne sur le portail Atlas.' : "L'annonce n'est plus publiée : le bien est peut-être vendu ou loué.") | t }}
           </li>
         </ul>
         @if (x.listingUrl) {
-          <a class="lv-cta" [routerLink]="['/annonces', x.annonceId]">Voir l’annonce sur Atlas</a>
+          <a class="lv-cta" [routerLink]="['/annonces', x.annonceId]">{{ "Voir l'annonce sur Atlas" | t }}</a>
         }
-        <p class="lv-note">Comparez le prix et les photos avec l’annonce que vous lisez : si elles diffèrent, l’annonce a pu être copiée. Ne versez jamais d’argent avant une visite. Contrôle effectué le {{ x.checkedAt | date: 'd MMMM y, HH:mm' }}.</p>
+        <p class="lv-note">{{ "Comparez le prix et les photos avec l'annonce que vous lisez : si elles diffèrent, l'annonce a pu être copiée. Ne versez jamais d'argent avant une visite." | t }} {{ 'Contrôle effectué le {date}.' | t: { date: (x.checkedAt | date: 'd MMMM y, HH:mm') } }}</p>
       } @else if (error()) {
-        <h1 class="lv-title">Annonce inconnue d’Atlas</h1>
-        <p class="lv-note" role="alert">Aucune annonce Atlas ne porte ce numéro. Si une annonce affiche un badge « Vérifié Atlas » avec ce lien, méfiez-vous : elle ne vient pas de nous.</p>
+        <h1 class="lv-title">{{ "Annonce inconnue d'Atlas" | t }}</h1>
+        <p class="lv-note" role="alert">{{ 'Aucune annonce Atlas ne porte ce numéro. Si une annonce affiche un badge « Vérifié Atlas » avec ce lien, méfiez-vous : elle ne vient pas de nous.' | t }}</p>
       }
     </div>
   `,

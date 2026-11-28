@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PortailService, Listing, FilterState, PortalFacets, AlertCriteria, alertCriteriaFrom } from '../../../services/portail.service';
 import { PortalAlertPanelComponent } from '../alertes/portal-alert-panel.component';
@@ -25,7 +27,8 @@ import {
       DsIconComponent,
       DsSelectComponent,
       DsBadgeComponent,
-      PortalAlertPanelComponent
+      PortalAlertPanelComponent,
+      TranslatePipe
     ]
 })
 export class RechercheComponent implements OnInit {
@@ -40,16 +43,18 @@ export class RechercheComponent implements OnInit {
     categorie: '', quartier: ''
   };
 
+  private readonly i18n = inject(PortalI18nService);
+
   /** Options tirées des annonces publiées (facettes du serveur), jamais d'une liste figée. */
-  villeOptions: DsSelectOption[] = [{ value: '', label: 'Toutes les villes' }];
-  categorieOptions: DsSelectOption[] = [{ value: '', label: 'Tous les types' }];
-  quartierOptions: DsSelectOption[] = [{ value: '', label: 'Tous les quartiers' }];
+  villeOptions: DsSelectOption[] = [{ value: '', label: this.i18n.t('Toutes les villes') }];
+  categorieOptions: DsSelectOption[] = [{ value: '', label: this.i18n.t('Tous les types') }];
+  quartierOptions: DsSelectOption[] = [{ value: '', label: this.i18n.t('Tous les quartiers') }];
 
   readonly sortOptions: DsSelectOption[] = [
-    { value: 'recent', label: 'Plus récents' },
-    { value: 'prix-asc', label: 'Prix croissant' },
-    { value: 'prix-desc', label: 'Prix décroissant' },
-    { value: 'surface-desc', label: 'Surface décroissante' }
+    { value: 'recent', label: this.i18n.t('Plus récents') },
+    { value: 'prix-asc', label: this.i18n.t('Prix croissant') },
+    { value: 'prix-desc', label: this.i18n.t('Prix décroissant') },
+    { value: 'surface-desc', label: this.i18n.t('Surface décroissante') }
   ];
 
   /** Panneau « Alerte WhatsApp » : suit la recherche affichée. */
@@ -82,9 +87,9 @@ export class RechercheComponent implements OnInit {
   /** Villes et types de bien publiés ; quartiers de la ville choisie. */
   loadFacets(): void {
     this.portailService.getFacets(this.filters.ville || undefined).subscribe((f: PortalFacets) => {
-      this.villeOptions = [{ value: '', label: 'Toutes les villes' }, ...f.cities.map(c => ({ value: c, label: c }))];
-      this.categorieOptions = [{ value: '', label: 'Tous les types' }, ...f.categories.map(c => ({ value: c, label: c }))];
-      this.quartierOptions = [{ value: '', label: 'Tous les quartiers' }, ...f.districts.map(d => ({ value: d, label: d }))];
+      this.villeOptions = [{ value: '', label: this.i18n.t('Toutes les villes') }, ...f.cities.map(c => ({ value: c, label: this.i18n.t(c) }))];
+      this.categorieOptions = [{ value: '', label: this.i18n.t('Tous les types') }, ...f.categories.map(c => ({ value: c, label: this.i18n.t(c) }))];
+      this.quartierOptions = [{ value: '', label: this.i18n.t('Tous les quartiers') }, ...f.districts.map(d => ({ value: d, label: d }))];
       if (this.filters.categorie && !f.categories.includes(this.filters.categorie)) this.filters.categorie = '';
     });
   }

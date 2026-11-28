@@ -2,24 +2,24 @@
   <!-- SIDEBAR FILTERS -->
   <aside class="sr-sidebar">
     <div class="sr-filters-header">
-      <h2>Filtres</h2>
-      <button class="at-btn at-btn-ghost at-btn-sm" (click)="resetFilters()">Réinitialiser</button>
+      <h2>{{ 'Filtres' | t }}</h2>
+      <button class="at-btn at-btn-ghost at-btn-sm" (click)="resetFilters()">{{ 'Réinitialiser' | t }}</button>
     </div>
 
     <!-- Transaction -->
     <div class="sr-filter-group">
-      <p class="sr-filter-label">Type de transaction</p>
+      <p class="sr-filter-label">{{ 'Type de transaction' | t }}</p>
       <div class="sr-chip-group">
-        <button class="sr-chip" [class.active]="filters.tx===''" (click)="setTxFilter('')">Tous</button>
-        <button class="sr-chip" [class.active]="filters.tx==='vente'" (click)="setTxFilter('vente')">Vente</button>
-        <button class="sr-chip" [class.active]="filters.tx==='location'" (click)="setTxFilter('location')">Location</button>
+        <button class="sr-chip" [class.active]="filters.tx===''" (click)="setTxFilter('')">{{ 'Tous' | t }}</button>
+        <button class="sr-chip" [class.active]="filters.tx==='vente'" (click)="setTxFilter('vente')">{{ 'Vente' | t }}</button>
+        <button class="sr-chip" [class.active]="filters.tx==='location'" (click)="setTxFilter('location')">{{ 'Location' | t }}</button>
       </div>
     </div>
 
     <!-- Ville -->
     <div class="sr-filter-group">
       <ds-select
-        label="Ville"
+        [label]="'Ville' | t"
         [options]="villeOptions"
         [(ngModel)]="filters.ville"
         (valueChange)="onVilleChange()"
@@ -30,7 +30,7 @@
     @if (villeChoisie() && quartierOptions.length > 1) {
       <div class="sr-filter-group">
         <ds-select
-          label="Quartier"
+          [label]="'Quartier' | t"
           [options]="quartierOptions"
           [(ngModel)]="filters.quartier"
           (valueChange)="onQuartierChange()">
@@ -41,7 +41,7 @@
     <!-- Type de bien -->
     <div class="sr-filter-group">
       <ds-select
-        label="Type de bien"
+        [label]="'Type de bien' | t"
         [options]="categorieOptions"
         [(ngModel)]="filters.categorie"
         (valueChange)="onCategorieChange()">
@@ -50,31 +50,31 @@
 
     <!-- Prix -->
     <div class="sr-filter-group">
-      <p class="sr-filter-label">Prix (MAD)</p>
+      <p class="sr-filter-label">{{ 'Prix (MAD)' | t }}</p>
       <div class="sr-range-row" style="display: flex; gap: 8px; align-items: center;">
-        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" placeholder="Min" [(ngModel)]="filters.prixMin" (change)="applyFilters()"/>
+        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" [placeholder]="'Min' | t" [(ngModel)]="filters.prixMin" (change)="applyFilters()"/>
         <span style="color:var(--ds-text-faint);font-size:0.8rem;">—</span>
-        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" placeholder="Max" [(ngModel)]="filters.prixMax" (change)="applyFilters()"/>
+        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" [placeholder]="'Max' | t" [(ngModel)]="filters.prixMax" (change)="applyFilters()"/>
       </div>
     </div>
 
     <!-- Surface -->
     <div class="sr-filter-group">
-      <p class="sr-filter-label">Surface (m²)</p>
+      <p class="sr-filter-label">{{ 'Surface (m²)' | t }}</p>
       <div class="sr-range-row" style="display: flex; gap: 8px; align-items: center;">
-        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" placeholder="Min" [(ngModel)]="filters.surfMin" (change)="applyFilters()"/>
+        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" [placeholder]="'Min' | t" [(ngModel)]="filters.surfMin" (change)="applyFilters()"/>
         <span style="color:var(--ds-text-faint);font-size:0.8rem;">—</span>
-        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" placeholder="Max" [(ngModel)]="filters.surfMax" (change)="applyFilters()"/>
+        <input class="at-form-input" style="flex: 1; height: 38px; border: 1px solid var(--ds-border); border-radius: 4px; padding: 0 12px; font-size: 13px;" type="number" [placeholder]="'Max' | t" [(ngModel)]="filters.surfMax" (change)="applyFilters()"/>
       </div>
     </div>
 
     <!-- Pièces -->
     <div class="sr-filter-group">
-      <p class="sr-filter-label">Nombre de pièces</p>
+      <p class="sr-filter-label">{{ 'Nombre de pièces' | t }}</p>
       <div class="sr-chip-group">
         @for (p of [0,1,2,3,4]; track p) {
           <button class="sr-chip" [class.active]="filters.pieces===p" (click)="setPiecesFilter(p)">
-            {{p === 0 ? 'Tous' : p < 4 ? p : '4+'}}
+            <bdi>{{p === 0 ? ('Tous' | t) : p < 4 ? p : '4+'}}</bdi>
           </button>
         }
       </div>
@@ -86,13 +86,13 @@
     <!-- Header -->
     <div class="sr-results-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
       <p class="sr-count" style="margin: 0; font-size: 14px;">
-        <strong style="color: var(--ds-marine);">{{totalCount}}</strong> {{totalCount <= 1 ? 'annonce trouvée' : 'annonces trouvées'}}
+        <strong style="color: var(--ds-marine);">{{totalCount}}</strong> {{ (totalCount <= 1 ? 'annonce trouvée' : 'annonces trouvées') | t }}
       </p>
       <div class="sr-head-actions">
-      <ds-button variant="ghost" size="sm" prefixIcon="bell" (dsClick)="alertOpen = !alertOpen">Alerte WhatsApp</ds-button>
+      <ds-button variant="ghost" size="sm" prefixIcon="bell" (dsClick)="alertOpen = !alertOpen">{{ 'Alerte WhatsApp' | t }}</ds-button>
       <div class="sr-sort" style="width: 220px;">
         <ds-select
-          label="Trier par"
+          [label]="'Trier par' | t"
           [options]="sortOptions"
           [(ngModel)]="filters.sort"
           (valueChange)="onSortChange($event)">
@@ -109,9 +109,9 @@
     @if (displayedListings.length === 0) {
       <div class="at-empty-state" style="padding: 64px; text-align: center; background: var(--ds-bg-subtle); border-radius: var(--ds-radius-lg); border: 2px dashed var(--ds-border);">
         <ds-icon name="search" [size]="24" style="opacity: 0.3; margin-bottom: 16px;"></ds-icon>
-        <p class="at-empty-state-title" style="font-size: 18px; font-weight: 700; color: var(--ds-marine); margin-bottom: 8px;">Aucune annonce trouvée</p>
-        <p class="at-empty-state-desc" style="color: var(--ds-text-muted); margin-bottom: 24px;">Essayez de modifier vos critères de recherche.</p>
-        <ds-button variant="marine" (dsClick)="resetFilters()">Réinitialiser les filtres</ds-button>
+        <p class="at-empty-state-title" style="font-size: 18px; font-weight: 700; color: var(--ds-marine); margin-bottom: 8px;">{{ 'Aucune annonce trouvée' | t }}</p>
+        <p class="at-empty-state-desc" style="color: var(--ds-text-muted); margin-bottom: 24px;">{{ 'Essayez de modifier vos critères de recherche.' | t }}</p>
+        <ds-button variant="marine" (dsClick)="resetFilters()">{{ 'Réinitialiser les filtres' | t }}</ds-button>
       </div>
     }
 
@@ -123,12 +123,12 @@
             <div class="sr-listing-img">
               <img [src]="listing.imgs && listing.imgs.length > 0 ? listing.imgs[0] : 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80'" [alt]="listing.title" loading="lazy" width="360" height="220"/>
               <span class="ph-tx-badge" [class.tx-vente]="listing.tx==='vente'" [class.tx-location]="listing.tx==='location'">
-                {{listing.tx === 'vente' ? 'Vente' : 'Location'}}
+                {{ (listing.tx === 'vente' ? 'Vente' : 'Location') | t }}
               </span>
               @if (listing.verified || listing.privateSeller) {
                 <div class="ph-badges">
-                  @if (listing.privateSeller) { <ds-badge status="info" size="sm">Particulier</ds-badge> }
-                  @if (listing.verified) { <ds-badge status="active" size="sm">Vérifié</ds-badge> }
+                  @if (listing.privateSeller) { <ds-badge status="info" size="sm">{{ 'Particulier' | t }}</ds-badge> }
+                  @if (listing.verified) { <ds-badge status="active" size="sm">{{ 'Vérifié' | t }}</ds-badge> }
                 </div>
               }
             </div>
@@ -137,12 +137,12 @@
               <div class="ph-title" [title]="listing.title">{{listing.title}}</div>
               <div class="ph-location">
                 <ds-icon name="map-pin" [size]="16"></ds-icon>
-                <span>{{listing.zone ? listing.zone + ', ' : ''}}{{listing.city}}</span>
+                <span>{{listing.zone ? listing.zone + (', ' | t) : ''}}{{ listing.city | t }}</span>
               </div>
               <div class="ph-meta">
-                <span class="ph-meta-item"><ds-icon name="maximize" [size]="16"></ds-icon>{{listing.surface}} m²</span>
+                <span class="ph-meta-item"><ds-icon name="maximize" [size]="16"></ds-icon><bdi>{{listing.surface}} m²</bdi></span>
                 @if (listing.pieces) {
-                  <span class="ph-meta-item"><ds-icon name="grid" [size]="16"></ds-icon>{{listing.pieces}} {{listing.pieces > 1 ? 'pièces' : 'pièce'}}</span>
+                  <span class="ph-meta-item"><ds-icon name="grid" [size]="16"></ds-icon>{{ (listing.pieces > 1 ? '{n} pièces' : '{n} pièce') | t: { n: listing.pieces } }}</span>
                 }
                 <span class="ph-meta-date" [title]="listing.agent.agency">{{listing.agent.agency}}</span>
               </div>
@@ -154,8 +154,8 @@
 
     <!-- Pagination -->
     @if (totalPages > 1) {
-      <nav class="at-pagination" aria-label="Pagination des résultats" style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 48px;">
-        <ds-button variant="ghost" size="sm" (dsClick)="goToPage(filters.page - 1)" [disabled]="filters.page <= 1" ariaLabel="Page précédente">
+      <nav class="at-pagination" [attr.aria-label]="'Pagination des résultats' | t" style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 48px;">
+        <ds-button variant="ghost" size="sm" (dsClick)="goToPage(filters.page - 1)" [disabled]="filters.page <= 1" [ariaLabel]="'Page précédente' | t">
           <ds-icon name="chevron-left" [size]="16"></ds-icon>
         </ds-button>
         
@@ -169,7 +169,7 @@
           </ds-button>
         }
         
-        <ds-button variant="ghost" size="sm" (dsClick)="goToPage(filters.page + 1)" [disabled]="filters.page >= totalPages" ariaLabel="Page suivante">
+        <ds-button variant="ghost" size="sm" (dsClick)="goToPage(filters.page + 1)" [disabled]="filters.page >= totalPages" [ariaLabel]="'Page suivante' | t">
           <ds-icon name="chevron-right" [size]="16"></ds-icon>
         </ds-button>
       </nav>

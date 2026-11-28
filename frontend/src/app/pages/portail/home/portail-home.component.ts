@@ -1,4 +1,6 @@
-import { Component, OnInit, AfterViewInit } from '@angular/core';
+import { Component, OnInit, AfterViewInit, inject } from '@angular/core';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 import { Router, RouterLink } from '@angular/router';
 import { PortailService, City, Listing } from '../../../services/portail.service';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +23,8 @@ import {
       RouterLink,
       DsButtonComponent,
       DsIconComponent,
-      DsSelectComponent
+      DsSelectComponent,
+      TranslatePipe
     ]
 })
 export class PortailHomeComponent implements OnInit, AfterViewInit {
@@ -31,14 +34,19 @@ export class PortailHomeComponent implements OnInit, AfterViewInit {
   heroVille = '';
   heroBudget = '';
 
+  private readonly i18n = inject(PortalI18nService);
+
   readonly villeOptions: DsSelectOption[] = [
-    { value: '', label: 'Toutes les villes' },
-    { value: 'Casablanca', label: 'Casablanca' },
-    { value: 'Rabat', label: 'Rabat' },
-    { value: 'Tanger', label: 'Tanger' },
-    { value: 'Marrakech', label: 'Marrakech' },
-    { value: 'Fès', label: 'Fès' },
-    { value: 'Agadir', label: 'Agadir' }
+    { value: '', label: this.i18n.t('Toutes les villes') },
+    ...['Casablanca', 'Rabat', 'Tanger', 'Marrakech', 'Fès', 'Agadir'].map(c => ({ value: c, label: this.i18n.t(c) })),
+  ];
+
+  readonly budgetOptions: DsSelectOption[] = [
+    { value: '', label: this.i18n.t('Pas de limite') },
+    ...[500000, 1000000, 2000000, 3000000, 5000000].map(n => ({
+      value: String(n),
+      label: this.i18n.t('{n} MAD', { n: this.i18n.num(n) }),
+    })),
   ];
 
   constructor(public portailService: PortailService, private router: Router) {}
