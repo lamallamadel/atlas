@@ -18,6 +18,13 @@ import org.springframework.stereotype.Repository;
 public interface MessageRepository
         extends JpaRepository<MessageEntity, Long>, JpaSpecificationExecutor<MessageEntity> {
 
+    /** Premier message sortant de chaque dossier (indice de performance). */
+    @Query(
+            "SELECT m.dossier.id, MIN(m.timestamp) FROM MessageEntity m WHERE m.dossier.id IN :ids"
+                    + " AND m.direction = com.example.backend.entity.enums.MessageDirection.OUTBOUND"
+                    + " GROUP BY m.dossier.id")
+    List<Object[]> findFirstOutbound(@Param("ids") java.util.Collection<Long> ids);
+
     @Query(
             "SELECT m FROM MessageEntity m LEFT JOIN FETCH m.dossier WHERE m.dossier.id = :dossierId "
                     + "AND (:channel IS NULL OR m.channel = :channel) "

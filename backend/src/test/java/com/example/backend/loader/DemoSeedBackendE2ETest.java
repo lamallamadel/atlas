@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -282,6 +283,53 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(
                         jsonPath("$.zones[?(@.city == 'Marrakech')].status")
                                 .value(hasItem("BUILDING")));
+    }
+
+    @Test
+    void performance_isPrivateUntilPublished_thenOwnersSeeReliableIndicatorsOnly()
+            throws Exception {
+        String base = "/api/v1/agency/marketplace-profile/performance";
+        mockMvc.perform(as(get(base), "DEMO-DETROIT", "demo-detroit-directeur", "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false))
+                .andExpect(jsonPath("$.indicators.length()").value(5))
+                .andExpect(
+                        jsonPath("$.indicators[?(@.metric == 'LEAD_RESPONSE_MINUTES')].value")
+                                .value(hasItem(14.0)))
+                .andExpect(
+                        jsonPath("$.indicators[?(@.metric == 'LEAD_RESPONSE_MINUTES')].reliable")
+                                .value(hasItem(true)));
+
+        String owner = "/api/v1/owner/agencies/performance?orgIds=DEMO-DETROIT,DEMO-IBERIA";
+        mockMvc.perform(as(get(owner), "OWN-DEMO01", "demo-owner-01", "OWNER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(
+                        as(
+                                        put(base + "/publication"),
+                                        "DEMO-DETROIT",
+                                        "demo-detroit-agent1",
+                                        "AGENT")
+                                .contentType("application/json")
+                                .content("{\"published\":true}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(
+                        as(
+                                        put(base + "/publication"),
+                                        "DEMO-DETROIT",
+                                        "demo-detroit-directeur",
+                                        "ADMIN")
+                                .contentType("application/json")
+                                .content("{\"published\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true));
+
+        mockMvc.perform(as(get(owner), "OWN-DEMO01", "demo-owner-01", "OWNER"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].agencyOrgId").value("DEMO-DETROIT"))
+                .andExpect(jsonPath("$[0].indicators[*].reliable", not(hasItem(false))))
+                .andExpect(jsonPath("$[0].indicators[*].metric", hasItem("LEAD_RESPONSE_MINUTES")));
     }
 
     @Test

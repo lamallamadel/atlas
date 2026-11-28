@@ -18,12 +18,30 @@ public class AgencyMarketplaceProfileController {
 
     private final AgencyDirectoryService directory;
     private final com.example.backend.mandate.AgencyVerificationService verification;
+    private final com.example.backend.mandate.AgencyPerformanceService performance;
 
     public AgencyMarketplaceProfileController(
             AgencyDirectoryService directory,
-            com.example.backend.mandate.AgencyVerificationService verification) {
+            com.example.backend.mandate.AgencyVerificationService verification,
+            com.example.backend.mandate.AgencyPerformanceService performance) {
         this.directory = directory;
         this.verification = verification;
+        this.performance = performance;
+    }
+
+    public record PublicationBody(boolean published) {}
+
+    /** Indice de performance de l'agence (privé : tous les indicateurs, même peu mesurés). */
+    @GetMapping("/performance")
+    public com.example.backend.mandate.AgencyPerformanceService.Performance performance() {
+        return performance.mine();
+    }
+
+    /** Montre ou retire l'indice aux propriétaires (administrateur ou manager). */
+    @PutMapping("/performance/publication")
+    public com.example.backend.mandate.AgencyPerformanceService.Performance publish(
+            @RequestBody PublicationBody body) {
+        return performance.publish(body != null && body.published());
     }
 
     /** Où en est la vérification de l'agence, et ce qu'il manque pour la demander. */

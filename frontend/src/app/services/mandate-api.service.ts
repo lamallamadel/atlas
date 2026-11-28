@@ -1,3 +1,4 @@
+import type { AgencyPerformance } from './marketplace-api.service';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { formatAnnoncePrice } from '../utils/annonce-format';
@@ -337,6 +338,11 @@ export interface MarketplaceThread {
 export class OwnerMandateApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/owner';
+
+  /** Indices de performance publiés par les agences (indicateurs fiables seulement). */
+  agencyPerformance(orgIds: string[]): Observable<AgencyPerformance[]> {
+    return this.http.get<AgencyPerformance[]>(`${this.base}/agencies/performance`, { params: { orgIds: orgIds.join(',') } });
+  }
 
   agencies(city: string, transaction?: string): Observable<AgencyCard[]> {
     const params: Record<string, string> = { city };

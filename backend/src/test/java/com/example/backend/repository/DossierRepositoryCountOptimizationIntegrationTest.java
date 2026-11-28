@@ -376,5 +376,3 @@ class DossierRepositoryCountOptimizationIntegrationTest {
         return dossier;
     }
 }
-
-

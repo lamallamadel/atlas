@@ -16,6 +16,20 @@ import org.springframework.stereotype.Repository;
 public interface DossierRepository
         extends JpaRepository<Dossier, Long>, JpaSpecificationExecutor<Dossier> {
 
+    /**
+     * Leads entrants du web (portail, portails tiers, vitrine) depuis une date, hors dossiers nés
+     * de la bourse aux mandats : id et date de création.
+     */
+    @Query(
+            "SELECT d.id, d.createdAt FROM Dossier d WHERE d.orgId = :orgId"
+                    + " AND d.source = com.example.backend.entity.enums.DossierSource.WEB"
+                    + " AND (d.leadSource IS NULL OR d.leadSource <> :excluded)"
+                    + " AND d.createdAt >= :since")
+    List<Object[]> findWebLeadTimes(
+            @Param("orgId") String orgId,
+            @Param("excluded") String excludedLeadSource,
+            @Param("since") java.time.LocalDateTime since);
+
     @Query(
             "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE p.phone = :phone AND d.status NOT IN :excludedStatuses")
     List<Dossier> findByPartiesPhoneAndStatusNotIn(

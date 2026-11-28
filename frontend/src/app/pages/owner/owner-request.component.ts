@@ -30,6 +30,7 @@ import {
   ratingLabel,
 } from '../../services/mandate-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { AgencyPerformance, performanceSummary } from '../../services/marketplace-api.service';
 import { ConversationThreadComponent, ThreadItem } from './conversation-thread.component';
 import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
 
@@ -97,6 +98,7 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
                     <div class="or-card__who">
                       <span class="or-strong">{{ p.agencyName }}</span>
                       <span class="or-muted">{{ who(p) }}</span>
+                      @if (perfLine(p.agencyOrgId); as line) { <span class="or-perf">{{ line }}</span> }
                     </div>
                     <ds-badge [status]="proposalStatus(p).status">{{ proposalStatus(p).label }}</ds-badge>
                   </div>
@@ -182,6 +184,7 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
                         <div class="or-reco__text">
                           <span class="or-strong">{{ a.name }}</span>
                           <span class="or-muted">{{ recoLine(a) }}</span>
+                          @if (perfLine(a.orgId); as line) { <span class="or-perf">{{ line }}</span> }
                         </div>
                         @if (a.proposed) {
                           <ds-badge status="success">A proposé</ds-badge>
@@ -214,6 +217,7 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
     .or-breadcrumb span { color: var(--ds-marine); font-weight: 600; }
     .or-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: var(--ds-space-6); align-items: start; }
     @media (max-width: 1024px) { .or-layout { grid-template-columns: 1fr; } }
+    .or-perf { font-size: var(--ds-text-xs); color: var(--ds-success); font-weight: 600; }
     .or-net { margin-right: var(--ds-space-2); font-weight: 700; color: var(--ds-marine); font-variant-numeric: tabular-nums; }
     .or-hint { display: block; margin-top: var(--ds-space-1); font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .or-proposals, .or-side { display: flex; flex-direction: column; gap: var(--ds-space-4); }
@@ -258,6 +262,25 @@ export class OwnerRequestComponent implements OnInit {
   readonly thread = signal<MarketplaceThread | null>(null);
   /** Lot C : 5 agences recommandées (demandes ouvertes à toutes les agences). */
   readonly recommended = signal<RecommendedAgency[]>([]);
+  /** Indices de performance publiés, par organisation d'agence. */
+  readonly performances = signal<Record<string, AgencyPerformance>>({});
+
+  perfLine(orgId: string): string | null {
+    return performanceSummary(this.performances()[orgId]);
+  }
+
+  private loadPerformances(): void {
+    const ids = new Set<string>([
+      ...(this.req()?.proposals ?? []).map(p => p.agencyOrgId),
+      ...this.recommended().map(a => a.orgId),
+    ]);
+    const missing = [...ids].filter(id => id && !(id in this.performances()));
+    if (!missing.length) return;
+    this.api.agencyPerformance(missing).subscribe({
+      next: list => this.performances.update(m => ({ ...m, ...Object.fromEntries(list.map(p => [p.agencyOrgId, p])) })),
+      error: () => undefined,
+    });
+  }
   readonly items = computed<ThreadItem[]>(() =>
     (this.thread()?.messages ?? []).map(m => ({ id: m.id, author: m.side, body: m.body, at: m.createdAt })));
   readonly intro = computed(() => {
@@ -364,8 +387,12 @@ export class OwnerRequestComponent implements OnInit {
   }
 
   private loadRecommended(r: OwnerRequest): void {
+    this.loadPerformances();
     if (r.visibility !== 'MREQ_OPEN_MARKET' || r.status !== 'MREQ_OPEN') { this.recommended.set([]); return; }
-    this.api.recommended(r.id).subscribe({ next: list => this.recommended.set(list), error: () => this.recommended.set([]) });
+    this.api.recommended(r.id).subscribe({
+      next: list => { this.recommended.set(list); this.loadPerformances(); },
+      error: () => this.recommended.set([]),
+    });
   }
 
   private clearUnread(proposalId: number): void {

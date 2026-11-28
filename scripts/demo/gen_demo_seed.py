@@ -25,10 +25,10 @@ def q(v):
 def js(o):
     return q(json.dumps(o, ensure_ascii=False)) + " /*json*/"
 
-def ago(days=0, hours=0):
+def ago(days=0, hours=0, minutes=0):
     """Horodatage relatif : ago(3) = il y a 3 jours ; ago(-2) = dans 2 jours."""
     parts = ["CURRENT_TIMESTAMP"]
-    for n, unit in ((days, "DAY"), (hours, "HOUR")):
+    for n, unit in ((days, "DAY"), (hours, "HOUR"), (minutes, "MINUTE")):
         if n:
             parts.append(("- " if n > 0 else "+ ") + f"INTERVAL '{abs(n)}' {unit}")
     return " ".join(parts)
@@ -686,9 +686,9 @@ insert("partie_prenante", rows)
 
 w("-- Activités : notes internes et événements visibles du propriétaire (CLIENT_VISIBLE)")
 rows = []
-def act(org, lead_name, typ, content, vis, days, by, hours=0):
+def act(org, lead_name, typ, content, vis, days, by, hours=0, minutes=0):
     rows.append(dict(org_id=q(org), dossier_id=dossier_id(org, lead_name), type=q(typ), content=q(content), visibility=q(vis),
-                     created_at=ago(days, hours), updated_at=ago(days, hours), created_by=q(by), updated_by=q(by)))
+                     created_at=ago(days, hours, minutes), updated_at=ago(days, hours, minutes), created_by=q(by), updated_by=q(by)))
 
 VISIBLE = {
     "P01": [("STATUS_CHANGE", "Annonce publiée sur le portail Atlas, Mubawab et nos réseaux.", 33),
@@ -729,6 +729,20 @@ for ag, name, case, code, usr in LEAD_LIST:
                             "CRM_VISIT_PLANNED": "Visite confirmée par WhatsApp.",
                             "CRM_CLOSED_WON": "Signature effectuée, dossier clos.",
                             "CRM_CLOSED_LOST": "Le client a abandonné son projet chez nous."}[code], "INTERNAL", 2, usr["sub"])
+# Premier rappel des leads venus du web (portail, Mubawab, Avito), N minutes après leur arrivée :
+# c'est le « délai de première réponse » de l'indice de performance des agences.
+FIRST_REPLY_MINUTES = {"detroit": [6, 14, 25], "tangerimmo": [45, 95], "iberia": [20, 35, 180],
+                       "casaprestige": [10, 30], "maarif": [120, 240, 310], "atlantic": [15, 40, 60],
+                       "agdal": [30, 55, 70], "souissi": [25, 50], "palmeraie": [12, 35], "kech": [90, 150, 200]}
+reply_n = {}
+for d in DOSSIERS:
+    ag = next((k for k, a in AG.items() if a["org"] == d["org"]), None)
+    if ag is None or d["source"] != "WEB" or d["lead_source"] == "BOURSE_MANDATS" or not d["assignee"]:
+        continue
+    i = reply_n.get(ag, 0); reply_n[ag] = i + 1
+    delays = FIRST_REPLY_MINUTES[ag]
+    act(d["org"], d["lead_name"], "NOTE", "Premier appel : projet et disponibilités notés.", "INTERNAL",
+        d["created"], d["assignee"]["sub"], minutes=-delays[i % len(delays)])
 insert("activity", rows)
 
 # ------------------------------------------------------------------ messagerie des propriétaires

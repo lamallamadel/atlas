@@ -14,6 +14,19 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ActivityRepository extends JpaRepository<ActivityEntity, Long> {
 
+    /**
+     * Première action humaine sur chaque dossier (indice de performance) : activités saisies par un
+     * membre de l'agence, hors traces automatiques ({@code system}, visiteur anonyme).
+     */
+    @Query(
+            "SELECT a.dossier.id, MIN(a.createdAt) FROM ActivityEntity a WHERE a.dossier.id IN :ids"
+                    + " AND a.type IN :types AND a.createdBy IS NOT NULL"
+                    + " AND a.createdBy NOT IN ('system', 'anonymousUser') GROUP BY a.dossier.id")
+    List<Object[]> findFirstHumanActivity(
+            @Param("ids") java.util.Collection<Long> ids,
+            @Param("types")
+                    java.util.Collection<com.example.backend.entity.enums.ActivityType> types);
+
     Page<ActivityEntity> findByDossierIdOrderByCreatedAtDesc(Long dossierId, Pageable pageable);
 
     @Query(

@@ -26,13 +26,16 @@ public class OwnerMandateController {
     private final MandateLifecycleService lifecycle;
     private final com.example.backend.mandate.VerificationService verification;
     private final com.example.backend.mandate.MandateOfferService offers;
+    private final com.example.backend.mandate.AgencyPerformanceService performance;
 
     public OwnerMandateController(
             AgencyDirectoryService directory,
             MandateMarketplaceService marketplace,
             MandateLifecycleService lifecycle,
             com.example.backend.mandate.VerificationService verification,
-            com.example.backend.mandate.MandateOfferService offers) {
+            com.example.backend.mandate.MandateOfferService offers,
+            com.example.backend.mandate.AgencyPerformanceService performance) {
+        this.performance = performance;
         this.verification = verification;
         this.offers = offers;
         this.directory = directory;
@@ -43,6 +46,16 @@ public class OwnerMandateController {
     public record MessageBody(String body) {}
 
     public record CodeBody(String code) {}
+
+    /**
+     * Indices de performance publiés des agences demandées (au plus 20), réduits aux indicateurs
+     * mesurés au moins 3 fois. Une agence qui n'a rien publié n'apparaît pas.
+     */
+    @GetMapping("/agencies/performance")
+    public List<com.example.backend.mandate.AgencyPerformanceService.Performance> agencyPerformance(
+            @RequestParam List<String> orgIds) {
+        return performance.published(orgIds.stream().limit(20).toList());
+    }
 
     /** Agences vérifiées qui couvrent la ville (demande directe). */
     @GetMapping("/agencies")

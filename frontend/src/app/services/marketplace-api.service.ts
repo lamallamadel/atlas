@@ -142,6 +142,83 @@ export interface PendingAgencyVerification {
   cities: string[];
 }
 
+export type PerformanceMetric =
+  | 'LEAD_RESPONSE_MINUTES' | 'PROPOSAL_HOURS' | 'FIRST_OFFER_DAYS' | 'PRICE_GAP_PERCENT' | 'COMPLETION_RATE';
+
+export interface PerformanceIndicator {
+  metric: PerformanceMetric;
+  value: number | null;
+  sample: number;
+  /** Médiane des autres agences vérifiées des mêmes villes (au moins deux mesurées). */
+  peerMedian: number | null;
+  /** Au moins `minSample` mesures : seul ce qui est fiable est montré aux propriétaires. */
+  reliable: boolean;
+}
+
+export interface AgencyPerformance {
+  agencyOrgId: string;
+  published: boolean;
+  windowDays: number;
+  minSample: number;
+  rating: number | null;
+  reviews: number;
+  indicators: PerformanceIndicator[];
+}
+
+export const PERFORMANCE_META: Record<PerformanceMetric, { label: string; hint: string; lowerIsBetter: boolean }> = {
+  LEAD_RESPONSE_MINUTES: { label: 'Première réponse aux leads', hint: 'Délai médian entre l’arrivée d’un contact web et le premier appel, message ou note de l’agent.', lowerIsBetter: true },
+  PROPOSAL_HOURS: { label: 'Proposition sur la bourse', hint: 'Délai médian entre l’ouverture d’une demande de mandat et votre proposition.', lowerIsBetter: true },
+  FIRST_OFFER_DAYS: { label: 'Première offre transmise', hint: 'Délai médian entre la signature du mandat et la première offre d’achat transmise au propriétaire.', lowerIsBetter: true },
+  PRICE_GAP_PERCENT: { label: 'Écart offre acceptée / prix affiché', hint: 'Écart médian entre l’offre acceptée et le prix de l’annonce. Proche de 0 : le bien part au prix affiché.', lowerIsBetter: false },
+  COMPLETION_RATE: { label: 'Mandats menés à terme', hint: 'Part des mandats clos qui ont abouti à une vente ou une location ; résiliés et expirés comptent contre.', lowerIsBetter: false },
+};
+
+/** Valeur lisible d'un indicateur : « 14 min », « 5 h », « 12 j », « −2,5 % », « 80 % ». */
+export function formatIndicator(metric: PerformanceMetric, value: number | null): string {
+  if (value === null || value === undefined) return '—';
+  const n = (v: number) => String(v).replace('.', ',').replace('-', '−');
+  switch (metric) {
+    case 'LEAD_RESPONSE_MINUTES': return value < 120 ? `${n(Math.round(value))} min` : `${n(Math.round(value / 6) / 10)} h`;
+    case 'PROPOSAL_HOURS': return value < 48 ? `${n(Math.round(value * 10) / 10)} h` : `${n(Math.round(value / 2.4) / 10)} j`;
+    case 'FIRST_OFFER_DAYS': return `${n(Math.round(value * 10) / 10)} j`;
+    case 'PRICE_GAP_PERCENT': return `${value > 0 ? '+' : ''}${n(Math.round(value * 10) / 10)} %`;
+    case 'COMPLETION_RATE': return `${n(Math.round(value))} %`;
+  }
+}
+
+/**
+ * Comparaison à la médiane des agences des mêmes villes : 'better', 'worse' ou 'even' (à 10 %
+ * près), null sans médiane. L'écart de prix se juge à sa distance de zéro.
+ */
+export function compareToPeers(i: PerformanceIndicator): 'better' | 'worse' | 'even' | null {
+  if (i.value === null || i.peerMedian === null) return null;
+  const v = i.metric === 'PRICE_GAP_PERCENT' ? -Math.abs(i.value) : i.value;
+  const p = i.metric === 'PRICE_GAP_PERCENT' ? -Math.abs(i.peerMedian) : i.peerMedian;
+  const tolerance = Math.max(Math.abs(p) * 0.1, i.metric === 'PRICE_GAP_PERCENT' ? 0.5 : 0);
+  if (Math.abs(v - p) <= tolerance) return 'even';
+  const better = PERFORMANCE_META[i.metric].lowerIsBetter ? v < p : v > p;
+  return better ? 'better' : 'worse';
+}
+
+/** Formulation courte, côté propriétaire, d'un indicateur publié. */
+const OWNER_PHRASES: Record<PerformanceMetric, (v: string) => string> = {
+  LEAD_RESPONSE_MINUTES: v => `répond aux contacts en ${v}`,
+  PROPOSAL_HOURS: v => `répond aux demandes de mandat en ${v}`,
+  FIRST_OFFER_DAYS: v => `1re offre en ${v}`,
+  PRICE_GAP_PERCENT: v => `offres acceptées à ${v} du prix affiché`,
+  COMPLETION_RATE: v => `${v} de mandats menés à terme`,
+};
+
+/** « Mesuré par Atlas : répond aux contacts en 14 min · 80 % de mandats menés à terme ». */
+export function performanceSummary(p: AgencyPerformance | null | undefined): string | null {
+  const parts = (p?.indicators ?? [])
+    .filter(i => i.reliable && i.value !== null)
+    .map(i => OWNER_PHRASES[i.metric](formatIndicator(i.metric, i.value)));
+  if (!parts.length) return null;
+  const text = parts.join(' · ');
+  return 'Mesuré par Atlas : ' + text;
+}
+
 export interface ZoneLiquidity {
   city: string;
   /** OPEN : critère d'ouverture atteint ; BUILDING : zone en préparation. */
@@ -254,6 +331,14 @@ export class MarketplaceApiService {
 
   saveZones(zones: AgencyZone[]): Observable<AgencySettings> {
     return this.http.put<AgencySettings>(`${this.profileBase}/zones`, zones);
+  }
+
+  performance(): Observable<AgencyPerformance> {
+    return this.http.get<AgencyPerformance>(`${this.profileBase}/performance`);
+  }
+
+  publishPerformance(published: boolean): Observable<AgencyPerformance> {
+    return this.http.put<AgencyPerformance>(`${this.profileBase}/performance/publication`, { published });
   }
 
   verification(): Observable<AgencyVerification> {

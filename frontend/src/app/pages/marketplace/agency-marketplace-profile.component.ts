@@ -18,6 +18,7 @@ import { AgencySettings, AgencyZone, MarketplaceApiService } from '../../service
 import { ratingLabel } from '../../services/mandate-api.service';
 import { AuthService } from '../../services/auth.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { AgencyPerformanceCardComponent } from './agency-performance-card.component';
 
 /**
  * Profil public et zones de l'agence (cas d'usage n°1, lot B) : ce que voient les propriétaires
@@ -28,6 +29,7 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AgencyPerformanceCardComponent,
     DatePipe, FormsModule, RouterLink,
     DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent,
     DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent,
@@ -121,6 +123,8 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
             <p class="ap-muted">Pas encore d'avis.</p>
           }
         </ds-card>
+
+        <app-agency-performance-card [canPublish]="canEdit"></app-agency-performance-card>
       } @else {
         <ds-skeleton variant="rect" width="100%" height="280px"></ds-skeleton>
       }

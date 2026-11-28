@@ -372,4 +372,3 @@ class DossierRepositoryTest {
         return dossier;
     }
 }
-
