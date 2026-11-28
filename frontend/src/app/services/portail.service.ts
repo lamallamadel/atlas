@@ -56,6 +56,55 @@ export interface FilterState {
   quartier?: string;
 }
 
+/** Critères d'une alerte WhatsApp du portail (côté serveur). */
+export interface AlertCriteria {
+  city: string;
+  transaction: 'SALE' | 'RENT';
+  district?: string | null;
+  category?: string | null;
+  priceMin?: number | null;
+  priceMax?: number | null;
+  surfaceMin?: number | null;
+  rooms?: number | null;
+}
+
+export interface PortalAlert {
+  token: string;
+  /** Numéro masqué (+2126••••••11). */
+  phone: string;
+  criteria: AlertCriteria;
+  status: 'ACTIVE' | 'STOPPED';
+  createdAt: string;
+  lastSentAt: string | null;
+  sentCount: number;
+}
+
+/** Critères d'alerte tirés des filtres de la recherche (la ville et la transaction sont requises). */
+export function alertCriteriaFrom(f: FilterState): AlertCriteria | null {
+  if (!f.ville) return null;
+  return {
+    city: f.ville,
+    transaction: f.tx === 'location' ? 'RENT' : 'SALE',
+    district: f.quartier || null,
+    category: f.categorie || null,
+    priceMin: f.prixMin,
+    priceMax: f.prixMax,
+    surfaceMin: f.surfMin,
+    rooms: f.pieces || null,
+  };
+}
+
+/** « Appartement à vendre, Malabata, Tanger, jusqu'à 1 500 000 MAD ». */
+export function describeAlert(c: AlertCriteria): string {
+  const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, ' ');
+  const parts = [`${c.category || 'Bien'} ${c.transaction === 'RENT' ? 'à louer' : 'à vendre'}`,
+    c.district ? `${c.district}, ${c.city}` : c.city];
+  if (c.rooms) parts.push(c.rooms >= 4 ? `${c.rooms} pièces et plus` : `${c.rooms} pièces`);
+  if (c.priceMax) parts.push(`jusqu'à ${fmt(c.priceMax)} MAD`);
+  if (c.surfaceMin) parts.push(`dès ${c.surfaceMin} m²`);
+  return parts.join(', ');
+}
+
 /** Valeurs des filtres présentes parmi les annonces publiées (`GET /api/v1/portal/facets`). */
 export interface PortalFacets {
   cities: string[];
@@ -196,6 +245,22 @@ export class PortailService {
   /** Signalement anonyme, transmis à l'agence qui publie l'annonce. */
   reportListing(id: string, body: { reasonCode: string; comment?: string | null; email?: string | null }): Observable<unknown> {
     return this.http.post(`/api/v1/portal/annonces/${id}/reports`, body);
+  }
+
+  alertConsent(): Observable<{ text: string }> {
+    return this.http.get<{ text: string }>('/api/v1/portal/alerts/consent');
+  }
+
+  createAlert(body: { phone: string; criteria: AlertCriteria; consent: boolean; locale?: string }): Observable<PortalAlert> {
+    return this.http.post<PortalAlert>('/api/v1/portal/alerts', body);
+  }
+
+  getAlert(token: string): Observable<PortalAlert> {
+    return this.http.get<PortalAlert>(`/api/v1/portal/alerts/${encodeURIComponent(token)}`);
+  }
+
+  stopAlert(token: string): Observable<PortalAlert> {
+    return this.http.delete<PortalAlert>(`/api/v1/portal/alerts/${encodeURIComponent(token)}`);
   }
 
   getListingById(id: string): Observable<Listing> {

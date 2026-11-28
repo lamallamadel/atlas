@@ -57,6 +57,13 @@ public class WhatsAppMessageProcessingService {
     /** Analyse des réponses aux propositions de biens ; absent dans certains tests. */
     private PitchReplyService pitchReplyService;
 
+    private com.example.backend.portal.PortalAlertService portalAlerts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPortalAlertService(com.example.backend.portal.PortalAlertService portalAlerts) {
+        this.portalAlerts = portalAlerts;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setPitchReplyService(PitchReplyService pitchReplyService) {
         this.pitchReplyService = pitchReplyService;
@@ -109,6 +116,14 @@ public class WhatsAppMessageProcessingService {
         String phoneNumber = message.getFrom();
         String messageContent = extractMessageContent(message);
         LocalDateTime timestamp = parseTimestamp(message.getTimestamp());
+
+        // « STOP » en réponse à une alerte du portail : on arrête les alertes du numéro, sans
+        // ouvrir de dossier pour ce simple désabonnement.
+        if (portalAlerts != null
+                && portalAlerts.onInboundWhatsApp(phoneNumber, messageContent) > 0) {
+            log.info("Alertes du portail arrêtées par réponse STOP ({})", providerMessageId);
+            return;
+        }
 
         String contactName = extractContactName(value);
 

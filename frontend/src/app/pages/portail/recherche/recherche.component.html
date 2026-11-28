@@ -88,6 +88,8 @@
       <p class="sr-count" style="margin: 0; font-size: 14px;">
         <strong style="color: var(--ds-marine);">{{totalCount}}</strong> {{totalCount <= 1 ? 'annonce trouvée' : 'annonces trouvées'}}
       </p>
+      <div class="sr-head-actions">
+      <ds-button variant="ghost" size="sm" prefixIcon="bell" (dsClick)="alertOpen = !alertOpen">Alerte WhatsApp</ds-button>
       <div class="sr-sort" style="width: 220px;">
         <ds-select
           label="Trier par"
@@ -96,7 +98,12 @@
           (valueChange)="onSortChange($event)">
         </ds-select>
       </div>
+      </div>
     </div>
+
+    @if (alertOpen) {
+      <app-portal-alert-panel [criteria]="alertCriteria()" (closed)="alertOpen = false"></app-portal-alert-panel>
+    }
 
     <!-- Empty state -->
     @if (displayedListings.length === 0) {

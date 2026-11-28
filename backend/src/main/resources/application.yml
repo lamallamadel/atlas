@@ -184,6 +184,17 @@ atlas:
       whatsapp-language: ${OWNER_ALERT_WHATSAPP_LANGUAGE:fr}
       # Jamais en production : écrit le lien dans les journaux si aucun fournisseur n'envoie.
       log-links: ${OWNER_ALERT_LOG_LINKS:false}
+  # Alertes WhatsApp du portail, sans compte (numéro + critères + consentement, loi 09-08).
+  # Modèle « utilitaire » Meta : {{1}} dans le corps (le texte de l'alerte), un bouton « lien »
+  # <site>/alertes/{{1}} (le jeton de gestion). Vide = aucun envoi (sauf journaux en développement).
+  portal:
+    alerts:
+      whatsapp-template: ${PORTAL_ALERT_WHATSAPP_TEMPLATE:}
+      whatsapp-language: ${PORTAL_ALERT_WHATSAPP_LANGUAGE:fr}
+      # Envoi des nouveautés : à la 7e minute de chaque heure, de 8 h à 21 h.
+      cron: ${PORTAL_ALERT_CRON:0 7 8-21 * * *}
+      # Jamais en production : écrit le message dans les journaux si aucun fournisseur n'envoie.
+      log-links: ${PORTAL_ALERT_LOG_LINKS:false}
   # Cas d'usage n°1, lot B : bourse aux mandats (R-PROP-07, R-PROP-11, R-PROP-16).
   marketplace:
     max-proposals: ${MARKETPLACE_MAX_PROPOSALS:5}

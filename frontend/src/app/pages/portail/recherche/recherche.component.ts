@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PortailService, Listing, FilterState, PortalFacets } from '../../../services/portail.service';
+import { PortailService, Listing, FilterState, PortalFacets, AlertCriteria, alertCriteriaFrom } from '../../../services/portail.service';
+import { PortalAlertPanelComponent } from '../alertes/portal-alert-panel.component';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { 
@@ -23,7 +24,8 @@ import {
       DsButtonComponent,
       DsIconComponent,
       DsSelectComponent,
-      DsBadgeComponent
+      DsBadgeComponent,
+      PortalAlertPanelComponent
     ]
 })
 export class RechercheComponent implements OnInit {
@@ -49,6 +51,10 @@ export class RechercheComponent implements OnInit {
     { value: 'prix-desc', label: 'Prix décroissant' },
     { value: 'surface-desc', label: 'Surface décroissante' }
   ];
+
+  /** Panneau « Alerte WhatsApp » : suit la recherche affichée. */
+  alertOpen = false;
+  alertCriteria(): AlertCriteria | null { return alertCriteriaFrom(this.filters); }
 
   leadModalOpen = false;
   selectedListing: Listing | null = null;

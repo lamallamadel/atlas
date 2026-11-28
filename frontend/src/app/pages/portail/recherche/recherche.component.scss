@@ -81,6 +81,7 @@
 .sr-count strong { color: var(--ds-text); }
 
 .sr-sort { display: flex; align-items: center; gap: var(--ds-space-3); }
+.sr-head-actions { display: flex; align-items: flex-end; gap: var(--ds-space-3); flex-wrap: wrap; justify-content: flex-end; }
 .sr-sort .at-form-select { width: auto; min-width: 160px; padding: var(--ds-space-2) var(--ds-space-8) var(--ds-space-2) var(--ds-space-3); font-size: var(--ds-text-xs); }
 
 /* GRID — shared with home */

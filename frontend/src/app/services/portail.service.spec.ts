@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { FilterState, PortailService } from './portail.service';
+import { FilterState, PortailService, alertCriteriaFrom, describeAlert } from './portail.service';
 
 describe('PortailService', () => {
   let service: PortailService;
@@ -67,5 +67,21 @@ describe('PortailService', () => {
     expect(listings[0].agent.initials).toBe('AD');
     expect(listings[0].pieces).toBe(3);
     expect(listings[1].pieces).toBeNull();
+  });
+});
+
+describe('alertes du portail', () => {
+  it('builds alert criteria from the search filters, city required', () => {
+    const base = { tx: 'location', ville: 'Tanger', prixMin: null, prixMax: 8000, surfMin: 60, surfMax: null, pieces: 3, sort: 'recent', page: 1, categorie: 'Appartement', quartier: 'Malabata' } as any;
+    expect(alertCriteriaFrom(base)).toEqual({ city: 'Tanger', transaction: 'RENT', district: 'Malabata', category: 'Appartement', priceMin: null, priceMax: 8000, surfaceMin: 60, rooms: 3 });
+    expect(alertCriteriaFrom({ ...base, ville: '' })).toBeNull();
+    expect(alertCriteriaFrom({ ...base, tx: '' })?.transaction).toBe('SALE');
+  });
+
+  it('describes the followed search', () => {
+    expect(describeAlert({ city: 'Tanger', transaction: 'SALE', category: 'Appartement', priceMax: 1600000 }))
+      .toBe('Appartement à vendre, Tanger, jusqu\'à 1 600 000 MAD');
+    expect(describeAlert({ city: 'Rabat', transaction: 'RENT', district: 'Agdal', rooms: 4 }))
+      .toBe('Bien à louer, Agdal, Rabat, 4 pièces et plus');
   });
 });
