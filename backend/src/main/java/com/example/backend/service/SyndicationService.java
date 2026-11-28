@@ -12,8 +12,41 @@ public class SyndicationService {
 
     private final AnnonceRepository annonceRepository;
 
+    /** Badge « Vérifié Atlas » ajouté au texte diffusé (absent : flux sans badge). */
+    private com.example.backend.portal.ListingVerificationService verification;
+
     public SyndicationService(AnnonceRepository annonceRepository) {
         this.annonceRepository = annonceRepository;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setVerification(
+            com.example.backend.portal.ListingVerificationService verification) {
+        this.verification = verification;
+    }
+
+    /**
+     * Texte diffusé : la description, puis la mention « Vérifié Atlas » et son lien quand l'agence
+     * est vérifiée. Protégé pour un bloc CDATA (une séquence « ]]> » ne peut pas le fermer).
+     */
+    String body(Annonce a) {
+        String text = a.getDescription() != null ? a.getDescription() : "";
+        if (verification != null) {
+            java.util.Optional<String> badge = verification.badge(a);
+            if (badge.isPresent()) {
+                text = text.isBlank() ? badge.get() : text + "\n\n" + badge.get();
+            }
+        }
+        return text.replace("]]>", "]]]]><![CDATA[>");
+    }
+
+    /** Élément structuré du lien de vérification (ignoré par un portail qui ne le lit pas). */
+    private void verificationElement(StringBuilder xml, Annonce a) {
+        if (verification != null && verification.badge(a).isPresent()) {
+            xml.append("    <verification_url>")
+                    .append(escapeXml(verification.verificationUrl(a.getId())))
+                    .append("</verification_url>\n");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -31,9 +64,8 @@ public class SyndicationService {
                     .append(escapeXml(a.getId().toString()))
                     .append("</reference>\n");
             xml.append("    <title>").append(escapeXml(a.getTitle())).append("</title>\n");
-            xml.append("    <description><![CDATA[")
-                    .append(a.getDescription() != null ? a.getDescription() : "")
-                    .append("]]></description>\n");
+            xml.append("    <description><![CDATA[").append(body(a)).append("]]></description>\n");
+            verificationElement(xml, a);
             xml.append("    <price>")
                     .append(a.getPrice() != null ? a.getPrice().toString() : "0")
                     .append("</price>\n");
@@ -79,9 +111,8 @@ public class SyndicationService {
             xml.append("  <advert>\n");
             xml.append("    <id>").append(escapeXml(a.getId().toString())).append("</id>\n");
             xml.append("    <subject>").append(escapeXml(a.getTitle())).append("</subject>\n");
-            xml.append("    <body><![CDATA[")
-                    .append(a.getDescription() != null ? a.getDescription() : "")
-                    .append("]]></body>\n");
+            xml.append("    <body><![CDATA[").append(body(a)).append("]]></body>\n");
+            verificationElement(xml, a);
             xml.append("    <price>")
                     .append(a.getPrice() != null ? a.getPrice().toString() : "0")
                     .append("</price>\n");

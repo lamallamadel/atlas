@@ -333,6 +333,32 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void verificationPage_vouchesForVerifiedAgencies_only() throws Exception {
+        Long detroit =
+                jdbc.queryForObject(
+                        "SELECT MIN(id) FROM annonce WHERE org_id = 'DEMO-DETROIT' AND status = 'PUBLISHED'",
+                        Long.class);
+        Long kech =
+                jdbc.queryForObject(
+                        "SELECT MIN(id) FROM annonce WHERE org_id = 'DEMO-KECH' AND status = 'PUBLISHED'",
+                        Long.class);
+        mockMvc.perform(get("/api/v1/portal/verification/" + detroit))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.publisherName").value("Agence du Détroit"))
+                .andExpect(
+                        jsonPath("$.listingUrl")
+                                .value(org.hamcrest.Matchers.endsWith("/annonces/" + detroit)));
+        if (kech != null) {
+            mockMvc.perform(get("/api/v1/portal/verification/" + kech))
+                    .andExpect(jsonPath("$.verified").value(false))
+                    .andExpect(jsonPath("$.agencyVerified").value(false));
+        }
+        mockMvc.perform(get("/api/v1/portal/verification/999999999"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void portalListsOwnerAndAgencyListings_withPhotos() throws Exception {
         String page =
                 mockMvc.perform(

@@ -105,6 +105,20 @@ export function describeAlert(c: AlertCriteria): string {
   return parts.join(', ');
 }
 
+/** Page publique « Vérifié Atlas » d'une annonce (lien ajouté aux flux Mubawab et Avito). */
+export interface ListingVerification {
+  annonceId: number;
+  title: string | null;
+  city: string | null;
+  publisherName: string;
+  published: boolean;
+  agencyVerified: boolean;
+  propertyVerified: boolean;
+  verified: boolean;
+  listingUrl: string | null;
+  checkedAt: string;
+}
+
 /** Valeurs des filtres présentes parmi les annonces publiées (`GET /api/v1/portal/facets`). */
 export interface PortalFacets {
   cities: string[];
@@ -245,6 +259,10 @@ export class PortailService {
   /** Signalement anonyme, transmis à l'agence qui publie l'annonce. */
   reportListing(id: string, body: { reasonCode: string; comment?: string | null; email?: string | null }): Observable<unknown> {
     return this.http.post(`/api/v1/portal/annonces/${id}/reports`, body);
+  }
+
+  verifyListing(id: string): Observable<ListingVerification> {
+    return this.http.get<ListingVerification>(`/api/v1/portal/verification/${encodeURIComponent(id)}`);
   }
 
   alertConsent(): Observable<{ text: string }> {

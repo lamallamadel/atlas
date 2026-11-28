@@ -87,4 +87,43 @@ class SyndicationServiceTest {
         String avitoXml = syndicationService.generateAvitoFeed("org1");
         assertThat(avitoXml).contains("<adverts>\n</adverts>");
     }
+
+    @Test
+    void verifiedAgency_getsTheAtlasBadgeAndLink_andCdataCannotBeClosed() {
+        com.example.backend.portal.ListingVerificationService verification =
+                org.mockito.Mockito.mock(
+                        com.example.backend.portal.ListingVerificationService.class);
+        syndicationService.setVerification(verification);
+        activeAnnonce.setDescription("Belle vue ]]> sur la mer");
+        when(verification.badge(activeAnnonce))
+                .thenReturn(
+                        java.util.Optional.of("✓ Vérifié Atlas. Vérifier : https://x/verifie/1"));
+        when(verification.verificationUrl(1L)).thenReturn("https://x/verifie/1");
+        when(annonceRepository.findByStatusAndOrgId(AnnonceStatus.PUBLISHED, "org1"))
+                .thenReturn(Arrays.asList(activeAnnonce));
+
+        String mubawab = syndicationService.generateMubawabFeed("org1");
+        assertThat(mubawab)
+                .contains(
+                        "<description><![CDATA[Belle vue ]]]]><![CDATA[> sur la mer\n\n"
+                                + "✓ Vérifié Atlas. Vérifier : https://x/verifie/1]]></description>")
+                .contains("<verification_url>https://x/verifie/1</verification_url>");
+        assertThat(syndicationService.generateAvitoFeed("org1"))
+                .contains("✓ Vérifié Atlas. Vérifier : https://x/verifie/1]]></body>");
+    }
+
+    @Test
+    void unverifiedAgency_getsNoBadge() {
+        com.example.backend.portal.ListingVerificationService verification =
+                org.mockito.Mockito.mock(
+                        com.example.backend.portal.ListingVerificationService.class);
+        syndicationService.setVerification(verification);
+        when(verification.badge(activeAnnonce)).thenReturn(java.util.Optional.empty());
+        when(annonceRepository.findByStatusAndOrgId(AnnonceStatus.PUBLISHED, "org1"))
+                .thenReturn(Arrays.asList(activeAnnonce));
+
+        assertThat(syndicationService.generateMubawabFeed("org1"))
+                .doesNotContain("Vérifié Atlas")
+                .doesNotContain("verification_url");
+    }
 }
