@@ -119,6 +119,21 @@ export interface ListingVerification {
   checkedAt: string;
 }
 
+/** Prix affiché au m² (MAD) : médiane, quartiles, nombre d'annonces. */
+export interface PriceStats { area: string; median: number; q1: number; q3: number; sample: number; }
+export interface PriceSide { city: PriceStats | null; districts: PriceStats[]; }
+export interface PriceMap {
+  city: string | null;
+  cities: string[];
+  category: string | null;
+  categories: string[];
+  sale: PriceSide;
+  rent: PriceSide;
+  minSample: number;
+  basis: 'ASKING_PRICES';
+  computedAt: string;
+}
+
 /** Valeurs des filtres présentes parmi les annonces publiées (`GET /api/v1/portal/facets`). */
 export interface PortalFacets {
   cities: string[];
@@ -259,6 +274,13 @@ export class PortailService {
   /** Signalement anonyme, transmis à l'agence qui publie l'annonce. */
   reportListing(id: string, body: { reasonCode: string; comment?: string | null; email?: string | null }): Observable<unknown> {
     return this.http.post(`/api/v1/portal/annonces/${id}/reports`, body);
+  }
+
+  priceMap(city?: string | null, category?: string | null): Observable<PriceMap> {
+    let params = new HttpParams();
+    if (city) params = params.set('city', city);
+    if (category) params = params.set('category', category);
+    return this.http.get<PriceMap>('/api/v1/portal/prices', { params });
   }
 
   verifyListing(id: string): Observable<ListingVerification> {

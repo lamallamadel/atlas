@@ -22,6 +22,7 @@
             <li><a routerLink="/recherche" [queryParams]="{tx:'vente'}" [class.active]="isActive('/recherche') && currentRoute.includes('vente')">Vente</a></li>
             <li><a routerLink="/recherche" [queryParams]="{tx:'location'}" [class.active]="isActive('/recherche') && currentRoute.includes('location')">Location</a></li>
             <li><a routerLink="/recherche" [class.active]="isActive('/recherche') && !currentRoute.includes('tx')">Toutes les annonces</a></li>
+            <li><a routerLink="/prix" [class.active]="isActive('/prix')">Prix au m²</a></li>
           </ul>
           <div class="pub-header-actions">
             <a routerLink="/proprietaire/inscription" class="at-btn at-btn-primary at-btn-sm">Publier mon bien</a>
@@ -78,6 +79,7 @@
       <a routerLink="/recherche" [queryParams]="{tx:'vente'}" (click)="closeMobileMenu()">Vente</a>
       <a routerLink="/recherche" [queryParams]="{tx:'location'}" (click)="closeMobileMenu()">Location</a>
       <a routerLink="/recherche" (click)="closeMobileMenu()">Toutes les annonces</a>
+      <a routerLink="/prix" (click)="closeMobileMenu()">Prix au m²</a>
       <a routerLink="/proprietaire/inscription" (click)="closeMobileMenu()">Publier mon bien →</a>
       <a routerLink="/pro" (click)="closeMobileMenu()">Espace Pro →</a>
     }
@@ -128,6 +130,7 @@
           <li><a routerLink="/recherche" [queryParams]="{tx:'vente'}">Vente</a></li>
           <li><a routerLink="/recherche" [queryParams]="{tx:'location'}">Location</a></li>
           <li><a routerLink="/recherche">Toutes les annonces</a></li>
+          <li><a routerLink="/prix">Prix au m²</a></li>
         </ul>
       </div>
     }

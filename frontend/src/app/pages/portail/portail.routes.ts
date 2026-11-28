@@ -16,6 +16,8 @@ export const PORTAIL_ROUTES: Routes = [
   { path: 'consentement/:token', component: ConsentementComponent },
   // Cas d'usage n°1 : le prospect suit son échange avec un propriétaire (lien reçu par WhatsApp ou e-mail).
   { path: 'contact/:token', component: ContactConversationComponent },
+  // Carte des prix : prix affichés au m², par ville et par quartier.
+  { path: 'prix', loadComponent: () => import('./prix/price-map.component').then(m => m.PriceMapComponent) },
   // Badge « Vérifié Atlas » des annonces diffusées sur Mubawab et Avito.
   { path: 'verifie/:id', loadComponent: () => import('./verifie/listing-verification.component').then(m => m.ListingVerificationComponent) },
   // Alertes WhatsApp sans compte : lien de gestion reçu dans chaque message.

@@ -160,8 +160,40 @@ public class PriceReferenceService {
                 "ASKING_PRICES");
     }
 
+    /**
+     * Annonce publiée ramenée à son prix au m², avec son quartier (fiche du bien, sinon adresse).
+     */
+    public record PricePoint(
+            Long annonceId, Long propertyId, String category, String district, double perM2) {}
+
+    /** Prix au m² des annonces publiées d'une ville, une par bien (carte des prix du portail). */
+    @Transactional(readOnly = true)
+    public List<PricePoint> pricePoints(String city, boolean rent) {
+        Collection<AnnonceType> types =
+                rent
+                        ? List.of(AnnonceType.RENT, AnnonceType.RENTAL, AnnonceType.LEASE)
+                        : List.of(AnnonceType.SALE);
+        List<Annonce> list =
+                onePerProperty(
+                        orgScope.unfiltered(
+                                () ->
+                                        annonces.findPublishedPricedInCity(
+                                                AnnonceStatus.PUBLISHED, city, types)));
+        Map<Long, String> districts = districtsOf(list);
+        return list.stream()
+                .map(
+                        a ->
+                                new PricePoint(
+                                        a.getId(),
+                                        a.getPropertyId(),
+                                        a.getCategory(),
+                                        districtOf(a, districts),
+                                        a.getPrice().doubleValue() / a.getSurface()))
+                .toList();
+    }
+
     /** Quantile par interpolation linéaire sur une liste triée. */
-    static double quantile(List<Double> sorted, double q) {
+    public static double quantile(List<Double> sorted, double q) {
         double pos = q * (sorted.size() - 1);
         int lo = (int) Math.floor(pos);
         int hi = (int) Math.ceil(pos);

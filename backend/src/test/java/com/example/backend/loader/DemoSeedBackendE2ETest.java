@@ -359,6 +359,22 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void priceMap_showsDistrictsWithEnoughAskingPrices() throws Exception {
+        mockMvc.perform(get("/api/v1/portal/prices?city=tanger"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.city").value("Tanger"))
+                .andExpect(jsonPath("$.category").value("Appartement"))
+                .andExpect(jsonPath("$.basis").value("ASKING_PRICES"))
+                .andExpect(jsonPath("$.sale.city.sample").value(greaterThanOrEqualTo(3)))
+                .andExpect(jsonPath("$.sale.districts[*].area", hasItem("Malabata")))
+                .andExpect(jsonPath("$.sale.districts[*].sample", not(hasItem(1))))
+                .andExpect(jsonPath("$.sale.districts[*].sample", not(hasItem(2))));
+        mockMvc.perform(get("/api/v1/portal/prices?city=Tanger&category=Villa"))
+                .andExpect(jsonPath("$.category").value("Villa"))
+                .andExpect(jsonPath("$.sale.districts[*].area", hasItem("Boubana")));
+    }
+
+    @Test
     void portalListsOwnerAndAgencyListings_withPhotos() throws Exception {
         String page =
                 mockMvc.perform(
