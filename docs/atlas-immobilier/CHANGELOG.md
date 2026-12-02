@@ -1,3 +1,12 @@
+# Changelog — v0.20-actions-2026-12-02
+
+Phase 2 du plan « transactions réussies » : suggestions d'action fondées sur les constats de l'agence (ADR 0006).
+- Trois règles évaluées toutes les 15 minutes sur les dossiers ouverts : contact sans appel ni message noté après 15 min ; dossier resté à une étape plus longtemps que 3 dossiers gagnés sur 4 de l'agence (5 gagnés au moins à cette étape) ; bien à plus de 15 % au-dessus du repère quand l'agence gagne moins souvent dans ce cas (5 dossiers clos au moins). Chaque suggestion cite les chiffres de l'agence qui la justifient.
+- Observation par défaut : les suggestions sont enregistrées (`next_action_signal`, migration V173) et mesurées sans être montrées. L'administrateur ou un manager choisit *Observation*, *Affichées* ou *Arrêtées* dans *Gagnés / perdus* → *Suggestions d'action*, où la mesure compare le taux de gain des dossiers dont la situation a été corrigée à celui des autres (à partir de 5 dossiers clos).
+- Affichées : carte « À faire maintenant » sur la fiche dossier, avec « C'est fait » et « Pas pertinent ». Une suggestion se ferme seule quand la situation change (appel noté, changement d'étape, prix revu) ou quand le dossier est clos.
+- Module `module.next_actions` ; API `GET /api/v1/next-actions?dossierId=`, `POST /api/v1/next-actions/{id}/feedback`, `GET /api/v1/next-actions/report`, `PUT /api/v1/next-actions/mode`.
+- Données démo : l'Agence du Détroit a les suggestions affichées (3 dossiers immobiles) ; les autres agences sont en observation.
+
 # Changelog — v0.19-gagnes-perdus-2026-12-02
 
 Phase 1 du plan « transactions réussies » : comprendre pourquoi l'agence gagne ou perd (lecture seule, ADR 0006).

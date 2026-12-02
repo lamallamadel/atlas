@@ -80,3 +80,23 @@ des annonces publiées comparables de la ville, l'annonce elle-même exclue, 3 r
 durée médiane de chaque étape pour les gagnés et les perdus ; raisons. **Aucun taux ni aucune
 médiane sous 5 dossiers.** Le repère est celui d'aujourd'hui, pas celui du jour de la vente : c'est
 dit sous la page.
+
+## Suite : phase 2, suggestions d'action (2026-12-02)
+
+Trois règles, chacune justifiée par les dossiers clos de l'agence sur 12 mois (`NextActionService`) :
+`LEAD_UNANSWERED` (nouveau dossier sans premier contact après 15 min, jusqu'à 7 jours),
+`STAGE_STALLED` (temps à l'étape actuelle au-delà du 3e quartile des gagnés de l'agence, 5 gagnés au
+moins, 1 jour au minimum) et `PRICE_ABOVE_REFERENCE` (écart au repère > 15 % quand le taux de gain
+de ces dossiers, sur 5 au moins, est inférieur au taux moyen). Les constats sont recalculés au plus
+une fois par heure et par agence.
+
+Chaque déclenchement est une ligne de `next_action_signal` : ouverte tant que la situation dure,
+résolue `CLEARED` quand elle change, `CLOSED` quand le dossier est clos sans qu'elle ait changé. Le
+retour de l'agent (« C'est fait », « Pas pertinent ») masque la suggestion sans la résoudre : c'est
+la situation du dossier qui fait foi.
+
+**Observation par défaut** (`organization_settings.learning.nextActions = SHADOW`) : on mesure
+avant de montrer. La mesure compare le taux de gain des dossiers clos selon que la situation a été
+corrigée ou non. Ce n'est pas une preuve de causalité (les dossiers corrigés peuvent être ceux que
+l'agent jugeait prometteurs) ; c'est l'indicateur qui décide de passer en affichage, pas une
+garantie.
