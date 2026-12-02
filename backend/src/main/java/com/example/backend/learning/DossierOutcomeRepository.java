@@ -21,6 +21,20 @@ public interface DossierOutcomeRepository extends JpaRepository<DossierOutcomeEn
      */
     List<DossierOutcomeEntity> findByLearnableTrueAndFeatureVersion(String featureVersion);
 
+    /** Issues d'une agence closes depuis une date (analyse gagnés / perdus). */
+    List<DossierOutcomeEntity> findByOrgIdAndClosedAtGreaterThanEqual(
+            String orgId, LocalDateTime since);
+
+    /**
+     * Historique des statuts de dossiers, dans l'ordre : (dossier, code de départ, code d'arrivée,
+     * statut de départ, date, statut d'arrivée).
+     */
+    @Query(
+            "SELECT h.dossierId, h.fromCode, h.toCode, h.fromStatus, h.transitionedAt, h.toStatus"
+                    + " FROM DossierStatusHistory h WHERE h.dossierId IN :ids"
+                    + " ORDER BY h.dossierId, h.transitionedAt, h.id")
+    List<Object[]> findHistory(@Param("ids") Collection<Long> dossierIds);
+
     // --- Rattrapage --------------------------------------------------------------------------
 
     /** Dossiers clos sans issue enregistrée. */

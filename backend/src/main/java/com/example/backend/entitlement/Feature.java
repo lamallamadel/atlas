@@ -25,6 +25,7 @@ public enum Feature {
     MODULE_MANDATE_MARKETPLACE("module.mandate_marketplace", "Bourse aux mandats", true),
     MODULE_LEAD_AUTO_ACK(
             "module.lead_auto_ack", "Accusé de réception automatique des contacts", false),
+    MODULE_WIN_LOSS("module.win_loss", "Analyse des dossiers gagnés et perdus", true),
 
     ADDON_EXPORT("addon.export", "Export des leads", true),
     ADDON_ESIGN("addon.esign", "Signature électronique", true),

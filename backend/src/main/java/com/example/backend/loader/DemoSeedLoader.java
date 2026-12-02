@@ -1,5 +1,6 @@
 package com.example.backend.loader;
 
+import com.example.backend.learning.DossierOutcomeService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,7 @@ import java.sql.SQLException;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
@@ -45,9 +47,11 @@ public class DemoSeedLoader {
     static final String JSON_MARKER = "/*json*/";
 
     private final DataSource dataSource;
+    private final ObjectProvider<DossierOutcomeService> outcomes;
 
-    public DemoSeedLoader(DataSource dataSource) {
+    public DemoSeedLoader(DataSource dataSource, ObjectProvider<DossierOutcomeService> outcomes) {
         this.dataSource = dataSource;
+        this.outcomes = outcomes;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -65,6 +69,7 @@ public class DemoSeedLoader {
                 log.info(
                         "Données de démonstration chargées : 10 agences, 10 propriétaires, 20"
                                 + " biens. Comptes : page de connexion, « Comptes démo ».");
+                recordOutcomes();
             } catch (RuntimeException | SQLException | IOException e) {
                 c.rollback();
                 log.error("Données de démonstration non chargées : {}", e.getMessage(), e);
@@ -73,6 +78,20 @@ public class DemoSeedLoader {
             }
         } catch (SQLException e) {
             log.error("Données de démonstration non chargées : {}", e.getMessage(), e);
+        }
+    }
+
+    /** Issues des dossiers clos du seed, sans attendre le rattrapage nocturne (ADR 0006). */
+    private void recordOutcomes() {
+        DossierOutcomeService service = outcomes.getIfAvailable();
+        if (service == null) {
+            return;
+        }
+        try {
+            DossierOutcomeService.ReconcileResult r = service.reconcile(10);
+            log.info("Issues des dossiers clos de démonstration : {}", r.recorded());
+        } catch (RuntimeException e) {
+            log.warn("Issues des dossiers clos de démonstration non écrites : {}", e.getMessage());
         }
     }
 
