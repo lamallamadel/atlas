@@ -220,7 +220,7 @@ public class PortalPublicController {
     }
 
     /** IP du visiteur derrière Cloudflare et Nginx. */
-    static String clientIp(HttpServletRequest http) {
+    public static String clientIp(HttpServletRequest http) {
         String cf = http.getHeader("CF-Connecting-IP");
         if (cf != null && !cf.isBlank()) {
             return cf.trim();

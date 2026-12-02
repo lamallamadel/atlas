@@ -121,6 +121,8 @@ docker-compose down
 
 **Closing (`closing/`, phase 3):** `closing_condition` rows (party, due date, status, linked `TaskEntity`) are seeded when a dossier reaches `CRM_COMPROMISE_SIGNED` (after commit) or on demand; `ClosingReminderService` messages the client 7 and 2 days before a due date through `OutboundMessageService` (WhatsApp template `closing_condition_reminder`, else email; always `TRANSACTIONNEL` consent). `CompromisDraftService` builds a Moroccan sale-agreement draft in MAD from dossier data only (amounts in words via `MontantEnLettres`); missing data stays `[à compléter]`. After-commit listeners use a `TransactionTemplate` (REQUIRES_NEW) with the catch outside, never `@Transactional(REQUIRES_NEW)` + inner catch.
 
+**Online visit booking (`visits/`, phase 4):** portal visitors book a visit on an agency listing (`/api/v1/portal/annonces/{id}/visit-slots` and `/visits`) within the agency's visit hours (`organization_settings.visits`, off by default, set in *Équipe*). Free slots = visit hours minus non-cancelled appointments of the agents (listing agent first). Booking creates the portal lead through `PublicLeadService.createLead(..., announce=false)` (no routing/auto-ack event), assigns it, creates the appointment and a `visit_booking` row whose unique `slot_key` (`agent|start`, nulled on cancel) blocks double booking. `VisitConfirmationService` sends WhatsApp `visit_booking_confirmation` or email after commit, with the `/visite/<token>` link. Owner listings are excluded.
+
 **Agency modules (`entitlement/`):** `@RequiresFeature(Feature.X)` on a controller returns 403 `FEATURE_DISABLED` when the module is off for the org (`feature_flag`; no row = enabled; `core.*` always on). Webhooks from providers use `@SkipFeatureCheck`.
 
 **Outbound messaging:** Outbox pattern with retry/DLQ for WhatsApp, email, SMS.
@@ -133,10 +135,10 @@ docker-compose down
 - **PostgreSQL 16** in Docker/staging/prod; **H2** for local dev and unit tests
 - Multi-tenant `org_id` on all tables
 - **Flyway migrations are split into three folders** under `backend/src/main/resources/db/`:
-  - **`migration/`** — cross-database base migrations (V1–V174 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
+  - **`migration/`** — cross-database base migrations (V1–V175 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
   - **`migration-postgres/`** — PostgreSQL-only optimizations (V100–V107+): partial indexes, GIN/full-text, PL/pgSQL, upserts.
   - **`migration-h2/`** — H2-only variants (V200+) for cases where the base migration cannot be made portable. Do NOT put H2-specific DDL in the base `migration/` folder.
-- **Next available version numbers:** V175+ (highest is `V174__Create_closing_condition.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V175+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
+- **Next available version numbers:** V176+ (highest is `V175__Create_visit_booking.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V176+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
 - In production the DB may have additional migrations applied outside this repo; always check before picking a version number: `SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5`.
 
 ### Spring Profiles

@@ -21,5 +21,7 @@ export const PORTAIL_ROUTES: Routes = [
   // Badge « Vérifié Atlas » des annonces diffusées sur Mubawab et Avito.
   { path: 'verifie/:id', loadComponent: () => import('./verifie/listing-verification.component').then(m => m.ListingVerificationComponent) },
   // Alertes WhatsApp sans compte : lien de gestion reçu dans chaque message.
+  // Visite réservée en ligne : lien personnel reçu avec la confirmation (voir, annuler).
+  { path: 'visite/:token', loadComponent: () => import('./visite/visit-booking.component').then(m => m.VisitBookingComponent) },
   { path: 'alertes/:token', loadComponent: () => import('./alertes/portal-alert.component').then(m => m.PortalAlertComponent) },
 ];

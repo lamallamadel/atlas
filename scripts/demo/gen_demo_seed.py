@@ -264,7 +264,7 @@ w("-- Quota de propositions par offre : Atlantic Habitat est sur l'offre Essenti
 insert("organization_settings", [dict(org_id=q("DEMO-ATLANTIC"), settings=js({"quotas": {"maxMandateProposalsMonth": 5}}), version="1",
                                        created_at=ago(100), updated_at=ago(100), whatsapp_quota_tier="1", verified_pro=q(True)),
                                   # Suggestions d'action affichées à l'Agence du Détroit (les autres restent en observation).
-                                  dict(org_id=q("DEMO-DETROIT"), settings=js({"learning": {"nextActions": "ON"}}), version="1",
+                                  dict(org_id=q("DEMO-DETROIT"), settings=js({"learning": {"nextActions": "ON"}, "visits": {"enabled": True, "days": [1, 2, 3, 4, 5, 6], "start": "10:00", "end": "18:00", "slotMinutes": 45, "minNoticeHours": 3, "horizonDays": 14}}), version="1",
                                        created_at=ago(30), updated_at=ago(30), whatsapp_quota_tier="1", verified_pro=q(True))])
 
 # ------------------------------------------------------------------ biens

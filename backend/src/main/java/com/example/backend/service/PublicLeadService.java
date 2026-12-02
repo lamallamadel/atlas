@@ -90,8 +90,26 @@ public class PublicLeadService {
         return annonceRepository.findById(id).filter(PublicLeadService::isPubliclyVisible);
     }
 
+    /** Annonce, même retirée depuis (lien de visite d'un bien vendu entre-temps). */
+    @Transactional(readOnly = true)
+    public Optional<Annonce> findAnyAnnonce(Long id) {
+        return id == null ? Optional.empty() : annonceRepository.findById(id);
+    }
+
     @Transactional
     public void submit(PortalLeadRequest request, String ipAddress, String userAgent) {
+        createLead(request, ipAddress, userAgent, true);
+    }
+
+    /**
+     * Crée le dossier d'une demande publique et renvoie son id. {@code announce} publie {@link
+     * PortalLeadCreatedEvent} (distribution et accusé de réception) ; la réservation de visite en
+     * ligne s'en passe : elle attribue le dossier à l'agent du créneau et envoie sa propre
+     * confirmation.
+     */
+    @Transactional
+    public Long createLead(
+            PortalLeadRequest request, String ipAddress, String userAgent, boolean announce) {
         if (!Boolean.TRUE.equals(request.getConsent())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -162,13 +180,16 @@ public class PublicLeadService {
                                 });
             }
             recordContactConsent(created.getId(), phone, email, source, ipAddress, userAgent);
-            events.publishEvent(new PortalLeadCreatedEvent(created.getId(), orgId));
+            if (announce) {
+                events.publishEvent(new PortalLeadCreatedEvent(created.getId(), orgId));
+            }
             log.info(
                     "Public lead received: dossierId={}, orgId={}, caseType={}, source={}",
                     created.getId(),
                     orgId,
                     caseType,
                     source);
+            return created.getId();
         } finally {
             if (previousOrg != null) {
                 TenantContext.setOrgId(previousOrg);
@@ -232,6 +253,7 @@ public class PublicLeadService {
         String label =
                 switch (requestType) {
                     case "VISIT" -> "Demande de visite";
+                    case "VISIT_BOOKED" -> "Visite réservée en ligne";
                     case "DEMO" -> "Demande de démo";
                     case "CONTACT" -> "Message depuis le site";
                     default -> "Demande d'information";

@@ -87,7 +87,7 @@ INSERT INTO agency_zone (org_id, city, district, created_at, updated_at, created
 -- Quota de propositions par offre : Atlantic Habitat est sur l'offre Essentiel (5 par mois)
 INSERT INTO organization_settings (org_id, settings, version, created_at, updated_at, whatsapp_quota_tier, verified_pro) VALUES
     ('DEMO-ATLANTIC', '{"quotas": {"maxMandateProposalsMonth": 5}}' /*json*/, 1, CURRENT_TIMESTAMP - INTERVAL '100' DAY, CURRENT_TIMESTAMP - INTERVAL '100' DAY, 1, TRUE),
-    ('DEMO-DETROIT', '{"learning": {"nextActions": "ON"}}' /*json*/, 1, CURRENT_TIMESTAMP - INTERVAL '30' DAY, CURRENT_TIMESTAMP - INTERVAL '30' DAY, 1, TRUE);
+    ('DEMO-DETROIT', '{"learning": {"nextActions": "ON"}, "visits": {"enabled": true, "days": [1, 2, 3, 4, 5, 6], "start": "10:00", "end": "18:00", "slotMinutes": 45, "minNoticeHours": 3, "horizonDays": 14}}' /*json*/, 1, CURRENT_TIMESTAMP - INTERVAL '30' DAY, CURRENT_TIMESTAMP - INTERVAL '30' DAY, 1, TRUE);
 
 -- Biens des propriétaires (20)
 INSERT INTO property (org_id, title, property_type, transaction_type, city, district, address, surface, rooms, expected_price, currency, description, land_title_number, verification_status, created_at, updated_at, created_by, updated_by) VALUES

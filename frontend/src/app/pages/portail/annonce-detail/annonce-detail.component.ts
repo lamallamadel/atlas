@@ -3,7 +3,8 @@ import { Component, OnInit, inject } from '@angular/core';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PortailService, Listing, REPORT_REASONS } from '../../../services/portail.service';
+import { PortailService, Listing, REPORT_REASONS, VisitAvailability } from '../../../services/portail.service';
+import { VisitBookingPanelComponent, visitDateLabel } from './visit-booking-panel.component';
 import { VitrineService, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -12,7 +13,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
     selector: 'app-annonce-detail',
     templateUrl: './annonce-detail.component.html',
     styleUrls: ['./annonce-detail.component.scss'],
-    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe]
+    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent]
 })
 export class AnnonceDetailComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);
@@ -24,6 +25,10 @@ export class AnnonceDetailComponent implements OnInit {
   galleryIndex = 0;
   leadModalOpen = false;
   leadModalType: 'visite' | 'message' = 'visite';
+  /** Créneaux réservables en ligne, quand l'agence les ouvre. */
+  visitAvailability: VisitAvailability | null = null;
+  /** Le visiteur préfère proposer ses disponibilités plutôt que choisir un créneau. */
+  visitRequestMode = false;
   reportModalOpen = false;
   leadSubmitted = false;
   leadSending = false;
@@ -54,6 +59,7 @@ export class AnnonceDetailComponent implements OnInit {
           }
           this.listing = res;
           this.galleryIndex = 0;
+          this.loadVisitSlots();
           
           // Load similar listings
           this.portailService.searchAnnonces({
@@ -85,7 +91,28 @@ export class AnnonceDetailComponent implements OnInit {
   galleryNext(): void { if (this.listing) this.galleryIndex = (this.galleryIndex + 1) % this.images.length; }
   setGalleryIndex(i: number): void { this.galleryIndex = i; }
 
-  openLeadModal(type: 'visite' | 'message'): void { this.leadModalType = type; this.leadModalOpen = true; this.leadSubmitted = false; this.leadError = ''; }
+  get canBookOnline(): boolean { return !!this.visitAvailability?.enabled; }
+
+  /** « samedi 5 décembre à 10:00 » : premier créneau libre, sous le bouton. */
+  get firstSlotLabel(): string {
+    const first = this.visitAvailability?.days[0];
+    if (!first?.times.length) return '';
+    return visitDateLabel(`${first.date}T${first.times[0]}`, this.i18n.lang(), {
+      weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    }).replace(/^./, c => c.toLocaleLowerCase('fr-FR'));
+  }
+
+  /** Disponibilités de l'agence ; sans réponse, la demande classique reste proposée. */
+  loadVisitSlots(): void {
+    const id = this.listing?.id;
+    if (!id) return;
+    this.portailService.visitSlots(id).subscribe({
+      next: a => this.visitAvailability = a,
+      error: () => this.visitAvailability = null,
+    });
+  }
+
+  openLeadModal(type: 'visite' | 'message'): void { this.leadModalType = type; this.leadModalOpen = true; this.leadSubmitted = false; this.leadError = ''; this.visitRequestMode = false; }
   closeLeadModal(): void { this.leadModalOpen = false; }
 
   submitLead(): void {

@@ -135,6 +135,7 @@ Les agences publient aussi 49 annonces de leur stock propre (hors bourse, sans b
 10. **Agent** (Détroit) : *Dossiers* → Mounir Chaoui (« Qualifié » depuis 10 jours) : carte « À faire maintenant » ; « C'est fait » la retire. Côté administrateur : *Gagnés / perdus* → *Suggestions d'action* (mode *Affichées* au Détroit, *Observation* ailleurs).
 11. **Agent** (Casa Prestige) : *Dossiers* → mandat de l'appartement haut standing Anfa (offre acceptée) → *Générer compromis* : projet à 3 850 000 MAD en lettres, TF 30211/C, honoraires 2 % ; *Poser la liste de départ* ajoute les conditions et leurs tâches.
 12. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
+13. **Portail** : fiche d'une annonce de l'Agence du Détroit → *Réserver une visite* : jours et heures libres (lundi au samedi, 10 h – 18 h, par 45 min), puis confirmation et lien `/visite/<jeton>` pour annuler. Côté agence : le dossier arrive attribué avec son rendez-vous ; *Équipe* → *Visites réservées en ligne* pour changer les horaires.
 
 ## Modifier les données
 

@@ -28,6 +28,7 @@ import com.example.backend.entity.VisitProposalEntity;
 import com.example.backend.entity.WorkflowTransition;
 import com.example.backend.learning.DossierOutcomeEntity;
 import com.example.backend.learning.NextActionSignalEntity;
+import com.example.backend.visits.VisitBookingEntity;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManagerFactory;
 import java.lang.reflect.Method;
@@ -79,6 +80,7 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     DossierOutcomeEntity.class,
                     NextActionSignalEntity.class,
                     ClosingConditionEntity.class,
+                    VisitBookingEntity.class,
                     LeadActivity.class,
                     LeadConversationEntity.class,
                     LeadScore.class,

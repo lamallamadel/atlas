@@ -26,6 +26,7 @@ import {
 } from '../../services/agency-role';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { TeamInviteDialogComponent, TeamInviteDialogData } from './team-invite-dialog.component';
+import { VisitSettingsCardComponent } from '../../components/visits/visit-settings-card.component';
 
 /**
  * Écran « Équipe » : membres de l'agence et leur rôle. Le manager invite des agents ;
@@ -47,6 +48,7 @@ import { TeamInviteDialogComponent, TeamInviteDialogData } from './team-invite-d
     DsSwitchComponent,
     DsTableComponent,
     PageHeaderComponent,
+    VisitSettingsCardComponent,
   ],
   template: `
     <div class="pro-page ds-form-stack team-page">
@@ -177,6 +179,8 @@ import { TeamInviteDialogComponent, TeamInviteDialogData } from './team-invite-d
           }
         </div>
       </ds-card>
+
+      <app-visit-settings-card />
     </div>
   `,
   styles: [`

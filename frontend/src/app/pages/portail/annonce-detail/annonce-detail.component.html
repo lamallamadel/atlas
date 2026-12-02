@@ -139,8 +139,11 @@
           <div class="ad-contact-btns">
             <button class="at-btn at-btn-primary" style="width:100%;justify-content:center;" (click)="openLeadModal('visite')">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              {{ 'Planifier une visite' | t }}
+              {{ (canBookOnline ? 'Réserver une visite' : 'Planifier une visite') | t }}
             </button>
+            @if (canBookOnline && visitAvailability!.days.length > 0) {
+              <p class="ad-visit-hint">{{ 'Prochain créneau libre : {date}' | t: { date: firstSlotLabel } }}</p>
+            }
             <button class="at-btn at-btn-secondary" style="width:100%;justify-content:center;" (click)="openLeadModal('message')">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
               {{ 'Envoyer un message' | t }}
@@ -179,18 +182,27 @@
     class="at-modal"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="lead-title"
     tabindex="-1"
     (click)="$event.stopPropagation()"
     (keydown.enter)="$event.stopPropagation()"
     (keydown.space)="$event.stopPropagation()"
   >
     <div class="at-modal-header">
-      <h2>{{ (leadModalType === 'visite' ? 'Planifier une visite' : 'Envoyer un message') | t }}</h2>
+      <h2 id="lead-title">{{ (leadModalType === 'visite' ? (canBookOnline && !visitRequestMode ? 'Réserver une visite' : 'Planifier une visite') : 'Envoyer un message') | t }}</h2>
       <button class="at-modal-close" (click)="closeLeadModal()" [attr.aria-label]="'Fermer' | t">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
-    @if (!leadSubmitted) {
+    @if (leadModalType === 'visite' && canBookOnline && !visitRequestMode && listing) {
+      <div class="at-modal-body">
+        <app-visit-booking-panel
+          [annonceId]="listing.id"
+          [availability]="visitAvailability!"
+          (requestInstead)="visitRequestMode = true"
+          (slotTaken)="loadVisitSlots()" />
+      </div>
+    } @else if (!leadSubmitted) {
       <div class="at-modal-body">
         <div class="at-form-stack">
           <div class="at-form-group">
@@ -226,7 +238,7 @@
         </div>
       </div>
     }
-    @if (leadSubmitted) {
+    @if (leadSubmitted && !(leadModalType === 'visite' && canBookOnline && !visitRequestMode)) {
       <div class="at-modal-body" style="text-align:center;padding:var(--ds-space-8)">
         <div style="width:60px;height:60px;border-radius:50%;background:var(--ds-success-hl);display:flex;align-items:center;justify-content:center;margin:0 auto var(--ds-space-5);">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--ds-success)" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>

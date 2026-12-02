@@ -49,7 +49,7 @@ import { serverMessage } from '../../../components/annonce-publication-panel.com
     .al-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
     .al-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ds-space-2); }
     .al-legal { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
-    .al-legal a { display: inline; min-height: 0; min-width: 0; padding: 0; color: var(--ds-marine); }
+    .al-legal a { display: inline; min-height: 0; min-width: 0; padding: 0; color: var(--ds-marine); text-decoration: underline; }
   `],
 })
 export class PortalAlertComponent implements OnInit {

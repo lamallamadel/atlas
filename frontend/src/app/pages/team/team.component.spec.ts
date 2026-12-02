@@ -12,6 +12,7 @@ import { TeamMember } from '../../services/team-api.service';
 const ALL = (r: HttpRequest<unknown>) => r.url === '/api/v1/team' && r.params.get('includeDisabled') === 'true';
 
 const SETTINGS = '/api/v1/team/settings';
+const VISITS = '/api/v1/visits/settings';
 
 const MEMBERS: TeamMember[] = [
   { userId: 'admin-1', name: 'Adel', email: 'adel@agence.ma', role: 'ADMIN', enabled: true },
@@ -31,6 +32,8 @@ describe('TeamComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne(ALL).flush(MEMBERS);
     httpMock.expectOne(SETTINGS).flush({ restrictAgentsToOwnDossiers: false });
+    // La carte des visites en ligne charge ses propres réglages (module désactivé ici).
+    httpMock.expectOne(VISITS).flush({}, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     return fixture;
   }
@@ -129,6 +132,8 @@ describe('TeamComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne(ALL).flush([{ userId: 'agent-1', name: 'agent-1' }]);
     httpMock.expectOne(SETTINGS).flush({ restrictAgentsToOwnDossiers: false });
+    // La carte des visites en ligne charge ses propres réglages (module désactivé ici).
+    httpMock.expectOne(VISITS).flush({}, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Rôles indisponibles');
     expect(fixture.nativeElement.querySelectorAll('tbody ds-select').length).toBe(0);
@@ -157,6 +162,8 @@ describe('TeamComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne(ALL).flush(MEMBERS);
     httpMock.expectOne(SETTINGS).flush({ restrictAgentsToOwnDossiers: true });
+    // La carte des visites en ligne charge ses propres réglages (module désactivé ici).
+    httpMock.expectOne(VISITS).flush({}, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('ds-switch')).toBeNull();
     expect(text(fixture.nativeElement)).toContain('ne voit que ses dossiers et ceux à attribuer');

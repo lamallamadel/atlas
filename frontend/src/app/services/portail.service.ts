@@ -80,6 +80,57 @@ export interface PortalAlert {
   sentCount: number;
 }
 
+/** Créneaux de visite réservables en ligne (`GET /api/v1/portal/annonces/{id}/visit-slots`). */
+export interface VisitAvailability {
+  /** L'agence ouvre la réservation en ligne pour cette annonce. */
+  enabled: boolean;
+  slotMinutes: number;
+  /** Jours qui ont au moins un créneau libre ; heures « HH:mm ». */
+  days: { date: string; times: string[] }[];
+}
+
+/** Une visite réservée, vue par le visiteur (lien personnel). */
+export interface VisitBooking {
+  token: string;
+  status: 'BOOKED' | 'CANCELLED' | 'PAST';
+  start: string;
+  end: string;
+  annonceId: number;
+  annonceTitle: string | null;
+  city: string | null;
+  /** Adresse du bien, tant que la visite tient. */
+  address: string | null;
+  agency: string | null;
+  /** Numéro masqué. */
+  phone: string;
+  cancellable: boolean;
+}
+
+export interface VisitBookingRequest {
+  /** Début du créneau, heure locale « 2026-12-07T10:00 ». */
+  start: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  consent: boolean;
+  lang: 'fr' | 'ar';
+}
+
+/** Message d'erreur d'une réservation (texte source français, à traduire). */
+export function visitBookingErrorMessage(err: unknown): string {
+  const detail = String((err as { error?: { detail?: string } })?.error?.detail ?? '');
+  const code = detail.split(':')[0];
+  switch (code) {
+    case 'SLOT_TAKEN': return 'Ce créneau vient d\'être pris. Choisissez-en un autre.';
+    case 'ALREADY_BOOKED': return 'Vous avez déjà une visite prévue pour ce bien.';
+    case 'TOO_MANY_BOOKINGS': return 'Vous avez déjà 3 visites à venir. Annulez-en une pour en réserver une autre.';
+    case 'PHONE_INVALID': return 'Indiquez un numéro de téléphone valide.';
+    case 'CONSENT_REQUIRED': return 'Cochez la case pour accepter d\'être recontacté(e).';
+    case 'VISITS_UNAVAILABLE': return 'Cette annonce ne propose plus de réservation en ligne.';
+    default: return 'La visite n\'a pas pu être réservée. Réessayez dans un instant.';
+  }
+}
+
 /** Critères d'alerte tirés des filtres de la recherche (la ville et la transaction sont requises). */
 export function alertCriteriaFrom(f: FilterState): AlertCriteria | null {
   if (!f.ville) return null;
@@ -308,6 +359,22 @@ export class PortailService {
 
   stopAlert(token: string): Observable<PortalAlert> {
     return this.http.delete<PortalAlert>(`/api/v1/portal/alerts/${encodeURIComponent(token)}`);
+  }
+
+  visitSlots(annonceId: string | number): Observable<VisitAvailability> {
+    return this.http.get<VisitAvailability>(`/api/v1/portal/annonces/${encodeURIComponent(String(annonceId))}/visit-slots`);
+  }
+
+  bookVisit(annonceId: string | number, body: VisitBookingRequest): Observable<VisitBooking> {
+    return this.http.post<VisitBooking>(`/api/v1/portal/annonces/${encodeURIComponent(String(annonceId))}/visits`, body);
+  }
+
+  getVisit(token: string): Observable<VisitBooking> {
+    return this.http.get<VisitBooking>(`/api/v1/portal/visits/${encodeURIComponent(token)}`);
+  }
+
+  cancelVisit(token: string): Observable<VisitBooking> {
+    return this.http.delete<VisitBooking>(`/api/v1/portal/visits/${encodeURIComponent(token)}`);
   }
 
   getListingById(id: string): Observable<Listing> {

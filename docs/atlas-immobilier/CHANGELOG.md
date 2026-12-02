@@ -1,3 +1,14 @@
+# Changelog — v0.22-visites-2026-12-02
+
+Phase 4 du plan « transactions réussies » : la visite réservée en ligne, sans appel.
+- Fiche annonce du portail : « Réserver une visite » propose les jours et les heures où un agent de l'agence est libre (ni rendez-vous dans son agenda, ni visite déjà réservée), sous le bouton le premier créneau libre. Le visiteur choisit, laisse son nom, son téléphone (e-mail facultatif) et coche l'accord « être recontacté(e) ». Le nom de l'agent n'est pas montré. « Aucun créneau ne vous convient ? » renvoie à la demande de visite classique.
+- À la réservation, le créneau est revérifié (deux visiteurs ne peuvent pas prendre le même agent à la même heure) ; l'agent de l'annonce passe en premier, sinon le moins chargé. Le dossier du visiteur est créé dans l'agence comme une demande du portail, attribué à cet agent, avec le rendez-vous à l'adresse du bien ; l'agent est notifié.
+- Confirmation au visiteur, en français ou en arabe selon la langue du portail : WhatsApp quand l'agence a configuré son numéro (modèle `visit_booking_confirmation`, à faire approuver par Meta), sinon e-mail ; lien personnel `/visite/<jeton>` pour revoir la visite et l'annuler. L'annulation libère le créneau, annule le rendez-vous et prévient l'agent ; une visite annulée par l'agence apparaît annulée sur le lien.
+- Garde-fous : au plus 3 visites à venir par numéro, une seule par bien ; annonces de particuliers exclues (leurs visites passent par le fil du propriétaire).
+- Réglage dans *Équipe* → *Visites réservées en ligne* (administrateur et manager) : jours, première et dernière heure, durée d'une visite (30 à 90 min), délai de prévenance, horizon. Fermé par défaut. Module `module.visit_booking`.
+- API publique `GET /api/v1/portal/annonces/{id}/visit-slots`, `POST /api/v1/portal/annonces/{id}/visits`, `GET` et `DELETE /api/v1/portal/visits/{jeton}` ; réglages `GET`/`PUT /api/v1/visits/settings`. Migration V175 (`visit_booking`).
+- Données démo : l'Agence du Détroit ouvre ses visites du lundi au samedi, 10 h – 18 h, par 45 min.
+
 # Changelog — v0.21-dernier-km-2026-12-02
 
 Phase 3 du plan « transactions réussies » : le dernier kilomètre, du compromis à l'acte.
