@@ -128,6 +128,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/marketplace/marketplace-request.component').then(m => m.MarketplaceRequestComponent),
         data: { animation: 'MarketplaceProposalPage' }
       },
+      // Pilotage — pourquoi l'agence gagne ou perd ses dossiers (phase 1, lecture seule)
+      {
+        path: 'gagnes-perdus',
+        loadComponent: () => import('./pages/win-loss/win-loss.component').then(m => m.WinLossComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'WinLossPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
+      },
       {
         path: 'zones',
         loadComponent: () => import('./pages/zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),

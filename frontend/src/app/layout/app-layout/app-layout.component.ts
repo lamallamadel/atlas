@@ -4,6 +4,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } fro
 import { AuthService } from '../../services/auth.service';
 import { isManagerOrAdmin } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
+import { FeatureService } from '../../services/feature.service';
 import { ThemeService } from '../../services/theme.service';
 import { DossierApiService } from '../../services/dossier-api.service';
 import { NotificationApiService } from '../../services/notification-api.service';
@@ -67,6 +68,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
    * groupement ; le manager et l'admin le voient pour créer le premier.
    */
   readonly hasCoop = signal(false);
+  readonly features = inject(FeatureService);
   private coopApi = inject(CoopApiService);
   public themeService = inject(ThemeService);
   private dossierApiService = inject(DossierApiService);
@@ -165,6 +167,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
         error: () => this.hasB2bDemos.set(false),
       })
     );
+    this.features.load();
     this.subscriptions.add(
       this.coopApi.groupCount().subscribe({
         next: count => this.hasCoop.set(count > 0 || this.canSeeTeam),

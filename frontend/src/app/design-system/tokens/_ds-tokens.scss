@@ -24,6 +24,9 @@
   --ds-marine-light: #1a4472;
   --ds-marine-hover: #07203a;
   --ds-marine-hl:    #dce8f2;
+  /* Séries de graphiques gagnés / perdus (validées : clarté, chroma, daltonisme, contraste 3:1) */
+  --ds-chart-won:    #3a7bb5;
+  --ds-chart-lost:   #b55126;
 
   /* ── Terracotta — accent (warmer, redder copper) ── */
   --ds-primary:        #b55126; /* 5:1 sur blanc, 4,8:1 en fond sous texte blanc (WCAG 1.4.3) ; était #c85a2a, 4,2:1 */
@@ -121,6 +124,8 @@
   --ds-marine-light: #6aaad8;
   --ds-marine-hover: #3a7bb5;
   --ds-marine-hl:    #15273a;
+  --ds-chart-won:    #4a8fc4;
+  --ds-chart-lost:   #c8633a;
 
   --ds-primary:        #e08658;
   --ds-primary-hover:  #c8633a;
