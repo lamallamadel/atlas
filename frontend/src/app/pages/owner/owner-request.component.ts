@@ -264,6 +264,8 @@ export class OwnerRequestComponent implements OnInit {
   readonly recommended = signal<RecommendedAgency[]>([]);
   /** Indices de performance publiés, par organisation d'agence. */
   readonly performances = signal<Record<string, AgencyPerformance>>({});
+  /** Agences déjà demandées (une seule requête par agence, même pendant le chargement). */
+  private readonly performanceAsked = new Set<string>();
 
   perfLine(orgId: string): string | null {
     return performanceSummary(this.performances()[orgId]);
@@ -274,8 +276,9 @@ export class OwnerRequestComponent implements OnInit {
       ...(this.req()?.proposals ?? []).map(p => p.agencyOrgId),
       ...this.recommended().map(a => a.orgId),
     ]);
-    const missing = [...ids].filter(id => id && !(id in this.performances()));
+    const missing = [...ids].filter(id => id && !this.performanceAsked.has(id));
     if (!missing.length) return;
+    missing.forEach(id => this.performanceAsked.add(id));
     this.api.agencyPerformance(missing).subscribe({
       next: list => this.performances.update(m => ({ ...m, ...Object.fromEntries(list.map(p => [p.agencyOrgId, p])) })),
       error: () => undefined,

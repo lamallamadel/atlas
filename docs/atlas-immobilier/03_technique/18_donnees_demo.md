@@ -128,6 +128,8 @@ Les agences publient aussi 49 annonces de leur stock propre (hors bourse, sans b
 5. **Agence non vérifiée** : directeur ou manager de Kech Immo Nouvelle → *Mandats* : chemin de vérification, demande en cours d'examen.
 6. **Propriétaire** (Nadia I.) : fiche de l'appartement de Malabata → *Repère de prix* ; Karim B. → demande de la villa de Boubana : net vendeur des trois propositions.
 7. **Administrateur** (Détroit) : *Équipe* → *Distribution des leads* : choisir le tour de rôle, puis envoyer un contact depuis le portail.
+8. **Administrateur** (Détroit) : *Mandats* → *Profil* → *Indice de performance* : première réponse aux leads en 14 min ; activer « Montrer mon indice aux propriétaires », puis Karim B. le voit sous la proposition de l'Agence du Détroit.
+9. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
 
 ## Modifier les données
 

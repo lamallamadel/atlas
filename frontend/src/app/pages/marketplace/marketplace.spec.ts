@@ -88,7 +88,13 @@ function setup(params: Record<string, string>, extra: unknown[] = []) {
 }
 
 describe('Bourse aux mandats', () => {
-  afterEach(() => { current?.verify(); current = null; });
+  afterEach(() => {
+    // Indices de performance publiés des agences : chargés en plus, sans effet sur ces parcours.
+    current?.match(r => r.url.includes('/agencies/performance')).forEach(r => r.flush([]));
+    current?.match(r => r.url.endsWith('/marketplace-profile/performance')).forEach(r => r.flush({ indicators: [] }));
+    current?.verify();
+    current = null;
+  });
 
   it('formate la commission', () => {
     expect(commissionLabel('PERCENT', 2.5, 'SELLER')).toBe('2,5 % · Propriétaire');

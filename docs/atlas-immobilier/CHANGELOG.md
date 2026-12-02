@@ -1,3 +1,13 @@
+# Changelog — v0.17-donnee-2026-12-02
+
+Phase « donnée » de la contre-critique fonctionnelle (spec 13 § 19).
+- Indice de performance des agences : 5 indicateurs mesurés dans Atlas sur 12 mois (première réponse aux leads du web, proposition sur la bourse, première offre après signature, écart offre acceptée / prix affiché, mandats menés à terme), comparés à la médiane des agences des mêmes villes. Privé par défaut (Profil de la bourse) ; publié sur décision de l'administrateur ou d'un manager, et alors montré aux propriétaires pour les seuls indicateurs mesurés au moins 3 fois.
+- Alertes WhatsApp sans compte depuis la recherche du portail : numéro, critères, consentement explicite conservé mot pour mot (loi 09-08), au plus un message par jour, lien de gestion `/alertes/<jeton>`, réponse STOP. Migration V171 (`portal_alert`). Modèle WhatsApp à faire approuver par Meta (`PORTAL_ALERT_WHATSAPP_TEMPLATE`).
+- Badge « Vérifié Atlas » dans les flux Mubawab et Avito (agence vérifiée) : mention et lien en fin de texte, élément `<verification_url>`, page publique `/verifie/<id>`. Les blocs CDATA ne peuvent plus être refermés par le texte d'une annonce.
+- Carte des prix `/prix` : prix affichés au m² par ville et par quartier, vente ou location, par type de bien (quartier affiché à partir de 3 annonces).
+- Portail public en arabe (bouton « العربية », `?lang=ar`) : sens de lecture de droite à gauche, polices arabes, 226 textes traduits ; `npm run check:portal-i18n` (ajouté à la CI) liste les textes sans traduction.
+- Données démo : premier appel des leads web (délais différents selon les agences).
+
 # Changelog — v0.16-vendeur-2026-11-28
 
 Phase « vendeur » de la contre-critique fonctionnelle du 28 novembre 2026 (spec 13 § 18).
