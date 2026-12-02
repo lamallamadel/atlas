@@ -1,3 +1,4 @@
+import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, viewChild, inject } from '@angular/core';
@@ -84,6 +85,7 @@ export interface WhatsAppTemplate {
     imports: [
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
+        DossierNextActionsComponent,
       CommonModule,
       DossierMatchingComponent,
       FormsModule, 

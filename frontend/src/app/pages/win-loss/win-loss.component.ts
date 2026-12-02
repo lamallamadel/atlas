@@ -18,6 +18,14 @@ import {
   formatRate,
   smallSampleNote,
 } from '../../services/win-loss-api.service';
+import { FeatureService } from '../../services/feature.service';
+import {
+  NEXT_ACTIONS_FEATURE,
+  NEXT_ACTION_MODES,
+  NextActionMode,
+  NextActionReport,
+  NextActionsApiService,
+} from '../../services/next-actions-api.service';
 
 interface SegmentGroup {
   id: string;
@@ -181,6 +189,54 @@ interface SegmentGroup {
             }
           </div>
 
+          @if (actionsReport(); as ar) {
+            <ds-card elevation="xs" class="wl-card" id="suggestions">
+              <div class="wl-card__head">
+                <div>
+                  <h2 class="wl-card__title" id="wl-actions">Suggestions d’action</h2>
+                  <p class="wl-card__hint">Trois règles tirées de ces constats, évaluées toutes les 15 minutes sur les dossiers ouverts. La mesure compare les dossiers dont la situation a été corrigée aux autres, une fois clos.</p>
+                </div>
+              </div>
+              <div class="wl-period" role="group" aria-label="Affichage des suggestions">
+                @for (m of modes; track m.value) {
+                  <ds-filter-chip [active]="ar.mode === m.value" [disabled]="modeSaving()" (toggled)="setMode(m.value)">{{ m.label }}</ds-filter-chip>
+                }
+              </div>
+              <p class="wl-mode-hint" aria-live="polite">{{ modeHint(ar.mode) }}</p>
+              <div class="wl-table-wrap">
+                <table class="wl-table" aria-labelledby="wl-actions">
+                  <thead>
+                    <tr>
+                      <th scope="col">Règle</th>
+                      <th scope="col" class="num">Déclenchées</th>
+                      <th scope="col" class="num">En cours</th>
+                      <th scope="col" class="num">Corrigées</th>
+                      <th scope="col" class="num">Closes sans correction</th>
+                      <th scope="col" class="num">Gain si corrigé</th>
+                      <th scope="col" class="num">Gain sinon</th>
+                      <th scope="col" class="num"><abbr title="Retours des agents : marquées « C’est fait » / « Pas pertinent »">Faites / écartées</abbr></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of ar.rules; track r.rule) {
+                      <tr>
+                        <th scope="row">{{ r.label }}</th>
+                        <td class="num">{{ r.raised }}</td>
+                        <td class="num">{{ r.open }}</td>
+                        <td class="num">{{ r.cleared }}</td>
+                        <td class="num">{{ r.closedWhileOpen }}</td>
+                        <td class="num" [title]="r.clearedClosed + ' dossier(s) clos'">{{ r.wonAfterClearedRate === null ? '—' : rate(r.wonAfterClearedRate) }}</td>
+                        <td class="num" [title]="r.openClosed + ' dossier(s) clos'">{{ r.wonWhileOpenRate === null ? '—' : rate(r.wonWhileOpenRate) }}</td>
+                        <td class="num">{{ r.shown ? r.done + ' / ' + r.notRelevant : '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="wl-note">Suggestions des {{ ar.months }} derniers mois. Un taux de gain n’est donné qu’à partir de {{ ar.minSample }} dossiers clos ; « — » sinon. Les retours (« C’est fait », « Pas pertinent ») ne comptent qu’une fois les suggestions affichées.</p>
+            </ds-card>
+          }
+
           <p class="wl-footnote">
             Dossiers clos du {{ sinceLabel() }} à aujourd'hui. Un taux n'est donné qu'à partir de {{ d.minSample }} dossiers clos.
             Premier contact : premier message envoyé ou première action notée dans Atlas (un appel non noté n'est pas vu).
@@ -231,6 +287,14 @@ interface SegmentGroup {
     .wl-footnote { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); line-height: 1.6; }
     .wl-footnote a { color: var(--ds-marine); padding: 0; min-height: 0; min-width: 0; display: inline; }
     .wl-error { margin: 0; color: var(--ds-error); }
+    .wl-mode-hint { margin: var(--ds-space-2) 0 var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+    .wl-table-wrap { overflow-x: auto; }
+    .wl-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-sm); }
+    .wl-table th, .wl-table td { padding: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--ds-border); text-align: start; color: var(--ds-text); }
+    .wl-table thead th { font-size: var(--ds-text-xs); font-weight: 600; color: var(--ds-text-muted); white-space: nowrap; }
+    .wl-table tbody th { font-weight: 500; }
+    .wl-table abbr { text-decoration: none; cursor: help; }
+    .wl-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
     @media (max-width: 640px) {
       .wl-stage { grid-template-columns: 1fr; }
       .wl-stage__row { grid-template-columns: 1fr 4.5rem; }
@@ -239,6 +303,12 @@ interface SegmentGroup {
 })
 export class WinLossComponent implements OnInit {
   private readonly api = inject(WinLossApiService);
+  private readonly actionsApi = inject(NextActionsApiService);
+  private readonly features = inject(FeatureService);
+
+  readonly modes = NEXT_ACTION_MODES;
+  readonly actionsReport = signal<NextActionReport | null>(null);
+  readonly modeSaving = signal(false);
 
   readonly periods = WIN_LOSS_PERIODS;
   readonly months = signal(12);
@@ -289,6 +359,22 @@ export class WinLossComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    if (this.features.isEnabled(NEXT_ACTIONS_FEATURE)) {
+      this.actionsApi.report(12).subscribe({ next: r => this.actionsReport.set(r), error: () => this.actionsReport.set(null) });
+    }
+  }
+
+  modeHint(mode: NextActionMode): string {
+    return this.modes.find(m => m.value === mode)?.hint ?? '';
+  }
+
+  setMode(mode: NextActionMode): void {
+    if (this.actionsReport()?.mode === mode) return;
+    this.modeSaving.set(true);
+    this.actionsApi.setMode(mode).subscribe({
+      next: r => { this.actionsReport.set(r); this.modeSaving.set(false); },
+      error: () => this.modeSaving.set(false),
+    });
   }
 
   select(months: number): void {

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { WinLossComponent } from './win-loss.component';
 import { WinLoss, formatDays, formatRate, smallSampleNote } from '../../services/win-loss-api.service';
+import { NextActionReport } from '../../services/next-actions-api.service';
 
 const URL = (months: number) => (r: HttpRequest<unknown>) =>
   r.url === '/api/v1/learning/win-loss' && r.params.get('months') === String(months);
@@ -39,6 +40,17 @@ const DATA: WinLoss = {
   ],
 };
 
+const REPORT: NextActionReport = {
+  mode: 'SHADOW',
+  months: 12,
+  minSample: 5,
+  rules: [
+    { rule: 'LEAD_UNANSWERED', label: 'Contact sans réponse après 15\u00a0min', raised: 12, open: 2, cleared: 8, closedWhileOpen: 2,
+      shown: 0, done: 0, notRelevant: 0, wonAfterClearedRate: 0.6, clearedClosed: 5, wonWhileOpenRate: null, openClosed: 2 },
+  ],
+};
+const REPORT_URL = (r: HttpRequest<unknown>) => r.url === '/api/v1/next-actions/report';
+
 describe('WinLossComponent', () => {
   let httpMock: HttpTestingController;
   const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
@@ -47,6 +59,7 @@ describe('WinLossComponent', () => {
     const fixture = TestBed.createComponent(WinLossComponent);
     fixture.detectChanges();
     httpMock.expectOne(URL(12)).flush(data);
+    httpMock.expectOne(REPORT_URL).flush(REPORT);
     fixture.detectChanges();
     return fixture;
   }
@@ -93,6 +106,24 @@ describe('WinLossComponent', () => {
     httpMock.expectOne(URL(3)).flush({ ...DATA, months: 3, closed: 0, won: 0, lost: 0 });
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Aucun dossier clos sur la période');
+  });
+
+  it('measures the suggestions and lets a manager show them', () => {
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+    const table = el.querySelector('.wl-table') as HTMLElement;
+    expect(text(table)).toContain('Contact sans réponse après 15 min');
+    expect(text(table)).toContain('60 %');
+    expect(text(el)).toContain('calculées et mesurées, sans être montrées');
+
+    const chips = Array.from(el.querySelectorAll('#suggestions ds-filter-chip button')) as HTMLButtonElement[];
+    chips.find(b => b.textContent!.includes('Affichées'))!.click();
+    const req = httpMock.expectOne('/api/v1/next-actions/mode');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ mode: 'ON' });
+    req.flush({ ...REPORT, mode: 'ON' });
+    fixture.detectChanges();
+    expect(text(el)).toContain('apparaissent sur la fiche des dossiers');
   });
 
   it('formats rates and durations', () => {
