@@ -3,9 +3,9 @@ from flask_cors import CORS
 from prometheus_client import Counter, Histogram, generate_latest, REGISTRY
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
-from services.prediction_service import PredictionService
+from services.prediction_service import FeatureVersionMismatch, PredictionService
 from services.training_service import TrainingService
 from services.model_registry import ModelRegistry
 
@@ -30,7 +30,7 @@ training_service = TrainingService(model_registry)
 def health_check():
     return jsonify({
         'status': 'healthy',
-        'timestamp': datetime.utcnow().isoformat(),
+        'timestamp': datetime.now(timezone.utc).isoformat(),
         'model_version': model_registry.get_active_model_version()
     })
 
@@ -45,13 +45,17 @@ def predict():
         
         org_id = data.get('org_id', 'default')
         features = data['features']
-        
-        result = prediction_service.predict(features, org_id)
-        
+
+        result = prediction_service.predict(features, org_id, data.get('feature_version'))
+
         prediction_counter.labels(model_version=result['model_version']).inc()
-        
+
         return jsonify(result), 200
-    
+
+    except FeatureVersionMismatch as e:
+        return jsonify({'error': str(e), 'code': 'FEATURE_VERSION_MISMATCH'}), 409
+    except (FileNotFoundError, ValueError) as e:
+        return jsonify({'error': str(e), 'code': 'NO_MODEL'}), 404
     except Exception as e:
         logger.error(f"Prediction error: {str(e)}", exc_info=True)
         return jsonify({'error': str(e)}), 500
@@ -67,7 +71,7 @@ def predict_batch():
         org_id = data.get('org_id', 'default')
         batch = data['batch']
         
-        results = prediction_service.predict_batch(batch, org_id)
+        results = prediction_service.predict_batch(batch, org_id, data.get('feature_version'))
         
         return jsonify({
             'predictions': results,
@@ -83,14 +87,13 @@ def train_model():
     try:
         data = request.get_json() or {}
         org_id = data.get('org_id', 'default')
-        
-        result = training_service.train_model(org_id)
-        
-        if result['status'] == 'success':
-            training_counter.labels(status='success').inc()
-        else:
-            training_counter.labels(status='failure').inc()
-        
+        if not isinstance(data.get('samples'), list):
+            return jsonify({'error': 'samples (list of {features, label}) is required'}), 400
+
+        result = training_service.train_model(
+            org_id, data['samples'], data.get('feature_version')
+        )
+        training_counter.labels(status=result['status']).inc()
         return jsonify(result), 200
     
     except Exception as e:

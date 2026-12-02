@@ -1,0 +1,41 @@
+name: ML service CI
+
+on:
+  pull_request:
+    branches:
+      - master
+      - develop
+    paths:
+      - 'ml-service/**'
+      - '.github/workflows/ml-service-ci.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - 'ml-service/**'
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test ml-service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: ml-service/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest -v
+
+      - name: Build image
+        run: docker build -t ml-service:ci .

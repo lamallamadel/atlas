@@ -143,6 +143,11 @@ services:
       BRAIN_VISION_URL: http://brain:8000
       BRAIN_API_KEY: ${BRAIN_API_KEY:-change-me-in-production}
 
+      # Modèle de conversion (profil « ml ») : l'entraînement mensuel n'a lieu que si le seuil
+      # de dossiers clos exploitables est atteint (GET /api/v1/admin/learning/data-quality).
+      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:5000}
+      ML_TRAINING_ENABLED: ${ML_TRAINING_ENABLED:-false}
+
       # Heure du Maroc : créneaux de visite, réception des messages WhatsApp
       TZ: ${TZ:-Africa/Casablanca}
       # WhatsApp Cloud API : jeton saisi dans Meta > WhatsApp > Configuration > Verify token
@@ -257,6 +262,30 @@ services:
       - prometheus
 
   # ========== OPTIONAL ==========
+  # Modèle de conversion gagné / perdu. Sans authentification : jamais exposé hors du réseau
+  # Docker. Démarrage : docker compose --profile ml up -d ml-service
+  ml-service:
+    build:
+      context: ../ml-service
+      dockerfile: Dockerfile
+    container_name: ml_service
+    restart: unless-stopped
+    expose:
+      - "5000"
+    environment:
+      MODEL_PATH: /app/models
+      ML_MIN_SAMPLES: ${ML_MIN_SAMPLES:-300}
+      ML_MIN_PER_CLASS: ${ML_MIN_PER_CLASS:-30}
+    volumes:
+      - ml_models:/app/models
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://localhost:5000/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    profiles: [ "ml" ]
+
   ollama:
     image: ollama/ollama:latest
     container_name: ollama
@@ -297,5 +326,7 @@ volumes:
     name: prometheus_data
   grafana_data:
     name: grafana_data
+  ml_models:
+    name: ml_models
   ollama_data:
     name: ollama_data

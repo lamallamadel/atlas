@@ -2,7 +2,7 @@ import os
 import joblib
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -25,8 +25,10 @@ class ModelRegistry:
     
     def _save_registry(self):
         registry_file = self.base_path / 'registry.json'
-        with open(registry_file, 'w') as f:
+        tmp = registry_file.with_suffix('.json.tmp')
+        with open(tmp, 'w') as f:
             json.dump(self.active_models, f, indent=2)
+        os.replace(tmp, registry_file)
     
     def get_model_path(self, org_id: str, version: str = None) -> Path:
         if version:
@@ -42,24 +44,25 @@ class ModelRegistry:
         return self.base_path / org_id / f'metadata_v{version}.json'
     
     def save_model(self, org_id: str, model, metadata: dict) -> str:
+        self._load_active_models()
         org_path = self.base_path / org_id
         org_path.mkdir(parents=True, exist_ok=True)
         
-        version = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+        version = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
         
         model_path = self.get_model_path(org_id, version)
         joblib.dump(model, model_path)
         logger.info(f"Model saved: {model_path}")
         
         metadata['version'] = version
-        metadata['created_at'] = datetime.utcnow().isoformat()
+        metadata['created_at'] = datetime.now(timezone.utc).isoformat()
         metadata_path = self.get_metadata_path(org_id, version)
         with open(metadata_path, 'w') as f:
             json.dump(metadata, f, indent=2)
         
         self.active_models[org_id] = {
             'version': version,
-            'activated_at': datetime.utcnow().isoformat(),
+            'activated_at': datetime.now(timezone.utc).isoformat(),
             'metadata': metadata
         }
         self._save_registry()
@@ -85,6 +88,8 @@ class ModelRegistry:
             return json.load(f)
     
     def get_active_model_version(self, org_id: str = 'default') -> Optional[str]:
+        # Relu à chaque appel : gunicorn lance plusieurs processus, un seul a entraîné le modèle.
+        self._load_active_models()
         return self.active_models.get(org_id, {}).get('version')
     
     def list_versions(self, org_id: str) -> List[dict]:
@@ -111,10 +116,11 @@ class ModelRegistry:
             raise ValueError(f"Version {version} not found for org {org_id}")
         
         metadata = self.load_metadata(org_id, version)
-        
+        self._load_active_models()
+
         self.active_models[org_id] = {
             'version': version,
-            'activated_at': datetime.utcnow().isoformat(),
+            'activated_at': datetime.now(timezone.utc).isoformat(),
             'metadata': metadata,
             'rollback': True
         }
@@ -145,5 +151,7 @@ class ModelRegistry:
             'activated_at': self.active_models[org_id].get('activated_at'),
             'metrics': metadata.get('metrics', {}),
             'feature_names': metadata.get('feature_names', []),
+            'feature_version': metadata.get('feature_version'),
+            'class_counts': metadata.get('class_counts', {}),
             'training_data_size': metadata.get('training_data_size', 0)
         }

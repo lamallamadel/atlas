@@ -1,144 +1,116 @@
-import numpy as np
+"""Prédiction de l'issue d'un dossier avec le modèle actif.
+
+Les variables sont alignées par nom sur celles de l'entraînement (métadonnées du modèle). Une
+version de variables différente de celle du modèle est refusée : mieux vaut aucun score qu'un score
+calculé sur des colonnes décalées.
+"""
+
 import logging
-from typing import Dict, List
+from typing import Dict, List, Optional
+
+import numpy as np
+
 from services.model_registry import ModelRegistry
+from services.training_service import vectorize
 
 logger = logging.getLogger(__name__)
+
+
+class FeatureVersionMismatch(ValueError):
+    pass
+
 
 class PredictionService:
     def __init__(self, model_registry: ModelRegistry):
         self.model_registry = model_registry
-        self.feature_names = [
-            'lead_source_score',
-            'response_time_minutes',
-            'inbound_messages_count',
-            'outbound_messages_count',
-            'appointments_count',
-            'has_property',
-            'property_price',
-            'property_has_photos',
-            'engagement_rate',
-            'days_since_creation',
-            'market_activity_score'
-        ]
-    
-    def predict(self, features: Dict, org_id: str = 'default') -> Dict:
-        try:
-            model = self.model_registry.load_model(org_id)
-            metadata = self.model_registry.load_metadata(org_id)
-            
-            feature_vector = self._prepare_features(features)
-            
-            prediction_proba = model.predict_proba([feature_vector])[0]
-            prediction = int(model.predict([feature_vector])[0])
-            
-            conversion_probability = float(prediction_proba[1] if len(prediction_proba) > 1 else 0.0)
-            
-            confidence = self._calculate_confidence(prediction_proba)
-            
-            return {
-                'prediction': prediction,
-                'conversion_probability': round(conversion_probability, 4),
-                'confidence': round(confidence, 4),
-                'model_version': self.model_registry.get_active_model_version(org_id),
-                'recommended_action': self._get_recommended_action(conversion_probability, confidence),
-                'feature_contributions': self._get_feature_contributions(model, feature_vector)
-            }
-        
-        except Exception as e:
-            logger.error(f"Prediction error for org {org_id}: {str(e)}", exc_info=True)
-            raise
-    
-    def predict_batch(self, batch: List[Dict], org_id: str = 'default') -> List[Dict]:
+
+    def predict(
+        self, features: Dict, org_id: str = 'default', feature_version: Optional[str] = None
+    ) -> Dict:
+        model = self.model_registry.load_model(org_id)
+        metadata = self.model_registry.load_metadata(org_id)
+        feature_names = metadata.get('feature_names') or []
+        expected = metadata.get('feature_version')
+        if not feature_names or not expected:
+            raise FeatureVersionMismatch(
+                'Active model has no feature metadata; retrain it with the current backend'
+            )
+        if feature_version != expected:
+            raise FeatureVersionMismatch(
+                f'Model expects features {expected}, got {feature_version}'
+            )
+
+        vector = vectorize([features or {}], feature_names)
+        proba = model.predict_proba(vector)[0]
+        probability = float(proba[1]) if len(proba) > 1 else 0.0
+        return {
+            'prediction': int(probability >= 0.5),
+            'conversion_probability': round(probability, 4),
+            'confidence': round(float(np.max(proba)), 4),
+            'level': self._level(probability, metadata),
+            'model_version': self.model_registry.get_active_model_version(org_id),
+            'feature_version': expected,
+            'recommended_action': self._recommended_action(probability),
+            'unknown_features': sorted(set(features or {}) - set(feature_names)),
+            'feature_contributions': self._contributions(model, feature_names, vector[0]),
+        }
+
+    def predict_batch(
+        self, batch: List[Dict], org_id: str = 'default', feature_version: Optional[str] = None
+    ) -> List[Dict]:
         results = []
         for features in batch:
             try:
-                result = self.predict(features, org_id)
-                results.append(result)
-            except Exception as e:
-                logger.error(f"Batch prediction error: {str(e)}")
-                results.append({
-                    'error': str(e),
-                    'features': features
-                })
+                results.append(self.predict(features, org_id, feature_version))
+            except Exception as e:  # noqa: BLE001 - une ligne en erreur n'arrête pas le lot
+                logger.error('Batch prediction error: %s', e)
+                results.append({'error': str(e)})
         return results
-    
+
     def get_feature_importance(self, org_id: str = 'default') -> Dict:
-        try:
-            model = self.model_registry.load_model(org_id)
-            
-            if hasattr(model, 'feature_importances_'):
-                importances = model.feature_importances_
-            else:
-                return {'error': 'Model does not support feature importance'}
-            
-            feature_importance = [
-                {
-                    'feature': name,
-                    'importance': float(importance),
-                    'rank': rank + 1
-                }
-                for rank, (name, importance) in enumerate(
-                    sorted(zip(self.feature_names, importances), 
-                           key=lambda x: x[1], reverse=True)
-                )
-            ]
-            
-            return {
-                'features': feature_importance,
-                'model_version': self.model_registry.get_active_model_version(org_id)
-            }
-        
-        except Exception as e:
-            logger.error(f"Feature importance error: {str(e)}", exc_info=True)
-            raise
-    
-    def _prepare_features(self, features: Dict) -> List[float]:
-        return [
-            float(features.get('lead_source_score', 10)),
-            float(features.get('response_time_minutes', 120)),
-            float(features.get('inbound_messages_count', 0)),
-            float(features.get('outbound_messages_count', 0)),
-            float(features.get('appointments_count', 0)),
-            float(features.get('has_property', 0)),
-            float(features.get('property_price', 0)),
-            float(features.get('property_has_photos', 0)),
-            float(features.get('engagement_rate', 0)),
-            float(features.get('days_since_creation', 0)),
-            float(features.get('market_activity_score', 50))
-        ]
-    
-    def _calculate_confidence(self, prediction_proba: np.ndarray) -> float:
-        return float(np.max(prediction_proba))
-    
-    def _get_recommended_action(self, probability: float, confidence: float) -> str:
-        if probability >= 0.7 and confidence >= 0.8:
+        model = self.model_registry.load_model(org_id)
+        metadata = self.model_registry.load_metadata(org_id)
+        names = metadata.get('feature_names') or []
+        if not hasattr(model, 'feature_importances_') or len(names) != len(
+            model.feature_importances_
+        ):
+            return {'error': 'Model does not support feature importance'}
+        ranked = sorted(zip(names, model.feature_importances_), key=lambda x: x[1], reverse=True)
+        return {
+            'features': [
+                {'feature': name, 'importance': float(value), 'rank': rank + 1}
+                for rank, (name, value) in enumerate(ranked)
+            ],
+            'model_version': self.model_registry.get_active_model_version(org_id),
+            'feature_version': metadata.get('feature_version'),
+        }
+
+    @staticmethod
+    def _level(probability: float, metadata: dict) -> str:
+        """Trois niveaux, relatifs au taux de gain observé : pas de pourcentage trompeur."""
+        base = float(metadata.get('metrics', {}).get('base_rate') or 0.5)
+        if probability >= min(0.95, base * 1.5):
+            return 'HIGH'
+        if probability <= base * 0.5:
+            return 'LOW'
+        return 'MEDIUM'
+
+    @staticmethod
+    def _recommended_action(probability: float) -> str:
+        if probability >= 0.7:
             return 'HIGH_PRIORITY'
-        elif probability >= 0.5 and confidence >= 0.7:
+        if probability >= 0.5:
             return 'MEDIUM_PRIORITY'
-        elif probability >= 0.3:
+        if probability >= 0.3:
             return 'NURTURE'
-        else:
-            return 'LOW_PRIORITY'
-    
-    def _get_feature_contributions(self, model, feature_vector: List[float]) -> List[Dict]:
-        try:
-            if hasattr(model, 'feature_importances_'):
-                importances = model.feature_importances_
-                
-                contributions = []
-                for i, (name, value, importance) in enumerate(
-                    zip(self.feature_names, feature_vector, importances)
-                ):
-                    contributions.append({
-                        'feature': name,
-                        'value': float(value),
-                        'contribution': float(value * importance)
-                    })
-                
-                return sorted(contributions, key=lambda x: abs(x['contribution']), reverse=True)[:5]
-            
+        return 'LOW_PRIORITY'
+
+    @staticmethod
+    def _contributions(model, feature_names: List[str], vector: np.ndarray) -> List[Dict]:
+        if not hasattr(model, 'feature_importances_'):
             return []
-        except Exception as e:
-            logger.error(f"Error calculating feature contributions: {str(e)}")
-            return []
+        items = [
+            {'feature': name, 'value': float(value), 'contribution': float(value * importance)}
+            for name, value, importance in zip(feature_names, vector, model.feature_importances_)
+        ]
+        return sorted(items, key=lambda x: abs(x['contribution']), reverse=True)[:5]
