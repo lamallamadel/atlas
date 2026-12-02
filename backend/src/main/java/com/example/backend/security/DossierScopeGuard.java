@@ -1,5 +1,6 @@
 package com.example.backend.security;
 
+import com.example.backend.closing.ClosingConditionEntity;
 import com.example.backend.entity.ActivityEntity;
 import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.AppointmentEntity;
@@ -77,6 +78,7 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     DossierStatusHistory.class,
                     DossierOutcomeEntity.class,
                     NextActionSignalEntity.class,
+                    ClosingConditionEntity.class,
                     LeadActivity.class,
                     LeadConversationEntity.class,
                     LeadScore.class,

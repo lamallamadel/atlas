@@ -14,10 +14,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Enregistre l'issue des dossiers clos : à chaque clôture (après validation de la transaction, pour
@@ -37,40 +39,48 @@ public class DossierOutcomeService {
     private final ConversionFeatures features;
     private final OrgScope orgScope;
     private final LearningDataService quality;
+    private final TransactionTemplate newTransaction;
 
     public DossierOutcomeService(
             DossierOutcomeRepository outcomes,
             MLPredictionRepository predictions,
             ConversionFeatures features,
             OrgScope orgScope,
-            LearningDataService quality) {
+            LearningDataService quality,
+            PlatformTransactionManager transactionManager) {
         this.outcomes = outcomes;
         this.predictions = predictions;
         this.features = features;
         this.orgScope = orgScope;
         this.quality = quality;
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     public record ReconcileResult(int recorded, int removed) {}
 
     /** Clôture ou réouverture d'un dossier. Une erreur ici est rattrapée la nuit suivante. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onStatusChanged(DossierStatusChangedEvent event) {
         Dossier dossier = event.getDossier();
         if (dossier == null || dossier.getId() == null || dossier.getOrgId() == null) {
             return;
         }
+        // Transaction à part, erreur interceptée à l'extérieur : le changement de statut, déjà
+        // validé, n'est jamais remis en cause.
         try {
-            orgScope.run(
-                    dossier.getOrgId(),
-                    () -> {
-                        if (CLOSED.contains(event.getToStatus())) {
-                            record(dossier, LocalDateTime.now());
-                        } else if (CLOSED.contains(event.getFromStatus())) {
-                            outcomes.findByDossierId(dossier.getId()).ifPresent(outcomes::delete);
-                        }
-                    });
+            newTransaction.executeWithoutResult(
+                    status ->
+                            orgScope.run(
+                                    dossier.getOrgId(),
+                                    () -> {
+                                        if (CLOSED.contains(event.getToStatus())) {
+                                            record(dossier, LocalDateTime.now());
+                                        } else if (CLOSED.contains(event.getFromStatus())) {
+                                            outcomes.findByDossierId(dossier.getId())
+                                                    .ifPresent(outcomes::delete);
+                                        }
+                                    }));
         } catch (RuntimeException e) {
             log.warn(
                     "Issue du dossier {} non enregistrée, rattrapage cette nuit : {}",

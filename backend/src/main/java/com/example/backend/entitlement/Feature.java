@@ -26,6 +26,8 @@ public enum Feature {
     MODULE_LEAD_AUTO_ACK(
             "module.lead_auto_ack", "Accusé de réception automatique des contacts", false),
     MODULE_WIN_LOSS("module.win_loss", "Analyse des dossiers gagnés et perdus", true),
+    MODULE_CLOSING(
+            "module.closing", "Dernier kilomètre : conditions suspensives et compromis", true),
     MODULE_NEXT_ACTIONS("module.next_actions", "Suggestions d'action sur les dossiers", true),
 
     ADDON_EXPORT("addon.export", "Export des leads", true),

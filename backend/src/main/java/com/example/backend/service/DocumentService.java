@@ -74,6 +74,46 @@ public class DocumentService {
         this.brainClientService = brainClientService;
     }
 
+    /**
+     * Enregistre un document produit par Atlas (pas un fichier envoyé par l'utilisateur : pas de
+     * contrôle de type ni d'analyse antivirus), par exemple le projet de compromis.
+     */
+    @Transactional
+    public DocumentResponse storeGenerated(
+            Long dossierId, String fileName, byte[] content, String contentType, String category) {
+        String orgId = TenantContext.getOrgId();
+        Dossier dossier =
+                dossierRepository
+                        .findById(dossierId)
+                        .filter(d -> orgId != null && orgId.equals(d.getOrgId()))
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Dossier not found with id: " + dossierId));
+        String storagePath =
+                fileStorageStrategy.store(
+                        orgId,
+                        dossier.getId(),
+                        fileName,
+                        new java.io.ByteArrayInputStream(content),
+                        content.length,
+                        contentType);
+        DocumentEntity document = new DocumentEntity();
+        document.setOrgId(orgId);
+        document.setDossierId(dossier.getId());
+        document.setFileName(fileName);
+        document.setFileType(extractFileType(fileName));
+        document.setFileSize((long) content.length);
+        document.setStoragePath(storagePath);
+        document.setContentType(contentType);
+        document.setCategory(category);
+        document.setUploadedBy(getCurrentUserId());
+        LocalDateTime now = LocalDateTime.now();
+        document.setCreatedAt(now);
+        document.setUpdatedAt(now);
+        return documentMapper.toResponse(documentRepository.save(document));
+    }
+
     @Transactional
     public DocumentResponse upload(Long dossierId, MultipartFile file, String category) {
         String orgId = TenantContext.getOrgId();

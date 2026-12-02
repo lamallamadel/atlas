@@ -1,0 +1,250 @@
+package com.example.backend.closing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.backend.annotation.BackendE2ETest;
+import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entity.Dossier;
+import com.example.backend.entity.TaskEntity;
+import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.entity.enums.TaskStatus;
+import com.example.backend.loader.DemoSeedLoader;
+import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.TaskRepository;
+import com.example.backend.util.TenantContext;
+import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.sql.Connection;
+import java.time.LocalDate;
+import java.util.List;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Dernier kilomètre : liste de conditions, tâches liées, rappels, projet de compromis. */
+@BackendE2ETest
+class ClosingBackendE2ETest extends BaseBackendE2ETest {
+
+    private static final String ORG = "ORG-CLOSING";
+
+    @Autowired private BackendE2ETestDataBuilder testDataBuilder;
+    @Autowired private ClosingService closing;
+    @Autowired private ClosingReminderService reminders;
+    @Autowired private ClosingConditionRepository conditions;
+    @Autowired private DossierRepository dossiers;
+    @Autowired private TaskRepository tasks;
+    @Autowired private DataSource dataSource;
+    @Autowired private JdbcTemplate jdbc;
+
+    @AfterEach
+    void clear() {
+        TenantContext.clear();
+    }
+
+    private <T extends MockHttpServletRequestBuilder> T as(T builder, String org, String... roles) {
+        builder.header(TENANT_HEADER, org);
+        builder.with(jwtWithRoles(org, roles));
+        return builder;
+    }
+
+    private Dossier dossier() {
+        TenantContext.setOrgId(ORG);
+        Dossier d =
+                testDataBuilder
+                        .dossierBuilder()
+                        .withOrgId(ORG)
+                        .withLeadName("Karim Benjelloun")
+                        .withLeadPhone("+212661223344")
+                        .withCaseType("CRM_LEAD_BUY")
+                        .withStatus(DossierStatus.APPOINTMENT)
+                        .persist();
+        d.setAssignedTo("agent-closing");
+        d.setLeadEmail("karim@exemple.ma");
+        return dossiers.saveAndFlush(d);
+    }
+
+    private List<TaskEntity> tasksOf(Dossier d) {
+        return tasks.findAll().stream().filter(t -> d.getId().equals(t.getDossierId())).toList();
+    }
+
+    @Test
+    void compromiseSigned_setsTheStartingList_withATaskPerCondition() {
+        Dossier d = dossier();
+        d.setStatusCode(ClosingService.COMPROMISE_SIGNED);
+        // L'écouteur travaille après validation, dans sa propre transaction : le test appelle son
+        // cœur dans la transaction du test.
+        closing.startList(d);
+
+        List<ClosingConditionEntity> list =
+                conditions.findByDossierIdOrderByPositionAscIdAsc(d.getId());
+        assertThat(list)
+                .extracting(ClosingConditionEntity::getCode)
+                .containsExactlyElementsOf(ClosingService.codes());
+        assertThat(list.get(0).getDueDate()).isEqualTo(LocalDate.now().plusDays(45));
+        assertThat(tasksOf(d))
+                .hasSize(list.size())
+                .allMatch(t -> "agent-closing".equals(t.getAssignedTo()));
+
+        // Une seconde transition ne double pas la liste.
+        closing.startList(d);
+        assertThat(conditions.findByDossierIdOrderByPositionAscIdAsc(d.getId()))
+                .hasSize(list.size());
+    }
+
+    @Test
+    void conditions_followTheAgent_andTheirTasks() throws Exception {
+        Dossier d = dossier();
+        String base = "/api/v1/dossiers/" + d.getId() + "/closing";
+
+        String body =
+                mockMvc.perform(
+                                as(post(base + "/init"), ORG, "PRO")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"compromiseDate\":\"2026-12-01\",\"includeLoan\":false}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.conditions.length()").value(6))
+                        .andExpect(jsonPath("$.conditions[0].code").value("LAND_TITLE"))
+                        .andExpect(jsonPath("$.conditions[0].dueDate").value("2026-12-16"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        mockMvc.perform(as(post(base + "/init"), ORG, "PRO")).andExpect(status().isConflict());
+
+        JsonNode first = objectMapper.readTree(body).get("conditions").get(0);
+        long id = first.get("id").asLong();
+        long taskId = first.get("taskId").asLong();
+
+        mockMvc.perform(
+                        as(patch("/api/v1/closing/conditions/" + id), ORG, "PRO")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"dueDate\":\"2026-12-20\"}"))
+                .andExpect(status().isOk());
+        assertThat(tasks.findById(taskId).orElseThrow().getDueDate().toLocalDate())
+                .isEqualTo(LocalDate.of(2026, 12, 20));
+
+        mockMvc.perform(
+                        as(patch("/api/v1/closing/conditions/" + id), ORG, "PRO")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"MET\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(5));
+        assertThat(tasks.findById(taskId).orElseThrow().getStatus())
+                .isEqualTo(TaskStatus.COMPLETED);
+
+        String added =
+                mockMvc.perform(
+                                as(post(base + "/conditions"), ORG, "PRO")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"label\":\"Accord de la banque sur la"
+                                                        + " mainlevée\",\"party\":\"SELLER\",\"dueDate\":\"2027-01-10\",\"remindClient\":true}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.conditions.length()").value(7))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        JsonNode custom = objectMapper.readTree(added).get("conditions").get(6);
+        assertThat(custom.get("code").asText()).isEqualTo("CUSTOM");
+        mockMvc.perform(
+                        as(
+                                delete("/api/v1/closing/conditions/" + custom.get("id").asLong()),
+                                ORG,
+                                "PRO"))
+                .andExpect(jsonPath("$.conditions.length()").value(6));
+        assertThat(tasks.findById(custom.get("taskId").asLong()).orElseThrow().getStatus())
+                .isEqualTo(TaskStatus.CANCELLED);
+
+        mockMvc.perform(
+                        as(patch("/api/v1/closing/conditions/" + id), ORG, "PRO")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"MAYBE\"}"))
+                .andExpect(status().isBadRequest());
+        // Une autre agence ne voit pas le dossier.
+        mockMvc.perform(as(get(base), "ORG-OTHER", "PRO")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reminders_needTheClientsConsent() {
+        Dossier d = dossier();
+        closing.initialize(
+                d.getId(), new ClosingService.InitBody(LocalDate.now().minusDays(38), true));
+        // Prêt : échéance à J+45, soit dans 7 jours — pas d'accord « suivi du dossier ».
+        ClosingConditionEntity loan =
+                conditions.findByDossierIdOrderByPositionAscIdAsc(d.getId()).get(0);
+        assertThat(loan.getCode()).isEqualTo("LOAN");
+        assertThat(loan.getDueDate()).isEqualTo(LocalDate.now().plusDays(7));
+        assertThat(
+                        conditions.findByStatusAndRemindClientTrueAndDueDateIn(
+                                ClosingConditionEntity.PENDING,
+                                List.of(LocalDate.now().plusDays(7), LocalDate.now().plusDays(2))))
+                .extracting(ClosingConditionEntity::getId)
+                .contains(loan.getId());
+        assertThat(reminders.remind(loan.getId(), LocalDate.now())).isFalse();
+        assertThat(loan.getReminderIssue()).isEqualTo(ClosingReminderService.NO_CONSENT);
+        assertThat(loan.getLastReminderAt()).isNotNull();
+        assertThat(
+                        ClosingReminderService.message(
+                                "Karim", loan.getLabel(), "9 décembre 2026", "Agence"))
+                .isEqualTo(
+                        "Bonjour Karim, rappel de Agence : « Obtention du prêt immobilier par"
+                                + " l'acquéreur » est attendu pour le 9 décembre 2026. Si c'est déjà"
+                                + " fait, répondez simplement à ce message.");
+    }
+
+    @Test
+    void draft_fromTheDemoMandate_isMoroccanAndListsWhatIsMissing() throws Exception {
+        Connection c = DataSourceUtils.getConnection(dataSource);
+        DemoSeedLoader.execute(c);
+        String org = "DEMO-CASAPRESTIGE";
+        Long dossierId =
+                jdbc.queryForObject(
+                        "SELECT m.dossier_id FROM mandate m JOIN property p ON p.id = m.property_id"
+                                + " WHERE p.title = 'Appartement haut standing Anfa'",
+                        Long.class);
+        String base = "/api/v1/dossiers/" + dossierId + "/closing";
+
+        String body =
+                mockMvc.perform(as(get(base + "/draft"), org, "PRO"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        JsonNode draft = objectMapper.readTree(body);
+        String text = draft.get("sections").toString();
+        assertThat(text)
+                .contains("3 850 000 MAD (trois millions huit cent cinquante mille dirhams)")
+                .contains("avance de 385 000 MAD (trois cent quatre-vingt-cinq mille dirhams)")
+                .contains("TF 30211/C")
+                .contains("160 m²")
+                .contains("2 % du prix, soit 77\u00a0000\u00a0MAD, à la charge du vendeur")
+                .doesNotContain("€");
+        assertThat(draft.get("missing").toString())
+                .contains("Nom de l'acquéreur")
+                .contains("CIN et adresse du vendeur")
+                .contains("Notaire ou adoul");
+        assertThat(draft.get("warnings").toString()).contains("Particulier, achat sans crédit");
+        assertThat(draft.get("notice").asText()).contains("notaire ou l'adoul");
+
+        // Enregistré dans les documents du dossier, texte échappé.
+        mockMvc.perform(as(post(base + "/draft/document"), org, "PRO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value(CompromisDraftService.CATEGORY))
+                .andExpect(jsonPath("$.contentType").value("text/html"));
+        CompromisDraftService.Draft hostile =
+                new CompromisDraftService.Draft(
+                        "<script>x</script>", "n", List.of(), List.of(), List.of());
+        assertThat(CompromisDraftService.html(hostile)).doesNotContain("<script>x");
+    }
+}
