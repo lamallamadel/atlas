@@ -549,6 +549,69 @@ for ag, city, district, typ, tx, per_m2, units in STOCK:
     n += len(units)
 insert("annonce", rows)
 
+# Historique des affaires closes de l'Agence du Détroit (analyse « Gagnés et perdus ») : 36
+# acquéreurs clos sur 11 mois, avec leur parcours d'étapes, leur premier appel et le bien visé
+# (annonce vendue ou retirée). Déterministe : les gagnés ont plutôt été rappelés vite et visaient
+# des biens au prix du marché ; les perdus ont attendu plus longtemps ou visaient des biens chers.
+HISTORY_FIRST = ["Adil", "Nora", "Hamza", "Salma", "Reda", "Ghita", "Omar", "Kenza", "Ilyas", "Meryem", "Taha", "Aya"]
+HISTORY_LAST = ["Bennani", "Chraibi", "El Fassi", "Tazi", "Berrada", "Lahlou", "Sebti", "Kettani", "Alami"]
+HISTORY_SOURCES = ["PORTAIL", "Mubawab", "Recommandation", "Avito", "PORTAIL", "Agence"]
+HISTORY_DISTRICTS = [("Malabata", 15500), ("Marshan", 16500), ("Centre", 13500)]
+WON_CONTACT = [5, 8, 12, 9, 45, 6, 11, 150, 7]
+LOST_CONTACT = [35, 90, 240, 1500, None, 20, 600, None, 70]
+WON_GAP = [0.97, 1.0, 1.03, 0.94, 1.06, 1.01]
+LOST_GAP = [1.18, 1.02, 1.12, 1.25, 0.98, 1.08, 1.21]
+LOST_REASONS = ["FINANCING_ISSUE", "COMPETITOR", "NOT_INTERESTED", None, "TIMELINE_TOO_LONG", "FINANCING_ISSUE", None]
+BUY_PATH = ["CRM_NEW", "CRM_QUALIFYING", "CRM_QUALIFIED", "CRM_VISIT_PLANNED"]
+HISTORY = []
+for i in range(36):
+    src = HISTORY_SOURCES[i % len(HISTORY_SOURCES)]
+    won = (i * 7) % 10 < 4 if src != "Recommandation" else i % 3 != 0
+    contact = WON_CONTACT[i % len(WON_CONTACT)] if won else LOST_CONTACT[i % len(LOST_CONTACT)]
+    gap = WON_GAP[i % len(WON_GAP)] if won else LOST_GAP[i % len(LOST_GAP)]
+    district, per_m2 = HISTORY_DISTRICTS[i % len(HISTORY_DISTRICTS)]
+    rooms = 2 + i % 3
+    surface = 60 + 15 * (i % 4)
+    # Durée passée à chaque étape (jours) ; un perdu sort du parcours à l'étape i % 4.
+    if won:
+        steps = [1 + i % 2, 3 + i % 3, 5 + i % 4, 9 + i % 6]
+    else:
+        steps = [2 + i % 3, 8 + i % 5, 16 + i % 6, 19 + i % 4][: 1 + i % 4]
+    if gap > 1.1 and not won:
+        reason = "PRICE_TOO_HIGH"
+    elif not won and (contact is None or contact > 1000):
+        reason = "NO_RESPONSE"
+    elif not won:
+        reason = LOST_REASONS[i % len(LOST_REASONS)]
+    else:
+        reason = "DEPOSIT_PAID" if i % 4 == 0 else "SIGNED"
+    closed_ago = 6 + (i * 9) % 320
+    HISTORY.append(dict(
+        name=f"{HISTORY_FIRST[i % len(HISTORY_FIRST)]} {HISTORY_LAST[(i * 5) % len(HISTORY_LAST)]} (H{i + 1:02d})",
+        src=src, won=won, contact=contact, steps=steps, reason=reason, closed_ago=closed_ago,
+        created=closed_ago + sum(steps), agent=["agent1", "agent2", "manager"][i % 3],
+        title=None if i % 6 == 5 else f"Appartement {rooms} pièces {district}, réf. V{i + 1:02d}",
+        district=district, rooms=rooms, surface=surface,
+        price=int(round(per_m2 * surface * gap / 10000)) * 10000))
+HISTORY_NAMES = {h["name"] for h in HISTORY}
+
+w("-- Historique de l'Agence du Détroit : biens vendus ou retirés des affaires closes")
+rows = []
+for h in HISTORY:
+    if not h["title"]:
+        continue
+    agent = u("detroit", h["agent"])
+    rows.append(dict(org_id=q(AG["detroit"]["org"]), title=q(h["title"]),
+                     description=q(f"{h['title']} à Tanger. Annonce archivée."),
+                     category=q("Appartement"), type=q("SALE"), address=q(h["district"]), surface=q(float(h["surface"])),
+                     city=q("Tanger"), price=q(h["price"]), currency=q("MAD"), status=q("ARCHIVED"),
+                     photos_json=js(PHOTOS["Appartement"]), meta_json=js({"rooms": h["rooms"]}),
+                     property_id="NULL", publisher_kind=q("AGENCY"), moderation_status=q(None),
+                     moderated_by=q(None), moderated_at="NULL", mandate_id="NULL",
+                     created_at=ago(h["created"] + 20), updated_at=ago(h["closed_ago"]),
+                     created_by=q(agent["sub"]), updated_by=q(agent["sub"])))
+insert("annonce", rows)
+
 # ------------------------------------------------------------------ dossiers
 
 DOSSIERS = []   # dict(org, lead_name, ...)
@@ -632,6 +695,15 @@ for ag, leads in LEADS.items():
                 assignee=usr, annonce=ann, notes=notes, criteria=crit, created=3 + (phone_n * 7) % 40,
                 loss=loss, won="Bail signé" if code == "CRM_CLOSED_WON" and case == "CRM_LEAD_RENT" else ("Achat conclu" if code == "CRM_CLOSED_WON" else None))
         LEAD_LIST.append((ag, name, case, code, usr))
+
+for h in HISTORY:
+    phone_n += 1
+    code = "CRM_CLOSED_WON" if h["won"] else "CRM_CLOSED_LOST"
+    dossier(AG["detroit"]["org"], h["name"], "CRM_LEAD_BUY", code, phone=f"+2126610{phone_n:05d}",
+            lead_source=h["src"], source=SRC_ENUM[h["src"]], assignee=u("detroit", h["agent"]),
+            annonce=(AG["detroit"]["org"], h["title"]) if h["title"] else None,
+            notes="Transaction conclue." if h["won"] else "Projet abandonné.", created=h["created"],
+            loss=None if h["won"] else h["reason"], won=h["reason"] if h["won"] else None)
 
 # Contacts reçus par les propriétaires sur leurs annonces (espace propriétaire)
 OWNER_LEADS = [
@@ -739,11 +811,33 @@ for d in DOSSIERS:
     ag = next((k for k, a in AG.items() if a["org"] == d["org"]), None)
     if ag is None or d["source"] != "WEB" or d["lead_source"] == "BOURSE_MANDATS" or not d["assignee"]:
         continue
+    if d["lead_name"] in HISTORY_NAMES:
+        continue
     i = reply_n.get(ag, 0); reply_n[ag] = i + 1
     delays = FIRST_REPLY_MINUTES[ag]
     act(d["org"], d["lead_name"], "NOTE", "Premier appel : projet et disponibilités notés.", "INTERNAL",
         d["created"], d["assignee"]["sub"], minutes=-delays[i % len(delays)])
+for h in HISTORY:
+    if h["contact"] is not None:
+        act(AG["detroit"]["org"], h["name"], "NOTE", "Premier appel : projet et budget notés.", "INTERNAL",
+            h["created"], u("detroit", h["agent"])["sub"], minutes=-h["contact"])
 insert("activity", rows)
+
+w("-- Parcours des affaires closes de l'historique (temps passé à chaque étape)")
+rows = []
+for h in HISTORY:
+    by = u("detroit", h["agent"])["sub"]
+    path = BUY_PATH[: len(h["steps"])]
+    target = "CRM_CLOSED_WON" if h["won"] else "CRM_CLOSED_LOST"
+    elapsed = 0
+    for k, stage in enumerate(path):
+        elapsed += h["steps"][k]
+        nxt = path[k + 1] if k + 1 < len(path) else target
+        at = ago(h["created"] - elapsed)
+        rows.append(dict(org_id=q(AG["detroit"]["org"]), dossier_id=dossier_id(AG["detroit"]["org"], h["name"]),
+                         from_status=q(STATUS_ENUM[stage]), to_status=q(STATUS_ENUM[nxt]), from_code=q(stage), to_code=q(nxt),
+                         user_id=q(by), reason=q(None), transitioned_at=at, created_at=at))
+insert("dossier_status_history", rows)
 
 # ------------------------------------------------------------------ messagerie des propriétaires
 

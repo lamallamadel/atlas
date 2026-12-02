@@ -31,6 +31,7 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private DataSource dataSource;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.example.backend.learning.DossierOutcomeService outcomes;
 
     @BeforeEach
     void seed() throws Exception {
@@ -82,7 +83,7 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
         assertThat(
                         count(
                                 "SELECT COUNT(*) FROM dossier WHERE org_id LIKE 'DEMO-%' AND case_type LIKE 'CRM_LEAD_%'"))
-                .isEqualTo(40);
+                .isEqualTo(76);
         assertThat(
                         count(
                                 "SELECT COUNT(DISTINCT assigned_to) FROM dossier WHERE org_id LIKE 'DEMO-%'"))
@@ -295,7 +296,7 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.indicators.length()").value(5))
                 .andExpect(
                         jsonPath("$.indicators[?(@.metric == 'LEAD_RESPONSE_MINUTES')].value")
-                                .value(hasItem(14.0)))
+                                .value(hasItem(25.0)))
                 .andExpect(
                         jsonPath("$.indicators[?(@.metric == 'LEAD_RESPONSE_MINUTES')].reliable")
                                 .value(hasItem(true)));
@@ -330,6 +331,27 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$[0].agencyOrgId").value("DEMO-DETROIT"))
                 .andExpect(jsonPath("$[0].indicators[*].reliable", not(hasItem(false))))
                 .andExpect(jsonPath("$[0].indicators[*].metric", hasItem("LEAD_RESPONSE_MINUTES")));
+    }
+
+    @Test
+    void winLoss_detroitHistoryShowsWhatWinsAndWhatLoses() throws Exception {
+        outcomes.reconcile(10);
+        mockMvc.perform(
+                        as(
+                                get("/api/v1/learning/win-loss?months=12"),
+                                "DEMO-DETROIT",
+                                "demo-detroit-directeur",
+                                "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.closed").value(greaterThanOrEqualTo(36)))
+                .andExpect(jsonPath("$.winRate").exists())
+                .andExpect(
+                        jsonPath("$.byFirstContact[?(@.key == 'UNDER_15_MIN')].winRate")
+                                .value(hasItem(greaterThanOrEqualTo(0.7))))
+                .andExpect(jsonPath("$.byPriceGap[?(@.key == 'WELL_ABOVE')].won").value(hasItem(0)))
+                .andExpect(jsonPath("$.stages.length()").value(4))
+                .andExpect(jsonPath("$.stages[0].code").value("CRM_NEW"))
+                .andExpect(jsonPath("$.lostReasons[0].code").exists());
     }
 
     @Test
