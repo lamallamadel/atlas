@@ -1,6 +1,7 @@
 package com.example.backend.service;
 
 import com.example.backend.entity.MLModelVersion;
+import com.example.backend.learning.ConversionModelClient;
 import com.example.backend.learning.LearningDataService;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.MLModelVersionRepository;
@@ -31,6 +32,7 @@ public class ModelTrainingService {
     private final WebClient webClient;
     private final LearningDataService learningData;
     private final OrgScope orgScope;
+    private final ConversionModelClient conversionModel;
     private final boolean trainingEnabled;
 
     public ModelTrainingService(
@@ -38,11 +40,13 @@ public class ModelTrainingService {
             WebClient.Builder webClientBuilder,
             LearningDataService learningData,
             OrgScope orgScope,
+            ConversionModelClient conversionModel,
             @Value("${ml.service.url:http://localhost:5000}") String mlServiceUrl,
             @Value("${ml.training.enabled:false}") boolean trainingEnabled) {
         this.modelVersionRepository = modelVersionRepository;
         this.learningData = learningData;
         this.orgScope = orgScope;
+        this.conversionModel = conversionModel;
         this.trainingEnabled = trainingEnabled;
         this.webClient = webClientBuilder.baseUrl(mlServiceUrl).build();
     }
@@ -84,15 +88,7 @@ public class ModelTrainingService {
         requestBody.put("feature_version", quality.featureVersion());
         requestBody.put("samples", learningData.trainingSet());
 
-        Map<String, Object> trainingResult =
-                webClient
-                        .post()
-                        .uri("/api/v1/model/train")
-                        .bodyValue(requestBody)
-                        .retrieve()
-                        .bodyToMono(Map.class)
-                        .timeout(Duration.ofMinutes(30))
-                        .block();
+        Map<String, Object> trainingResult = conversionModel.train(requestBody);
         if (trainingResult == null) {
             throw new IllegalStateException("Null response from ML training service");
         }
@@ -101,12 +97,27 @@ public class ModelTrainingService {
             log.warn("ML service refused training: {}", trainingResult.get("message"));
             return null;
         }
-        if (!"success".equals(status)) {
+        boolean rejected = "rejected".equals(status);
+        if (!"success".equals(status) && !rejected) {
             throw new IllegalStateException("Training failed: " + trainingResult.get("error"));
         }
 
         return orgScope.unfiltered(
                 () -> {
+                    if (rejected) {
+                        // Barrière de qualité : le modèle est gardé pour mémoire, jamais activé ;
+                        // le modèle en service (s'il y en a un) reste en place.
+                        MLModelVersion refused =
+                                version(trainingResult, quality.featureVersion(), false);
+                        refused.setNotes(
+                                "Refusé par la barrière de qualité : " + reasons(trainingResult));
+                        MLModelVersion saved = modelVersionRepository.save(refused);
+                        log.warn(
+                                "Platform conversion model {} rejected: {}",
+                                saved.getVersion(),
+                                saved.getNotes());
+                        return saved;
+                    }
                     modelVersionRepository
                             .findActiveModel(PLATFORM)
                             .ifPresent(
@@ -115,30 +126,53 @@ public class ModelTrainingService {
                                         active.setDeactivatedAt(LocalDateTime.now());
                                         modelVersionRepository.save(active);
                                     });
-                    MLModelVersion version = new MLModelVersion();
-                    version.setOrgId(PLATFORM);
-                    version.setVersion((String) trainingResult.get("version"));
-                    version.setModelType("RandomForestClassifier");
-                    version.setIsActive(true);
-                    Object metrics = trainingResult.get("metrics");
-                    if (metrics instanceof Map<?, ?> m) {
-                        Map<String, Object> stored = new HashMap<>((Map<String, Object>) m);
-                        stored.put("feature_version", quality.featureVersion());
-                        version.setMetrics(stored);
-                    }
-                    Object size = trainingResult.get("training_data_size");
-                    version.setTrainingDataSize(size instanceof Number n ? n.intValue() : null);
-                    LocalDateTime now = LocalDateTime.now();
-                    version.setTrainedAt(now);
-                    version.setActivatedAt(now);
+                    MLModelVersion version =
+                            version(trainingResult, quality.featureVersion(), true);
                     MLModelVersion saved = modelVersionRepository.save(version);
                     log.info(
                             "Platform conversion model {} trained on {} samples: {}",
                             saved.getVersion(),
-                            size,
-                            metrics);
+                            saved.getTrainingDataSize(),
+                            saved.getMetrics());
                     return saved;
                 });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static MLModelVersion version(
+            Map<String, Object> result, String featureVersion, boolean active) {
+        MLModelVersion version = new MLModelVersion();
+        version.setOrgId(PLATFORM);
+        version.setVersion((String) result.get("version"));
+        Object type = result.get("model_type");
+        version.setModelType(type != null ? String.valueOf(type) : "RandomForestClassifier");
+        version.setIsActive(active);
+        Map<String, Object> stored = new HashMap<>();
+        if (result.get("metrics") instanceof Map<?, ?> m) {
+            stored.putAll((Map<String, Object>) m);
+        }
+        stored.put("feature_version", featureVersion);
+        if (result.get("gate") != null) {
+            stored.put("gate", result.get("gate"));
+        }
+        version.setMetrics(stored);
+        Object size = result.get("training_data_size");
+        version.setTrainingDataSize(size instanceof Number n ? n.intValue() : null);
+        LocalDateTime now = LocalDateTime.now();
+        version.setTrainedAt(now);
+        if (active) {
+            version.setActivatedAt(now);
+        }
+        return version;
+    }
+
+    private static String reasons(Map<String, Object> result) {
+        if (result.get("gate") instanceof Map<?, ?> gate
+                && gate.get("reasons") instanceof List<?> list
+                && !list.isEmpty()) {
+            return String.join(" ; ", list.stream().map(String::valueOf).toList());
+        }
+        return "qualité insuffisante";
     }
 
     @Transactional(readOnly = true)

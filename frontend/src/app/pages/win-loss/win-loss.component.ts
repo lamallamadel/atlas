@@ -19,6 +19,8 @@ import {
   smallSampleNote,
 } from '../../services/win-loss-api.service';
 import { FeatureService } from '../../services/feature.service';
+import { ConversionScoreReportComponent } from '../../components/conversion-score/conversion-score-report.component';
+import { CONVERSION_SCORE_FEATURE } from '../../services/conversion-score-api.service';
 import {
   NEXT_ACTIONS_FEATURE,
   NEXT_ACTION_MODES,
@@ -46,6 +48,7 @@ interface SegmentGroup {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    ConversionScoreReportComponent,
     DsCardComponent,
     DsEmptyStateComponent,
     DsFilterChipComponent,
@@ -237,6 +240,10 @@ interface SegmentGroup {
             </ds-card>
           }
 
+          @if (scoreEnabled) {
+            <app-conversion-score-report />
+          }
+
           <p class="wl-footnote">
             Dossiers clos du {{ sinceLabel() }} à aujourd'hui. Un taux n'est donné qu'à partir de {{ d.minSample }} dossiers clos.
             Premier contact : premier message envoyé ou première action notée dans Atlas (un appel non noté n'est pas vu).
@@ -307,6 +314,7 @@ export class WinLossComponent implements OnInit {
   private readonly features = inject(FeatureService);
 
   readonly modes = NEXT_ACTION_MODES;
+  readonly scoreEnabled = this.features.isEnabled(CONVERSION_SCORE_FEATURE);
   readonly actionsReport = signal<NextActionReport | null>(null);
   readonly modeSaving = signal(false);
 

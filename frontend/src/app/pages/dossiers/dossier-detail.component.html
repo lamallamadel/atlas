@@ -32,15 +32,10 @@
 
   <!-- Left Sidebar (Essentials) -->
   <div slot="left" class="ds-form-stack" style="gap: 20px;">
-    <ds-card [pad]="true" elevation="xs">
-      <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 700; color: var(--ds-marine);">Score IA</h3>
-      <div style="display: flex; align-items: center; gap: 16px;">
-        <div style="font-size: 32px; font-weight: 800; color: var(--ds-primary);">{{ getScoreDisplay() }}</div>
-        <div style="flex: 1;">
-          <ds-progress-bar [value]="85" variant="primary"></ds-progress-bar>
-        </div>
-      </div>
-    </ds-card>
+    <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
+    @if (dossier) {
+      <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
+    }
 
     <ds-card [pad]="true" elevation="xs">
       <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 700; color: var(--ds-marine);">Coordonnées</h3>

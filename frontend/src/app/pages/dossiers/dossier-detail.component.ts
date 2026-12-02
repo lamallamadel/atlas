@@ -1,5 +1,6 @@
 import { DossierClosingComponent } from '../../components/closing/dossier-closing.component';
 import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
+import { DossierConversionScoreComponent } from '../../components/conversion-score/dossier-conversion-score.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, viewChild, inject } from '@angular/core';
@@ -32,7 +33,6 @@ import {
   DsIconComponent,
   DsBadgeComponent,
   DsEmptyStateComponent,
-  DsProgressBarComponent,
   DsSkeletonComponent,
   DsTableComponent,
   DsColumn,
@@ -87,6 +87,7 @@ export interface WhatsAppTemplate {
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DossierNextActionsComponent,
+        DossierConversionScoreComponent,
         DossierClosingComponent,
       CommonModule,
       DossierMatchingComponent,
@@ -104,7 +105,6 @@ export interface WhatsAppTemplate {
       DsButtonComponent,
       DsIconComponent,
       DsBadgeComponent,
-      DsProgressBarComponent,
       DsSkeletonComponent,
       DsTableComponent,
       DsCellDirective,
@@ -1002,10 +1002,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     if (this.dossier.status === DossierStatus.NEW) return 'Pensez à qualifier ce prospect rapidement.';
     if (this.dossier.status === DossierStatus.QUALIFYING && !this.dossier.leadPhone) return 'Le numéro de téléphone est manquant pour ce prospect.';
     return 'Continuez le bon travail sur ce dossier !';
-  }
-
-  getScoreDisplay(): string {
-    return '85%';
   }
 
   hasEmptyFields(): boolean {

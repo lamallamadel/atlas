@@ -100,3 +100,35 @@ avant de montrer. La mesure compare le taux de gain des dossiers clos selon que 
 corrigée ou non. Ce n'est pas une preuve de causalité (les dossiers corrigés peuvent être ceux que
 l'agent jugeait prometteurs) ; c'est l'indicateur qui décide de passer en affichage, pas une
 garantie.
+
+## Suite : phase 5, chances de conclure (2026-12-03)
+
+Le modèle commun est branché dans le produit, avec trois garde-fous.
+
+**Barrière de qualité** (`ml-service`, `quality_gate`). Un modèle entraîné n'est activé que s'il
+fait mieux que la moyenne donnée à tous les dossiers, sur les dossiers mis de côté pour le contrôle :
+AUC ≥ 0,65 (`ML_MIN_AUC`) et score de compétence de Brier ≥ 5 % (`ML_MIN_BRIER_SKILL`, Brier du
+modèle comparé à celui du taux de gain de l'entraînement). Sinon la version est enregistrée
+(`status = rejected`, `MLModelVersion.isActive = false`, raisons dans `notes`) et le modèle en
+service reste en place. La forêt aléatoire est calibrée (sigmoïde, validation croisée en 5 plis) :
+« 30 % » veut dire environ 3 dossiers sur 10 gagnés ; la courbe de fiabilité (5 tranches) est
+gardée avec les métriques.
+
+**Explication honnête.** Ce qui pèse pour un dossier est l'écart de probabilité quand une variable
+reprend sa valeur ordinaire (médiane de l'entraînement, gardée dans les métadonnées), et non plus
+« valeur × importance globale ». Trois au plus, effet d'au moins 1 point. Les libellés sont écrits
+côté Java (`ConversionScoreService.describe`) avec la valeur habituelle.
+
+**Observation par défaut** (`organization_settings.learning.conversionScore = SHADOW`). Toutes les
+heures, les dossiers ouverts de plus de 72 h (6 mois au plus) des agences non arrêtées sont notés par
+le modèle actif (note renouvelée au bout de 24 h ou au changement de modèle). Quand le dossier est
+clos, sa dernière note reçoit l'issue réelle (phase 0) : *Gagnés / perdus* → *Chances de conclure*
+compare, par niveau annoncé, le taux de gain réel à la note moyenne, et le Brier des notes à celui
+de la moyenne (aucun taux sous 5 dossiers clos). L'administrateur ou un manager passe en
+*Affichées* quand la mesure le justifie : la fiche dossier montre alors « Chances de conclure »
+(note sur 10, moyenne, ce qui pèse). Aucun pourcentage n'est inventé : sans modèle en service, en
+observation, pour un dossier clos ou quand le service du modèle ne répond pas, la carte ne s'affiche
+pas ou le dit. L'ancien « Score IA 85 % » codé en dur est retiré.
+
+Module `module.conversion_score`. API : `GET /api/v1/dossiers/{id}/conversion-score`,
+`GET /api/v1/learning/conversion-score/report`, `PUT /api/v1/learning/conversion-score/mode`.

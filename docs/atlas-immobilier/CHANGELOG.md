@@ -1,3 +1,12 @@
+# Changelog — v0.23-score-2026-12-03
+
+Phase 5 du plan « transactions réussies » : les chances de conclure d'un dossier, données par le modèle commun, seulement quand il fait mieux que la moyenne (ADR 0006).
+- Fiche dossier : carte « Chances de conclure » à la place du « Score IA 85 % » codé en dur. Note sur 10, moyenne des dossiers comparables, et jusqu'à trois éléments qui jouent pour ou contre ce dossier, en clair (« Premier contact après 2 j (habituel : 30 min) »). Avant 72 h : la date à laquelle la note sera disponible. Rien n'est montré sans modèle en service, pour un dossier clos, ni tant que l'agence garde le score en observation.
+- Barrière de qualité dans `ml-service` : un modèle n'est activé que s'il distingue mieux les gagnés des perdus que la moyenne (AUC ≥ 0,65) avec des probabilités plus justes (compétence de Brier ≥ 5 %), sur des dossiers de contrôle. Un modèle refusé est gardé pour mémoire ; celui en service reste. Probabilités calibrées et courbe de fiabilité.
+- Notation toutes les heures des dossiers ouverts de plus de 72 h, en observation par défaut : chaque note reçoit l'issue réelle à la clôture. *Gagnés / perdus* → *Chances de conclure* : état du modèle (dossiers clos exploitables sur les 300 nécessaires, modèle refusé ou en service avec sa fiabilité), notes de l'agence comparées à l'issue réelle par niveau, et choix *Observation*, *Affichées* ou *Arrêtées* (administrateur et manager).
+- Module `module.conversion_score` ; API `GET /api/v1/dossiers/{id}/conversion-score`, `GET /api/v1/learning/conversion-score/report`, `PUT /api/v1/learning/conversion-score/mode`. Pas de migration.
+- Données démo : 36 dossiers clos au Détroit, le modèle n'est pas entraîné (seuil de 300) ; la section l'indique.
+
 # Changelog — v0.22-visites-2026-12-02
 
 Phase 4 du plan « transactions réussies » : la visite réservée en ligne, sans appel.

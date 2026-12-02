@@ -43,7 +43,9 @@ class ModelRegistry:
     def get_metadata_path(self, org_id: str, version: str) -> Path:
         return self.base_path / org_id / f'metadata_v{version}.json'
     
-    def save_model(self, org_id: str, model, metadata: dict) -> str:
+    def save_model(self, org_id: str, model, metadata: dict, activate: bool = True) -> str:
+        """Enregistre une version ; ``activate=False`` la garde sans remplacer le modèle actif
+        (modèle refusé par la barrière de qualité)."""
         self._load_active_models()
         org_path = self.base_path / org_id
         org_path.mkdir(parents=True, exist_ok=True)
@@ -60,13 +62,14 @@ class ModelRegistry:
         with open(metadata_path, 'w') as f:
             json.dump(metadata, f, indent=2)
         
-        self.active_models[org_id] = {
-            'version': version,
-            'activated_at': datetime.now(timezone.utc).isoformat(),
-            'metadata': metadata
-        }
-        self._save_registry()
-        
+        if activate:
+            self.active_models[org_id] = {
+                'version': version,
+                'activated_at': datetime.now(timezone.utc).isoformat(),
+                'metadata': metadata
+            }
+            self._save_registry()
+
         return version
     
     def load_model(self, org_id: str, version: str = None):

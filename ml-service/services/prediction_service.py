@@ -48,11 +48,14 @@ class PredictionService:
             'conversion_probability': round(probability, 4),
             'confidence': round(float(np.max(proba)), 4),
             'level': self._level(probability, metadata),
+            'base_rate': metadata.get('metrics', {}).get('base_rate'),
             'model_version': self.model_registry.get_active_model_version(org_id),
             'feature_version': expected,
             'recommended_action': self._recommended_action(probability),
             'unknown_features': sorted(set(features or {}) - set(feature_names)),
-            'feature_contributions': self._contributions(model, feature_names, vector[0]),
+            'feature_contributions': self._contributions(
+                model, feature_names, vector[0], probability, metadata.get('reference') or {}
+            ),
         }
 
     def predict_batch(
@@ -71,11 +74,10 @@ class PredictionService:
         model = self.model_registry.load_model(org_id)
         metadata = self.model_registry.load_metadata(org_id)
         names = metadata.get('feature_names') or []
-        if not hasattr(model, 'feature_importances_') or len(names) != len(
-            model.feature_importances_
-        ):
+        importances = self._importances(model)
+        if importances is None or len(names) != len(importances):
             return {'error': 'Model does not support feature importance'}
-        ranked = sorted(zip(names, model.feature_importances_), key=lambda x: x[1], reverse=True)
+        ranked = sorted(zip(names, importances), key=lambda x: x[1], reverse=True)
         return {
             'features': [
                 {'feature': name, 'importance': float(value), 'rank': rank + 1}
@@ -106,11 +108,50 @@ class PredictionService:
         return 'LOW_PRIORITY'
 
     @staticmethod
-    def _contributions(model, feature_names: List[str], vector: np.ndarray) -> List[Dict]:
-        if not hasattr(model, 'feature_importances_'):
-            return []
-        items = [
-            {'feature': name, 'value': float(value), 'contribution': float(value * importance)}
-            for name, value, importance in zip(feature_names, vector, model.feature_importances_)
+    def _importances(model) -> Optional[np.ndarray]:
+        """Importance moyenne des forêts sous la calibration (ou de la forêt seule)."""
+        if hasattr(model, 'feature_importances_'):
+            return np.asarray(model.feature_importances_)
+        forests = [
+            getattr(c, 'estimator', None) for c in getattr(model, 'calibrated_classifiers_', [])
         ]
-        return sorted(items, key=lambda x: abs(x['contribution']), reverse=True)[:5]
+        values = [f.feature_importances_ for f in forests if hasattr(f, 'feature_importances_')]
+        return np.mean(values, axis=0) if values else None
+
+    @staticmethod
+    def _contributions(
+        model,
+        feature_names: List[str],
+        vector: np.ndarray,
+        probability: float,
+        reference: Dict[str, float],
+        top: int = 3,
+        min_effect: float = 0.01,
+    ) -> List[Dict]:
+        """Ce qui pèse pour ce dossier : la probabilité change de combien si une variable reprend
+        sa valeur ordinaire (médiane de l'entraînement) ? Positif : la variable aide ce dossier."""
+        if not reference:
+            return []
+        rows, changed = [], []
+        for i, name in enumerate(feature_names):
+            ref = float(reference.get(name, 0.0))
+            if vector[i] == ref:
+                continue
+            row = vector.copy()
+            row[i] = ref
+            rows.append(row)
+            changed.append((name, float(vector[i]), ref))
+        if not rows:
+            return []
+        others = model.predict_proba(np.array(rows))[:, 1]
+        items = [
+            {
+                'feature': name,
+                'value': value,
+                'reference': ref,
+                'effect': round(probability - float(p), 4),
+            }
+            for (name, value, ref), p in zip(changed, others)
+            if abs(probability - float(p)) >= min_effect
+        ]
+        return sorted(items, key=lambda x: abs(x['effect']), reverse=True)[:top]

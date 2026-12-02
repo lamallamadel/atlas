@@ -11,6 +11,7 @@ import os
 from typing import Dict, List, Tuple
 
 import numpy as np
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
@@ -33,6 +34,50 @@ HYPERPARAMETERS = {
     'min_samples_split': 10,
     'min_samples_leaf': 5,
 }
+
+
+# Barrière de qualité : un modèle n'est activé que s'il fait mieux que « le taux moyen pour tous ».
+MIN_AUC = float(os.getenv('ML_MIN_AUC', '0.65'))
+# Brier du modèle au plus 95 % de celui du taux moyen (score de compétence de Brier >= 5 %).
+MIN_BRIER_SKILL = float(os.getenv('ML_MIN_BRIER_SKILL', '0.05'))
+
+
+def quality_gate(metrics: dict) -> dict:
+    """Le modèle sépare-t-il mieux les gagnés des perdus, avec des probabilités plus justes, que
+    le taux moyen donné à tous les dossiers ? Sinon il n'est pas activé."""
+    reasons = []
+    auc = metrics.get('roc_auc')
+    if auc is None or auc < MIN_AUC:
+        reasons.append(f'AUC {auc} < {MIN_AUC}')
+    skill = metrics.get('brier_skill')
+    if skill is None or skill < MIN_BRIER_SKILL:
+        reasons.append(f'Brier skill {skill} < {MIN_BRIER_SKILL}')
+    return {
+        'passed': not reasons,
+        'reasons': reasons,
+        'min_auc': MIN_AUC,
+        'min_brier_skill': MIN_BRIER_SKILL,
+    }
+
+
+def reliability(y_true: np.ndarray, y_proba: np.ndarray, bins: int = 5) -> List[dict]:
+    """Probabilité annoncée contre taux de gain observé, par tranche (courbe de fiabilité)."""
+    edges = np.linspace(0.0, 1.0, bins + 1)
+    out = []
+    for i in range(bins):
+        hi = edges[i + 1]
+        mask = (y_proba >= edges[i]) & ((y_proba < hi) if i < bins - 1 else (y_proba <= hi))
+        n = int(mask.sum())
+        if n == 0:
+            continue
+        out.append({
+            'from': round(float(edges[i]), 2),
+            'to': round(float(hi), 2),
+            'count': n,
+            'predicted': round(float(y_proba[mask].mean()), 4),
+            'observed': round(float(y_true[mask].mean()), 4),
+        })
+    return out
 
 
 def vectorize(rows: List[Dict[str, float]], feature_names: List[str]) -> np.ndarray:
@@ -76,11 +121,15 @@ class TrainingService:
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=42, stratify=y
         )
-        model = RandomForestClassifier(random_state=42, n_jobs=-1, **HYPERPARAMETERS)
+        # Forêt aléatoire calibrée (sigmoïde, validation croisée) : ses probabilités brutes sont
+        # trop prudentes ; calibrées, « 30 % » veut dire environ 3 dossiers sur 10 gagnés.
+        forest = RandomForestClassifier(random_state=42, n_jobs=-1, **HYPERPARAMETERS)
+        model = CalibratedClassifierCV(forest, method='sigmoid', cv=5)
         model.fit(X_train, y_train)
 
-        metrics = self._evaluate(model, X_test, y_test)
+        metrics = self._evaluate(model, X_test, y_test, float(y_train.mean()))
         metrics['base_rate'] = round(float(y.mean()), 4)
+        gate = quality_gate(metrics)
 
         metadata = {
             'org_id': org_id,
@@ -91,13 +140,23 @@ class TrainingService:
             'class_counts': {'won': won, 'lost': lost},
             'test_size': int(len(y_test)),
             'metrics': metrics,
-            'model_type': 'RandomForestClassifier',
+            'model_type': 'CalibratedRandomForest',
             'hyperparameters': HYPERPARAMETERS,
+            # Valeur « ordinaire » de chaque variable : point de comparaison des explications.
+            'reference': {
+                name: round(float(v), 4) for name, v in zip(feature_names, np.median(X_train, axis=0))
+            },
+            'gate': gate,
         }
-        version = self.model_registry.save_model(org_id, model, metadata)
-        logger.info('Model %s trained for %s on %d samples: %s', version, org_id, len(labels), metrics)
+        version = self.model_registry.save_model(org_id, model, metadata, activate=gate['passed'])
+        logger.info(
+            'Model %s trained for %s on %d samples (%s): %s',
+            version, org_id, len(labels), 'activated' if gate['passed'] else 'rejected', metrics,
+        )
         return {
-            'status': 'success',
+            'status': 'success' if gate['passed'] else 'rejected',
+            'gate': gate,
+            'model_type': 'CalibratedRandomForest',
             'org_id': org_id,
             'version': version,
             'feature_version': feature_version,
@@ -124,7 +183,7 @@ class TrainingService:
         return rows, labels, rejected
 
     @staticmethod
-    def _evaluate(model, X_test: np.ndarray, y_test: np.ndarray) -> dict:
+    def _evaluate(model, X_test: np.ndarray, y_test: np.ndarray, train_rate: float) -> dict:
         y_pred = model.predict(X_test)
         y_proba = model.predict_proba(X_test)[:, 1]
         metrics = {
@@ -135,6 +194,12 @@ class TrainingService:
             # Fiabilité des probabilités : plus bas = mieux (0,25 = pile ou face).
             'brier_score': float(brier_score_loss(y_test, y_proba)),
         }
+        # Référence : donner à chaque dossier le taux de gain de l'entraînement.
+        baseline = float(brier_score_loss(y_test, np.full(len(y_test), train_rate)))
+        metrics['brier_baseline'] = baseline
+        metrics['brier_skill'] = (
+            float(1 - metrics['brier_score'] / baseline) if baseline > 0 else None
+        )
         metrics['roc_auc'] = (
             float(roc_auc_score(y_test, y_proba)) if len(set(y_test.tolist())) > 1 else None
         )
@@ -145,4 +210,5 @@ class TrainingService:
             'false_negatives': int(cm[1][0]),
             'true_positives': int(cm[1][1]),
         }
+        metrics['reliability'] = reliability(y_test, y_proba)
         return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in metrics.items()}

@@ -139,3 +139,62 @@ def test_api_train_then_predict(tmp_path, monkeypatch):
         json={'org_id': 'other', 'feature_version': VERSION, 'features': {}},
     )
     assert none.status_code == 404
+
+
+def noise_samples(n=400, seed=3):
+    """Aucun lien entre les variables et l'issue."""
+    rng = random.Random(seed)
+    return [
+        {
+            'features': {
+                'first_contact_minutes': float(rng.choice([5, 60, 4320])),
+                'appointments': float(rng.choice([0, 1])),
+            },
+            'label': 1 if rng.random() < 0.3 else 0,
+        }
+        for _ in range(n)
+    ]
+
+
+def test_a_model_no_better_than_the_average_is_kept_but_never_activated(trainer, registry):
+    good = trainer.train_model('platform', synthetic_samples(), VERSION)
+    assert good['status'] == 'success'
+    assert good['gate']['passed'] is True
+    active = registry.get_active_model_version('platform')
+
+    bad = trainer.train_model('platform', noise_samples(), VERSION)
+    assert bad['status'] == 'rejected'
+    assert bad['gate']['passed'] is False
+    assert bad['gate']['reasons']
+    # Le modèle utile reste en service.
+    assert registry.get_active_model_version('platform') == active
+    assert {v['version'] for v in registry.list_versions('platform')} >= {active, bad['version']}
+
+
+def test_metrics_compare_with_the_average_and_show_reliability(trainer):
+    m = trainer.train_model('platform', synthetic_samples(), VERSION)['metrics']
+    assert m['brier_score'] < m['brier_baseline']
+    assert m['brier_skill'] > 0.05
+    bins = m['reliability']
+    assert bins and sum(b['count'] for b in bins) == 80
+    assert all(0 <= b['predicted'] <= 1 and 0 <= b['observed'] <= 1 for b in bins)
+
+
+def test_explanation_says_what_helps_or_hurts_this_dossier(trainer, registry):
+    trainer.train_model('platform', synthetic_samples(), VERSION)
+    predictor = PredictionService(registry)
+    # Rendez-vous pris mais premier contact au bout de 3 jours.
+    slow = predictor.predict(
+        {'first_contact_minutes': 4320, 'appointments': 1, 'source:WEB': 1}, 'platform', VERSION
+    )
+    factors = slow['feature_contributions']
+    assert 1 <= len(factors) <= 3
+    by_name = {f['feature']: f for f in factors}
+    # Le contact tardif pèse contre ce dossier.
+    assert by_name['first_contact_minutes']['effect'] < 0
+    fast = predictor.predict(
+        {'first_contact_minutes': 5, 'appointments': 2, 'source:WEB': 1}, 'platform', VERSION
+    )
+    assert any(f['effect'] > 0 for f in fast['feature_contributions'])
+    importance = predictor.get_feature_importance('platform')
+    assert importance['features'][0]['rank'] == 1

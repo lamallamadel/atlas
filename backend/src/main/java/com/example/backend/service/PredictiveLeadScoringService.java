@@ -3,6 +3,7 @@ package com.example.backend.service;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MLPrediction;
 import com.example.backend.learning.ConversionFeatures;
+import com.example.backend.learning.ConversionModelClient;
 import com.example.backend.repository.MLPredictionRepository;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -24,14 +25,17 @@ public class PredictiveLeadScoringService {
     private final MLPredictionRepository predictionRepository;
     private final ConversionFeatures conversionFeatures;
     private final WebClient webClient;
+    private final ConversionModelClient conversionModel;
 
     public PredictiveLeadScoringService(
             MLPredictionRepository predictionRepository,
             ConversionFeatures conversionFeatures,
+            ConversionModelClient conversionModel,
             WebClient.Builder webClientBuilder,
             @Value("${ml.service.url:http://localhost:5000}") String mlServiceUrl) {
         this.predictionRepository = predictionRepository;
         this.conversionFeatures = conversionFeatures;
+        this.conversionModel = conversionModel;
         this.webClient = webClientBuilder.baseUrl(mlServiceUrl).build();
     }
 
@@ -57,15 +61,7 @@ public class PredictiveLeadScoringService {
         requestBody.put("features", conversionFeatures.extract(dossier));
 
         try {
-            Map<String, Object> result =
-                    webClient
-                            .post()
-                            .uri("/api/v1/predict")
-                            .bodyValue(requestBody)
-                            .retrieve()
-                            .bodyToMono(Map.class)
-                            .timeout(Duration.ofSeconds(10))
-                            .block();
+            Map<String, Object> result = conversionModel.predict(requestBody);
             if (result == null) {
                 throw new IllegalStateException("Null response from ML service");
             }
@@ -83,6 +79,7 @@ public class PredictiveLeadScoringService {
             details.put("level", result.get("level"));
             details.put("feature_version", result.get("feature_version"));
             details.put("top", result.get("feature_contributions"));
+            details.put("base_rate", result.get("base_rate"));
             prediction.setFeatureContributions(details);
             prediction.setPredictedAt(LocalDateTime.now());
 

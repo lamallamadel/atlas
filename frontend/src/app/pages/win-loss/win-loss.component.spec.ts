@@ -61,6 +61,10 @@ describe('WinLossComponent', () => {
     httpMock.expectOne(URL(12)).flush(data);
     httpMock.expectOne(REPORT_URL).flush(REPORT);
     fixture.detectChanges();
+    // Section « Chances de conclure » : testée à part (module désactivé ici).
+    httpMock.match(r => r.url === '/api/v1/learning/conversion-score/report')
+      .forEach(r => r.flush({}, { status: 403, statusText: 'Forbidden' }));
+    fixture.detectChanges();
     return fixture;
   }
 

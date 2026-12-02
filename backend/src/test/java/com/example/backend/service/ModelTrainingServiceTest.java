@@ -67,7 +67,14 @@ class ModelTrainingServiceTest {
                                 });
         service =
                 new ModelTrainingService(
-                        versions, builder, learningData, orgScope, "http://ml:5000", true);
+                        versions,
+                        builder,
+                        learningData,
+                        orgScope,
+                        new com.example.backend.learning.ConversionModelClient(
+                                builder, "http://ml:5000"),
+                        "http://ml:5000",
+                        true);
     }
 
     private static org.springframework.web.reactive.function.BodyInserter.Context context() {
