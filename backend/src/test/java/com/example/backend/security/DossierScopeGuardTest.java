@@ -37,7 +37,7 @@ class DossierScopeGuardTest {
                 new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Entity.class));
         Set<Class<?>> filtered = new HashSet<>();
-        for (BeanDefinition bd : scanner.findCandidateComponents("com.example.backend.entity")) {
+        for (BeanDefinition bd : scanner.findCandidateComponents("com.example.backend")) {
             Class<?> type = Class.forName(bd.getBeanClassName());
             boolean scoped =
                     Arrays.stream(type.getAnnotationsByType(Filter.class))
