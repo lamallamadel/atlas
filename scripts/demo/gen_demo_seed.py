@@ -262,7 +262,10 @@ insert("agency_zone", [dict(org_id=q(a["org"]), city=q(c), district=q(d), create
 
 w("-- Quota de propositions par offre : Atlantic Habitat est sur l'offre Essentiel (5 par mois)")
 insert("organization_settings", [dict(org_id=q("DEMO-ATLANTIC"), settings=js({"quotas": {"maxMandateProposalsMonth": 5}}), version="1",
-                                       created_at=ago(100), updated_at=ago(100), whatsapp_quota_tier="1", verified_pro=q(True))])
+                                       created_at=ago(100), updated_at=ago(100), whatsapp_quota_tier="1", verified_pro=q(True)),
+                                  # Suggestions d'action affichées à l'Agence du Détroit (les autres restent en observation).
+                                  dict(org_id=q("DEMO-DETROIT"), settings=js({"learning": {"nextActions": "ON"}}), version="1",
+                                       created_at=ago(30), updated_at=ago(30), whatsapp_quota_tier="1", verified_pro=q(True))])
 
 # ------------------------------------------------------------------ biens
 
