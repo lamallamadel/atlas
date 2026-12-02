@@ -1,6 +1,7 @@
 package com.example.backend.loader;
 
 import com.example.backend.learning.DossierOutcomeService;
+import com.example.backend.learning.NextActionScheduler;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -48,10 +49,15 @@ public class DemoSeedLoader {
 
     private final DataSource dataSource;
     private final ObjectProvider<DossierOutcomeService> outcomes;
+    private final ObjectProvider<NextActionScheduler> nextActions;
 
-    public DemoSeedLoader(DataSource dataSource, ObjectProvider<DossierOutcomeService> outcomes) {
+    public DemoSeedLoader(
+            DataSource dataSource,
+            ObjectProvider<DossierOutcomeService> outcomes,
+            ObjectProvider<NextActionScheduler> nextActions) {
         this.dataSource = dataSource;
         this.outcomes = outcomes;
+        this.nextActions = nextActions;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -92,6 +98,11 @@ public class DemoSeedLoader {
             log.info("Issues des dossiers clos de démonstration : {}", r.recorded());
         } catch (RuntimeException e) {
             log.warn("Issues des dossiers clos de démonstration non écrites : {}", e.getMessage());
+        }
+        // Suggestions d'action tout de suite, sans attendre le prochain quart d'heure.
+        NextActionScheduler scheduler = nextActions.getIfAvailable();
+        if (scheduler != null) {
+            scheduler.run();
         }
     }
 

@@ -16,6 +16,8 @@ public interface DossierOutcomeRepository extends JpaRepository<DossierOutcomeEn
 
     Optional<DossierOutcomeEntity> findByDossierId(Long dossierId);
 
+    List<DossierOutcomeEntity> findByDossierIdIn(Collection<Long> dossierIds);
+
     /**
      * Échantillons d'entraînement d'une version de variables (toute la plateforme si non filtré).
      */

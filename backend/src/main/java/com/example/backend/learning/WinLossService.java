@@ -2,7 +2,6 @@ package com.example.backend.learning;
 
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
-import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.owner.PriceReferenceService;
 import com.example.backend.repository.ActivityRepository;
@@ -21,7 +20,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -50,7 +48,7 @@ public class WinLossService {
     private final AnnonceRepository annonces;
     private final ActivityRepository activities;
     private final MessageRepository messages;
-    private final PriceReferenceService priceReference;
+    private final PriceGapCalculator priceGaps;
     private final DossierStatusCodeValidationService referentials;
 
     public WinLossService(
@@ -59,14 +57,14 @@ public class WinLossService {
             AnnonceRepository annonces,
             ActivityRepository activities,
             MessageRepository messages,
-            PriceReferenceService priceReference,
+            PriceGapCalculator priceGaps,
             DossierStatusCodeValidationService referentials) {
         this.outcomes = outcomes;
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.activities = activities;
         this.messages = messages;
-        this.priceReference = priceReference;
+        this.priceGaps = priceGaps;
         this.referentials = referentials;
     }
 
@@ -125,7 +123,7 @@ public class WinLossService {
                         .filter(o -> o.getReasonCode() != null && !o.getReasonCode().isBlank())
                         .count();
 
-        PriceGaps priceGaps = byPriceGap(rows, ds);
+        PriceGaps gaps = byPriceGap(rows, ds);
         return new WinLoss(
                 period,
                 since.toLocalDate(),
@@ -147,8 +145,8 @@ public class WinLossService {
                 MIN_SAMPLE,
                 bySource(rows, ds),
                 byFirstContact(rows, ds),
-                priceGaps.segments(),
-                priceGaps.unknown(),
+                gaps.segments(),
+                gaps.unknown(),
                 stages(rows, ds),
                 reasons(rows, true),
                 reasons(rows, false));
@@ -287,7 +285,7 @@ public class WinLossService {
             if (gap <= 0.05) {
                 return ALIGNED;
             }
-            return gap <= 0.15 ? ABOVE : WELL_ABOVE;
+            return gap <= PriceGapCalculator.WELL_ABOVE ? ABOVE : WELL_ABOVE;
         }
     }
 
@@ -300,7 +298,7 @@ public class WinLossService {
         for (List<Long> chunk : chunks(annonceIds)) {
             annonces.findAllById(chunk).forEach(a -> byId.put(a.getId(), a));
         }
-        Map<String, List<PriceReferenceService.PricePoint>> cache = new HashMap<>();
+        PriceGapCalculator.Session session = priceGaps.session();
         Map<PriceGapBucket, int[]> counts = new LinkedHashMap<>();
         for (PriceGapBucket b : PriceGapBucket.values()) {
             counts.put(b, new int[2]);
@@ -309,7 +307,7 @@ public class WinLossService {
         for (DossierOutcomeEntity o : rows) {
             Dossier d = ds.get(o.getDossierId());
             Annonce a = d == null || d.getAnnonceId() == null ? null : byId.get(d.getAnnonceId());
-            Double gap = gap(a, cache);
+            Double gap = session.gap(a);
             if (gap == null) {
                 unknown++;
                 continue;
@@ -326,45 +324,15 @@ public class WinLossService {
                 unknown);
     }
 
-    /**
-     * Écart du prix au m² de l'annonce à la médiane des annonces publiées comparables (même ville,
-     * même transaction, même type de bien, l'annonce elle-même exclue), à partir de 3 références.
-     */
-    private Double gap(Annonce a, Map<String, List<PriceReferenceService.PricePoint>> cache) {
-        if (a == null
-                || a.getPrice() == null
-                || a.getPrice().signum() <= 0
-                || a.getSurface() == null
-                || a.getSurface() <= 0
-                || a.getCity() == null
-                || a.getCity().isBlank()) {
-            return null;
-        }
-        boolean rent = a.getType() != null && a.getType() != AnnonceType.SALE;
-        String key = a.getCity().toLowerCase(Locale.ROOT) + "|" + rent;
-        List<PriceReferenceService.PricePoint> points =
-                cache.computeIfAbsent(key, k -> priceReference.pricePoints(a.getCity(), rent));
-        List<Double> comparable =
-                points.stream()
-                        .filter(p -> !a.getId().equals(p.annonceId()))
-                        .filter(
-                                p ->
-                                        a.getCategory() == null
-                                                || p.category() == null
-                                                || a.getCategory().equalsIgnoreCase(p.category()))
-                        .map(PriceReferenceService.PricePoint::perM2)
-                        .sorted()
-                        .toList();
-        if (comparable.size() < 3) {
-            return null;
-        }
-        double ref = PriceReferenceService.quantile(comparable, 0.5);
-        return ref <= 0 ? null : a.getPrice().doubleValue() / a.getSurface() / ref - 1;
-    }
-
     // --- Étapes -------------------------------------------------------------------------------
 
-    private List<Stage> stages(List<DossierOutcomeEntity> rows, Map<Long, Dossier> ds) {
+    /** Durées (jours) passées à chaque étape par les dossiers gagnés et perdus, et leur ordre. */
+    record StageDurations(
+            Map<String, List<Double>> won,
+            Map<String, List<Double>> lost,
+            Map<String, double[]> order) {}
+
+    StageDurations stageDurations(List<DossierOutcomeEntity> rows, Map<Long, Dossier> ds) {
         Map<Long, DossierOutcomeEntity> byId = new HashMap<>();
         rows.forEach(o -> byId.put(o.getDossierId(), o));
         Map<Long, List<Object[]>> history = new HashMap<>();
@@ -401,6 +369,29 @@ public class WinLossService {
                         enteredAt = at;
                     }
                 });
+        return new StageDurations(wonDays, lostDays, order);
+    }
+
+    /** Issues et dossiers d'une agence sur une période (pour les règles de suggestion). */
+    record Closed(List<DossierOutcomeEntity> rows, Map<Long, Dossier> dossiers) {}
+
+    Closed closed(String orgId, int months) {
+        List<DossierOutcomeEntity> rows =
+                outcomes.findByOrgIdAndClosedAtGreaterThanEqual(
+                        orgId, LocalDate.now().minusMonths(months).atStartOfDay());
+        Map<Long, Dossier> ds = new HashMap<>();
+        for (List<Long> chunk :
+                chunks(rows.stream().map(DossierOutcomeEntity::getDossierId).toList())) {
+            dossiers.findAllById(chunk).forEach(d -> ds.put(d.getId(), d));
+        }
+        return new Closed(rows, ds);
+    }
+
+    private List<Stage> stages(List<DossierOutcomeEntity> rows, Map<Long, Dossier> ds) {
+        StageDurations durations = stageDurations(rows, ds);
+        Map<String, List<Double>> wonDays = durations.won();
+        Map<String, List<Double>> lostDays = durations.lost();
+        Map<String, double[]> order = durations.order();
         List<Stage> out = new ArrayList<>();
         for (String code : order.keySet()) {
             List<Double> w = wonDays.getOrDefault(code, List.of());
