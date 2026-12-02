@@ -119,6 +119,8 @@ docker-compose down
 
 **Learning data (`learning/`, ADR 0006):** `dossier_outcome` holds one row per closed dossier (WON/LOST from the `DossierStatus` projection), written after commit and reconciled nightly. Conversion features come only from `ConversionFeatures` (state 72 h after arrival, versioned `v2-h72`), shared by training and prediction; `ml-service` never reads the DB, it receives `{features, label}` samples and aligns columns by name. One platform-wide model (`org_id = platform`), trained only past the sample threshold. `WinLossService` (`GET /api/v1/learning/win-loss`, page `/pro/gagnes-perdus`, module `module.win_loss`) reads outcomes and status history read-only; no rate or median below 5 closed dossiers. `NextActionService` (phase 2) raises `next_action_signal` rows every 15 min from three rules backed by the agency's own closed dossiers; mode per agency in `organization_settings.learning.nextActions` (`SHADOW` default: measured, not shown; `ON`; `OFF`).
 
+**Closing (`closing/`, phase 3):** `closing_condition` rows (party, due date, status, linked `TaskEntity`) are seeded when a dossier reaches `CRM_COMPROMISE_SIGNED` (after commit) or on demand; `ClosingReminderService` messages the client 7 and 2 days before a due date through `OutboundMessageService` (WhatsApp template `closing_condition_reminder`, else email; always `TRANSACTIONNEL` consent). `CompromisDraftService` builds a Moroccan sale-agreement draft in MAD from dossier data only (amounts in words via `MontantEnLettres`); missing data stays `[à compléter]`. After-commit listeners use a `TransactionTemplate` (REQUIRES_NEW) with the catch outside, never `@Transactional(REQUIRES_NEW)` + inner catch.
+
 **Agency modules (`entitlement/`):** `@RequiresFeature(Feature.X)` on a controller returns 403 `FEATURE_DISABLED` when the module is off for the org (`feature_flag`; no row = enabled; `core.*` always on). Webhooks from providers use `@SkipFeatureCheck`.
 
 **Outbound messaging:** Outbox pattern with retry/DLQ for WhatsApp, email, SMS.
@@ -131,10 +133,10 @@ docker-compose down
 - **PostgreSQL 16** in Docker/staging/prod; **H2** for local dev and unit tests
 - Multi-tenant `org_id` on all tables
 - **Flyway migrations are split into three folders** under `backend/src/main/resources/db/`:
-  - **`migration/`** — cross-database base migrations (V1–V173 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
+  - **`migration/`** — cross-database base migrations (V1–V174 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
   - **`migration-postgres/`** — PostgreSQL-only optimizations (V100–V107+): partial indexes, GIN/full-text, PL/pgSQL, upserts.
   - **`migration-h2/`** — H2-only variants (V200+) for cases where the base migration cannot be made portable. Do NOT put H2-specific DDL in the base `migration/` folder.
-- **Next available version numbers:** V174+ (highest is `V173__Create_next_action_signal.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V174+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
+- **Next available version numbers:** V175+ (highest is `V174__Create_closing_condition.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V175+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
 - In production the DB may have additional migrations applied outside this repo; always check before picking a version number: `SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5`.
 
 ### Spring Profiles

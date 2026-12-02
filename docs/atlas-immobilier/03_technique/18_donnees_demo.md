@@ -133,7 +133,8 @@ Les agences publient aussi 49 annonces de leur stock propre (hors bourse, sans b
 8. **Administrateur** (Détroit) : *Mandats* → *Profil* → *Indice de performance* : première réponse aux leads en 25 min (médiane, historique compris) ; activer « Montrer mon indice aux propriétaires », puis Karim B. le voit sous la proposition de l'Agence du Détroit.
 9. **Administrateur ou manager** (Détroit) : *Gagnés / perdus* : taux de gain par source, par délai du premier contact (100 % en moins de 15 min, 13 % sans contact noté) et par écart au repère de prix ; temps passé à chaque étape ; raisons de perte et de gain.
 10. **Agent** (Détroit) : *Dossiers* → Mounir Chaoui (« Qualifié » depuis 10 jours) : carte « À faire maintenant » ; « C'est fait » la retire. Côté administrateur : *Gagnés / perdus* → *Suggestions d'action* (mode *Affichées* au Détroit, *Observation* ailleurs).
-11. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
+11. **Agent** (Casa Prestige) : *Dossiers* → mandat de l'appartement haut standing Anfa (offre acceptée) → *Générer compromis* : projet à 3 850 000 MAD en lettres, TF 30211/C, honoraires 2 % ; *Poser la liste de départ* ajoute les conditions et leurs tâches.
+12. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
 
 ## Modifier les données
 

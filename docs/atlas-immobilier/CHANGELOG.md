@@ -1,3 +1,12 @@
+# Changelog — v0.21-dernier-km-2026-12-02
+
+Phase 3 du plan « transactions réussies » : le dernier kilomètre, du compromis à l'acte.
+- Onglet *Compromis et acte* de la fiche dossier (module `module.closing`) : conditions suspensives et étapes jusqu'à l'acte, chacune avec la partie qui doit agir, son échéance, son statut (en attente, levée, renoncée, non levée) et une tâche pour l'agent qui suit l'échéance et le statut. Liste de départ posée d'elle-même au passage à « Compromis signé » (ou à la demande, avec ou sans prêt) : certificat de propriété, quitus fiscal, attestation du syndic, mainlevée d'hypothèque, prêt, solde chez le notaire, acte. Liste usuelle à adapter avec le notaire ou l'adoul ; conditions libres en plus.
+- Rappels au client 7 puis 2 jours avant l'échéance : WhatsApp quand l'agence a configuré son numéro (modèle `closing_condition_reminder`, à faire approuver par Meta), sinon e-mail ; jamais sans l'accord « suivi du dossier » du client. Une condition indique pourquoi un rappel n'est pas parti (pas d'accord, pas de coordonnées, erreur d'envoi).
+- Projet de compromis de vente (droit marocain, dirhams) : parties inscrites, bien du mandat et numéro de titre foncier, prix de l'offre acceptée en chiffres et en lettres, avance (10 % par défaut), conditions et leurs échéances, honoraires du mandat. Rien n'est inventé : les champs manquants restent « [à compléter] » et sont listés. Enregistrable dans les documents du dossier (HTML imprimable, ouvrable dans Word) pour l'impression ou la signature électronique. Brouillon à faire relire par le notaire ou l'adoul.
+- Le bouton « Générer compromis » ouvre ce projet. L'ancien générateur (`/api/dossiers/{id}/contract/generate`, compromis de droit français en euros via le brain, appelé à une adresse erronée) est retiré.
+- Migration V174 (`closing_condition`). Correctif : les écouteurs après validation (issues des dossiers, conditions) travaillent dans leur propre transaction, l'erreur étant interceptée à l'extérieur, pour ne jamais faire échouer une requête déjà validée.
+
 # Changelog — v0.20-actions-2026-12-02
 
 Phase 2 du plan « transactions réussies » : suggestions d'action fondées sur les constats de l'agence (ADR 0006).
