@@ -1,0 +1,72 @@
+# ADR 0006 : Données d'apprentissage — issue des dossiers clos, variables à horizon fixe
+
+## Status
+Accepté (2026-12-02). Phase 0 du plan « transactions réussies » : fiabiliser la donnée avant tout
+score, sans changement d'écran.
+
+## Contexte
+
+Atlas contient depuis longtemps un score de conversion appris (`PredictiveLeadScoringService`,
+`ModelTrainingService`, `ml-service`). Vérifié le 2026-12-02 sur `feat/donnee` (`a49268fa`), il ne
+pouvait pas apprendre ce qui fait gagner un dossier :
+
+1. **Mauvaise cible.** L'entraînement comptait `QUALIFIED` comme une conversion, au même titre que
+   `WON`, et tous les dossiers non clos comme des échecs.
+2. **Variable aléatoire.** `market_activity_score = np.random.uniform(40, 60)` entrait dans
+   l'entraînement (et valait 50 fixe à la prédiction).
+3. **Colonnes décalées.** L'entraînement et la prédiction n'utilisaient ni les mêmes noms ni le même
+   ordre (`engagement_rate` et `days_since_creation` inversés ; un score de réactivité à
+   l'entraînement, des minutes à la prédiction).
+4. **Fuite de l'issue.** Les messages, rendez-vous et l'âge étaient comptés sur toute la vie du
+   dossier, clôture comprise : un dossier gagné a mécaniquement plus d'échanges.
+5. **Résultat jamais enregistré.** `recordActualOutcome` n'était appelé que depuis un endpoint
+   manuel.
+6. **Service inatteignable.** `baseUrl(mlServiceUrl)` était lu dans le constructeur, avant
+   l'injection de `@Value` (URL nulle) ; l'entraînement planifié ne parcourait que les organisations
+   ayant déjà un modèle (donc aucune) ; `ml-service` n'était dans aucun docker-compose.
+7. **Volume.** Un modèle par agence demande plusieurs centaines de dossiers clos ; aucune agence ne
+   les a.
+
+## Décision
+
+1. **Une table `dossier_outcome`** (V172), une ligne par dossier clos : issue (`WON` / `LOST` lue
+   sur la projection `DossierStatus`, ce qui couvre les workflows CRM, B2B et ceux publiés par les
+   agences), raison codée, type de dossier, dates, variables et leur version. Écrite après
+   validation de la transaction de clôture (`@TransactionalEventListener(AFTER_COMMIT)`,
+   `REQUIRES_NEW`) : une erreur d'écriture ne bloque jamais un changement de statut. Un
+   **rattrapage nocturne** écrit les issues manquantes (dossiers clos avant la mise en service,
+   écritures manquées) et retire celles des dossiers rouverts. À la même occasion, la dernière
+   prédiction du dossier reçoit son résultat réel.
+2. **Variables à horizon fixe** (`learning/ConversionFeatures`, version `v2-h72`) : l'état du
+   dossier 72 h après son arrivée — premier contact humain ou message sortant (le changement de
+   statut n'en est pas un), messages entrants et sortants, rendez-vous créés, arrivée hors heures
+   ouvrées, source, bourse aux mandats, type de dossier, bien, prix (log), photos. Rien de ce qui se
+   passe après l'horizon n'y entre. Un dossier clos avant l'horizon est compté mais **n'est pas un
+   exemple** (`learnable = false`) ; un dossier plus jeune que l'horizon **n'est pas prédit**.
+   Une seule définition, en Java, pour l'entraînement et la prédiction ; les variables
+   catégorielles sont des indicateurs nommés (`source:WEB`).
+3. **`ml-service` ne lit plus la base.** Le backend lui envoie les exemples
+   (`{features, label}`) ; le service aligne les colonnes **par nom**, stocke la liste et la version
+   des variables avec le modèle et refuse (409) une prédiction d'une autre version.
+4. **Un modèle commun à la plateforme** (`org_id = platform`), entraîné seulement quand le seuil est
+   atteint : 300 exemples, dont 30 gagnés et 30 perdus au moins (configurable). L'entraînement
+   reste désactivé par défaut (`ML_TRAINING_ENABLED=false`).
+5. **Mesurer la donnée** : `GET /api/v1/learning/data-quality` (administrateur ou manager de
+   l'agence), `GET /api/v1/admin/learning/data-quality` et `POST /api/v1/admin/learning/reconcile`
+   (super-administrateur), jauges Prometheus `atlas_learning_closed_dossiers`,
+   `atlas_learning_reason_coverage`, `atlas_learning_samples{outcome}`.
+
+## Conséquences
+
+- Aucun écran ne change ; aucun score n'est montré. Le modèle actuel, s'il en existe un entraîné
+  avec l'ancien code, est refusé à la prédiction (pas de version de variables) : c'est voulu.
+- Le volume d'exemples exploitables devient visible ; la part de dossiers clos avec une raison
+  codée est le premier indicateur à suivre (les raisons alimentent la phase 1, « pourquoi on
+  gagne »).
+- Changer une variable ou l'horizon change la version : les issues existantes restent, mais ne sont
+  plus des exemples de la nouvelle version tant que le rattrapage ne les a pas réécrites (à prévoir
+  au moment du changement).
+- Le modèle mélange les dossiers de toutes les agences. Les variables ne contiennent aucune donnée
+  personnelle (comptes, délais, indicateurs) ; le modèle ne renvoie qu'une probabilité.
+- Limites connues : le premier contact par téléphone n'est vu que s'il est noté dans Atlas ; les
+  agences qui saisissent peu d'activités paraîtront lentes.

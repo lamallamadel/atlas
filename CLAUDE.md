@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Atlas Immobilier CRM — a full-stack real estate CRM monorepo. Services:
 - **`backend/`** — Spring Boot 4.0.3 (Java 25), the primary REST API
 - **`frontend/`** — Angular 21, Pro Space UI + Design System (`src/app/design-system/`)
-- **`ml-service/`** — Python FastAPI service for ML scoring
+- **`ml-service/`** — Python Flask service for the won/lost conversion model (ADR 0006; `infra` profile `ml`)
 - **`brain/`** — Python agent service (`agent/`, `match/`, `nego/`, `fraud/`, `dupli/`, `document/`); see `brain/AGENT_CONTEXT.md`
 - **`infra/`** — docker-compose for PostgreSQL 16, Redis, Keycloak, ELK, Prometheus, Grafana
 - **`terraform/`** — infra-as-code for cloud deploys
@@ -117,6 +117,8 @@ docker-compose down
 
 **Mandate marketplace (`mandate/`, ADR 0005):** `mandate_request`, `mandate_proposal`, `marketplace_message` and `mandate` link an owner org and an agency org, so they carry both ids and have no `orgIdFilter`: access goes only through `MandateMarketplaceService` / `MandateLifecycleService`. Use `OrgScope.as(orgId, …)` to work in another org (e.g. create the agency dossier from an owner request) and `OrgScope.unfiltered(…)` for cross-org reads. Only verified agencies (`organization.verified`) reach the marketplace. Agency ranking lives in `MandateMatchingService` (score § 5.1, compatible buyers computed inside the agency org only); `mandate_invitation`, `agency_review` and `mandate_offer` are cross-org too. Alerts to an agency with no designated user go through `AgencyAlert` (admins and managers from `TeamDirectoryService`, sent after commit).
 
+**Learning data (`learning/`, ADR 0006):** `dossier_outcome` holds one row per closed dossier (WON/LOST from the `DossierStatus` projection), written after commit and reconciled nightly. Conversion features come only from `ConversionFeatures` (state 72 h after arrival, versioned `v2-h72`), shared by training and prediction; `ml-service` never reads the DB, it receives `{features, label}` samples and aligns columns by name. One platform-wide model (`org_id = platform`), trained only past the sample threshold.
+
 **Agency modules (`entitlement/`):** `@RequiresFeature(Feature.X)` on a controller returns 403 `FEATURE_DISABLED` when the module is off for the org (`feature_flag`; no row = enabled; `core.*` always on). Webhooks from providers use `@SkipFeatureCheck`.
 
 **Outbound messaging:** Outbox pattern with retry/DLQ for WhatsApp, email, SMS.
@@ -129,10 +131,10 @@ docker-compose down
 - **PostgreSQL 16** in Docker/staging/prod; **H2** for local dev and unit tests
 - Multi-tenant `org_id` on all tables
 - **Flyway migrations are split into three folders** under `backend/src/main/resources/db/`:
-  - **`migration/`** — cross-database base migrations (V1–V171 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
+  - **`migration/`** — cross-database base migrations (V1–V172 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
   - **`migration-postgres/`** — PostgreSQL-only optimizations (V100–V107+): partial indexes, GIN/full-text, PL/pgSQL, upserts.
   - **`migration-h2/`** — H2-only variants (V200+) for cases where the base migration cannot be made portable. Do NOT put H2-specific DDL in the base `migration/` folder.
-- **Next available version numbers:** V172+ (highest is `V171__Create_portal_alert.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V172+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
+- **Next available version numbers:** V173+ (highest is `V172__Create_dossier_outcome.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V173+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
 - In production the DB may have additional migrations applied outside this repo; always check before picking a version number: `SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5`.
 
 ### Spring Profiles

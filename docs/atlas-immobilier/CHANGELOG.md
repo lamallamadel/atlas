@@ -1,3 +1,11 @@
+# Changelog — v0.18-apprentissage-2026-12-02
+
+Phase 0 du plan « transactions réussies » : fiabiliser la donnée d'apprentissage (ADR 0006). Aucun écran ne change.
+- Issue des dossiers clos enregistrée automatiquement (table `dossier_outcome`, migration V172) : gagné ou perdu, raison codée, délai de clôture et variables figées 72 h après l'arrivée du dossier. Écriture après la clôture, rattrapage chaque nuit (dossiers déjà clos, dossiers rouverts) ; la dernière prédiction reçoit son résultat réel.
+- Modèle de conversion corrigé : cible gagné contre perdu (et non plus « qualifié »), plus de variable tirée au hasard, mêmes variables à l'entraînement et à la prédiction (alignées par nom, version vérifiée), un modèle commun à la plateforme entraîné à partir de 300 dossiers clos exploitables. `ml-service` ne lit plus la base ; adresse du service et entraînement planifié réparés.
+- Qualité de la donnée : `GET /api/v1/learning/data-quality` (agence), `GET /api/v1/admin/learning/data-quality` et `POST /api/v1/admin/learning/reconcile` (plateforme), jauges Prometheus `atlas_learning_*`.
+- Déploiement : `ml-service` dans `infra/docker-compose.yml` (profil `ml`, non exposé), tests pytest et CI dédiée.
+
 # Changelog — v0.17-donnee-2026-12-02
 
 Phase « donnée » de la contre-critique fonctionnelle (spec 13 § 19).
