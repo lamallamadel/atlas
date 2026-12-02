@@ -115,7 +115,9 @@ Organisations `OWN-DEMO01` à `OWN-DEMO10`, rôle `OWNER`, téléphone `+2126000
 | P19 Appartement Guéliz 2 chambres, Marrakech, vente 1 250 000 MAD | Youssef B. | Demande ouverte sur la bourse |
 | P20 Appartement Hivernage meublé, Marrakech, location 8 000 MAD | Youssef B. | Annonce de particulier en ligne |
 
-Chaque mandat a son dossier côté agence, positionné sur le workflow (`CRM_OFFER_RECEIVED`, `CRM_VISIT_PLANNED`, `CRM_LISTED`, `CRM_CLOSED_WON`…). Les agences ont aussi 40 dossiers d'acquéreurs et de locataires avec critères de recherche : la bourse calcule des « acquéreurs compatibles » et les recommandations restent dans les zones de chaque agence. On y trouve encore des rendez-vous, des tâches, des notes internes et des notes visibles du propriétaire, et des notifications non lues dans l'espace Pro.
+Chaque mandat a son dossier côté agence, positionné sur le workflow (`CRM_OFFER_RECEIVED`, `CRM_VISIT_PLANNED`, `CRM_LISTED`, `CRM_CLOSED_WON`…). Les agences ont aussi 40 dossiers d'acquéreurs et de locataires en cours ou récents, avec critères de recherche : la bourse calcule des « acquéreurs compatibles » et les recommandations restent dans les zones de chaque agence. On y trouve encore des rendez-vous, des tâches, des notes internes et des notes visibles du propriétaire, et des notifications non lues dans l'espace Pro.
+
+L'Agence du Détroit a en plus un historique de 36 acquéreurs clos sur 11 mois (noms suffixés `(H01)` à `(H36)`) : parcours d'étapes (`dossier_status_history`), premier appel noté, bien vendu ou retiré (annonce archivée) et raison de gain ou de perte codée. Les gagnés ont plutôt été rappelés vite et visaient des biens au prix du marché. Le chargeur écrit leurs issues (`dossier_outcome`) juste après le seed, sans attendre le rattrapage nocturne.
 
 Les agences publient aussi 49 annonces de leur stock propre (hors bourse, sans bien lié, quartier dans l'adresse) : elles peuplent le portail et servent de comparables au repère de prix des propriétaires (au moins 3 par quartier pour la plupart des biens, sinon la ville).
 
@@ -128,8 +130,9 @@ Les agences publient aussi 49 annonces de leur stock propre (hors bourse, sans b
 5. **Agence non vérifiée** : directeur ou manager de Kech Immo Nouvelle → *Mandats* : chemin de vérification, demande en cours d'examen.
 6. **Propriétaire** (Nadia I.) : fiche de l'appartement de Malabata → *Repère de prix* ; Karim B. → demande de la villa de Boubana : net vendeur des trois propositions.
 7. **Administrateur** (Détroit) : *Équipe* → *Distribution des leads* : choisir le tour de rôle, puis envoyer un contact depuis le portail.
-8. **Administrateur** (Détroit) : *Mandats* → *Profil* → *Indice de performance* : première réponse aux leads en 14 min ; activer « Montrer mon indice aux propriétaires », puis Karim B. le voit sous la proposition de l'Agence du Détroit.
-9. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
+8. **Administrateur** (Détroit) : *Mandats* → *Profil* → *Indice de performance* : première réponse aux leads en 25 min (médiane, historique compris) ; activer « Montrer mon indice aux propriétaires », puis Karim B. le voit sous la proposition de l'Agence du Détroit.
+9. **Administrateur ou manager** (Détroit) : *Gagnés / perdus* : taux de gain par source, par délai du premier contact (100 % en moins de 15 min, 13 % sans contact noté) et par écart au repère de prix ; temps passé à chaque étape ; raisons de perte et de gain.
+10. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
 
 ## Modifier les données
 

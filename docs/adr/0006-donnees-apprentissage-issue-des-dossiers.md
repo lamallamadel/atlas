@@ -70,3 +70,13 @@ pouvait pas apprendre ce qui fait gagner un dossier :
   personnelle (comptes, délais, indicateurs) ; le modèle ne renvoie qu'une probabilité.
 - Limites connues : le premier contact par téléphone n'est vu que s'il est noté dans Atlas ; les
   agences qui saisissent peu d'activités paraîtront lentes.
+
+## Suite : phase 1, « Gagnés / perdus » (2026-12-02)
+
+`WinLossService` lit `dossier_outcome` et `dossier_status_history` de l'agence, sans rien écrire :
+taux de gain par source, par délai du premier contact (premier message sortant ou première action
+humaine, hors changement de statut, avant la clôture) et par écart du prix au m² au repère (médiane
+des annonces publiées comparables de la ville, l'annonce elle-même exclue, 3 références au moins) ;
+durée médiane de chaque étape pour les gagnés et les perdus ; raisons. **Aucun taux ni aucune
+médiane sous 5 dossiers.** Le repère est celui d'aujourd'hui, pas celui du jour de la vente : c'est
+dit sous la page.

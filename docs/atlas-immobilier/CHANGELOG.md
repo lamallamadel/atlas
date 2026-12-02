@@ -1,3 +1,11 @@
+# Changelog — v0.19-gagnes-perdus-2026-12-02
+
+Phase 1 du plan « transactions réussies » : comprendre pourquoi l'agence gagne ou perd (lecture seule, ADR 0006).
+- Page *Gagnés / perdus* (`/pro/gagnes-perdus`, administrateur et manager, module `module.win_loss`) : dossiers clos, taux de gain, délai médian d'un gain et d'une perte, part des clôtures avec une raison ; taux de gain par source, par délai du premier contact et par écart du prix au repère ; temps médian passé à chaque étape par les gagnés et les perdus ; raisons de perte et de gain. Période : 3, 6, 12 ou 24 mois (date de clôture).
+- Aucun pourcentage sous 5 dossiers clos : l'écran montre alors l'effectif. Tout part des issues enregistrées (`dossier_outcome`) et de l'historique des statuts.
+- `GET /api/v1/learning/win-loss?months=` ; jetons de graphique `--ds-chart-won` / `--ds-chart-lost` (clair et sombre, validés pour le daltonisme et le contraste).
+- Données démo : historique de 36 affaires closes de l'Agence du Détroit ; issues écrites au chargement du seed.
+
 # Changelog — v0.18-apprentissage-2026-12-02
 
 Phase 0 du plan « transactions réussies » : fiabiliser la donnée d'apprentissage (ADR 0006). Aucun écran ne change.
