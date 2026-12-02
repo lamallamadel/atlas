@@ -19,7 +19,7 @@
     </div>
 
     <div style="display: flex; gap: 12px;">
-      <ds-button variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="generatingContract || loading">
+      <ds-button variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="loading">
         <ds-icon name="edit" [size]="20" style="margin-right: 8px;"></ds-icon>
         Générer compromis
       </ds-button>
@@ -365,6 +365,10 @@
               }
             }
           </div>
+        }
+
+        @if (activeTab === 'compromis' && dossier) {
+          <app-dossier-closing [dossierId]="dossier.id" [draftRequest]="draftRequest"></app-dossier-closing>
         }
 
         @if (activeTab === 'documents' && dossier) {

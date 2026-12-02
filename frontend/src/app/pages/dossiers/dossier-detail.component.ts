@@ -1,3 +1,4 @@
+import { DossierClosingComponent } from '../../components/closing/dossier-closing.component';
 import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
@@ -86,6 +87,7 @@ export interface WhatsAppTemplate {
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DossierNextActionsComponent,
+        DossierClosingComponent,
       CommonModule,
       DossierMatchingComponent,
       FormsModule, 
@@ -160,9 +162,12 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { value: 'echanges',        label: 'Échanges' },
     { value: 'rendezvous',      label: 'Rendez-vous' },
     { value: 'consentements',   label: 'Consentements' },
+    { value: 'compromis',       label: 'Compromis et acte' },
     { value: 'documents',       label: 'Documents' },
     { value: 'activite',        label: 'Activité' },
   ];
+  /** Incrémenté par « Générer compromis » : l'onglet Compromis et acte ouvre l'aperçu. */
+  draftRequest = 0;
 
   /** Vue de l'onglet Échanges : conversation WhatsApp, tous les canaux, ou envois et leur statut. */
   exchangeView: 'whatsapp' | 'messages' | 'messages-sortants' = 'whatsapp';
@@ -278,11 +283,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   sendingWhatsAppMessage = false;
   whatsappConsentStatus: ConsentementStatus | null = null;
   MessageDeliveryStatus = MessageDeliveryStatus;
-
-  generatingContract = false;
-  contractGeneratedSuccess: string | null = null;
-  contractGeneratedError: string | null = null;
-  contractText: string | null = null;
 
   whatsappTemplates: WhatsAppTemplate[] = [
     { id: 'greeting', name: 'Salutation', content: 'Bonjour {{name}}, merci de votre intérêt pour notre propriété.', variables: ['name'], description: 'Message de bienvenue personnalisé' },
@@ -756,20 +756,11 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Projet de compromis marocain (dirhams), pré-rempli et à faire relire : onglet Compromis et acte. */
   generateContract(): void {
     if (!this.dossier) return;
-    this.generatingContract = true;
-    this.dossierApiService.generateContract(this.dossier.id).subscribe({
-      next: (response) => {
-        this.generatingContract = false;
-        this.contractText = response.contractText;
-        this.toastService.success('Compromis généré par l\'IA Atlas');
-      },
-      error: () => {
-        this.generatingContract = false;
-        this.toastService.error('Erreur de génération');
-      }
-    });
+    this.selectTab('compromis');
+    this.draftRequest++;
   }
 
   openPartiePrenanteDialog(partie?: PartiePrenanteResponse): void {
