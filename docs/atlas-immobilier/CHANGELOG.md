@@ -1,3 +1,15 @@
+# Changelog — v0.29-whatsapp-config-2026-12-03
+
+**Paramètres, lot 3 bis : l'agence relie elle-même son compte WhatsApp Business** (*Paramètres → Intégrations → WhatsApp Business*, administrateur seulement).
+- L'administrateur saisit l'identifiant du numéro, celui du compte WhatsApp Business, le jeton d'accès permanent et la clé secrète de l'application Meta. Atlas **vérifie le numéro auprès de Meta avant d'enregistrer** : un jeton refusé ou un mauvais identifiant n'est jamais enregistré, et la raison de Meta s'affiche sous le formulaire (jeton invalide ou expiré, numéro introuvable, droits manquants).
+- **Secrets** : chiffrés en base (Jasypt) et jamais renvoyés au navigateur ; les champs secrets restent vides ensuite (« laissez vide pour garder »), sans remplissage automatique du navigateur. Ni le jeton ni la réponse de Meta ne sont journalisés.
+- **Correction** : avant ce lot, les colonnes `*_encrypted` de `whatsapp_provider_config` contenaient les secrets **en clair**. Ils sont chiffrés au démarrage (une seule fois, sans toucher aux valeurs déjà chiffrées).
+- **Webhook** : Atlas génère un jeton de vérification propre à l'agence et affiche l'URL de rappel, à coller dans Meta, avec boutons de copie. Meta peut s'abonner avec ce jeton (ou avec celui de la plateforme, toujours accepté) ; une connexion suspendue ne s'abonne plus.
+- Tester la connexion, suspendre ou réactiver, supprimer (avec confirmation). Un même numéro ne peut être relié qu'à une seule agence. La carte WhatsApp des intégrations affiche le numéro confirmé par Meta.
+- Les erreurs des écrans de profil, d'agence et d'intégrations ne s'affichent plus deux fois (message de l'écran et notification générale).
+- **Production** : définir `JASYPT_ENCRYPTOR_PASSWORD` (`infra/.env`, transmis par `docker-compose.yml`) **avant** le premier enregistrement d'une agence, puis ne plus la changer. Sans elle, une clé de développement est utilisée et un avertissement apparaît au démarrage.
+- API `GET`/`PUT`/`DELETE /api/v1/integrations/whatsapp/config`, `POST …/test`, `PUT …/enabled`. Migration `V178` : numéro confirmé par Meta (affichage, nom vérifié, qualité, date du contrôle).
+
 # Changelog — v0.28-integrations-2026-12-03
 
 **Paramètres, lot 3 : intégrations réelles** (*Paramètres → Plateforme → Intégrations*). Un état n'est affiché que s'il est vérifié.

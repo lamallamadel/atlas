@@ -24,7 +24,13 @@ public class JasyptConfig {
                 encryptorPassword != null
                         ? encryptorPassword
                         : System.getenv("JASYPT_ENCRYPTOR_PASSWORD");
-        if (password == null) {
+        if (password == null || password.isBlank()) {
+            // Les secrets des agences (WhatsApp) sont chiffrés avec cette clé : en production, la
+            // définir avant le premier enregistrement et ne plus la changer.
+            org.slf4j.LoggerFactory.getLogger(JasyptConfig.class)
+                    .warn(
+                            "JASYPT_ENCRYPTOR_PASSWORD absent : clé de chiffrement de développement"
+                                    + " utilisée. À définir en production.");
             password = "default-dev-password-change-in-production";
         }
 

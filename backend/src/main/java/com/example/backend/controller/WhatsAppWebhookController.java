@@ -52,6 +52,14 @@ public class WhatsAppWebhookController {
         this.objectMapper = objectMapper;
     }
 
+    private com.example.backend.integrations.WhatsAppConfigService whatsAppConfigService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWhatsAppConfigService(
+            com.example.backend.integrations.WhatsAppConfigService service) {
+        this.whatsAppConfigService = service;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setProviderConfigRepository(
             com.example.backend.repository.WhatsAppProviderConfigRepository repository) {
@@ -67,6 +75,11 @@ public class WhatsAppWebhookController {
         log.info("WhatsApp webhook verification request received, mode={}", mode);
 
         if ("subscribe".equalsIgnoreCase(mode)) {
+            // Jeton d'une agence qui a saisi sa propre configuration Meta (lot 3 bis).
+            if (whatsAppConfigService != null
+                    && whatsAppConfigService.isKnownVerifyToken(verifyToken)) {
+                return ResponseEntity.ok(challenge);
+            }
             if (verifyTokenExpected == null || verifyTokenExpected.isBlank()) {
                 log.warn(
                         "whatsapp.webhook.verify-token non configuré : jeton de vérification accepté"

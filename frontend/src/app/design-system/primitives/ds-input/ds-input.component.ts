@@ -38,6 +38,8 @@ import { DsIconComponent } from '../../icons/ds-icon.component';
           [attr.aria-expanded]="ariaExpanded === null ? null : ariaExpanded"
           [attr.aria-controls]="ariaControls || null"
           [attr.aria-autocomplete]="ariaAutocomplete || null"
+          [attr.autocomplete]="autocomplete || null"
+          [attr.spellcheck]="spellcheck === null ? null : spellcheck"
           [(ngModel)]="value"
           (focus)="onNativeFocus($event)"
           (blur)="onNativeBlur($event)"
@@ -65,6 +67,9 @@ export class DsInputComponent implements ControlValueAccessor {
   @Input() ariaExpanded: boolean | null = null;
   @Input() ariaControls: string | null = null;
   @Input() ariaAutocomplete: string | null = null;
+  /** Saisie automatique du navigateur (« new-password » pour une clé à ne pas remplir). */
+  @Input() autocomplete: string | null = null;
+  @Input() spellcheck: boolean | null = null;
 
   @Output() dsFocus = new EventEmitter<FocusEvent>();
   @Output() dsBlur = new EventEmitter<FocusEvent>();

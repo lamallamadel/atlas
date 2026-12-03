@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable, map } from 'rxjs';
 
 /** Coordonnées de l'agence (`/api/v1/agency/identity`). */
@@ -26,6 +27,9 @@ export interface MemberSummary {
   hasPhoto: boolean;
 }
 
+/** L'écran affiche lui-même l'erreur : pas de seconde notification globale. */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+
 @Injectable({ providedIn: 'root' })
 export class AgencyIdentityApiService {
   private readonly http = inject(HttpClient);
@@ -36,17 +40,17 @@ export class AgencyIdentityApiService {
   }
 
   update(body: AgencyIdentityUpdate): Observable<AgencyIdentity> {
-    return this.http.put<AgencyIdentity>(`${this.base}/identity`, body);
+    return this.http.put<AgencyIdentity>(`${this.base}/identity`, body, silent());
   }
 
   uploadLogo(file: File): Observable<AgencyIdentity> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.put<AgencyIdentity>(`${this.base}/identity/logo`, form);
+    return this.http.put<AgencyIdentity>(`${this.base}/identity/logo`, form, silent());
   }
 
   deleteLogo(): Observable<AgencyIdentity> {
-    return this.http.delete<AgencyIdentity>(`${this.base}/identity/logo`);
+    return this.http.delete<AgencyIdentity>(`${this.base}/identity/logo`, silent());
   }
 
   /** Logo en URL locale (`blob:`), à libérer avec `URL.revokeObjectURL`. */

@@ -138,6 +138,15 @@ export const routes: Routes = [
             }
           },
           {
+            path: 'integrations/whatsapp',
+            loadComponent: () => import('./pages/settings/whatsapp-config.component').then(m => m.WhatsAppConfigComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'SUPER_ADMIN'],
+              title: 'WhatsApp Business',
+              description: 'Relier le compte WhatsApp Business de l’agence (Meta). Réservé à l’administrateur : les clés donnent le droit d’écrire à vos clients au nom de l’agence.'
+            }
+          },          {
             path: 'integrations',
             loadComponent: () => import('./pages/settings/integrations-settings.component').then(m => m.IntegrationsSettingsComponent),
             data: {

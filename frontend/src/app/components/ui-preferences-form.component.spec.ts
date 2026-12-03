@@ -83,16 +83,25 @@ describe('UiPreferencesFormComponent', () => {
     expect(component.loading).toBe(false);
   });
 
-  it('should update preview values when form changes', async () => {
-    component.preferencesForm.patchValue({
-      theme: 'dark',
-      language: 'en',
-      density: 'compact'});
+  it('should update preview values when form changes', () => {
+    // Minuteurs simulés : attendre « 200 ms » réelles face à un debounceTime(200) perdait la
+    // course quand la machine était chargée.
+    vi.useFakeTimers();
+    try {
+      component.preferencesForm.patchValue({
+        theme: 'dark',
+        language: 'en',
+        density: 'compact'});
 
-    await new Promise<void>((resolve) => setTimeout(resolve, 200));
-    expect(component.previewTheme).toBe('dark');
-    expect(component.previewLanguage).toBe('en');
-    expect(component.previewDensity).toBe('compact');
+      vi.advanceTimersByTime(199);
+      expect(component.previewTheme).not.toBe('dark');
+      vi.advanceTimersByTime(1);
+      expect(component.previewTheme).toBe('dark');
+      expect(component.previewLanguage).toBe('en');
+      expect(component.previewDensity).toBe('compact');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('should save preferences successfully', () => {

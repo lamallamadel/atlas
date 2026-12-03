@@ -162,7 +162,9 @@ public class IntegrationsService {
         }
         return new WhatsAppView(
                 state,
-                maskPhoneId(config.getPhoneNumberId()),
+                config.getDisplayPhoneNumber() != null
+                        ? config.getDisplayPhoneNumber()
+                        : maskPhoneId(config.getPhoneNumberId()),
                 sent,
                 failed,
                 lastSent,

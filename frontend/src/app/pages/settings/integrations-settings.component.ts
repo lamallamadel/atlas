@@ -10,6 +10,9 @@ import {
   sinceLabel,
 } from '../../services/integrations-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
+import { agencyRoleOf } from '../../services/agency-role';
 
 interface Badge { status: DsBadgeStatus; label: string }
 
@@ -97,7 +100,7 @@ const FEEDS: FeedCopy[] = [
   selector: 'app-integrations-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent],
+  imports: [RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent],
   template: `
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="in-error" role="alert">{{ error() }}</p></ds-card>
@@ -114,7 +117,7 @@ const FEEDS: FeedCopy[] = [
               <ds-badge [status]="whatsappBadges[w.state].status">{{ whatsappBadges[w.state].label }}</ds-badge>
             </div>
             @if (w.state === 'NOT_CONFIGURED') {
-              <p class="in-text">La connexion se fait avec le compte WhatsApp Business de l’agence chez Meta ; l’équipe Atlas la configure avec vous. En attendant, les messages partent par e-mail quand le client en a un.</p>
+              <p class="in-text">La connexion se fait avec le compte WhatsApp Business de l’agence chez Meta. En attendant, les messages partent par e-mail quand le client en a un.</p>
             } @else {
               <p class="in-text">
                 Numéro {{ w.phone }} · {{ w.sent7d }} message{{ w.sent7d > 1 ? 's' : '' }} envoyé{{ w.sent7d > 1 ? 's' : '' }}
@@ -122,8 +125,15 @@ const FEEDS: FeedCopy[] = [
                 @if (since(w.lastReceivedAt); as r) { · dernier message reçu {{ r }} }
               </p>
               @if (w.state === 'ERROR') {
-                <p class="in-alert" role="status">Plus d’échecs que d’envois réussis cette semaine : vérifiez avec l’équipe Atlas la connexion à Meta.</p>
+                <p class="in-alert" role="status">Plus d’échecs que d’envois réussis cette semaine : testez la connexion à Meta depuis la configuration.</p>
               }
+            }
+            @if (admin) {
+              <div class="in-actions">
+                <a class="in-link" routerLink="whatsapp">{{ w.state === 'NOT_CONFIGURED' ? 'Connecter WhatsApp Business' : 'Gérer la configuration' }}</a>
+              </div>
+            } @else {
+              <p class="in-hint">L’administrateur de l’agence configure la connexion (elle utilise des clés secrètes).</p>
             }
             <div>
               <h4 class="in-subtitle">Modèles de messages</h4>
@@ -227,6 +237,10 @@ const FEEDS: FeedCopy[] = [
       background: var(--ds-surface-2); color: var(--ds-text); font-family: var(--ds-font-mono, monospace); font-size: var(--ds-text-sm); }
     .in-url__input:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
     .in-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+    .in-link { align-self: flex-start; border-radius: var(--ds-radius-md); background: var(--ds-marine); color: var(--ds-text-inverse);
+      font-size: var(--ds-text-sm); font-weight: 600; text-decoration: none; }
+    .in-link:hover { background: var(--ds-marine-hover); }
+    .in-link:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
     .in-confirm { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); }
     .in-error { margin: 0; color: var(--ds-error); }
     :host-context([data-theme='dark']) .in-icon, :host-context(.dark-theme) .in-icon,
@@ -237,6 +251,8 @@ const FEEDS: FeedCopy[] = [
 export class IntegrationsSettingsComponent {
   private readonly api = inject(IntegrationsApiService);
   private readonly toast = inject(DsToastService);
+  /** Seul l'administrateur saisit les clés WhatsApp. */
+  readonly admin = agencyRoleOf(inject(AuthService)) === 'ADMIN';
 
   readonly feeds = FEEDS;
   readonly whatsappBadges = WHATSAPP_BADGES;

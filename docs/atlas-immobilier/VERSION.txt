@@ -1,1 +1,1 @@
-v0.28-integrations-2026-12-03
+v0.29-whatsapp-config-2026-12-03

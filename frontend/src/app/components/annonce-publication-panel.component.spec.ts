@@ -127,5 +127,8 @@ describe('AnnoncePublicationPanelComponent', () => {
     expect(qualityVariant(10)).toBe('error');
     expect(serverMessage({ error: { detail: 'PUBLICATION_BLOCKED: Manque : Ville' } }, 'x')).toBe('Manque : Ville');
     expect(serverMessage({}, 'Erreur')).toBe('Erreur');
+    // Sans code en capitales, le message reste entier malgré ses deux-points.
+    expect(serverMessage({ error: { detail: 'Meta refuse le jeton d\'accès : il est expiré.' } }, 'x'))
+      .toBe('Meta refuse le jeton d\'accès : il est expiré.');
   });
 });

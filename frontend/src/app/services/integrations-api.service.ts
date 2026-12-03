@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable } from 'rxjs';
 
 export type WhatsAppState = 'NOT_CONFIGURED' | 'DISABLED' | 'CONNECTED' | 'ERROR';
@@ -44,6 +45,37 @@ export interface Integrations {
   calendar: FeedIntegration;
 }
 
+/** Configuration WhatsApp de l'agence (administrateur) : jamais de secret, sauf le jeton de vérification. */
+export interface WhatsAppConfig {
+  configured: boolean;
+  enabled: boolean;
+  phoneNumberId: string | null;
+  businessAccountId: string | null;
+  displayPhoneNumber: string | null;
+  verifiedName: string | null;
+  /** GREEN, YELLOW, RED (note de qualité Meta). */
+  qualityRating: string | null;
+  verifiedAt: string | null;
+  hasAccessToken: boolean;
+  hasAppSecret: boolean;
+  /** Adresse de rappel à coller dans Meta. */
+  webhookUrl: string;
+  /** Jeton de vérification généré par Atlas, à coller dans Meta. */
+  verifyToken: string | null;
+  updatedAt: string | null;
+}
+
+/** Secrets vides : inchangés. */
+export interface WhatsAppConfigUpdate {
+  phoneNumberId: string;
+  businessAccountId: string | null;
+  accessToken: string | null;
+  appSecret: string | null;
+}
+
+/** L'écran affiche lui-même l'erreur : pas de seconde notification globale. */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+
 @Injectable({ providedIn: 'root' })
 export class IntegrationsApiService {
   private readonly http = inject(HttpClient);
@@ -54,11 +86,35 @@ export class IntegrationsApiService {
 
   /** Crée l'adresse privée, ou la remplace (l'ancienne cesse de fonctionner). */
   renew(kind: FeedKind): Observable<Integrations> {
-    return this.http.post<Integrations>(`/api/v1/integrations/${kind}/feed`, {});
+    return this.http.post<Integrations>(`/api/v1/integrations/${kind}/feed`, {}, silent());
   }
 
   disable(kind: FeedKind): Observable<Integrations> {
-    return this.http.delete<Integrations>(`/api/v1/integrations/${kind}/feed`);
+    return this.http.delete<Integrations>(`/api/v1/integrations/${kind}/feed`, silent());
+  }
+
+  private readonly whatsapp = '/api/v1/integrations/whatsapp/config';
+
+  whatsappConfig(): Observable<WhatsAppConfig> {
+    return this.http.get<WhatsAppConfig>(this.whatsapp);
+  }
+
+  /** Enregistre après contrôle du numéro auprès de Meta (400 avec la raison sinon). */
+  saveWhatsappConfig(body: WhatsAppConfigUpdate): Observable<WhatsAppConfig> {
+    // L'écran affiche lui-même la raison du refus de Meta, sous le formulaire.
+    return this.http.put<WhatsAppConfig>(this.whatsapp, body, silent());
+  }
+
+  testWhatsappConfig(): Observable<WhatsAppConfig> {
+    return this.http.post<WhatsAppConfig>(`${this.whatsapp}/test`, {}, silent());
+  }
+
+  setWhatsappEnabled(enabled: boolean): Observable<WhatsAppConfig> {
+    return this.http.put<WhatsAppConfig>(`${this.whatsapp}/enabled`, { enabled }, silent());
+  }
+
+  deleteWhatsappConfig(): Observable<WhatsAppConfig> {
+    return this.http.delete<WhatsAppConfig>(this.whatsapp, silent());
   }
 }
 

@@ -419,7 +419,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.3</version>
                 <configuration>
-                    <argLine>@{argLine} -Xmx1024m</argLine>
+                    <argLine>@{argLine} -Xmx1536m</argLine>
                     <excludes>
                         <exclude>**/*BackendE2ETest.java</exclude>
                         <exclude>**/*E2ETest.java</exclude>
@@ -510,7 +510,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
-                            <argLine>@{argLine} -Xmx1024m</argLine>
+                            <argLine>@{argLine} -Xmx1536m</argLine>
                             <includes>
                                 <include>**/*BackendE2ETest.java</include>
                                 <include>**/*E2ETest.java</include>
@@ -535,7 +535,7 @@
                             </execution>
                         </executions>
                         <configuration>
-                            <argLine>@{argLine} -Xmx1024m</argLine>
+                            <argLine>@{argLine} -Xmx1536m</argLine>
                             <includes>
                                 <include>**/*IT.java</include>
                                 <include>**/*IntegrationTest.java</include>
@@ -560,7 +560,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
-                            <argLine>@{argLine} -Xmx1024m -XX:+HeapDumpOnOutOfMemoryError</argLine>
+                            <argLine>@{argLine} -Xmx1536m -XX:+HeapDumpOnOutOfMemoryError</argLine>
                             <includes>
                                 <include>**/*BackendE2ETest.java</include>
                                 <include>**/*E2ETest.java</include>
@@ -591,7 +591,7 @@
                             </execution>
                         </executions>
                         <configuration>
-                            <argLine>@{argLine} -Xmx1024m -XX:+HeapDumpOnOutOfMemoryError</argLine>
+                            <argLine>@{argLine} -Xmx1536m -XX:+HeapDumpOnOutOfMemoryError</argLine>
                             <includes>
                                 <include>**/*IT.java</include>
                                 <include>**/*IntegrationTest.java</include>

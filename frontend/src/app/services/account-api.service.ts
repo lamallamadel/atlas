@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable, map, of, shareReplay, tap } from 'rxjs';
 import type { AgencyRole } from './agency-role';
 import { AuthService } from './auth.service';
@@ -21,6 +22,9 @@ export interface Account {
   agencyName: string | null;
   agencyVerified: boolean;
 }
+
+/** L'écran affiche lui-même l'erreur : pas de seconde notification globale. */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 
 @Injectable({ providedIn: 'root' })
 export class AccountApiService {
@@ -45,17 +49,17 @@ export class AccountApiService {
 
   /** Téléphone professionnel et présentation ; le compte mis à jour remplace le cache. */
   update(body: { phone: string | null; bio: string | null }): Observable<Account> {
-    return this.http.put<Account>('/api/v1/me', body).pipe(tap((a) => this.remember(a)));
+    return this.http.put<Account>('/api/v1/me', body, silent()).pipe(tap((a) => this.remember(a)));
   }
 
   uploadPhoto(file: File): Observable<Account> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.put<Account>('/api/v1/me/photo', form).pipe(tap((a) => this.remember(a)));
+    return this.http.put<Account>('/api/v1/me/photo', form, silent()).pipe(tap((a) => this.remember(a)));
   }
 
   deletePhoto(): Observable<Account> {
-    return this.http.delete<Account>('/api/v1/me/photo').pipe(tap((a) => this.remember(a)));
+    return this.http.delete<Account>('/api/v1/me/photo', silent()).pipe(tap((a) => this.remember(a)));
   }
 
   /** Photo en URL locale (`blob:`), à libérer avec `URL.revokeObjectURL`. */

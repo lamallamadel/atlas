@@ -152,6 +152,9 @@ services:
       TZ: ${TZ:-Africa/Casablanca}
       # WhatsApp Cloud API : jeton saisi dans Meta > WhatsApp > Configuration > Verify token
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-}
+      # Clé de chiffrement des secrets des agences (jetons WhatsApp). À définir avant le premier
+      # enregistrement et à ne plus changer : sinon les secrets déjà enregistrés sont illisibles.
+      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:-}
     volumes:
       - backend_logs:/var/log/atlas
     healthcheck:

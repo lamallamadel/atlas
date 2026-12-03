@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { IntegrationsSettingsComponent, templateBadge } from './integrations-settings.component';
 import { FeedIntegration, Integrations, sinceLabel } from '../../services/integrations-api.service';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 
 const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
 
@@ -28,10 +30,15 @@ const MANAGER: Integrations = {
 describe('Paramètres — intégrations', () => {
   let http: HttpTestingController;
 
-  function create(data: Integrations = MANAGER) {
+  function create(data: Integrations = MANAGER, role = 'MANAGER') {
     TestBed.configureTestingModule({
       imports: [IntegrationsSettingsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === role } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(IntegrationsSettingsComponent);
@@ -50,11 +57,18 @@ describe('Paramètres — intégrations', () => {
     expect(text(el)).toContain('À créer');
   });
 
-  it('dit comment brancher WhatsApp quand rien n’est configuré, sans « Connecté »', () => {
-    const el = create({ ...MANAGER, whatsapp: { ...MANAGER.whatsapp!, state: 'NOT_CONFIGURED', phone: null } }).nativeElement as HTMLElement;
+  it('propose à l’administrateur de connecter WhatsApp, sans afficher « Connecté »', () => {
+    const el = create({ ...MANAGER, whatsapp: { ...MANAGER.whatsapp!, state: 'NOT_CONFIGURED', phone: null } }, 'ADMIN').nativeElement as HTMLElement;
     expect(text(el)).toContain('Non configuré');
-    expect(text(el)).toContain('l’équipe Atlas la configure avec vous');
     expect(text(el)).not.toContain('Connecté');
+    const link = el.querySelector('a[href="/whatsapp"], a.in-link') as HTMLAnchorElement;
+    expect(link.textContent!.trim()).toBe('Connecter WhatsApp Business');
+  });
+
+  it('renvoie un manager vers l’administrateur pour les clés', () => {
+    const el = create().nativeElement as HTMLElement;
+    expect(el.querySelector('a.in-link')).toBeNull();
+    expect(text(el)).toContain('L’administrateur de l’agence configure la connexion');
   });
 
   it('cache WhatsApp et les adresses des flux à un agent', () => {

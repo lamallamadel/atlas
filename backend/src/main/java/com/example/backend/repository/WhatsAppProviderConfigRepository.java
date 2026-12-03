@@ -12,4 +12,6 @@ public interface WhatsAppProviderConfigRepository
 
     /** Numéro WhatsApp (phone_number_id) des webhooks Meta → organisation. */
     Optional<WhatsAppProviderConfig> findFirstByPhoneNumberIdAndEnabledTrue(String phoneNumberId);
+
+    java.util.List<WhatsAppProviderConfig> findByPhoneNumberId(String phoneNumberId);
 }
