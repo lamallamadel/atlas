@@ -32,7 +32,9 @@
   }
 }
 
-[data-theme='dark'],
-.dark-theme {
-  .ds-avatar--marine { color: var(--ds-marine-light); }
+// Thème sombre : la classe est sur <body>, hors du composant ; :host-context la voit malgré
+// l'encapsulation (un sélecteur parent simple ne s'appliquait jamais : initiales à 2,45:1).
+:host-context([data-theme='dark']) .ds-avatar--marine,
+:host-context(.dark-theme) .ds-avatar--marine {
+  color: var(--ds-marine-light);
 }

@@ -1,3 +1,14 @@
+# Changelog — v0.26-parametres-2026-12-03
+
+**Paramètres de l'espace Pro (lot 1 de la maquette « Paramètres de l'agence »).** Une page `/pro/parametres` regroupe ce qui était dispersé, avec un menu de rubriques à gauche et une route par rubrique.
+- *Compte*, pour tous : **Profil** (nom, prénom, e-mail, téléphone, rôle et agence, en lecture ; lien vers la console du compte Keycloak en connexion réelle), **Préférences** (langue, affichage, thème, formats, raccourcis), **Notifications**, **Sécurité** (console du compte pour le mot de passe, la double authentification et les appareils ; déconnexion).
+- *Agence*, pour l'administrateur et les managers : **Informations** (nom, statut de vérification, RC et ICE déposés, profil public de la bourse aux mandats avec ses zones regroupées par ville ; parcours de vérification tant que l'agence n'est pas vérifiée) et **Équipe** (la page Équipe, sans changement de fonction).
+- Anciennes adresses redirigées : `/pro/settings` et `/settings` vers *Préférences*, `/pro/team` et `/team` vers *Équipe*. Le menu latéral remplace « Équipe » par « Paramètres » (ouvert à tous) ; le menu du compte affiche le vrai nom et l'e-mail (il montrait « user@example.com ») et mène au profil et aux paramètres.
+- Retirés de l'écran : les interrupteurs « Intégrations » (calendrier, e-mail) qui ne connectaient rien et l'onglet « Système » vide. Les vraies intégrations arrivent au lot 3.
+- Ajouts : fuseau `Africa/Casablanca` et devise dirham (DH) dans les formats ; la page s'adapte au mobile (cartes et boutons ne débordent plus).
+- API `GET /api/v1/me` (membres d'agence ; refusé au propriétaire particulier) : compte connecté et son agence. Pas de migration.
+- Accessibilité : interrupteurs nommés pour les lecteurs d'écran (`ds-switch` accepte `ariaLabel`) ; initiales des avatars éclaircies en thème sombre (2,45:1 avant, la règle ne s'appliquait pas).
+
 # Changelog — v0.25-appels-cascade-2026-12-03
 
 **Appels notés.** Le faux appel VoIP (statut « en cours » simulé, clé API gardée dans le navigateur) est retiré.

@@ -1,4 +1,5 @@
-<div class="settings-page ds-form-stack" style="padding: 32px; max-width: var(--ds-content-wide); margin: 0 auto;">
+<div class="settings-page ds-form-stack" [style.padding]="embedded ? '0' : '32px'" style="max-width: var(--ds-content-wide); margin: 0 auto; width: 100%;">
+  @if (!embedded) {
   <header class="settings-header" style="margin-bottom: 32px;">
     <h1 class="settings-title" style="margin: 0; font-size: 28px; font-weight: 800; color: var(--ds-marine); display: flex; align-items: center; gap: 16px; font-family: var(--ds-font-display);">
       <ds-icon name="settings" [size]="28"></ds-icon>
@@ -6,6 +7,7 @@
     </h1>
     <p class="settings-subtitle" style="margin: 8px 0 0; color: var(--ds-text-muted);">Personnalisez votre espace de travail et vos préférences Atlasia Pro</p>
   </header>
+  }
 
   @if (loading) {
     <div class="loading-container" style="display: flex; flex-direction: column; gap: 24px;">
@@ -16,17 +18,19 @@
 
   @if (!loading) {
     <div class="settings-container ds-form-stack" style="gap: 32px;">
-      <!-- V2 Tabs -->
-      <ds-tabs 
-        [tabs]="tabs" 
-        [activeTab]="selectedTab()" 
-        (tabChange)="onTabChange($event)"
-        variant="underline">
-      </ds-tabs>
+      <!-- V2 Tabs (page autonome) ; intégrée aux Paramètres, la rubrique vient de la route -->
+      @if (!embedded) {
+        <ds-tabs
+          [tabs]="tabs"
+          [activeTab]="selectedTab()"
+          (tabChange)="onTabChange($event)"
+          variant="underline">
+        </ds-tabs>
+      }
 
-      <main class="settings-main">
+      <div class="settings-main ds-form-stack" style="gap: 24px;">
         <!-- 1. PRÉFÉRENCES -->
-        @if (selectedTab() === 'preferences') {
+        @if (visible('preferences')) {
           <div class="tab-pane" [@fadeIn]>
             <form [formGroup]="preferencesForm">
               <ds-card [pad]="true" elevation="sm">
@@ -35,7 +39,7 @@
                   <p class="settings-card-subtitle" style="margin: 4px 0 0; font-size: 13px; color: var(--ds-text-muted);">Configurez vos préférences d'utilisation quotidienne</p>
                 </div>
                 <div class="settings-card-body">
-                  <div class="form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+                  <div class="form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px;">
                     <ds-select
                       label="Langue de l'interface"
                       [options]="languages"
@@ -72,10 +76,10 @@
         }
 
         <!-- 2. NOTIFICATIONS -->
-        @if (selectedTab() === 'notifications') {
+        @if (visible('notifications')) {
           <div class="tab-pane" [@fadeIn]>
             <form [formGroup]="notificationsForm">
-              <div class="settings-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px;">
+              <div class="settings-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 24px;">
                 <ds-card [pad]="true" elevation="sm">
                   <div class="settings-card-header" style="margin-bottom: 24px;">
                     <h3 class="settings-card-title" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine);">Canaux de notification</h3>
@@ -88,21 +92,21 @@
                           <strong style="display: block; font-size: 14px;">Email</strong>
                           <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Résumé quotidien et alertes critiques</p>
                         </div>
-                        <ds-switch formControlName="emailEnabled"></ds-switch>
+                        <ds-switch formControlName="emailEnabled" ariaLabel="Notifications par e-mail"></ds-switch>
                       </div>
                       <div class="toggle-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--ds-surface-2); border-radius: var(--ds-radius-md);">
                         <div class="toggle-info">
                           <strong style="display: block; font-size: 14px;">Notifications Push</strong>
                           <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Alertes en temps réel sur navigateur/mobile</p>
                         </div>
-                        <ds-switch formControlName="pushEnabled"></ds-switch>
+                        <ds-switch formControlName="pushEnabled" ariaLabel="Notifications push"></ds-switch>
                       </div>
                       <div class="toggle-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--ds-surface-2); border-radius: var(--ds-radius-md);">
                         <div class="toggle-info">
                           <strong style="display: block; font-size: 14px;">SMS</strong>
                           <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Rappels de rendez-vous importants</p>
                         </div>
-                        <ds-switch formControlName="smsEnabled"></ds-switch>
+                        <ds-switch formControlName="smsEnabled" ariaLabel="Notifications par SMS"></ds-switch>
                       </div>
                     </div>
                   </div>
@@ -120,21 +124,21 @@
                           <strong style="display: block; font-size: 14px;">Mises à jour de dossiers</strong>
                           <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Changements de statut, nouveaux documents</p>
                         </div>
-                        <ds-switch formControlName="dossierUpdates"></ds-switch>
+                        <ds-switch formControlName="dossierUpdates" ariaLabel="Alertes sur les mises à jour de dossiers"></ds-switch>
                       </div>
                       <div class="toggle-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--ds-surface-2); border-radius: var(--ds-radius-md);">
                         <div class="toggle-info">
                           <strong style="display: block; font-size: 14px;">Rappels de tâches</strong>
                           <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Échéances et tâches prioritaires</p>
                         </div>
-                        <ds-switch formControlName="taskReminders"></ds-switch>
+                        <ds-switch formControlName="taskReminders" ariaLabel="Rappels de tâches"></ds-switch>
                       </div>
                       <div class="toggle-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--ds-surface-2); border-radius: var(--ds-radius-md);">
                         <div class="toggle-info">
                           <strong style="display: block; font-size: 14px;">Rendez-vous</strong>
                           <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Confirmations et modifications de visites</p>
                         </div>
-                        <ds-switch formControlName="appointmentReminders"></ds-switch>
+                        <ds-switch formControlName="appointmentReminders" ariaLabel="Alertes de rendez-vous"></ds-switch>
                       </div>
                     </div>
                   </div>
@@ -145,10 +149,10 @@
         }
 
         <!-- 3. APPARENCE -->
-        @if (selectedTab() === 'appearance') {
+        @if (visible('appearance')) {
           <div class="tab-pane" [@fadeIn]>
             <form [formGroup]="appearanceForm">
-              <div class="settings-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px;">
+              <div class="settings-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 24px;">
                 <ds-card [pad]="true" elevation="sm">
                   <div class="settings-card-header" style="margin-bottom: 24px;">
                     <h3 class="settings-card-title" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine);">Thème visuel</h3>
@@ -169,7 +173,7 @@
                     <p class="settings-card-subtitle" style="margin: 4px 0 0; font-size: 13px; color: var(--ds-text-muted);">Formats régionaux et fuseau horaire</p>
                   </div>
                   <div class="settings-card-body">
-                    <div class="form-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                    <div class="form-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 24px;">
                       <ds-select label="Format de date" [options]="dateFormats" formControlName="dateFormat" prefixIcon="calendar"></ds-select>
                       <ds-select label="Format d'heure" [options]="timeFormats" formControlName="timeFormat" prefixIcon="clock"></ds-select>
                       <ds-select label="Fuseau horaire" [options]="timezones" formControlName="timezone" prefixIcon="globe"></ds-select>
@@ -196,7 +200,7 @@
         }
 
         <!-- 4. RACCOURCIS -->
-        @if (selectedTab() === 'shortcuts') {
+        @if (visible('shortcuts')) {
           <div class="tab-pane" [@fadeIn]>
             <form [formGroup]="shortcutsForm">
               <ds-card [pad]="true" elevation="sm">
@@ -210,10 +214,10 @@
                       <strong style="display: block; font-size: 14px;">Activer les raccourcis</strong>
                       <p style="margin: 2px 0 0; font-size: 12px; color: var(--ds-text-muted);">Utilisez les touches de navigation rapide</p>
                     </div>
-                    <ds-switch formControlName="keyboardShortcutsEnabled"></ds-switch>
+                    <ds-switch formControlName="keyboardShortcutsEnabled" ariaLabel="Activer les raccourcis clavier"></ds-switch>
                   </div>
                   
-                  <div class="shortcuts-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px;">
+                  <div class="shortcuts-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 24px;">
                     <ds-input label="Recherche globale" formControlName="searchShortcut" prefixIcon="search"></ds-input>
                     <ds-input label="Palette de commandes" formControlName="commandPaletteShortcut" prefixIcon="code"></ds-input>
                     <ds-input label="Aller aux Annonces" formControlName="navigateAnnouncesShortcut" prefixIcon="megaphone"></ds-input>
@@ -226,7 +230,7 @@
         }
 
         <!-- 5. INTÉGRATIONS -->
-        @if (selectedTab() === 'integrations' && isAdmin) {
+        @if (visible('integrations') && isAdmin) {
           <div class="tab-pane" [@fadeIn]>
             <form [formGroup]="integrationsForm">
               <ds-card [pad]="true" elevation="sm">
@@ -246,7 +250,7 @@
                           <p style="margin: 2px 0 0; font-size: 13px; color: var(--ds-text-muted);">Synchronisez vos rendez-vous avec Google/Outlook</p>
                         </div>
                       </div>
-                      <ds-switch formControlName="calendarSyncEnabled"></ds-switch>
+                      <ds-switch formControlName="calendarSyncEnabled" ariaLabel="Synchronisation calendrier"></ds-switch>
                     </div>
                     @if (getFormControlValue(integrationsForm, 'calendarSyncEnabled')) {
                       <div class="integration-config" style="padding-top: 16px; border-top: 1px solid var(--ds-divider);">
@@ -275,7 +279,7 @@
                           <p style="margin: 2px 0 0; font-size: 13px; color: var(--ds-text-muted);">Gérez vos emails directement depuis Atlasia</p>
                         </div>
                       </div>
-                      <ds-switch formControlName="emailIntegrationEnabled"></ds-switch>
+                      <ds-switch formControlName="emailIntegrationEnabled" ariaLabel="Intégration e-mail"></ds-switch>
                     </div>
                     @if (getFormControlValue(integrationsForm, 'emailIntegrationEnabled')) {
                       <div class="integration-config" style="padding-top: 16px; border-top: 1px solid var(--ds-divider);">
@@ -296,14 +300,14 @@
             </form>
           </div>
         }
-      </main>
+      </div>
 
-      <footer class="settings-footer" style="padding: 24px 0; border-top: 1px solid var(--ds-divider); display: flex; justify-content: space-between; align-items: center;">
+      <footer class="settings-footer" style="padding: 24px 0; border-top: 1px solid var(--ds-divider); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;">
         <ds-button variant="ghost" size="md" (dsClick)="onRestoreDefaults()">
           Restaurer les défauts
         </ds-button>
         
-        <div style="display: flex; gap: 12px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px;">
           <ds-button variant="ghost" size="md" (dsClick)="onCancel()" [disabled]="!hasUnsavedChanges()">
             Annuler
           </ds-button>

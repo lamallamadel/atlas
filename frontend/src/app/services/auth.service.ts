@@ -136,6 +136,18 @@ export class AuthService {
   }
 
   /**
+   * Console de compte Keycloak (mot de passe, double authentification, sessions), ou `null` hors
+   * connexion OIDC : un compte de démonstration ou un jeton manuel n'a pas de compte à gérer.
+   */
+  accountConsoleUrl(): string | null {
+    if (!environment.oidc.enabled || localStorage.getItem(this.AUTH_MODE_KEY) !== 'oidc') {
+      return null;
+    }
+    const issuer = (environment.oidc.issuer || '').replace(/\/+$/, '');
+    return issuer ? `${issuer}/account` : null;
+  }
+
+  /**
    * Local logout only (no redirect to Keycloak).
    * This is the safest option to break infinite redirect loops on 401.
    */

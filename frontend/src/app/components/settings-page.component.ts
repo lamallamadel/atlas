@@ -22,6 +22,7 @@ import {
   DsRadioGroupComponent
 } from '../design-system';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
     selector: 'app-settings-page',
@@ -51,6 +52,14 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   private themeService = inject(ThemeService);
   private notificationService = inject(NotificationService);
   private authService = inject(AuthService);
+  private route = inject(ActivatedRoute, { optional: true });
+
+  /**
+   * Rubriques affichées quand la page est intégrée aux Paramètres (`data.sections` de la route) :
+   * pas d'en-tête ni d'onglets, les rubriques listées l'une sous l'autre.
+   */
+  readonly sections: string[] | null = this.route?.snapshot.data['sections'] ?? null;
+  readonly embedded = !!this.sections;
   
   selectedTab = signal('preferences');
   tabs: DsTab[] = [];
@@ -100,6 +109,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   ];
   
   timezones: DsSelectOption[] = [
+    { value: 'Africa/Casablanca', label: 'Africa/Casablanca (Maroc)' },
     { value: 'Europe/Paris', label: 'Europe/Paris (GMT+1)' },
     { value: 'Europe/London', label: 'Europe/London (GMT+0)' },
     { value: 'America/New_York', label: 'America/New_York (GMT-5)' },
@@ -107,6 +117,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   ];
   
   currencies: DsSelectOption[] = [
+    { value: 'MAD', label: 'Dirham (DH)' },
     { value: 'EUR', label: 'Euro (€)' },
     { value: 'USD', label: 'Dollar ($)' },
     { value: 'GBP', label: 'Livre (£)' }
@@ -491,6 +502,11 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     } catch (e) {
       return 'Format invalide';
     }
+  }
+
+  /** Rubrique visible : celles de la route si la page est intégrée, sinon l'onglet choisi. */
+  visible(section: string): boolean {
+    return this.sections ? this.sections.includes(section) : this.selectedTab() === section;
   }
 
   onTabChange(value: string): void {

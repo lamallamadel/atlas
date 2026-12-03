@@ -85,7 +85,61 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/relances/relances.component').then(m => m.RelancesComponent),
         data: { animation: 'RelancesPage' }
       },
-      { path: 'settings',      component: SettingsPageComponent,         data: { animation: 'SettingsPage' } },
+      // Paramètres : une route par rubrique (compte pour tous, agence pour l'administrateur et les managers)
+      {
+        path: 'parametres',
+        loadComponent: () => import('./pages/settings/settings-shell.component').then(m => m.SettingsShellComponent),
+        data: { animation: 'SettingsPage' },
+        children: [
+          { path: '', redirectTo: 'profil', pathMatch: 'full' },
+          {
+            path: 'profil',
+            loadComponent: () => import('./pages/settings/profile-settings.component').then(m => m.ProfileSettingsComponent),
+            data: { title: 'Profil', description: 'Votre identité dans l’agence et vos coordonnées de connexion.' }
+          },
+          {
+            path: 'preferences',
+            component: SettingsPageComponent,
+            data: {
+              title: 'Préférences',
+              description: 'Langue, affichage, thème, formats régionaux et raccourcis clavier.',
+              sections: ['preferences', 'appearance', 'shortcuts']
+            }
+          },
+          {
+            path: 'notifications',
+            component: SettingsPageComponent,
+            data: { title: 'Notifications', description: 'Où et pour quels événements vous êtes prévenu.', sections: ['notifications'] }
+          },
+          {
+            path: 'securite',
+            loadComponent: () => import('./pages/settings/security-settings.component').then(m => m.SecuritySettingsComponent),
+            data: { title: 'Sécurité', description: 'Mot de passe, double authentification et session.' }
+          },
+          {
+            path: 'agence',
+            loadComponent: () => import('./pages/settings/agency-info-settings.component').then(m => m.AgencyInfoSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'],
+              title: 'Informations',
+              description: 'Identité de l’agence, vérification et profil public de la bourse aux mandats.'
+            }
+          },
+          {
+            path: 'equipe',
+            loadComponent: () => import('./pages/team/team.component').then(m => m.TeamComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'],
+              embedded: true,
+              title: 'Équipe',
+              description: 'Membres de l’agence, rôles, accès aux dossiers, distribution des leads et visites en ligne.'
+            }
+          },
+        ]
+      },
+      { path: 'settings', redirectTo: 'parametres/preferences', pathMatch: 'full' },
       {
         path: 'coop',
         loadComponent: () => import('./pages/coop/coop-groups.component').then(m => m.CoopGroupsComponent),
@@ -101,12 +155,7 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/b2b-demo/b2b-demo.component').then(m => m.B2bDemoComponent),
         data: { animation: 'B2bDemoPage' }
       },
-      {
-        path: 'team',
-        loadComponent: () => import('./pages/team/team.component').then(m => m.TeamComponent),
-        canActivate: [RoleGuard],
-        data: { animation: 'TeamPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
-      },
+      { path: 'team', redirectTo: 'parametres/equipe', pathMatch: 'full' },
       // Cas d'usage n°1, lot B — bourse aux mandats, côté agence
       {
         path: 'mandats',
@@ -179,8 +228,9 @@ export const routes: Routes = [
   { path: 'calendar',        redirectTo: 'pro/calendar',  pathMatch: 'full' },
   { path: 'relances',        redirectTo: 'pro/relances',  pathMatch: 'full' },
   { path: 'tasks',           redirectTo: 'pro/tasks',     pathMatch: 'full' },
-  { path: 'settings',        redirectTo: 'pro/settings',  pathMatch: 'full' },
-  { path: 'team',            redirectTo: 'pro/team',      pathMatch: 'full' },
+  { path: 'settings',        redirectTo: 'pro/parametres/preferences', pathMatch: 'full' },
+  { path: 'parametres',      redirectTo: 'pro/parametres', pathMatch: 'full' },
+  { path: 'team',            redirectTo: 'pro/parametres/equipe', pathMatch: 'full' },
   { path: 'b2b-demo',        redirectTo: 'pro/b2b-demo',  pathMatch: 'full' },
   { path: 'coop',            redirectTo: 'pro/coop',      pathMatch: 'full' },
   { path: 'mandats',         redirectTo: 'pro/mandats',   pathMatch: 'full' },

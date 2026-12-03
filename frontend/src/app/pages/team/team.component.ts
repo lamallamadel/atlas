@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import {
   DsAvatarComponent,
   DsBadgeComponent,
@@ -38,6 +40,7 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    NgTemplateOutlet,
     DsAvatarComponent,
     DsBadgeComponent,
     DsButtonComponent,
@@ -51,19 +54,30 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
     VisitSettingsCardComponent,
   ],
   template: `
-    <div class="pro-page ds-form-stack team-page">
-      <ds-page-header
-        eyebrow="Espace Pro"
-        titleBefore="Mon"
-        titleAccent="équipe"
-        description="Membres de l'agence, rôles et accès aux dossiers.">
-        <ng-container slot="actions">
+    <div class="ds-form-stack team-page" [class.pro-page]="!embedded">
+      @if (embedded) {
+        <!-- Dans les Paramètres : titre de rubrique donné par la page ; effectifs et invitation sur une ligne -->
+        <div class="team-toolbar">
+          <ng-container *ngTemplateOutlet="stats"></ng-container>
           @if (inviteRoles.length) {
             <ds-button variant="marine" size="md" prefixIcon="plus" (dsClick)="openInvite()">Inviter un membre</ds-button>
           }
-        </ng-container>
-      </ds-page-header>
+        </div>
+      } @else {
+        <ds-page-header
+          eyebrow="Espace Pro"
+          titleBefore="Mon"
+          titleAccent="équipe"
+          description="Membres de l'agence, rôles et accès aux dossiers.">
+          <ng-container slot="actions">
+            @if (inviteRoles.length) {
+              <ds-button variant="marine" size="md" prefixIcon="plus" (dsClick)="openInvite()">Inviter un membre</ds-button>
+            }
+          </ng-container>
+        </ds-page-header>
+      }
 
+      <ng-template #stats>
       @if (!loading() && members().length) {
         <div class="team-stats">
           <span class="team-stats__total">{{ members().length }} membre{{ members().length > 1 ? 's' : '' }}</span>
@@ -75,6 +89,8 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
           }
         </div>
       }
+      </ng-template>
+      @if (!embedded) { <ng-container *ngTemplateOutlet="stats"></ng-container> }
 
       @if (rolesUnknown()) {
         <div class="team-alert" role="status">
@@ -185,6 +201,8 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
   `,
   styles: [`
     .team-page { gap: var(--ds-space-6); }
+    .team-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
+    .team-toolbar > ds-button { margin-inline-start: auto; }
     .team-stats { display: flex; gap: var(--ds-space-3); font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .team-stats__total { font-weight: 700; color: var(--ds-marine); }
     .team-stats__sep { opacity: 0.3; }
@@ -207,6 +225,8 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
   `],
 })
 export class TeamComponent implements OnInit {
+  /** Intégrée aux Paramètres (`data.embedded`) : sans en-tête de page. */
+  readonly embedded = !!inject(ActivatedRoute, { optional: true })?.snapshot.data['embedded'];
   private readonly api = inject(TeamApiService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(DsToastService);

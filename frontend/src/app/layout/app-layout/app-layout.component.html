@@ -84,12 +84,6 @@
           <span class="nav-link-title">Gagnés / perdus</span>
         </a>
       }
-      @if (canSeeTeam) {
-        <a class="nav-link" title="Équipe" routerLink="/team" routerLinkActive="active" aria-label="Équipe">
-          <ds-icon name="users" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Équipe</span>
-        </a>
-      }
       @if (isSuperAdmin) {
         <a class="nav-link" title="Annonces de particuliers à vérifier" routerLink="/pro/moderation" routerLinkActive="active" aria-label="Modération des annonces de particuliers">
           <ds-icon name="check" [size]="20" aria-hidden="true"></ds-icon>
@@ -101,8 +95,13 @@
         </a>
       }
       <a class="nav-link" title="Workflows" routerLink="/workflow-admin" routerLinkActive="active" aria-label="Administration">
-        <ds-icon name="settings" [size]="20" aria-hidden="true"></ds-icon>
+        <ds-icon name="refresh" [size]="20" aria-hidden="true"></ds-icon>
         <span class="nav-link-title">Workflows</span>
+      </a>
+      <!-- Profil, préférences, sécurité ; agence et équipe pour l'administrateur et les managers -->
+      <a class="nav-link" title="Paramètres" routerLink="/pro/parametres" routerLinkActive="active" aria-label="Paramètres">
+        <ds-icon name="settings" [size]="20" aria-hidden="true"></ds-icon>
+        <span class="nav-link-title">Paramètres</span>
       </a>
     </nav>
   </aside>
@@ -230,13 +229,22 @@
     <div class="user-menu-dropdown ds-card" elevation="lg">
       <div class="user-menu-header">
         <div class="user-info">
-          <ds-icon name="user" [size]="32" style="color: var(--ds-primary);"></ds-icon>
+          <ds-icon name="user" [size]="32" style="color: var(--ds-primary);" aria-hidden="true"></ds-icon>
           <div>
-            <div class="user-name">Utilisateur</div>
-            <div class="user-email">user&#64;example.com</div>
+            <div class="user-name">{{ account()?.name || 'Mon compte' }}</div>
+            @if (account(); as a) {
+              <div class="user-email">{{ a.email || a.agencyName }}</div>
+            }
           </div>
         </div>
       </div>
+      <div class="menu-divider"></div>
+      <button class="help-menu-item" (click)="openSettings('profil')">
+        <ds-icon name="user" [size]="16" aria-hidden="true"></ds-icon> Mon profil
+      </button>
+      <button class="help-menu-item" (click)="openSettings('preferences')">
+        <ds-icon name="settings" [size]="16" aria-hidden="true"></ds-icon> Paramètres
+      </button>
       <div class="menu-divider"></div>
       <button class="help-menu-item" (click)="logout()">
         <ds-icon name="close" [size]="16"></ds-icon> Déconnexion

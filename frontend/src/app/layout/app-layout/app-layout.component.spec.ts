@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 
 import { AppLayoutComponent } from './app-layout.component';
 import { AuthService } from '../../services/auth.service';
+import { AccountApiService } from '../../services/account-api.service';
 import { ThemeService } from '../../services/theme.service';
 import { CoopApiService } from '../../services/coop-api.service';
 import { DossierApiService } from '../../services/dossier-api.service';
@@ -107,6 +108,10 @@ describe('AppLayoutComponent', () => {
         GlobalSearchBarStubComponent],
       providers: [
         { provide: AuthService, useValue: mockAuthService },
+        {
+          provide: AccountApiService,
+          useValue: { me: vi.fn().mockReturnValue(of({ name: 'Samira Bennis', email: 'samira@port.ma', agencyName: 'Agence du Port' })) },
+        },
         { provide: ThemeService, useValue: mockThemeService },
         { provide: BreakpointObserver, useValue: mockBreakpointObserver },
         { provide: DossierApiService, useValue: mockDossierApiService },
@@ -142,6 +147,7 @@ describe('AppLayoutComponent', () => {
     expect(component.userMenuOpen).toBe(false);
     component.toggleUserMenu();
     expect(component.userMenuOpen).toBe(true);
+    expect(component.account()?.name).toBe('Samira Bennis');
     component.toggleUserMenu();
     expect(component.userMenuOpen).toBe(false);
   });

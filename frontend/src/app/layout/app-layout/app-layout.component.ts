@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, HostListener, computed, inject, signal } 
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { AuthService } from '../../services/auth.service';
+import { Account, AccountApiService } from '../../services/account-api.service';
 import { isManagerOrAdmin } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
 import { FeatureService } from '../../services/feature.service';
@@ -58,6 +59,9 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   private readonly overlay = inject(Overlay);
   private breakpointObserver = inject(BreakpointObserver);
   private authService = inject(AuthService);
+  private accountApi = inject(AccountApiService);
+  /** Compte affiché dans le menu utilisateur, lu à sa première ouverture. */
+  readonly account = signal<Account | null>(null);
   /** Lien « Équipe » : manager et admin seulement (l'écran est aussi gardé par RoleGuard). */
   readonly canSeeTeam = isManagerOrAdmin(this.authService);
   readonly isSuperAdmin = this.authService.hasRole('SUPER_ADMIN');
@@ -202,7 +206,16 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.closeAllMenus();
     if (next) {
       this.userMenuOpen = true;
+      if (!this.account()) {
+        this.accountApi.me().pipe(take(1)).subscribe({ next: a => this.account.set(a), error: () => undefined });
+      }
     }
+  }
+
+  /** Ouvre une rubrique des paramètres depuis le menu utilisateur. */
+  openSettings(section: 'profil' | 'preferences'): void {
+    this.closeUserMenu();
+    this.router.navigate(['/pro/parametres', section]);
   }
 
   closeUserMenu(): void {

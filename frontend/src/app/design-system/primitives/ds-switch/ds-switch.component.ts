@@ -23,6 +23,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR, FormsModule } from '@angular/f
         class="ds-switch__input sr-only" 
         [checked]="checked" 
         [disabled]="disabled" 
+        [attr.aria-label]="label ? null : ariaLabel"
         (change)="onToggle($event)">
       <div class="ds-switch__track">
         <div class="ds-switch__thumb"></div>
@@ -116,6 +117,8 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR, FormsModule } from '@angular/f
 })
 export class DsSwitchComponent implements ControlValueAccessor {
   @Input() label: string | null = null;
+  /** Nom accessible quand le libellé visible est à côté du composant (sans `label`). */
+  @Input() ariaLabel: string | null = null;
   @Input() description: string | null = null;
   @Input() checked = false;
   @Input() disabled = false;
