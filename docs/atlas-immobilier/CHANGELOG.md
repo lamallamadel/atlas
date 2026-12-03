@@ -1,3 +1,13 @@
+# Changelog — v0.28-integrations-2026-12-03
+
+**Paramètres, lot 3 : intégrations réelles** (*Paramètres → Plateforme → Intégrations*). Un état n'est affiché que s'il est vérifié.
+- **WhatsApp Business** (administrateur, manager) : « Connecté » seulement si la configuration de l'agence existe et est active ; « Envois en échec » quand les échecs égalent ou dépassent les envois réussis sur 7 jours. Numéro masqué, messages envoyés et en échec sur 7 jours, dernier message reçu, et statut chez Meta des trois modèles utilisés par Atlas (accusé de réception, confirmation de visite, rappel avant signature). La configuration reste faite par l'équipe Atlas.
+- **Mubawab et Avito** : chaque agence crée une adresse privée de flux XML de ses annonces publiées, à donner au portail (`/api/v1/portal/feeds/<jeton>.xml`, lue sans connexion). Statut « Actif » seulement si le portail l'a lue dans les 48 dernières heures, sinon « En attente de lecture » ou « Plus lu depuis 48 h ». Copier, remplacer l'adresse (l'ancienne cesse aussitôt) ou arrêter la diffusion, avec confirmation. Les agents voient l'état, pas l'adresse. Le flux reprend aussi les photos importées dans Atlas (jusqu'ici, seules les photos par lien externe partaient).
+- **Mon agenda** (chaque membre) : adresse iCal privée de ses rendez-vous (30 jours passés, 180 à venir ; heures du Maroc converties en UTC ; rendez-vous annulés marqués comme tels ; lien vers le dossier), à laquelle Google Agenda, Outlook ou Apple Calendrier s'abonnent.
+- Retiré : la fausse synchronisation Google/Outlook côté serveur (`/api/v1/calendar-sync`, réponses figées, jeton iCal « example-token-123 »), que rien n'appelait. L'export ponctuel `.ics` du calendrier reste.
+- Accessibilité : le jeton `--ds-text-faint` du thème sombre passe de 2,5:1 à 5,0:1 (compteur de caractères et textes discrets de toute l'application).
+- API `GET /api/v1/integrations`, `POST` et `DELETE /api/v1/integrations/{mubawab|avito|ical}/feed`. Migration `V177` : table `integration_feed`.
+
 # Changelog — v0.27-profil-agence-2026-12-03
 
 **Paramètres, lot 2 : profil et agence modifiables.**

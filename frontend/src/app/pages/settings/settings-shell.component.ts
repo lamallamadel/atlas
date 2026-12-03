@@ -44,6 +44,8 @@ export function settingsGroups(manager: boolean): SettingsGroup[] {
       ],
     });
   }
+  // Agenda personnel pour tous ; WhatsApp et diffusion des annonces gérés par les managers.
+  groups.push({ label: 'Plateforme', links: [{ path: 'integrations', label: 'Intégrations', icon: 'refresh' }] });
   return groups;
 }
 
@@ -59,7 +61,7 @@ export function settingsGroups(manager: boolean): SettingsGroup[] {
   template: `
     <div class="pro-page set-page">
       <ds-page-header eyebrow="Paramètres" titleBefore="Votre" [titleAccent]="manager ? 'agence.' : 'compte.'"
-        [description]="manager ? 'Votre profil, vos préférences, la sécurité du compte, l’agence et son équipe.' : 'Votre profil, vos préférences et la sécurité de votre compte.'"></ds-page-header>
+        [description]="manager ? 'Votre profil, vos préférences, l’agence, son équipe et ses intégrations.' : 'Votre profil, vos préférences, la sécurité de votre compte et votre agenda.'"></ds-page-header>
 
       <div class="set-layout">
         <nav class="set-nav" aria-label="Rubriques des paramètres">

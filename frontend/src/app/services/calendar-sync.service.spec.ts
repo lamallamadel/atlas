@@ -52,30 +52,4 @@ describe('CalendarSyncService', () => {
     expect(icsContent).toContain('END:VEVENT');
     expect(icsContent).toContain('END:VCALENDAR');
   });
-
-  it('should get Google Calendar auth URL', () => {
-    const mockResponse = { authUrl: 'https://accounts.google.com/oauth' };
-
-    service.getGoogleCalendarAuthUrl().subscribe(response => {
-      expect(response).toEqual(mockResponse);
-    });
-
-    const req = httpMock.expectOne('/api/v1/calendar-sync/google/auth-url');
-    expect(req.request.method).toBe('GET');
-    req.flush(mockResponse);
-  });
-
-  it('should get sync status', () => {
-    const mockStatus = [
-      { provider: 'google', syncEnabled: true, lastSync: new Date() }
-    ];
-
-    service.getSyncStatus().subscribe(status => {
-      expect(status).toEqual(mockStatus);
-    });
-
-    const req = httpMock.expectOne('/api/v1/calendar-sync/status');
-    expect(req.request.method).toBe('GET');
-    req.flush(mockStatus);
-  });
 });

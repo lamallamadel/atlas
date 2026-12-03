@@ -1,1 +1,1 @@
-v0.27-profil-agence-2026-12-03
+v0.28-integrations-2026-12-03

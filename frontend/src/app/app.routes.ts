@@ -137,6 +137,14 @@ export const routes: Routes = [
               description: 'Membres de l’agence, rôles, accès aux dossiers, distribution des leads et visites en ligne.'
             }
           },
+          {
+            path: 'integrations',
+            loadComponent: () => import('./pages/settings/integrations-settings.component').then(m => m.IntegrationsSettingsComponent),
+            data: {
+              title: 'Intégrations',
+              description: 'Votre agenda, la diffusion des annonces sur Mubawab et Avito et, pour l’agence, WhatsApp Business. Un état n’est affiché que s’il est vérifié.'
+            }
+          },
         ]
       },
       { path: 'settings', redirectTo: 'parametres/preferences', pathMatch: 'full' },

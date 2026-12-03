@@ -117,7 +117,7 @@
 
   --ds-text:         #e9e4d8;
   --ds-text-muted:   #9c9689;
-  --ds-text-faint:   #5a5650;
+  --ds-text-faint:   #8c877d; /* 5,0:1 sur les cartes, 4,6:1 sur surface-offset (WCAG 1.4.3) ; était #5a5650, 2,5:1 */
   --ds-text-inverse: #18160f;
 
   --ds-marine:       #4a8fc4;

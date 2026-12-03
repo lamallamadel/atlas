@@ -1,13 +1,5 @@
 import { Injectable } from '@angular/core';
 import { AppointmentResponse } from './appointment-api.service';
-import { Observable } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
-
-export interface CalendarSyncConfig {
-  provider: 'google' | 'outlook' | 'ical';
-  autoSync?: boolean;
-  syncInterval?: number;
-}
 
 export interface ICalEvent {
   uid: string;
@@ -21,20 +13,14 @@ export interface ICalEvent {
   attendees?: string[];
 }
 
-export interface CalendarSyncStatus {
-  provider: string;
-  lastSync?: Date;
-  syncEnabled: boolean;
-  nextSync?: Date;
-}
-
 @Injectable({
   providedIn: 'root'
 })
+/**
+ * Export ponctuel des rendez-vous affichés au format iCalendar (fichier .ics). L'abonnement continu
+ * à son agenda passe par l'adresse iCal privée de Paramètres → Intégrations.
+ */
 export class CalendarSyncService {
-  private readonly apiUrl = '/api/v1/calendar-sync';
-
-  constructor(private http: HttpClient) {}
 
   generateICalendar(appointments: AppointmentResponse[]): string {
     const lines: string[] = [];
@@ -198,41 +184,5 @@ export class CalendarSyncService {
       .replace(/\\,/g, ',')
       .replace(/\\;/g, ';')
       .replace(/\\\\/g, '\\');
-  }
-
-  getGoogleCalendarAuthUrl(): Observable<{ authUrl: string }> {
-    return this.http.get<{ authUrl: string }>(`${this.apiUrl}/google/auth-url`);
-  }
-
-  getOutlookAuthUrl(): Observable<{ authUrl: string }> {
-    return this.http.get<{ authUrl: string }>(`${this.apiUrl}/outlook/auth-url`);
-  }
-
-  handleOAuthCallback(provider: 'google' | 'outlook', code: string): Observable<{ success: boolean }> {
-    return this.http.post<{ success: boolean }>(`${this.apiUrl}/${provider}/callback`, { code });
-  }
-
-  getSyncStatus(): Observable<CalendarSyncStatus[]> {
-    return this.http.get<CalendarSyncStatus[]>(`${this.apiUrl}/status`);
-  }
-
-  enableSync(provider: 'google' | 'outlook', config: CalendarSyncConfig): Observable<{ success: boolean }> {
-    return this.http.post<{ success: boolean }>(`${this.apiUrl}/${provider}/enable`, config);
-  }
-
-  disableSync(provider: 'google' | 'outlook'): Observable<{ success: boolean }> {
-    return this.http.post<{ success: boolean }>(`${this.apiUrl}/${provider}/disable`, {});
-  }
-
-  triggerManualSync(provider: 'google' | 'outlook'): Observable<{ success: boolean; syncedCount: number }> {
-    return this.http.post<{ success: boolean; syncedCount: number }>(`${this.apiUrl}/${provider}/sync`, {});
-  }
-
-  getICalendarFeedUrl(): Observable<{ feedUrl: string; token: string }> {
-    return this.http.get<{ feedUrl: string; token: string }>(`${this.apiUrl}/ical/feed-url`);
-  }
-
-  regenerateICalendarToken(): Observable<{ feedUrl: string; token: string }> {
-    return this.http.post<{ feedUrl: string; token: string }>(`${this.apiUrl}/ical/regenerate-token`, {});
   }
 }

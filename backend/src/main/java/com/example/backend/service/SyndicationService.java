@@ -19,6 +19,40 @@ public class SyndicationService {
         this.annonceRepository = annonceRepository;
     }
 
+    /** Photos importées dans Atlas, publiées par le portail public (absent : photos externes). */
+    private AnnonceMediaService media;
+
+    @org.springframework.beans.factory.annotation.Value(
+            "${atlas.consent.public-base-url:http://localhost:4200}")
+    private String publicBaseUrl = "http://localhost:4200";
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMedia(AnnonceMediaService media) {
+        this.media = media;
+    }
+
+    /**
+     * Adresses des photos d'une annonce : liens externes, puis photos importées dans Atlas, servies
+     * publiquement par le portail tant que l'annonce est publiée.
+     */
+    List<String> photoUrls(Annonce a, java.util.Map<Long, List<Long>> uploaded) {
+        List<String> urls = new java.util.ArrayList<>();
+        if (a.getPhotos() != null) {
+            a.getPhotos().stream().filter(p -> p != null && !p.isBlank()).forEach(urls::add);
+        }
+        String base = publicBaseUrl.replaceAll("/+$", "");
+        for (Long mediaId : uploaded.getOrDefault(a.getId(), List.of())) {
+            urls.add(base + "/api/v1/portal/annonces/" + a.getId() + "/media/" + mediaId);
+        }
+        return urls;
+    }
+
+    private java.util.Map<Long, List<Long>> uploaded(List<Annonce> annonces) {
+        return media == null
+                ? java.util.Map.of()
+                : media.uploadedPhotoIds(annonces.stream().map(Annonce::getId).toList());
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setVerification(
             com.example.backend.portal.ListingVerificationService verification) {
@@ -53,6 +87,7 @@ public class SyndicationService {
     public String generateMubawabFeed(String orgId) {
         List<Annonce> activeAnnonces =
                 annonceRepository.findByStatusAndOrgId(AnnonceStatus.PUBLISHED, orgId);
+        java.util.Map<Long, List<Long>> uploaded = uploaded(activeAnnonces);
 
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -82,9 +117,10 @@ public class SyndicationService {
                     .append(a.getSurface() != null ? a.getSurface() : 0)
                     .append("</surface>\n");
 
-            if (a.getPhotos() != null && !a.getPhotos().isEmpty()) {
+            List<String> photos = photoUrls(a, uploaded);
+            if (!photos.isEmpty()) {
                 xml.append("    <pictures>\n");
-                for (String photo : a.getPhotos()) {
+                for (String photo : photos) {
                     xml.append("      <picture>").append(escapeXml(photo)).append("</picture>\n");
                 }
                 xml.append("    </pictures>\n");
@@ -102,6 +138,7 @@ public class SyndicationService {
         // Similar to Mubawab but tailored to Avito's specific tags if needed.
         List<Annonce> activeAnnonces =
                 annonceRepository.findByStatusAndOrgId(AnnonceStatus.PUBLISHED, orgId);
+        java.util.Map<Long, List<Long>> uploaded = uploaded(activeAnnonces);
 
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -118,9 +155,10 @@ public class SyndicationService {
                     .append("</price>\n");
             xml.append("    <location>").append(escapeXml(a.getCity())).append("</location>\n");
 
-            if (a.getPhotos() != null && !a.getPhotos().isEmpty()) {
+            List<String> photos = photoUrls(a, uploaded);
+            if (!photos.isEmpty()) {
                 xml.append("    <images>\n");
-                for (String photo : a.getPhotos()) {
+                for (String photo : photos) {
                     xml.append("      <image><url>")
                             .append(escapeXml(photo))
                             .append("</url></image>\n");

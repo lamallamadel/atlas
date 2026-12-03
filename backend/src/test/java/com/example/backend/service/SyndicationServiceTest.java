@@ -126,4 +126,21 @@ class SyndicationServiceTest {
                 .doesNotContain("Vérifié Atlas")
                 .doesNotContain("verification_url");
     }
+
+    @Test
+    void uploadedPhotosAreGivenThroughThePublicPortalAddress() {
+        Annonce a = new Annonce();
+        a.setId(42L);
+        a.setPhotos(Arrays.asList("https://cdn.example.ma/1.jpg", " "));
+        java.util.Map<Long, java.util.List<Long>> uploaded =
+                java.util.Map.of(42L, java.util.List.of(7L, 8L));
+
+        assertThat(syndicationService.photoUrls(a, uploaded))
+                .containsExactly(
+                        "https://cdn.example.ma/1.jpg",
+                        "http://localhost:4200/api/v1/portal/annonces/42/media/7",
+                        "http://localhost:4200/api/v1/portal/annonces/42/media/8");
+        assertThat(syndicationService.photoUrls(a, java.util.Map.of()))
+                .containsExactly("https://cdn.example.ma/1.jpg");
+    }
 }
