@@ -135,6 +135,13 @@ export const routes: Routes = [
         canActivate: [RoleGuard],
         data: { animation: 'WinLossPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
       },
+      // Pilotage — parcours des dossiers arrivés, étape par étape (phase 6)
+      {
+        path: 'parcours',
+        loadComponent: () => import('./pages/journey/journey.component').then(m => m.JourneyComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'JourneyPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
+      },
       {
         path: 'zones',
         loadComponent: () => import('./pages/zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),

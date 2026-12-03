@@ -48,9 +48,10 @@
   }
 }
 
-[data-theme='dark'],
-.dark-theme {
-  .ds-filter-chip--active {
-    color: var(--ds-marine-light);
-  }
+// Thème sombre : la classe est sur <body>, hors du composant ; :host-context la voit malgré
+// l'encapsulation (un simple sélecteur parent recevait l'attribut du composant et ne s'appliquait
+// jamais : texte de la puce active à 4,35:1).
+:host-context([data-theme='dark']) .ds-filter-chip--active,
+:host-context(.dark-theme) .ds-filter-chip--active {
+  color: var(--ds-marine-light);
 }

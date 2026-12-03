@@ -137,6 +137,7 @@ Les agences publient aussi 49 annonces de leur stock propre (hors bourse, sans b
 12. **Portail** : *Prix au m²* (Tanger, Malabata) ; *Recherche* → *Alerte WhatsApp* (en développement, le message part dans les journaux) ; bouton « العربية » pour le portail en arabe ; `/verifie/<id>` d'une annonce du Détroit.
 13. **Portail** : fiche d'une annonce de l'Agence du Détroit → *Réserver une visite* : jours et heures libres (lundi au samedi, 10 h – 18 h, par 45 min), puis confirmation et lien `/visite/<jeton>` pour annuler. Côté agence : le dossier arrive attribué avec son rendez-vous ; *Équipe* → *Visites réservées en ligne* pour changer les horaires.
 14. **Administrateur ou manager** (Détroit) : *Gagnés / perdus* → *Chances de conclure* : modèle pas encore entraîné (dossiers clos exploitables de la plateforme face aux 300 nécessaires), mode *Observation*. Pour voir la carte de la fiche dossier en local, lancer `ml-service` avec `ML_MIN_SAMPLES=20 ML_MIN_PER_CLASS=5` et le backend avec `ATLAS_LEARNING_MIN_SAMPLES=20 ATLAS_LEARNING_MIN_PER_CLASS=5 ML_TRAINING_ENABLED=true`, puis passer en *Affichées*.
+15. **Administrateur ou manager** (Détroit) : *Parcours* : sur 12 mois, 41 dossiers arrivés, 98 % contactés (30 min en médiane), 63 % à la visite, 46 % gagnés ; sur 3 mois, comparaison avec la période précédente et avertissement sur les dossiers arrivés depuis moins de 30 jours ; filtre *Recommandation* (86 % gagnés).
 
 ## Modifier les données
 

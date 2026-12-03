@@ -1,3 +1,15 @@
+# Changelog — v0.24-parcours-2026-12-03
+
+Phase 6 du plan « transactions réussies » : mesurer l'effet des phases 1 à 5 sur tout le parcours.
+- Page *Parcours* de l'espace Pro (`/pro/parcours`, administrateur et manager, module `module.journey`) : les dossiers arrivés sur le dernier mois, 3, 6 ou 12 mois, suivis étape par étape (arrivés, contactés, qualifiés, visite, offre, compromis, gagnés) dans l'historique de leurs statuts, leurs rendez-vous et leurs premiers contacts.
+- Pour chaque étape : part atteinte, passage depuis l'étape précédente, délai médian depuis l'arrivée, dossiers en cours ou perdus qui s'y arrêtent, et comparaison avec la période précédente de même durée (repère sur chaque barre, écart en points). Le plus gros décrochage est signalé (hors signature, que les dossiers en cours font baisser d'eux-mêmes).
+- Indicateurs : dossiers arrivés, premier contact médian, part arrivée à la visite et part gagnée, comparés à la période précédente. Avertissement quand une partie des dossiers est arrivée depuis moins de 30 jours.
+- Découpages par source (filtre en un clic) et par agent ; nombre de dossiers avec une visite réservée en ligne (phase 4).
+- Offre et compromis ne sont suivis que dans les dossiers de mandat ; ils n'apparaissent qu'à partir de 5 de ces dossiers. Aucun taux ni délai sous 5 dossiers. Démos B2B de la plateforme exclues.
+- `GET /api/v1/learning/journey?months=&source=`. Pas de migration.
+- Correctif design system : la puce de filtre active n'était pas éclaircie en thème sombre (contraste 4,35:1) ; corrigé pour toutes les pages.
+- À distinguer de l'entonnoir de *Rapports*, qui compte les statuts actuels des dossiers sans historique ni délais.
+
 # Changelog — v0.23-score-2026-12-03
 
 Phase 5 du plan « transactions réussies » : les chances de conclure d'un dossier, données par le modèle commun, seulement quand il fait mieux que la moyenne (ADR 0006).

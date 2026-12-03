@@ -72,6 +72,12 @@
           <span class="nav-link-title">Démos B2B</span>
         </a>
       }
+      @if (canSeeTeam && features.isEnabled('module.journey')) {
+        <a class="nav-link" title="Parcours des dossiers" routerLink="/pro/parcours" routerLinkActive="active" aria-label="Parcours des dossiers">
+          <ds-icon name="filter" [size]="20" aria-hidden="true"></ds-icon>
+          <span class="nav-link-title">Parcours</span>
+        </a>
+      }
       @if (canSeeTeam && features.isEnabled('module.win_loss')) {
         <a class="nav-link" title="Dossiers gagnés et perdus" routerLink="/pro/gagnes-perdus" routerLinkActive="active" aria-label="Dossiers gagnés et perdus">
           <ds-icon name="pie-chart" [size]="20" aria-hidden="true"></ds-icon>

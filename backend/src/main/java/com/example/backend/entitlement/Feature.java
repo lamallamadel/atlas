@@ -26,6 +26,7 @@ public enum Feature {
     MODULE_LEAD_AUTO_ACK(
             "module.lead_auto_ack", "Accusé de réception automatique des contacts", false),
     MODULE_WIN_LOSS("module.win_loss", "Analyse des dossiers gagnés et perdus", true),
+    MODULE_JOURNEY("module.journey", "Parcours des dossiers (entonnoir par cohorte)", true),
     MODULE_VISIT_BOOKING("module.visit_booking", "Réservation de visites en ligne", true),
     MODULE_CLOSING(
             "module.closing", "Dernier kilomètre : conditions suspensives et compromis", true),

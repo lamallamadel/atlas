@@ -51,6 +51,7 @@ Le backend reste la **source de vérité** :
 - `module.conversion_score` : chances de conclure sur la fiche dossier (livré, phase 5 « transactions réussies ») : modèle commun activé seulement s'il passe la barrière de qualité, en observation par défaut, mesure face à l'issue réelle dans *Gagnés / perdus* ; actif par défaut, bloqué côté API quand il est désactivé
 - `module.next_actions` : suggestions d'action sur les dossiers (livré, phase 2 « transactions réussies ») : en observation par défaut, affichées sur décision de l'administrateur ou d'un manager ; actif par défaut, bloqué côté API quand il est désactivé
 - `module.win_loss` : page *Gagnés / perdus* de l'espace Pro (livré, phase 1 « transactions réussies ») : taux de gain par source, délai du premier contact et écart au repère de prix, temps par étape, raisons ; administrateurs et managers ; actif par défaut, bloqué côté API quand il est désactivé
+- `module.journey` : page *Parcours* de l'espace Pro (livré, phase 6 « transactions réussies ») : dossiers arrivés suivis étape par étape, comparés à la période précédente, par source et par agent ; administrateurs et managers ; actif par défaut, bloqué côté API quand il est désactivé
 
 ### Add-ons
 - `addon.boost` : mise en avant / ranking

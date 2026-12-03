@@ -132,3 +132,15 @@ pas ou le dit. L'ancien « Score IA 85 % » codé en dur est retiré.
 
 Module `module.conversion_score`. API : `GET /api/v1/dossiers/{id}/conversion-score`,
 `GET /api/v1/learning/conversion-score/report`, `PUT /api/v1/learning/conversion-score/mode`.
+
+## Suite : phase 6, parcours des dossiers (2026-12-03)
+
+`JourneyService` suit une cohorte d'arrivée (dossiers créés sur la période, démos B2B exclues) dans
+l'historique des statuts : chaque code d'arrivée est projeté sur l'étape commune de son parcours
+(`DossierWorkflow.FunnelStep`, workflows publiés compris ; à défaut, la projection `DossierStatus`).
+Le premier contact (premier message sortant ou première action humaine de contact) et le premier
+rendez-vous complètent les étapes « contactés » et « visite ». Une étape atteinte vaut pour les
+précédentes. Offre et compromis ne sont calculés que sur les dossiers dont le parcours les contient
+(mandats), et masqués sous 5. La période précédente de même durée sert de point de comparaison ;
+c'est une comparaison avant / après, pas une mesure causale : la page signale les cohortes encore
+jeunes (moins de 30 jours) dont les étapes suivantes sont à venir.
