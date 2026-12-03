@@ -129,6 +129,8 @@ public class DemoSeedLoader {
                 new EncodedResource(
                         new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)),
                         StandardCharsets.UTF_8));
+        // Lot 4 : adresse de la page publique de chaque agence du seed.
+        com.example.backend.branding.AgencyPublicKeys.fill(c);
     }
 
     /** H2 lit un littéral comme une chaîne JSON sans {@code FORMAT JSON} ; PostgreSQL convertit. */

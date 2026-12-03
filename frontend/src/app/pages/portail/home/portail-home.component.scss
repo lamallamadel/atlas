@@ -228,7 +228,7 @@
   border-radius: var(--ds-radius-pill);
 }
 
-.tx-vente    { background: var(--ds-marine); color: white; }
+.tx-vente    { background: var(--ds-marine); color: var(--ds-text-inverse); }
 .tx-location { background: var(--ds-success); color: var(--ds-text-inverse); }
 
 .ph-badges {

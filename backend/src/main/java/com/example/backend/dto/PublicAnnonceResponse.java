@@ -31,7 +31,8 @@ public record PublicAnnonceResponse(
         List<Publisher> publishers,
         boolean propertyVerified,
         String agencyName,
-        Integer rooms) {
+        Integer rooms,
+        com.example.backend.branding.PublicAgency agency) {
 
     /**
      * Annonceur d'un bien publié par plusieurs (mandats simples, R-PROP-06) : la fiche du portail
@@ -58,7 +59,8 @@ public record PublicAnnonceResponse(
                 List.copyOf(list),
                 propertyVerified,
                 agencyName,
-                rooms);
+                rooms,
+                agency);
     }
 
     /** Lot C : badge « Bien vérifié » (titre foncier contrôlé par la plateforme). */
@@ -81,7 +83,8 @@ public record PublicAnnonceResponse(
                 publishers,
                 verified,
                 agencyName,
-                rooms);
+                rooms,
+                agency);
     }
 
     /**
@@ -107,7 +110,32 @@ public record PublicAnnonceResponse(
                 publishers,
                 propertyVerified,
                 agency,
-                roomCount != null ? roomCount : rooms);
+                roomCount != null ? roomCount : rooms,
+                this.agency);
+    }
+
+    /** Lot 4 : marque de l'agence (logo, coordonnées, page publique) ; null pour un particulier. */
+    public PublicAnnonceResponse withAgency(com.example.backend.branding.PublicAgency brand) {
+        return new PublicAnnonceResponse(
+                id,
+                title,
+                description,
+                category,
+                type,
+                address,
+                surface,
+                city,
+                price,
+                currency,
+                photos,
+                meta,
+                createdAt,
+                publisherKind,
+                publishers,
+                propertyVerified,
+                agencyName,
+                rooms,
+                brand);
     }
 
     /** Clés de {@code meta} affichables publiquement. */
@@ -158,7 +186,8 @@ public record PublicAnnonceResponse(
                 List.of(),
                 false,
                 null,
-                roomsFromMeta(a.getMeta()));
+                roomsFromMeta(a.getMeta()),
+                null);
     }
 
     /** Nombre de pièces porté par la méta (« rooms » ou « pieces »), null si absent ou nul. */

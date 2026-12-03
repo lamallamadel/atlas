@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable } from 'rxjs';
 
 /**
@@ -214,6 +215,14 @@ export class AnnonceApiService {
 
   getDistinctCities(): Observable<string[]> {
     return this.http.get<string[]>(`${this.apiUrl}/cities`);
+  }
+
+  /** Lot 4 : fiche imprimable aux couleurs de l'agence (HTML autonome). */
+  printableSheet(id: number): Observable<string> {
+    return this.http.get(`${this.apiUrl}/${id}/fiche`, {
+      responseType: 'text',
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   getById(id: number): Observable<AnnonceResponse> {

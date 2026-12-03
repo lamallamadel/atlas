@@ -82,12 +82,15 @@ public class EmailProviderService implements OutboundMessageProvider {
                 helper.setReplyTo(config.getReplyToEmail());
             }
 
+            // Un corps HTML déjà composé (e-mails clients à l'image de l'agence) passe avant le
+            // gabarit : sans lui, seul l'objet partait.
             String htmlContent;
-            if (message.getTemplateCode() != null && !message.getTemplateCode().isEmpty()) {
+            if (message.getPayloadJson() != null
+                    && message.getPayloadJson().get("htmlBody") instanceof String html
+                    && !html.isBlank()) {
+                htmlContent = html;
+            } else if (message.getTemplateCode() != null && !message.getTemplateCode().isEmpty()) {
                 htmlContent = renderTemplate(message.getTemplateCode(), message.getPayloadJson());
-            } else if (message.getPayloadJson() != null
-                    && message.getPayloadJson().containsKey("htmlBody")) {
-                htmlContent = (String) message.getPayloadJson().get("htmlBody");
             } else if (message.getSubject() != null) {
                 htmlContent = generateSimpleHtmlContent(message.getSubject());
             } else {

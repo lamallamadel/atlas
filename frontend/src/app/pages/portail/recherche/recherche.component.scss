@@ -135,7 +135,7 @@
 
 /* Inherit shared classes from portail-home */
 .ph-tx-badge { position: absolute; top: var(--ds-space-3); left: var(--ds-space-3); font-size: var(--ds-text-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--ds-radius-pill); }
-.tx-vente    { background: var(--ds-marine); color: white; }
+.tx-vente    { background: var(--ds-marine); color: var(--ds-text-inverse); }
 .tx-location { background: var(--ds-success); color: var(--ds-text-inverse); }
 .ph-badges   { position: absolute; top: var(--ds-space-3); right: var(--ds-space-3); display: flex; gap: var(--ds-space-1); }
 .ph-listing-body { padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-5); display: flex; flex-direction: column; gap: var(--ds-space-2); flex: 1; min-width: 0; }

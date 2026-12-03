@@ -77,7 +77,8 @@ public class AccountService {
             String website,
             boolean hasLogo,
             boolean verified,
-            boolean canEdit) {}
+            boolean canEdit,
+            String publicPath) {}
 
     public record AgencyIdentityUpdate(
             String name,
@@ -96,16 +97,25 @@ public class AccountService {
     private final UserProfileRepository profiles;
     private final FileStorageStrategy storage;
     private final DossierRepository dossiers;
+    private final com.example.backend.repository.AgencyProfileRepository agencyProfiles;
+    private com.example.backend.branding.AgencyBrandService brands;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBrands(com.example.backend.branding.AgencyBrandService brands) {
+        this.brands = brands;
+    }
 
     public AccountService(
             OrganizationRepository organizations,
             UserProfileRepository profiles,
             FileStorageStrategy fileStorageStrategy,
-            DossierRepository dossiers) {
+            DossierRepository dossiers,
+            com.example.backend.repository.AgencyProfileRepository agencyProfiles) {
         this.organizations = organizations;
         this.profiles = profiles;
         this.storage = fileStorageStrategy;
         this.dossiers = dossiers;
+        this.agencyProfiles = agencyProfiles;
     }
 
     /**
@@ -224,7 +234,7 @@ public class AccountService {
         boolean canEdit = AccessPolicy.isManagerOrAdmin();
         if (org == null) {
             return new AgencyIdentityView(
-                    orgId, orgId, null, null, null, null, null, false, false, canEdit);
+                    orgId, orgId, null, null, null, null, null, false, false, canEdit, null);
         }
         return new AgencyIdentityView(
                 orgId,
@@ -236,7 +246,13 @@ public class AccountService {
                 org.getWebsite(),
                 org.getLogoPath() != null,
                 org.isVerified(),
-                canEdit);
+                canEdit,
+                // Lot 4 : lien « Voir la page publique » ; null pour un propriétaire particulier.
+                brands == null || org.isOwner()
+                        ? null
+                        : brands.brand(orgId)
+                                .map(com.example.backend.branding.AgencyBrand::path)
+                                .orElse(null));
     }
 
     @Transactional
@@ -250,6 +266,14 @@ public class AccountService {
             throw new IllegalArgumentException("Le nom de l'agence est trop long.");
         }
         org.setDisplayName(name);
+        // Un seul nom partout (portail, bourse aux mandats, e-mails) : le profil suit.
+        agencyProfiles
+                .findByOrgId(org.getOrgId())
+                .ifPresent(
+                        p -> {
+                            p.setDisplayName(name);
+                            agencyProfiles.save(p);
+                        });
         org.setAddressLine(limit(update.addressLine(), 255, "L'adresse"));
         org.setCity(limit(update.city(), 120, "La ville"));
         org.setContactPhone(phone(update.phone(), "Le téléphone de l'agence"));

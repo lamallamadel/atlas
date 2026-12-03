@@ -234,7 +234,7 @@ describe('Paramètres — informations de l’agence', () => {
 
   const IDENTITY: AgencyIdentity = {
     orgId: 'ORG-PORT', name: 'Agence du Port', addressLine: '12, avenue Mohammed VI', city: 'Tanger',
-    phone: '0539 00 11 22', email: 'contact@port.ma', website: 'https://port.ma', hasLogo: false, verified: true, canEdit: true,
+    phone: '0539 00 11 22', email: 'contact@port.ma', website: 'https://port.ma', hasLogo: false, verified: true, canEdit: true, publicPath: '/agences/agence-du-port-k3m9p2qa',
   };
 
   function create(identity: AgencyIdentity = IDENTITY) {
@@ -275,6 +275,10 @@ describe('Paramètres — informations de l’agence', () => {
     expect(text(el)).toContain('Vente, Location');
     expect(text(el)).toContain('Tanger : Malabata · Tétouan');
     expect(el.querySelector('a[href="/pro/mandats/profil"]')).not.toBeNull();
+    // Lot 4 : lien vers la page publique, ouverte dans un nouvel onglet.
+    const page = el.querySelector<HTMLAnchorElement>('a.ai-public');
+    expect(page?.getAttribute('href')).toBe('/agences/agence-du-port-k3m9p2qa');
+    expect(page?.target).toBe('_blank');
     expect(el.querySelector('app-agency-verification-panel')).toBeNull();
     http.verify();
   });

@@ -58,6 +58,7 @@ public class ClosingReminderService {
     private final OrganizationRepository organizations;
     private final WhatsAppProviderConfigRepository whatsAppConfigs;
     private final OutboundMessageService outbound;
+    private final com.example.backend.branding.AgencyEmailLayout emailLayout;
     private final TransactionTemplate newTransaction;
 
     public ClosingReminderService(
@@ -67,13 +68,15 @@ public class ClosingReminderService {
             OrganizationRepository organizations,
             WhatsAppProviderConfigRepository whatsAppConfigs,
             OutboundMessageService outbound,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            com.example.backend.branding.AgencyEmailLayout emailLayout) {
         this.conditions = conditions;
         this.dossiers = dossiers;
         this.parties = parties;
         this.organizations = organizations;
         this.whatsAppConfigs = whatsAppConfigs;
         this.outbound = outbound;
+        this.emailLayout = emailLayout;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -176,7 +179,7 @@ public class ClosingReminderService {
                         contact.get().email(),
                         null,
                         EMAIL_SUBJECT,
-                        Map.of("body", text),
+                        emailLayout.payload(d.getOrgId(), text),
                         key,
                         ConsentementType.TRANSACTIONNEL);
             } else {

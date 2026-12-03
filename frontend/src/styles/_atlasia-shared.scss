@@ -33,7 +33,8 @@
 
 .at-btn-primary {
   background: var(--ds-primary);
-  color: white;
+  /* Blanc en clair, encre sombre en mode sombre (cuivre éclairci) : contraste AA dans les deux. */
+  color: var(--ds-text-inverse);
 }
 .at-btn-primary:hover {
   background: var(--ds-primary-hover);

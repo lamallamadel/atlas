@@ -95,7 +95,7 @@
 
 /* Shared badges */
 .ph-tx-badge { font-size: var(--ds-text-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--ds-radius-pill); }
-.tx-vente    { background: var(--ds-marine); color: white; }
+.tx-vente    { background: var(--ds-marine); color: var(--ds-text-inverse); }
 .tx-location { background: var(--ds-success); color: var(--ds-text-inverse); }
 
 /* ------ INFO BLOCK ------ */
@@ -225,6 +225,41 @@
 }
 
 .ad-agent-name   { font-weight: 700; color: var(--ds-text); }
+/* Lot 4 : logo et coordonnées de l'agence */
+.ad-agency-logo {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+  padding: 4px;
+}
+.ad-agency-id { min-width: 0; }
+.ad-agency-label { margin: 0 0 2px; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.ad-agency-contact {
+  list-style: none;
+  margin: 0 0 var(--ds-space-5);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-height: 32px !important;
+    padding: 0;
+    font-size: var(--ds-text-sm);
+    color: var(--ds-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+    svg { flex-shrink: 0; color: var(--ds-text-muted); }
+  }
+  a:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; border-radius: var(--ds-radius-sm); }
+}
 .ad-agent-agency { font-size: var(--ds-text-xs); color: var(--ds-text-muted); margin-top: 2px; }
 .ad-agent-verified {
   display: inline-flex;

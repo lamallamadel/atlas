@@ -64,7 +64,8 @@ describe('AnnonceDetailComponent', () => {
 
   beforeEach(async () => {
     mockAnnonceApiService = {
-      getById: vi.fn().mockName('AnnonceApiService.getById')};
+      getById: vi.fn().mockName('AnnonceApiService.getById'),
+      printableSheet: vi.fn().mockName('AnnonceApiService.printableSheet')};
     mockRouter = {
       navigate: vi.fn().mockName('Router.navigate'),
       events: EMPTY};
@@ -138,6 +139,30 @@ describe('AnnonceDetailComponent', () => {
     component.editAnnonce();
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/pro/annonces', 1, 'edit']);
+  });
+
+  it("prépare la fiche imprimable de l'agence dans un cadre caché", () => {
+    component.annonce = mockAnnonce;
+    mockAnnonceApiService.printableSheet.mockReturnValue(of('<html><body>Fiche</body></html>'));
+
+    component.printSheet();
+
+    expect(mockAnnonceApiService.printableSheet).toHaveBeenCalledWith(1);
+    const frame = document.body.querySelector<HTMLIFrameElement>('iframe[title="Fiche annonce à imprimer"]');
+    expect(frame?.srcdoc).toContain('Fiche');
+    expect(frame?.getAttribute('aria-hidden')).toBe('true');
+    component.ngOnDestroy();
+    expect(document.body.querySelector('iframe[title="Fiche annonce à imprimer"]')).toBeNull();
+  });
+
+  it("signale une fiche qui n'a pas pu être préparée", () => {
+    component.annonce = mockAnnonce;
+    mockAnnonceApiService.printableSheet.mockReturnValue(throwError(() => new Error('500')));
+
+    component.printSheet();
+
+    expect(component.printing).toBe(false);
+    expect(document.body.querySelector('iframe[title="Fiche annonce à imprimer"]')).toBeNull();
   });
 
   it('should navigate back to annonces list', () => {

@@ -3,7 +3,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { PortailService, Listing, REPORT_REASONS, VisitAvailability } from '../../../services/portail.service';
+import { PortailService, Listing, REPORT_REASONS, VisitAvailability, telHref, websiteLabel } from '../../../services/portail.service';
 import { VisitBookingPanelComponent, visitDateLabel } from './visit-booking-panel.component';
 import { VitrineService, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
@@ -167,6 +167,9 @@ export class AnnonceDetailComponent implements OnInit {
     const msg = encodeURIComponent(`Bonjour, je suis intéressé(e) par l'annonce : ${this.listing.title}`);
     window.open(`https://wa.me/?text=${msg}`, '_blank');
   }
+
+  tel(phone: string): string { return telHref(phone); }
+  siteLabel(url: string): string { return websiteLabel(url); }
 
   formatPrice(p: number, tx: 'vente' | 'location'): string { return this.portailService.formatPrice(p, tx); }
   navigateToDetail(l: Listing): void { this.router.navigate(['/annonces', l.id]); }

@@ -51,6 +51,7 @@ public class VisitConfirmationService {
     private final OrganizationRepository organizations;
     private final WhatsAppProviderConfigRepository whatsAppConfigs;
     private final OutboundMessageService outbound;
+    private final com.example.backend.branding.AgencyEmailLayout emailLayout;
     private final NotificationService notifications;
     private final OrgScope orgScope;
     private final String publicBaseUrl;
@@ -66,13 +67,15 @@ public class VisitConfirmationService {
             NotificationService notifications,
             OrgScope orgScope,
             @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            com.example.backend.branding.AgencyEmailLayout emailLayout) {
         this.bookings = bookings;
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.organizations = organizations;
         this.whatsAppConfigs = whatsAppConfigs;
         this.outbound = outbound;
+        this.emailLayout = emailLayout;
         this.notifications = notifications;
         this.orgScope = orgScope;
         this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
@@ -190,7 +193,7 @@ public class VisitConfirmationService {
                         d.getLeadEmail(),
                         null,
                         VisitMessages.subject(lang),
-                        Map.of("body", text),
+                        emailLayout.payload(b.getOrgId(), text),
                         key,
                         ConsentementType.TRANSACTIONNEL);
             } else {

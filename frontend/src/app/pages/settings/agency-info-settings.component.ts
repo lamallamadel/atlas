@@ -88,6 +88,13 @@ function formOf(i: AgencyIdentity): IdentityForm {
             <h3 class="ai-title">Identité et coordonnées</h3>
             <ds-badge [status]="badge().status">{{ badge().label }}</ds-badge>
           </div>
+          <p class="ai-muted ai-where">
+            Vos clients voient ce nom, ce logo et ces coordonnées sur vos annonces du portail, sur la page
+            de l'agence, dans les e-mails qu'ils reçoivent et sur les fiches et projets de compromis imprimés.
+            @if (id.publicPath) {
+              <a class="ai-public" [href]="id.publicPath" target="_blank" rel="noopener">Voir la page publique<span class="ai-sr"> (nouvel onglet)</span></a>
+            }
+          </p>
 
           <div class="ai-logo">
             <div class="ai-logo__frame" [class.ai-logo__frame--empty]="!logoUrl()">
@@ -188,6 +195,10 @@ function formOf(i: AgencyIdentity): IdentityForm {
     .ai-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
     .ai-head .ai-muted { margin-top: var(--ds-space-1); }
     .ai-strong { font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
+    .ai-where { margin: 0; max-width: 72ch; }
+    .ai-public { display: inline; min-height: 0 !important; padding: 0 !important; margin-inline-start: var(--ds-space-1); font-weight: 600; color: var(--ds-marine); text-decoration: underline; text-underline-offset: 3px; }
+    :host-context([data-theme='dark']) .ai-public, :host-context(.dark-theme) .ai-public { color: var(--ds-marine-light); }
+    .ai-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .ai-logo { display: flex; align-items: center; gap: var(--ds-space-4); }
     .ai-logo__frame { flex: none; width: 88px; height: 88px; border-radius: var(--ds-radius-lg); border: 1px solid var(--ds-border);
       background: var(--ds-surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }

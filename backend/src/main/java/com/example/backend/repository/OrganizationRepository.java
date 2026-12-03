@@ -8,6 +8,10 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
 
     Optional<OrganizationEntity> findByOrgId(String orgId);
 
+    Optional<OrganizationEntity> findByPublicKey(String publicKey);
+
+    java.util.List<OrganizationEntity> findByOrgIdIn(java.util.Collection<String> orgIds);
+
     java.util.List<OrganizationEntity> findByVerificationStatus(String verificationStatus);
 
     boolean existsByOwnerPhone(String ownerPhone);

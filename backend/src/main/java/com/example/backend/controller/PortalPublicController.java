@@ -33,14 +33,17 @@ public class PortalPublicController {
     private final AnnonceReportService annonceReportService;
     private final com.example.backend.service.AnnonceMediaService annonceMediaService;
     private final com.example.backend.mandate.PropertyListingService propertyListings;
+    private final com.example.backend.branding.AgencyBrandService brands;
 
     public PortalPublicController(
             AnnonceService annonceService,
             PublicLeadService publicLeadService,
             AnnonceReportService annonceReportService,
             com.example.backend.service.AnnonceMediaService annonceMediaService,
-            com.example.backend.mandate.PropertyListingService propertyListings) {
+            com.example.backend.mandate.PropertyListingService propertyListings,
+            com.example.backend.branding.AgencyBrandService brands) {
         this.propertyListings = propertyListings;
+        this.brands = brands;
         this.annonceService = annonceService;
         this.publicLeadService = publicLeadService;
         this.annonceReportService = annonceReportService;
@@ -62,6 +65,7 @@ public class PortalPublicController {
             @RequestParam(required = false) Integer rooms,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String district,
+            @RequestParam(required = false) String agency,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id,desc") String sort) {
@@ -83,17 +87,41 @@ public class PortalPublicController {
 
             // Tous les critères sont appliqués en base, avant la pagination : le total et les
             // pages correspondent toujours à la recherche.
+            // Lot 4 : page d'une agence, ses seules annonces (toutes, même si un autre annonceur
+            // publie le même bien). Agence inconnue : aucune annonce, jamais tout le portail.
+            String agencyOrgId = null;
+            if (agency != null && !agency.isBlank()) {
+                agencyOrgId =
+                        brands.byKey(com.example.backend.branding.AgencyBrand.keyOf(agency))
+                                .map(com.example.backend.branding.AgencyBrand::orgId)
+                                .orElse(NO_AGENCY);
+            }
             AnnonceService.PortalFilters filters =
                     new AnnonceService.PortalFilters(
-                            priceMin, priceMax, surfaceMin, surfaceMax, rooms, category, district);
+                            priceMin,
+                            priceMax,
+                            surfaceMin,
+                            surfaceMax,
+                            rooms,
+                            category,
+                            district,
+                            agencyOrgId);
             Page<Annonce> results =
                     annonceService.findAll(
-                            AnnonceStatus.PUBLISHED, q, city, type, pageable, true, filters);
+                            AnnonceStatus.PUBLISHED,
+                            q,
+                            city,
+                            type,
+                            pageable,
+                            agencyOrgId == null,
+                            filters);
             java.util.Map<Long, java.util.List<Long>> photos =
                     annonceMediaService.uploadedPhotoIds(
                             results.getContent().stream().map(Annonce::getId).toList());
             java.util.Map<Long, com.example.backend.mandate.PropertyListingService.ListingInfo>
                     info = propertyListings.listingInfo(results.getContent());
+            java.util.Map<String, com.example.backend.branding.AgencyBrand> brandByOrg =
+                    agencyBrands(results.getContent());
             return ResponseEntity.ok(
                     results.map(
                             a -> {
@@ -103,11 +131,28 @@ public class PortalPublicController {
                                                 photos.getOrDefault(a.getId(), java.util.List.of()))
                                         .withListingInfo(
                                                 i == null ? null : i.agencyName(),
-                                                i == null ? null : i.rooms());
+                                                i == null ? null : i.rooms())
+                                        .withAgency(
+                                                com.example.backend.branding.PublicAgency.from(
+                                                        "OWNER".equals(a.getPublisherKind())
+                                                                ? null
+                                                                : brandByOrg.get(a.getOrgId())));
                             }));
         } finally {
             TenantContext.clear();
         }
+    }
+
+    /** Organisation qui n'existe pas : filtre d'une agence inconnue (résultat vide). */
+    static final String NO_AGENCY = "\u0000none";
+
+    private java.util.Map<String, com.example.backend.branding.AgencyBrand> agencyBrands(
+            java.util.List<Annonce> page) {
+        return brands.brands(
+                page.stream()
+                        .filter(a -> !"OWNER".equals(a.getPublisherKind()))
+                        .map(Annonce::getOrgId)
+                        .toList());
     }
 
     /** Colonnes de tri acceptées ; toute autre valeur retombe sur les plus récentes. */
@@ -157,7 +202,10 @@ public class PortalPublicController {
                                         .get(a.getId()))
                         .withPublishers(propertyListings.publishers(a))
                         .withPropertyVerified(propertyListings.propertyVerified(a))
-                        .withListingInfo(info.agencyName(), info.rooms()));
+                        .withListingInfo(info.agencyName(), info.rooms())
+                        .withAgency(
+                                com.example.backend.branding.PublicAgency.from(
+                                        agencyBrands(java.util.List.of(a)).get(a.getOrgId()))));
     }
 
     @GetMapping("/annonces/{id}/media/{mediaId}")

@@ -499,7 +499,19 @@ public class AnnonceService {
             Double surfaceMax,
             Integer rooms,
             String category,
-            String district) {
+            String district,
+            String agencyOrgId) {
+
+        public PortalFilters(
+                java.math.BigDecimal priceMin,
+                java.math.BigDecimal priceMax,
+                Double surfaceMin,
+                Double surfaceMax,
+                Integer rooms,
+                String category,
+                String district) {
+            this(priceMin, priceMax, surfaceMin, surfaceMax, rooms, category, district, null);
+        }
 
         /** {@code rooms} à partir duquel le critère devient « au moins » (4 = « 4 et plus »). */
         public static final int ROOMS_OR_MORE = 4;
@@ -642,6 +654,14 @@ public class AnnonceService {
                                 cb.equal(p.get("id"), root.get("propertyId")),
                                 cb.equal(cb.lower(p.get("district")), district));
                 all.add(cb.or(cb.exists(sub), cb.equal(cb.lower(root.get("address")), district)));
+            }
+            if (f.agencyOrgId() != null) {
+                // Lot 4 : annonces de l'agence elle-même, jamais celles d'un particulier.
+                all.add(cb.equal(root.get("orgId"), f.agencyOrgId()));
+                all.add(
+                        cb.or(
+                                cb.isNull(root.get("publisherKind")),
+                                cb.notEqual(root.get("publisherKind"), "OWNER")));
             }
             if (f.rooms() != null && f.rooms() > 0) {
                 var sub = query.subquery(Long.class);

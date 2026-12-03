@@ -18,6 +18,8 @@ export interface Listing {
   category: string;
   desc: string;
   agent: { name: string; agency: string; initials: string };
+  /** Lot 4 : marque de l'agence (logo, coordonnées, page publique) ; null pour un particulier. */
+  agency: PublicAgency | null;
   verified: boolean;
   /** Cas d'usage n°1 : annonce publiée par le propriétaire lui-même. */
   privateSeller: boolean;
@@ -27,6 +29,45 @@ export interface Listing {
   propertyVerified: boolean;
   date: string;
   imgs: string[];
+}
+
+/** Agence vue du portail : ce qu'elle publie dans Paramètres → Informations. */
+export interface PublicAgency {
+  key: string | null;
+  /** Adresse de sa page sur le portail (/agences/<nom>-<clé>). */
+  path: string | null;
+  name: string;
+  verified: boolean;
+  logoUrl: string | null;
+  location: string | null;
+  city: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+}
+
+/** Page publique d'une agence. */
+export interface AgencyPage {
+  agency: PublicAgency;
+  /** Adresse à jour : la page s'y replace si le nom de l'adresse a changé. */
+  path: string;
+  description: string | null;
+  languages: string[];
+  propertyTypes: string[];
+  transactions: string[];
+  zones: { city: string; district: string | null }[];
+  rating: number | null;
+  reviews: number;
+}
+
+/** Numéro composable (tel:) : chiffres et « + » seulement. */
+export function telHref(phone: string): string {
+  return 'tel:' + phone.replace(/[^+0-9]/g, '');
+}
+
+/** Site sans « https:// » ni barre finale, pour l'affichage. */
+export function websiteLabel(url: string): string {
+  return url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
 }
 
 export interface ListingPublisher {
@@ -261,6 +302,7 @@ export class PortailService {
             agency: annonce.agencyName || 'Agence',
             initials: PortailService.initials(annonce.agencyName) || 'AG',
           },
+      agency: annonce.publisherKind === 'OWNER' ? null : (annonce.agency ?? null),
       verified: annonce.meta?.verified || false,
       privateSeller: annonce.publisherKind === 'OWNER',
       publishers: (annonce.publishers ?? []).map((p: { annonceId: number; kind: 'OWNER' | 'AGENCY'; name: string }) => ({
@@ -375,6 +417,23 @@ export class PortailService {
 
   cancelVisit(token: string): Observable<VisitBooking> {
     return this.http.delete<VisitBooking>(`/api/v1/portal/visits/${encodeURIComponent(token)}`);
+  }
+
+  /** Page publique d'une agence (adresse /agences/<nom>-<clé>). */
+  agencyPage(slugAndKey: string): Observable<AgencyPage> {
+    return this.http.get<AgencyPage>(`/api/v1/portal/agences/${encodeURIComponent(slugAndKey)}`);
+  }
+
+  /** Annonces publiées d'une agence, les plus récentes d'abord. */
+  agencyListings(slugAndKey: string, page: number, size = this.PAGE_SIZE): Observable<{ content: Listing[]; totalElements: number }> {
+    const params = new HttpParams()
+      .set('agency', slugAndKey)
+      .set('page', String(page))
+      .set('size', String(size))
+      .set('sort', 'id,desc');
+    return this.http.get<any>('/api/v1/portal/annonces', { params }).pipe(
+      map(res => ({ content: (res.content ?? []).map((a: any) => this.mapToListing(a)), totalElements: res.totalElements ?? 0 }))
+    );
   }
 
   getListingById(id: string): Observable<Listing> {

@@ -373,6 +373,14 @@ public class CompromisDraftService {
 
     /** Document HTML imprimable (Word l'ouvre aussi) ; tout le texte est échappé. */
     public static String html(Draft draft) {
+        return html(draft, "");
+    }
+
+    /**
+     * @param letterhead en-tête de l'agence ({@link
+     *     com.example.backend.branding.AgencyLetterhead}), déjà échappé ; vide sans marque
+     */
+    public static String html(Draft draft, String letterhead) {
         StringBuilder h = new StringBuilder();
         h.append("<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>")
                 .append(esc(draft.title()))
@@ -382,8 +390,11 @@ public class CompromisDraftService {
                                 + "line-height:1.6;color:#1a1a1a}h1{font-size:22px}"
                                 + "h2{font-size:16px;margin-top:28px}"
                                 + ".notice{border:1px solid #b55126;padding:12px;color:#7a3012}"
-                                + "mark{background:#fcefe6}")
-                .append("</style></head><body><h1>")
+                                + "mark{background:#fcefe6}"
+                                + com.example.backend.branding.AgencyLetterhead.CSS)
+                .append("</style></head><body>")
+                .append(letterhead == null ? "" : letterhead)
+                .append("<h1>")
                 .append(esc(draft.title()))
                 .append("</h1><p class=\"notice\">")
                 .append(esc(draft.notice()))

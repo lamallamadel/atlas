@@ -84,6 +84,10 @@ public class OrganizationEntity {
     @Column(name = "logo_content_type", length = 64)
     private String logoContentType;
 
+    /** Clé publique de l'adresse de la page agence (/agences/<nom>-<clé>), stable. */
+    @Column(name = "public_key", length = 16, unique = true)
+    private String publicKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -92,6 +96,9 @@ public class OrganizationEntity {
 
     @PrePersist
     void onCreate() {
+        if (publicKey == null) {
+            publicKey = newPublicKey();
+        }
         createdAt = LocalDateTime.now();
         updatedAt = createdAt;
     }
@@ -99,6 +106,30 @@ public class OrganizationEntity {
     @PreUpdate
     void onUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    private static final String KEY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+
+    /** 8 caractères sans ambiguïté de lecture (ni 0/o, ni 1/l/i). */
+    public static String newPublicKey() {
+        StringBuilder b = new StringBuilder(8);
+        for (int i = 0; i < 8; i++) {
+            b.append(KEY_ALPHABET.charAt(RANDOM.nextInt(KEY_ALPHABET.length())));
+        }
+        return b.toString();
+    }
+
+    public String getPublicKey() {
+        return publicKey;
+    }
+
+    public void setPublicKey(String publicKey) {
+        this.publicKey = publicKey;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
     }
 
     public boolean isOwner() {

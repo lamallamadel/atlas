@@ -11,6 +11,8 @@ export const PORTAIL_ROUTES: Routes = [
   { path: '', component: PortailHomeComponent },
   { path: 'recherche', component: RechercheComponent },
   { path: 'annonces/:id', component: AnnonceDetailComponent },
+  // Lot 4 : page publique d'une agence (/agences/<nom>-<clé>).
+  { path: 'agences/:slug', loadComponent: () => import('./agence/agency-page.component').then(m => m.AgencyPageComponent) },
   { path: 'mentions-legales', component: MentionsLegalesComponent },
   { path: 'confidentialite', component: ConfidentialiteComponent },
   { path: 'consentement/:token', component: ConsentementComponent },

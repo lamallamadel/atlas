@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { DsToastService } from '../../design-system/index';
 import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus } from '../../services/annonce-api.service';
@@ -37,7 +38,7 @@ import {
     AnnonceReportsPanelComponent,
   ],
 })
-export class AnnonceDetailComponent implements OnInit {
+export class AnnonceDetailComponent implements OnInit, OnDestroy {
   readonly statusLabel = annonceStatusLabel;
 
   annonce: AnnonceResponse | null = null;
@@ -45,6 +46,11 @@ export class AnnonceDetailComponent implements OnInit {
   error: string | null = null;
 
   AnnonceStatus = AnnonceStatus;
+
+  /** Fiche imprimable en cours de préparation. */
+  printing = false;
+  private printFrame: HTMLIFrameElement | null = null;
+  private readonly toast = inject(DsToastService);
 
   constructor(
     private annonceApiService: AnnonceApiService,
@@ -89,6 +95,50 @@ export class AnnonceDetailComponent implements OnInit {
         this.loading = false;
       },
     });
+  }
+
+  /**
+   * Lot 4 : fiche annonce aux couleurs de l'agence (logo, coordonnées). Le serveur rend un document
+   * autonome ; il est imprimé depuis un cadre caché (« Enregistrer en PDF » dans la fenêtre
+   * d'impression).
+   */
+  printSheet(): void {
+    if (!this.annonce || this.printing) return;
+    this.printing = true;
+    this.annonceApiService.printableSheet(this.annonce.id).subscribe({
+      next: (html) => {
+        this.removePrintFrame();
+        const frame = document.createElement('iframe');
+        frame.title = 'Fiche annonce à imprimer';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.tabIndex = -1;
+        frame.style.cssText = 'position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+        frame.onload = () => {
+          this.printing = false;
+          const win = frame.contentWindow;
+          if (!win) return;
+          // Photos et logo incorporés : la fiche est complète dès le chargement.
+          win.focus();
+          win.print();
+        };
+        frame.srcdoc = html;
+        document.body.appendChild(frame);
+        this.printFrame = frame;
+      },
+      error: () => {
+        this.printing = false;
+        this.toast.error('La fiche n’a pas pu être préparée. Réessayez.');
+      },
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.removePrintFrame();
+  }
+
+  private removePrintFrame(): void {
+    this.printFrame?.remove();
+    this.printFrame = null;
   }
 
   editAnnonce(): void {

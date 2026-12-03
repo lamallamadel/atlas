@@ -16,6 +16,8 @@ export interface AgencyIdentity {
   verified: boolean;
   /** Administrateur ou manager : le serveur refuse les autres. */
   canEdit: boolean;
+  /** Lot 4 : adresse de la page publique de l'agence sur le portail. */
+  publicPath: string | null;
 }
 
 export type AgencyIdentityUpdate = Pick<AgencyIdentity, 'name' | 'addressLine' | 'city' | 'phone' | 'email' | 'website'>;

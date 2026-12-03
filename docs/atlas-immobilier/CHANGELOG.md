@@ -1,3 +1,14 @@
+# Changelog — v0.30-marque-agence-2026-12-03
+
+**Paramètres, lot 4 : la marque de l'agence côté clients.** Le nom, le logo et les coordonnées saisis dans *Paramètres → Informations* apparaissent partout où un client voit l'agence. Les couleurs restent celles d'Atlas : seul le logo change.
+- **Fiche annonce du portail** : carte « Proposé par » avec le logo, le nom, l'adresse, le badge « Agence vérifiée », le téléphone (lien d'appel), le site et un lien vers toutes ses annonces. Les annonces de particuliers ne changent pas.
+- **Page publique de l'agence** (`/agences/<nom>-<clé>`) : logo, présentation, activité, secteurs, langues, note des avis vérifiés, boutons Appeler / e-mail / site, et toutes ses annonces publiées (« Afficher plus »). Seule la clé, tirée au hasard, compte : renommer l'agence ne casse aucun lien (l'adresse se met à jour) et l'identifiant interne n'est jamais exposé. Traduite en arabe.
+- **E-mails aux clients** (accusé de réception, confirmation de visite, rappel avant signature, rappels de rendez-vous) : logo en tête, coordonnées et lien vers la page de l'agence en pied, version texte signée. **Correction** : le fournisseur d'e-mails par agence n'envoyait que l'objet de ces messages, sans leur texte.
+- **Documents imprimables** : le projet de compromis porte l'en-tête de l'agence ; nouvelle **fiche annonce imprimable** (*Annonce → Imprimer la fiche* : logo, coordonnées, photos, prix, caractéristiques, description), à enregistrer en PDF depuis la fenêtre d'impression.
+- *Informations* dit où ces données apparaissent et donne le lien « Voir la page publique ». Renommer l'agence renomme aussi son profil de la bourse aux mandats (et inversement) : un seul nom partout.
+- Accessibilité : en thème sombre, les boutons cuivre du portail et le badge « Vente » passent l'encre sombre (contraste 2,7:1 → conforme AA).
+- API `GET /api/v1/portal/agences/{nom-clé}`, `GET /api/v1/portal/agences/{clé}/logo`, filtre `agency=` de `GET /api/v1/portal/annonces`, `GET /api/v1/annonces/{id}/fiche`. Migration `V179` : clé publique `organization.public_key` (attribuée au démarrage aux organisations existantes).
+
 # Changelog — v0.29-whatsapp-config-2026-12-03
 
 **Paramètres, lot 3 bis : l'agence relie elle-même son compte WhatsApp Business** (*Paramètres → Intégrations → WhatsApp Business*, administrateur seulement).

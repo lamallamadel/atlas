@@ -135,6 +135,15 @@ public class AgencyDirectoryService {
         p.setPropertyTypes(join(request.propertyTypes()));
         p.setTransactions(join(transactions));
         profiles.save(p);
+        // Un seul nom partout : Paramètres → Informations suit le profil de la bourse.
+        organizations
+                .findByOrgId(orgId)
+                .filter(o -> !p.getDisplayName().equals(o.getDisplayName()))
+                .ifPresent(
+                        o -> {
+                            o.setDisplayName(p.getDisplayName());
+                            organizations.save(o);
+                        });
         return mySettings();
     }
 
@@ -292,6 +301,35 @@ public class AgencyDirectoryService {
                     }
                     out.sort(java.util.Comparator.comparing(AgencyCard::name));
                     return out;
+                });
+    }
+
+    /** Ce que la page publique de l'agence montre de son profil (lot 4). */
+    public record PublicProfile(
+            String description,
+            List<String> languages,
+            List<String> propertyTypes,
+            List<String> transactions,
+            List<Zone> zones,
+            Double rating,
+            int reviews) {}
+
+    @Transactional(readOnly = true)
+    public PublicProfile publicProfile(String orgId) {
+        return orgScope.unfiltered(
+                () -> {
+                    AgencyProfileEntity p = profiles.findByOrgId(orgId).orElse(null);
+                    Rating rating = rating(orgId);
+                    return new PublicProfile(
+                            p != null ? p.getDescription() : null,
+                            split(p != null ? p.getLanguages() : null),
+                            split(p != null ? p.getPropertyTypes() : null),
+                            split(p != null ? p.getTransactions() : null),
+                            zones.findByOrgIdOrderByCityAscDistrictAsc(orgId).stream()
+                                    .map(z -> new Zone(z.getCity(), z.getDistrict()))
+                                    .toList(),
+                            rating.average(),
+                            rating.count());
                 });
     }
 

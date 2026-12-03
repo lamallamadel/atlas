@@ -78,6 +78,24 @@ public class AppointmentReminderScheduler {
         this.whatsAppTemplateService = whatsAppTemplateService;
     }
 
+    private com.example.backend.branding.AgencyEmailLayout emailLayout;
+
+    /** Lot 4 : rappels par e-mail à l'image de l'agence (logo, coordonnées). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEmailLayout(com.example.backend.branding.AgencyEmailLayout emailLayout) {
+        this.emailLayout = emailLayout;
+    }
+
+    private Map<String, Object> reminderPayload(
+            AppointmentEntity appointment, MessageChannel channel, String content) {
+        if (channel == MessageChannel.EMAIL && emailLayout != null) {
+            return emailLayout.payload(appointment.getDossier().getOrgId(), content);
+        }
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("body", content);
+        return payload;
+    }
+
     @Scheduled(cron = "${appointment.reminder.cron:0 0/15 * * * ?}")
     @Transactional
     public void processUpcomingAppointments() {
@@ -241,8 +259,8 @@ public class AppointmentReminderScheduler {
                         messageContent = interpolateTemplate(templateCode, templateVariables);
                     }
 
-                    Map<String, Object> payload = new HashMap<>();
-                    payload.put("body", messageContent);
+                    Map<String, Object> payload =
+                            reminderPayload(appointment, channel, messageContent);
 
                     outboundMessageService.createOutboundMessage(
                             dossierId,
@@ -765,8 +783,8 @@ public class AppointmentReminderScheduler {
             try {
                 String messageContent = interpolateTemplate(templateCode, templateVariables);
                 
-                Map<String, Object> payload = new HashMap<>();
-                payload.put("body", messageContent);
+                Map<String, Object> payload =
+                        reminderPayload(appointment, channel, messageContent);
 
                 outboundMessageService.createOutboundMessage(
                         dossierId,

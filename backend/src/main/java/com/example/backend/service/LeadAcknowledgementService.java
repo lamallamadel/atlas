@@ -53,6 +53,7 @@ public class LeadAcknowledgementService {
     private final WhatsAppProviderConfigRepository whatsAppConfigs;
     private final EntitlementService entitlements;
     private final OutboundMessageService outbound;
+    private final com.example.backend.branding.AgencyEmailLayout emailLayout;
     private final OrgScope orgScope;
     private final TransactionTemplate newTransaction;
 
@@ -64,13 +65,15 @@ public class LeadAcknowledgementService {
             EntitlementService entitlements,
             OutboundMessageService outbound,
             OrgScope orgScope,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            com.example.backend.branding.AgencyEmailLayout emailLayout) {
         this.organizations = organizations;
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.whatsAppConfigs = whatsAppConfigs;
         this.entitlements = entitlements;
         this.outbound = outbound;
+        this.emailLayout = emailLayout;
         this.orgScope = orgScope;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -145,7 +148,7 @@ public class LeadAcknowledgementService {
                     dossier.getLeadEmail(),
                     null,
                     EMAIL_SUBJECT,
-                    Map.of("body", text),
+                    emailLayout.payload(dossier.getOrgId(), text),
                     key,
                     ConsentementType.TRANSACTIONNEL);
         }

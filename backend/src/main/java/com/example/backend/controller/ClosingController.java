@@ -23,12 +23,17 @@ public class ClosingController {
     private final ClosingService closing;
     private final CompromisDraftService drafts;
     private final DocumentService documents;
+    private final com.example.backend.branding.AgencyDocuments agencyDocuments;
 
     public ClosingController(
-            ClosingService closing, CompromisDraftService drafts, DocumentService documents) {
+            ClosingService closing,
+            CompromisDraftService drafts,
+            DocumentService documents,
+            com.example.backend.branding.AgencyDocuments agencyDocuments) {
         this.closing = closing;
         this.drafts = drafts;
         this.documents = documents;
+        this.agencyDocuments = agencyDocuments;
     }
 
     @GetMapping("/dossiers/{id}/closing")
@@ -71,7 +76,11 @@ public class ClosingController {
     public DocumentResponse saveDraft(
             @PathVariable Long id, @RequestParam(required = false) Integer depositPercent) {
         CompromisDraftService.Draft draft = drafts.draft(id, depositPercent);
-        byte[] html = CompromisDraftService.html(draft).getBytes(StandardCharsets.UTF_8);
+        // Lot 4 : en-tête de l'agence (logo, coordonnées) en haut du projet.
+        String letterhead =
+                agencyDocuments.letterhead(com.example.backend.util.TenantContext.getOrgId());
+        byte[] html =
+                CompromisDraftService.html(draft, letterhead).getBytes(StandardCharsets.UTF_8);
         return documents.storeGenerated(
                 id,
                 "projet-compromis-" + id + "-" + LocalDate.now() + ".html",
