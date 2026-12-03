@@ -77,6 +77,16 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         );
         break;
 
+      case 402:
+        // Lot 5 : agence en lecture seule faute d'abonnement payé.
+        this.notificationService.warning(
+          "Votre agence est en lecture seule : vos données restent visibles, mais rien ne peut être créé ni modifié avant le règlement de l'abonnement.",
+          'Voir l’abonnement',
+          () => { this.router.navigate(['/pro/parametres/abonnement']); },
+          false
+        );
+        break;
+
       case 403:
         this.notificationService.error(
           "Accès refusé. Vous n'avez pas les droits nécessaires.",

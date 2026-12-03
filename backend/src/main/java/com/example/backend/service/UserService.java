@@ -60,6 +60,13 @@ public class UserService {
      * demandé, e-mail de création du mot de passe. L'admin invite tous les rôles, le manager
      * seulement des agents.
      */
+    private com.example.backend.billing.SubscriptionService subscriptions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSubscriptions(com.example.backend.billing.SubscriptionService subscriptions) {
+        this.subscriptions = subscriptions;
+    }
+
     public UserInviteResponse inviteUser(UserInviteRequest request) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null || orgId.isBlank()) {
@@ -79,6 +86,23 @@ public class UserService {
         QuotaSettingsDto quotas = organizationSettingsService.getQuotas(orgId);
         RealmResource realm = keycloakAdminClient.realm(keycloakRealm);
         UsersResource usersResource = realm.users();
+
+        // Lot 5 : utilisateurs compris dans l'abonnement (palier + utilisateurs en plus).
+        Integer seats = subscriptions == null ? null : subscriptions.seatLimit(orgId);
+        if (seats != null) {
+            long active =
+                    usersResource.searchByAttributes("orgId:" + orgId).stream()
+                            .filter(u -> !Boolean.FALSE.equals(u.isEnabled()))
+                            .count();
+            if (active >= seats) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "SEATS_FULL: votre abonnement comprend "
+                                + seats
+                                + " utilisateurs, tous attribués. Ajoutez un utilisateur ou passez au"
+                                + " palier supérieur dans Paramètres → Abonnement.");
+            }
+        }
 
         if (quotas != null && quotas.getMaxUsers() != null && quotas.getMaxUsers() != -1) {
             long count =

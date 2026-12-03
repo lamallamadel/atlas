@@ -116,3 +116,18 @@ elasticsearch:
 atlas:
   follow-up:
     enabled: false
+  # Abonnement (lot 5) : coordonnées fictives pour exercer le virement et la carte (serveur Stripe
+  # factice démarré par le test). La tâche quotidienne est appelée directement.
+  billing:
+    cron: "-"
+    seller:
+      name: "Atlas Test SARL"
+      ice: "000000000000000"
+    bank:
+      holder: "Atlas Test SARL"
+      name: "Banque de test"
+      rib: "000 000 0000000000000000 00"
+    stripe:
+      secret-key: "sk_test_atlas_fake"
+      webhook-secret: "whsec_atlas_test"
+      base-url: "http://127.0.0.1:9"

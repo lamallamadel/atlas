@@ -1,0 +1,199 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+export type PlanCode = 'ESSENTIEL' | 'AGENCE' | 'RESEAU';
+export type BillingPeriod = 'MONTHLY' | 'ANNUAL';
+export type PaymentMethod = 'CARD' | 'TRANSFER';
+export type AccessState = 'TRIAL' | 'ACTIVE' | 'PAYMENT_DUE' | 'READ_ONLY' | 'COMPLIMENTARY';
+export type InvoiceStatus = 'OPEN' | 'PAID' | 'VOID';
+
+export interface PlanOffer {
+  plan: PlanCode;
+  label: string;
+  includedUsers: number;
+  monthlyHtCents: number;
+  /** Équivalent mensuel de l'abonnement annuel (remise comprise). */
+  annualMonthlyHtCents: number;
+  annualHtCents: number;
+}
+
+export interface OpenInvoice {
+  id: number;
+  number: string;
+  amountTtcCents: number;
+  dueAt: string;
+  method: PaymentMethod;
+  periodStart: string;
+}
+
+export interface TransferDetails {
+  holder: string;
+  bankName: string | null;
+  rib: string;
+  swift: string | null;
+}
+
+export interface SubscriptionView {
+  state: AccessState;
+  plan: PlanCode | null;
+  period: BillingPeriod | null;
+  extraUsers: number;
+  method: PaymentMethod | null;
+  seats: number | null;
+  members: number | null;
+  trialEndsAt: string;
+  paidUntil: string | null;
+  coveredUntil: string | null;
+  readOnlyFrom: string | null;
+  cancelAtPeriodEnd: boolean;
+  openInvoice: OpenInvoice | null;
+  transfer: TransferDetails | null;
+  cardAvailable: boolean;
+  transferAvailable: boolean;
+  canManage: boolean;
+  plans: PlanOffer[];
+  extraUserMonthlyHtCents: number;
+  annualDiscountPercent: number;
+  tvaPercent: number;
+  graceDays: number;
+}
+
+export interface BillingStatus {
+  state: AccessState;
+  coveredUntil: string | null;
+  readOnlyFrom: string | null;
+  cancelAtPeriodEnd: boolean;
+  hasPlan: boolean;
+}
+
+export interface InvoiceRow {
+  id: number;
+  number: string;
+  status: InvoiceStatus;
+  planLabel: string;
+  period: BillingPeriod;
+  periodStart: string;
+  periodEnd: string;
+  amountTtcCents: number;
+  method: PaymentMethod;
+  issuedAt: string;
+  dueAt: string;
+  paidAt: string | null;
+}
+
+export interface Choice {
+  plan: PlanCode;
+  period: BillingPeriod;
+  extraUsers: number;
+  method: PaymentMethod;
+}
+
+export interface ChoiceResult {
+  view: SubscriptionView;
+  /** Carte : page de paiement Stripe à ouvrir. */
+  checkoutUrl: string | null;
+}
+
+export interface PlatformRow {
+  orgId: string;
+  agencyName: string;
+  state: AccessState;
+  status: 'TRIAL' | 'ACTIVE' | 'CANCELLED' | 'COMPLIMENTARY';
+  plan: PlanCode | null;
+  period: BillingPeriod | null;
+  method: PaymentMethod | null;
+  coveredUntil: string | null;
+  cancelAtPeriodEnd: boolean;
+  openInvoice: OpenInvoice | null;
+}
+
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+
+/** Abonnement de l'agence (lot 5) et suivi des abonnements par la plateforme. */
+@Injectable({ providedIn: 'root' })
+export class BillingApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/billing';
+
+  status(): Observable<BillingStatus> {
+    return this.http.get<BillingStatus>(`${this.base}/status`, silent());
+  }
+
+  subscription(): Observable<SubscriptionView> {
+    return this.http.get<SubscriptionView>(`${this.base}/subscription`);
+  }
+
+  choose(choice: Choice): Observable<ChoiceResult> {
+    return this.http.post<ChoiceResult>(`${this.base}/subscription`, choice, silent());
+  }
+
+  cancel(): Observable<SubscriptionView> {
+    return this.http.post<SubscriptionView>(`${this.base}/subscription/cancel`, {}, silent());
+  }
+
+  resume(): Observable<SubscriptionView> {
+    return this.http.post<SubscriptionView>(`${this.base}/subscription/resume`, {}, silent());
+  }
+
+  invoices(): Observable<InvoiceRow[]> {
+    return this.http.get<InvoiceRow[]>(`${this.base}/invoices`);
+  }
+
+  invoiceHtml(id: number): Observable<string> {
+    return this.http.get(`${this.base}/invoices/${id}`, { responseType: 'text', ...silent() });
+  }
+
+  platformRows(): Observable<PlatformRow[]> {
+    return this.http.get<PlatformRow[]>('/api/v1/admin/billing');
+  }
+
+  markPaid(invoiceId: number, reference: string, paidOn: string | null): Observable<PlatformRow> {
+    return this.http.post<PlatformRow>(`/api/v1/admin/billing/invoices/${invoiceId}/paid`, { reference, paidOn }, silent());
+  }
+
+  setComplimentary(orgId: string, complimentary: boolean): Observable<PlatformRow> {
+    return this.http.put<PlatformRow>(`/api/v1/admin/billing/agencies/${encodeURIComponent(orgId)}/complimentary`, { complimentary }, silent());
+  }
+
+  platformInvoiceHtml(id: number): Observable<string> {
+    return this.http.get(`/api/v1/admin/billing/invoices/${id}`, { responseType: 'text', ...silent() });
+  }
+}
+
+/** « 1 290 » (dirhams entiers) ou « 1 785,60 » ; espaces insécables. */
+export function mad(cents: number): string {
+  const whole = cents % 100 === 0;
+  return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 })
+    .format(cents / 100)
+    .replace(/\u202f/g, '\u00a0') + '\u00a0MAD';
+}
+
+/** Prix d'une sélection : HT, TVA, TTC et équivalent mensuel HT. */
+export function quote(
+  offer: PlanOffer,
+  period: BillingPeriod,
+  extraUsers: number,
+  extraMonthlyCents: number,
+  discountPercent: number,
+  tvaPercent: number,
+): { ht: number; tva: number; ttc: number; monthlyHt: number } {
+  const months = period === 'ANNUAL' ? 12 : 1;
+  const discount = (c: number) => (period === 'ANNUAL' ? Math.round((c * (100 - discountPercent)) / 100) : c);
+  const ht = discount(offer.monthlyHtCents * months) + discount(extraMonthlyCents * months) * extraUsers;
+  const tva = Math.round((ht * tvaPercent) / 100);
+  return { ht, tva, ttc: ht + tva, monthlyHt: Math.round(ht / months) };
+}
+
+/** « 17 décembre 2026 » */
+export function longDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Jours entiers restants avant une date (0 si passée). */
+export function daysUntil(iso: string | null | undefined, now = new Date()): number {
+  if (!iso) return 0;
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - now.getTime()) / 86_400_000));
+}

@@ -1,0 +1,70 @@
+package com.example.backend.billing;
+
+import com.example.backend.util.CurrentUser;
+import com.example.backend.util.TenantContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
+import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+/**
+ * Lecture seule des agences sans abonnement payé (après l'essai et le délai de grâce) : toute
+ * écriture de l'espace Pro reçoit 402. Restent ouverts : le règlement lui-même, le profil, le
+ * portail public (les demandes des clients continuent d'arriver), les préférences personnelles, les
+ * webhooks et l'espace propriétaire. Les lectures ne sont jamais bloquées.
+ */
+@Component
+public class SubscriptionGuard implements HandlerInterceptor {
+
+    static final Set<String> WRITES = Set.of("POST", "PUT", "PATCH", "DELETE");
+
+    static final List<String> OPEN_PREFIXES =
+            List.of(
+                    "/api/v1/billing",
+                    "/api/v1/admin/",
+                    "/api/v1/portal/",
+                    "/api/v1/webhooks/",
+                    "/api/v1/owner/",
+                    "/api/v1/public/",
+                    "/api/v1/auth/",
+                    "/api/v1/me",
+                    "/api/v1/user-preferences",
+                    "/api/v1/notifications");
+
+    private final ObjectProvider<SubscriptionService> subscriptions;
+
+    public SubscriptionGuard(ObjectProvider<SubscriptionService> subscriptions) {
+        this.subscriptions = subscriptions;
+    }
+
+    @Override
+    public boolean preHandle(
+            HttpServletRequest request, HttpServletResponse response, Object handler) {
+        if (!applies(request.getMethod(), request.getRequestURI())) {
+            return true;
+        }
+        if (CurrentUser.hasAnyRole("SUPER_ADMIN", "OWNER")) {
+            return true;
+        }
+        String orgId = TenantContext.getOrgId();
+        SubscriptionService service = subscriptions.getIfAvailable();
+        if (orgId == null || orgId.isBlank() || service == null) {
+            return true;
+        }
+        service.requireWritable(orgId);
+        return true;
+    }
+
+    static boolean applies(String method, String path) {
+        if (method == null
+                || path == null
+                || !WRITES.contains(method)
+                || !path.startsWith("/api/")) {
+            return false;
+        }
+        return OPEN_PREFIXES.stream().noneMatch(path::startsWith);
+    }
+}

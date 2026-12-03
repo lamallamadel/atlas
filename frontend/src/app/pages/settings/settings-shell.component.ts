@@ -41,6 +41,7 @@ export function settingsGroups(manager: boolean): SettingsGroup[] {
       links: [
         { path: 'agence', label: 'Informations', icon: 'building' },
         { path: 'equipe', label: 'Équipe', icon: 'users' },
+        { path: 'abonnement', label: 'Abonnement', icon: 'coin' },
       ],
     });
   }

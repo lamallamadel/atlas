@@ -1,3 +1,4 @@
+import { SubscriptionBannerComponent } from '../../components/subscription-banner.component';
 import { Component, OnInit, OnDestroy, HostListener, computed, inject, signal } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
@@ -50,6 +51,7 @@ import { AsyncPipe, CommonModule } from '@angular/common';
       RouterOutlet, 
       MobileBottomNavigationComponent,
       PwaInstallPromptComponent,
+      SubscriptionBannerComponent,
       AsyncPipe,
       CdkConnectedOverlay, 
       CdkOverlayOrigin

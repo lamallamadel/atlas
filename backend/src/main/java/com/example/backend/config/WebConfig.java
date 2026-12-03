@@ -15,12 +15,17 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final ObjectProvider<HibernateFilterInterceptor> interceptorProvider;
     private final ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider;
+    private final ObjectProvider<com.example.backend.billing.SubscriptionGuard>
+            subscriptionGuardProvider;
 
     public WebConfig(
             ObjectProvider<HibernateFilterInterceptor> interceptorProvider,
-            ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider) {
+            ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider,
+            ObjectProvider<com.example.backend.billing.SubscriptionGuard>
+                    subscriptionGuardProvider) {
         this.interceptorProvider = interceptorProvider;
         this.featureInterceptorProvider = featureInterceptorProvider;
+        this.subscriptionGuardProvider = subscriptionGuardProvider;
     }
 
     @Override
@@ -34,6 +39,13 @@ public class WebConfig implements WebMvcConfigurer {
         RequiresFeatureInterceptor features = featureInterceptorProvider.getIfAvailable();
         if (features != null) {
             registry.addInterceptor(features);
+        }
+        // Abonnement : lecture seule (402) après l'essai et le délai de grâce, une fois l'agence
+        // vérifiée par l'intercepteur précédent.
+        com.example.backend.billing.SubscriptionGuard guard =
+                subscriptionGuardProvider.getIfAvailable();
+        if (guard != null) {
+            registry.addInterceptor(guard).order(Ordered.LOWEST_PRECEDENCE);
         }
     }
 

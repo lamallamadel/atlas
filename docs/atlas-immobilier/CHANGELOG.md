@@ -1,3 +1,18 @@
+# Changelog — v0.31-abonnement-2026-12-03
+
+**Paramètres, lot 5 : abonnement et facturation** (*Paramètres → Agence → Abonnement*). Offre par paliers, toutes fonctions comprises : **Essentiel 690**, **Agence 1 290**, **Réseau 2 490** MAD HT par mois (3, 10, 30 utilisateurs), utilisateur en plus 99 MAD HT, −20 % à l'année, TVA 20 %.
+- **Essai de 14 jours** pour chaque agence ; les agences déjà inscrites commencent le leur à la mise en service (jamais rétroactif). Les agences de démonstration (`DEMO-`) ont l'accès offert.
+- **Paiement par virement** : une facture en MAD (numérotation continue `ATL-2026-00001`, TVA, montant en lettres, ICE du client) avec le RIB d'Atlas et le numéro de facture comme motif ; l'équipe Atlas marque le virement reçu dans *Abonnements* (plateforme). Les factures de renouvellement partent 10 jours avant l'échéance.
+- **Paiement par carte** : page Stripe Checkout (MAD, TTC), prélèvement à la fin de l'essai ou de la période déjà payée ; événements Stripe **signés** (`/api/v1/webhooks/stripe`, signature vérifiée, rejeu refusé), factures Atlas créées à chaque prélèvement.
+- **Après l'échéance** : 7 jours de grâce avec bandeau, puis **lecture seule** (402) : données visibles, annonces en ligne, demandes des clients reçues ; créer et modifier reprend dès le paiement. Résiliation à la fin de la période, annulable.
+- Avis aux administrateurs et managers (notification et e-mail) : fin d'essai dans 3 jours, paiement attendu, lecture seule, facture émise, virement reçu, carte refusée. Bandeau dans l'espace Pro.
+- Le nombre de membres est limité aux utilisateurs de l'abonnement (invitation refusée au-delà).
+- Plateforme : *Abonnements* (super administrateur) liste toutes les agences, les virements à rapprocher, et permet d'offrir l'accès.
+- Page *Tarifs* alignée sur l'offre ; retirées : les options payantes et la « facturation au prorata » qui n'existaient pas. Contraste AA en thème sombre du bandeau des pages vitrine, des boutons marine et du badge des tarifs.
+- Retiré : l'ancienne facturation Stripe fictive (`/api/v1/billing/webhook` non signé, identifiants `cus_mock_…`, prix en dollars).
+- **Production** : renseigner `ATLAS_BILLING_SELLER_*` (raison sociale, adresse, ICE, RC, IF), `ATLAS_BILLING_BANK_*` (titulaire, banque, RIB, SWIFT), `STRIPE_SECRET_KEY` et `STRIPE_WEBHOOK_SECRET`. Sans RIB, le virement n'est pas proposé ; sans clé Stripe, la carte non plus.
+- API `GET /api/v1/billing/status|subscription|invoices|invoices/{id}`, `POST /api/v1/billing/subscription`, `…/cancel`, `…/resume` ; `GET /api/v1/admin/billing`, `POST /api/v1/admin/billing/invoices/{id}/paid`, `PUT /api/v1/admin/billing/agencies/{orgId}/complimentary`. Migration `V180` : `agency_subscription`, `agency_invoice`, `agency_invoice_counter`.
+
 # Changelog — v0.30-marque-agence-2026-12-03
 
 **Paramètres, lot 4 : la marque de l'agence côté clients.** Le nom, le logo et les coordonnées saisis dans *Paramètres → Informations* apparaissent partout où un client voit l'agence. Les couleurs restent celles d'Atlas : seul le logo change.

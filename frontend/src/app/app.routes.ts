@@ -127,6 +127,16 @@ export const routes: Routes = [
             }
           },
           {
+            path: 'abonnement',
+            loadComponent: () => import('./pages/settings/subscription-settings.component').then(m => m.SubscriptionSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'MANAGER'],
+              title: 'Abonnement',
+              description: 'Votre offre, son paiement par carte ou par virement, et vos factures. L’administrateur choisit l’offre.'
+            }
+          },
+          {
             path: 'equipe',
             loadComponent: () => import('./pages/team/team.component').then(m => m.TeamComponent),
             canActivate: [RoleGuard],
@@ -213,6 +223,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),
         canActivate: [RoleGuard],
         data: { animation: 'ZonesPage', roles: ['SUPER_ADMIN'] }
+      },
+      {
+        path: 'abonnements',
+        loadComponent: () => import('./pages/billing/platform-billing.component').then(m => m.PlatformBillingComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'PlatformBillingPage', roles: ['SUPER_ADMIN'] }
       },
       {
         path: 'moderation',

@@ -58,7 +58,7 @@
 
 .at-btn-marine {
   background: var(--ds-marine);
-  color: white;
+  color: var(--ds-text-inverse);
 }
 .at-btn-marine:hover {
   background: var(--ds-marine-hover);
@@ -400,6 +400,12 @@
   max-width: 52ch;
   line-height: 1.7;
 }
+/* Thème sombre : le marine s'éclaircit (#4a8fc4) et le texte blanc du bandeau tombait à 2,5:1.
+   Le bandeau garde un fond marine profond, et le surtitre passe au cuivre clair. */
+[data-theme='dark'] .at-page-hero,
+.dark-theme .at-page-hero { background: var(--ds-marine-hl); }
+[data-theme='dark'] .at-page-hero-eyebrow,
+.dark-theme .at-page-hero-eyebrow { color: var(--ds-primary); }
 
 /* ─── BREADCRUMB ─── */
 .at-breadcrumb {
@@ -472,7 +478,7 @@
   left: 50%;
   transform: translateX(-50%);
   background: var(--ds-primary);
-  color: white;
+  color: var(--ds-text-inverse);
   font-size: var(--ds-text-xs);
   font-weight: 700;
   padding: var(--ds-space-1) var(--ds-space-4);
@@ -633,7 +639,8 @@
   padding: var(--ds-space-1) var(--ds-space-3);
   border-radius: var(--ds-radius-pill);
   background: var(--ds-primary-subtle);
-  color: var(--ds-primary);
+  /* Le cuivre sur son fond pâle restait à 4,46:1 : texte courant. */
+  color: var(--ds-text);
   white-space: nowrap;
 }
 

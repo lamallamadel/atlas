@@ -3,7 +3,7 @@
   <div class="at-container at-page-hero-content">
     <p class="at-page-hero-eyebrow">Tarification simple</p>
     <h1 class="at-page-hero-title">Plans et tarifs</h1>
-    <p class="at-page-hero-lead">Choisissez le plan qui correspond à votre activité. Essai gratuit 14 jours · Sans engagement.</p>
+    <p class="at-page-hero-lead">Toutes les fonctions dans chaque palier : choisissez selon la taille de votre équipe. Essai gratuit 14 jours · Sans engagement · Prix hors taxes.</p>
   </div>
 </section>
 
@@ -12,7 +12,7 @@
   <div class="at-container">
     <div class="tf-toggle-wrap">
       <span [class.active]="!annual">Mensuel</span>
-      <button class="tf-toggle" (click)="annual = !annual" [class.on]="annual" aria-label="Facturation annuelle">
+      <button class="tf-toggle" (click)="annual = !annual" [class.on]="annual" [attr.aria-pressed]="annual" aria-label="Facturation annuelle">
         <span class="tf-toggle-thumb"></span>
       </button>
       <span [class.active]="annual">Annuel <span class="tf-save">−20%</span></span>
@@ -23,12 +23,12 @@
       @for (plan of plans; track plan) {
         <div class="at-pricing-card" [class.at-pricing-card--featured]="plan.featured">
           @if (plan.featured) {
-            <div class="at-pricing-badge">Le plus populaire</div>
+            <div class="at-pricing-badge">Le plus choisi</div>
           }
           <div class="at-pricing-plan-name">{{plan.name}}</div>
           <div class="at-pricing-price">
             @if (plan.monthly) {
-              {{annual ? plan.annual : plan.monthly}} <span style="font-size:1rem;font-family:var(--ds-font-body);">MAD</span>
+              {{ fmt(annual ? plan.annual : plan.monthly) }} <span style="font-size:1rem;font-family:var(--ds-font-body);">MAD</span>
             }
             @if (!plan.monthly) {
               Sur devis
@@ -49,8 +49,8 @@
 
     <!-- ADD-ONS -->
     <div style="margin-top:var(--ds-space-16);">
-      <p class="at-section-eyebrow">Options complémentaires</p>
-      <h2 class="at-section-title">Add-ons disponibles</h2>
+      <p class="at-section-eyebrow">À savoir</p>
+      <h2 class="at-section-title">Utilisateurs en plus et paiement</h2>
       <div class="at-addons-grid" style="margin-top:var(--ds-space-6);">
         @for (a of addons; track a) {
           <div class="at-addon-item">

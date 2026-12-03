@@ -89,6 +89,10 @@
           <ds-icon name="check" [size]="20" aria-hidden="true"></ds-icon>
           <span class="nav-link-title">Modération</span>
         </a>
+        <a class="nav-link" title="Abonnements des agences et virements à rapprocher" routerLink="/pro/abonnements" routerLinkActive="active" aria-label="Abonnements des agences">
+          <ds-icon name="coin" [size]="20" aria-hidden="true"></ds-icon>
+          <span class="nav-link-title">Abonnements</span>
+        </a>
         <a class="nav-link" title="Ouverture des zones de la bourse" routerLink="/pro/zones" routerLinkActive="active" aria-label="Ouverture des zones de la bourse aux mandats">
           <ds-icon name="map" [size]="20" aria-hidden="true"></ds-icon>
           <span class="nav-link-title">Zones</span>
@@ -163,6 +167,7 @@
 
     <!-- Main Content Area -->
     <main id="main-content" class="ds-main-content" role="main" tabindex="-1" appMaintainScroll>
+      <app-subscription-banner></app-subscription-banner>
       <div [@routeFadeSlideAnimation]="getRouteAnimationData()">
         <router-outlet></router-outlet>
       </div>

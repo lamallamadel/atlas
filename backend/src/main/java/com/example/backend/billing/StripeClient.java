@@ -1,0 +1,119 @@
+package com.example.backend.billing;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Appels à l'API Stripe (formulaire encodé, clé secrète en en-tête). Seuls les appels utiles à
+ * l'abonnement : client, page de paiement Checkout, résiliation en fin de période. La clé et les
+ * réponses ne sont jamais journalisées.
+ */
+@Component
+public class StripeClient {
+
+    private static final Logger log = LoggerFactory.getLogger(StripeClient.class);
+
+    public record CheckoutSession(String id, String url) {}
+
+    private final BillingSettings settings;
+    private final ObjectMapper json = new ObjectMapper();
+    private final HttpClient http =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private String baseUrl;
+
+    public StripeClient(BillingSettings settings) {
+        this.settings = settings;
+        this.baseUrl = settings.stripeBaseUrl();
+    }
+
+    /** Pour les tests : serveur Stripe factice. */
+    void setBaseUrl(String baseUrl) {
+        this.baseUrl = baseUrl;
+    }
+
+    public String createCustomer(String email, String name, String orgId) {
+        Map<String, String> p = new LinkedHashMap<>();
+        if (email != null) {
+            p.put("email", email);
+        }
+        if (name != null) {
+            p.put("name", name);
+        }
+        p.put("metadata[org_id]", orgId);
+        return post("/v1/customers", p).path("id").asText();
+    }
+
+    public CheckoutSession createCheckout(Map<String, String> params) {
+        JsonNode r = post("/v1/checkout/sessions", params);
+        return new CheckoutSession(r.path("id").asText(), r.path("url").asText());
+    }
+
+    public void setCancelAtPeriodEnd(String subscriptionId, boolean cancel) {
+        post(
+                "/v1/subscriptions/" + encode(subscriptionId),
+                Map.of("cancel_at_period_end", String.valueOf(cancel)));
+    }
+
+    private JsonNode post(String path, Map<String, String> params) {
+        String key = settings.stripeSecretKey();
+        if (key == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "CARD_UNAVAILABLE: le paiement par carte n'est pas encore ouvert.");
+        }
+        String body =
+                params.entrySet().stream()
+                        .map(e -> encode(e.getKey()) + "=" + encode(e.getValue()))
+                        .collect(Collectors.joining("&"));
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(baseUrl + path))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("Authorization", "Bearer " + key)
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+        try {
+            HttpResponse<String> response =
+                    http.send(request, HttpResponse.BodyHandlers.ofString());
+            JsonNode node = json.readTree(response.body());
+            if (response.statusCode() >= 400) {
+                String message = node.path("error").path("message").asText("erreur inconnue");
+                log.warn(
+                        "Stripe {} refusé ({})",
+                        path.replaceAll("/[a-z]+_[A-Za-z0-9]+", "/…"),
+                        response.statusCode());
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "STRIPE_ERROR: Stripe a refusé la demande : " + message);
+            }
+            return node;
+        } catch (IOException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY, "STRIPE_UNREACHABLE: Stripe ne répond pas. Réessayez.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY, "STRIPE_UNREACHABLE: Stripe ne répond pas. Réessayez.");
+        }
+    }
+
+    private static String encode(String v) {
+        return URLEncoder.encode(v, StandardCharsets.UTF_8);
+    }
+}
