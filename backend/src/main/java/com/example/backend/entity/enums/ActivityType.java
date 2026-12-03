@@ -16,5 +16,7 @@ public enum ActivityType {
     APPOINTMENT_CONFIRMED,
     APPOINTMENT_CANCELLED_BY_CLIENT,
     APPOINTMENT_RESCHEDULED_BY_CLIENT,
-    ASSIGNMENT_CHANGED
+    ASSIGNMENT_CHANGED,
+    /** Appel noté par l'agent (sortant ou entrant, téléphone ou WhatsApp). */
+    CALL_LOGGED
 }

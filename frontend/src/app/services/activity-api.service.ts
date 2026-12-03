@@ -6,7 +6,8 @@ export enum ActivityType {
   NOTE = 'NOTE',
   STATUS_CHANGE = 'STATUS_CHANGE',
   APPOINTMENT_CREATED = 'APPOINTMENT_CREATED',
-  MESSAGE_SENT = 'MESSAGE_SENT'
+  MESSAGE_SENT = 'MESSAGE_SENT',
+  CALL_LOGGED = 'CALL_LOGGED'
 }
 
 export enum ActivityVisibility {

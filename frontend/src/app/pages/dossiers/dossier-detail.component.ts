@@ -1,5 +1,6 @@
 import { DossierClosingComponent } from '../../components/closing/dossier-closing.component';
 import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
+import { DossierCallsComponent } from '../../components/calls/dossier-calls.component';
 import { DossierConversionScoreComponent } from '../../components/conversion-score/dossier-conversion-score.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
@@ -88,6 +89,7 @@ export interface WhatsAppTemplate {
         DossierStatusCardComponent,
         DossierNextActionsComponent,
         DossierConversionScoreComponent,
+        DossierCallsComponent,
         DossierClosingComponent,
       CommonModule,
       DossierMatchingComponent,

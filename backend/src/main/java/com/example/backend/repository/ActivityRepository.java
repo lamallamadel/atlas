@@ -59,4 +59,8 @@ public interface ActivityRepository extends JpaRepository<ActivityEntity, Long> 
             @Param("dossierId") Long dossierId, @Param("visibility") ActivityVisibility visibility);
 
     void deleteByDossier_Id(Long dossierId);
+
+    /** Activités d'un type pour un dossier, de la plus récente à la plus ancienne (appels). */
+    List<ActivityEntity> findByDossierIdAndTypeOrderByCreatedAtDesc(
+            Long dossierId, com.example.backend.entity.enums.ActivityType type);
 }

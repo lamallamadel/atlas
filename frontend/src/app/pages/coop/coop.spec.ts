@@ -1,3 +1,4 @@
+import { fundingSteps } from './coop-funding-waterfall.component';
 import { TestBed } from '@angular/core/testing';
 import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -203,9 +204,22 @@ describe('Coop screens', () => {
       content: [{ id: 7, projectId: 5, lotNumber: 'A1', status: 'AVAILABLE', surfaceArea: 92 }],
       totalElements: 1,
     });
+    httpMock.expectOne(url('contributions', { groupId: '9' })).flush({
+      content: [
+        { id: 1, memberId: 1, projectId: 5, type: 'INITIAL', amount: 3000000, currency: 'MAD', status: 'PAID' },
+        { id: 2, memberId: 2, projectId: 5, type: 'MONTHLY', amount: 500000, currency: 'MAD', status: 'OVERDUE' },
+        { id: 3, memberId: 2, type: 'SPECIAL', amount: 1000, currency: 'MAD', status: 'PAID' },
+      ],
+      totalElements: 3,
+    });
     fixture.detectChanges();
     const cmp = fixture.componentInstance;
     expect(text(fixture.nativeElement)).toContain('1 lot, 0 attribué');
+    // Cascade du financement : versé, en retard, reste à appeler, budget.
+    const labels = Array.from(fixture.nativeElement.querySelectorAll('.wf-label__name')).map((e: any) => e.textContent.trim());
+    expect(labels).toEqual(['Apports initiaux', 'En retard', 'Reste à appeler', 'Budget']);
+    expect(text(fixture.nativeElement)).toContain('(25 %)');
+    expect(text(fixture.nativeElement)).toContain('1 apport du groupement sans projet n');
 
     cmp.assign(cmp.lotsOf(5)[0], 1);
     const req = httpMock.expectOne('/api/v1/coop/lots/7');
@@ -233,6 +247,25 @@ describe('Coop screens', () => {
     });
     l.flush({ id: 8, projectId: 5, lotNumber: 'A2', status: 'AVAILABLE' });
     expect(lot.closed.length).toBe(1);
+  });
+
+  it('builds the funding waterfall up to the budget, or past it', () => {
+    const c = (type: string, status: string, amount: number, projectId = 5) =>
+      ({ id: amount, memberId: 1, projectId, type, amount, currency: 'MAD', status }) as CoopContribution;
+    const steps = fundingSteps(1000, [
+      c('INITIAL', 'PAID', 300), c('MONTHLY', 'PAID', 100), c('MONTHLY', 'PAID', 50),
+      c('CAPITAL', 'PENDING', 200), c('SPECIAL', 'OVERDUE', 50), c('INITIAL', 'CANCELLED', 999),
+    ]);
+    expect(steps.map(s => [s.key, s.from, s.to])).toEqual([
+      ['paid-INITIAL', 0, 300], ['paid-MONTHLY', 300, 450], ['pending', 450, 650], ['overdue', 650, 700],
+      ['remaining', 700, 1000], ['total', 0, 1000],
+    ]);
+    const over = fundingSteps(500, [c('INITIAL', 'PAID', 400), c('MONTHLY', 'PENDING', 200)]);
+    expect(over.map(s => [s.key, s.from, s.to])).toEqual([
+      ['paid-INITIAL', 0, 400], ['pending', 400, 600], ['over', 600, 500], ['total', 0, 500],
+    ]);
+    expect(fundingSteps(0, [])).toEqual([]);
+    expect(fundingSteps(0, [c('INITIAL', 'PAID', 10)]).at(-1)?.label).toBe('Total appelé');
   });
 
   it('flags late contributions and strips ids from update bodies', () => {

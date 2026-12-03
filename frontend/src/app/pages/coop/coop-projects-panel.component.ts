@@ -15,6 +15,7 @@ import {
 import type { DsBadgeStatus, DsColumn, DsSelectOption } from '../../design-system';
 import {
   CoopApiService,
+  CoopContribution,
   CoopLot,
   CoopLotStatus,
   CoopMember,
@@ -32,6 +33,7 @@ import {
   CoopProjectDialogComponent,
   CoopProjectDialogData,
 } from './coop-dialogs.component';
+import { CoopFundingWaterfallComponent } from './coop-funding-waterfall.component';
 
 const LOT_BADGE: Record<CoopLotStatus, DsBadgeStatus> = { AVAILABLE: 'active', RESERVED: 'info', SOLD: 'won' };
 const PROJECT_BADGE: Record<CoopProjectStatus, DsBadgeStatus> = {
@@ -47,6 +49,7 @@ const FREE = '__free__';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    CoopFundingWaterfallComponent,
     DsBadgeComponent,
     DsButtonComponent,
     DsCardComponent,
@@ -94,6 +97,9 @@ const FREE = '__free__';
               <ds-badge size="sm" [status]="projectBadge[p.status]">{{ projectLabels[p.status] }}</ds-badge>
             }
           </header>
+
+          <app-coop-funding-waterfall [projectId]="p.id" [budget]="p.totalBudget" [currency]="p.currency"
+            [contributions]="contributions()" [unassigned]="unassignedContributions()"></app-coop-funding-waterfall>
 
           <ds-table
             [columns]="lotColumns"
@@ -144,6 +150,10 @@ export class CoopProjectsPanelComponent implements OnInit {
   readonly projects = signal<CoopProject[]>([]);
   readonly loading = signal(true);
   readonly lots = signal<Record<number, CoopLot[]>>({});
+  /** Apports du groupement, pour la cascade de financement de chaque projet. */
+  readonly contributions = signal<CoopContribution[]>([]);
+  readonly unassignedContributions = computed(() =>
+    this.contributions().filter(c => c.projectId == null && c.status !== 'CANCELLED').length);
   readonly busy = signal(false);
   readonly projectLabels = PROJECT_STATUS_LABELS;
   readonly lotLabels = LOT_STATUS_LABELS;
@@ -169,6 +179,12 @@ export class CoopProjectsPanelComponent implements OnInit {
         this.projects.set(list);
         this.loading.set(false);
         list.forEach(p => this.loadLots(p.id));
+        if (list.length) {
+          this.api.contributions(this.groupId()).subscribe({
+            next: c => this.contributions.set(c),
+            error: () => this.contributions.set([]),
+          });
+        }
       },
       error: err => {
         this.loading.set(false);

@@ -1,1 +1,1 @@
-v0.24-parcours-2026-12-03
+v0.25-appels-cascade-2026-12-03

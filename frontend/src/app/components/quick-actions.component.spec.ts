@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { QuickActionsComponent } from './quick-actions.component';
 import { QuickActionsService } from '../services/quick-actions.service';
-import { VoipService } from '../services/voip.service';
+import { CallsApiService } from '../services/calls-api.service';
 import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { MessageApiService } from '../services/message-api.service';
 import { AppointmentApiService } from '../services/appointment-api.service';
@@ -11,12 +11,13 @@ import {
   DossierResponse,
   DossierStatus} from '../services/dossier-api.service';
 import { of } from 'rxjs';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 describe('QuickActionsComponent', () => {
   let component: QuickActionsComponent;
   let fixture: ComponentFixture<QuickActionsComponent>;
   let mockQuickActionsService: AngularVitestPartialMock<QuickActionsService>;
-  let mockVoipService: AngularVitestPartialMock<VoipService>;
   let mockKeyboardShortcutService: AngularVitestPartialMock<KeyboardShortcutService>;
   let mockMessageApiService: AngularVitestPartialMock<MessageApiService>;
   let mockAppointmentApiService: AngularVitestPartialMock<AppointmentApiService>;
@@ -43,10 +44,6 @@ describe('QuickActionsComponent', () => {
         .mockName('QuickActionsService.getRecentActions')};
     mockQuickActionsService.recentActions$ = of([]);
 
-    mockVoipService = {
-      isConfigured: vi.fn().mockName('VoipService.isConfigured'),
-      initiateCall: vi.fn().mockName('VoipService.initiateCall')};
-    mockVoipService.isConfigured.mockReturnValue(true);
 
     mockKeyboardShortcutService = {
       registerShortcut: vi
@@ -65,8 +62,9 @@ describe('QuickActionsComponent', () => {
         NoopAnimationsModule,
         QuickActionsComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: QuickActionsService, useValue: mockQuickActionsService },
-        { provide: VoipService, useValue: mockVoipService },
         {
           provide: KeyboardShortcutService,
           useValue: mockKeyboardShortcutService},
@@ -97,11 +95,6 @@ describe('QuickActionsComponent', () => {
     expect(component.menuOpen).toBe(false);
   });
 
-  it('should initialize with VoIP configured', () => {
-    fixture.detectChanges();
-    expect(component.voipConfigured).toBe(true);
-  });
-
   it('should register keyboard shortcuts on init', () => {
     fixture.detectChanges();
     expect(mockKeyboardShortcutService.registerShortcut).toHaveBeenCalledTimes(
@@ -109,13 +102,12 @@ describe('QuickActionsComponent', () => {
     );
   });
 
-  it('should call client when VoIP is configured and phone available', () => {
-    fixture.detectChanges(); // triggers ngOnInit, sets voipConfigured
+  it('dials from the agent phone and asks the dossier page to log the call', () => {
+    fixture.detectChanges();
+    const dial = vi.spyOn(component, 'dial').mockImplementation(() => undefined);
     component.callClient();
-    expect(mockVoipService.initiateCall).toHaveBeenCalledWith(
-      '+33612345678',
-      'John Doe'
-    );
+    expect(dial).toHaveBeenCalledWith('tel:+33612345678');
+    expect(TestBed.inject(CallsApiService).logRequested()).toBe(1);
   });
 
   it('should format action timestamp correctly', () => {

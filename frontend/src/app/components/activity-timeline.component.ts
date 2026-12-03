@@ -217,6 +217,7 @@ export class ActivityTimelineComponent implements OnInit, OnChanges {
       case ActivityType.STATUS_CHANGE: return 'Statut';
       case ActivityType.APPOINTMENT_CREATED: return 'Rendez-vous';
       case ActivityType.MESSAGE_SENT: return 'Message';
+      case ActivityType.CALL_LOGGED: return 'Appel';
       default: return type;
     }
   }
@@ -227,6 +228,7 @@ export class ActivityTimelineComponent implements OnInit, OnChanges {
       case ActivityType.STATUS_CHANGE: return 'refresh';
       case ActivityType.APPOINTMENT_CREATED: return 'calendar';
       case ActivityType.MESSAGE_SENT: return 'upload';
+      case ActivityType.CALL_LOGGED: return 'phone';
       default: return 'info';
     }
   }
@@ -265,6 +267,7 @@ export class ActivityTimelineComponent implements OnInit, OnChanges {
       case ActivityType.STATUS_CHANGE: return 'badge-status';
       case ActivityType.APPOINTMENT_CREATED: return 'badge-appointment';
       case ActivityType.MESSAGE_SENT: return 'badge-message';
+      case ActivityType.CALL_LOGGED: return 'badge-message';
       default: return 'badge-default';
     }
   }

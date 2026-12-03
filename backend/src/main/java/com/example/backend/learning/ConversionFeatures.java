@@ -39,7 +39,9 @@ public class ConversionFeatures {
                     ActivityType.APPOINTMENT_CREATED,
                     ActivityType.APPOINTMENT_SCHEDULED,
                     ActivityType.MESSAGE_SENT,
-                    ActivityType.CONVERSATION_REPLY);
+                    ActivityType.CONVERSATION_REPLY,
+                    // Appel noté (même sans réponse : la tentative compte comme premier contact).
+                    ActivityType.CALL_LOGGED);
 
     static final String MARKETPLACE_SOURCE = "BOURSE_MANDATS";
     static final int MAX_PHOTOS = 20;

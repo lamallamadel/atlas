@@ -52,6 +52,7 @@
     </ds-card>
 
     @if (dossier) {
+      <app-dossier-calls [dossierId]="dossier.id" [phone]="dossier.leadPhone ?? null"></app-dossier-calls>
       <app-dossier-status-card [dossier]="dossier" (changed)="onStatusChanged($event)"></app-dossier-status-card>
       <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
       <app-dossier-assignee-card [dossier]="dossier" (changed)="onAssigneeChanged($event)"></app-dossier-assignee-card>

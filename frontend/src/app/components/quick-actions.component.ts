@@ -7,7 +7,7 @@ import { MessageFormDialogComponent } from './message-form-dialog.component';
 import { AppointmentFormDialogComponent, AppointmentFormData } from './appointment-form-dialog.component';
 import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { QuickActionsService, QuickAction, RecentAction } from '../services/quick-actions.service';
-import { VoipService } from '../services/voip.service';
+import { CallsApiService, telLink } from '../services/calls-api.service';
 import { MessageCreateRequest } from '../services/message-api.service';
 import { MessageApiService } from '../services/message-api.service';
 import { AppointmentApiService, AppointmentCreateRequest } from '../services/appointment-api.service';
@@ -37,7 +37,7 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
   private toastService = inject(DsToastService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
   private quickActionsService = inject(QuickActionsService);
-  private voipService = inject(VoipService);
+  private callsApi = inject(CallsApiService);
   private messageApiService = inject(MessageApiService);
   private appointmentApiService = inject(AppointmentApiService);
   private dossierApiService = inject(DossierApiService);
@@ -46,14 +46,12 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
   
   menuOpen = false;
   recentActions: RecentAction[] = [];
-  voipConfigured = false;
   
   private destroy$ = new Subject<void>();
   
   actions: QuickAction[] = [];
 
   ngOnInit(): void {
-    this.voipConfigured = this.voipService.isConfigured();
     this.loadRecentActions();
     this.setupActions();
     this.registerKeyboardShortcuts();
@@ -106,21 +104,29 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
     if (d) this.recentActions = this.quickActionsService.getRecentActions(d.id);
   }
 
-  private canCallClient(): boolean { return this.voipConfigured && !!this.dossier()?.leadPhone; }
+  private canCallClient(): boolean { return !!telLink(this.dossier()?.leadPhone); }
   private isStatusChangeDisabled(): boolean {
     const d = this.dossier();
     return !d || d.status === DossierStatus.WON || d.status === DossierStatus.LOST;
   }
 
+  /**
+   * Appel depuis le téléphone de l'agent (lien tel:) ; la fiche du dossier ouvre « Noter l'appel »
+   * pour en garder l'issue.
+   */
   callClient(): void {
     const d = this.dossier();
-    if (!d || !d.leadPhone) { this.toastService.warning('Aucun numéro disponible'); return; }
-    if (!this.voipConfigured) { this.toastService.warning('Système VoIP non configuré'); return; }
-
-    this.voipService.initiateCall(d.leadPhone, d.leadName || 'Client');
+    const tel = telLink(d?.leadPhone);
+    if (!d || !tel) { this.toastService.warning('Aucun numéro disponible'); return; }
+    this.callsApi.logRequested.set(d.id);
     this.quickActionsService.addRecentAction({ dossierId: d.id, actionId: 'call-client', actionLabel: 'Appel client', timestamp: new Date().toISOString() });
-    this.toastService.success(`Appel en cours vers ${d.leadName || d.leadPhone}`);
     this.closeMenu();
+    this.dial(tel);
+  }
+
+  /** Ouvre l'application téléphone de l'appareil (séparé pour les tests). */
+  dial(tel: string): void {
+    window.location.href = tel;
   }
 
   sendMessage(): void {

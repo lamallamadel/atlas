@@ -1,3 +1,13 @@
+# Changelog — v0.25-appels-cascade-2026-12-03
+
+**Appels notés.** Le faux appel VoIP (statut « en cours » simulé, clé API gardée dans le navigateur) est retiré.
+- Fiche dossier, carte *Appels* : « Appeler » ouvre le téléphone de l'agent (lien `tel:`), « WhatsApp » ouvre la conversation, et la fiche d'appel s'ouvre aussitôt. L'action rapide « Appeler le client » fait de même.
+- Fiche d'appel : issue (joint, pas de réponse, messagerie, occupé, mauvais numéro), sens (sortant ou reçu), canal (téléphone ou WhatsApp), heure, durée si joint, note, et « À rappeler », qui crée une tâche à son nom. Les cinq derniers appels s'affichent sous la carte, avec leur auteur quand il est connu.
+- L'appel devient une activité `CALL_LOGGED`, datée de l'heure de l'appel (jamais avant l'arrivée du dossier, au plus 7 jours en arrière). Il compte comme premier contact, même sans réponse, dans *Gagnés / perdus*, *Parcours*, les suggestions d'action et le modèle de conversion : un dossier appelé n'apparaît plus « sans contact ».
+- API `GET` et `POST /api/v1/dossiers/{id}/calls` (membres de l'agence, sur les dossiers de leur agence). Pas de migration.
+
+**Cascade du financement des projets coopératifs.** Sous chaque projet, dans *Projets et lots* : le versé par type d'apport (apports initiaux, mensualités, exceptionnels, capital), l'appelé en attente, le retard et le reste à appeler, jusqu'au budget. Un appel au-delà du budget descend sous la ligne. Le résumé donne le versé et sa part du budget ; un tableau détaille chaque marche ; les apports du groupement sans projet sont signalés à part.
+
 # Changelog — v0.24-parcours-2026-12-03
 
 Phase 6 du plan « transactions réussies » : mesurer l'effet des phases 1 à 5 sur tout le parcours.
