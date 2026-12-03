@@ -13,6 +13,7 @@ const ALL = (r: HttpRequest<unknown>) => r.url === '/api/v1/team' && r.params.ge
 
 const SETTINGS = '/api/v1/team/settings';
 const VISITS = '/api/v1/visits/settings';
+const SUMMARY = '/api/v1/agency/members/summary';
 
 const MEMBERS: TeamMember[] = [
   { userId: 'admin-1', name: 'Adel', email: 'adel@agence.ma', role: 'ADMIN', enabled: true },
@@ -34,6 +35,7 @@ describe('TeamComponent', () => {
     httpMock.expectOne(SETTINGS).flush({ restrictAgentsToOwnDossiers: false });
     // La carte des visites en ligne charge ses propres réglages (module désactivé ici).
     httpMock.expectOne(VISITS).flush({}, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne(SUMMARY).flush([{ userId: 'agent-1', openDossiers: 7, hasPhoto: false }]);
     fixture.detectChanges();
     return fixture;
   }
@@ -134,9 +136,22 @@ describe('TeamComponent', () => {
     httpMock.expectOne(SETTINGS).flush({ restrictAgentsToOwnDossiers: false });
     // La carte des visites en ligne charge ses propres réglages (module désactivé ici).
     httpMock.expectOne(VISITS).flush({}, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne(SUMMARY).flush({}, { status: 500, statusText: 'Erreur' });
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Rôles indisponibles');
+    // Sans résumé, la colonne des dossiers reste neutre.
+    expect(text(fixture.nativeElement)).toContain('—');
     expect(fixture.nativeElement.querySelectorAll('tbody ds-select').length).toBe(0);
+  });
+
+  it('shows the open dossiers of each member, 0 when they have none', () => {
+    const fixture = create();
+    const rows = Array.from(fixture.nativeElement.querySelectorAll('tbody tr')) as HTMLElement[];
+    const amine = rows.find(r => text(r).includes('Amine'))!;
+    const salma = rows.find(r => text(r).includes('Salma'))!;
+    expect(amine.querySelector('.team-count')!.textContent).toBe('7');
+    expect(salma.querySelector('.team-count')!.textContent).toBe('0');
+    expect(text(fixture.nativeElement)).toContain('Dossiers en cours');
   });
 
   it('lets the admin restrict agents to their own dossiers', () => {
@@ -164,6 +179,7 @@ describe('TeamComponent', () => {
     httpMock.expectOne(SETTINGS).flush({ restrictAgentsToOwnDossiers: true });
     // La carte des visites en ligne charge ses propres réglages (module désactivé ici).
     httpMock.expectOne(VISITS).flush({}, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne(SUMMARY).flush([]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('ds-switch')).toBeNull();
     expect(text(fixture.nativeElement)).toContain('ne voit que ses dossiers et ceux à attribuer');

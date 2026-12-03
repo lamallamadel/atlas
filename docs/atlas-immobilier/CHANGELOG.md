@@ -1,3 +1,12 @@
+# Changelog — v0.27-profil-agence-2026-12-03
+
+**Paramètres, lot 2 : profil et agence modifiables.**
+- *Profil* : chaque membre renseigne son téléphone professionnel (celui qu'il donne aux clients), une présentation de 600 caractères au plus et une photo (JPEG, PNG ou WebP, 5 Mo au plus, contenu vérifié). Nom, prénom et e-mail restent ceux du compte de connexion Keycloak : ils s'y modifient, avec vérification de l'e-mail.
+- *Informations* : l'administrateur et les managers modifient le nom de l'agence, son adresse, sa ville, son téléphone, son e-mail de contact, son site (« agence.ma » devient « https://agence.ma ») et son logo. Le nom est le même que celui du profil public de la bourse aux mandats.
+- *Équipe* : colonne « Dossiers en cours » (dossiers ni gagnés ni perdus assignés à chaque membre) et photos des membres.
+- API : `PUT /api/v1/me`, `GET`/`PUT`/`DELETE /api/v1/me/photo` ; `GET`/`PUT /api/v1/agency/identity`, `GET`/`PUT`/`DELETE /api/v1/agency/identity/logo` ; `GET /api/v1/agency/members/summary` et `/api/v1/agency/members/{userId}/photo` (administrateur, manager). Images rangées par le stockage de fichiers existant (local ou S3), servies sans cache.
+- Migration `V176` : table `user_profile` (un profil par membre et par agence) et colonnes de coordonnées et de logo sur `organization`.
+
 # Changelog — v0.26-parametres-2026-12-03
 
 **Paramètres de l'espace Pro (lot 1 de la maquette « Paramètres de l'agence »).** Une page `/pro/parametres` regroupe ce qui était dispersé, avec un menu de rubriques à gauche et une route par rubrique.

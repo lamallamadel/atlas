@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
@@ -18,6 +18,7 @@ import {
 } from '../../design-system';
 import type { DsColumn, DsRadioOption, DsSelectOption } from '../../design-system';
 import { AuthService } from '../../services/auth.service';
+import { AgencyIdentityApiService, MemberSummary } from '../../services/agency-identity-api.service';
 import { InviteResponse, LeadRouting, TeamApiService, TeamMember } from '../../services/team-api.service';
 import {
   AGENCY_ROLE_LABELS,
@@ -109,12 +110,15 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
           emptyMessage="L'annuaire de l'agence est vide ou indisponible.">
           <ng-template dsCell="name" let-m>
             <div class="team-member" [class.team-member--disabled]="m.enabled === false">
-              <ds-avatar [name]="m.name" size="sm" [variant]="m.enabled === false ? 'neutral' : 'marine'"></ds-avatar>
+              <ds-avatar [name]="m.name" size="sm" [src]="photos().get(m.userId) ?? null" [variant]="m.enabled === false ? 'neutral' : 'marine'"></ds-avatar>
               <div class="team-member__text">
                 <span class="team-member__name">{{ m.name }}@if (m.userId === me) { <span class="team-member__me"> (vous)</span> }</span>
                 @if (m.email) { <span class="team-member__email">{{ m.email }}</span> }
               </div>
             </div>
+          </ng-template>
+          <ng-template dsCell="dossiers" let-m>
+            <span class="team-count">{{ openDossiers(m.userId) }}</span>
           </ng-template>
           <ng-template dsCell="role" let-m>
             @if (canManage && m.role && m.userId !== me) {
@@ -201,6 +205,7 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
   `,
   styles: [`
     .team-page { gap: var(--ds-space-6); }
+    .team-count { font-variant-numeric: tabular-nums; color: var(--ds-text); }
     .team-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
     .team-toolbar > ds-button { margin-inline-start: auto; }
     .team-stats { display: flex; gap: var(--ds-space-3); font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
@@ -228,6 +233,10 @@ export class TeamComponent implements OnInit {
   /** Intégrée aux Paramètres (`data.embedded`) : sans en-tête de page. */
   readonly embedded = !!inject(ActivatedRoute, { optional: true })?.snapshot.data['embedded'];
   private readonly api = inject(TeamApiService);
+  private readonly identityApi = inject(AgencyIdentityApiService);
+  readonly summary = signal<Map<string, MemberSummary> | null>(null);
+  readonly photos = signal<Map<string, string>>(new Map());
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(DsToastService);
   private readonly dialog = inject(DsDialogService);
@@ -259,6 +268,7 @@ export class TeamComponent implements OnInit {
 
   readonly columns: DsColumn<TeamMember>[] = [
     { key: 'name', header: 'Membre' },
+    { key: 'dossiers', header: 'Dossiers en cours', width: '150px', align: 'right' as const },
     { key: 'role', header: 'Rôle', width: '240px' },
     { key: 'status', header: 'Statut', width: '140px' },
     ...(this.canManage ? [{ key: 'actions', header: '', width: '140px', align: 'right' as const }] : []),
@@ -267,6 +277,8 @@ export class TeamComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.loadSummary();
+    this.destroyRef.onDestroy(() => this.photos().forEach(url => URL.revokeObjectURL(url)));
     this.api.settings().subscribe({
       next: s => {
         this.restricted.set(s.restrictAgentsToOwnDossiers);
@@ -357,6 +369,28 @@ export class TeamComponent implements OnInit {
         this.busy.set(null);
         this.toast.error(serverMessage(err, enabled ? 'La réactivation a échoué' : 'La désactivation a échoué'));
       },
+    });
+  }
+
+  /** Dossiers en cours ; « — » tant que le résumé n'est pas chargé. */
+  openDossiers(userId: string): string {
+    const s = this.summary();
+    return s ? String(s.get(userId)?.openDossiers ?? 0) : '—';
+  }
+
+  /** Dossiers en cours et photos des membres (administrateur et managers). */
+  private loadSummary(): void {
+    this.identityApi.members().subscribe({
+      next: list => {
+        this.summary.set(new Map(list.map(m => [m.userId, m])));
+        for (const m of list.filter(x => x.hasPhoto).slice(0, 50)) {
+          this.identityApi.memberPhotoUrl(m.userId).subscribe({
+            next: url => this.photos.update(p => new Map(p).set(m.userId, url)),
+            error: () => undefined,
+          });
+        }
+      },
+      error: () => this.summary.set(null),
     });
   }
 

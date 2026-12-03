@@ -7,9 +7,10 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { SettingsShellComponent, settingsGroups } from './settings-shell.component';
-import { ProfileSettingsComponent } from './profile-settings.component';
+import { ProfileSettingsComponent, phoneError } from './profile-settings.component';
 import { SecuritySettingsComponent } from './security-settings.component';
-import { AgencyInfoSettingsComponent, verificationBadge, zonesLabel } from './agency-info-settings.component';
+import { AgencyInfoSettingsComponent, emailError, verificationBadge, zonesLabel } from './agency-info-settings.component';
+import { AgencyIdentity } from '../../services/agency-identity-api.service';
 import { TeamComponent } from '../team/team.component';
 import { SettingsPageComponent } from '../../components/settings-page.component';
 import { Account, AccountApiService, initialsOf } from '../../services/account-api.service';
@@ -31,6 +32,8 @@ const SAMIRA: Account = {
   orgId: 'ORG-PORT',
   agencyName: 'Agence du Port',
   agencyVerified: false,
+  bio: null,
+  hasPhoto: false,
 };
 
 const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
@@ -99,43 +102,88 @@ describe('Paramètres — menu des rubriques', () => {
 });
 
 describe('Paramètres — profil', () => {
-  function create(accountUrl: string | null, roles = ['MANAGER']) {
+  let http: HttpTestingController;
+
+  function create(accountUrl: string | null, roles = ['MANAGER'], account: Account = SAMIRA) {
     TestBed.configureTestingModule({
       imports: [ProfileSettingsComponent],
       providers: [
-        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: AuthService, useValue: authAs(roles, accountUrl) },
-        { provide: AccountApiService, useValue: { me: () => of(SAMIRA) } },
       ],
     });
+    http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ProfileSettingsComponent);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/v1/me').flush(account);
+    fixture.detectChanges();
+    return fixture;
   }
 
-  it('affiche l’identité, le rôle et l’agence', () => {
-    const el = create(null);
+  it('affiche l’identité, le rôle, l’agence et le profil professionnel', () => {
+    const el = create(null).nativeElement as HTMLElement;
     expect(text(el)).toContain('Samira Bennis');
     expect(text(el)).toContain('Manager · Agence du Port');
     expect(text(el)).toContain('samira@port.ma');
-    expect(el.querySelector('bdi[dir="ltr"]')!.textContent).toBe('+212 6 61 00 00 00');
+    expect(text(el)).toContain('Téléphone professionnel');
+    expect(text(el)).toContain('Ajouter une photo');
+    http.verify();
   });
 
-  it('explique qu’un compte de démonstration ne se modifie pas', () => {
-    const el = create(null);
-    expect(text(el)).toContain('Un compte de démonstration ne peut pas les modifier');
+  it('explique qu’un compte de démonstration ne change ni nom ni e-mail', () => {
+    const el = create(null).nativeElement as HTMLElement;
+    expect(text(el)).toContain('un compte de démonstration ne peut pas les modifier');
     expect(el.querySelector('a[target="_blank"]')).toBeNull();
   });
 
   it('renvoie vers la console du compte en connexion réelle', () => {
-    const el = create('https://identity.afroware.app/realms/atlas/account');
+    const el = create('https://identity.afroware.app/realms/atlas/account').nativeElement as HTMLElement;
     const link = el.querySelector('a[target="_blank"]') as HTMLAnchorElement;
     expect(link.href).toBe('https://identity.afroware.app/realms/atlas/account');
     expect(link.rel).toBe('noopener');
   });
 
   it('dit à un agent qui fixe son rôle', () => {
-    expect(text(create(null, ['AGENT']))).toContain('fixé par son administrateur');
+    expect(text(create(null, ['AGENT']).nativeElement)).toContain('fixé par son administrateur');
+  });
+
+  it('enregistre le téléphone et la présentation, seulement après une modification valide', () => {
+    const fixture = create(null);
+    const cmp = fixture.componentInstance;
+    expect(cmp.dirty()).toBe(false);
+    cmp.phone = '06';
+    expect(cmp.phoneErr()).toContain('non valide');
+    cmp.save();
+    http.expectNone('/api/v1/me');
+    cmp.phone = ' +212 6 61 00 00 00 ';
+    cmp.bio = '  Résidentiel à Malabata. ';
+    expect(cmp.dirty()).toBe(true);
+    cmp.save();
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/me');
+    expect(req.request.body).toEqual({ phone: '+212 6 61 00 00 00', bio: 'Résidentiel à Malabata.' });
+    req.flush({ ...SAMIRA, bio: 'Résidentiel à Malabata.' });
+    expect(cmp.dirty()).toBe(false);
+    http.verify();
+  });
+
+  it('charge la photo existante et refuse un fichier qui n’est pas une image', () => {
+    const fixture = create(null, ['MANAGER'], { ...SAMIRA, hasPhoto: true });
+    http.expectOne('/api/v1/me/photo').flush(new Blob(['x'], { type: 'image/png' }));
+    expect(fixture.componentInstance.photoUrl()).toMatch(/^blob:/);
+    expect(text(fixture.nativeElement)).toContain('Changer la photo');
+    const input = { files: [new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })], value: 'x' };
+    fixture.componentInstance.onPhoto({ target: input } as unknown as Event);
+    http.expectNone('/api/v1/me/photo');
+    http.verify();
+  });
+
+  it('valide un numéro de téléphone', () => {
+    expect(phoneError('')).toBeNull();
+    expect(phoneError('+212 6 61 23 45 67')).toBeNull();
+    expect(phoneError('0539-00-11-22')).toBeNull();
+    expect(phoneError('06 12')).not.toBeNull();
+    expect(phoneError('appelez-moi')).not.toBeNull();
   });
 });
 
@@ -176,7 +224,19 @@ describe('Paramètres — informations de l’agence', () => {
     expect(zonesLabel([])).toBe('');
   });
 
-  function create() {
+  it('valide l’e-mail de l’agence', () => {
+    expect(emailError('')).toBeNull();
+    expect(emailError('contact@port.ma')).toBeNull();
+    expect(emailError('contact@port')).not.toBeNull();
+  });
+
+  const IDENTITY: AgencyIdentity = {
+    orgId: 'ORG-PORT', name: 'Agence du Port', addressLine: '12, avenue Mohammed VI', city: 'Tanger',
+    phone: '0539 00 11 22', email: 'contact@port.ma', website: 'https://port.ma', hasLogo: false, verified: true, canEdit: true,
+  };
+
+  function create(identity: AgencyIdentity = IDENTITY) {
+    const forget = vi.fn();
     TestBed.configureTestingModule({
       imports: [AgencyInfoSettingsComponent],
       providers: [
@@ -184,18 +244,20 @@ describe('Paramètres — informations de l’agence', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: AuthService, useValue: authAs(['MANAGER']) },
-        { provide: AccountApiService, useValue: { me: () => of(SAMIRA) } },
+        { provide: AccountApiService, useValue: { forget } },
       ],
     });
     const fixture = TestBed.createComponent(AgencyInfoSettingsComponent);
     fixture.detectChanges();
-    return { fixture, http: TestBed.inject(HttpTestingController) };
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/agency/identity').flush(identity);
+    return { fixture, http, forget };
   }
 
-  it('regroupe identité, vérification et profil public', () => {
+  it('regroupe coordonnées, vérification et profil public', () => {
     const { fixture, http } = create();
     http.expectOne('/api/v1/agency/marketplace-profile').flush({
-      orgId: 'ORG-PORT', verified: true, displayName: 'Agence du Port — Tanger', description: 'Résidentiel en centre-ville.',
+      orgId: 'ORG-PORT', verified: true, displayName: 'Agence du Port', description: 'Résidentiel en centre-ville.',
       languages: ['français', 'darija'], propertyTypes: ['Appartement'], transactions: ['SALE', 'RENT'],
       zones: [{ city: 'Tanger', district: 'Malabata' }, { city: 'Tétouan', district: null }],
       rating: null, reviews: 0, recentReviews: [],
@@ -205,7 +267,7 @@ describe('Paramètres — informations de l’agence', () => {
     });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(text(el)).toContain('Agence du Port — Tanger');
+    expect(fixture.componentInstance.form.city).toBe('Tanger');
     expect(text(el)).toContain('Agence vérifiée');
     expect(text(el)).toContain('RC 123456 Tanger');
     expect(text(el)).toContain('Vente, Location');
@@ -215,15 +277,38 @@ describe('Paramètres — informations de l’agence', () => {
     http.verify();
   });
 
-  it('sans le module de la bourse, garde l’identité seule', () => {
-    const { fixture, http } = create();
+  it('enregistre les coordonnées modifiées et oublie le nom en cache', () => {
+    const { fixture, http, forget } = create();
+    http.match(() => true).forEach((r) => r.flush({}, { status: 403, statusText: 'Forbidden' }));
+    const cmp = fixture.componentInstance;
+    expect(cmp.dirty()).toBe(false);
+    cmp.form.name = '';
+    cmp.touch();
+    expect(cmp.invalid()).toBe(true);
+    cmp.form.name = 'Agence du Port — Tanger';
+    cmp.form.website = ' ';
+    cmp.touch();
+    cmp.save();
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/agency/identity');
+    expect(req.request.body.name).toBe('Agence du Port — Tanger');
+    expect(req.request.body.website).toBeNull();
+    req.flush({ ...IDENTITY, name: 'Agence du Port — Tanger', website: null });
+    expect(cmp.dirty()).toBe(false);
+    expect(forget).toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('montre les coordonnées en lecture à qui ne peut pas les modifier, sans le module de la bourse', () => {
+    const { fixture, http } = create({ ...IDENTITY, canEdit: false, verified: false });
     http.expectOne('/api/v1/agency/marketplace-profile').flush({ code: 'FEATURE_DISABLED' }, { status: 403, statusText: 'Forbidden' });
     http.expectOne('/api/v1/agency/marketplace-profile/verification').flush({}, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(text(el)).toContain('Agence du Port');
+    expect(el.querySelector('form')).toBeNull();
+    expect(text(el)).toContain('12, avenue Mohammed VI, Tanger');
     expect(text(el)).toContain('Non vérifiée');
     expect(text(el)).not.toContain('Profil public');
+    expect(text(el)).not.toContain('Ajouter un logo');
     http.verify();
   });
 });
@@ -245,6 +330,7 @@ describe('Paramètres — rubriques reprises', () => {
     http.expectOne((r) => r.url === '/api/v1/team').flush([]);
     http.expectOne('/api/v1/team/settings').flush({ restrictAgentsToOwnDossiers: false });
     http.expectOne('/api/v1/visits/settings').flush({}, { status: 403, statusText: 'Forbidden' });
+    http.expectOne('/api/v1/agency/members/summary').flush([]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('ds-page-header')).toBeNull();

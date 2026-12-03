@@ -1,8 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { DsBadgeComponent, DsCardComponent, DsSkeletonComponent } from '../../design-system';
+import {
+  DsBadgeComponent,
+  DsButtonComponent,
+  DsCardComponent,
+  DsInputComponent,
+  DsSkeletonComponent,
+  DsToastService,
+} from '../../design-system';
 import type { DsBadgeStatus } from '../../design-system';
-import { Account, AccountApiService } from '../../services/account-api.service';
+import { AccountApiService, initialsOf } from '../../services/account-api.service';
+import {
+  AgencyIdentity,
+  AgencyIdentityApiService,
+  AgencyIdentityUpdate,
+  imageError,
+} from '../../services/agency-identity-api.service';
+import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { phoneError } from './profile-settings.component';
 import { AgencySettings, AgencyVerification, MarketplaceApiService } from '../../services/marketplace-api.service';
 import { AgencyVerificationPanelComponent } from '../marketplace/agency-verification-panel.component';
 
@@ -32,34 +48,104 @@ export function verificationBadge(
   return { status: 'warning', label: 'Non vérifiée' };
 }
 
+/** Erreur de l'e-mail de l'agence (vide accepté). */
+export function emailError(value: string): string | null {
+  const v = value.trim();
+  return !v || /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v) ? null : 'E-mail non valide.';
+}
+
+type IdentityForm = { [K in keyof AgencyIdentityUpdate]: string };
+
+function formOf(i: AgencyIdentity): IdentityForm {
+  return {
+    name: i.name ?? '', addressLine: i.addressLine ?? '', city: i.city ?? '',
+    phone: i.phone ?? '', email: i.email ?? '', website: i.website ?? '',
+  };
+}
+
 /**
- * Paramètres → Agence → Informations : identité de l'agence, statut de vérification et profil
- * public de la bourse aux mandats, regroupés ici. Le profil se modifie toujours sur sa page
- * (`/pro/mandats/profil`) ; sans le module de la bourse, seule l'identité s'affiche.
+ * Paramètres → Agence → Informations : nom, coordonnées et logo de l'agence (modifiables par
+ * l'administrateur et les managers), statut de vérification et profil public de la bourse aux
+ * mandats. Le profil public se modifie sur sa page (`/pro/mandats/profil`) ; sans le module de la
+ * bourse, seules l'identité et les coordonnées s'affichent.
  */
 @Component({
   selector: 'app-agency-info-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsBadgeComponent, DsCardComponent, DsSkeletonComponent, AgencyVerificationPanelComponent],
+  imports: [
+    FormsModule, RouterLink,
+    DsBadgeComponent, DsButtonComponent, DsCardComponent, DsInputComponent, DsSkeletonComponent,
+    AgencyVerificationPanelComponent,
+  ],
   template: `
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="ai-error" role="alert">{{ error() }}</p></ds-card>
-    } @else if (account(); as a) {
+    } @else if (identity(); as id) {
       <ds-card [pad]="true" elevation="xs">
         <div class="ai-card">
           <div class="ai-head">
-            <h3 class="ai-title">Identité</h3>
+            <h3 class="ai-title">Identité et coordonnées</h3>
             <ds-badge [status]="badge().status">{{ badge().label }}</ds-badge>
           </div>
-          <dl class="ai-fields">
-            <div class="ai-field"><dt>Nom de l'agence</dt><dd>{{ profile()?.displayName || a.agencyName || '—' }}</dd></div>
-            @if (verification(); as v) {
-              @if (v.rc) { <div class="ai-field"><dt>Registre de commerce</dt><dd>{{ v.rc }}</dd></div> }
-              @if (v.ice) { <div class="ai-field"><dt>ICE</dt><dd>{{ v.ice }}</dd></div> }
-              @if (v.contact) { <div class="ai-field"><dt>Contact de vérification</dt><dd>{{ v.contact }}</dd></div> }
+
+          <div class="ai-logo">
+            <div class="ai-logo__frame" [class.ai-logo__frame--empty]="!logoUrl()">
+              @if (logoUrl()) { <img [src]="logoUrl()" [alt]="'Logo de ' + (id.name || 'l’agence')"> }
+              @else { <span aria-hidden="true">{{ initials() }}</span> }
+            </div>
+            <div class="ai-logo__text">
+              <span class="ai-strong">Logo</span>
+              <span class="ai-muted">JPEG, PNG ou WebP, 5 Mo au plus. Un logo carré sur fond clair rend le mieux.</span>
+              @if (id.canEdit) {
+                <div class="ai-logo__actions">
+                  <input #logoInput class="ai-file" type="file" accept="image/jpeg,image/png,image/webp"
+                    tabindex="-1" aria-hidden="true" (change)="onLogo($event)">
+                  <ds-button variant="ghost" size="sm" prefixIcon="upload" [loading]="logoBusy()" [disabled]="logoBusy()"
+                    (dsClick)="logoInput.click()">{{ id.hasLogo ? 'Changer le logo' : 'Ajouter un logo' }}</ds-button>
+                  @if (id.hasLogo) {
+                    <ds-button variant="ghost" size="sm" [disabled]="logoBusy()" (dsClick)="removeLogo()">Retirer</ds-button>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (id.canEdit) {
+            <form class="ai-form" (ngSubmit)="save()" novalidate>
+              <ds-input class="ai-span" label="Nom de l'agence" name="name" [(ngModel)]="form.name" (ngModelChange)="touch()"
+                [error]="nameErr()"></ds-input>
+              <ds-input class="ai-span" label="Adresse" name="addressLine" placeholder="12, avenue Mohammed VI" [(ngModel)]="form.addressLine" (ngModelChange)="touch()"></ds-input>
+              <ds-input label="Ville" name="city" placeholder="Tanger" [(ngModel)]="form.city" (ngModelChange)="touch()"></ds-input>
+              <ds-input label="Téléphone de l'agence" type="tel" name="phone" placeholder="+212 5 39 00 11 22" [(ngModel)]="form.phone"
+                (ngModelChange)="touch()" [error]="phoneErr()"></ds-input>
+              <ds-input label="E-mail de contact" type="email" name="email" placeholder="contact@agence.ma" [(ngModel)]="form.email"
+                (ngModelChange)="touch()" [error]="emailErr()"></ds-input>
+              <ds-input label="Site web" name="website" placeholder="agence.ma" [(ngModel)]="form.website" (ngModelChange)="touch()"></ds-input>
+              <div class="ai-actions ai-span">
+                <ds-button variant="marine" size="md" nativeType="submit" [loading]="saving()"
+                  [disabled]="saving() || !dirty() || invalid()">Enregistrer</ds-button>
+              </div>
+            </form>
+          } @else {
+            <dl class="ai-fields">
+              <div class="ai-field"><dt>Nom de l'agence</dt><dd>{{ id.name || '—' }}</dd></div>
+              <div class="ai-field"><dt>Adresse</dt><dd>{{ address(id) || '—' }}</dd></div>
+              <div class="ai-field"><dt>Téléphone</dt><dd>@if (id.phone) { <bdi dir="ltr">{{ id.phone }}</bdi> } @else { — }</dd></div>
+              <div class="ai-field"><dt>E-mail</dt><dd>{{ id.email || '—' }}</dd></div>
+              <div class="ai-field"><dt>Site web</dt><dd>{{ id.website || '—' }}</dd></div>
+            </dl>
+            <p class="ai-muted">Seuls l'administrateur et les managers modifient ces informations.</p>
+          }
+
+          @if (verification(); as v) {
+            @if (v.rc || v.ice) {
+              <dl class="ai-fields ai-fields--legal">
+                @if (v.rc) { <div class="ai-field"><dt>Registre de commerce</dt><dd>{{ v.rc }}</dd></div> }
+                @if (v.ice) { <div class="ai-field"><dt>ICE</dt><dd>{{ v.ice }}</dd></div> }
+              </dl>
             }
-          </dl>
+          }
         </div>
       </ds-card>
 
@@ -96,11 +182,25 @@ export function verificationBadge(
   `,
   styles: [`
     :host { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-    .ai-card { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+    .ai-card { display: flex; flex-direction: column; gap: var(--ds-space-5); }
     .ai-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); }
     .ai-title { margin: 0; font-size: var(--ds-text-base); font-weight: 700; color: var(--ds-marine); }
-    .ai-muted { margin: var(--ds-space-1) 0 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+    .ai-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+    .ai-head .ai-muted { margin-top: var(--ds-space-1); }
+    .ai-strong { font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
+    .ai-logo { display: flex; align-items: center; gap: var(--ds-space-4); }
+    .ai-logo__frame { flex: none; width: 88px; height: 88px; border-radius: var(--ds-radius-lg); border: 1px solid var(--ds-border);
+      background: var(--ds-surface); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .ai-logo__frame img { width: 100%; height: 100%; object-fit: contain; }
+    .ai-logo__frame--empty { background: var(--ds-marine-hl); color: var(--ds-marine); font-family: var(--ds-font-display); font-size: var(--ds-text-xl); font-weight: 700; }
+    .ai-logo__text { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-1); min-width: 0; }
+    .ai-logo__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-1); }
+    .ai-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .ai-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--ds-space-4); }
+    .ai-span { grid-column: 1 / -1; }
+    .ai-actions { display: flex; justify-content: flex-end; }
     .ai-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ds-space-4) var(--ds-space-6); margin: 0; }
+    .ai-fields--legal { padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-divider); }
     .ai-field { display: flex; flex-direction: column; gap: var(--ds-space-1); padding-bottom: var(--ds-space-3); border-bottom: 1px solid var(--ds-divider); }
     .ai-field--wide { grid-column: 1 / -1; }
     .ai-field dt { font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ds-text-muted); }
@@ -111,36 +211,149 @@ export function verificationBadge(
     .ai-link:hover { background: var(--ds-surface-offset); }
     .ai-link:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
     .ai-error { margin: 0; color: var(--ds-error); }
+    :host-context([data-theme='dark']) .ai-logo__frame--empty,
+    :host-context(.dark-theme) .ai-logo__frame--empty { color: var(--ds-marine-light); }
   `],
 })
 export class AgencyInfoSettingsComponent {
+  private readonly api = inject(AgencyIdentityApiService);
   private readonly accounts = inject(AccountApiService);
   private readonly marketplace = inject(MarketplaceApiService);
+  private readonly toast = inject(DsToastService);
 
-  readonly account = signal<Account | null>(null);
+  readonly identity = signal<AgencyIdentity | null>(null);
   readonly profile = signal<AgencySettings | null>(null);
   readonly verification = signal<AgencyVerification | null>(null);
   readonly error = signal<string | null>(null);
+  readonly logoUrl = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly logoBusy = signal(false);
+
+  form: IdentityForm = formOf({} as AgencyIdentity);
+  /** Version du formulaire : les champs liés par ngModel ne sont pas des signaux. */
+  private readonly edits = signal(0);
 
   readonly badge = computed(() =>
-    verificationBadge(this.account()?.agencyVerified || this.profile()?.verified || false, this.verification()));
+    verificationBadge(this.identity()?.verified || this.profile()?.verified || false, this.verification()));
   readonly transactions = computed(() =>
     (this.profile()?.transactions ?? []).map((t) => TRANSACTION_LABELS[t] ?? t).join(', '));
   readonly zones = computed(() => zonesLabel(this.profile()?.zones ?? []));
+  readonly initials = computed(() => initialsOf(this.identity()?.name ?? ''));
+  readonly nameErr = computed(() => (this.edits(), this.form.name.trim() ? null : 'Indiquez le nom de l’agence.'));
+  readonly phoneErr = computed(() => (this.edits(), phoneError(this.form.phone)));
+  readonly emailErr = computed(() => (this.edits(), emailError(this.form.email)));
+  readonly invalid = computed(() => !!(this.nameErr() || this.phoneErr() || this.emailErr()));
+  readonly dirty = computed(() => {
+    this.edits();
+    const i = this.identity();
+    if (!i) return false;
+    const saved = formOf(i);
+    return (Object.keys(saved) as (keyof IdentityForm)[]).some((k) => this.form[k].trim() !== saved[k]);
+  });
   /** Parcours de vérification, seulement s'il reste quelque chose à faire. */
   readonly showVerificationPanel = computed(() => {
     const v = this.verification();
-    return !!v && v.status !== 'VERIFIED' && !this.account()?.agencyVerified;
+    return !!v && v.status !== 'VERIFIED' && !this.identity()?.verified;
   });
 
   constructor() {
-    this.accounts.me().subscribe({
-      next: (a) => this.account.set(a),
+    inject(DestroyRef).onDestroy(() => this.setLogoUrl(null));
+    this.api.identity().subscribe({
+      next: (i) => this.apply(i),
       error: () => this.error.set('Impossible de charger les informations de l’agence. Réessayez dans un instant.'),
     });
     // Profil et vérification dépendent du module « Bourse aux mandats » : sans lui (403), on
     // n'affiche que l'identité.
     this.marketplace.settings().subscribe({ next: (p) => this.profile.set(p), error: () => this.profile.set(null) });
     this.marketplace.verification().subscribe({ next: (v) => this.verification.set(v), error: () => this.verification.set(null) });
+  }
+
+  touch(): void {
+    this.edits.update((n) => n + 1);
+  }
+
+  address(i: AgencyIdentity): string {
+    return [i.addressLine, i.city].filter(Boolean).join(', ');
+  }
+
+  save(): void {
+    if (!this.dirty() || this.invalid()) return;
+    this.saving.set(true);
+    const body: AgencyIdentityUpdate = {
+      name: this.form.name.trim(),
+      addressLine: this.form.addressLine.trim() || null,
+      city: this.form.city.trim() || null,
+      phone: this.form.phone.trim() || null,
+      email: this.form.email.trim() || null,
+      website: this.form.website.trim() || null,
+    };
+    this.api.update(body).subscribe({
+      next: (i) => {
+        this.saving.set(false);
+        this.apply(i);
+        this.accounts.forget();
+        this.toast.success('Informations de l’agence enregistrées.');
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.toast.error(serverMessage(err, 'Les informations n’ont pas pu être enregistrées.'));
+      },
+    });
+  }
+
+  onLogo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const problem = imageError(file);
+    if (problem) {
+      this.toast.error(problem);
+      return;
+    }
+    this.logoBusy.set(true);
+    this.api.uploadLogo(file).subscribe({
+      next: (i) => {
+        this.logoBusy.set(false);
+        this.identity.set(i);
+        this.setLogoUrl(URL.createObjectURL(file));
+        this.toast.success('Logo mis à jour.');
+      },
+      error: (err) => {
+        this.logoBusy.set(false);
+        this.toast.error(serverMessage(err, 'Le logo n’a pas pu être enregistré.'));
+      },
+    });
+  }
+
+  removeLogo(): void {
+    this.logoBusy.set(true);
+    this.api.deleteLogo().subscribe({
+      next: (i) => {
+        this.logoBusy.set(false);
+        this.identity.set(i);
+        this.setLogoUrl(null);
+        this.toast.success('Logo retiré.');
+      },
+      error: (err) => {
+        this.logoBusy.set(false);
+        this.toast.error(serverMessage(err, 'Le logo n’a pas pu être retiré.'));
+      },
+    });
+  }
+
+  private apply(i: AgencyIdentity): void {
+    this.identity.set(i);
+    this.form = formOf(i);
+    this.touch();
+    if (i.hasLogo && !this.logoUrl()) {
+      this.api.logoUrl().subscribe({ next: (url) => this.setLogoUrl(url), error: () => undefined });
+    }
+  }
+
+  private setLogoUrl(url: string | null): void {
+    const previous = this.logoUrl();
+    if (previous) URL.revokeObjectURL(previous);
+    this.logoUrl.set(url);
   }
 }

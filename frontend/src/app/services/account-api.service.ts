@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, shareReplay, tap } from 'rxjs';
+import { Observable, map, of, shareReplay, tap } from 'rxjs';
 import type { AgencyRole } from './agency-role';
 import { AuthService } from './auth.service';
 
@@ -12,6 +12,9 @@ export interface Account {
   lastName: string | null;
   email: string | null;
   phone: string | null;
+  /** Présentation publique (600 caractères au plus). */
+  bio: string | null;
+  hasPhoto: boolean;
   role: AgencyRole | null;
   roleLabel: string | null;
   orgId: string | null;
@@ -38,6 +41,36 @@ export class AccountApiService {
       );
     }
     return this.me$;
+  }
+
+  /** Téléphone professionnel et présentation ; le compte mis à jour remplace le cache. */
+  update(body: { phone: string | null; bio: string | null }): Observable<Account> {
+    return this.http.put<Account>('/api/v1/me', body).pipe(tap((a) => this.remember(a)));
+  }
+
+  uploadPhoto(file: File): Observable<Account> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.put<Account>('/api/v1/me/photo', form).pipe(tap((a) => this.remember(a)));
+  }
+
+  deletePhoto(): Observable<Account> {
+    return this.http.delete<Account>('/api/v1/me/photo').pipe(tap((a) => this.remember(a)));
+  }
+
+  /** Photo en URL locale (`blob:`), à libérer avec `URL.revokeObjectURL`. */
+  photoUrl(): Observable<string> {
+    return this.http.get('/api/v1/me/photo', { responseType: 'blob' }).pipe(map((b) => URL.createObjectURL(b)));
+  }
+
+  /** Oublie le compte en cache (par exemple après un changement du nom de l'agence). */
+  forget(): void {
+    this.me$ = undefined;
+  }
+
+  private remember(account: Account): void {
+    this.cachedFor = this.auth.getToken();
+    this.me$ = of(account);
   }
 }
 

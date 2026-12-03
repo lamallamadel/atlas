@@ -1,22 +1,37 @@
 package com.example.backend.account;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entity.Dossier;
 import com.example.backend.entity.OrganizationEntity;
+import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
+import com.example.backend.utils.BackendE2ETestDataBuilder;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 /** Paramètres → Profil : compte de l'utilisateur connecté et nom de son agence. */
 @BackendE2ETest
@@ -24,11 +39,181 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String ORG = "compte-agence";
 
+    /** PNG 1×1 valide (signature vérifiée par le serveur). */
+    private static final byte[] PNG =
+            java.util.Base64.getDecoder()
+                    .decode(
+                            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
     @Autowired private OrganizationRepository organizations;
+    @Autowired private UserProfileRepository profiles;
+    @Autowired private DossierRepository dossiers;
+    @Autowired private BackendE2ETestDataBuilder testDataBuilder;
 
     @AfterEach
     void cleanUp() {
         organizations.findByOrgId(ORG).ifPresent(organizations::delete);
+        profiles.deleteAll(profiles.findByOrgId(ORG));
+    }
+
+    private <B extends AbstractMockHttpServletRequestBuilder<B>> B as(
+            B b, String sub, String role) {
+        return b.header(TENANT_HEADER, ORG).with(jwtAs(ORG, sub, role));
+    }
+
+    private ResultActions json(MockHttpServletRequestBuilder b, String body) throws Exception {
+        return mockMvc.perform(b.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private MockMultipartHttpServletRequestBuilder upload(
+            String url, byte[] bytes, String type) {
+        return multipart(HttpMethod.PUT, url)
+                .file(new MockMultipartFile("file", "image", type, bytes));
+    }
+
+    @Test
+    void anAgentEditsTheirProfessionalPhoneAndPresentation() throws Exception {
+        json(
+                        as(put("/api/v1/me"), "u-agent", "PRO"),
+                        "{\"phone\":\" +212 6 61  23 45 67 \",\"bio\":\" Spécialiste de"
+                                + " Malabata. \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value("+212 6 61 23 45 67"))
+                .andExpect(jsonPath("$.bio").value("Spécialiste de Malabata."))
+                .andExpect(jsonPath("$.hasPhoto").value(false));
+
+        mockMvc.perform(as(get("/api/v1/me"), "u-agent", "PRO"))
+                .andExpect(jsonPath("$.phone").value("+212 6 61 23 45 67"));
+        // Le profil d'un collègue est distinct.
+        mockMvc.perform(as(get("/api/v1/me"), "u-other", "PRO"))
+                .andExpect(jsonPath("$.bio").doesNotExist());
+
+        json(as(put("/api/v1/me"), "u-agent", "PRO"), "{\"phone\":\"06\"}")
+                .andExpect(status().isBadRequest());
+        json(as(put("/api/v1/me"), "u-agent", "PRO"), "{\"bio\":\"" + "x".repeat(601) + "\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aPhotoIsUploadedReadAndRemoved() throws Exception {
+        mockMvc.perform(as(upload("/api/v1/me/photo", PNG, "image/png"), "u-agent", "PRO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasPhoto").value(true));
+        mockMvc.perform(as(get("/api/v1/me/photo"), "u-agent", "PRO"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(content().bytes(PNG));
+        // Un manager voit la photo d'un membre ; sans photo, 404.
+        mockMvc.perform(as(get("/api/v1/agency/members/u-agent/photo"), "u-man", "MANAGER"))
+                .andExpect(status().isOk());
+        mockMvc.perform(as(get("/api/v1/agency/members/u-none/photo"), "u-man", "MANAGER"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(as(delete("/api/v1/me/photo"), "u-agent", "PRO"))
+                .andExpect(jsonPath("$.hasPhoto").value(false));
+        mockMvc.perform(as(get("/api/v1/me/photo"), "u-agent", "PRO"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aFileThatIsNotAnImageIsRefused() throws Exception {
+        mockMvc.perform(
+                        as(
+                                upload("/api/v1/me/photo", "<svg/>".getBytes(), "image/png"),
+                                "u-agent",
+                                "PRO"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(as(upload("/api/v1/me/photo", PNG, "image/svg+xml"), "u-agent", "PRO"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aManagerEditsTheAgencyContactDetailsAndLogo() throws Exception {
+        agency(false);
+        json(
+                        as(put("/api/v1/agency/identity"), "u-man", "MANAGER"),
+                        "{\"name\":\" Agence du Port \",\"addressLine\":\"12, avenue Mohammed"
+                                + " VI\",\"city\":\"Tanger\",\"phone\":\"0539 00 11 22\","
+                                + "\"email\":\"Contact@Port.MA\",\"website\":\"port.ma\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Agence du Port"))
+                .andExpect(jsonPath("$.city").value("Tanger"))
+                .andExpect(jsonPath("$.phone").value("0539 00 11 22"))
+                .andExpect(jsonPath("$.email").value("contact@port.ma"))
+                .andExpect(jsonPath("$.website").value("https://port.ma"))
+                .andExpect(jsonPath("$.canEdit").value(true));
+
+        mockMvc.perform(
+                        as(
+                                upload("/api/v1/agency/identity/logo", PNG, "image/png"),
+                                "u-man",
+                                "MANAGER"))
+                .andExpect(jsonPath("$.hasLogo").value(true));
+        mockMvc.perform(as(get("/api/v1/agency/identity/logo"), "u-agent", "PRO"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(PNG));
+        mockMvc.perform(as(get("/api/v1/me"), "u-agent", "PRO"))
+                .andExpect(jsonPath("$.agencyName").value("Agence du Port"));
+
+        json(as(put("/api/v1/agency/identity"), "u-man", "MANAGER"), "{\"name\":\"  \"}")
+                .andExpect(status().isBadRequest());
+        json(
+                        as(put("/api/v1/agency/identity"), "u-man", "MANAGER"),
+                        "{\"name\":\"A\",\"email\":\"pas-un-email\"}")
+                .andExpect(status().isBadRequest());
+        json(
+                        as(put("/api/v1/agency/identity"), "u-man", "MANAGER"),
+                        "{\"name\":\"A\",\"website\":\"javascript:alert(1)\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anAgentReadsButCannotEditTheAgency() throws Exception {
+        agency(true);
+        mockMvc.perform(as(get("/api/v1/agency/identity"), "u-agent", "PRO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Agence du Port"))
+                .andExpect(jsonPath("$.verified").value(true))
+                .andExpect(jsonPath("$.canEdit").value(false));
+        json(as(put("/api/v1/agency/identity"), "u-agent", "PRO"), "{\"name\":\"Autre\"}")
+                .andExpect(status().isForbidden());
+        mockMvc.perform(
+                        as(
+                                upload("/api/v1/agency/identity/logo", PNG, "image/png"),
+                                "u-agent",
+                                "PRO"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(as(get("/api/v1/agency/members/summary"), "u-agent", "PRO"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theTeamSummaryCountsOpenDossiersPerAgent() throws Exception {
+        assign("u-salma", DossierStatus.NEW);
+        assign("u-salma", DossierStatus.QUALIFIED);
+        assign("u-salma", DossierStatus.WON);
+        assign("u-karim", DossierStatus.LOST);
+        mockMvc.perform(as(upload("/api/v1/me/photo", PNG, "image/png"), "u-amine", "PRO"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(as(get("/api/v1/agency/members/summary"), "u-man", "MANAGER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.userId=='u-salma')].openDossiers").value(2))
+                // Un agent sans dossier en cours n'a pas de ligne : la page affiche 0.
+                .andExpect(jsonPath("$[?(@.userId=='u-karim')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.userId=='u-amine')].hasPhoto").value(true));
+    }
+
+    private void assign(String userId, DossierStatus status) {
+        Dossier d =
+                testDataBuilder
+                        .dossierBuilder()
+                        .withOrgId(ORG)
+                        .withLeadName("Client " + userId)
+                        .withStatus(status)
+                        .persist();
+        d.setAssignedTo(userId);
+        dossiers.save(d);
     }
 
     private void agency(boolean verified) {

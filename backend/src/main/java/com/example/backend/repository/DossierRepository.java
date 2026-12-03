@@ -168,4 +168,12 @@ public interface DossierRepository
             "SELECT DISTINCT d.createdBy FROM Dossier d WHERE d.orgId = :orgId"
                     + " AND d.createdBy IS NOT NULL")
     List<String> findDistinctCreatorsByOrgId(@Param("orgId") String orgId);
+
+    /** Dossiers en cours (ni gagnés ni perdus) par agent assigné : [assignedTo, nombre]. */
+    @Query(
+            "select d.assignedTo, count(d) from Dossier d where d.assignedTo is not null"
+                    + " and d.status not in (com.example.backend.entity.enums.DossierStatus.WON,"
+                    + " com.example.backend.entity.enums.DossierStatus.LOST)"
+                    + " group by d.assignedTo")
+    List<Object[]> countOpenByAssignee();
 }

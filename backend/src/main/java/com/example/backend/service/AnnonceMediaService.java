@@ -246,7 +246,7 @@ public class AnnonceMediaService {
         }
     }
 
-    static void validateImage(MultipartFile file) {
+    public static void validateImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Fichier vide");
         }

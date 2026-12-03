@@ -1,25 +1,28 @@
 package com.example.backend.account;
 
-import com.example.backend.entity.OrganizationEntity;
-import com.example.backend.repository.OrganizationRepository;
-import com.example.backend.security.AccessPolicy;
-import com.example.backend.security.AgencyRole;
+import com.example.backend.account.AccountService.AccountView;
+import com.example.backend.account.AccountService.ImageContent;
+import com.example.backend.account.AccountService.ProfileUpdate;
 import com.example.backend.util.CurrentUser;
-import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Compte de l'utilisateur connecté (Paramètres → Profil). Lecture seule : nom, e-mail et téléphone
- * viennent du jeton Keycloak, l'agence de la table {@code organization}. La modification passera
- * par Keycloak (lot 2).
+ * Compte de l'utilisateur connecté (Paramètres → Profil) : identité Keycloak en lecture, profil
+ * professionnel (téléphone, présentation, photo) modifiable.
  */
 @RestController
 @RequestMapping("/api/v1/me")
@@ -27,61 +30,51 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyRole('ADMIN','PRO','MANAGER','SUPER_ADMIN')")
 public class AccountController {
 
-    public record AccountResponse(
-            String userId,
-            String name,
-            String firstName,
-            String lastName,
-            String email,
-            String phone,
-            String role,
-            String roleLabel,
-            String orgId,
-            String agencyName,
-            boolean agencyVerified) {}
+    private final AccountService accounts;
 
-    private final OrganizationRepository organizations;
-
-    public AccountController(OrganizationRepository organizations) {
-        this.organizations = organizations;
+    public AccountController(AccountService accounts) {
+        this.accounts = accounts;
     }
 
     @GetMapping
     @Operation(summary = "Compte de l'utilisateur connecté et son agence")
-    public AccountResponse me() {
-        Jwt jwt = currentJwt();
-        String orgId = TenantContext.getOrgId();
-        OrganizationEntity org =
-                orgId == null ? null : organizations.findByOrgId(orgId).orElse(null);
-        AgencyRole role = AccessPolicy.currentRole();
-        String agencyName =
-                org != null && org.getDisplayName() != null && !org.getDisplayName().isBlank()
-                        ? org.getDisplayName()
-                        : orgId;
-        return new AccountResponse(
-                CurrentUser.id().orElse(null),
-                CurrentUser.displayName().orElse(null),
-                claim(jwt, "given_name"),
-                claim(jwt, "family_name"),
-                claim(jwt, "email"),
-                claim(jwt, "phone_number"),
-                role == null ? null : role.name(),
-                role == null ? null : role.label(),
-                orgId,
-                agencyName,
-                org != null && org.isVerified());
+    public AccountView me() {
+        return accounts.me();
     }
 
-    private static Jwt currentJwt() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth != null && auth.getPrincipal() instanceof Jwt jwt ? jwt : null;
+    @PutMapping
+    @Operation(summary = "Modifier son téléphone professionnel et sa présentation")
+    public AccountView update(@RequestBody ProfileUpdate update) {
+        return accounts.updateProfile(update);
     }
 
-    private static String claim(Jwt jwt, String name) {
-        if (jwt == null) {
-            return null;
-        }
-        String value = jwt.getClaimAsString(name);
-        return value == null || value.isBlank() ? null : value.trim();
+    @GetMapping("/photo")
+    @Operation(summary = "Sa photo de profil")
+    public ResponseEntity<InputStreamResource> photo() {
+        return image(accounts.photo(CurrentUser.id().orElse(null)));
+    }
+
+    @PutMapping(value = "/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Changer sa photo de profil (JPEG, PNG ou WebP, 5 Mo au plus)")
+    public AccountView updatePhoto(@RequestParam("file") MultipartFile file) {
+        return accounts.updatePhoto(file);
+    }
+
+    @DeleteMapping("/photo")
+    @Operation(summary = "Retirer sa photo de profil")
+    public AccountView deletePhoto() {
+        return accounts.deletePhoto();
+    }
+
+    static ResponseEntity<InputStreamResource> image(ImageContent content) {
+        MediaType type =
+                content.contentType() != null
+                        ? MediaType.parseMediaType(content.contentType())
+                        : MediaType.APPLICATION_OCTET_STREAM;
+        return ResponseEntity.ok()
+                .contentType(type)
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(new InputStreamResource(content.stream()));
     }
 }
