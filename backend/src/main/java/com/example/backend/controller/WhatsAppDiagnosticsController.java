@@ -37,7 +37,8 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/admin/whatsapp")
-@PreAuthorize("hasRole('ADMIN')")
+// Diagnostic de la plateforme (sessions, files, quotas de toutes les agences) : équipe Atlas.
+@PreAuthorize("hasRole('SUPER_ADMIN')")
 @Tag(
         name = "WhatsApp Admin",
         description =

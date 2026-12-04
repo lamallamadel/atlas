@@ -361,7 +361,10 @@ public class OrganizationSettingsService {
         boolean isAdmin =
                 authentication.getAuthorities().stream()
                         .map(GrantedAuthority::getAuthority)
-                        .anyMatch(authority -> authority.equals("ROLE_ADMIN"));
+                        .anyMatch(
+                                authority ->
+                                        authority.equals("ROLE_ADMIN")
+                                                || authority.equals("ROLE_SUPER_ADMIN"));
 
         if (!isAdmin) {
             logger.warn("Unauthorized access attempt by user: {}", authentication.getName());

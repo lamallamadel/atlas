@@ -77,12 +77,14 @@ public class OrganizationSettingsController {
     public ResponseEntity<OrganizationSettingsResponse> getSettings(
             @Parameter(description = "Organization ID", required = true) @PathVariable
                     String orgId) {
-        OrganizationSettingsResponse response = organizationSettingsService.getSettings(orgId);
+        OrganizationSettingsResponse response =
+                organizationSettingsService.getSettings(ownOrg(orgId));
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{orgId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    // Réglages complets et quotas (utilisateurs, annonces, propositions) : la plateforme.
     @Operation(
             summary = "Create organization settings",
             description = "Creates settings for a new organization (Admin only)")
@@ -109,12 +111,13 @@ public class OrganizationSettingsController {
             @Parameter(description = "Organization ID", required = true) @PathVariable String orgId,
             @Valid @RequestBody OrganizationSettingsUpdateRequest request) {
         OrganizationSettingsResponse response =
-                organizationSettingsService.createSettings(orgId, request);
+                organizationSettingsService.createSettings(ownOrg(orgId), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PutMapping("/{orgId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    // Réglages complets et quotas (utilisateurs, annonces, propositions) : la plateforme.
     @Operation(
             summary = "Update organization settings",
             description = "Updates settings for an organization (Admin only)")
@@ -140,12 +143,13 @@ public class OrganizationSettingsController {
             @Parameter(description = "Organization ID", required = true) @PathVariable String orgId,
             @Valid @RequestBody OrganizationSettingsUpdateRequest request) {
         OrganizationSettingsResponse response =
-                organizationSettingsService.updateSettings(orgId, request);
+                organizationSettingsService.updateSettings(ownOrg(orgId), request);
         return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{orgId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    // Réglages complets et quotas (utilisateurs, annonces, propositions) : la plateforme.
     @Operation(
             summary = "Delete organization settings",
             description = "Deletes settings for an organization (Admin only)")
@@ -160,11 +164,12 @@ public class OrganizationSettingsController {
     public ResponseEntity<Void> deleteSettings(
             @Parameter(description = "Organization ID", required = true) @PathVariable
                     String orgId) {
-        organizationSettingsService.deleteSettings(orgId);
+        organizationSettingsService.deleteSettings(ownOrg(orgId));
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{orgId}/branding")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(
             summary = "Get branding settings",
             description = "Retrieves branding settings for an organization")
@@ -184,7 +189,7 @@ public class OrganizationSettingsController {
     public ResponseEntity<BrandingSettingsDto> getBranding(
             @Parameter(description = "Organization ID", required = true) @PathVariable
                     String orgId) {
-        BrandingSettingsDto branding = organizationSettingsService.getBranding(orgId);
+        BrandingSettingsDto branding = organizationSettingsService.getBranding(ownOrg(orgId));
         return ResponseEntity.ok(branding);
     }
 
@@ -214,7 +219,7 @@ public class OrganizationSettingsController {
             @Parameter(description = "Organization ID", required = true) @PathVariable String orgId,
             @Valid @RequestBody BrandingSettingsDto branding) {
         OrganizationSettingsResponse response =
-                organizationSettingsService.updateBranding(orgId, branding);
+                organizationSettingsService.updateBranding(ownOrg(orgId), branding);
         return ResponseEntity.ok(response);
     }
 
@@ -242,7 +247,8 @@ public class OrganizationSettingsController {
     public ResponseEntity<IntegrationSettingsDto> getIntegrations(
             @Parameter(description = "Organization ID", required = true) @PathVariable
                     String orgId) {
-        IntegrationSettingsDto integrations = organizationSettingsService.getIntegrations(orgId);
+        IntegrationSettingsDto integrations =
+                organizationSettingsService.getIntegrations(ownOrg(orgId));
         return ResponseEntity.ok(integrations);
     }
 
@@ -272,11 +278,12 @@ public class OrganizationSettingsController {
             @Parameter(description = "Organization ID", required = true) @PathVariable String orgId,
             @Valid @RequestBody IntegrationSettingsDto integrations) {
         OrganizationSettingsResponse response =
-                organizationSettingsService.updateIntegrations(orgId, integrations);
+                organizationSettingsService.updateIntegrations(ownOrg(orgId), integrations);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{orgId}/workflow")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(
             summary = "Get workflow settings",
             description = "Retrieves workflow settings for an organization")
@@ -296,7 +303,7 @@ public class OrganizationSettingsController {
     public ResponseEntity<WorkflowSettingsDto> getWorkflow(
             @Parameter(description = "Organization ID", required = true) @PathVariable
                     String orgId) {
-        WorkflowSettingsDto workflow = organizationSettingsService.getWorkflow(orgId);
+        WorkflowSettingsDto workflow = organizationSettingsService.getWorkflow(ownOrg(orgId));
         return ResponseEntity.ok(workflow);
     }
 
@@ -326,11 +333,12 @@ public class OrganizationSettingsController {
             @Parameter(description = "Organization ID", required = true) @PathVariable String orgId,
             @Valid @RequestBody WorkflowSettingsDto workflow) {
         OrganizationSettingsResponse response =
-                organizationSettingsService.updateWorkflow(orgId, workflow);
+                organizationSettingsService.updateWorkflow(ownOrg(orgId), workflow);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{orgId}/quotas")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(
             summary = "Get quota settings",
             description = "Retrieves quota settings for an organization")
@@ -347,12 +355,13 @@ public class OrganizationSettingsController {
     public ResponseEntity<QuotaSettingsDto> getQuotas(
             @Parameter(description = "Organization ID", required = true) @PathVariable
                     String orgId) {
-        QuotaSettingsDto quotas = organizationSettingsService.getQuotas(orgId);
+        QuotaSettingsDto quotas = organizationSettingsService.getQuotas(ownOrg(orgId));
         return ResponseEntity.ok(quotas);
     }
 
     @PutMapping("/{orgId}/quotas")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    // Réglages complets et quotas (utilisateurs, annonces, propositions) : la plateforme.
     @Operation(
             summary = "Update quota settings",
             description = "Updates quota settings for an organization (Admin only)")
@@ -377,7 +386,22 @@ public class OrganizationSettingsController {
             @Parameter(description = "Organization ID", required = true) @PathVariable String orgId,
             @Valid @RequestBody QuotaSettingsDto quotas) {
         OrganizationSettingsResponse response =
-                organizationSettingsService.updateQuotas(orgId, quotas);
+                organizationSettingsService.updateQuotas(ownOrg(orgId), quotas);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * L'agence du chemin doit être celle de la requête ; seule l'équipe de la plateforme agit pour
+     * une autre agence. Les réglages ne portent pas le filtre d'agence : sans ce contrôle, un
+     * administrateur lisait et modifiait les réglages et quotas de n'importe quelle agence.
+     */
+    private static String ownOrg(String orgId) {
+        if (orgId != null
+                && (orgId.equals(com.example.backend.util.TenantContext.getOrgId())
+                        || com.example.backend.util.CurrentUser.hasAnyRole("SUPER_ADMIN"))) {
+            return orgId;
+        }
+        throw new com.example.backend.exception.CrossTenantAccessException(
+                "Réglages d'une autre agence");
     }
 }

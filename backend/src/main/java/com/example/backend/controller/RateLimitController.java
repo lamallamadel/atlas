@@ -16,6 +16,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+// Limites de débit de toutes les agences et adresses IP : équipe de la plateforme seulement
+// (avant : tout administrateur d'agence pouvait lire et changer celles des autres).
 @RequestMapping("/api/v1/admin/rate-limits")
 @Tag(
         name = "Rate Limit Management",
@@ -30,7 +32,7 @@ public class RateLimitController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Get all rate limits",
             description = "Retrieve all configured rate limits for organizations")
@@ -40,7 +42,7 @@ public class RateLimitController {
     }
 
     @GetMapping("/{orgId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Get rate limit by organization",
             description = "Retrieve rate limit configuration for a specific organization")
@@ -52,7 +54,7 @@ public class RateLimitController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Create rate limit",
             description = "Create a new rate limit configuration for an organization")
@@ -63,7 +65,7 @@ public class RateLimitController {
     }
 
     @PutMapping("/{orgId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Update rate limit",
             description = "Update rate limit configuration for an organization")
@@ -74,7 +76,7 @@ public class RateLimitController {
     }
 
     @DeleteMapping("/{orgId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Delete rate limit",
             description = "Delete rate limit configuration for an organization")
@@ -84,7 +86,7 @@ public class RateLimitController {
     }
 
     @PostMapping("/org/{orgId}/reset")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Reset rate limit bucket for organization",
             description =
@@ -97,7 +99,7 @@ public class RateLimitController {
     }
 
     @PostMapping("/ip/{ipAddress}/reset")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Reset rate limit bucket for IP address",
             description =
@@ -115,7 +117,7 @@ public class RateLimitController {
     }
 
     @GetMapping("/statistics")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(
             summary = "Get rate limit statistics",
             description =

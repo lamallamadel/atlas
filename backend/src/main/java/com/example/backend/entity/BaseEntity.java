@@ -11,7 +11,13 @@ import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.LastModifiedBy;
 
 @MappedSuperclass
-@FilterDef(name = "orgIdFilter", parameters = @ParamDef(name = "orgId", type = String.class))
+// applyToLoadByKey : le filtre d'agence s'applique aussi aux chargements par identifiant
+// (findById, em.find, associations). Sans lui, une agence lisait ou modifiait les objets d'une
+// autre en devinant un identifiant (balayage d'isolation, lot T2 des tests).
+@FilterDef(
+        name = "orgIdFilter",
+        parameters = @ParamDef(name = "orgId", type = String.class),
+        applyToLoadByKey = true)
 @FilterDef(
         name = "dossierScopeFilter",
         parameters = @ParamDef(name = "dsUserId", type = String.class))

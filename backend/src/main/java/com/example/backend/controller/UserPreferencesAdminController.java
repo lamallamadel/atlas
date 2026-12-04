@@ -49,7 +49,7 @@ public class UserPreferencesAdminController {
             })
     public ResponseEntity<UserPreferencesDTO> getUserPreferences(
             @Parameter(description = "User ID", required = true) @PathVariable String userId) {
-        UserPreferencesDTO preferences = userPreferencesService.getUserPreferences(userId);
+        UserPreferencesDTO preferences = userPreferencesService.getUserPreferences(self(userId));
         return ResponseEntity.ok(preferences);
     }
 
@@ -72,7 +72,7 @@ public class UserPreferencesAdminController {
             @Parameter(description = "User ID", required = true) @PathVariable String userId,
             @RequestBody UserPreferencesDTO preferences) {
         UserPreferencesDTO updated =
-                userPreferencesService.saveUserPreferences(userId, preferences);
+                userPreferencesService.saveUserPreferences(self(userId), preferences);
         return ResponseEntity.ok(updated);
     }
 
@@ -94,7 +94,8 @@ public class UserPreferencesAdminController {
     public ResponseEntity<UserPreferencesDTO> updateDashboardLayout(
             @Parameter(description = "User ID", required = true) @PathVariable String userId,
             @RequestBody Map<String, Object> layout) {
-        UserPreferencesDTO updated = userPreferencesService.updateDashboardLayout(userId, layout);
+        UserPreferencesDTO updated =
+                userPreferencesService.updateDashboardLayout(self(userId), layout);
         return ResponseEntity.ok(updated);
     }
 
@@ -116,7 +117,8 @@ public class UserPreferencesAdminController {
     public ResponseEntity<UserPreferencesDTO> updateWidgetSettings(
             @Parameter(description = "User ID", required = true) @PathVariable String userId,
             @RequestBody Map<String, Object> settings) {
-        UserPreferencesDTO updated = userPreferencesService.updateWidgetSettings(userId, settings);
+        UserPreferencesDTO updated =
+                userPreferencesService.updateWidgetSettings(self(userId), settings);
         return ResponseEntity.ok(updated);
     }
 
@@ -141,7 +143,8 @@ public class UserPreferencesAdminController {
             @Parameter(description = "Role template name (agent, manager, admin)", required = true)
                     @RequestParam
                     String template) {
-        UserPreferencesDTO updated = userPreferencesService.applyRoleTemplate(userId, template);
+        UserPreferencesDTO updated =
+                userPreferencesService.applyRoleTemplate(self(userId), template);
         return ResponseEntity.ok(updated);
     }
 
@@ -156,7 +159,7 @@ public class UserPreferencesAdminController {
             })
     public ResponseEntity<Void> deleteUserPreferences(
             @Parameter(description = "User ID", required = true) @PathVariable String userId) {
-        userPreferencesService.deleteUserPreferences(userId);
+        userPreferencesService.deleteUserPreferences(self(userId));
         return ResponseEntity.noContent().build();
     }
 
@@ -174,7 +177,7 @@ public class UserPreferencesAdminController {
             })
     public ResponseEntity<Map<String, Object>> exportConfiguration(
             @Parameter(description = "User ID", required = true) @PathVariable String userId) {
-        UserPreferencesDTO preferences = userPreferencesService.getUserPreferences(userId);
+        UserPreferencesDTO preferences = userPreferencesService.getUserPreferences(self(userId));
         Map<String, Object> export =
                 Map.of(
                         "dashboardLayout",
@@ -224,7 +227,7 @@ public class UserPreferencesAdminController {
             dto.setRoleTemplate((String) configuration.get("roleTemplate"));
         }
 
-        UserPreferencesDTO updated = userPreferencesService.saveUserPreferences(userId, dto);
+        UserPreferencesDTO updated = userPreferencesService.saveUserPreferences(self(userId), dto);
         return ResponseEntity.ok(updated);
     }
 
@@ -247,7 +250,7 @@ public class UserPreferencesAdminController {
             @Parameter(description = "User ID", required = true) @PathVariable String userId,
             @RequestBody Map<String, Object> tourProgress) {
         UserPreferencesDTO updated =
-                userPreferencesService.updateTourProgress(userId, tourProgress);
+                userPreferencesService.updateTourProgress(self(userId), tourProgress);
         return ResponseEntity.ok(updated);
     }
 
@@ -264,7 +267,7 @@ public class UserPreferencesAdminController {
             })
     public ResponseEntity<Map<String, Object>> getTourProgress(
             @Parameter(description = "User ID", required = true) @PathVariable String userId) {
-        UserPreferencesDTO preferences = userPreferencesService.getUserPreferences(userId);
+        UserPreferencesDTO preferences = userPreferencesService.getUserPreferences(self(userId));
         Map<String, Object> tourProgress =
                 preferences.getTourProgress() != null
                         ? preferences.getTourProgress()
@@ -293,7 +296,7 @@ public class UserPreferencesAdminController {
                     @PathVariable
                     String category) {
         Map<String, Object> preferences =
-                userPreferencesService.getPreferencesByCategory(userId, category);
+                userPreferencesService.getPreferencesByCategory(self(userId), category);
         return ResponseEntity.ok(
                 new UserPreferencesDTO.CategoryPreferencesResponse(category, preferences));
     }
@@ -323,7 +326,7 @@ public class UserPreferencesAdminController {
             @Valid @RequestBody UserPreferencesDTO.CategoryPreferencesRequest request) {
         Map<String, Object> updated =
                 userPreferencesService.setPreferencesByCategory(
-                        userId, category, request.getPreferences());
+                        self(userId), category, request.getPreferences());
         return ResponseEntity.ok(
                 new UserPreferencesDTO.CategoryPreferencesResponse(category, updated));
     }
@@ -352,7 +355,7 @@ public class UserPreferencesAdminController {
                             @PathVariable
                             String category) {
         Map<String, Object> defaults =
-                userPreferencesService.resetPreferencesByCategory(userId, category);
+                userPreferencesService.resetPreferencesByCategory(self(userId), category);
         return ResponseEntity.ok(
                 new UserPreferencesDTO.CategoryPreferencesResponse(category, defaults));
     }
@@ -371,7 +374,20 @@ public class UserPreferencesAdminController {
             })
     public ResponseEntity<Map<String, Object>> getAllPreferences(
             @Parameter(description = "User ID", required = true) @PathVariable String userId) {
-        Map<String, Object> allPreferences = userPreferencesService.getAllPreferences(userId);
+        Map<String, Object> allPreferences = userPreferencesService.getAllPreferences(self(userId));
         return ResponseEntity.ok(allPreferences);
+    }
+
+    /**
+     * Les préférences d'un utilisateur sont les siennes : un autre membre ne les lit ni ne les
+     * modifie, sauf l'administrateur de l'agence (le service reste limité à l'agence courante).
+     */
+    private static String self(String userId) {
+        boolean own = com.example.backend.util.CurrentUser.id().map(userId::equals).orElse(false);
+        if (own || com.example.backend.util.CurrentUser.hasAnyRole("ADMIN", "SUPER_ADMIN")) {
+            return userId;
+        }
+        throw new org.springframework.security.access.AccessDeniedException(
+                "Préférences d'un autre utilisateur");
     }
 }

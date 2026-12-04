@@ -158,8 +158,10 @@ public class MetaBusinessApiService {
 
     public TemplateApprovalStatus pollApprovalStatus(String submissionId) {
         if (accessToken.isEmpty() || wabaId.isEmpty()) {
-            logger.warn("Meta Business API credentials not configured. Returning mock status.");
-            return new TemplateApprovalStatus(TemplateStatus.APPROVED, null, submissionId);
+            // Sans identifiants Meta, aucune décision n'existe : le modèle reste en attente (avant,
+            // il passait « approuvé » sans jamais avoir été soumis).
+            logger.warn("Meta Business API credentials not configured. Status stays PENDING.");
+            return new TemplateApprovalStatus(TemplateStatus.PENDING, null, null);
         }
 
         try {

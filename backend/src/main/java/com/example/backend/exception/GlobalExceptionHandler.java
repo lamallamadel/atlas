@@ -290,6 +290,26 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Paramètre ou en-tête obligatoire absent ({@code @RequestParam}, {@code @RequestHeader}) :
+     * erreur du client, pas du serveur (avant : 500 par le gestionnaire générique).
+     */
+    @ExceptionHandler(org.springframework.web.bind.ServletRequestBindingException.class)
+    public ResponseEntity<ProblemDetail> handleMissingParameter(
+            org.springframework.web.bind.ServletRequestBindingException ex,
+            HttpServletRequest request) {
+        ProblemDetail pd =
+                new ProblemDetail(
+                        "about:blank",
+                        "Bad Request",
+                        HttpStatus.BAD_REQUEST.value(),
+                        ex.getMessage(),
+                        request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.parseMediaType(PROBLEM_JSON_MEDIA_TYPE))
+                .body(pd);
+    }
+
+    /**
      * Statut et message choisis par le service (409, 422…). Sans ce gestionnaire, ces exceptions
      * tombaient dans le gestionnaire générique et sortaient en 500.
      */

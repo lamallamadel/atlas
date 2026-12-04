@@ -98,6 +98,13 @@ public class OrganizationSettingsAdminController {
         if (orgId == null || orgId.isBlank()) {
             throw new IllegalStateException("Organization ID not found in tenant context");
         }
+        // Les quotas (utilisateurs, annonces, propositions) suivent l'abonnement : une agence ne
+        // relève pas les siens.
+        if (request.getQuotas() != null
+                && !com.example.backend.util.CurrentUser.hasAnyRole("SUPER_ADMIN")) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Les quotas sont fixés par la plateforme.");
+        }
 
         logger.debug("Updating settings for current organization: {}", orgId);
         OrganizationSettingsResponse response =

@@ -147,7 +147,9 @@ public class WhatsAppTemplateController {
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    // Décision normalement reçue de Meta (webhook ou relevé) : saisie manuelle réservée à la
+    // plateforme.
     @Auditable(action = "APPROVE", entityType = "WHATSAPP_TEMPLATE")
     @Operation(
             summary = "Approve template",
@@ -163,7 +165,9 @@ public class WhatsAppTemplateController {
     }
 
     @PostMapping("/{id}/reject")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    // Décision normalement reçue de Meta (webhook ou relevé) : saisie manuelle réservée à la
+    // plateforme.
     @Auditable(action = "REJECT", entityType = "WHATSAPP_TEMPLATE")
     @Operation(summary = "Reject template", description = "Rejects a template with a reason")
     public ResponseEntity<WhatsAppTemplateResponse> rejectTemplate(

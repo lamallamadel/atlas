@@ -1,3 +1,18 @@
+# Changelog — v0.34-tests-t2-2026-12-04
+
+**Lot T2 de la stratégie de tests (première partie) : isolation entre agences et fiches d'action.**
+- **Balayage d'isolation** (`TenantIsolationSweepBackendE2ETest`, routes lues dans Spring) : chaque route `GET` appelée par une autre agence avec les identifiants d'objets marqués de l'agence A (aucune réponse ne doit contenir la marque) ; chaque route d'écriture jouée par l'agence B sans que les données de A changent ; routes à `{orgId}` refusées à une autre agence ; `/api/v1/admin/**` fermé aux administrateurs d'agence ; propriétaire particulier limité à son espace.
+- **Fiches d'action** : score des leads, modèles WhatsApp, réglages d'agence et préférences utilisateur (rôle autorisé et relecture, données invalides, rôle refusé, autre agence, lecture seule). `support/AgencyStates` prépare une agence en lecture seule ou un module coupé.
+
+**Failles et bugs corrigés :**
+- **Chargement par identifiant hors agence** : le filtre d'agence ne s'appliquait pas à `findById` (lecture des notifications d'une autre agence, calcul de score et réglage du score sur les données d'une autre agence). Le filtre `orgIdFilter` s'applique maintenant aussi aux chargements par clé (`applyToLoadByKey`), pour toutes les entités.
+- **Réglages d'agence** (`/api/v1/organization-settings/{orgId}`) : un administrateur lisait et modifiait les réglages et quotas de n'importe quelle agence, et pouvait relever ses propres quotas. L'agence du chemin doit être celle de la requête ; réglages complets et quotas réservés à la plateforme.
+- **Administration de la plateforme ouverte aux agences** : limites de débit de toutes les agences et diagnostic WhatsApp réservés à `SUPER_ADMIN`.
+- **Préférences** : un agent lisait ou modifiait celles d'un collègue ; seules les siennes (ou l'administrateur).
+- **Score des leads** : aucune restriction de rôle sur la configuration ; réservée à l'administrateur, données validées (nom, seuil 0–100).
+- **Modèles WhatsApp** : un brouillon ou un modèle refusé pouvait être activé ; sans identifiants Meta, le relevé de statut déclarait le modèle « approuvé » (et lui donnait un faux identifiant Meta) ; le texte d'un modèle approuvé se modifiait sur place ; l'agence pouvait saisir elle-même la décision de Meta. Activation réservée aux modèles approuvés, statut inchangé sans Meta, texte figé hors brouillon (nouvelle version), décision manuelle réservée à la plateforme ; messages d'erreur en français et 400 au lieu de 500.
+- Paramètre de requête obligatoire absent : 400 au lieu de 500.
+
 # Changelog — v0.33-tests-t1-2026-12-04
 
 **Lot T1 de la stratégie de tests : transitions de statut et cohérence des données.**

@@ -154,9 +154,21 @@ public class NotificationService {
         }
     }
 
+    /**
+     * Notification de l'agence courante. {@code findById} charge par clé primaire sans le filtre
+     * Hibernate {@code orgIdFilter} : sans ce contrôle, une agence lisait ou modifiait les
+     * notifications d'une autre en devinant leur identifiant.
+     */
+    private java.util.Optional<NotificationEntity> own(Long id) {
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
+        return notificationRepository
+                .findById(id)
+                .filter(n -> orgId != null && orgId.equals(n.getOrgId()));
+    }
+
     @Transactional(readOnly = true)
     public NotificationEntity getNotificationById(Long id) {
-        return notificationRepository.findById(id).orElse(null);
+        return own(id).orElse(null);
     }
 
     @Transactional(readOnly = true)
@@ -175,7 +187,7 @@ public class NotificationService {
 
     @Transactional
     public NotificationEntity markAsRead(Long id) {
-        NotificationEntity notification = notificationRepository.findById(id).orElse(null);
+        NotificationEntity notification = own(id).orElse(null);
         if (notification != null && notification.getReadAt() == null) {
             notification.setReadAt(LocalDateTime.now());
             notification.setUpdatedAt(LocalDateTime.now());
@@ -186,7 +198,7 @@ public class NotificationService {
 
     @Transactional
     public NotificationEntity markAsUnread(Long id) {
-        NotificationEntity notification = notificationRepository.findById(id).orElse(null);
+        NotificationEntity notification = own(id).orElse(null);
         if (notification != null) {
             notification.setReadAt(null);
             notification.setUpdatedAt(LocalDateTime.now());

@@ -1,11 +1,21 @@
 package com.example.backend.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import java.util.Map;
 
 public class LeadScoringConfigRequest {
+    /** Absent sur une mise à jour = inchangé ; jamais vide. Obligatoire à la création. */
+    @Pattern(regexp = ".*\\S.*", message = "Nommez la configuration.")
     private String configName;
+
     private Boolean isActive;
+
+    @Min(value = 0, message = "Le seuil de qualification automatique va de 0 à 100.")
+    @Max(value = 100, message = "Le seuil de qualification automatique va de 0 à 100.")
     private Integer autoQualificationThreshold;
+
     private Map<String, Integer> sourceWeights;
     private Map<String, Integer> engagementWeights;
     private Map<String, Integer> propertyMatchWeights;

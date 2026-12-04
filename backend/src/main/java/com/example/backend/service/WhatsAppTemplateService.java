@@ -5,6 +5,7 @@ import com.example.backend.entity.WhatsAppTemplate;
 import com.example.backend.entity.WhatsAppTemplateVersion;
 import com.example.backend.entity.enums.TemplateCategory;
 import com.example.backend.entity.enums.TemplateStatus;
+import com.example.backend.exception.InvalidStatusTransitionException;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.TemplateVariableRepository;
 import com.example.backend.repository.WhatsAppTemplateRepository;
@@ -162,6 +163,26 @@ public class WhatsAppTemplateService {
     public WhatsAppTemplate updateTemplate(Long id, WhatsAppTemplate updatedTemplate) {
         WhatsAppTemplate existing = getTemplateById(id);
 
+        // Le texte soumis à WhatsApp est celui qui a été approuvé : le changer sur place ferait
+        // afficher dans Atlas un message différent de celui envoyé. Hors brouillon ou refus, seule
+        // la description se modifie ; le reste passe par une nouvelle version.
+        boolean editable =
+                existing.getStatus() == TemplateStatus.DRAFT
+                        || existing.getStatus() == TemplateStatus.REJECTED;
+        boolean contentChanged =
+                !java.util.Objects.equals(existing.getName(), updatedTemplate.getName())
+                        || !java.util.Objects.equals(
+                                existing.getLanguage(), updatedTemplate.getLanguage())
+                        || !java.util.Objects.equals(
+                                existing.getCategory(), updatedTemplate.getCategory())
+                        || !java.util.Objects.equals(
+                                existing.getComponents(), updatedTemplate.getComponents());
+        if (!editable && contentChanged) {
+            throw new InvalidStatusTransitionException(
+                    "Ce modèle a été soumis à WhatsApp : créez une nouvelle version pour modifier"
+                            + " son texte.");
+        }
+
         validationService.validateTemplateFormat(updatedTemplate);
 
         existing.setName(updatedTemplate.getName());
@@ -189,6 +210,19 @@ public class WhatsAppTemplateService {
     @Transactional
     public WhatsAppTemplate activateTemplate(Long id) {
         WhatsAppTemplate template = getTemplateById(id);
+        // Seul un modèle approuvé par WhatsApp peut servir : sinon chaque envoi échouerait chez
+        // Meta (avant, un brouillon ou un modèle refusé pouvait être activé).
+        boolean approvedByMeta =
+                template.getWhatsAppTemplateId() != null
+                        && (template.getStatus() == TemplateStatus.APPROVED
+                                || template.getStatus() == TemplateStatus.INACTIVE
+                                || template.getStatus() == TemplateStatus.PAUSED
+                                || template.getStatus() == TemplateStatus.ACTIVE);
+        if (!approvedByMeta) {
+            throw new InvalidStatusTransitionException(
+                    "Ce modèle n'est pas approuvé par WhatsApp : soumettez-le et attendez"
+                            + " l'approbation avant de l'activer.");
+        }
 
         validationService.validateTemplateFormat(template);
 
@@ -222,7 +256,8 @@ public class WhatsAppTemplateService {
 
         if (template.getStatus() != TemplateStatus.PENDING
                 && template.getStatus() != TemplateStatus.APPROVED) {
-            throw new IllegalStateException("Template must be in PENDING status to be approved");
+            throw new InvalidStatusTransitionException(
+                    "Seul un modèle en attente d'approbation peut être approuvé.");
         }
 
         template.setStatus(TemplateStatus.APPROVED);
@@ -236,7 +271,8 @@ public class WhatsAppTemplateService {
         WhatsAppTemplate template = getTemplateById(id);
 
         if (template.getStatus() != TemplateStatus.PENDING) {
-            throw new IllegalStateException("Template must be in PENDING status to be rejected");
+            throw new InvalidStatusTransitionException(
+                    "Seul un modèle en attente d'approbation peut être refusé.");
         }
 
         template.setStatus(TemplateStatus.REJECTED);
@@ -250,7 +286,8 @@ public class WhatsAppTemplateService {
 
         if (template.getStatus() != TemplateStatus.APPROVED
                 && template.getStatus() != TemplateStatus.ACTIVE) {
-            throw new IllegalStateException("Only approved or active templates can be paused");
+            throw new InvalidStatusTransitionException(
+                    "Seul un modèle approuvé ou actif peut être mis en pause.");
         }
 
         template.setStatus(TemplateStatus.PAUSED);
@@ -262,7 +299,8 @@ public class WhatsAppTemplateService {
         WhatsAppTemplate template = getTemplateById(id);
 
         if (template.getMetaSubmissionId() == null) {
-            throw new IllegalStateException("Template has not been submitted for approval");
+            throw new InvalidStatusTransitionException(
+                    "Ce modèle n'a pas encore été soumis à WhatsApp.");
         }
 
         MetaBusinessApiService.TemplateApprovalStatus status =
@@ -284,8 +322,8 @@ public class WhatsAppTemplateService {
         WhatsAppTemplate template = getTemplateById(id);
 
         if (template.getStatus() == TemplateStatus.ACTIVE) {
-            throw new IllegalStateException(
-                    "Cannot delete an active template. Please deactivate it first.");
+            throw new InvalidStatusTransitionException(
+                    "Désactivez ce modèle avant de le supprimer.");
         }
 
         templateRepository.delete(template);

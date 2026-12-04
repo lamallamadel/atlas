@@ -18,10 +18,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/lead-scoring")
+// Membres de l'agence ; la configuration du score se règle par l'administrateur.
+@PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
 public class LeadScoringConfigController {
 
     private final LeadScoringConfigRepository configRepository;
@@ -89,13 +92,17 @@ public class LeadScoringConfigController {
     }
 
     @PostMapping("/config")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<LeadScoringConfigResponse> createConfig(
-            @RequestBody LeadScoringConfigRequest request) {
+            @jakarta.validation.Valid @RequestBody LeadScoringConfigRequest request) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
+        if (request.getConfigName() == null) {
+            throw new IllegalArgumentException("Nommez la configuration.");
+        }
         LeadScoringConfig config = configMapper.toEntity(request);
         config.setOrgId(orgId);
         config.setCreatedAt(LocalDateTime.now());
@@ -106,8 +113,10 @@ public class LeadScoringConfigController {
     }
 
     @PutMapping("/config/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<LeadScoringConfigResponse> updateConfig(
-            @PathVariable Long id, @RequestBody LeadScoringConfigRequest request) {
+            @PathVariable Long id,
+            @jakarta.validation.Valid @RequestBody LeadScoringConfigRequest request) {
 
         LeadScoringConfig config =
                 configRepository
@@ -125,8 +134,16 @@ public class LeadScoringConfigController {
     }
 
     @DeleteMapping("/config/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteConfig(@PathVariable Long id) {
-        configRepository.deleteById(id);
+        LeadScoringConfig config =
+                configRepository
+                        .findById(id)
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Config not found with id: " + id));
+        configRepository.delete(config);
         return ResponseEntity.noContent().build();
     }
 
@@ -198,6 +215,7 @@ public class LeadScoringConfigController {
     }
 
     @PostMapping("/recalculate-all")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> recalculateAllScores() {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
