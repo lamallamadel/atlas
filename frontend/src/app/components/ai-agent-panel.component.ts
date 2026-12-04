@@ -575,6 +575,13 @@ import { AsyncPipe } from '@angular/common';
     :host-context(.dark-theme) .welcome-title { color: #f0f0f0; }
 
     /* ── Mobile ───────────────────────────────────────────── */
+    /* La barre de navigation du bas (64 px) est affichée jusqu'à 767 px : le bouton passe au-dessus. */
+    @media (max-width: 767px) {
+      .ai-panel-fab {
+        bottom: calc(64px + 16px + env(safe-area-inset-bottom));
+        right: 16px;
+      }
+    }
     @media (max-width: 480px) {
       .ai-panel {
         bottom: 0;
@@ -583,10 +590,6 @@ import { AsyncPipe } from '@angular/common';
         max-width: 100vw;
         border-radius: 16px 16px 0 0;
         max-height: 70vh;
-      }
-      .ai-panel-fab {
-        bottom: 16px;
-        right: 16px;
       }
     }
   `],

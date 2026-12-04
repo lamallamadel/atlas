@@ -1,0 +1,59 @@
+import { NAV_GROUPS, NavContext, visibleGroups } from './navigation';
+
+const base: NavContext = {
+  agencyMember: true,
+  manager: false,
+  admin: false,
+  superAdmin: false,
+  hasCoop: false,
+  hasB2bDemos: false,
+  feature: () => true,
+};
+
+const ids = (c: NavContext) => visibleGroups(NAV_GROUPS, c).flatMap((g) => g.items.map((i) => i.id));
+const groups = (c: NavContext) => visibleGroups(NAV_GROUPS, c).map((g) => g.id);
+
+describe('navigation', () => {
+  it("donne à l'agent la journée et les objets métier, sans pilotage ni administration", () => {
+    expect(ids(base)).toEqual(['accueil', 'relances', 'agenda', 'taches', 'dossiers', 'annonces', 'bourse', 'parametres']);
+    expect(groups(base)).toEqual(['home', 'activite', 'immobilier', 'compte']);
+  });
+
+  it('ajoute le pilotage pour un manager, selon les modules actifs', () => {
+    const manager = { ...base, manager: true, feature: (k: string) => k !== 'module.win_loss' };
+    expect(ids(manager)).toContain('rapports');
+    expect(ids(manager)).toContain('parcours');
+    expect(ids(manager)).not.toContain('gagnes-perdus');
+    expect(ids(manager)).not.toContain('regles');
+  });
+
+  it("réserve les règles et le suivi des envois à l'administrateur", () => {
+    const admin = { ...base, manager: true, admin: true };
+    expect(ids(admin)).toEqual(expect.arrayContaining(['regles', 'envois']));
+    expect(ids(base)).not.toContain('envois');
+  });
+
+  it('montre la plateforme au super administrateur seulement', () => {
+    expect(ids({ ...base, superAdmin: true, admin: true, manager: true })).toEqual(
+      expect.arrayContaining(['moderation', 'zones', 'abonnements']),
+    );
+    expect(groups(base)).not.toContain('plateforme');
+  });
+
+  it("n'affiche Coop et les demandes de démo que lorsqu'il y en a", () => {
+    expect(ids({ ...base, hasCoop: true, hasB2bDemos: true })).toEqual(expect.arrayContaining(['coop', 'demos']));
+    expect(groups(base)).not.toContain('commercial');
+  });
+
+  it('cache les entrées réservées aux agences à un compte sans rôle agence', () => {
+    const none = { ...base, agencyMember: false };
+    expect(ids(none)).not.toContain('relances');
+    expect(ids(none)).not.toContain('bourse');
+  });
+
+  it('a des identifiants uniques et des adresses de l’espace Pro', () => {
+    const all = NAV_GROUPS.flatMap((g) => g.items);
+    expect(new Set(all.map((i) => i.id)).size).toBe(all.length);
+    expect(all.every((i) => i.route.startsWith('/pro/'))).toBe(true);
+  });
+});

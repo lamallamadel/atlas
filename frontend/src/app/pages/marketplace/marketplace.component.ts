@@ -38,7 +38,7 @@ type Tab = 'market' | 'direct' | 'proposals' | 'mandates';
   ],
   template: `
     <div class="pro-page ds-form-stack mk-page">
-      <ds-page-header eyebrow="Propriétaires" titleBefore="Bourse aux" titleAccent="mandats"
+      <ds-page-header eyebrow="Immobilier" titleBefore="Bourse aux" titleAccent="mandats"
         description="Des propriétaires cherchent une agence pour vendre ou louer : coordonnées et adresse vous sont transmises s'ils vous choisissent. Les invitations et les demandes les plus pertinentes pour vous sont en tête.">
         <ng-container slot="actions">
           <ds-button variant="ghost" size="md" prefixIcon="settings" routerLink="/pro/mandats/profil">Profil et zones</ds-button>

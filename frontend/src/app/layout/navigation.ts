@@ -1,0 +1,173 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { AuthService } from '../services/auth.service';
+import { FeatureService } from '../services/feature.service';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+import type { DsIconName } from '../design-system';
+
+/** Ce qui décide de l'affichage d'une entrée. */
+export interface NavContext {
+  agencyMember: boolean;
+  manager: boolean;
+  admin: boolean;
+  superAdmin: boolean;
+  hasCoop: boolean;
+  hasB2bDemos: boolean;
+  feature: (key: string) => boolean;
+}
+
+export type NavBadge = 'dossiers' | 'relances';
+
+export interface NavItem {
+  id: string;
+  /** Même texte dans le menu, l'infobulle, le nom accessible, la palette et le titre de la page. */
+  label: string;
+  route: string;
+  icon: DsIconName;
+  /** Ce que l'on y trouve : infobulle et description dans la palette de commandes. */
+  hint: string;
+  keywords?: string[];
+  shortcut?: string;
+  badge?: NavBadge;
+  visible?: (c: NavContext) => boolean;
+}
+
+export interface NavGroup {
+  id: string;
+  /** Pas de titre pour l'entrée de tête. */
+  label: string | null;
+  items: NavItem[];
+}
+
+const manager = (c: NavContext) => c.manager;
+const admin = (c: NavContext) => c.admin;
+const platform = (c: NavContext) => c.superAdmin;
+const member = (c: NavContext) => c.agencyMember;
+
+/**
+ * Menu de l'espace Pro, organisé autour du travail de l'agence : d'abord la journée, puis les
+ * objets métier, puis l'analyse, la configuration et la plateforme. Une seule définition pour la
+ * barre latérale, le tiroir mobile et la palette de commandes. Les adresses sont celles de
+ * l'espace Pro ; les anciennes (/dashboard, /reports…) continuent de rediriger.
+ */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'home',
+    label: null,
+    items: [
+      { id: 'accueil', label: 'Accueil', route: '/pro/dashboard', icon: 'home', hint: 'Indicateurs, derniers dossiers et actions rapides', keywords: ['tableau de bord', 'dashboard', 'home'], shortcut: 'g+h' },
+    ],
+  },
+  {
+    id: 'activite',
+    label: 'Activité',
+    items: [
+      { id: 'relances', label: 'Relances et visites', route: '/pro/relances', icon: 'clock', hint: 'Les clients qui attendent une réponse et les visites à planifier', keywords: ['relances', 'visites', 'réponses', 'clients'], badge: 'relances', visible: member },
+      { id: 'agenda', label: 'Agenda', route: '/pro/calendar', icon: 'calendar', hint: 'Vos rendez-vous et visites', keywords: ['calendrier', 'rendez-vous', 'rdv', 'calendar'], shortcut: 'g+c' },
+      { id: 'taches', label: 'Tâches', route: '/pro/tasks', icon: 'tasks', hint: 'Les autres actions à faire', keywords: ['todo', 'tasks'], shortcut: 'g+t' },
+    ],
+  },
+  {
+    id: 'immobilier',
+    label: 'Immobilier',
+    items: [
+      { id: 'dossiers', label: 'Dossiers', route: '/pro/dossiers', icon: 'folder', hint: 'Vos dossiers clients, en cours, gagnés et perdus', keywords: ['leads', 'clients', 'prospects'], shortcut: 'g+d', badge: 'dossiers' },
+      { id: 'annonces', label: 'Annonces', route: '/pro/annonces', icon: 'megaphone', hint: 'Vos annonces, leur publication et les acheteurs compatibles', keywords: ['biens', 'propriétés'], shortcut: 'g+a' },
+      { id: 'bourse', label: 'Bourse aux mandats', route: '/pro/mandats', icon: 'target', hint: 'Les propriétaires qui cherchent une agence et vos propositions', keywords: ['mandats', 'propriétaires', 'propositions'], visible: member },
+      { id: 'coop', label: 'Coop habitat', route: '/pro/coop', icon: 'building', hint: 'Les groupements d’habitat coopératif', keywords: ['coopérative', 'groupement'], visible: (c) => c.hasCoop },
+    ],
+  },
+  {
+    id: 'pilotage',
+    label: 'Pilotage',
+    items: [
+      { id: 'rapports', label: 'Rapports', route: '/pro/reports', icon: 'bars-asc', hint: 'Indicateurs de l’agence', keywords: ['kpi', 'statistiques', 'analytics'], shortcut: 'g+r', visible: manager },
+      { id: 'parcours', label: 'Parcours des dossiers', route: '/pro/parcours', icon: 'filter', hint: 'Où les dossiers s’arrêtent, de l’arrivée à la signature', keywords: ['entonnoir', 'funnel', 'conversion'], visible: (c) => c.manager && c.feature('module.journey') },
+      { id: 'gagnes-perdus', label: 'Dossiers gagnés et perdus', route: '/pro/gagnes-perdus', icon: 'trending-up', hint: 'Pourquoi l’agence gagne et perd des dossiers', keywords: ['win', 'loss', 'perdus'], visible: (c) => c.manager && c.feature('module.win_loss') },
+    ],
+  },
+  {
+    id: 'administration',
+    label: 'Administration',
+    items: [
+      { id: 'regles', label: 'Règles et modèles', route: '/pro/workflow-admin', icon: 'refresh', hint: 'Étapes des dossiers et automatisations', keywords: ['workflows', 'automatisation', 'processus'], visible: admin },
+      { id: 'envois', label: 'Suivi des envois', route: '/pro/observability', icon: 'send', hint: 'Messages en attente, délais de livraison, échecs et quotas', keywords: ['observabilité', 'monitoring', 'whatsapp', 'e-mails'], visible: admin },
+    ],
+  },
+  {
+    id: 'plateforme',
+    label: 'Plateforme',
+    items: [
+      { id: 'moderation', label: 'Annonces à vérifier', route: '/pro/moderation', icon: 'check', hint: 'Annonces de particuliers et vérifications de comptes', keywords: ['modération'], visible: platform },
+      { id: 'zones', label: 'Zones de la bourse', route: '/pro/zones', icon: 'map', hint: 'Villes ouvertes à la bourse aux mandats', keywords: ['villes'], visible: platform },
+      { id: 'abonnements', label: 'Abonnements', route: '/pro/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
+    ],
+  },
+  {
+    id: 'commercial',
+    label: 'Commercial Atlasia',
+    items: [
+      { id: 'demos', label: 'Demandes de démo', route: '/pro/b2b-demo', icon: 'building', hint: 'Demandes de démo reçues par la vitrine, jusqu’à la signature', keywords: ['b2b', 'démo', 'vitrine'], visible: (c) => c.hasB2bDemos },
+    ],
+  },
+  {
+    id: 'compte',
+    label: null,
+    items: [
+      { id: 'parametres', label: 'Paramètres', route: '/pro/parametres', icon: 'settings', hint: 'Votre profil, l’agence, l’équipe, l’abonnement et les intégrations', keywords: ['profil', 'équipe', 'compte', 'settings'] },
+    ],
+  },
+];
+
+/** Groupes visibles, sans les groupes vides. */
+export function visibleGroups(groups: NavGroup[], c: NavContext): NavGroup[] {
+  return groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.visible || i.visible(c)) }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** Entrées visibles du menu, pour la barre latérale, le tiroir et la palette de commandes. */
+@Injectable({ providedIn: 'root' })
+export class NavigationService {
+  private readonly auth = inject(AuthService);
+  private readonly features = inject(FeatureService);
+  private readonly http = inject(HttpClient);
+
+  readonly hasCoop = signal(false);
+  readonly hasB2bDemos = signal(false);
+  /** Clients qui attendent une réponse et visites à planifier (vos dossiers). */
+  readonly relancesCount = signal(0);
+
+  readonly context = computed<NavContext>(() => {
+    const superAdmin = this.auth.hasRole('SUPER_ADMIN');
+    const isAdmin = this.auth.hasRole('ADMIN') || superAdmin;
+    const isManager = isAdmin || this.auth.hasRole('MANAGER');
+    const agent = this.auth.hasRole('AGENT') || this.auth.hasRole('PRO');
+    return {
+      agencyMember: isManager || agent,
+      manager: isManager,
+      admin: isAdmin,
+      superAdmin,
+      hasCoop: this.hasCoop(),
+      hasB2bDemos: this.hasB2bDemos(),
+      feature: (key) => this.features.isEnabled(key),
+    };
+  });
+
+  readonly groups = computed(() => visibleGroups(NAV_GROUPS, this.context()));
+  readonly items = computed(() => this.groups().flatMap((g) => g.items));
+
+  /** Badge des relances : les actions qui attendent l'agent (réponses à traiter, visites à planifier). */
+  loadRelancesCount(): void {
+    if (!this.context().agencyMember) return;
+    this.http
+      .get<{ counts: Record<string, number> }>('/api/v1/buyer-inbox', {
+        params: new HttpParams().set('mine', true),
+        context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+      })
+      .subscribe({
+        next: (r) => this.relancesCount.set((r.counts?.['FOLLOW_UP'] ?? 0) + (r.counts?.['VISIT_TO_PLAN'] ?? 0)),
+        error: () => this.relancesCount.set(0),
+      });
+  }
+}

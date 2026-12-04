@@ -12,6 +12,7 @@ import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { SearchApiService } from '../services/search-api.service';
 import { RecentNavigationService } from '../services/recent-navigation.service';
 import { AiAgentService } from '../services/ai-agent.service';
+import { AuthService } from '../services/auth.service';
 
 describe('CommandPaletteComponent', () => {
   let component: CommandPaletteComponent;
@@ -63,7 +64,9 @@ describe('CommandPaletteComponent', () => {
         { provide: KeyboardShortcutService, useValue: mockKeyboardService },
         { provide: SearchApiService, useValue: mockSearchService },
         { provide: RecentNavigationService, useValue: mockRecentNavService },
-        { provide: AiAgentService, useValue: mockAiAgentService }]}).compileComponents();
+        { provide: AiAgentService, useValue: mockAiAgentService },
+        // Agent : le menu de la palette suit ses droits (pas de « Suivi des envois »)
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === 'AGENT' } }]}).compileComponents();
 
     fixture = TestBed.createComponent(CommandPaletteComponent);
     component = fixture.componentInstance;
@@ -251,5 +254,18 @@ describe('CommandPaletteComponent', () => {
     component['updateFilteredItems']();
 
     expect(component.filteredItems.length).toBeGreaterThan(0);
+  });
+
+  it('propose les pages du menu avec les mêmes libellés, selon le rôle', async () => {
+    component.searchQuery = 'agenda';
+    component.onSearchChange();
+    await new Promise<void>((resolve) => setTimeout(resolve, 400));
+    const labels = component.filteredItems.map((i) => (i as { label?: string }).label);
+    expect(labels).toContain('Agenda');
+    component.searchQuery = 'envois';
+    component.onSearchChange();
+    await new Promise<void>((resolve) => setTimeout(resolve, 400));
+    const ids = component.filteredItems.map((i) => (i as { id?: unknown }).id);
+    expect(ids).not.toContain('nav-envois');
   });
 });

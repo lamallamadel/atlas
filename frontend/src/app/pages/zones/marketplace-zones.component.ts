@@ -21,7 +21,7 @@ import { MarketplaceApiService, MarketplaceLiquidity, ZoneLiquidity, formatDelay
   imports: [DsBadgeComponent, DsCardComponent, DsCellDirective, DsTableComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack mz-page">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Ouverture des" titleAccent="zones"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Zones de la" titleAccent="bourse"
         [description]="description()"></ds-page-header>
 
       @if (data(); as d) {

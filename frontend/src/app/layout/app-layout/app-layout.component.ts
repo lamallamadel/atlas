@@ -7,6 +7,7 @@ import { Account, AccountApiService } from '../../services/account-api.service';
 import { isManagerOrAdmin } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
 import { FeatureService } from '../../services/feature.service';
+import { NavItem, NavigationService } from '../navigation';
 import { ThemeService } from '../../services/theme.service';
 import { DossierApiService } from '../../services/dossier-api.service';
 import { NotificationApiService } from '../../services/notification-api.service';
@@ -67,13 +68,18 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   /** Lien « Équipe » : manager et admin seulement (l'écran est aussi gardé par RoleGuard). */
   readonly canSeeTeam = isManagerOrAdmin(this.authService);
   readonly isSuperAdmin = this.authService.hasRole('SUPER_ADMIN');
-  /** Lien « Démos B2B » : seulement pour l'organisation qui reçoit les demandes de démo. */
-  readonly hasB2bDemos = signal(false);
+  /** Menu (barre latérale et tiroir mobile), défini une seule fois dans layout/navigation.ts. */
+  readonly nav = inject(NavigationService);
+  /** Lien « Demandes de démo » : seulement pour l'organisation qui reçoit les demandes de démo. */
+  readonly hasB2bDemos = this.nav.hasB2bDemos;
   /**
    * Lien « Coop » : module actif (sinon l'API répond 403) et, pour un agent, au moins un
    * groupement ; le manager et l'admin le voient pour créer le premier.
    */
-  readonly hasCoop = signal(false);
+  readonly hasCoop = this.nav.hasCoop;
+  /** Dossiers en attente, pour le badge du menu. */
+  readonly dossiersPending = signal(0);
+  private relancesLoadedAt = 0;
   readonly features = inject(FeatureService);
   private coopApi = inject(CoopApiService);
   public themeService = inject(ThemeService);
@@ -161,6 +167,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       this.router.events.subscribe(event => {
         if (event instanceof NavigationEnd) {
           this.mobileSidebarOpen.set(false);
+          this.refreshRelances();
         }
       })
     );
@@ -174,6 +181,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       })
     );
     this.features.load();
+    this.subscriptions.add(this.dossiersPendingCount$.subscribe({ next: (n) => this.dossiersPending.set(n ?? 0), error: () => this.dossiersPending.set(0) }));
+    this.refreshRelances();
     this.subscriptions.add(
       this.coopApi.groupCount().subscribe({
         next: count => this.hasCoop.set(count > 0 || this.canSeeTeam),
@@ -198,6 +207,33 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
   closeMobileSidebar(): void {
     this.mobileSidebarOpen.set(false);
+  }
+
+  /** Bouton « Plus » de la barre du bas : ouvre le menu complet. */
+  openMobileMenu(): void {
+    this.mobileSidebarOpen.set(true);
+  }
+
+  /** Nombre affiché à côté d'une entrée du menu, ou 0. */
+  badgeOf(item: NavItem): number {
+    if (item.badge === 'dossiers') return this.dossiersPending();
+    if (item.badge === 'relances') return this.nav.relancesCount();
+    return 0;
+  }
+
+  /** Nom accessible : le libellé, plus le nombre en attente s'il y en a. */
+  navLabel(item: NavItem): string {
+    const n = this.badgeOf(item);
+    if (!n) return item.label;
+    return item.badge === 'relances' ? `${item.label}, ${n} à traiter` : `${item.label}, ${n} en attente`;
+  }
+
+  /** Badge des relances : relu au plus une fois par minute, au fil de la navigation. */
+  private refreshRelances(): void {
+    const now = Date.now();
+    if (now - this.relancesLoadedAt < 60_000) return;
+    this.relancesLoadedAt = now;
+    this.nav.loadRelancesCount();
   }
 
   toggleUserMenu(event?: Event): void {

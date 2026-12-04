@@ -75,8 +75,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent),
         data: { animation: 'DashboardPage' }
       },
-      { path: 'reports',       component: ReportsDashboardComponent,     data: { animation: 'ReportsPage' } },
-      { path: 'observability', component: ObservabilityDashboardComponent,data: { animation: 'ObservabilityPage' } },
+      // Rapports : indicateurs de l'agence, pour les managers et l'administrateur (menu « Pilotage »).
+      { path: 'reports',       component: ReportsDashboardComponent, canActivate: [RoleGuard], data: { animation: 'ReportsPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] } },
+      // Suivi des envois : files, délais, échecs et quotas des fournisseurs, réservé aux administrateurs.
+      { path: 'observability', component: ObservabilityDashboardComponent, canActivate: [RoleGuard], data: { animation: 'ObservabilityPage', roles: ['ADMIN', 'SUPER_ADMIN'] } },
       { path: 'search',        component: SearchComponent,               data: { animation: 'SearchPage' } },
       { path: 'tasks',         component: TaskListComponent,             data: { animation: 'TasksPage' } },
       { path: 'calendar',      component: CalendarViewComponent,         data: { animation: 'CalendarPage' } },
@@ -249,7 +251,9 @@ export const routes: Routes = [
       {
         path: 'workflow-admin',
         loadChildren: () => import('./pages/workflow-admin/workflow-admin.routes').then(m => m.WORKFLOW_ADMIN_ROUTES),
-        data: { animation: 'WorkflowAdminPage' }
+        // Règles et modèles : configuration des étapes et automatisations, administrateurs seulement.
+        canActivate: [RoleGuard],
+        data: { animation: 'WorkflowAdminPage', roles: ['ADMIN', 'SUPER_ADMIN'] }
       }
     ]
   },
@@ -271,6 +275,8 @@ export const routes: Routes = [
   { path: 'observability',   redirectTo: 'pro/observability', pathMatch: 'full' },
   { path: 'search',          redirectTo: 'pro/search',    pathMatch: 'full' },
   { path: 'workflow-admin',  redirectTo: 'pro/workflow-admin', pathMatch: 'prefix' },
+  // Ancien bouton « Plus » de la barre mobile (il ouvre désormais le menu).
+  { path: 'menu',            redirectTo: 'pro/dashboard', pathMatch: 'full' },
 
   // Portail client B2C (lien magique — hors layout Pro / Public)
   {

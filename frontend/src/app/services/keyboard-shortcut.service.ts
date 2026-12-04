@@ -104,7 +104,7 @@ export class KeyboardShortcutService {
 
     this.registerShortcut({
       key: 'g+h',
-      description: 'Aller au tableau de bord',
+      description: 'Aller à l’accueil',
       category: 'navigation',
       sequence: true,
       action: () => this.navigateToDashboard()
@@ -120,7 +120,7 @@ export class KeyboardShortcutService {
 
     this.registerShortcut({
       key: 'g+c',
-      description: 'Aller au calendrier',
+      description: 'Aller à l’agenda',
       category: 'navigation',
       sequence: true,
       action: () => this.navigateToCalendar()

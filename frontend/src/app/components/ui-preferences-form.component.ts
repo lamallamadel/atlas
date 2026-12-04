@@ -179,7 +179,9 @@ export class UiPreferencesFormComponent implements OnInit, OnDestroy {
   ];
 
   readonly routeOptions: DsSelectOption[] = [
-    { value: '/dashboard', label: 'Tableau de bord' },
+    { value: '/dashboard', label: 'Accueil' },
+    { value: '/relances', label: 'Relances et visites' },
+    { value: '/calendar', label: 'Agenda' },
     { value: '/dossiers', label: 'Dossiers' },
     { value: '/annonces', label: 'Annonces' },
     { value: '/tasks', label: 'Tâches' }

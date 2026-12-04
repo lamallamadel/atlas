@@ -91,7 +91,8 @@ public interface OutboundMessageRepository extends JpaRepository<OutboundMessage
     List<Object[]> countDlqMessagesByChannel();
 
     @Query(
-            "SELECT DATE(om.createdAt), COUNT(om) FROM OutboundMessageEntity om WHERE om.status = 'FAILED' AND om.createdAt >= :afterTime GROUP BY DATE(om.createdAt) ORDER BY DATE(om.createdAt)")
+            // CAST … AS LocalDate : portable H2 / PostgreSQL (DATE() n'existe pas en H2).
+            "SELECT CAST(om.createdAt AS LocalDate), COUNT(om) FROM OutboundMessageEntity om WHERE om.status = 'FAILED' AND om.createdAt >= :afterTime GROUP BY CAST(om.createdAt AS LocalDate) ORDER BY CAST(om.createdAt AS LocalDate)")
     List<Object[]> countFailuresTrendByDate(@Param("afterTime") LocalDateTime afterTime);
 
     long countByStatusAndCreatedAtAfter(OutboundMessageStatus status, LocalDateTime afterTime);

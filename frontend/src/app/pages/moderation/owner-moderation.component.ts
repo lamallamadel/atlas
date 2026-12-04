@@ -29,7 +29,7 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
   imports: [DatePipe, DecimalPipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack om-page">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Annonces de" titleAccent="particuliers"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Annonces à" titleAccent="vérifier"
         description="Premières annonces des propriétaires, ou annonces au score de fraude élevé, à valider avant mise en ligne."></ds-page-header>
 
       <ds-card [pad]="true" elevation="xs">

@@ -5,6 +5,7 @@ import { SearchApiService, SearchResult } from '../services/search-api.service';
 import { RecentNavigationService, RecentItem } from '../services/recent-navigation.service';
 import { ThemeService } from '../services/theme.service';
 import { AiAgentService } from '../services/ai-agent.service';
+import { NavigationService } from '../layout/navigation';
 import { Observable, Subject, debounceTime, distinctUntilChanged, switchMap, of, takeUntil, filter } from 'rxjs';
 import { DossierCreateDialogComponent } from '../pages/dossiers/dossier-create-dialog.component';
 import { FocusTrapDirective } from '../directives/focus-trap.directive';
@@ -64,6 +65,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
   private recentNavigationService = inject(RecentNavigationService);
   private themeService = inject(ThemeService);
   private agentService = inject(AiAgentService);
+  private navigation = inject(NavigationService);
 
   visible$: Observable<boolean>;
   searchQuery = '';
@@ -244,6 +246,21 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
     this.contextualCommands = commands;
   }
 
+  /** Actions, puis une entrée « Aller à » par page du menu visible pour ce rôle (layout/navigation.ts). */
+  private allGlobalCommands(): CommandItem[] {
+    const nav: CommandItem[] = this.navigation.items().map((item) => ({
+      id: `nav-${item.id}`,
+      label: item.label,
+      description: item.hint,
+      icon: item.icon,
+      category: 'Navigation',
+      keywords: item.keywords,
+      shortcut: item.shortcut,
+      action: () => this.navigateTo(item.route),
+    }));
+    return [...this.globalCommands, ...nav];
+  }
+
   private initializeGlobalCommands(): void {
     this.globalCommands = [
       {
@@ -277,66 +294,6 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
         action: () => this.themeService.toggleTheme()
       } as unknown as CommandItem,
       {
-        id: 'nav-dashboard',
-        label: 'Tableau de bord',
-        description: 'Voir le tableau de bord principal',
-        icon: 'chart',
-        category: 'Navigation',
-        keywords: ['accueil', 'home', 'dashboard'],
-        shortcut: 'g+h',
-        action: () => this.navigateTo('/dashboard')
-      },
-      {
-        id: 'nav-annonces',
-        label: 'Annonces',
-        description: 'Liste de toutes les annonces immobilières',
-        icon: 'megaphone',
-        category: 'Navigation',
-        keywords: ['propriété', 'bien', 'annonce', 'liste'],
-        shortcut: 'g+a',
-        action: () => this.navigateTo('/pro/annonces')
-      },
-      {
-        id: 'nav-dossiers',
-        label: 'Dossiers / Leads',
-        description: 'Liste de tous les dossiers et prospects',
-        icon: 'folder',
-        category: 'Navigation',
-        keywords: ['leads', 'clients', 'dossiers', 'prospects'],
-        shortcut: 'g+d',
-        action: () => this.navigateTo('/dossiers')
-      },
-      {
-        id: 'nav-tasks',
-        label: 'Tâches',
-        description: 'Voir toutes les tâches',
-        icon: 'tasks',
-        category: 'Navigation',
-        keywords: ['todo', 'tâches', 'tasks'],
-        shortcut: 'g+t',
-        action: () => this.navigateTo('/tasks')
-      },
-      {
-        id: 'nav-calendar',
-        label: 'Calendrier',
-        description: 'Voir le calendrier des rendez-vous',
-        icon: 'calendar',
-        category: 'Navigation',
-        keywords: ['calendar', 'calendrier', 'rendez-vous', 'appointments', 'rdv'],
-        shortcut: 'g+c',
-        action: () => this.navigateTo('/calendar')
-      },
-      {
-        id: 'nav-reports',
-        label: 'Rapports & KPIs',
-        description: 'Statistiques et tableaux de bord analytiques',
-        icon: 'chart',
-        category: 'Navigation',
-        keywords: ['statistiques', 'analytics', 'rapports', 'kpi', 'chiffres'],
-        shortcut: 'g+r',
-        action: () => this.navigateTo('/reports')
-      },
-      {
         id: 'nav-search',
         label: 'Recherche globale',
         description: 'Rechercher des annonces, dossiers, contacts',
@@ -345,15 +302,6 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
         keywords: ['chercher', 'trouver', 'search', 'recherche'],
         shortcut: '/',
         action: () => this.navigateTo('/search')
-      },
-      {
-        id: 'nav-observability',
-        label: 'Observabilité système',
-        description: 'Dashboard de monitoring et métriques',
-        icon: 'refresh',
-        category: 'Navigation',
-        keywords: ['monitoring', 'logs', 'metrics', 'système'],
-        action: () => this.navigateTo('/observability')
       },
       {
         id: 'show-shortcuts',
@@ -400,10 +348,10 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
 
     if (!query) {
       const recentItems = this.recentNavigationService.getRecentItems();
-      items = [...this.contextualCommands, ...recentItems, ...this.globalCommands];
+      items = [...this.contextualCommands, ...recentItems, ...this.allGlobalCommands()];
     } else {
       const scoredContextual = this.scoreAndFilter(this.contextualCommands, query);
-      const scoredGlobal = this.scoreAndFilter(this.globalCommands, query);
+      const scoredGlobal = this.scoreAndFilter(this.allGlobalCommands(), query);
 
       [...scoredContextual, ...scoredGlobal].forEach(cmd => {
         const result = this.fuzzyScore(query, cmd.label);

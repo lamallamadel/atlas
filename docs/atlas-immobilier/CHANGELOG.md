@@ -1,3 +1,12 @@
+# Changelog — v0.32-navigation-2026-12-04
+
+**Menu de l'espace Pro réorganisé autour du travail de l'agence.** Une seule définition (`layout/navigation.ts`) pour la barre latérale, le tiroir mobile et la palette de commandes (Ctrl+K) : mêmes libellés, mêmes icônes, mêmes droits partout.
+- **Groupes** : *Accueil* ; *Activité* (Relances et visites, Agenda, Tâches) ; *Immobilier* (Dossiers, Annonces, Bourse aux mandats, Coop habitat si actif) ; *Pilotage* (Rapports, Parcours des dossiers, Dossiers gagnés et perdus — managers et administrateur, selon les modules) ; *Administration* (Règles et modèles, Suivi des envois — administrateur) ; *Plateforme* (Annonces à vérifier, Zones de la bourse, Abonnements — équipe Atlas) ; *Commercial Atlasia* (Demandes de démo, s'il y en a) ; *Paramètres*. Menu replié : un trait sépare les groupes, le nombre passe en pastille sur l'icône.
+- **Mêmes noms partout** : menu, infobulle, nom accessible, palette et titre de la page (Tableau de bord → *Accueil*, Relances → *Relances et visites*, Calendrier → *Agenda*, Observabilité → *Suivi des envois*, Workflows → *Règles et modèles*, Démos B2B → *Demandes de démo*…). Les anciennes adresses redirigent toujours.
+- **Badges** : dossiers en attente, et *Relances et visites* = clients qui attendent une réponse + visites à planifier (vos dossiers), annoncés dans le nom du lien (« Dossiers, 3 en attente »).
+- **Mobile** : « Plus » ouvre le menu complet (il menait à une adresse inexistante qui renvoyait au portail). Les boutons flottants (assistant, guides) passent au-dessus de la barre du bas au lieu de couvrir « Plus », et sous le tiroir quand il est ouvert.
+- **Droits** : *Suivi des envois* et *Règles et modèles* réservés à l'administrateur, *Rapports* aux managers et à l'administrateur (écran et menu). API : `GET /api/v1/reports/observability/metrics[/export]` réservé aux administrateurs ; le paramètre `orgId` des rapports ne permet plus de lire une autre agence (403, sauf équipe Atlas). **Correction** : la courbe des échecs du suivi des envois plantait sous H2 (`DATE()` remplacé par `CAST(… AS LocalDate)`).
+
 # Changelog — v0.31-abonnement-2026-12-03
 
 **Paramètres, lot 5 : abonnement et facturation** (*Paramètres → Agence → Abonnement*). Offre par paliers, toutes fonctions comprises : **Essentiel 690**, **Agence 1 290**, **Réseau 2 490** MAD HT par mois (3, 10, 30 utilisateurs), utilisateur en plus 99 MAD HT, −20 % à l'année, TVA 20 %.

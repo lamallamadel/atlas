@@ -58,7 +58,7 @@ interface SegmentGroup {
   ],
   template: `
     <div class="pro-page ds-form-stack wl-page">
-      <ds-page-header eyebrow="Pilotage" titleBefore="Gagnés et" titleAccent="perdus"
+      <ds-page-header eyebrow="Pilotage" titleBefore="Dossiers gagnés et" titleAccent="perdus"
         description="Ce qui distingue les dossiers que l'agence conclut de ceux qu'elle perd, d'après les dossiers clos."></ds-page-header>
 
       <div class="wl-period" role="group" aria-label="Période d'analyse (date de clôture)">

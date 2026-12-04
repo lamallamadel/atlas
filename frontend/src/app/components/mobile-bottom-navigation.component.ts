@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, output } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { DsIconComponent } from '../design-system';
@@ -7,7 +7,8 @@ interface NavItem {
   label: string;
   /** Clé `ds-icon` */
   icon: string;
-  route: string;
+  /** Absent pour « Plus », qui ouvre le menu complet au lieu de changer de page. */
+  route?: string;
   badge?: number;
 }
 
@@ -20,8 +21,9 @@ interface NavItem {
           <button
             class="nav-item"
             [class.active]="isActive(item.route)"
-            (click)="navigate(item.route)"
-            [attr.aria-label]="item.label"
+            (click)="select(item)"
+            [attr.aria-label]="item.route ? item.label : 'Plus : ouvrir le menu complet'"
+            [attr.aria-haspopup]="item.route ? null : 'true'"
             [attr.aria-current]="isActive(item.route) ? 'page' : null"
             type="button">
             <div class="nav-icon-wrapper">
@@ -167,11 +169,15 @@ export class MobileBottomNavigationComponent implements OnInit {
   currentRoute = '';
   shouldShowNav = true;
 
+  /** « Plus » : le layout ouvre le tiroir avec tout le menu (layout/navigation.ts). */
+  readonly openMenu = output<void>();
+
+  /** Mêmes libellés et icônes que le menu principal. */
   navItems: NavItem[] = [
-    { label: 'Tableau de bord', icon: 'chart', route: '/dashboard' },
-    { label: 'Dossiers', icon: 'folder', route: '/dossiers' },
+    { label: 'Accueil', icon: 'home', route: '/pro/dashboard' },
+    { label: 'Dossiers', icon: 'folder', route: '/pro/dossiers' },
     { label: 'Annonces', icon: 'megaphone', route: '/pro/annonces' },
-    { label: 'Plus', icon: 'bars-asc', route: '/menu' }
+    { label: 'Plus', icon: 'menu' }
   ];
 
   constructor(private router: Router) {}
@@ -189,12 +195,17 @@ export class MobileBottomNavigationComponent implements OnInit {
     this.updateVisibility();
   }
 
+  select(item: NavItem): void {
+    if (item.route) this.navigate(item.route);
+    else this.openMenu.emit();
+  }
+
   navigate(route: string): void {
     this.router.navigate([route]);
   }
 
-  isActive(route: string): boolean {
-    return this.currentRoute.startsWith(route);
+  isActive(route?: string): boolean {
+    return !!route && this.currentRoute.startsWith(route);
   }
 
   private updateVisibility(): void {

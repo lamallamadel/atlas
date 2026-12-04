@@ -137,6 +137,8 @@ docker-compose down
 
 **Online visit booking (`visits/`, phase 4):** portal visitors book a visit on an agency listing (`/api/v1/portal/annonces/{id}/visit-slots` and `/visits`) within the agency's visit hours (`organization_settings.visits`, off by default, set in *Équipe*). Free slots = visit hours minus non-cancelled appointments of the agents (listing agent first). Booking creates the portal lead through `PublicLeadService.createLead(..., announce=false)` (no routing/auto-ack event), assigns it, creates the appointment and a `visit_booking` row whose unique `slot_key` (`agent|start`, nulled on cancel) blocks double booking. `VisitConfirmationService` sends WhatsApp `visit_booking_confirmation` or email after commit, with the `/visite/<token>` link. Owner listings are excluded.
 
+**Pro menu (`layout/navigation.ts`):** one definition (`NAV_GROUPS`: label, route, icon, hint, visibility by role/module, badge) renders the sidebar, the mobile drawer (bottom-bar « Plus » opens it) and the command-palette « Navigation » entries. Same label in menu, tooltip, aria-label, palette and page header; add a page there, not in the template. Admin-only screens (`observability`, `workflow-admin`) and manager screens (`reports`, journey, win/loss) also carry a `RoleGuard`; report endpoints never accept another org's `orgId` (only `SUPER_ADMIN`).
+
 **Agency modules (`entitlement/`):** `@RequiresFeature(Feature.X)` on a controller returns 403 `FEATURE_DISABLED` when the module is off for the org (`feature_flag`; no row = enabled; `core.*` always on). Webhooks from providers use `@SkipFeatureCheck`.
 
 **Outbound messaging:** Outbox pattern with retry/DLQ for WhatsApp, email, SMS.

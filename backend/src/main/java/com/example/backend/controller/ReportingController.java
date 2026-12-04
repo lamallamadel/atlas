@@ -8,6 +8,7 @@ import com.example.backend.dto.PipelineSummaryResponse;
 import com.example.backend.dto.RevenueForecastResponse;
 import com.example.backend.service.ObservabilityService;
 import com.example.backend.service.ReportingService;
+import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,6 +21,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -67,7 +70,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         KpiReportResponse report =
                 reportingService.generateKpiReport(fromDateTime, toDateTime, effectiveOrgId);
@@ -95,7 +98,7 @@ public class ReportingController {
             @Parameter(description = "Organization ID") @RequestParam(required = false)
                     String orgId) {
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         PipelineSummaryResponse summary = reportingService.generatePipelineSummary(effectiveOrgId);
         return ResponseEntity.ok(summary);
@@ -134,7 +137,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         FunnelAnalysisResponse analysis =
                 reportingService.generateFunnelAnalysis(fromDateTime, toDateTime, effectiveOrgId);
@@ -174,7 +177,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         AgentPerformanceResponse performance =
                 reportingService.generateAgentPerformance(fromDateTime, toDateTime, effectiveOrgId);
@@ -202,7 +205,7 @@ public class ReportingController {
             @Parameter(description = "Organization ID") @RequestParam(required = false)
                     String orgId) {
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         RevenueForecastResponse forecast = reportingService.generateRevenueForecast(effectiveOrgId);
         return ResponseEntity.ok(forecast);
@@ -229,7 +232,7 @@ public class ReportingController {
             @Parameter(description = "Organization ID") @RequestParam(required = false)
                     String orgId) {
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         RevenueForecastResponse forecast =
                 reportingService.generateRevenueForecastWithProjections(effectiveOrgId);
@@ -264,7 +267,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         java.util.Map<String, FunnelAnalysisResponse.FunnelStageMetrics> funnelBySource =
                 reportingService.generateConversionFunnelBySource(
@@ -307,7 +310,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         java.util.Map<String, FunnelAnalysisResponse.FunnelStageMetrics> funnelByPeriod =
                 reportingService.generateConversionFunnelByTimePeriod(
@@ -351,7 +354,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         AgentPerformanceResponse.AgentMetrics metrics =
                 reportingService.generateDetailedAgentMetrics(
@@ -386,7 +389,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         java.util.Map<String, Object> analyticsData =
                 reportingService.generateAnalyticsData(fromDateTime, toDateTime, effectiveOrgId);
@@ -394,6 +397,7 @@ public class ReportingController {
     }
 
     @GetMapping("/observability/metrics")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(
             summary = "Get observability metrics",
             description =
@@ -427,7 +431,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         ObservabilityMetricsResponse metrics =
                 observabilityService.getObservabilityMetrics(
@@ -436,6 +440,7 @@ public class ReportingController {
     }
 
     @GetMapping("/observability/metrics/export")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(
             summary = "Export observability metrics",
             description = "Exports observability metrics in CSV or JSON format")
@@ -462,7 +467,7 @@ public class ReportingController {
         LocalDateTime fromDateTime = from != null ? from.atStartOfDay() : null;
         LocalDateTime toDateTime = to != null ? to.atTime(23, 59, 59) : null;
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         ObservabilityMetricsResponse metrics =
                 observabilityService.getObservabilityMetrics(
@@ -629,7 +634,7 @@ public class ReportingController {
             @Parameter(description = "Organization ID") @RequestParam(required = false)
                     String orgId) {
 
-        String effectiveOrgId = orgId != null ? orgId : TenantContext.getTenantId();
+        String effectiveOrgId = orgOf(orgId);
 
         java.util.Map<String, Object> response = new java.util.HashMap<>();
         response.put("status", "success");
@@ -674,5 +679,21 @@ public class ReportingController {
                         "appointmentCount",
                         "messageCount");
         return ResponseEntity.ok(metrics);
+    }
+
+    /**
+     * Organisation lue : celle de la requête. Le paramètre {@code orgId} ne permet d'en lire une
+     * autre qu'à l'équipe de la plateforme ; sinon, refus (403) plutôt qu'une lecture d'une autre
+     * agence.
+     */
+    private static String orgOf(String requested) {
+        String tenant = TenantContext.getTenantId();
+        if (requested == null || requested.isBlank() || requested.equals(tenant)) {
+            return tenant;
+        }
+        if (CurrentUser.hasAnyRole("SUPER_ADMIN")) {
+            return requested;
+        }
+        throw new AccessDeniedException("Organisation non autorisée");
     }
 }

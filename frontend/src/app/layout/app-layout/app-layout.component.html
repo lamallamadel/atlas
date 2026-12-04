@@ -16,97 +16,27 @@
     </header>
 
     <nav class="ds-sidebar__nav" aria-label="Navigation principale">
-      <a class="nav-link" title="Tableau de bord" routerLink="/dashboard" routerLinkActive="active" aria-label="Tableau de bord">
-        <ds-icon name="chart" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Tableau de bord</span>
-      </a>
-      <a class="nav-link" title="Rapports et KPIs" routerLink="/reports" routerLinkActive="active" aria-label="Rapports">
-        <ds-icon name="bars-asc" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Rapports et KPIs</span>
-      </a>
-      <a class="nav-link" title="Observabilité" routerLink="/observability" routerLinkActive="active" aria-label="Observabilité">
-        <ds-icon name="gauge" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Observabilité</span>
-      </a>
-      <a class="nav-link" title="Tâches" routerLink="/tasks" routerLinkActive="active" aria-label="Tâches">
-        <ds-icon name="tasks" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Tâches</span>
-      </a>
-      <a class="nav-link" title="Relances" routerLink="/relances" routerLinkActive="active" aria-label="Relances">
-        <ds-icon name="clock" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Relances</span>
-      </a>
-      <a class="nav-link" title="Calendrier" routerLink="/calendar" routerLinkActive="active" aria-label="Calendrier">
-        <ds-icon name="calendar" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Calendrier</span>
-      </a>
-      <a class="nav-link" title="Annonces" routerLink="/annonces" routerLinkActive="active" aria-label="Annonces">
-        <ds-icon name="megaphone" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Annonces</span>
-      </a>
-      <a class="nav-link" title="Dossiers" routerLink="/dossiers" routerLinkActive="active" aria-label="Dossiers">
-        <ds-icon name="folder" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">
-          Dossiers 
-          @if (dossiersPendingCount$ | async; as count) {
-            <span class="badge-count">({{ count }})</span>
+      @for (group of nav.groups(); track group.id) {
+        @if (group.label) {
+          <h2 class="nav-group" [id]="'nav-group-' + group.id">
+            <span class="nav-group__label">{{ group.label }}</span>
+          </h2>
+        }
+        <ul class="nav-list" [attr.aria-labelledby]="group.label ? 'nav-group-' + group.id : null">
+          @for (item of group.items; track item.id) {
+            <li>
+              <a class="nav-link" [routerLink]="item.route" routerLinkActive="active" [title]="item.label + ' — ' + item.hint"
+                [attr.aria-label]="navLabel(item)" [attr.data-nav]="item.id">
+                <ds-icon [name]="item.icon" [size]="20" aria-hidden="true"></ds-icon>
+                <span class="nav-link-title">{{ item.label }}</span>
+                @if (badgeOf(item); as count) {
+                  <span class="nav-badge" aria-hidden="true">{{ count > 99 ? '99+' : count }}</span>
+                }
+              </a>
+            </li>
           }
-        </span>
-      </a>
-      
-      <div class="layout-divider" role="separator"></div>
-      
-      <a class="nav-link" title="Propriétaires qui cherchent une agence" routerLink="/pro/mandats" routerLinkActive="active" aria-label="Bourse aux mandats">
-        <ds-icon name="target" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Mandats</span>
-      </a>
-      @if (hasCoop()) {
-        <a class="nav-link" title="Coop habitat" routerLink="/coop" routerLinkActive="active" aria-label="Coop habitat">
-          <ds-icon name="home" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Coop</span>
-        </a>
+        </ul>
       }
-      @if (hasB2bDemos()) {
-        <a class="nav-link" title="Démos B2B" routerLink="/b2b-demo" routerLinkActive="active" aria-label="Démos B2B">
-          <ds-icon name="building" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Démos B2B</span>
-        </a>
-      }
-      @if (canSeeTeam && features.isEnabled('module.journey')) {
-        <a class="nav-link" title="Parcours des dossiers" routerLink="/pro/parcours" routerLinkActive="active" aria-label="Parcours des dossiers">
-          <ds-icon name="filter" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Parcours</span>
-        </a>
-      }
-      @if (canSeeTeam && features.isEnabled('module.win_loss')) {
-        <a class="nav-link" title="Dossiers gagnés et perdus" routerLink="/pro/gagnes-perdus" routerLinkActive="active" aria-label="Dossiers gagnés et perdus">
-          <ds-icon name="pie-chart" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Gagnés / perdus</span>
-        </a>
-      }
-      @if (isSuperAdmin) {
-        <a class="nav-link" title="Annonces de particuliers à vérifier" routerLink="/pro/moderation" routerLinkActive="active" aria-label="Modération des annonces de particuliers">
-          <ds-icon name="check" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Modération</span>
-        </a>
-        <a class="nav-link" title="Abonnements des agences et virements à rapprocher" routerLink="/pro/abonnements" routerLinkActive="active" aria-label="Abonnements des agences">
-          <ds-icon name="coin" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Abonnements</span>
-        </a>
-        <a class="nav-link" title="Ouverture des zones de la bourse" routerLink="/pro/zones" routerLinkActive="active" aria-label="Ouverture des zones de la bourse aux mandats">
-          <ds-icon name="map" [size]="20" aria-hidden="true"></ds-icon>
-          <span class="nav-link-title">Zones</span>
-        </a>
-      }
-      <a class="nav-link" title="Workflows" routerLink="/workflow-admin" routerLinkActive="active" aria-label="Administration">
-        <ds-icon name="refresh" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Workflows</span>
-      </a>
-      <!-- Profil, préférences, sécurité ; agence et équipe pour l'administrateur et les managers -->
-      <a class="nav-link" title="Paramètres" routerLink="/pro/parametres" routerLinkActive="active" aria-label="Paramètres">
-        <ds-icon name="settings" [size]="20" aria-hidden="true"></ds-icon>
-        <span class="nav-link-title">Paramètres</span>
-      </a>
     </nav>
   </aside>
 
@@ -174,7 +104,7 @@
     </main>
 
     <!-- Mobile Bottom Navigation -->
-    <app-mobile-bottom-navigation></app-mobile-bottom-navigation>
+    <app-mobile-bottom-navigation (openMenu)="openMobileMenu()"></app-mobile-bottom-navigation>
 
     <!-- PWA -->
     <app-pwa-install-prompt></app-pwa-install-prompt>

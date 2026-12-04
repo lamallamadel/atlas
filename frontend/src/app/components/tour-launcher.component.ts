@@ -20,7 +20,7 @@ interface TourMeta {
 }
 
 const TOURS: TourMeta[] = [
-  { id: 'dashboard-welcome',     icon: '🗺️', label: 'Tableau de bord',    desc: 'KPIs, pipeline et navigation',          mins: 3 },
+  { id: 'dashboard-welcome',     icon: '🗺️', label: 'Accueil',            desc: 'KPIs, pipeline et navigation',          mins: 3 },
   { id: 'pipeline-dossiers',     icon: '📁', label: 'Dossiers & Pipeline', desc: 'Créer et piloter vos dossiers',         mins: 4 },
   { id: 'messagerie-multicanal', icon: '💬', label: 'Messagerie',          desc: 'WhatsApp, Email et SMS unifiés',        mins: 3 },
 ];
@@ -71,6 +71,8 @@ const TOURS: TourMeta[] = [
   styles: [`
     /* au-dessus du bouton de l'assistant IA (bas droite, 52 px) */
     .tl { position: fixed; bottom: 88px; right: 26px; z-index: 9000; font-family: var(--ds-font-body); }
+    /* Au-dessus de la barre du bas et du bouton de l'assistant sur mobile. */
+    @media (max-width: 767px) { .tl { bottom: calc(64px + 80px + env(safe-area-inset-bottom)); right: 20px; } }
     .tl__trigger {
       width: 48px; height: 48px; border-radius: 50%;
       background: var(--ds-marine); color: var(--ds-text-inverse); border: none; cursor: pointer;

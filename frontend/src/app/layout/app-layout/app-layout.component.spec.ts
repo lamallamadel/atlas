@@ -197,4 +197,35 @@ describe('AppLayoutComponent', () => {
       expect(isDark).toBe(false);
     });
   });
+
+  it('ouvre le menu complet depuis le bouton « Plus » de la barre du bas', () => {
+    component.openMobileMenu();
+    expect(component.mobileSidebarOpen()).toBe(true);
+  });
+
+  it('affiche le menu par groupes, avec le même libellé partout', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const link = el.querySelector('a[data-nav="agenda"]') as HTMLAnchorElement;
+    expect(link.getAttribute('aria-label')).toBe('Agenda');
+    expect(link.getAttribute('title')).toContain('Agenda');
+    expect(link.textContent?.trim()).toBe('Agenda');
+    expect(el.querySelector('#nav-group-activite')?.textContent?.trim()).toBe('Activité');
+    // Rôle non agence dans ce test : ni pilotage ni administration
+    expect(el.querySelector('a[data-nav="envois"]')).toBeNull();
+    expect(el.querySelector('a[data-nav="regles"]')).toBeNull();
+  });
+
+  it('annonce le nombre de dossiers en attente dans le nom du lien', () => {
+    component.dossiersPending.set(3);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('a[data-nav="dossiers"]') as HTMLAnchorElement;
+    expect(link.getAttribute('aria-label')).toBe('Dossiers, 3 en attente');
+    expect(link.querySelector('.nav-badge')?.textContent?.trim()).toBe('3');
+  });
+
+  it('nomme le badge des relances par ce qui attend l’agent', () => {
+    component.nav.relancesCount.set(4);
+    expect(component.navLabel({ id: 'relances', label: 'Relances et visites', route: '/pro/relances', icon: 'clock', hint: '', badge: 'relances' }))
+      .toBe('Relances et visites, 4 à traiter');
+  });
 });
