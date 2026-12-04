@@ -230,6 +230,8 @@ Dossier dossier = testDataBuilder.dossierBuilder()
 ```
 Cleanup is automatic via `@AfterEach` in base test classes, or call `testDataBuilder.deleteAllTestData()`.
 
+**Data invariants and transition matrix (test strategy lot T1):** after every backend E2E test, `BaseBackendE2ETest` flushes and runs `invariants/DataInvariants` (SQL rules that must return no row); a bug fix on data adds its rule plus a case in `DataInvariantsBackendE2ETest`. A test that breaks data on purpose carries `@SkipDataInvariants("reason")`. Test fixtures must stay coherent: a status set by hand goes with its `status_code`, its projection and, if history exists, a matching history row. `workflow/TransitionMatrixBackendE2ETest` is generated from `DossierWorkflowCatalog`: a new state requirement must be declared in the catalog (`State.requires`) and the matrix told how to satisfy it. After-commit effects are tested in `TransitionEffectsBackendE2ETest` (`@Transactional(NOT_SUPPORTED)`, test org deleted after). Prefer `asUser(org, sub, roles)` (real authorities) over `jwtAs` to test rights. `scripts/tests/untested_routes.py --check` fails CI on a new write route without a test (`--update` after adding tests).
+
 **Mock JWT for E2E tests:** Use `createMockJwt(orgId, subject, roles...)` from `BaseBackendE2ETest`.
 
 ### Frontend E2E Tests

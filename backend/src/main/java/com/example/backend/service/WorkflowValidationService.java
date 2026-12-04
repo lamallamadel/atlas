@@ -242,9 +242,11 @@ public class WorkflowValidationService {
                 continue;
             }
             boolean satisfied =
-                    REQUIRES_APPOINTMENT.equals(requirement)
-                            ? hasActiveAppointment(dossier)
-                            : !isBlankValue(getFieldValue(dossier, requirement));
+                    switch (requirement) {
+                        case REQUIRES_APPOINTMENT -> hasActiveAppointment(dossier);
+                        case REQUIRES_COMPLETED_APPOINTMENT -> hasCompletedAppointment(dossier);
+                        default -> !isBlankValue(getFieldValue(dossier, requirement));
+                    };
             if (!satisfied) {
                 missing.add(requirement);
                 messages.add(requirementMessage(requirement, state.code()));
@@ -258,6 +260,9 @@ public class WorkflowValidationService {
 
     static final String REQUIRES_APPOINTMENT = "appointment";
 
+    /** Exigence d'état : au moins un rendez-vous marqué effectué (ex. visite faite). */
+    static final String REQUIRES_COMPLETED_APPOINTMENT = "completedAppointment";
+
     private boolean hasActiveAppointment(Dossier dossier) {
         List<AppointmentEntity> appointments = dossier.getAppointments();
         return appointments != null
@@ -265,11 +270,20 @@ public class WorkflowValidationService {
                         .anyMatch(a -> a.getStatus() != AppointmentStatus.CANCELLED);
     }
 
+    private boolean hasCompletedAppointment(Dossier dossier) {
+        List<AppointmentEntity> appointments = dossier.getAppointments();
+        return appointments != null
+                && appointments.stream()
+                        .anyMatch(a -> a.getStatus() == AppointmentStatus.COMPLETED);
+    }
+
     private static String requirementMessage(String requirement, String state) {
         return switch (requirement) {
             case "lossReason" -> "Indiquez la raison de la perte.";
             case "wonReason" -> "Indiquez la raison du gain.";
             case REQUIRES_APPOINTMENT -> "Planifiez d'abord un rendez-vous sur ce dossier.";
+            case REQUIRES_COMPLETED_APPOINTMENT ->
+                    "Marquez d'abord un rendez-vous comme effectué sur ce dossier.";
             default ->
                     String.format(
                             "Le champ '%s' est requis pour passer en %s.", requirement, state);
@@ -336,7 +350,10 @@ public class WorkflowValidationService {
             WorkflowDefinition definition,
             String toStatus,
             Map<String, Object> errors) {
-        if ("CRM_VISIT_DONE".equalsIgnoreCase(toStatus)) {
+        // Workflows publiés par une agence : règle historique de « visite faite ». Le workflow
+        // système la déclare dans le catalogue (exigence completedAppointment), ce qui l'annonce
+        // aussi dans GET /transitions.
+        if ("CRM_VISIT_DONE".equalsIgnoreCase(toStatus) && definition.getId() != null) {
             List<AppointmentEntity> appointments = dossier.getAppointments();
             boolean hasCompletedAppointment =
                     appointments.stream()
@@ -346,11 +363,7 @@ public class WorkflowValidationService {
                 errors.put("preConditionError", "At least one completed appointment is required");
                 errors.put(
                         "preConditionActionableMessage",
-                        String.format(
-                                "Before moving to '%s' status, you must have at least one completed appointment. "
-                                        + "Please create and mark an appointment as completed, or if an appointment has already occurred, "
-                                        + "update its status to COMPLETED.",
-                                toStatus));
+                        "Marquez d'abord un rendez-vous comme effectué sur ce dossier.");
             }
         }
 

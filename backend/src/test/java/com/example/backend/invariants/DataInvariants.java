@@ -1,0 +1,162 @@
+package com.example.backend.invariants;
+
+import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.workflow.DossierStatusCodes;
+import com.example.backend.workflow.DossierWorkflow;
+import com.example.backend.workflow.DossierWorkflowCatalog;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Règles de cohérence des données : chaque requête renvoie les lignes qui les violent, et doit donc
+ * renvoyer zéro ligne. Exécutées après chaque test E2E backend ({@code BaseBackendE2ETest}) ; un
+ * bug de données corrigé ajoute sa règle ici, avec un test qui prouve qu'elle le détecte ({@code
+ * DataInvariantsBackendE2ETest}).
+ */
+public final class DataInvariants {
+
+    /** Une règle : un nom lisible et la requête qui renvoie les identifiants fautifs. */
+    public record Rule(String name, String description, String sql) {}
+
+    public record Violation(String rule, String description, List<String> rows) {
+        @Override
+        public String toString() {
+            return rule + " — " + description + " : " + rows;
+        }
+    }
+
+    public static final List<Rule> RULES =
+            List.of(
+                    new Rule(
+                            "historique-meme-agence",
+                            "une ligne d'historique de statut porte l'org_id de son dossier",
+                            "SELECT h.id FROM dossier_status_history h JOIN dossier d ON d.id ="
+                                    + " h.dossier_id WHERE h.org_id <> d.org_id"),
+                    new Rule(
+                            "historique-dernier-statut",
+                            "le dernier changement enregistré mène au statut actuel du dossier",
+                            "SELECT d.id FROM dossier d JOIN dossier_status_history h ON"
+                                    + " h.dossier_id = d.id WHERE h.id = (SELECT MAX(h2.id) FROM"
+                                    + " dossier_status_history h2 WHERE h2.dossier_id = d.id AND"
+                                    + " h2.to_code IS NOT NULL) AND d.status_code IS NOT NULL AND"
+                                    + " h.to_code <> d.status_code"),
+                    new Rule(
+                            "issue-dossier-clos",
+                            "une issue enregistrée (gagné/perdu) correspond à un dossier clos de"
+                                    + " la même issue et de la même agence",
+                            "SELECT o.dossier_id FROM dossier_outcome o JOIN dossier d ON d.id ="
+                                    + " o.dossier_id WHERE d.status NOT IN ('WON', 'LOST') OR"
+                                    + " o.outcome <> d.status OR o.org_id <> d.org_id"),
+                    new Rule(
+                            "condition-suspensive-meme-agence",
+                            "une condition suspensive et sa tâche appartiennent à l'agence du"
+                                    + " dossier",
+                            "SELECT c.id FROM closing_condition c JOIN dossier d ON d.id ="
+                                    + " c.dossier_id LEFT JOIN task t ON t.id = c.task_id WHERE"
+                                    + " c.org_id <> d.org_id OR (c.task_id IS NOT NULL AND (t.id"
+                                    + " IS NULL OR t.org_id <> c.org_id))"),
+                    new Rule(
+                            "rendez-vous-meme-agence",
+                            "un rendez-vous appartient à l'agence de son dossier",
+                            "SELECT a.id FROM appointment a JOIN dossier d ON d.id = a.dossier_id"
+                                    + " WHERE a.org_id <> d.org_id"),
+                    new Rule(
+                            "tache-meme-agence",
+                            "une tâche liée à un dossier appartient à l'agence de ce dossier",
+                            "SELECT t.id FROM task t JOIN dossier d ON d.id = t.dossier_id WHERE"
+                                    + " t.org_id <> d.org_id"),
+                    new Rule(
+                            "reservation-creneau",
+                            "une réservation active bloque son créneau et garde un rendez-vous"
+                                    + " actif de son agence ; annulée, elle libère le créneau",
+                            "SELECT b.id FROM visit_booking b LEFT JOIN appointment a ON a.id ="
+                                    + " b.appointment_id WHERE (b.status = 'CANCELLED' AND"
+                                    + " b.slot_key IS NOT NULL) OR (b.status <> 'CANCELLED' AND"
+                                    + " (b.slot_key IS NULL OR a.id IS NULL OR a.org_id <>"
+                                    + " b.org_id OR a.status = 'CANCELLED'))"),
+                    new Rule(
+                            "facture-montants",
+                            "le TTC d'une facture est la somme du HT et de la TVA",
+                            "SELECT i.number FROM agency_invoice i WHERE i.amount_ttc_cents <>"
+                                    + " i.amount_ht_cents + i.tva_cents"));
+
+    private final JdbcTemplate jdbc;
+
+    public DataInvariants(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Toutes les règles violées, avec au plus 20 lignes fautives chacune. */
+    public List<Violation> check() {
+        List<Violation> violations = new ArrayList<>();
+        for (Rule rule : RULES) {
+            List<String> rows =
+                    jdbc.queryForList(rule.sql()).stream().map(DataInvariants::first).toList();
+            if (!rows.isEmpty()) {
+                violations.add(new Violation(rule.name(), rule.description(), cap(rows)));
+            }
+        }
+        statusCodes().ifPresent(violations::add);
+        return violations;
+    }
+
+    /**
+     * Règle calculée en Java (elle dépend du catalogue) : pour un dossier suivi par un workflow
+     * système, le code de statut est un état de ce workflow et le statut affiché ({@code status})
+     * en est la projection.
+     */
+    private Optional<Violation> statusCodes() {
+        List<String> bad = new ArrayList<>();
+        List<Map<String, Object>> rows =
+                jdbc.queryForList(
+                        "SELECT d.id, d.org_id, d.case_type, d.status, d.status_code FROM dossier d"
+                                + " WHERE d.status_code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM"
+                                + " workflow_definition w WHERE w.org_id = d.org_id AND"
+                                + " w.case_type = COALESCE(d.case_type, 'CRM_LEAD') AND"
+                                + " w.is_active = TRUE AND w.is_published = TRUE)");
+        for (Map<String, Object> row : rows) {
+            String caseType = DossierStatusCodes.effectiveCaseType(str(row, "case_type"));
+            Optional<DossierWorkflow> workflow = DossierWorkflowCatalog.systemWorkflow(caseType);
+            if (workflow.isEmpty()) {
+                continue;
+            }
+            String code = str(row, "status_code");
+            String status = str(row, "status");
+            Optional<DossierWorkflow.State> state = workflow.get().state(code);
+            String id = String.valueOf(row.get("id"));
+            if (state.isEmpty()) {
+                bad.add(id + " (" + code + " hors du workflow " + caseType + ")");
+                continue;
+            }
+            DossierStatus projected = DossierStatusCodes.project(code, state.get());
+            if (status == null || !projected.name().equals(status)) {
+                bad.add(id + " (" + code + " affiché " + status + ", attendu " + projected + ")");
+            }
+        }
+        if (bad.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new Violation(
+                        "statut-du-workflow",
+                        "le code de statut appartient au workflow du type de dossier et le statut"
+                                + " affiché en est la projection",
+                        cap(bad)));
+    }
+
+    private static String first(Map<String, Object> row) {
+        return String.valueOf(row.values().iterator().next());
+    }
+
+    private static String str(Map<String, Object> row, String column) {
+        Object v = row.get(column);
+        return v == null ? null : v.toString();
+    }
+
+    private static List<String> cap(List<String> rows) {
+        return rows.size() <= 20 ? rows : rows.subList(0, 20);
+    }
+}

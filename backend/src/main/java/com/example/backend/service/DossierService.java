@@ -179,8 +179,15 @@ public class DossierService {
             metricsService.incrementDossierCreated(saved.getSource().getValue());
         }
 
+        // Code réel du workflow (B2B_NEW, CRM_MANDATE_PENDING…), pas celui déduit de l'enum.
         transitionService.recordTransition(
-                saved, null, saved.getStatus(), null, "Initial dossier creation");
+                saved,
+                null,
+                saved.getStatus(),
+                null,
+                saved.getStatusCode(),
+                null,
+                "Initial dossier creation");
 
         if (searchService != null) {
             searchService.indexDossier(saved);

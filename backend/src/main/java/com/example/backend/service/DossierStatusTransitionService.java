@@ -10,9 +10,13 @@ import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.DossierStatusHistoryRepository;
 import com.example.backend.util.TenantContext;
 import com.example.backend.workflow.DossierStatusCodes;
+import com.example.backend.workflow.DossierWorkflow;
+import com.example.backend.workflow.DossierWorkflowCatalog;
+import com.example.backend.workflow.DossierWorkflowResolver;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +35,34 @@ public class DossierStatusTransitionService {
     private final ActivityService activityService;
     private final ApplicationEventPublisher eventPublisher;
     private final Map<DossierStatus, Set<DossierStatus>> allowedTransitions;
+
+    private DossierWorkflowResolver workflowResolver;
+
+    /** Workflow publié par l'agence, sinon système : sert aux changements faits par le système. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWorkflowResolver(DossierWorkflowResolver workflowResolver) {
+        this.workflowResolver = workflowResolver;
+    }
+
+    /**
+     * Un changement de statut fait par le système (qualification automatique, signature…) suit le
+     * workflow du type de dossier : seulement une transition prévue et ouverte à tous. Sans cela,
+     * une démo B2B ou un mandat recevrait un code du pipeline des leads.
+     */
+    public boolean workflowAllows(Dossier dossier, String toCode) {
+        String caseType = DossierStatusCodes.effectiveCaseType(dossier.getCaseType());
+        String from =
+                dossier.getStatusCode() != null && !dossier.getStatusCode().isBlank()
+                        ? DossierStatusCodes.normalize(dossier.getStatusCode())
+                        : DossierStatusCodes.toCode(dossier.getStatus());
+        Optional<DossierWorkflow> workflow =
+                workflowResolver == null
+                        ? DossierWorkflowCatalog.systemWorkflow(caseType)
+                        : workflowResolver.resolve(dossier.getOrgId(), caseType);
+        return workflow.flatMap(w -> w.transition(from, toCode))
+                .map(rule -> rule.allowedRoles().isEmpty())
+                .orElse(false);
+    }
 
     public DossierStatusTransitionService(
             DossierStatusHistoryRepository historyRepository,

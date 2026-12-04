@@ -1,3 +1,19 @@
+# Changelog — v0.33-tests-t1-2026-12-04
+
+**Lot T1 de la stratégie de tests : transitions de statut et cohérence des données.**
+- **Matrice des transitions** (`TransitionMatrixBackendE2ETest`, 560 cas générés depuis `DossierWorkflowCatalog`) : chaque paire d'états de chaque type de dossier passe par `PATCH /status` (acceptée avec historique et statut projeté, ou refusée sans rien écrire), avec les exigences (rendez-vous, raison de perte) et les rôles ; `GET /transitions` comparé au catalogue pour agent, manager et admin.
+- **Contrôles de cohérence** (`DataInvariants`, 9 règles) lancés après chaque test E2E : historique, issue des dossiers clos, conditions suspensives, rendez-vous et tâches de la même agence, créneaux de visite, montants des factures, statut conforme au workflow. `@SkipDataInvariants("raison")` pour un test qui casse une donnée exprès.
+- **Effets après commit** (`TransitionEffectsBackendE2ETest`) : issue enregistrée à la clôture, conditions suspensives au compromis signé — jamais testés par l'API jusqu'ici (les autres tests sont annulés avant commit).
+- `asUser(org, sub, rôles)` dans `BaseBackendE2ETest` : droits calculés comme en production (un manager reçoit `ROLE_PRO`), contrairement à `jwtAs`.
+- `scripts/tests/untested_routes.py` : routes d'écriture sans test (196 sur 345), publiées dans le résumé de la CI ; la CI échoue si une nouvelle route arrive sans test.
+
+**Bugs trouvés et corrigés :**
+- « Visite faite » (mandats) exigeait un rendez-vous effectué sans l'annoncer : l'action était proposée puis refusée avec un message en anglais. L'exigence est maintenant déclarée dans le catalogue (`completedAppointment`), annoncée par `GET /transitions` et affichée sous le bouton.
+- L'historique de création d'une démo B2B ou d'un dossier de mandat enregistrait `CRM_NEW` au lieu de `B2B_NEW` / `CRM_MANDATE_PENDING` (parcours et suggestions faussés).
+- Qualification automatique et signature électronique écrivaient des statuts du pipeline des leads sur des démos B2B et des mandats : elles suivent désormais le workflow du type de dossier.
+- Visite réservée en ligne puis annulée par l'agence : le créneau restait bloqué (toute nouvelle réservation échouait en « créneau pris ») et le visiteur restait compté comme ayant une visite. L'annulation ou la suppression du rendez-vous annule la réservation et libère le créneau.
+- Durée des rendez-vous effectués mal mesurée dans les métriques (secondes de la minute au lieu de la durée).
+
 # Changelog — v0.32-navigation-2026-12-04
 
 **Menu de l'espace Pro réorganisé autour du travail de l'agence.** Une seule définition (`layout/navigation.ts`) pour la barre latérale, le tiroir mobile et la palette de commandes (Ctrl+K) : mêmes libellés, mêmes icônes, mêmes droits partout.

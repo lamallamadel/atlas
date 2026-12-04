@@ -13,6 +13,8 @@ public interface VisitBookingRepository extends JpaRepository<VisitBookingEntity
 
     Optional<VisitBookingEntity> findByToken(String token);
 
+    Optional<VisitBookingEntity> findByAppointmentId(Long appointmentId);
+
     /** Réservations encore à venir d'un numéro (plafond anti-abus). */
     long countByPhoneAndStatusAndStartTimeAfter(String phone, String status, LocalDateTime after);
 

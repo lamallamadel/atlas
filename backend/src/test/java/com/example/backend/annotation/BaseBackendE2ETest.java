@@ -6,17 +6,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.exception.ProblemDetail;
+import com.example.backend.invariants.DataInvariants;
+import com.example.backend.invariants.SkipDataInvariants;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.lang.reflect.Method;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.TestInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -30,11 +39,65 @@ public abstract class BaseBackendE2ETest {
     @Autowired(required = false)
     protected TestRestTemplate restTemplate;
 
-    @Autowired
-    protected MockMvc mockMvc;
+    @Autowired protected MockMvc mockMvc;
 
-    @Autowired
-    protected ObjectMapper objectMapper;
+    @Autowired protected ObjectMapper objectMapper;
+
+    @Autowired(required = false)
+    private JdbcTemplate invariantsJdbc;
+
+    @Autowired(required = false)
+    private JwtAuthenticationConverter jwtAuthenticationConverter;
+
+    @PersistenceContext private EntityManager invariantsEntityManager;
+
+    /**
+     * Après chaque test, les règles de cohérence des données ({@link DataInvariants}) doivent
+     * toutes tenir sur ce que le test a écrit (avant le rollback). Un test qui fabrique une donnée
+     * incohérente exprès le dit avec {@link SkipDataInvariants}.
+     */
+    @AfterEach
+    void checkDataInvariants(TestInfo info) {
+        if (invariantsJdbc == null || skipsInvariants(info)) {
+            return;
+        }
+        try {
+            invariantsEntityManager.flush();
+        } catch (RuntimeException notFlushable) {
+            // Transaction déjà en échec (exception attendue par le test) : rien de fiable à lire.
+            return;
+        }
+        List<DataInvariants.Violation> violations = new DataInvariants(invariantsJdbc).check();
+        assertThat(violations)
+                .as("Données incohérentes laissées par %s", info.getDisplayName())
+                .isEmpty();
+    }
+
+    private static boolean skipsInvariants(TestInfo info) {
+        boolean onClass =
+                info.getTestClass()
+                        .map(c -> c.isAnnotationPresent(SkipDataInvariants.class))
+                        .orElse(false);
+        boolean onMethod =
+                info.getTestMethod()
+                        .map((Method m) -> m.isAnnotationPresent(SkipDataInvariants.class))
+                        .orElse(false);
+        return onClass || onMethod;
+    }
+
+    /**
+     * Utilisateur authentifié comme en production : les droits sont calculés par le convertisseur
+     * de l'application ({@code SecurityConfig}), qui donne par exemple {@code ROLE_PRO} aux agents
+     * et aux managers. À préférer à {@link #jwtAs} pour tester des droits.
+     */
+    protected RequestPostProcessor asUser(String orgId, String subject, String... realmRoles) {
+        Jwt token = createMockJwt(orgId, subject, realmRoles);
+        if (jwtAuthenticationConverter == null) {
+            return jwtAs(orgId, subject, realmRoles);
+        }
+        return jwt().jwt(token)
+                .authorities(j -> jwtAuthenticationConverter.convert(j).getAuthorities());
+    }
 
     protected HttpHeaders buildHeaders(String tenantId, String correlationId) {
         HttpHeaders headers = new HttpHeaders();
@@ -110,8 +173,7 @@ public abstract class BaseBackendE2ETest {
     }
 
     /**
-     * Creates a mock JWT token for testing with the specified organization ID. The
-     * JWT includes
+     * Creates a mock JWT token for testing with the specified organization ID. The JWT includes
      * necessary claims for authentication and authorization.
      *
      * @param orgId The organization ID to include in the JWT claims
@@ -122,13 +184,12 @@ public abstract class BaseBackendE2ETest {
     }
 
     /**
-     * Creates a mock JWT token for testing with specified organization ID, subject,
-     * and roles. The
+     * Creates a mock JWT token for testing with specified organization ID, subject, and roles. The
      * JWT includes necessary claims for authentication and authorization.
      *
-     * @param orgId   The organization ID to include in the JWT claims
+     * @param orgId The organization ID to include in the JWT claims
      * @param subject The subject (user ID) to include in the JWT
-     * @param roles   The roles to assign to the user
+     * @param roles The roles to assign to the user
      * @return A mock JWT token
      */
     protected Jwt createMockJwt(String orgId, String subject, String... roles) {
@@ -150,15 +211,16 @@ public abstract class BaseBackendE2ETest {
 
     /** Comme {@link #jwtWithRoles} pour un utilisateur précis ({@code sub}). */
     protected RequestPostProcessor jwtAs(String orgId, String subject, String... roles) {
-        String[] effectiveRoles = (roles == null || roles.length == 0) ? new String[] { "ADMIN" } : roles;
-        List<GrantedAuthority> authorities = Arrays.stream(effectiveRoles)
-                .filter(role -> role != null && !role.isBlank())
-                .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
-                .map(SimpleGrantedAuthority::new)
-                .map(authority -> (GrantedAuthority) authority)
-                .toList();
+        String[] effectiveRoles =
+                (roles == null || roles.length == 0) ? new String[] {"ADMIN"} : roles;
+        List<GrantedAuthority> authorities =
+                Arrays.stream(effectiveRoles)
+                        .filter(role -> role != null && !role.isBlank())
+                        .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
+                        .map(SimpleGrantedAuthority::new)
+                        .map(authority -> (GrantedAuthority) authority)
+                        .toList();
 
-        return jwt().jwt(createMockJwt(orgId, subject, effectiveRoles))
-                .authorities(authorities);
+        return jwt().jwt(createMockJwt(orgId, subject, effectiveRoles)).authorities(authorities);
     }
 }

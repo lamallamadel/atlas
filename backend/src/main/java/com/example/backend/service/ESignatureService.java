@@ -15,6 +15,7 @@ import com.example.backend.repository.ContractTemplateRepository;
 import com.example.backend.repository.DocumentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.SignatureRequestRepository;
+import com.example.backend.workflow.DossierStatusCodes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -330,7 +331,10 @@ public class ESignatureService {
             DossierStatus fromStatus = dossier.getStatus();
             DossierStatus toStatus = DossierStatus.APPOINTMENT;
 
-            if (dossierStatusTransitionService.isTransitionAllowed(fromStatus, toStatus)) {
+            // Workflow du type de dossier : pas de code du pipeline des leads sur un mandat.
+            if (dossierStatusTransitionService.workflowAllows(
+                    dossier, DossierStatusCodes.CRM_VISIT_PLANNED)) {
+                String fromCode = dossier.getStatusCode();
                 dossier.setStatus(toStatus);
                 dossierRepository.save(dossier);
 
@@ -338,6 +342,8 @@ public class ESignatureService {
                         dossier,
                         fromStatus,
                         toStatus,
+                        fromCode,
+                        DossierStatusCodes.CRM_VISIT_PLANNED,
                         signatureRequest.getCreatedBy(),
                         "Signature completed, transitioning to APPOINTMENT");
 

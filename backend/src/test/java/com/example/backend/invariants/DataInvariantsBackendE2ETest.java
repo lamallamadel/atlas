@@ -1,0 +1,200 @@
+package com.example.backend.invariants;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.example.backend.annotation.BackendE2ETest;
+import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.utils.BackendE2ETestDataBuilder;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Chaque règle de {@link DataInvariants} détecte la donnée cassée qu'elle décrit (et une base
+ * cohérente n'en viole aucune). Les données sont cassées exprès : la classe est dispensée du
+ * contrôle automatique de fin de test.
+ */
+@BackendE2ETest
+@SkipDataInvariants("ce test fabrique des données incohérentes pour vérifier les règles")
+class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
+
+    private static final String ORG = "ORG-001";
+    private static final String OTHER = "ORG-AUTRE";
+
+    @Autowired private BackendE2ETestDataBuilder testDataBuilder;
+    @Autowired private JdbcTemplate jdbc;
+    @PersistenceContext private EntityManager entityManager;
+
+    private final Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+
+    private Dossier dossier(DossierStatus status) {
+        Dossier d =
+                testDataBuilder
+                        .dossierBuilder()
+                        .withOrgId(ORG)
+                        .withLeadName("Invariant")
+                        .withLeadPhone("+212699" + System.nanoTime() % 1_000_000)
+                        .withStatus(status)
+                        .persist();
+        entityManager.flush();
+        return d;
+    }
+
+    private List<String> violated() {
+        entityManager.flush();
+        return new DataInvariants(jdbc)
+                .check().stream().map(DataInvariants.Violation::rule).toList();
+    }
+
+    @Test
+    void coherentData_violatesNothing() {
+        dossier(DossierStatus.QUALIFIED);
+        assertThat(violated()).isEmpty();
+    }
+
+    @Test
+    void historyOfAnotherAgency() {
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO dossier_status_history (org_id, dossier_id, from_status, to_status,"
+                        + " from_code, to_code, transitioned_at, created_at) VALUES (?, ?, 'NEW',"
+                        + " 'QUALIFIED', 'CRM_NEW', 'CRM_QUALIFIED', ?, ?)",
+                OTHER,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).contains("historique-meme-agence");
+    }
+
+    @Test
+    void lastHistoryDisagreesWithTheStatus() {
+        Dossier d = dossier(DossierStatus.NEW);
+        jdbc.update(
+                "INSERT INTO dossier_status_history (org_id, dossier_id, from_status, to_status,"
+                        + " from_code, to_code, transitioned_at, created_at) VALUES (?, ?, 'NEW',"
+                        + " 'QUALIFIED', 'CRM_NEW', 'CRM_QUALIFIED', ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).contains("historique-dernier-statut");
+    }
+
+    @Test
+    void outcomeOfAnOpenDossier() {
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO dossier_outcome (org_id, dossier_id, outcome, dossier_created_at,"
+                        + " closed_at, days_to_close, learnable, feature_version, created_at,"
+                        + " updated_at) VALUES (?, ?, 'WON', ?, ?, 0, FALSE, 'v2-h72', ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now,
+                now,
+                now);
+        assertThat(violated()).contains("issue-dossier-clos");
+    }
+
+    @Test
+    void closingConditionOfAnotherAgency() {
+        Dossier d = dossier(DossierStatus.APPOINTMENT);
+        jdbc.update(
+                "INSERT INTO closing_condition (org_id, dossier_id, code, label, party, status,"
+                        + " position, remind_client, reminder_count, created_at, updated_at)"
+                        + " VALUES (?, ?, 'CREDIT', 'Crédit', 'BUYER', 'PENDING', 0, FALSE, 0, ?,"
+                        + " ?)",
+                OTHER,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).contains("condition-suspensive-meme-agence");
+    }
+
+    @Test
+    void appointmentOfAnotherAgency() {
+        Dossier d = dossier(DossierStatus.APPOINTMENT);
+        testDataBuilder
+                .appointmentBuilder()
+                .withOrgId(ORG)
+                .withDossier(d)
+                .withTimeRange(
+                        LocalDateTime.now().plusDays(1),
+                        LocalDateTime.now().plusDays(1).plusHours(1))
+                .persist();
+        entityManager.flush();
+        jdbc.update("UPDATE appointment SET org_id = ? WHERE dossier_id = ?", OTHER, d.getId());
+        assertThat(violated()).contains("rendez-vous-meme-agence");
+    }
+
+    @Test
+    void taskOfAnotherAgency() {
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO task (org_id, dossier_id, title, priority, status, created_at,"
+                        + " updated_at) VALUES (?, ?, 'Rappeler', 'MEDIUM', 'TODO', ?, ?)",
+                OTHER,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).contains("tache-meme-agence");
+    }
+
+    @Test
+    void cancelledBookingStillHoldsItsSlot() {
+        Dossier d = dossier(DossierStatus.APPOINTMENT);
+        jdbc.update(
+                "INSERT INTO visit_booking (org_id, annonce_id, dossier_id, appointment_id,"
+                        + " agent_id, token, start_time, end_time, status, slot_key, created_at,"
+                        + " updated_at) VALUES (?, 1, ?, 999999, 'agent', 'tok-invariant', ?, ?,"
+                        + " 'CANCELLED', 'agent|slot', ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now,
+                now,
+                now);
+        assertThat(violated()).contains("reservation-creneau");
+    }
+
+    @Test
+    void invoiceTotalIsNotHtPlusTva() {
+        jdbc.update(
+                "INSERT INTO agency_invoice (org_id, number, status, plan, billing_period,"
+                        + " period_start, period_end, amount_ht_cents, tva_cents, amount_ttc_cents,"
+                        + " payment_method, issued_at, due_at, lines_json, created_at, updated_at)"
+                        + " VALUES (?, 'ATL-2026-99999', 'ISSUED', 'AGENCE', 'MONTHLY', ?, ?,"
+                        + " 129000, 25800, 154000, 'TRANSFER', ?, ?, '[]', ?, ?)",
+                ORG,
+                now,
+                now,
+                now,
+                now,
+                now,
+                now);
+        assertThat(violated()).contains("facture-montants");
+    }
+
+    @Test
+    void statusCodeOutsideTheWorkflowOrBadlyProjected() {
+        Dossier outside = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "UPDATE dossier SET case_type = 'CRM_LEAD_B2B_DEMO', status_code = 'CRM_QUALIFIED'"
+                        + " WHERE id = ?",
+                outside.getId());
+        assertThat(violated()).contains("statut-du-workflow");
+
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_LEAD' WHERE id = ?", outside.getId());
+        assertThat(violated()).doesNotContain("statut-du-workflow");
+
+        jdbc.update("UPDATE dossier SET status = 'WON' WHERE id = ?", outside.getId());
+        assertThat(violated()).contains("statut-du-workflow");
+    }
+}

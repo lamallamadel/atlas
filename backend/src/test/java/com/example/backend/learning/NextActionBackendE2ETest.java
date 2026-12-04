@@ -276,6 +276,7 @@ class NextActionBackendE2ETest extends BaseBackendE2ETest {
         // Le dossier est perdu sans avoir bougé : la suggestion est close avec lui.
         d.setStatus(DossierStatus.LOST);
         dossiers.saveAndFlush(d);
+        history(org, d, "CRM_QUALIFIED", "CRM_CLOSED_LOST", "QUALIFIED", "LOST", now);
         assertThat(service.detect(org, now.plusDays(1)).closed()).isEqualTo(1);
         assertThat(signalsOf(d).get(0).getResolution()).isEqualTo(NextActionSignalEntity.CLOSED);
     }

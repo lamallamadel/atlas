@@ -440,6 +440,28 @@ public class VisitBookingService {
     }
 
     @Transactional
+    /**
+     * L'agence annule ou supprime le rendez-vous d'une visite réservée en ligne : la réservation
+     * est annulée et son créneau libéré. Sans cela, le créneau paraît libre mais toute nouvelle
+     * réservation échoue (SLOT_TAKEN), et le visiteur reste compté comme ayant une visite prévue.
+     */
+    @org.springframework.context.event.EventListener
+    public void onAppointmentCancelled(com.example.backend.event.AppointmentCancelledEvent event) {
+        orgScope.run(
+                event.orgId(),
+                () ->
+                        bookings.findByAppointmentId(event.appointmentId())
+                                .filter(b -> VisitBookingEntity.BOOKED.equals(b.getStatus()))
+                                .ifPresent(
+                                        b -> {
+                                            b.setStatus(VisitBookingEntity.CANCELLED);
+                                            b.setCancelledAt(LocalDateTime.now());
+                                            b.setSlotKey(null);
+                                            b.setUpdatedAt(LocalDateTime.now());
+                                            bookings.save(b);
+                                        }));
+    }
+
     public BookingView cancel(String token) {
         return cancel(token, now());
     }

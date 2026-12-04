@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.dto.AppointmentUpdateRequest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
@@ -26,6 +27,7 @@ import com.example.backend.repository.NotificationRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.OutboundMessageRepository;
+import com.example.backend.service.AppointmentService;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.example.backend.visits.VisitBookingService.Availability;
 import com.example.backend.visits.VisitBookingService.BookingRequest;
@@ -66,6 +68,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private VisitBookingService visits;
     @Autowired private VisitConfirmationService confirmations;
     @Autowired private OrgScope orgScope;
+    @Autowired private AppointmentService appointmentService;
 
     @BeforeEach
     void agency() {
@@ -382,15 +385,48 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
         assertThatThrownBy(() -> visits.cancel(v.token(), NOW.plusDays(2)))
                 .hasMessageContaining("NOT_CANCELLABLE");
 
-        orgScope.run(
-                ORG,
-                () -> {
-                    AppointmentEntity rdv =
-                            appointments.findById(b.getAppointmentId()).orElseThrow();
-                    rdv.setStatus(AppointmentStatus.CANCELLED);
-                    appointments.save(rdv);
-                });
-        assertThat(visits.status(b, NOW)).isEqualTo("CANCELLED");
+        // L'agence annule le rendez-vous depuis l'agenda (même chemin que l'API).
+        cancelFromTheAgenda(b.getAppointmentId());
+        VisitBookingEntity after = bookings.findById(b.getId()).orElseThrow();
+        assertThat(visits.status(after, NOW)).isEqualTo("CANCELLED");
+        assertThat(after.getStatus()).isEqualTo(VisitBookingEntity.CANCELLED);
+        assertThat(after.getSlotKey()).as("créneau libéré").isNull();
+    }
+
+    @Test
+    void slotCancelledByTheAgencyCanBeBookedAgain_evenByTheSameVisitor() {
+        open();
+        member("agent-a");
+        Annonce a = annonce("agent-a");
+        BookingView first =
+                visits.book(a.getId(), request(at(1, 10), "0611223344"), null, null, NOW);
+        VisitBookingEntity b = bookings.findByToken(first.token()).orElseThrow();
+
+        cancelFromTheAgenda(b.getAppointmentId());
+
+        BookingView again =
+                visits.book(a.getId(), request(at(1, 10), "0611223344"), null, null, NOW);
+        assertThat(again.token()).isNotEqualTo(first.token());
+        assertThat(bookings.findByToken(again.token()).orElseThrow().getSlotKey()).isNotNull();
+    }
+
+    @Test
+    void deletingTheAppointmentReleasesTheSlot() {
+        open();
+        member("agent-a");
+        Annonce a = annonce("agent-a");
+        BookingView v = visits.book(a.getId(), request(at(1, 10), "0611223344"), null, null, NOW);
+        VisitBookingEntity b = bookings.findByToken(v.token()).orElseThrow();
+
+        orgScope.run(ORG, () -> appointmentService.delete(b.getAppointmentId()));
+
+        assertThat(bookings.findById(b.getId()).orElseThrow().getSlotKey()).isNull();
+    }
+
+    private void cancelFromTheAgenda(Long appointmentId) {
+        AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
+        cancel.setStatus(AppointmentStatus.CANCELLED);
+        orgScope.run(ORG, () -> appointmentService.update(appointmentId, cancel));
     }
 
     @Test

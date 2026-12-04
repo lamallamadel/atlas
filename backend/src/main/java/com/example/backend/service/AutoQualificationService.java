@@ -8,6 +8,7 @@ import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.LeadScoreRepository;
 import com.example.backend.repository.LeadScoringConfigRepository;
 import com.example.backend.util.TenantContext;
+import com.example.backend.workflow.DossierStatusCodes;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.slf4j.Logger;
@@ -75,9 +76,11 @@ public class AutoQualificationService {
                                 configRepository.findActiveConfig(dossier.getOrgId()).orElse(null);
 
                         if (config != null
-                                && score.getTotalScore()
-                                        >= config.getAutoQualificationThreshold()) {
+                                && score.getTotalScore() >= config.getAutoQualificationThreshold()
+                                && transitionService.workflowAllows(
+                                        dossier, DossierStatusCodes.CRM_QUALIFYING)) {
                             DossierStatus currentStatus = dossier.getStatus();
+                            String currentCode = dossier.getStatusCode();
                             dossier.setStatus(DossierStatus.QUALIFYING);
                             dossier.setUpdatedAt(LocalDateTime.now());
                             dossierRepository.save(dossier);
@@ -86,6 +89,8 @@ public class AutoQualificationService {
                                     dossier,
                                     currentStatus,
                                     DossierStatus.QUALIFYING,
+                                    currentCode,
+                                    DossierStatusCodes.CRM_QUALIFYING,
                                     "system",
                                     "Auto-qualified based on lead score: " + score.getTotalScore());
 

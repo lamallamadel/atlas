@@ -8,6 +8,9 @@ import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ReminderStrategy;
+import com.example.backend.event.AppointmentCancelledEvent;
+import com.example.backend.event.AppointmentCompletedEvent;
+import com.example.backend.event.AppointmentCreatedEvent;
 import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.util.TenantContext;
@@ -19,15 +22,12 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import org.springframework.context.ApplicationEventPublisher;
-import com.example.backend.event.AppointmentCreatedEvent;
-import com.example.backend.event.AppointmentCompletedEvent;
 
 @Service
 public class AppointmentService {
@@ -151,12 +151,19 @@ public class AppointmentService {
                 && updated.getStatus() == AppointmentStatus.COMPLETED) {
             metricsService.incrementAppointmentsCompleted();
             metricsService.recordAppointmentDurationSeconds(
-                    -updated.getStartTime().getSecond() + updated.getEndTime().getSecond());
+                    java.time.Duration.between(updated.getStartTime(), updated.getEndTime())
+                            .getSeconds());
             logAppointmentCompletedActivity(updated);
-            eventPublisher.publishEvent(new AppointmentCompletedEvent(this, updated, updated.getUpdatedBy()));
+            eventPublisher.publishEvent(
+                    new AppointmentCompletedEvent(this, updated, updated.getUpdatedBy()));
         } else if (oldStatus != AppointmentStatus.SCHEDULED
                 && updated.getStatus() == AppointmentStatus.SCHEDULED) {
             logAppointmentScheduledActivity(updated);
+        }
+
+        if (oldStatus != AppointmentStatus.CANCELLED
+                && updated.getStatus() == AppointmentStatus.CANCELLED) {
+            eventPublisher.publishEvent(new AppointmentCancelledEvent(updated.getId(), orgId));
         }
 
         if (!warnings.isEmpty()) {
@@ -185,6 +192,7 @@ public class AppointmentService {
             throw new EntityNotFoundException("Appointment not found with id: " + id);
         }
 
+        eventPublisher.publishEvent(new AppointmentCancelledEvent(appointment.getId(), orgId));
         appointmentRepository.delete(appointment);
     }
 

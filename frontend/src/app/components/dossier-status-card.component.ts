@@ -72,6 +72,9 @@ export function transitionErrorMessage(err: unknown): string {
               @if (t.requires.includes('appointment')) {
                 <span class="st-hint">Nécessite un rendez-vous planifié</span>
               }
+              @if (t.requires.includes('completedAppointment')) {
+                <span class="st-hint">Nécessite un rendez-vous marqué effectué</span>
+              }
             }
           </div>
         } @else {

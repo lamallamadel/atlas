@@ -52,6 +52,18 @@ describe('DossierStatusCardComponent', () => {
     expect(text(el)).toContain('Nécessite un rendez-vous planifié');
   });
 
+  it('announces a visit that needs a completed appointment (mandates)', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush({
+      caseType: 'CRM_MANDATE_SALE', statusCode: 'CRM_VISIT_PLANNED', statusLabel: 'Visite planifiée', stage: 'OPEN',
+      transitions: [{ statusCode: 'CRM_VISIT_DONE', label: 'Visite faite', stage: 'OPEN', requires: ['completedAppointment'], reasons: [] }],
+    });
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Nécessite un rendez-vous marqué effectué');
+  });
+
   it('moves to a status that needs nothing more', () => {
     const fixture = create();
     const cmp = fixture.componentInstance;

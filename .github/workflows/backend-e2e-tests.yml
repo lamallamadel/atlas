@@ -7,6 +7,7 @@ on:
       - develop
     paths:
       - 'backend/**'
+      - 'scripts/tests/**'
       - '.github/workflows/backend-e2e-tests.yml'
   push:
     branches:
@@ -28,11 +29,17 @@ jobs:
   backend-h2:
     name: E2E Tests (H2)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Matrice des transitions + contrôles de cohérence : la suite dépasse 10 min.
+    timeout-minutes: 30
     
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Routes d'écriture sans test (pas de nouvelle)
+        run: |
+          python3 scripts/tests/untested_routes.py --check
+          python3 scripts/tests/untested_routes.py >> "$GITHUB_STEP_SUMMARY"
       
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -146,7 +153,7 @@ jobs:
   backend-postgres:
     name: E2E Tests (PostgreSQL)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     
     steps:
       - name: Checkout code

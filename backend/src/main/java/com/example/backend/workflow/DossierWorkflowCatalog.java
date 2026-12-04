@@ -58,7 +58,11 @@ public final class DossierWorkflowCatalog {
                     new State(MANDATE_SIGNED, Stage.OPEN, FunnelStep.QUALIFICATION, List.of()),
                     new State(LISTED, Stage.OPEN, FunnelStep.QUALIFICATION, List.of()),
                     new State(CRM_VISIT_PLANNED, Stage.OPEN, FunnelStep.VISIT, List.of()),
-                    new State(VISIT_DONE, Stage.OPEN, FunnelStep.VISIT, List.of()),
+                    new State(
+                            VISIT_DONE,
+                            Stage.OPEN,
+                            FunnelStep.VISIT,
+                            List.of("completedAppointment")),
                     new State(OFFER_RECEIVED, Stage.OPEN, FunnelStep.OFFER, List.of()),
                     new State(NEGOTIATION, Stage.OPEN, FunnelStep.OFFER, List.of()),
                     new State(COMPROMISE_SIGNED, Stage.OPEN, FunnelStep.CLOSING, List.of()),

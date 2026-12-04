@@ -223,12 +223,15 @@ class JourneyBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void mandateDossiersShowOfferAndCompromise() {
         for (int i = 0; i < 6; i++) {
+            // Statut actuel = dernier état de l'historique, projeté comme le fait l'application.
+            String code =
+                    i == 0 ? "CRM_COMPROMISE_SIGNED" : i < 4 ? "CRM_OFFER_RECEIVED" : "CRM_LISTED";
             Dossier m =
                     dossier(
                             "CRM_MANDATE_SALE",
                             DossierSource.WEB,
-                            DossierStatus.QUALIFIED,
-                            i < 4 ? "CRM_OFFER_RECEIVED" : "CRM_LISTED",
+                            i < 4 ? DossierStatus.APPOINTMENT : DossierStatus.QUALIFIED,
+                            code,
                             30);
             history(m, "CRM_MANDATE_PENDING", "CRM_MANDATE_SIGNED", "QUALIFIED", 28);
             history(m, "CRM_MANDATE_SIGNED", "CRM_LISTED", "QUALIFIED", 25);
