@@ -37,6 +37,14 @@ public class AnalyticsController {
             description = "Generates a signed JWT URL for embedding Metabase dashboards")
     public ResponseEntity<MetabaseEmbedResponse> generateMetabaseEmbedUrl(
             @RequestBody MetabaseEmbedRequest request) {
+        // Le paramètre d'agence est imposé par le serveur et signé : un client ne choisit pas
+        // l'agence dont il voit les chiffres.
+        Map<String, Object> params =
+                request.getParams() != null
+                        ? new java.util.HashMap<>(request.getParams())
+                        : new java.util.HashMap<>();
+        params.put("org_id", com.example.backend.util.TenantContext.getOrgId());
+        request.setParams(params);
         MetabaseEmbedResponse response = metabaseDashboardService.generateEmbedUrl(request);
         return ResponseEntity.ok(response);
     }
@@ -46,6 +54,8 @@ public class AnalyticsController {
     @Operation(summary = "Generate Metabase question embed URL")
     public ResponseEntity<MetabaseEmbedResponse> generateQuestionEmbedUrl(
             @PathVariable String questionId, @RequestBody Map<String, Object> params) {
+        params = params != null ? new java.util.HashMap<>(params) : new java.util.HashMap<>();
+        params.put("org_id", com.example.backend.util.TenantContext.getOrgId());
         MetabaseEmbedResponse response =
                 metabaseDashboardService.generateQuestionEmbedUrl(questionId, params, 10L);
         return ResponseEntity.ok(response);
@@ -57,7 +67,7 @@ public class AnalyticsController {
     public ResponseEntity<Map<String, String>> getMetabaseSSOToken(Authentication authentication) {
         String userId = authentication.getName();
         String email = authentication.getName();
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
 
         String token = metabaseDashboardService.authenticateWithSSO(userId, email, orgId);
         return ResponseEntity.ok(Map.of("token", token));
@@ -72,7 +82,7 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         AnalyticsResponse response = analyticsService.getCohortAnalysis(orgId, startDate, endDate);
         return ResponseEntity.ok(response);
     }
@@ -86,7 +96,7 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         AnalyticsResponse response =
                 analyticsService.getFunnelVisualization(orgId, startDate, endDate);
         return ResponseEntity.ok(response);
@@ -101,7 +111,7 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         AnalyticsResponse response =
                 analyticsService.getAgentPerformanceLeaderboard(orgId, startDate, endDate);
         return ResponseEntity.ok(response);
@@ -116,7 +126,7 @@ public class AnalyticsController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         AnalyticsResponse response =
                 analyticsService.getPropertyMarketTrends(orgId, startDate, endDate);
         return ResponseEntity.ok(response);
@@ -129,7 +139,7 @@ public class AnalyticsController {
             description = "Returns revenue forecast using historical patterns")
     public ResponseEntity<AnalyticsResponse> getRevenueForecast(
             @RequestParam(defaultValue = "6") int forecastMonths, Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         AnalyticsResponse response = analyticsService.getRevenueForecast(orgId, forecastMonths);
         return ResponseEntity.ok(response);
     }

@@ -76,6 +76,8 @@ public class ReferentialController {
     }
 
     @PostMapping
+    // Référentiels de l'agence (raisons de perte, sources…) : réglage de l'administrateur.
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Auditable(action = "CREATE", entityType = "REFERENTIAL")
     @Operation(summary = "Create referential", description = "Creates a new referential item")
     public ResponseEntity<ReferentialResponse> create(
@@ -90,6 +92,8 @@ public class ReferentialController {
     }
 
     @PutMapping("/{id}")
+    // Référentiels de l'agence (raisons de perte, sources…) : réglage de l'administrateur.
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Auditable(action = "UPDATE", entityType = "REFERENTIAL")
     @Operation(
             summary = "Update referential",
@@ -106,6 +110,8 @@ public class ReferentialController {
     }
 
     @DeleteMapping("/{id}")
+    // Référentiels de l'agence (raisons de perte, sources…) : réglage de l'administrateur.
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Auditable(action = "DELETE", entityType = "REFERENTIAL")
     @Operation(
             summary = "Delete referential",

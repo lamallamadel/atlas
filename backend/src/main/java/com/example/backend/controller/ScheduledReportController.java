@@ -16,6 +16,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+// Rapports de l'agence envoyés par e-mail, à des adresses libres : managers et administrateur
+// (comme la page Rapports).
+@org.springframework.security.access.prepost.PreAuthorize(
+        "hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
 @RequestMapping("/api/v1/scheduled-reports")
 @Tag(name = "Scheduled Reports", description = "Automated report scheduling and delivery")
 public class ScheduledReportController {
@@ -27,20 +31,20 @@ public class ScheduledReportController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
     @Operation(
             summary = "Create scheduled report",
             description = "Creates a new scheduled report configuration")
     public ResponseEntity<ScheduledReportResponse> createScheduledReport(
             @Valid @RequestBody ScheduledReportRequest request, Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         ScheduledReportResponse response =
                 scheduledReportService.createScheduledReport(orgId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
     @Operation(
             summary = "List scheduled reports",
             description = "Returns a paginated list of scheduled reports")
@@ -48,7 +52,7 @@ public class ScheduledReportController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         Pageable pageable = PageRequest.of(page, size);
         Page<ScheduledReportResponse> response =
                 scheduledReportService.getScheduledReports(orgId, pageable);
@@ -56,19 +60,19 @@ public class ScheduledReportController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
     @Operation(
             summary = "Get scheduled report",
             description = "Returns a single scheduled report by ID")
     public ResponseEntity<ScheduledReportResponse> getScheduledReport(
             @PathVariable Long id, Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         ScheduledReportResponse response = scheduledReportService.getScheduledReport(id, orgId);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
     @Operation(
             summary = "Update scheduled report",
             description = "Updates an existing scheduled report")
@@ -76,18 +80,18 @@ public class ScheduledReportController {
             @PathVariable Long id,
             @Valid @RequestBody ScheduledReportRequest request,
             Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         ScheduledReportResponse response =
                 scheduledReportService.updateScheduledReport(id, orgId, request);
         return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Delete scheduled report", description = "Deletes a scheduled report")
     public ResponseEntity<Void> deleteScheduledReport(
             @PathVariable Long id, Authentication authentication) {
-        String orgId = "default";
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
         scheduledReportService.deleteScheduledReport(id, orgId);
         return ResponseEntity.noContent().build();
     }

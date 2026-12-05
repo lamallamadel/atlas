@@ -107,7 +107,9 @@ public class CustomQueryService {
         CustomQueryEntity query = getCustomQuery(id, orgId);
 
         if (!query.getIsApproved()) {
-            throw new RuntimeException("Query must be approved before execution");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cette requête doit être approuvée avant d'être exécutée.");
         }
 
         logger.info("Executing custom query: {} for org: {}", id, orgId);
@@ -119,20 +121,30 @@ public class CustomQueryService {
 
             String sql = query.getSqlQuery();
 
-            for (Map.Entry<String, Object> entry : params.entrySet()) {
-                sql = sql.replace(":" + entry.getKey(), "'" + entry.getValue().toString() + "'");
-            }
-
+            // Paramètres liés par le pilote, jamais recopiés dans le texte SQL (avant : injection
+            // possible par une valeur contenant une apostrophe).
             Query nativeQuery = entityManager.createNativeQuery(sql);
+            if (params != null) {
+                for (Map.Entry<String, Object> entry : params.entrySet()) {
+                    if (!entry.getKey().matches("[A-Za-z_][A-Za-z0-9_]*")
+                            || !sql.contains(":" + entry.getKey())) {
+                        throw new IllegalArgumentException(
+                                "Paramètre inconnu de la requête : " + entry.getKey());
+                    }
+                    nativeQuery.setParameter(entry.getKey(), entry.getValue());
+                }
+            }
 
             nativeQuery.setMaxResults(1000);
 
             @SuppressWarnings("unchecked")
-            List<Object[]> results = nativeQuery.getResultList();
+            List<Object> results = nativeQuery.getResultList();
 
             List<Map<String, Object>> formattedResults = new ArrayList<>();
 
-            for (Object[] row : results) {
+            // Une requête d'une seule colonne renvoie des valeurs, pas des tableaux.
+            for (Object raw : results) {
+                Object[] row = raw instanceof Object[] cols ? cols : new Object[] {raw};
                 Map<String, Object> rowMap = new HashMap<>();
                 for (int i = 0; i < row.length; i++) {
                     rowMap.put("col_" + i, row[i]);
@@ -145,6 +157,8 @@ public class CustomQueryService {
 
             return formattedResults;
 
+        } catch (IllegalArgumentException invalid) {
+            throw invalid;
         } catch (Exception e) {
             logger.error("Error executing custom query: {}", id, e);
             throw new RuntimeException("Query execution failed: " + e.getMessage());

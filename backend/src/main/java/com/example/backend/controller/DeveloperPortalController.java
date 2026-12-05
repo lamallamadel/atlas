@@ -21,7 +21,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/developer")
 @Tag(name = "Developer Portal", description = "API key and webhook management for developers")
-@PreAuthorize("isAuthenticated()")
+// Clés d'API et webhooks de l'agence : l'administrateur (avant : tout membre, y compris un
+// agent, pouvait créer une clé d'accès à toutes les données de l'agence).
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class DeveloperPortalController {
 
     private final ApiKeyService apiKeyService;
@@ -40,14 +42,18 @@ public class DeveloperPortalController {
     @PostMapping("/api-keys")
     @Operation(summary = "Create API key", description = "Generate a new API key")
     public ResponseEntity<ApiKeyResponse> createApiKey(
-            @RequestAttribute("orgId") String orgId,
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
             @Valid @RequestBody CreateApiKeyRequest request) {
+        String orgId = currentOrg();
         ApiKeyService.ApiKeyCreateResult result =
                 apiKeyService.createApiKey(
                         orgId,
                         request.getName(),
                         request.getDescription(),
-                        request.getTier(),
+                        // Le niveau (quota d'appels) suit l'offre : seule la plateforme le relève.
+                        com.example.backend.util.CurrentUser.hasAnyRole("SUPER_ADMIN")
+                                ? request.getTier()
+                                : com.example.backend.entity.ApiKeyEntity.ApiTier.FREE,
                         request.getScopes(),
                         request.getExpiresAt());
 
@@ -60,7 +66,8 @@ public class DeveloperPortalController {
     @GetMapping("/api-keys")
     @Operation(summary = "List API keys", description = "Get all API keys for the organization")
     public ResponseEntity<List<ApiKeyResponse>> listApiKeys(
-            @RequestAttribute("orgId") String orgId) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId) {
+        String orgId = currentOrg();
         List<ApiKeyResponse> keys =
                 apiKeyService.getApiKeysByOrg(orgId).stream()
                         .map(ApiKeyResponse::from)
@@ -71,7 +78,9 @@ public class DeveloperPortalController {
     @GetMapping("/api-keys/{id}")
     @Operation(summary = "Get API key", description = "Get details of a specific API key")
     public ResponseEntity<ApiKeyResponse> getApiKey(
-            @RequestAttribute("orgId") String orgId, @PathVariable Long id) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
+            @PathVariable Long id) {
+        String orgId = currentOrg();
         return apiKeyService
                 .getApiKey(id, orgId)
                 .map(ApiKeyResponse::from)
@@ -82,7 +91,9 @@ public class DeveloperPortalController {
     @DeleteMapping("/api-keys/{id}")
     @Operation(summary = "Revoke API key", description = "Revoke an API key")
     public ResponseEntity<Void> revokeApiKey(
-            @RequestAttribute("orgId") String orgId, @PathVariable Long id) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
+            @PathVariable Long id) {
+        String orgId = currentOrg();
         apiKeyService.revokeApiKey(id, orgId);
         return ResponseEntity.noContent().build();
     }
@@ -90,9 +101,10 @@ public class DeveloperPortalController {
     @GetMapping("/api-keys/{id}/usage")
     @Operation(summary = "Get API key usage", description = "Get usage statistics for an API key")
     public ResponseEntity<List<Map<String, Object>>> getApiKeyUsage(
-            @RequestAttribute("orgId") String orgId,
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
             @PathVariable Long id,
             @RequestParam(required = false, defaultValue = "30") int days) {
+        String orgId = currentOrg();
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = endDate.minusDays(days);
 
@@ -115,8 +127,9 @@ public class DeveloperPortalController {
     @PostMapping("/webhooks")
     @Operation(summary = "Create webhook subscription", description = "Subscribe to webhook events")
     public ResponseEntity<WebhookSubscriptionResponse> createWebhookSubscription(
-            @RequestAttribute("orgId") String orgId,
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
             @Valid @RequestBody CreateWebhookSubscriptionRequest request) {
+        String orgId = currentOrg();
         WebhookSubscriptionEntity subscription =
                 webhookService.createSubscription(
                         orgId,
@@ -134,7 +147,8 @@ public class DeveloperPortalController {
             summary = "List webhook subscriptions",
             description = "Get all webhook subscriptions")
     public ResponseEntity<List<WebhookSubscriptionResponse>> listWebhookSubscriptions(
-            @RequestAttribute("orgId") String orgId) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId) {
+        String orgId = currentOrg();
         List<WebhookSubscriptionResponse> subscriptions =
                 webhookService.getSubscriptionsByOrg(orgId).stream()
                         .map(s -> WebhookSubscriptionResponse.from(s, false))
@@ -147,7 +161,9 @@ public class DeveloperPortalController {
             summary = "Get webhook subscription",
             description = "Get details of a webhook subscription")
     public ResponseEntity<WebhookSubscriptionResponse> getWebhookSubscription(
-            @RequestAttribute("orgId") String orgId, @PathVariable Long id) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
+            @PathVariable Long id) {
+        String orgId = currentOrg();
         return webhookService
                 .getSubscription(id, orgId)
                 .map(s -> WebhookSubscriptionResponse.from(s, true))
@@ -160,9 +176,10 @@ public class DeveloperPortalController {
             summary = "Update webhook status",
             description = "Enable or disable a webhook subscription")
     public ResponseEntity<Void> updateWebhookStatus(
-            @RequestAttribute("orgId") String orgId,
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
             @PathVariable Long id,
             @RequestBody Map<String, String> body) {
+        String orgId = currentOrg();
         WebhookSubscriptionEntity.WebhookStatus status =
                 WebhookSubscriptionEntity.WebhookStatus.valueOf(body.get("status"));
         webhookService.updateSubscriptionStatus(id, orgId, status);
@@ -174,7 +191,9 @@ public class DeveloperPortalController {
             summary = "Delete webhook subscription",
             description = "Remove a webhook subscription")
     public ResponseEntity<Void> deleteWebhookSubscription(
-            @RequestAttribute("orgId") String orgId, @PathVariable Long id) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
+            @PathVariable Long id) {
+        String orgId = currentOrg();
         webhookService.deleteSubscription(id, orgId);
         return ResponseEntity.noContent().build();
     }
@@ -184,7 +203,10 @@ public class DeveloperPortalController {
             summary = "Get webhook deliveries",
             description = "Get delivery history for a webhook")
     public ResponseEntity<Page<Map<String, Object>>> getWebhookDeliveries(
-            @RequestAttribute("orgId") String orgId, @PathVariable Long id, Pageable pageable) {
+            @RequestAttribute(value = "orgId", required = false) String apiKeyOrgId,
+            @PathVariable Long id,
+            Pageable pageable) {
+        String orgId = currentOrg();
         Page<Map<String, Object>> deliveries =
                 webhookService
                         .getDeliveries(id, orgId, pageable)
@@ -205,5 +227,10 @@ public class DeveloperPortalController {
                                                                 ? d.getErrorMessage()
                                                                 : ""));
         return ResponseEntity.ok(deliveries);
+    }
+
+    /** Agence de la requête (jeton et en-tête X-Org-Id vérifiés par le filtre d'agence). */
+    private static String currentOrg() {
+        return com.example.backend.util.TenantContext.getOrgId();
     }
 }

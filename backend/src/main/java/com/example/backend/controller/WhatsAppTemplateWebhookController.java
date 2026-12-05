@@ -12,6 +12,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+// Hors de /api/v1/webhooks/** : Meta n'y accède pas (connexion requise) et rien n'y vérifie de
+// signature. Jusqu'au branchement des événements de statut sur le webhook signé, seule la
+// plateforme y écrit (avant : tout membre connecté pouvait déclarer un modèle approuvé).
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequestMapping("/api/v1/whatsapp/webhooks")
 @Tag(name = "WhatsApp Webhooks", description = "Webhook handlers for WhatsApp Business API")
 public class WhatsAppTemplateWebhookController {

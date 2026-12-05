@@ -1,3 +1,14 @@
+# Changelog — v0.35-tests-t2b-2026-12-05
+
+**Lot T2, suite : fiches d'action et failles corrigées.**
+- **Requêtes SQL personnalisées** (`/api/v1/custom-queries`) : un administrateur d'agence pouvait écrire du SQL libre, l'approuver lui-même et l'exécuter, donc lire toute la base, toutes agences comprises (le SQL natif échappe au filtre d'agence). Réservé à la plateforme ; paramètres liés par le pilote (une apostrophe n'injecte plus de SQL) ; requêtes d'une seule colonne réparées ; agence réelle au lieu de « default ».
+- **Identité usurpable** : commentaires, approbations de documents et signature électronique prenaient l'utilisateur dans l'en-tête `X-User-Id`, que le client choisit (approuver à la place de l'approbateur désigné). `AuthenticatedUserHeaderFilter` le remplace par l'utilisateur du jeton.
+- **Clés d'API** (`/api/v1/developer`) : tout membre créait une clé d'accès à toutes les données de l'agence et choisissait le niveau « ENTERPRISE » ; la route ne fonctionnait pas avec une connexion normale. Réservé à l'administrateur, niveau gratuit sauf décision de la plateforme, agence lue dans la connexion.
+- **Statistiques Metabase** : le client choisissait le paramètre d'agence signé dans l'URL intégrée ; il est imposé par le serveur. Analyses et rapports programmés n'utilisent plus l'agence « default ».
+- **Statut des modèles WhatsApp** : la route « webhook » de statut (connexion requise, sans signature) laissait tout membre déclarer un modèle approuvé ; réservée à la plateforme en attendant de brancher ces événements sur le webhook signé.
+- Rapports programmés : managers et administrateur. Référentiels (raisons de perte…) : écriture par l'administrateur, éléments Atlas non modifiables (400 en français). Workflow documentaire : membres de l'agence seulement.
+- Fiches : requêtes SQL, identité, clés d'API, référentiels, statut des modèles WhatsApp.
+
 # Changelog — v0.34-tests-t2-2026-12-04
 
 **Lot T2 de la stratégie de tests (première partie) : isolation entre agences et fiches d'action.**

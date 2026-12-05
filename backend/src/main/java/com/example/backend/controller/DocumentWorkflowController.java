@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
+// Membres de l'agence ; l'approbateur est l'utilisateur du jeton (en-tête X-User-Id remplacé par
+// AuthenticatedUserHeaderFilter), jamais un identifiant choisi par le client.
+@org.springframework.security.access.prepost.PreAuthorize(
+        "hasAnyRole('ADMIN', 'PRO', 'SUPER_ADMIN')")
 @RequestMapping("/api/document-workflows")
 public class DocumentWorkflowController {
 

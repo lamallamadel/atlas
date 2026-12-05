@@ -169,6 +169,17 @@ class WhatsAppTemplateBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void agencyMembersCannotPostMetasStatusEvents() throws Exception {
+        long id = draft("evenement_meta");
+        admin(post("/api/whatsapp/templates/" + id + "/submit-for-approval")).andExpect(status().isOk());
+        for (String role : new String[] {"AGENT", "ADMIN"}) {
+            as(post("/api/v1/whatsapp/webhooks/template-status").content("{\"entry\":[]}"), ORG, role)
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(statusOf(id)).isEqualTo(TemplateStatus.PENDING);
+    }
+
+    @Test
     void approvedTextIsNotChangedInPlace_butItsDescriptionIs() throws Exception {
         long id = approved("texte_fige");
         admin(

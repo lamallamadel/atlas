@@ -90,7 +90,8 @@ public class ReferentialService {
         ReferentialEntity existing = getById(id);
 
         if (existing.getIsSystem()) {
-            throw new IllegalStateException("Cannot modify system-defined referential items");
+            throw new com.example.backend.exception.InvalidStatusTransitionException(
+                    "Les éléments fournis par Atlas ne se modifient pas.");
         }
 
         boolean activeChanged = !existing.getIsActive().equals(updatedEntity.getIsActive());
@@ -130,7 +131,8 @@ public class ReferentialService {
         ReferentialEntity existing = getById(id);
 
         if (existing.getIsSystem()) {
-            throw new IllegalStateException("Cannot delete system-defined referential items");
+            throw new com.example.backend.exception.InvalidStatusTransitionException(
+                    "Les éléments fournis par Atlas ne se suppriment pas.");
         }
 
         createVersion(

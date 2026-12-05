@@ -17,6 +17,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+// Rapports de l'agence envoyés par e-mail, à des adresses libres : managers et administrateur
+// (comme la page Rapports).
+@org.springframework.security.access.prepost.PreAuthorize(
+        "hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
 @RequestMapping("/api/v1/report-schedules")
 @Tag(
         name = "Report Schedules",
