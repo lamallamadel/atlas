@@ -371,6 +371,10 @@
           <app-document-list [dossierId]="dossier.id"></app-document-list>
         }
 
+        @if (activeTab === 'espace-client' && dossier) {
+          <app-dossier-client-space [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
+        }
+
         @if (activeTab === 'activite') {
           <div class="dd-subnav" role="group" aria-label="Vue de l'activité">
             <ds-filter-chip [active]="activityView === 'chronologie'" (toggled)="activityView = 'chronologie'">Chronologie</ds-filter-chip>

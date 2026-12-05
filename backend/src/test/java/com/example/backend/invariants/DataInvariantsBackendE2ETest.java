@@ -88,6 +88,32 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void clientSpaceMessageOfAnotherAgency() {
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO client_secure_message (org_id, dossier_id, from_client,"
+                        + " encrypted_content, created_at) VALUES (?, ?, TRUE, 'x', ?)",
+                OTHER,
+                d.getId(),
+                now);
+        assertThat(violated()).contains("espace-client-meme-agence");
+    }
+
+    @Test
+    void acceptedClientRequestWithoutAppointment() {
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO client_appointment_request (org_id, dossier_id, proposed_start_time,"
+                        + " proposed_end_time, status, created_at) VALUES (?, ?, ?, ?, 'ACCEPTED', ?)",
+                ORG,
+                d.getId(),
+                now,
+                Timestamp.valueOf(now.toLocalDateTime().plusHours(1)),
+                now);
+        assertThat(violated()).contains("espace-client-demande-acceptee");
+    }
+
+    @Test
     void outcomeOfAnOpenDossier() {
         Dossier d = dossier(DossierStatus.QUALIFIED);
         jdbc.update(

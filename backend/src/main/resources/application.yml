@@ -161,6 +161,8 @@ whatsapp:
 # consentement, portail client) commencent par elle. En production : PUBLIC_BASE_URL.
 customer-portal:
   base-url: ${PUBLIC_BASE_URL:http://localhost:4200}
+  # Durée de validité du lien de l'espace client (révocable par l'agent).
+  link-validity-days: ${CUSTOMER_PORTAL_LINK_DAYS:90}
 
 atlas:
   # Données d'apprentissage (phase 0) : issue des dossiers clos, variables à horizon fixe.

@@ -22,7 +22,8 @@ export interface ThreadItem {
   imports: [DatePipe, FormsModule, DsButtonComponent, DsIconComponent, DsTextareaComponent],
   template: `
     <div class="ct">
-      <ol class="ct-list" #list role="log" aria-live="polite" [attr.aria-label]="'Échanges avec ' + otherName">
+      <div class="ct-list" #list role="log" tabindex="0" aria-live="polite" [attr.aria-label]="'Échanges avec ' + otherName">
+      <ol class="ct-items">
         @if (initialMessage) {
           <li class="ct-item" [class.ct-item--mine]="initialMine">
             <span class="ct-meta">{{ initialMine ? 'Votre demande' : 'Demande de ' + otherName }}</span>
@@ -55,7 +56,8 @@ export interface ThreadItem {
   `,
   styles: [`
     .ct { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-    .ct-list { display: flex; flex-direction: column; gap: var(--ds-space-3); max-height: 460px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+    .ct-list { max-height: 460px; overflow-y: auto; }
+    .ct-items { display: flex; flex-direction: column; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
     .ct-item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-1); max-width: 80%; }
     .ct-item--mine { align-self: flex-end; align-items: flex-end; }
     .ct-meta { font-size: var(--ds-text-xs); color: var(--ds-text-faint); }

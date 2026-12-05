@@ -50,4 +50,10 @@ public interface AnnonceDossierMatchRepository extends JpaRepository<AnnonceDoss
     java.util.Optional<AnnonceDossierMatch>
             findFirstByOrgIdAndDossierIdAndPitchedAtIsNotNullOrderByPitchedAtDesc(
                     String orgId, Long dossierId);
+
+    java.util.List<AnnonceDossierMatch> findByOrgIdAndDossierIdOrderByScoreDescIdAsc(
+            String orgId, Long dossierId);
+
+    java.util.Optional<AnnonceDossierMatch> findByOrgIdAndDossierIdAndAnnonceId(
+            String orgId, Long dossierId, Long annonceId);
 }

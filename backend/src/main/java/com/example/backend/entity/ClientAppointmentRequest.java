@@ -49,6 +49,9 @@ public class ClientAppointmentRequest {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "task_id")
+    private Long taskId;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) {
@@ -161,5 +164,13 @@ public class ClientAppointmentRequest {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Long getTaskId() {
+        return taskId;
+    }
+
+    public void setTaskId(Long taskId) {
+        this.taskId = taskId;
     }
 }

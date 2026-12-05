@@ -1,3 +1,4 @@
+import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
 import { DossierClosingComponent } from '../../components/closing/dossier-closing.component';
 import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
 import { DossierCallsComponent } from '../../components/calls/dossier-calls.component';
@@ -91,6 +92,7 @@ export interface WhatsAppTemplate {
         DossierConversionScoreComponent,
         DossierCallsComponent,
         DossierClosingComponent,
+        DossierClientSpaceComponent,
       CommonModule,
       DossierMatchingComponent,
       FormsModule, 
@@ -156,7 +158,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   leadSuccessMessage: string | null = null;
 
   activeTab = 'informations';
-  /** 8 onglets : les messages (3 vues) et l'activité (2 vues) sont regroupés. */
+  /** 10 onglets : les messages (3 vues) et l'activité (2 vues) sont regroupés. */
   dossierTabs: DsTab[] = [
     { value: 'informations',    label: 'Informations' },
     { value: 'matching',        label: 'Biens correspondants' },
@@ -166,6 +168,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { value: 'consentements',   label: 'Consentements' },
     { value: 'compromis',       label: 'Compromis et acte' },
     { value: 'documents',       label: 'Documents' },
+    { value: 'espace-client',   label: 'Espace client' },
     { value: 'activite',        label: 'Activité' },
   ];
   /** Incrémenté par « Générer compromis » : l'onglet Compromis et acte ouvre l'aperçu. */
@@ -175,6 +178,15 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   exchangeView: 'whatsapp' | 'messages' | 'messages-sortants' = 'whatsapp';
   /** Vue de l'onglet Activité : chronologie lisible ou journal d'audit filtrable. */
   activityView: 'chronologie' | 'historique' = 'chronologie';
+
+  /** Pastille de l'onglet « Espace client » : messages du client non lus. */
+  setClientSpaceUnread(unread: number): void {
+    const tab = this.dossierTabs.find(t => t.value === 'espace-client');
+    if (tab && tab.badge !== (unread || undefined)) {
+      tab.badge = unread || undefined;
+      this.dossierTabs = [...this.dossierTabs];
+    }
+  }
 
   /** Accepte aussi les anciens noms d'onglets (liens, raccourcis, visite guidée). */
   selectTab(tab: string): void {
@@ -322,6 +334,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    const tab = this.route.snapshot.queryParamMap?.get('onglet');
+    if (tab) this.selectTab(tab);
     this.loadDossier();
     this.loadMockData();
     this.initializeCollaboration();

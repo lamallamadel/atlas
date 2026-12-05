@@ -278,23 +278,8 @@ export const routes: Routes = [
   // Ancien bouton « Plus » de la barre mobile (il ouvre désormais le menu).
   { path: 'menu',            redirectTo: 'pro/dashboard', pathMatch: 'full' },
 
-  // Portail client B2C (lien magique — hors layout Pro / Public)
-  {
-    path: 'customer-portal',
-    children: [
-      {
-        path: 'auth',
-        loadComponent: () =>
-          import('./components/customer-portal-auth.component').then((m) => m.CustomerPortalAuthComponent),
-      },
-      {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./components/customer-portal-dashboard.component').then((m) => m.CustomerPortalDashboardComponent),
-      },
-      { path: '', pathMatch: 'full', redirectTo: 'auth' },
-    ],
-  },
+  // Anciennes adresses du portail client : l'espace client s'ouvre désormais par /espace-client/<lien>.
+  { path: 'customer-portal', redirectTo: '', pathMatch: 'prefix' },
 
   { path: '**', redirectTo: '' }
 ];

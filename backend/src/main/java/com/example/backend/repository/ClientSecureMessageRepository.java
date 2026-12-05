@@ -11,4 +11,7 @@ public interface ClientSecureMessageRepository extends JpaRepository<ClientSecur
             String orgId, Long dossierId);
 
     long countByDossierIdAndFromClientAndReadAtIsNull(Long dossierId, Boolean fromClient);
+
+    long countByOrgIdAndDossierIdAndFromClientAndReadAtIsNull(
+            String orgId, Long dossierId, Boolean fromClient);
 }

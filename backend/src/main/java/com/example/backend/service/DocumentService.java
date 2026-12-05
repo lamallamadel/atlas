@@ -205,6 +205,25 @@ public class DocumentService {
         return fileStorageStrategy.retrieve(document.getStoragePath());
     }
 
+    /** L'agent montre ou cache un document dans l'espace client du dossier. */
+    @Transactional
+    public DocumentResponse setSharedWithClient(Long documentId, boolean shared) {
+        String orgId = TenantContext.getOrgId();
+        if (orgId == null) {
+            throw new IllegalStateException("Organization ID not found in context");
+        }
+        DocumentEntity document =
+                documentRepository
+                        .findById(documentId)
+                        .filter(d -> orgId.equals(d.getOrgId()))
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Document not found with id: " + documentId));
+        document.setSharedWithClient(shared);
+        return documentMapper.toResponse(documentRepository.save(document));
+    }
+
     @Transactional
     public void delete(Long documentId) {
         String orgId = TenantContext.getOrgId();

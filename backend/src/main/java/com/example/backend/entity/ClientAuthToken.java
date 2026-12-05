@@ -35,6 +35,23 @@ public class ClientAuthToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "revoked_at")
+    private LocalDateTime revokedAt;
+
+    @Column(name = "last_used_at")
+    private LocalDateTime lastUsedAt;
+
+    @Column(name = "channel", length = 20)
+    private String channel;
+
+    @Column(name = "created_by", length = 255)
+    private String createdBy;
+
+    /** Jeton du lien, chiffré : la colonne {@code token} n'en garde que le condensé. */
+    @Convert(converter = com.example.backend.util.EncryptedStringConverter.class)
+    @Column(name = "token_encrypted", length = 1000)
+    private String tokenEncrypted;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) {
@@ -112,5 +129,45 @@ public class ClientAuthToken {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getRevokedAt() {
+        return revokedAt;
+    }
+
+    public void setRevokedAt(LocalDateTime revokedAt) {
+        this.revokedAt = revokedAt;
+    }
+
+    public LocalDateTime getLastUsedAt() {
+        return lastUsedAt;
+    }
+
+    public void setLastUsedAt(LocalDateTime lastUsedAt) {
+        this.lastUsedAt = lastUsedAt;
+    }
+
+    public String getChannel() {
+        return channel;
+    }
+
+    public void setChannel(String channel) {
+        this.channel = channel;
+    }
+
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public String getTokenEncrypted() {
+        return tokenEncrypted;
+    }
+
+    public void setTokenEncrypted(String tokenEncrypted) {
+        this.tokenEncrypted = tokenEncrypted;
     }
 }

@@ -20,6 +20,8 @@ public class ClientSecureMessage {
     @Column(name = "from_client", nullable = false)
     private Boolean fromClient;
 
+    /** Texte du message, chiffré en base par Jasypt (le client l'envoie en clair sur HTTPS). */
+    @Convert(converter = com.example.backend.util.EncryptedStringConverter.class)
     @Column(name = "encrypted_content", columnDefinition = "TEXT", nullable = false)
     private String encryptedContent;
 

@@ -59,7 +59,7 @@ public class ConsentRequestController {
                 request.getHeader("User-Agent"));
     }
 
-    static String clientIp(HttpServletRequest request) {
+    public static String clientIp(HttpServletRequest request) {
         String cf = request.getHeader("CF-Connecting-IP");
         if (cf != null && !cf.isBlank()) {
             return cf.trim();

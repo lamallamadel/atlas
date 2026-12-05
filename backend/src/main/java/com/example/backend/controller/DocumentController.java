@@ -104,6 +104,22 @@ public class DocumentController {
                 .body(new InputStreamResource(inputStream));
     }
 
+    /** Corps de {@code PATCH /{id}/client-sharing}. */
+    public record ClientSharingRequest(Boolean shared) {}
+
+    @PatchMapping("/{id}/client-sharing")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Montrer ou cacher un document dans l'espace client")
+    public DocumentResponse setClientSharing(
+            @PathVariable Long id, @RequestBody ClientSharingRequest request) {
+        if (request == null || request.shared() == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Indiquez si le document est partagé (shared : true ou false).");
+        }
+        return documentService.setSharedWithClient(id, request.shared());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @Operation(

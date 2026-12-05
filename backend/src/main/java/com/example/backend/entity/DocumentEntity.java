@@ -44,6 +44,10 @@ public class DocumentEntity extends BaseEntity {
     @Column(name = "category", length = 100)
     private String category;
 
+    /** Visible par le client dans son espace (choisi par l'agent). */
+    @Column(name = "shared_with_client", nullable = false)
+    private boolean sharedWithClient;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dossier_id", insertable = false, updatable = false)
     private Dossier dossier;
@@ -126,5 +130,13 @@ public class DocumentEntity extends BaseEntity {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public boolean isSharedWithClient() {
+        return sharedWithClient;
+    }
+
+    public void setSharedWithClient(boolean sharedWithClient) {
+        this.sharedWithClient = sharedWithClient;
     }
 }

@@ -11,8 +11,11 @@ import {
   DsBadgeComponent,
   DsCardComponent,
   DsToastService,
-  DsDialogService
+  DsDialogService,
+  DsSwitchComponent
 } from '../design-system';
+import { ClientSpaceApiService } from '../services/client-space-api.service';
+import { serverMessage } from './annonce-publication-panel.component';
 
 @Component({
     selector: 'app-document-list',
@@ -26,13 +29,18 @@ import {
       DsButtonComponent, 
       DsIconComponent,
       DsBadgeComponent,
-      DsCardComponent
+      DsCardComponent,
+      DsSwitchComponent
     ]
 })
 export class DocumentListComponent implements OnInit {
   private documentApiService = inject(DocumentApiService);
   private dsDialogService = inject(DsDialogService);
   private toastService = inject(DsToastService);
+  private clientSpace = inject(ClientSpaceApiService);
+
+  /** Document dont le partage avec le client est en cours d'enregistrement. */
+  sharing: number | null = null;
 
   readonly dossierId = input.required<number>();
 
@@ -66,6 +74,23 @@ export class DocumentListComponent implements OnInit {
           console.error('Error loading documents:', err);
         }
       });
+  }
+
+  /** Montre ou cache le document dans l'espace client du dossier. */
+  toggleShared(document: DocumentResponse, shared: boolean): void {
+    this.sharing = document.id;
+    this.clientSpace.setDocumentShared(document.id, shared).subscribe({
+      next: (res) => {
+        this.sharing = null;
+        this.documents = this.documents.map(d => d.id === document.id ? { ...d, sharedWithClient: res.sharedWithClient } : d);
+        this.toastService.success(shared ? 'Document visible dans l’espace client.' : 'Document retiré de l’espace client.');
+      },
+      error: (err) => {
+        this.sharing = null;
+        this.documents = [...this.documents];
+        this.toastService.error(serverMessage(err, 'Le partage n’a pas pu être modifié.'));
+      }
+    });
   }
 
   onUploadComplete(document: DocumentResponse): void {

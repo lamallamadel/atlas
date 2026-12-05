@@ -11,4 +11,9 @@ public interface ClientAuthTokenRepository extends JpaRepository<ClientAuthToken
     Optional<ClientAuthToken> findByTokenAndExpiresAtAfter(String token, LocalDateTime now);
 
     void deleteByExpiresAtBefore(LocalDateTime now);
+
+    Optional<ClientAuthToken> findByToken(String tokenHash);
+
+    java.util.List<ClientAuthToken> findByOrgIdAndDossierIdOrderByCreatedAtDesc(
+            String orgId, Long dossierId);
 }

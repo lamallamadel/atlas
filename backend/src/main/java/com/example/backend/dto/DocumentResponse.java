@@ -16,6 +16,7 @@ public class DocumentResponse {
     private String category;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private boolean sharedWithClient;
 
     public Long getId() {
         return id;
@@ -111,5 +112,13 @@ public class DocumentResponse {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public boolean isSharedWithClient() {
+        return sharedWithClient;
+    }
+
+    public void setSharedWithClient(boolean sharedWithClient) {
+        this.sharedWithClient = sharedWithClient;
     }
 }

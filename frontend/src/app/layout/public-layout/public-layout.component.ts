@@ -62,9 +62,9 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
     this.i18n.setActive(false);
   }
 
-  /** Pages traduites en arabe : le portail, pas l'espace propriétaire ni la vitrine. */
+  /** Pages traduites en arabe : le portail, pas l’espace propriétaire, l’espace client ni la vitrine. */
   isPortalPage(): boolean {
-    return !/^\/(biz|proprietaire|p\/)/.test(this.currentRoute);
+    return !/^\/(biz|proprietaire|p\/|espace-client)/.test(this.currentRoute);
   }
 
   toggleLang(): void {

@@ -39,13 +39,13 @@
                   <ds-icon name="tasks" [size]="24"></ds-icon>
                 </div>
                 <div class="document-actions" style="display: flex; gap: 4px;">
-                  <ds-button variant="icon" size="sm" [disabled]="!isPreviewable(document)" (dsClick)="previewDocument(document)" [attr.title]="isPreviewable(document) ? 'Aperçu' : 'Aperçu non disponible'">
+                  <ds-button variant="icon" size="sm" [disabled]="!isPreviewable(document)" (dsClick)="previewDocument(document)" [ariaLabel]="'Aperçu de ' + document.fileName" [attr.title]="isPreviewable(document) ? 'Aperçu' : 'Aperçu non disponible'">
                     <ds-icon name="eye" [size]="20"></ds-icon>
                   </ds-button>
-                  <ds-button variant="icon" size="sm" title="Télécharger" (dsClick)="downloadDocument(document)">
+                  <ds-button variant="icon" size="sm" title="Télécharger" [ariaLabel]="'Télécharger ' + document.fileName" (dsClick)="downloadDocument(document)">
                     <ds-icon name="download" [size]="20"></ds-icon>
                   </ds-button>
-                  <ds-button variant="icon" size="sm" title="Supprimer" (dsClick)="deleteDocument(document)" style="color: var(--ds-error);">
+                  <ds-button variant="icon" size="sm" title="Supprimer" [ariaLabel]="'Supprimer ' + document.fileName" (dsClick)="deleteDocument(document)" style="color: var(--ds-error);">
                     <ds-icon name="trash" [size]="20"></ds-icon>
                   </ds-button>
                 </div>
@@ -63,6 +63,10 @@
                     <ds-icon name="maximize" [size]="16"></ds-icon>
                     <span>{{ formatFileSize(document.fileSize) }}</span>
                   </div>
+                </div>
+
+                <div class="document-share">
+                  <ds-switch label="Visible par le client" [checked]="!!document.sharedWithClient" [disabled]="sharing === document.id" (checkedChange)="toggleShared(document, $event)"></ds-switch>
                 </div>
 
                 @if (document.category || getAiStatusText(document.contentType)) {

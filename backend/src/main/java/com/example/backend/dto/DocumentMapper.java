@@ -24,6 +24,7 @@ public class DocumentMapper {
         response.setCategory(entity.getCategory());
         response.setCreatedAt(entity.getCreatedAt());
         response.setUpdatedAt(entity.getUpdatedAt());
+        response.setSharedWithClient(entity.isSharedWithClient());
 
         return response;
     }

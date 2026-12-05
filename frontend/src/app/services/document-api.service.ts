@@ -13,6 +13,8 @@ export interface DocumentResponse {
   uploadedBy: string;
   contentType: string;
   category?: string;
+  /** Visible dans l'espace client du dossier. */
+  sharedWithClient?: boolean;
   createdAt: string;
   updatedAt: string;
 }
