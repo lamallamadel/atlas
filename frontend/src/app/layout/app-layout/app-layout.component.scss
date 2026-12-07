@@ -278,10 +278,16 @@
     transform: translateX(-100%);
     width: 280px;
     box-shadow: var(--ds-shadow-xl);
+    /* Tiroir fermé : hors de l'écran ET hors du parcours clavier / lecteur d'écran (sinon Tab
+       passe par des liens invisibles). La visibilité bascule après l'animation de sortie. */
+    visibility: hidden;
+    transition: transform var(--ds-transition-med), visibility 0s linear 250ms;
   }
 
   .ds-sidebar--mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform var(--ds-transition-med), visibility 0s;
     /* Au-dessus des boutons flottants (assistant, guides) tant que le tiroir est ouvert. */
     z-index: 9600;
   }

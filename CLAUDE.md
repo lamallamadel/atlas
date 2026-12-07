@@ -58,8 +58,7 @@ npm test              # Unit tests (Vitest via @angular/build:unit-test)
 npx ng test --watch=false --include 'src/app/pages/coop/**/*.spec.ts'   # Subset of specs
 npm run lint          # ESLint via ng lint (.eslintrc.json; CI runs it — keep it green)
 npm run build         # Production build
-npm run e2e           # Playwright E2E (H2 + mock auth)
-npm run e2e:fast      # Fast single-browser E2E
+npm run e2e           # Playwright journeys (e2e/parcours, Chromium) — backend dev,e2e-h2-mock + brain + ng serve
 npm run e2e:ui        # Interactive Playwright UI mode
 ```
 
@@ -238,16 +237,13 @@ Cleanup is automatic via `@AfterEach` in base test classes, or call `testDataBui
 
 **Mock JWT for E2E tests:** Use `createMockJwt(orgId, subject, roles...)` from `BaseBackendE2ETest`.
 
-### Frontend E2E Tests
+### Frontend E2E Tests (lot T3 : parcours)
 
-Playwright tests in `frontend/e2e/`. Config files:
-- `playwright.config.ts` — H2 + mock auth (default)
-- `playwright-postgres-mock.config.ts` — PostgreSQL + mock auth
-- `playwright-h2-keycloak.config.ts` — H2 + real Keycloak
-- `playwright-postgres-keycloak.config.ts` — PostgreSQL + real Keycloak
-- `playwright.fast.config.ts` — fast single-browser mode
-
-Install browsers: `cd frontend && npx playwright install`
+Playwright tests live in `frontend/e2e/parcours/` (config `playwright.parcours.config.ts`; `playwright.config.ts` re-exports it): `00` public portal accessibility (`@a11y`) and ten user journeys (agent lead won, lost with reason, manager bulk assign + "my dossiers", listing published, visitor books a visit, owner mandate, compromis, subscription by transfer, read-only agency, mobile 390 px). The old suite was removed (see `frontend/e2e/README.md`).
+- Needs the backend with `--spring.profiles.active=dev,e2e-h2-mock` (order matters: `dev` brings the demo seed, `e2e-h2-mock` runs Flyway through `E2eFlywayConfig`, accepts demo tokens, no rate limit, fake RIB), the `brain` service on :8000 (`API_KEY=change-me-in-production`, light deps) and `ng serve` proxied to the backend; `PARCOURS_BACKEND_LOG` = backend log path (journey 6 reads the OTP there). Use `localhost`, not `127.0.0.1` (CORS).
+- `support.ts`: `connecter(page, sub | account)` (demo token in localStorage, guided tours marked seen), `apiPour(...)` → `Api` (`get`, `send`, `raw`, `nouveauLead`, `annoncePubliee`), `agenceNeuve(prefix)` (fresh non-`DEMO-` agency, on trial), `choisir(zone, group, option)` (radiogroup or fieldset), `sansViolationAxe(page, zone)` (WCAG 2.1 AA, light **and** dark), `codeOtp`. Seed `db/e2e/V903` = agency `PARC-LECTURE` in read-only.
+- Rules: role/label selectors only, no `if (await …isVisible())`; act on screen, then re-read the state through the API; axe on every final screen; journeys replay without cleanup (timestamped names, fresh agency).
+- CI: `.github/workflows/frontend-e2e-tests.yml` (Chromium on every PR, Firefox/WebKit nightly). `npm run e2e` (Chromium), `npm run e2e:ui`, `npm run e2e:a11y`.
 
 ## Serialization Conventions
 

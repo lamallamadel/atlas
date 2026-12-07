@@ -86,7 +86,7 @@
   }
 
   @if (!loading && !error) {
-    <main class="dashboard-content">
+    <div class="dashboard-content">
       <section class="kpi-cards" aria-label="Key performance indicators" role="list">
         <ds-card [pad]="true" elevation="xs" class="kpi-card" role="listitem" [attr.aria-label]="'Average response time: ' + (kpiReport?.averageResponseTimeHours?.toFixed(2) || 0) + ' hours'">
           <div class="rpt-card-header">
@@ -371,6 +371,6 @@
           </div>
         </ds-card>
       </div>
-    </main>
+    </div>
   }
 </div>

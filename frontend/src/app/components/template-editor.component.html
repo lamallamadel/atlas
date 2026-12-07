@@ -107,7 +107,7 @@
                     (input)="updateVariableExample(i, $any($event.target).value)">
                   </ds-input>
 
-                  <ds-button variant="icon" size="md" (dsClick)="removeVariable(i)" style="color: var(--ds-error);">
+                  <ds-button variant="icon" ariaLabel="Retirer la variable" size="md" (dsClick)="removeVariable(i)" style="color: var(--ds-error);">
                     <ds-icon name="trash" [size]="20"></ds-icon>
                   </ds-button>
                 </div>
@@ -140,7 +140,7 @@
 
                   <ds-input label="Texte du bouton" formControlName="text"></ds-input>
 
-                  <ds-button variant="icon" size="md" (dsClick)="removeButton(i)" style="color: var(--ds-error);">
+                  <ds-button variant="icon" ariaLabel="Retirer le bouton" size="md" (dsClick)="removeButton(i)" style="color: var(--ds-error);">
                     <ds-icon name="trash" [size]="20"></ds-icon>
                   </ds-button>
                 </div>

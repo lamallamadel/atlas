@@ -357,6 +357,7 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     switch (v.state) {
       case 'TRIAL': {
         const days = daysUntil(v.coveredUntil);
+        if (days <= 0) return `Essai gratuit : dernier jour, jusqu’au ${longDate(v.coveredUntil)}.`;
         return `Essai gratuit : ${days} jour${days > 1 ? 's' : ''} restant${days > 1 ? 's' : ''}, jusqu’au ${longDate(v.coveredUntil)}.`;
       }
       case 'ACTIVE':

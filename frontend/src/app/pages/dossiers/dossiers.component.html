@@ -137,12 +137,19 @@
     @if (!loading && !error && dossiers.length > 0 && !isMobile) {
       <ds-card class="dos-list-card" elevation="sm" [pad]="false" style="margin-top: 32px;">
         <div role="region" aria-label="Liste des dossiers">
+          @if (canBulkAssign && selection.length) {
+            <app-dossier-bulk-assign [ids]="selectedIds()" (done)="afterBulkAssign()" (clear)="selection = []"></app-dossier-bulk-assign>
+          }
           <ds-table
             [columns]="dsTableColumns"
             [rows]="dossiers"
             [rowActions]="dsTableRowActions"
             [rowClickable]="true"
             [bordered]="true"
+            [selectableRows]="canBulkAssign"
+            [selectedRows]="selection"
+            [rowLabel]="selectionLabel"
+            (selectionChange)="selection = $event"
             label="Liste des dossiers"
             (rowClick)="onDsTableRowClick($event)"
             (rowAction)="onDsTableRowAction($event)">

@@ -96,7 +96,7 @@
     </div>
 
     <!-- Publication : qualité, doublon/fraude, publier · suspendre · archiver -->
-    <app-annonce-publication-panel [annonceId]="annonce.id" (changed)="loadAnnonce()"></app-annonce-publication-panel>
+    <app-annonce-publication-panel #publication [annonceId]="annonce.id" (changed)="loadAnnonce()"></app-annonce-publication-panel>
 
     <!-- Signalements des visiteurs du portail : écarter ou suspendre l'annonce -->
     <app-annonce-reports-panel [annonceId]="annonce.id" (annonceSuspended)="loadAnnonce()"></app-annonce-reports-panel>
@@ -105,7 +105,7 @@
     <app-annonce-ai-badges [annonce]="annonce"></app-annonce-ai-badges>
 
     <!-- Photos : lecture par IA (pièces, équipements, mobilier, état…) et description proposée -->
-    <app-annonce-vision-panel [annonceId]="annonce.id" (descriptionApplied)="loadAnnonce()"></app-annonce-vision-panel>
+    <app-annonce-vision-panel [annonceId]="annonce.id" (descriptionApplied)="loadAnnonce()" (photosChanged)="publication.load()"></app-annonce-vision-panel>
 
     <!-- Dossiers acheteurs dont les critères correspondent à ce bien -->
     <app-annonce-buyer-matches [annonceId]="annonce.id"></app-annonce-buyer-matches>

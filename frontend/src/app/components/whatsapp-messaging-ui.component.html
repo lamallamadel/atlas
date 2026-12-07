@@ -86,11 +86,11 @@
               @if (swipedMessageId === message.id && Math.abs(swipeOffset) > 50) {
                 <div class="swipe-actions" style="position: absolute; right: -100px; display: flex; gap: 8px; align-items: center;">
                    @if (message.deliveryStatus === MessageDeliveryStatus.FAILED) {
-                    <ds-button variant="icon" size="sm" (dsClick)="retryMessage(message, $event)" style="background: var(--ds-surface); box-shadow: var(--ds-shadow-sm);">
+                    <ds-button variant="icon" ariaLabel="Réessayer l’envoi" size="sm" (dsClick)="retryMessage(message, $event)" style="background: var(--ds-surface); box-shadow: var(--ds-shadow-sm);">
                       <ds-icon name="refresh" [size]="16"></ds-icon>
                     </ds-button>
                   }
-                  <ds-button variant="icon" size="sm" (dsClick)="copyMessage(message, $event)" style="background: var(--ds-surface); box-shadow: var(--ds-shadow-sm);">
+                  <ds-button variant="icon" ariaLabel="Copier le message" size="sm" (dsClick)="copyMessage(message, $event)" style="background: var(--ds-surface); box-shadow: var(--ds-shadow-sm);">
                     <ds-icon name="plus" [size]="16"></ds-icon>
                   </ds-button>
                 </div>
@@ -123,7 +123,7 @@
           [active]="true"
           (click)="openTemplateSelector()">
           Modèle : {{ selectedTemplate.name }}
-        </ds-filter-chip>        <ds-button variant="icon" size="sm" (dsClick)="removeTemplate()" style="color: var(--ds-error);">
+        </ds-filter-chip>        <ds-button variant="icon" ariaLabel="Retirer le modèle" size="sm" (dsClick)="removeTemplate()" style="color: var(--ds-error);">
           <ds-icon name="close" [size]="16"></ds-icon>
         </ds-button>
       </div>

@@ -24,6 +24,8 @@ import { DsIconComponent } from '../../icons/ds-icon.component';
         class="ds-checkbox__input sr-only" 
         [checked]="checked" 
         [disabled]="disabled" 
+        [attr.aria-labelledby]="label && description ? uid + '-label' : null"
+        [attr.aria-describedby]="description ? uid + '-desc' : null"
         (change)="onCheckboxChange($event)">
       <div class="ds-checkbox__box" [class.ds-checkbox__box--error]="error">
         @if (checked) {
@@ -32,11 +34,11 @@ import { DsIconComponent } from '../../icons/ds-icon.component';
       </div>
       <div class="ds-checkbox__content">
         @if (label) {
-          <span class="ds-checkbox__label">{{ label }}</span>
+          <span class="ds-checkbox__label" [id]="uid + '-label'">{{ label }}</span>
         }
         <ng-content></ng-content>
         @if (description) {
-          <p class="ds-checkbox__description">{{ description }}</p>
+          <p class="ds-checkbox__description" [id]="uid + '-desc'">{{ description }}</p>
         }
       </div>
     </label>
@@ -47,6 +49,9 @@ import { DsIconComponent } from '../../icons/ds-icon.component';
   styleUrls: ['./ds-checkbox.component.scss']
 })
 export class DsCheckboxComponent implements ControlValueAccessor {
+  private static next = 0;
+  /** Le libellé nomme la case, la description l'explique (sans s'ajouter au nom). */
+  readonly uid = `ds-checkbox-${++DsCheckboxComponent.next}`;
   @Input() label: string | null = null;
   @Input() description: string | null = null;
   @Input() checked = false;

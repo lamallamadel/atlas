@@ -125,14 +125,14 @@
 
 .calendar-wrapper {
   margin-top: 20px;
-  background: white;
+  background: var(--ds-surface);
   border-radius: 4px;
   padding: 16px;
 }
 
 .list-view-wrapper {
   margin-top: 20px;
-  background: white;
+  background: var(--ds-surface);
   border-radius: 4px;
   overflow: hidden;
   min-height: 500px;

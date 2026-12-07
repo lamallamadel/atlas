@@ -34,6 +34,7 @@ spring:
     locations: classpath:db/migration
     placeholders:
       json_type: JSON
+      json_format: FORMAT JSON
 
   batch:
     job:

@@ -244,6 +244,8 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
     .or-mandate { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-success-hl); color: var(--ds-success); }
     .or-mandate__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
     .or-mandate .or-strong { color: var(--ds-text); }
+    /* Sur le fond vert pâle (sombre : vert foncé), le gris atténué tombe à 4,1:1 : texte normal. */
+    .or-mandate .or-muted { color: var(--ds-text); }
   `],
 })
 export class OwnerRequestComponent implements OnInit {

@@ -16,7 +16,7 @@
         (click)="openTemplateSelector()">
         Modèle : {{ selectedTemplate.name }}
       </ds-filter-chip>
-      <ds-button variant="icon" size="sm" (dsClick)="removeTemplate()" style="color: var(--ds-error);">
+      <ds-button variant="icon" ariaLabel="Retirer le modèle" size="sm" (dsClick)="removeTemplate()" style="color: var(--ds-error);">
         <ds-icon name="close" [size]="16"></ds-icon>
       </ds-button>
     </div>

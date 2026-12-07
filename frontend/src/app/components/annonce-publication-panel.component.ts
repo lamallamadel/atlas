@@ -78,7 +78,7 @@ export function serverMessage(err: unknown, fallback: string): string {
             <span>Qualité de l'annonce</span>
             <strong>{{ p.quality.score }}/100</strong>
           </div>
-          <ds-progress-bar [value]="p.quality.score" [variant]="qualityVariant(p.quality.score)"></ds-progress-bar>
+          <ds-progress-bar label="Qualité de l'annonce" [value]="p.quality.score" [variant]="qualityVariant(p.quality.score)"></ds-progress-bar>
           <p class="pub-muted">{{ p.quality.photoCount }} photo(s) sur {{ p.quality.minPhotos }} demandées</p>
           @if (p.quality.missing.length) {
             <ul class="pub-missing">

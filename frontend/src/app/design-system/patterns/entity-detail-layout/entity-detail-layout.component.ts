@@ -17,9 +17,9 @@ import { CommonModule } from '@angular/common';
         <aside class="ds-detail__left">
           <ng-content select="[slot=left]"></ng-content>
         </aside>
-        <main class="ds-detail__center" id="main-content">
+        <div class="ds-detail__center">
           <ng-content select="[slot=center]"></ng-content>
-        </main>
+        </div>
         @if (rightSlot) {
           <aside class="ds-detail__right">
             <ng-content select="[slot=right]"></ng-content>

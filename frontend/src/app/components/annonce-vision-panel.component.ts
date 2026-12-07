@@ -109,6 +109,8 @@ export function formatEra(era: VisionProfile['epoque']): string | null {
 export class AnnonceVisionPanelComponent implements OnInit {
   readonly annonceId = input.required<number>();
   @Output() descriptionApplied = new EventEmitter<string>();
+  /** Photos importées ou supprimées : la publication (nombre de photos exigé) se recalcule. */
+  @Output() photosChanged = new EventEmitter<void>();
 
   private readonly api = inject(AnnonceMediaApiService);
   private readonly toast = inject(DsToastService);
@@ -225,6 +227,7 @@ export class AnnonceVisionPanelComponent implements OnInit {
         this.uploading.set(false);
         this.toast.success(`${created.length} photo(s) importée(s)`);
         this.refresh();
+        this.photosChanged.emit();
       },
       error: (err) => {
         this.uploading.set(false);
@@ -239,6 +242,7 @@ export class AnnonceVisionPanelComponent implements OnInit {
         const url = this.thumbnails()[m.id];
         if (url) URL.revokeObjectURL(url);
         this.refresh();
+        this.photosChanged.emit();
       },
       error: () => this.toast.error('Suppression impossible'),
     });

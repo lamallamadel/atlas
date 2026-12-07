@@ -179,7 +179,8 @@ public class MandateLifecycleService {
 
     private MandateEntity create(OrganizationEntity owner, MandateProposalEntity p) {
         MandateRequestEntity r = requests.findById(p.getRequestId()).orElseThrow();
-        PropertyEntity property = properties.findById(r.getPropertyId()).orElseThrow();
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(r.getPropertyId())).orElseThrow();
         LocalDateTime now = LocalDateTime.now();
 
         MandateEntity m = new MandateEntity();
@@ -457,7 +458,8 @@ public class MandateLifecycleService {
 
     /** Suivi d'un mandat déjà chargé et contrôlé ({@link #ownerMandateEntity}). */
     MarketplaceViews.MandateFollowUp followUp(MandateEntity m) {
-        PropertyEntity property = properties.findById(m.getPropertyId()).orElse(null);
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(m.getPropertyId())).orElse(null);
         List<MarketplaceViews.AgencyListing> listings =
                 orgScope.unfiltered(
                         () ->
@@ -689,7 +691,8 @@ public class MandateLifecycleService {
         if (existing != null) {
             return Map.of("annonceId", existing.getId());
         }
-        PropertyEntity property = properties.findById(m.getPropertyId()).orElseThrow();
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(m.getPropertyId())).orElseThrow();
         Annonce ownerAnnonce =
                 orgScope.unfiltered(
                         () ->

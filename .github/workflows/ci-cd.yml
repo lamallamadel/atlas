@@ -38,16 +38,35 @@ jobs:
       - name: Detect changed paths
         id: changes
         run: |
-          # Get the list of changed files between HEAD and the merge base
-          if git rev-parse origin/master >/dev/null 2>&1; then
-            MERGE_BASE=$(git merge-base HEAD origin/master)
+          # Pull request : fichiers changés depuis la base de la PR.
+          # Push : fichiers changés depuis le commit précédent de la branche (github.event.before).
+          # Avant : merge-base HEAD origin/master, vide sur un push sur master → aucun test ne tournait.
+          # En cas de doute (premier push, historique réécrit, lancement manuel) : tout tester.
+          ALL=false
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE=$(git merge-base HEAD "origin/${{ github.base_ref }}" 2>/dev/null || true)
           else
-            # Fallback for first push or if origin/master doesn't exist
-            MERGE_BASE=$(git rev-list --max-parents=0 HEAD)
+            BASE="${{ github.event.before }}"
+            if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+              BASE=""
+            fi
           fi
-          
-          CHANGED_FILES=$(git diff --name-only $MERGE_BASE HEAD || git diff --name-only HEAD~1 HEAD)
-          
+          if [ -z "$BASE" ]; then
+            ALL=true
+            CHANGED_FILES=""
+          else
+            CHANGED_FILES=$(git diff --name-only "$BASE" HEAD)
+            # Le pipeline lui-même a changé : tout tester.
+            if echo "$CHANGED_FILES" | grep -q "^.github/workflows/ci-cd.yml$"; then ALL=true; fi
+          fi
+          echo "Base : ${BASE:-aucune (tout est testé)}"
+          echo "$CHANGED_FILES" | head -50
+          if [ "$ALL" = "true" ]; then
+            echo "backend=true" >> $GITHUB_OUTPUT
+            echo "frontend=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
           if echo "$CHANGED_FILES" | grep -q "^backend/"; then
             echo "backend=true" >> $GITHUB_OUTPUT
           else

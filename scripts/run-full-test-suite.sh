@@ -251,9 +251,9 @@ if [ "$SKIP_FRONTEND" = false ]; then
         H2_MOCK_START=$(date +%s)
         
         cd "$FRONTEND_DIR"
-        print_info "Running: npx playwright test"
+        print_info "Running: npx playwright test -c playwright.parcours.config.ts --project=chromium"
         
-        if npx playwright test > /tmp/h2-mock-output.log 2>&1; then
+        if npx playwright test -c playwright.parcours.config.ts --project=chromium > /tmp/h2-mock-output.log 2>&1; then
             H2_MOCK_EXIT_CODE=0
         else
             H2_MOCK_EXIT_CODE=$?
@@ -289,9 +289,9 @@ if [ "$SKIP_FRONTEND" = false ]; then
         POSTGRES_MOCK_START=$(date +%s)
         
         cd "$FRONTEND_DIR"
-        print_info "Running: npx playwright test -c playwright-postgres-mock.config.ts"
+        print_info "Running: npx playwright test -c playwright.parcours.config.ts --project=chromium"
         
-        if npx playwright test -c playwright-postgres-mock.config.ts > /tmp/postgres-mock-output.log 2>&1; then
+        if npx playwright test -c playwright.parcours.config.ts --project=chromium > /tmp/postgres-mock-output.log 2>&1; then
             POSTGRES_MOCK_EXIT_CODE=0
         else
             POSTGRES_MOCK_EXIT_CODE=$?
@@ -322,16 +322,16 @@ if [ "$SKIP_FRONTEND" = false ]; then
     fi
     
     # H2 + Keycloak Auth Configuration
-    if [ "$CONFIGURATION" = "all" ] || [ "$CONFIGURATION" = "h2-keycloak" ]; then
+    if [ "$CONFIGURATION" = "h2-keycloak" ]; then  # hors "all" : les parcours utilisent les jetons de démo
         print_header "Frontend E2E Tests - H2 + Keycloak Auth"
         print_info "Note: This requires Keycloak to be running"
         
         H2_KEYCLOAK_START=$(date +%s)
         
         cd "$FRONTEND_DIR"
-        print_info "Running: npx playwright test -c playwright-h2-keycloak.config.ts"
+        print_info "Configuration h2-keycloak retirée (lot T3)"
         
-        if npx playwright test -c playwright-h2-keycloak.config.ts > /tmp/h2-keycloak-output.log 2>&1; then
+        if echo "Configuration retirée au lot T3 : les parcours Playwright se connectent par jeton de démo (voir frontend/e2e/README.md)." > /tmp/h2-keycloak-output.log && false; then
             H2_KEYCLOAK_EXIT_CODE=0
         else
             H2_KEYCLOAK_EXIT_CODE=$?
@@ -362,16 +362,16 @@ if [ "$SKIP_FRONTEND" = false ]; then
     fi
     
     # PostgreSQL + Keycloak Auth Configuration
-    if [ "$CONFIGURATION" = "all" ] || [ "$CONFIGURATION" = "postgres-keycloak" ]; then
+    if [ "$CONFIGURATION" = "postgres-keycloak" ]; then  # hors "all" : les parcours utilisent les jetons de démo
         print_header "Frontend E2E Tests - PostgreSQL + Keycloak Auth"
         print_info "Note: This requires Keycloak and PostgreSQL to be running"
         
         POSTGRES_KEYCLOAK_START=$(date +%s)
         
         cd "$FRONTEND_DIR"
-        print_info "Running: npx playwright test -c playwright-postgres-keycloak.config.ts"
+        print_info "Configuration postgres-keycloak retirée (lot T3)"
         
-        if npx playwright test -c playwright-postgres-keycloak.config.ts > /tmp/postgres-keycloak-output.log 2>&1; then
+        if echo "Configuration retirée au lot T3 : les parcours Playwright se connectent par jeton de démo (voir frontend/e2e/README.md)." > /tmp/postgres-keycloak-output.log && false; then
             POSTGRES_KEYCLOAK_EXIT_CODE=0
         else
             POSTGRES_KEYCLOAK_EXIT_CODE=$?

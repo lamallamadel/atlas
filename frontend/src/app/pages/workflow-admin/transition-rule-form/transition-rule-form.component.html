@@ -193,7 +193,7 @@
                       <ds-badge [status]="action.value.type === 'SCHEDULE_ACTION' ? 'warning' : 'info'">
                         {{ action.value.type }}
                       </ds-badge>
-                      <ds-button variant="icon" (dsClick)="removeAction(i)">
+                      <ds-button variant="icon" ariaLabel="Retirer l’action" (dsClick)="removeAction(i)">
                         <ds-icon name="trash" [size]="16"></ds-icon>
                       </ds-button>
                     </div>

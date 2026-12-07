@@ -37,7 +37,7 @@
                   style="flex: 1; text-align: left; padding: 8px 12px; border-radius: var(--ds-radius-md); border: 1px solid transparent; background: var(--ds-surface-2); font-size: 13px; cursor: pointer;">
                   {{ p.name }}
                 </button>
-                <ds-button variant="icon" size="sm" (dsClick)="deletePreset(p)" style="color: var(--ds-error);">
+                <ds-button variant="icon" ariaLabel="Supprimer ce filtre enregistré" size="sm" (dsClick)="deletePreset(p)" style="color: var(--ds-error);">
                   <ds-icon name="trash" [size]="16"></ds-icon>
                 </ds-button>
               </div>
@@ -52,7 +52,7 @@
     </aside>
 
     <!-- Main: Editor -->
-    <main class="filters-main">
+    <div class="filters-main">
       @if (showSaveDialog) {
         <div class="save-preset-overlay" style="margin-bottom: 24px;">
           <ds-card [pad]="true" elevation="sm" style="border: 2px solid var(--ds-marine-light);">
@@ -99,7 +99,7 @@
           }
         </div>
       }
-    </main>
+    </div>
   </div>
 </ds-dialog-content>
 

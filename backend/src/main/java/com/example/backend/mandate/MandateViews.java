@@ -91,7 +91,8 @@ public class MandateViews {
                                                         : java.util.stream.Stream.of(
                                                                 r.getTargetAgencyOrgId()))
                                         .toList()));
-        PropertyEntity property = properties.findById(r.getPropertyId()).orElse(null);
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(r.getPropertyId())).orElse(null);
         List<OwnerProposal> proposalViews =
                 list.stream()
                         .filter(p -> !MandateProposalEntity.MPROP_WITHDRAWN.equals(p.getStatus()))
@@ -174,7 +175,8 @@ public class MandateViews {
     // ---------------------------------------------------------------- agence
 
     public AgencyRequest agencyRequest(MandateRequestEntity r, String agency) {
-        PropertyEntity property = properties.findById(r.getPropertyId()).orElse(null);
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(r.getPropertyId())).orElse(null);
         String ownerName =
                 organizations
                         .findByOrgId(r.getOwnerOrgId())
@@ -301,7 +303,8 @@ public class MandateViews {
         Owner owner = null;
         if (forAgency && MandateMarketplaceService.LIVE_MANDATE.contains(m.getStatus())) {
             OrganizationEntity org = organizations.findByOrgId(m.getOwnerOrgId()).orElse(null);
-            PropertyEntity p = properties.findById(m.getPropertyId()).orElse(null);
+            PropertyEntity p =
+                    orgScope.unfiltered(() -> properties.findById(m.getPropertyId())).orElse(null);
             owner =
                     new Owner(
                             org != null ? org.getDisplayName() : null,

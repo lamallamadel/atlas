@@ -118,7 +118,7 @@ export interface DsRowAction<T = Record<string, any>> {
                       [checked]="isRowSelected(row)"
                       (click)="$event.stopPropagation()"
                       (change)="toggleRowSelection(row, $event)"
-                      [attr.aria-label]="'Sélectionner la ligne ' + ($index + 1)" />
+                      [attr.aria-label]="'Sélectionner ' + (rowLabel ? rowLabel(row) : 'la ligne ' + ($index + 1))" />
                   </td>
                 }
                 @for (col of columns; track col.key) {
@@ -165,10 +165,10 @@ export interface DsRowAction<T = Record<string, any>> {
             {{ (paginationData.number * paginationData.size) + 1 }}-{{ Math.min((paginationData.number + 1) * paginationData.size, paginationData.totalElements) }} sur {{ paginationData.totalElements }}
           </span>
           <div style="display: flex; gap: 4px;">
-            <ds-button variant="icon" size="sm" [disabled]="paginationData.first" (dsClick)="paginationChange.emit('previous')">
+            <ds-button variant="icon" ariaLabel="Page précédente" size="sm" [disabled]="paginationData.first" (dsClick)="paginationChange.emit('previous')">
               <ds-icon name="chevron-left" [size]="16"></ds-icon>
             </ds-button>
-            <ds-button variant="icon" size="sm" [disabled]="paginationData.last" (dsClick)="paginationChange.emit('next')">
+            <ds-button variant="icon" ariaLabel="Page suivante" size="sm" [disabled]="paginationData.last" (dsClick)="paginationChange.emit('next')">
               <ds-icon name="chevron-right" [size]="16"></ds-icon>
             </ds-button>
           </div>
@@ -193,6 +193,8 @@ export class DsTableComponent<T extends Record<string, any> = Record<string, any
   @Input() trackBy: ((index: number, row: T) => unknown) | null = null;
   @Input() rowActions: DsRowAction<T>[] = [];
   @Input() selectableRows = false;
+  /** Nom d'une ligne pour sa case à cocher (« Sélectionner Nadia I. ») ; à défaut, son numéro. */
+  @Input() rowLabel: ((row: T) => string) | null = null;
   @Input() selectedRows: T[] = [];
   
   @Input() showPagination = false;

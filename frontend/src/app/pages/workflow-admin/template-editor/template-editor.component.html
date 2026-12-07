@@ -109,7 +109,7 @@
               <div [formGroupName]="i" class="button-item ds-card" style="padding: 16px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-bg-subtle); display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: flex-end;">
                 <ds-select label="Type" [options]="buttonTypes" formControlName="type"></ds-select>
                 <ds-input label="Texte" formControlName="text" placeholder="Cliquez ici"></ds-input>
-                <ds-button variant="icon" size="md" (dsClick)="removeButton(i)" [disabled]="isViewMode" style="color: var(--ds-error);">
+                <ds-button variant="icon" ariaLabel="Retirer le bouton" size="md" (dsClick)="removeButton(i)" [disabled]="isViewMode" style="color: var(--ds-error);">
                   <ds-icon name="trash" [size]="20"></ds-icon>
                 </ds-button>
               </div>
@@ -142,7 +142,7 @@
                   <ds-input label="Exemple" formControlName="exampleValue" placeholder="John Doe"></ds-input>
                   <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
                     <ds-checkbox formControlName="isRequired" label="Requis"></ds-checkbox>
-                    <ds-button variant="icon" size="sm" (dsClick)="removeVariable(i)" [disabled]="isViewMode" style="color: var(--ds-error);">
+                    <ds-button variant="icon" ariaLabel="Retirer la variable" size="sm" (dsClick)="removeVariable(i)" [disabled]="isViewMode" style="color: var(--ds-error);">
                       <ds-icon name="trash" [size]="16"></ds-icon>
                     </ds-button>
                   </div>

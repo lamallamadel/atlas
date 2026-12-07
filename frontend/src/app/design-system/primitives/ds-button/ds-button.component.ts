@@ -16,7 +16,8 @@ export type DsButtonSize = 'sm' | 'md' | 'lg';
       [class]="classes"
       [disabled]="disabled || loading"
       [attr.aria-busy]="loading"
-      [attr.aria-label]="ariaLabel || null"
+      [attr.aria-label]="ariaLabel || title || null"
+      [attr.title]="title || null"
       dsRipple
       [dsRippleColor]="rippleColor"
       [dsRippleDisabled]="disabled || loading"
@@ -41,6 +42,8 @@ export class DsButtonComponent {
   @Input() loading = false;
   @Input() prefixIcon: string | null = null;
   @Input() ariaLabel: string | null = null;
+  /** Infobulle de l'hôte : nomme aussi un bouton icône sans `ariaLabel` (lecteurs d'écran). */
+  @Input() title: string | null = null;
   @Output() dsClick = new EventEmitter<MouseEvent>();
 
   get classes(): string {

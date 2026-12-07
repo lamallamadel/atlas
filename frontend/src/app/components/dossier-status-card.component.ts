@@ -44,7 +44,8 @@ export function transitionErrorMessage(err: unknown): string {
   imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSelectComponent],
   template: `
     <ds-card [pad]="true" elevation="xs">
-      <h3 class="st-title">Statut</h3>
+      <section aria-labelledby="st-title">
+      <h3 class="st-title" id="st-title">Statut</h3>
       @if (state(); as s) {
         <ds-badge class="st-current" [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge>
 
@@ -83,6 +84,7 @@ export function transitionErrorMessage(err: unknown): string {
       } @else if (failed()) {
         <p class="st-final">Statut indisponible.</p>
       }
+      </section>
     </ds-card>
   `,
   styles: [`
@@ -143,7 +145,7 @@ export class DossierStatusCardComponent {
   }
 
   confirm(t: DossierTransitionOption): void {
-    const extra = t.requires.includes('lossReason') ? { lossReason: this.reason } : { wonReason: this.reason };
+    const extra = t.requires.includes('lossReason') || t.stage === 'LOST' ? { lossReason: this.reason } : { wonReason: this.reason };
     this.send(t, extra);
   }
 
@@ -153,7 +155,8 @@ export class DossierStatusCardComponent {
   }
 
   private needsReason(t: DossierTransitionOption): boolean {
-    return (t.requires.includes('lossReason') || t.requires.includes('wonReason')) && t.reasons.length > 0;
+    // Une clôture perdue demande toujours sa raison quand l'agence en propose (gagnés et perdus).
+    return (t.requires.includes('lossReason') || t.requires.includes('wonReason') || t.stage === 'LOST') && t.reasons.length > 0;
   }
 
   private send(t: DossierTransitionOption, extra: { lossReason?: string; wonReason?: string }): void {

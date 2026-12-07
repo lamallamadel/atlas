@@ -104,10 +104,10 @@
                       <div style="font-size: 11px; color: var(--ds-text-faint);">{{ state.stateCode }} • {{ state.stateType }}</div>
                     </div>
                     <div style="display: flex; gap: 4px;">
-                      <ds-button variant="icon" size="sm" (dsClick)="startAddingTransition(state.stateCode)" title="Add transition from here">
+                      <ds-button variant="icon" ariaLabel="Ajouter une transition depuis cet état" size="sm" (dsClick)="startAddingTransition(state.stateCode)" title="Add transition from here">
                         <ds-icon name="plus" [size]="16"></ds-icon>
                       </ds-button>
-                      <ds-button variant="icon" size="sm" (dsClick)="deleteState(state.stateCode)" style="color: var(--ds-error);">
+                      <ds-button variant="icon" ariaLabel="Supprimer l’état" size="sm" (dsClick)="deleteState(state.stateCode)" style="color: var(--ds-error);">
                         <ds-icon name="trash" [size] = "16"></ds-icon>
                       </ds-button>
                     </div>
@@ -163,7 +163,7 @@
                       <div style="font-weight: 700; font-size: 14px;">{{ transition.label }}</div>
                       <div style="font-size: 11px; color: var(--ds-text-faint);">{{ transition.fromState }} → {{ transition.toState }}</div>
                     </div>
-                    <ds-button variant="icon" size="sm" (dsClick)="deleteTransition(transition.fromState, transition.toState)" style="color: var(--ds-error);">
+                    <ds-button variant="icon" ariaLabel="Supprimer la transition" size="sm" (dsClick)="deleteTransition(transition.fromState, transition.toState)" style="color: var(--ds-error);">
                       <ds-icon name="trash" [size]="16"></ds-icon>
                     </ds-button>
                   </div>

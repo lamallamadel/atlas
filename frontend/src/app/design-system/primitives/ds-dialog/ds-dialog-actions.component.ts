@@ -4,9 +4,9 @@ import { Component, Input } from '@angular/core';
   selector: 'ds-dialog-actions',
   standalone: true,
   template: `
-    <footer [class]="classes">
+    <div [class]="classes">
       <ng-content></ng-content>
-    </footer>
+    </div>
   `,
   styles: [`
     .ds-dialog-actions {

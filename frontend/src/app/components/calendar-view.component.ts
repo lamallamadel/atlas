@@ -45,6 +45,16 @@ interface CalendarEvent extends EventInput {
   };
 }
 
+/** Icônes de la barre FullCalendar : décoratives (le bouton porte le nom). */
+export function hideToolbarIcons(root: HTMLElement | undefined): void {
+  setTimeout(() => {
+    root?.querySelectorAll('.fc-icon').forEach(icon => {
+      icon.removeAttribute('role');
+      icon.setAttribute('aria-hidden', 'true');
+    });
+  });
+}
+
 @Component({
     selector: 'app-calendar-view',
     standalone: true,
@@ -90,6 +100,9 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
     },
     locale: 'fr',
+    // Les flèches précédent/suivant sont des <span role="img"> sans nom : le bouton qui les porte est
+    // déjà nommé (« Précédent », « Suivant »), l'icône est décorative.
+    datesSet: (arg: { view: { calendar: { el?: HTMLElement } } }) => hideToolbarIcons(arg.view.calendar.el),
     firstDay: 1,
     slotMinTime: '07:00:00',
     slotMaxTime: '21:00:00',

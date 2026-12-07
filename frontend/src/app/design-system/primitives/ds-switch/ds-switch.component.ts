@@ -23,7 +23,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR, FormsModule } from '@angular/f
         class="ds-switch__input sr-only" 
         [checked]="checked" 
         [disabled]="disabled" 
-        [attr.aria-label]="label ? null : ariaLabel"
+        [attr.aria-label]="ariaLabel || null"
         (change)="onToggle($event)">
       <div class="ds-switch__track">
         <div class="ds-switch__thumb"></div>

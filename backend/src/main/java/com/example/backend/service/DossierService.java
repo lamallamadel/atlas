@@ -186,7 +186,7 @@ public class DossierService {
                 saved.getStatus(),
                 null,
                 saved.getStatusCode(),
-                null,
+                com.example.backend.util.CurrentUser.id().orElse(null),
                 "Initial dossier creation");
 
         if (searchService != null) {
@@ -400,7 +400,10 @@ public class DossierService {
      * rapports qui le lisent encore.
      */
     private Dossier applyTransition(
-            Dossier dossier, String targetCode, String userId, String reason) {
+            Dossier dossier, String targetCode, String requestedUserId, String reason) {
+        // L'auteur est l'utilisateur connecté, jamais celui qu'annonce le corps de la requête ;
+        // la valeur transmise ne sert qu'aux traitements sans utilisateur (tâches du système).
+        String userId = com.example.backend.util.CurrentUser.id().orElse(requestedUserId);
         DossierStatus fromStatus = dossier.getStatus();
         String fromCode = currentCode(dossier);
 
@@ -442,12 +445,15 @@ public class DossierService {
      * (ex. {@code B2B_LOST_*} pour une démo B2B).
      */
     private void validateLossReason(Dossier dossier, DossierWorkflow workflow, String targetCode) {
-        boolean required =
+        boolean lost =
                 workflow.state(targetCode)
-                        .map(st -> st.requires().contains("lossReason"))
+                        .map(
+                                st ->
+                                        st.requires().contains("lossReason")
+                                                || st.stage() == DossierWorkflow.Stage.LOST)
                         .orElse(false);
         String reason = dossier.getLossReason();
-        if (!required || reason == null || reason.isBlank()) {
+        if (!lost || reason == null || reason.isBlank()) {
             return;
         }
         List<DossierStatusCodeValidationService.Option> allowed =
@@ -507,8 +513,14 @@ public class DossierService {
                 Optional<DossierWorkflow.State> state = w.state(target);
                 Set<String> requires = new LinkedHashSet<>(rule.requiredFields());
                 state.ifPresent(st -> requires.addAll(st.requires()));
-                List<DossierTransitionsResponse.Reason> reasons =
+                // Raisons proposées pour toute clôture perdue (exigées seulement si le workflow
+                // le dit) : l'écran les demande, les « gagnés et perdus » les comptent.
+                boolean lost =
                         requires.contains("lossReason")
+                                || state.map(st -> st.stage() == DossierWorkflow.Stage.LOST)
+                                        .orElse(false);
+                List<DossierTransitionsResponse.Reason> reasons =
+                        lost
                                 ? lossReasons(caseType).stream()
                                         .map(
                                                 o ->

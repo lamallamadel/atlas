@@ -93,6 +93,21 @@ describe('DossierStatusCardComponent', () => {
       .toEqual({ statusCode: 'B2B_LOST', lossReason: 'B2B_LOST_TIMING' });
   });
 
+  it('asks for a loss reason on a lead too, even when the workflow does not require it', () => {
+    const cmp = create().componentInstance;
+    const lost = {
+      statusCode: 'CRM_CLOSED_LOST', label: 'Perdu', stage: 'LOST', requires: [],
+      reasons: [{ code: 'PRICE_TOO_HIGH', label: 'Prix trop élevé' }],
+    } as DossierTransitions['transitions'][number];
+
+    cmp.choose(lost);
+    httpMock.expectNone('/api/v1/dossiers/7/status');
+    cmp.reason = 'PRICE_TOO_HIGH';
+    cmp.confirm(lost);
+    expect(httpMock.expectOne('/api/v1/dossiers/7/status').request.body)
+      .toEqual({ statusCode: 'CRM_CLOSED_LOST', lossReason: 'PRICE_TOO_HIGH' });
+  });
+
   it('keeps the actions when the server refuses, and explains why', () => {
     const cmp = create().componentInstance;
     cmp.choose(TRANSITIONS.transitions[0]);

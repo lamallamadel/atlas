@@ -94,7 +94,7 @@ export interface SignatureRequestDialogData {
                   <ds-input label="Ordre" type="number" formControlName="routingOrder" min="1"></ds-input>
                   
                   @if (signers.length > 1) {
-                    <ds-button variant="icon" size="md" (dsClick)="removeSigner(i)" style="color: var(--ds-error);">
+                    <ds-button variant="icon" ariaLabel="Retirer le signataire" size="md" (dsClick)="removeSigner(i)" style="color: var(--ds-error);">
                       <ds-icon name="trash" [size]="20"></ds-icon>
                     </ds-button>
                   }

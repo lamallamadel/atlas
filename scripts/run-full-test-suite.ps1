@@ -284,9 +284,9 @@ if (-not $SkipFrontend) {
         
         try {
             Push-Location $frontendDir
-            Write-Info "Running: npx playwright test"
+            Write-Info "Running: npx playwright test -c playwright.parcours.config.ts --project=chromium"
             
-            $h2MockOutput = & npx playwright test 2>&1
+            $h2MockOutput = & npx playwright test -c playwright.parcours.config.ts --project=chromium 2>&1
             $h2MockExitCode = $LASTEXITCODE
             
             $h2MockDuration = ((Get-Date) - $h2MockStartTime).TotalSeconds
@@ -323,9 +323,9 @@ if (-not $SkipFrontend) {
         
         try {
             Push-Location $frontendDir
-            Write-Info "Running: npx playwright test -c playwright-postgres-mock.config.ts"
+            Write-Info "Running: npx playwright test -c playwright.parcours.config.ts --project=chromium"
             
-            $postgresMockOutput = & npx playwright test -c playwright-postgres-mock.config.ts 2>&1
+            $postgresMockOutput = & npx playwright test -c playwright.parcours.config.ts --project=chromium 2>&1
             $postgresMockExitCode = $LASTEXITCODE
             
             $postgresMockDuration = ((Get-Date) - $postgresMockStartTime).TotalSeconds
@@ -356,7 +356,7 @@ if (-not $SkipFrontend) {
     }
     
     # H2 + Keycloak Auth Configuration
-    if ($Configuration -eq 'all' -or $Configuration -eq 'h2-keycloak') {
+    if ($Configuration -eq 'h2-keycloak') {  # hors 'all' : jetons de démo (lot T3)
         Write-Header "Frontend E2E Tests - H2 + Keycloak Auth"
         Write-Info "Note: This requires Keycloak to be running"
         
@@ -364,10 +364,10 @@ if (-not $SkipFrontend) {
         
         try {
             Push-Location $frontendDir
-            Write-Info "Running: npx playwright test -c playwright-h2-keycloak.config.ts"
+            Write-Info "Configuration h2-keycloak retirée (lot T3) : les parcours se connectent par jeton de démo."
             
-            $h2KeycloakOutput = & npx playwright test -c playwright-h2-keycloak.config.ts 2>&1
-            $h2KeycloakExitCode = $LASTEXITCODE
+            $h2KeycloakOutput = "Configuration retirée au lot T3 (voir frontend/e2e/README.md)."
+            $h2KeycloakExitCode = 1
             
             $h2KeycloakDuration = ((Get-Date) - $h2KeycloakStartTime).TotalSeconds
             $testResults.FrontendH2Keycloak.Duration = [math]::Round($h2KeycloakDuration, 2)
@@ -397,7 +397,7 @@ if (-not $SkipFrontend) {
     }
     
     # PostgreSQL + Keycloak Auth Configuration
-    if ($Configuration -eq 'all' -or $Configuration -eq 'postgres-keycloak') {
+    if ($Configuration -eq 'postgres-keycloak') {  # hors 'all' : jetons de démo (lot T3)
         Write-Header "Frontend E2E Tests - PostgreSQL + Keycloak Auth"
         Write-Info "Note: This requires Keycloak and PostgreSQL to be running"
         
@@ -405,10 +405,10 @@ if (-not $SkipFrontend) {
         
         try {
             Push-Location $frontendDir
-            Write-Info "Running: npx playwright test -c playwright-postgres-keycloak.config.ts"
+            Write-Info "Configuration postgres-keycloak retirée (lot T3) : les parcours se connectent par jeton de démo."
             
-            $postgresKeycloakOutput = & npx playwright test -c playwright-postgres-keycloak.config.ts 2>&1
-            $postgresKeycloakExitCode = $LASTEXITCODE
+            $postgresKeycloakOutput = "Configuration retirée au lot T3 (voir frontend/e2e/README.md)."
+            $postgresKeycloakExitCode = 1
             
             $postgresKeycloakDuration = ((Get-Date) - $postgresKeycloakStartTime).TotalSeconds
             $testResults.FrontendPostgresKeycloak.Duration = [math]::Round($postgresKeycloakDuration, 2)

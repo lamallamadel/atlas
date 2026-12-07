@@ -101,7 +101,8 @@ function today(): string {
                   @if (c.party !== 'AGENCY' && c.status === 'PENDING') {
                     <div class="cl-item__reminders">
                       <ds-switch [checked]="c.remindClient" (checkedChange)="update(c, { remindClient: $event })"
-                        [label]="'Rappels au ' + (c.party === 'BUYER' ? 'acquéreur' : 'vendeur')"></ds-switch>
+                        [label]="c.party === 'BUYER' ? 'Rappels à l’acquéreur' : 'Rappels au vendeur'"
+                        [ariaLabel]="(c.party === 'BUYER' ? 'Rappels à l’acquéreur : ' : 'Rappels au vendeur : ') + c.label"></ds-switch>
                       @if (c.reminderIssue) {
                         <p class="cl-issue" role="note">{{ issue(c) }}</p>
                       } @else if (c.lastReminderAt) {

@@ -94,9 +94,9 @@
           }
         </div>
         <div class="lightbox-actions" style="display: flex; gap: 8px;">
-          <ds-button variant="icon" size="md" (dsClick)="zoomOut()" style="color: white;"><ds-icon name="info" [size]="20"></ds-icon></ds-button>
-          <ds-button variant="icon" size="md" (dsClick)="zoomIn()" style="color: white;"><ds-icon name="plus" [size]="20"></ds-icon></ds-button>
-          <ds-button variant="icon" size="md" (dsClick)="closeLightbox()" style="color: white;"><ds-icon name="close" [size]="24"></ds-icon></ds-button>
+          <ds-button variant="icon" ariaLabel="Dézoomer" size="md" (dsClick)="zoomOut()" style="color: white;"><ds-icon name="info" [size]="20"></ds-icon></ds-button>
+          <ds-button variant="icon" ariaLabel="Zoomer" size="md" (dsClick)="zoomIn()" style="color: white;"><ds-icon name="plus" [size]="20"></ds-icon></ds-button>
+          <ds-button variant="icon" ariaLabel="Fermer la visionneuse" size="md" (dsClick)="closeLightbox()" style="color: white;"><ds-icon name="close" [size]="24"></ds-icon></ds-button>
         </div>
       </header>
 
@@ -104,7 +104,7 @@
 <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- bloque seulement la fermeture par clic sur le fond -->
       <div class="lightbox-main" style="flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;" (click)="$event.stopPropagation()">
         @if (currentPhotoIndex > 0) {
-          <ds-button variant="icon" size="lg" (dsClick)="previousPhoto()" style="position: absolute; left: 24px; color: white; background: rgba(255,255,255,0.1);"><ds-icon name="bars-asc" [size]="32" style="transform: rotate(90deg);"></ds-icon></ds-button>
+          <ds-button variant="icon" ariaLabel="Photo précédente" size="lg" (dsClick)="previousPhoto()" style="position: absolute; left: 24px; color: white; background: rgba(255,255,255,0.1);"><ds-icon name="bars-asc" [size]="32" style="transform: rotate(90deg);"></ds-icon></ds-button>
         }
         
         <img
@@ -115,7 +115,7 @@
           style="max-width: 90%; max-height: 80vh; object-fit: contain; transition: transform 0.2s;" />
 
         @if (currentPhotoIndex < photos().length - 1) {
-          <ds-button variant="icon" size="lg" (dsClick)="nextPhoto()" style="position: absolute; right: 24px; color: white; background: rgba(255,255,255,0.1);"><ds-icon name="bars-asc" [size]="32" style="transform: rotate(-90deg);"></ds-icon></ds-button>
+          <ds-button variant="icon" ariaLabel="Photo suivante" size="lg" (dsClick)="nextPhoto()" style="position: absolute; right: 24px; color: white; background: rgba(255,255,255,0.1);"><ds-icon name="bars-asc" [size]="32" style="transform: rotate(-90deg);"></ds-icon></ds-button>
         }
       </div>
 

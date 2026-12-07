@@ -86,7 +86,7 @@
             </div>
 
             <div class="lead-actions">
-              <ds-button variant="icon" size="sm" (dsClick)="viewDossier(lead.dossier.id); $event.stopPropagation()">
+              <ds-button variant="icon" ariaLabel="Voir le dossier" size="sm" (dsClick)="viewDossier(lead.dossier.id); $event.stopPropagation()">
                 <ds-icon name="eye" [size]="20"></ds-icon>
               </ds-button>
             </div>

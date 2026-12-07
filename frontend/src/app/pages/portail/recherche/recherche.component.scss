@@ -61,7 +61,7 @@
   font-family: var(--ds-font-body);
   transition: all var(--ds-transition-fast);
 }
-.sr-chip.active { background: var(--ds-primary); color: white; border-color: var(--ds-primary); }
+.sr-chip.active { background: var(--ds-primary); color: var(--ds-text-inverse); border-color: var(--ds-primary); }
 .sr-chip:not(.active):hover { border-color: var(--ds-primary); color: var(--ds-primary); }
 
 .sr-range-row { display: flex; align-items: center; gap: var(--ds-space-2); }

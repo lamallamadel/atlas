@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { DsIconComponent, DsButtonComponent } from '../design-system';
 
 export interface DossierAction {
-  type: 'call' | 'message' | 'view' | 'delete' | 'archive';
+  type: 'call' | 'message' | 'view' | 'more';
   dossier: DossierResponse;
 }
 
@@ -16,6 +16,8 @@ export interface DossierAction {
     selector: 'app-mobile-dossier-card',
     standalone: true,
     template: `
+    <!-- Clic sur toute la carte = confort au doigt ; clavier et lecteur d'écran passent par le titre (bouton). -->
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
     <div
       class="mobile-dossier-card"
       [class.swipe-active]="swipeProgress > 0"
@@ -29,19 +31,15 @@ export interface DossierAction {
       (swipeRight)="onSwipeRight($event)"
       (swipeMove)="onSwipeMove($event)"
       (swipeCancel)="onSwipeCancel()"
-      (click)="onCardClick($event)"
-      (keydown.enter)="onCardClick($event)"
-      (keydown.space)="$event.preventDefault(); onCardClick($event)"
-      tabindex="0"
-      role="button">
+      (click)="onCardClick($event)">
     
       <!-- Background action indicators -->
-      <div class="swipe-action-left" [class.visible]="swipeDirection === 'left' && swipeProgress > 0.3">
+      <div class="swipe-action-left" aria-hidden="true" [class.visible]="swipeDirection === 'left' && swipeProgress > 0.3">
         <ds-icon name="info" [size]="24"></ds-icon>
-        <span>Archiver</span>
+        <span>Actions</span>
       </div>
     
-      <div class="swipe-action-right" [class.visible]="swipeDirection === 'right' && swipeProgress > 0.3">
+      <div class="swipe-action-right" aria-hidden="true" [class.visible]="swipeDirection === 'right' && swipeProgress > 0.3">
         <ds-icon name="phone" [size]="24"></ds-icon>
         <span>Appeler</span>
       </div>
@@ -50,7 +48,7 @@ export interface DossierAction {
       <div class="card-content">
         <div class="card-header">
           <div class="card-title-row" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px;">
-            <h3 class="card-title" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">{{ dossier().leadName || 'Sans nom' }}</h3>
+            <h3 class="card-title" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;"><button type="button" class="card-open" (click)="open($event)">{{ dossier().leadName || 'Sans nom' }}</button></h3>
             <app-badge-status [status]="dossier().status" entityType="dossier"></app-badge-status>
           </div>
           <p class="card-subtitle" style="margin: 0; font-size: 13px; color: var(--ds-text-muted);">{{ dossier().leadPhone | phoneFormat }}</p>
@@ -99,7 +97,22 @@ export interface DossierAction {
       </div>
     </div>
     `,
+    host: { role: 'listitem' },
     styles: [`
+    .card-open {
+      all: unset;
+      cursor: pointer;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      border-radius: var(--ds-radius-sm);
+    }
+    .card-open:focus-visible {
+      outline: 2px solid var(--ds-marine);
+      outline-offset: 2px;
+    }
+
     .mobile-dossier-card {
       position: relative;
       background: var(--ds-surface);
@@ -175,11 +188,20 @@ export class MobileDossierCardComponent {
   swipeProgress = 0;
   swipeDirection: 'left' | 'right' | null = null;
 
+  /**
+   * Toute la carte s'ouvre au doigt ; au clavier et au lecteur d'écran, c'est le titre (un vrai
+   * bouton) qui ouvre le dossier : une carte « bouton » contenant d'autres boutons n'est pas lisible.
+   */
   onCardClick(event: Event): void {
     const target = event.target as HTMLElement;
-    if (!target.closest('ds-button')) {
+    if (!target.closest('ds-button, button')) {
       this.action.emit({ type: 'view', dossier: this.dossier() });
     }
+  }
+
+  open(event: Event): void {
+    event.stopPropagation();
+    this.action.emit({ type: 'view', dossier: this.dossier() });
   }
 
   onCall(event: Event): void {
@@ -194,12 +216,13 @@ export class MobileDossierCardComponent {
 
   onMore(event: Event): void {
     event.stopPropagation();
-    this.action.emit({ type: 'view', dossier: this.dossier() });
+    this.action.emit({ type: 'more', dossier: this.dossier() });
   }
 
+  /** Glisser vers la gauche ouvre les actions (avant : passait le dossier en « Perdu », sans raison). */
   onSwipeLeft(event: { deltaX: number; deltaY: number }): void {
     if (Math.abs(event.deltaX) > 100) {
-      this.action.emit({ type: 'archive', dossier: this.dossier() });
+      this.action.emit({ type: 'more', dossier: this.dossier() });
     }
     this.resetSwipe();
   }

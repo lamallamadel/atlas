@@ -130,7 +130,8 @@ public class MandateMatchingService {
 
     @Transactional(readOnly = true)
     public Score score(MandateRequestEntity r, String agency) {
-        PropertyEntity property = properties.findById(r.getPropertyId()).orElse(null);
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(r.getPropertyId())).orElse(null);
         if (!agencies.isVerified(agency)
                 || !orgScope.unfiltered(
                         () -> entitlements.isEnabled(agency, Feature.MODULE_MANDATE_MARKETPLACE))

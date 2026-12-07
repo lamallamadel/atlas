@@ -11,8 +11,9 @@ spring:
 
   jpa:
     hibernate:
-      # Keep consistent with the existing test profile.
-      ddl-auto: create-drop
+      # Flyway crée le schéma : Hibernate le recréait par-dessus et perdait les tables
+      # aux colonnes JSONB (outbound_message…), inconnues de H2.
+      ddl-auto: none
     properties:
       hibernate:
         format_sql: true
@@ -23,6 +24,7 @@ spring:
     locations: classpath:db/migration,classpath:db/e2e
     placeholders:
       json_type: JSON
+      json_format: FORMAT JSON
 
   mail:
     host: ${MAIL_HOST:localhost}
@@ -67,3 +69,28 @@ logging:
   level:
     root: INFO
     com.example.backend: INFO
+
+# Client d'administration Keycloak : obligatoire au démarrage, inutilisé en mode mock
+# (l'annuaire de l'équipe retombe sur les données locales quand Keycloak ne répond pas).
+keycloak:
+  admin:
+    server-url: ${KEYCLOAK_ADMIN_SERVER_URL:http://localhost:8081}
+    realm: ${KEYCLOAK_ADMIN_REALM:atlas}
+    client-id: ${KEYCLOAK_ADMIN_CLIENT_ID:admin-cli}
+    username: ${KEYCLOAK_ADMIN_USERNAME:admin}
+    password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
+
+# Parcours fonctionnels : un utilisateur rapide, pas un test de charge.
+rate-limit:
+  enabled: false
+
+# Parcours Playwright (lot T3) : coordonnées fictives pour proposer le virement.
+atlas:
+  billing:
+    seller:
+      name: Atlas Immobilier (test)
+      address: Adresse de test, Casablanca
+    bank:
+      holder: Atlas Immobilier (test)
+      name: Banque de test
+      rib: "000 000 0000000000000000 00"

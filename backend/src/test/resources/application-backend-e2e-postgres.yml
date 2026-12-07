@@ -42,6 +42,7 @@ spring:
     locations: classpath:db/migration,classpath:db/migration-postgres
     placeholders:
       json_type: JSONB
+      json_format: ""
     out-of-order: false
     ignore-missing-migrations: false
 

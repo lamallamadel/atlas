@@ -192,8 +192,14 @@ export function longDate(iso: string | null | undefined): string {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Jours entiers restants avant une date (0 si passée). */
+/**
+ * Jours du calendrier restants avant une date (0 le jour même ou si passée) : le même jour que la
+ * date affichée, quelle que soit l'heure de fin.
+ */
 export function daysUntil(iso: string | null | undefined, now = new Date()): number {
   if (!iso) return 0;
-  return Math.max(0, Math.ceil((new Date(iso).getTime() - now.getTime()) / 86_400_000));
+  const end = new Date(iso);
+  const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((endDay - today) / 86_400_000));
 }

@@ -238,8 +238,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Starting qualification process");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -253,15 +252,17 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         assertThat(history).hasSize(1);
         assertThat(history.get(0).getFromStatus()).isEqualTo(DossierStatus.NEW);
         assertThat(history.get(0).getToStatus()).isEqualTo(DossierStatus.QUALIFYING);
-        assertThat(history.get(0).getUserId()).isEqualTo("user-123");
+        assertThat(history.get(0).getUserId())
+                .isEqualTo(
+                        "test-user"); // auteur = utilisateur connecté, pas le userId du corps (lot
+        // T3)
         assertThat(history.get(0).getReason()).isEqualTo("Starting qualification process");
 
         statusHistoryRepository.deleteAll();
         request.setStatus(DossierStatus.QUALIFIED);
         request.setReason("Client is qualified");
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -279,8 +280,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setStatus(DossierStatus.APPOINTMENT);
         request.setReason("Appointment scheduled");
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -298,8 +298,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setStatus(DossierStatus.WON);
         request.setReason("Deal closed successfully");
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -335,8 +334,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Trying to change won status");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -370,8 +368,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Trying to reopen lost dossier");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -405,8 +402,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Skipping intermediate steps");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -605,8 +601,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("First transition");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -616,8 +611,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Second transition");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -632,12 +626,12 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].fromStatus").value("QUALIFYING"))
                 .andExpect(jsonPath("$.content[0].toStatus").value("QUALIFIED"))
-                .andExpect(jsonPath("$.content[0].userId").value("user-456"))
+                .andExpect(jsonPath("$.content[0].userId").value("test-user"))
                 .andExpect(jsonPath("$.content[0].reason").value("Second transition"))
                 .andExpect(jsonPath("$.content[0].transitionedAt").exists())
                 .andExpect(jsonPath("$.content[1].fromStatus").value("NEW"))
                 .andExpect(jsonPath("$.content[1].toStatus").value("QUALIFYING"))
-                .andExpect(jsonPath("$.content[1].userId").value("user-123"))
+                .andExpect(jsonPath("$.content[1].userId").value("test-user"))
                 .andExpect(jsonPath("$.content[1].reason").value("First transition"));
     }
 
@@ -679,8 +673,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         patchRequest.setReason("Client called back");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossierId), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossierId), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(patchRequest)))
                 .andExpect(status().isOk())
@@ -699,7 +692,8 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
 
         assertThat(latestHistory.getFromStatus()).isEqualTo(DossierStatus.NEW);
         assertThat(latestHistory.getToStatus()).isEqualTo(DossierStatus.QUALIFYING);
-        assertThat(latestHistory.getUserId()).isEqualTo("user-123");
+        assertThat(latestHistory.getUserId())
+                .isEqualTo("test-user"); // auteur = utilisateur connecté (lot T3)
         assertThat(latestHistory.getReason()).isEqualTo("Client called back");
         assertThat(latestHistory.getOrgId()).isEqualTo(ORG_ID);
         assertThat(latestHistory.getDossierId()).isEqualTo(dossierId);
@@ -707,12 +701,12 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         withTenantHeaders(
-                                        get(BASE_URL + "/{id}/status-history", dossierId), ORG_ID))
+                                get(BASE_URL + "/{id}/status-history", dossierId), ORG_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].dossierId").value(dossierId))
                 .andExpect(jsonPath("$.content[0].toStatus").value("QUALIFYING"))
-                .andExpect(jsonPath("$.content[0].userId").value("user-123"))
+                .andExpect(jsonPath("$.content[0].userId").value("test-user"))
                 .andExpect(jsonPath("$.content[1].dossierId").value(dossierId))
                 .andExpect(jsonPath("$.content[1].toStatus").value("NEW"));
     }
@@ -737,8 +731,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Client not interested");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -773,8 +766,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Did not meet criteria");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -804,8 +796,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Found another property");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -835,8 +826,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Client no-showed");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -868,8 +858,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Pre-qualified client");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -902,8 +891,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         request.setReason("Direct appointment scheduling");
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                        patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())

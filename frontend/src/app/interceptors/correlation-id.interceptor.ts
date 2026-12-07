@@ -5,6 +5,7 @@ import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
+import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
 
 interface ProblemDetail {
   type?: string;
@@ -25,7 +26,8 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
   constructor(
     private notificationService: NotificationService,
     private router: Router,
-    private authService: AuthService
+    private authService: AuthService,
+    private toasts: DsToastService
   ) { }
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
@@ -78,12 +80,15 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         break;
 
       case 402:
-        // Lot 5 : agence en lecture seule faute d'abonnement payé.
-        this.notificationService.warning(
-          "Votre agence est en lecture seule : vos données restent visibles, mais rien ne peut être créé ni modifié avant le règlement de l'abonnement.",
-          'Voir l’abonnement',
-          () => { this.router.navigate(['/pro/parametres/abonnement']); },
-          false
+        // Lot 5 : agence en lecture seule faute d'abonnement payé. Un seul avis par action refusée
+        // (l'erreur propre à l'écran est tue), avec ce que la personne peut faire selon son rôle.
+        this.toasts.blocked(
+          this.authService.hasRole('ADMIN')
+            ? 'Agence en lecture seule : vos données restent visibles, mais rien ne peut être créé ni modifié avant le règlement de l’abonnement.'
+            : 'Agence en lecture seule : vos données restent visibles, mais rien ne peut être créé ni modifié. L’administrateur de l’agence doit régler l’abonnement.',
+          this.authService.hasRole('ADMIN')
+            ? { label: 'Voir l’abonnement', handler: () => { this.router.navigate(['/pro/parametres/abonnement']); } }
+            : undefined
         );
         break;
 

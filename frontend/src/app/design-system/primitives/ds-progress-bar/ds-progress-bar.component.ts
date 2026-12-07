@@ -15,7 +15,8 @@ export type DsProgressBarVariant = 'primary' | 'success' | 'warning' | 'error' |
       role="progressbar" 
       [attr.aria-valuenow]="mode === 'determinate' ? value : null" 
       [attr.aria-valuemin]="mode === 'determinate' ? 0 : null" 
-      [attr.aria-valuemax]="mode === 'determinate' ? 100 : null">
+      [attr.aria-valuemax]="mode === 'determinate' ? 100 : null"
+      [attr.aria-label]="label">
       
       @if (mode === 'indeterminate') {
         <div class="ds-progress__indeterminate"></div>
@@ -36,6 +37,8 @@ export type DsProgressBarVariant = 'primary' | 'success' | 'warning' | 'error' |
   styleUrls: ['./ds-progress-bar.component.scss']
 })
 export class DsProgressBarComponent {
+  /** Nom de la barre pour les lecteurs d'écran (obligatoire en pratique : WCAG 4.1.2). */
+  @Input() label = 'Progression';
   @Input() value = 0;
   @Input() bufferValue = 0;
   @Input() mode: DsProgressBarMode = 'determinate';

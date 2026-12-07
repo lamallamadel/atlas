@@ -1,3 +1,12 @@
+@if (error && !dossier) {
+  <!-- Dossier absent, supprimé ou hors du périmètre de l'agent : pas de fiche vide avec ses actions. -->
+  <div class="dd-missing">
+    <ds-empty-state icon="folder" [title]="error"
+      [description]="error === 'Dossier introuvable' ? 'Il n’existe pas, a été supprimé, ou il est attribué à un collègue.' : 'Réessayez dans un instant.'">
+    </ds-empty-state>
+    <ds-button variant="marine" size="md" (dsClick)="goBack()">Retour aux dossiers</ds-button>
+  </div>
+} @else {
 <!-- Pas de colonne de droite : les actions rapides sont un bouton flottant -->
 <ds-entity-detail-layout [rightSlot]="false">
   <!-- Breadcrumb -->
@@ -107,8 +116,8 @@
                       {{ getRoleLabel(p.role) }}
                     </ds-badge>
                     <div style="display: flex; gap: 4px;">
-                      <ds-button variant="icon" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                      <ds-button variant="icon" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                      <ds-button variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                      <ds-button variant="icon" ariaLabel="Supprimer la partie prenante" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
                     </div>
                   </div>
                   <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">{{ p.firstName }} {{ p.lastName }}</div>
@@ -235,8 +244,8 @@
                         @if (a.status === 'SCHEDULED') {
                           <ds-button variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
                         }
-                        <ds-button variant="icon" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                        <ds-button variant="icon" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                        <ds-button variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                        <ds-button variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
                       </span>
                     </div>
                     @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
@@ -487,3 +496,4 @@
   <!-- Right Sidebar -->
 </ds-entity-detail-layout>
 <app-quick-actions [dossier]="dossier!"></app-quick-actions>
+}

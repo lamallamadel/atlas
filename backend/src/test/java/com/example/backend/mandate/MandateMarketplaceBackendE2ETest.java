@@ -53,6 +53,7 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
     private static final String U = "ORG-MKT-U";
 
     @Autowired private OrganizationRepository organizations;
+    @Autowired private jakarta.persistence.EntityManager entityManager;
     @Autowired private MandateRequestRepository requests;
     @Autowired private AnnonceRepository annonces;
     @Autowired private DossierRepository dossiers;
@@ -267,11 +268,18 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void pb1_openRequestReachesVerifiedAgenciesOfTheZone_anonymised() throws Exception {
         Long id = openRequest(List.of("SIMPLE", "EXCLUSIVE"));
+        // Nouvelle session : le bien n'est plus dans le cache de la session du propriétaire, il
+        // se relit comme dans une vraie requête de l'agence (le filtre d'agence s'appliquait au
+        // bien du propriétaire et l'agence voyait « Bien » sans type ni surface — parcours T3).
+        entityManager.flush();
+        entityManager.clear();
 
         String body =
                 mockMvc.perform(agent(get("/api/v1/marketplace/requests"), A))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$[0].id").value(id))
+                        .andExpect(jsonPath("$[0].propertyType").value("Appartement"))
+                        .andExpect(jsonPath("$[0].surface").value(92.0))
                         .andExpect(jsonPath("$[0].ownerName").value("Nadia I."))
                         .andExpect(jsonPath("$[0].district").value("Malabata"))
                         .andExpect(jsonPath("$[0].canPropose").value(true))

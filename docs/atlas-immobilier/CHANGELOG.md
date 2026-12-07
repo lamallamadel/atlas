@@ -1,3 +1,27 @@
+# Changelog — v0.37-tests-t3-2026-12-07
+
+**Lot T3 de la stratégie de tests : 10 parcours Playwright de bout en bout.** Chaque parcours se connecte avec un compte de démo, agit à l'écran, confirme l'état par l'API et passe axe (WCAG 2.1 AA) en clair et en sombre (`frontend/e2e/parcours`, `playwright.parcours.config.ts`) :
+1. agent : nouveau lead → appel noté → qualification → rendez-vous → gagné ; 2. agent : perdu avec raison, puis le manager le voit dans *Gagnés et perdus* ; 3. manager : attribution groupée, puis « chaque agent ne voit que ses dossiers » ; 4. agent : annonce créée, photos, publiée, acheteurs compatibles ; 5. visiteur : réservation de visite sur le portail, lead et rendez-vous côté agence ; 6. propriétaire : demande, proposition d'agence, acceptation signée par code, mandat et dossier côté agence ; 7. agent : compromis signé → conditions suspensives → brouillon de compromis dans les documents ; 8. admin d'une agence neuve : essai → offre → facture par virement → virement marqué reçu par la plateforme ; 9. agence en lecture seule ; 10. agent sur téléphone (390 px).
+- **CI** : le workflow *Frontend E2E Tests* lance les parcours (backend H2 avec la démo, service brain, Chromium à chaque PR, Firefox et WebKit la nuit) ; il ne pouvait plus tourner (`../mvnw` absent, Node 18, 8 minutes). Le pipeline principal ne lançait aucun test sur un push sur master (fichiers changés comparés à master lui-même) : comparaison avec le commit précédent.
+- Le profil `e2e-h2-mock` démarre enfin : administration Keycloak par défaut, migrations Flyway jouées (Spring Boot 4 ne les lance plus sans son module), schéma laissé à Flyway, JSON des graines e2e réellement en JSON, pas de limite de débit, RIB fictif pour proposer le virement.
+
+**Bugs trouvés par les parcours et corrigés :**
+- Dossiers : « Ouvrir le dossier existant » menait à `/dossiers/undefined` ; le dossier créé ne s'ouvrait pas ; l'historique de statut prenait l'auteur dans le corps de la requête (ou n'en avait pas) au lieu de la connexion ; une perte de lead ou de mandat ne demandait jamais la raison ; un dossier absent ou d'un collègue affichait « Dossier #null » au lieu d'un état vide.
+- Attribution groupée : la route existait sans écran ; ajoutée à la liste des dossiers pour managers et administrateur.
+- Annonces : « Publier l'annonce » du formulaire créait un brouillon et revenait à la liste ; compteurs par statut calculés sur la seule page affichée ; panneau de publication non rafraîchi après l'ajout de photos.
+- Rapprochement (brain) : une catégorie en code (`APARTMENT`) ne correspondait jamais au libellé (« Appartement ») : aucun acheteur compatible.
+- Bourse aux mandats : depuis le lot T2, le bien du propriétaire était filtré pour l'agence (proposition impossible).
+- Abonnement : « 15 jours restants » pour un essai finissant dans 14 jours (heures arrondies au jour supérieur).
+- Lecture seule : une action refusée affichait deux messages (avis général et erreur de l'écran), et « Voir l'abonnement » à un agent qui n'y a pas accès. Un seul avis, selon le rôle.
+- Mobile : le menu fermé restait atteignable au clavier (liens invisibles) ; toucher une carte de dossier ouvrait un menu au lieu du dossier ; « Appeler » n'appelait pas (simple message) ; « Archiver » et le glissement vers la gauche passaient le dossier en « Perdu » sans raison ; « Supprimer » proposé à tous (réservé à l'administrateur, comme l'API).
+- Agenda : fond blanc en thème sombre (titre illisible).
+- Adresse d'API inconnue : 404 au lieu de 500.
+- Accessibilité (design system) : fenêtres sans nom ; en-tête et pied de fenêtre lus comme bannière et pied de page ; groupes de boutons radio non annoncés ; description d'une case à cocher lue dans son nom ; 28 boutons icônes sans nom ; `<main>` imbriqués ; barre de progression sans nom ; interrupteurs de rappel tous nommés pareil (et « Rappels au acquéreur ») ; cartes mobiles « bouton » contenant des boutons ; icônes de l'agenda sans nom ; contrastes en thème sombre (bandeau du mandat).
+
+- Portail en thème sombre : puce de filtre active (recherche) et bouton de connexion en blanc codé en dur, illisibles (2,7:1).
+
+**Anciennes specs Playwright retirées** : lancées une dernière fois, 11 succès sur les 49 premiers tests ; le reste échouait sur l'ancienne interface, et 15 fichiers réussissaient grâce à des branches `if (await …)` quand l'élément n'existait plus. Seule l'accessibilité du portail est gardée (`parcours/00`). `playwright.config.ts` pointe sur les parcours ; configurations Keycloak, PostgreSQL et « fast » retirées (`frontend/e2e/README.md`).
+
 # Changelog — v0.36-espace-client-2026-12-05
 
 **Portail client terminé : l'espace client.** L'agent envoie au client, depuis le nouvel onglet « Espace client » du dossier, un lien personnel (WhatsApp, e-mail ou lien à copier) ; le client ouvre `/espace-client/<lien>` sans compte.

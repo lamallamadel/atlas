@@ -17,6 +17,7 @@ import { vi } from 'vitest';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
+import { AuthService } from '../../services/auth.service';
 import localeFr from '@angular/common/locales/fr';
 import {
   provideHttpClient,
@@ -106,6 +107,7 @@ describe('DossiersComponent', () => {
       providers: [
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: DossierApiService, useValue: dossierApiServiceSpy },
+        { provide: AuthService, useValue: { hasRole: () => false, getUserRoles: () => ['AGENT'] } },
         { provide: AnnonceApiService, useValue: annonceApiServiceSpy },
         { provide: FilterPresetService, useValue: filterPresetServiceSpy },
         { provide: BreakpointObserver, useValue: breakpointObserverSpy },

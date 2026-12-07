@@ -23,9 +23,10 @@ export interface DsRadioOption {
   template: `
     <div class="ds-field" [class.ds-field--error]="error" [class.ds-field--disabled]="disabled">
       @if (label) {
-        <span class="ds-field__label">{{ label }}</span>
+        <span class="ds-field__label" [id]="name + '-label'">{{ label }}</span>
       }
-      <div class="ds-radio-group" [class.ds-radio-group--inline]="inline">
+      <div class="ds-radio-group" [class.ds-radio-group--inline]="inline" role="radiogroup"
+        [attr.aria-labelledby]="label ? name + '-label' : null">
         @for (option of options; track option.value; let i = $index) {
           <label 
             class="ds-radio" 

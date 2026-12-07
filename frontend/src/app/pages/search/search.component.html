@@ -53,7 +53,7 @@
   }
 
   @if (!isLoading && !error) {
-    <main class="search-results ds-form-stack">
+    <div class="search-results ds-form-stack">
       @for (result of searchResults; track result.id; let i = $index) {
         <ds-card
           [pad]="true"
@@ -95,7 +95,7 @@
           [description]="'Aucun élément ne correspond à votre recherche : ' + searchQuery">
         </ds-empty-state>
       }
-    </main>
+    </div>
   }
 
   @if (!isLoading && searchResults.length > 0) {

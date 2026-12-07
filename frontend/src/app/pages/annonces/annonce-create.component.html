@@ -4,7 +4,7 @@
     <p style="margin: 8px 0 0; color: var(--ds-text-muted);">Suivez les étapes pour publier votre bien sur la plateforme Atlasia.</p>
   </header>
 
-  <main class="page-content">
+  <div class="page-content">
     @if (loading) {
       <app-loading-skeleton variant="form" [rows]="8" aria-label="Chargement du formulaire"></app-loading-skeleton>
     }
@@ -256,7 +256,7 @@
                   } @else {
                     <ds-icon [name]="isEditMode ? 'check' : 'plus'" [size]="20" style="margin-right: 8px;"></ds-icon>
                   }
-                  <span>{{ submitting ? (isEditMode ? 'Enregistrement...' : 'Création...') : (isEditMode ? 'Modifier l\'annonce' : 'Publier l\'annonce') }}</span>
+                  <span>{{ submitting ? (isEditMode ? 'Enregistrement...' : 'Création...') : (isEditMode ? 'Modifier l\'annonce' : 'Créer l\'annonce') }}</span>
                 </ds-button>
               </div>
             </form>
@@ -264,5 +264,5 @@
         </div>
       </div>
     }
-  </main>
+  </div>
 </div>

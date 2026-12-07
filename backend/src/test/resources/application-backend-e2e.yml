@@ -17,6 +17,7 @@ spring:
     locations: classpath:db/migration,classpath:db/e2e
     placeholders:
       json_type: JSON
+      json_format: FORMAT JSON
 
   security:
     oauth2:

@@ -19,6 +19,9 @@ import { MobileAction, MobileActionSheetComponent } from '../../components/mobil
 import { Observable, Subject, of, timer } from 'rxjs';
 import { catchError, debounceTime, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
 import { KanbanBoardComponent } from '../../components/kanban-board.component';
+import { DossierBulkAssignComponent } from '../../components/dossier-bulk/dossier-bulk-assign.component';
+import { AuthService } from '../../services/auth.service';
+import { isManagerOrAdmin } from '../../services/agency-role';
 import {
   PageHeaderComponent,
   FilterBarComponent,
@@ -71,6 +74,7 @@ interface AppliedFilter {
       DsSelectComponent,
       DsInputComponent,
       DsFilterChipComponent,
+      DossierBulkAssignComponent,
     ]
 })
 export class DossiersComponent implements OnInit {
@@ -93,6 +97,21 @@ export class DossiersComponent implements OnInit {
   private reload$ = new Subject<void>();
 
   dossiers: DossierResponse[] = [];
+  /** Manager et admin cochent des dossiers pour les attribuer d'un coup. */
+  readonly canBulkAssign = isManagerOrAdmin(inject(AuthService));
+  /** La suppression d'un dossier est réservée à l'admin (DELETE /api/v1/dossiers/{id}). */
+  readonly canDelete = inject(AuthService).hasRole('ADMIN');
+  selection: DossierResponse[] = [];
+  readonly selectionLabel = (d: DossierResponse) => d.leadName || `dossier ${d.id}`;
+
+  selectedIds(): number[] {
+    return this.selection.map(d => d.id);
+  }
+
+  afterBulkAssign(): void {
+    this.selection = [];
+    this.loadDossiers();
+  }
   page: Page<DossierResponse> | null = null;
   loading = false;
   error: string | null = null;
@@ -318,51 +337,49 @@ export class DossiersComponent implements OnInit {
     const dialogRef = this.dsDialogService.open<any>(DossierCreateDialogComponent, { width: '600px' });
     dialogRef.closed.subscribe(result => {
       if (result?.openExisting) {
+        this.goToDossier(result.openExisting);
+      } else if (result?.id) {
+        // L'agent continue sur le dossier qu'il vient de créer (la liste ne le montrerait pas
+        // forcément en premier).
+        this.toastService.success('Dossier créé');
         this.goToDossier(result.id);
-      } else if (result) {
-        this.toastService.success('Dossier créé avec succès');
-        this.loadDossiers();
       }
     });
   }
 
+  /**
+   * Cartes mobiles : la carte ouvre le dossier, « Appeler » compose le numéro, le message ouvre les
+   * échanges ; le reste passe par la feuille d'actions. Plus d'« Archiver » : il passait le dossier
+   * en « Perdu » sans raison (le statut se change sur la fiche, avec la raison de la perte).
+   */
   onMobileAction(event: DossierAction): void {
+    const d = event.dossier;
+    switch (event.type) {
+      case 'view': this.goToDossier(d.id); return;
+      case 'call': this.dial(d); return;
+      case 'message': this.router.navigate(['/pro/dossiers', d.id], { queryParams: { onglet: 'messages' } }); return;
+    }
     const actions: MobileAction[] = [
       { icon: 'eye', label: 'Voir le dossier', action: 'view', color: 'primary' },
-      { icon: 'phone', label: 'Appeler le prospect', action: 'call' },
-      { icon: 'refresh', label: 'Archiver le dossier', action: 'archive', color: 'warn' },
-      { icon: 'trash', label: 'Supprimer définitivement', action: 'delete', color: 'warn', divider: true }
+      ...(d.leadPhone ? [{ icon: 'phone', label: 'Appeler', action: 'call' } as MobileAction] : []),
+      ...(this.canDelete ? [{ icon: 'trash', label: 'Supprimer définitivement', action: 'delete', color: 'warn', divider: true } as MobileAction] : []),
     ];
-
     const dialogRef = this.dsDialogService.open<string>(MobileActionSheetComponent, {
       panelClass: 'ds-dialog-panel--bottom-sheet',
-      data: {
-        title: event.dossier.leadName || 'Dossier',
-        subtitle: event.dossier.status,
-        actions
-      }
+      data: { title: d.leadName || 'Dossier', subtitle: d.leadPhone ?? undefined, actions }
     });
-
     dialogRef.closed.subscribe(action => {
-      if (!action) return;
-      
       switch (action) {
-        case 'view': this.router.navigate(['/dossiers', event.dossier.id]); break;
-        case 'call': this.toastService.info(`Appel de ${event.dossier.leadName}...`); break;
-        case 'archive': this.archiveDossier(event.dossier); break;
-        case 'delete': this.confirmDeleteDossier(event.dossier); break;
+        case 'view': this.goToDossier(d.id); break;
+        case 'call': this.dial(d); break;
+        case 'delete': this.confirmDeleteDossier(d); break;
       }
     });
   }
 
-  archiveDossier(dossier: DossierResponse): void {
-    this.dossierApiService.patchStatus(dossier.id, DossierStatus.LOST).subscribe({
-      next: () => {
-        this.toastService.success(`${dossier.leadName || 'Dossier'} archivé`);
-        this.loadDossiers();
-      },
-      error: () => this.toastService.error('Erreur lors de l\'archivage')
-    });
+  /** Compose le numéro sur le téléphone de l'agent (pas de téléphonie intégrée). */
+  private dial(d: DossierResponse): void {
+    if (d.leadPhone) window.location.href = `tel:${d.leadPhone.replace(/\s+/g, '')}`;
   }
 
   confirmDeleteDossier(dossier: DossierResponse): void {
@@ -398,7 +415,7 @@ export class DossiersComponent implements OnInit {
   }
 
   goToDossier(id: number): void {
-    this.router.navigate(['/dossiers', id]);
+    this.router.navigate(['/pro/dossiers', id]);
   }
 
   onDsTableRowClick(row: any): void {

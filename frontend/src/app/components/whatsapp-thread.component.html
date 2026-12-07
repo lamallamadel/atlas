@@ -54,11 +54,11 @@
 
               <!-- Inline actions on swipe or hover -->
               <div class="bubble-actions" style="position: absolute; top: 0; right: -48px; display: flex; flex-direction: column; gap: 4px; opacity: 0; transition: opacity 0.2s ease;">
-                <ds-button variant="icon" size="sm" (dsClick)="copyMessage(message, $event)" title="Copier">
+                <ds-button variant="icon" ariaLabel="Copier le message" size="sm" (dsClick)="copyMessage(message, $event)" title="Copier">
                   <ds-icon name="plus" [size]="16"></ds-icon>
                 </ds-button>
                 @if (message.deliveryStatus === MessageDeliveryStatus.FAILED) {
-                  <ds-button variant="icon" size="sm" (dsClick)="retryMessage(message, $event)" title="Réessayer">
+                  <ds-button variant="icon" ariaLabel="Réessayer l’envoi" size="sm" (dsClick)="retryMessage(message, $event)" title="Réessayer">
                     <ds-icon name="refresh" [size]="16"></ds-icon>
                   </ds-button>
                 }

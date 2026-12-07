@@ -413,10 +413,11 @@ export class AnnonceCreateComponent implements OnInit {
     };
 
     this.annonceApiService.create(request).subscribe({
-      next: () => {
+      next: (created) => {
         this.submitting = false;
-        this.toastService.success('Annonce créée avec succès');
-        this.router.navigate(['/pro/annonces']);
+        // Elle naît en brouillon : la suite (photos, publication) se fait sur sa fiche.
+        this.toastService.success('Annonce créée en brouillon');
+        this.router.navigate(['/pro/annonces', created.id]);
       },
       error: (err) => {
         this.submitting = false;

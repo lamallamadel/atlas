@@ -293,6 +293,23 @@ public class GlobalExceptionHandler {
      * Paramètre ou en-tête obligatoire absent ({@code @RequestParam}, {@code @RequestHeader}) :
      * erreur du client, pas du serveur (avant : 500 par le gestionnaire générique).
      */
+    /** Adresse d'API inconnue : 404, pas une erreur du serveur (avant : 500 générique). */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ProblemDetail> handleNoResource(
+            org.springframework.web.servlet.resource.NoResourceFoundException ex,
+            HttpServletRequest request) {
+        ProblemDetail pd =
+                new ProblemDetail(
+                        "about:blank",
+                        "Not Found",
+                        HttpStatus.NOT_FOUND.value(),
+                        "Adresse inconnue : " + request.getRequestURI(),
+                        request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.parseMediaType(PROBLEM_JSON_MEDIA_TYPE))
+                .body(pd);
+    }
+
     @ExceptionHandler(org.springframework.web.bind.ServletRequestBindingException.class)
     public ResponseEntity<ProblemDetail> handleMissingParameter(
             org.springframework.web.bind.ServletRequestBindingException ex,

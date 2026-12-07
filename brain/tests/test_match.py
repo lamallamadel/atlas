@@ -33,6 +33,15 @@ def test_pas_d_exclusion_dans_la_tolerance_et_variantes():
     assert exclusion_reason(Criteria(cities=["Fès"]), bien(city="Fes")) is None
 
 
+def test_categorie_en_code_ou_en_libelle():
+    # Trouvé par le parcours Playwright 4 : l'annonce créée à l'écran porte APARTMENT,
+    # la recherche de l'acheteur (démo, données anciennes) « Appartement ».
+    assert exclusion_reason(Criteria(categories=["Appartement"]), bien(category="APARTMENT")) is None
+    assert exclusion_reason(Criteria(categories=["APARTMENT"]), bien(category="Appartement")) is None
+    assert exclusion_reason(Criteria(categories=["Local commercial"]), bien(category="COMMERCIAL")) is None
+    assert exclusion_reason(Criteria(categories=["Villa"]), bien(category="APARTMENT")) == "catégorie"
+
+
 # ─── Score et raisons ────────────────────────────────────────────────────────
 
 def test_bien_parfait_100_avec_raisons_reelles():

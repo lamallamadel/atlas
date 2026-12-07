@@ -15,6 +15,7 @@ spring:
     locations: classpath:db/migration,classpath:db/migration-postgres,classpath:db/e2e
     placeholders:
       json_type: JSONB
+      json_format: ""
 
   mail:
     host: ${MAIL_HOST:localhost}

@@ -51,6 +51,22 @@ def norm(text: str | None) -> str:
     return "".join(c for c in text if not unicodedata.combining(c))
 
 
+# L'application enregistre des codes (APARTMENT…) ; des données plus anciennes et la démo
+# portent le libellé (« Appartement »). Les deux désignent la même catégorie.
+CATEGORY_ALIASES = {
+    "appartement": "APARTMENT",
+    "maison": "HOUSE",
+    "studio": "STUDIO",
+    "commercial": "COMMERCIAL",
+    "local commercial": "COMMERCIAL",
+}
+
+
+def category_key(value: str | None) -> str:
+    n = norm(value)
+    return CATEGORY_ALIASES.get(n, n.upper())
+
+
 class Criteria(BaseModel):
     transaction_types: list[str] = []
     categories: list[str] = []
@@ -109,7 +125,7 @@ def exclusion_reason(c: Criteria, b: Bien) -> str | None:
         wanted = {TRANSACTION_GROUPS.get(t.upper(), t.upper()) for t in c.transaction_types}
         if TRANSACTION_GROUPS.get((b.type or "").upper()) not in wanted:
             return "type de transaction"
-    if c.categories and (b.category or "").upper() not in {x.upper() for x in c.categories}:
+    if c.categories and category_key(b.category) not in {category_key(x) for x in c.categories}:
         return "catégorie"
     if c.cities and norm(b.city) not in {norm(x) for x in c.cities}:
         return "ville"
@@ -143,7 +159,7 @@ def score_bien(c: Criteria, b: Bien) -> MatchResult:
     parts: dict[str, float] = {}
 
     if c.transaction_types or c.categories:
-        label = CATEGORY_LABELS.get((b.category or "").upper())
+        label = CATEGORY_LABELS.get(category_key(b.category))
         if label and c.categories:
             raisons.append(f"Type de bien recherché ({label})")
 

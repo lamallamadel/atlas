@@ -19,6 +19,9 @@ export interface DsToast {
   startTime: number;
 }
 
+/** Durée pendant laquelle l'erreur d'un écran suit l'avis de refus de la même action. */
+const BLOCKED_WINDOW_MS = 2000;
+
 @Injectable({
   providedIn: 'root'
 })
@@ -45,11 +48,35 @@ export class DsToastService {
     return this.show({ message, type: 'warning', action, duration });
   }
 
+  /**
+   * Action refusée pour une raison qui vaut pour tout l'écran (agence en lecture seule) : un seul
+   * avis, qui explique pourquoi et que faire. Pendant {@link BLOCKED_WINDOW_MS}, les erreurs que
+   * l'écran affiche pour la même action sont tues (elles répéteraient le même fait, en moins clair),
+   * et un nouveau refus ne rajoute pas d'avis tant que le premier est affiché.
+   */
+  blocked(message: string, action?: DsToastAction, duration = 10000): string {
+    const shown = this.activeToasts$.value.some(t => t.id === this.blockedId);
+    this.blockedAt = Date.now();
+    if (shown) return this.blockedId;
+    this.blockedId = '';
+    this.blockedId = this.show({ message, type: 'warning', action, duration }, true);
+    return this.blockedId;
+  }
+
+  private blockedAt = 0;
+  private blockedId = '';
+  private justBlocked(): boolean {
+    return Date.now() - this.blockedAt < BLOCKED_WINDOW_MS;
+  }
+
   info(message: string, action?: DsToastAction, duration = 5000): string {
     return this.show({ message, type: 'info', action, duration });
   }
 
-  show(toast: Omit<DsToast, 'id' | 'startTime'>): string {
+  show(toast: Omit<DsToast, 'id' | 'startTime'>, refusal = false): string {
+    if (!refusal && (toast.type === 'error' || toast.type === 'warning') && this.justBlocked()) {
+      return this.blockedId;
+    }
     const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const newToast: DsToast = {
       ...toast,

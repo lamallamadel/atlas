@@ -8,6 +8,7 @@ import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
 import { Router } from '@angular/router';
+import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
 import { CorrelationIdInterceptor } from './correlation-id.interceptor';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
@@ -30,7 +31,8 @@ describe('CorrelationIdInterceptor', () => {
     const authSpy = {
       handleSessionExpired: vi
         .fn()
-        .mockName('AuthService.handleSessionExpired')};
+        .mockName('AuthService.handleSessionExpired'),
+      hasRole: vi.fn().mockReturnValue(false)};
 
     TestBed.configureTestingModule({
       imports: [],
@@ -38,6 +40,7 @@ describe('CorrelationIdInterceptor', () => {
         { provide: Router, useValue: routerSpy },
         { provide: NotificationService, useValue: toastServiceSpy },
         { provide: AuthService, useValue: authSpy },
+        { provide: DsToastService, useValue: { blocked: vi.fn() } },
         {
           provide: HTTP_INTERCEPTORS,
           useClass: CorrelationIdInterceptor,
@@ -95,6 +98,20 @@ describe('CorrelationIdInterceptor', () => {
         expect.any(Function),
         false
       );
+    });
+
+    it('402 : un seul avis de lecture seule, avec le lien vers l’abonnement pour l’admin seulement', () => {
+      const toasts = TestBed.inject(DsToastService) as unknown as { blocked: ReturnType<typeof vi.fn> };
+      const fail = () => {
+        httpClient.post('/api/v1/dossiers', {}).subscribe({ error: () => undefined });
+        httpMock.expectOne('/api/v1/dossiers').flush({ code: 'SUBSCRIPTION_READ_ONLY' }, { status: 402, statusText: 'Payment Required' });
+      };
+      fail();
+      expect(toasts.blocked).toHaveBeenLastCalledWith(expect.stringContaining('L’administrateur de l’agence doit régler l’abonnement'), undefined);
+      authServiceSpy.hasRole.mockReturnValue(true);
+      fail();
+      expect(toasts.blocked).toHaveBeenLastCalledWith(expect.stringContaining('avant le règlement de l’abonnement'), expect.objectContaining({ label: 'Voir l’abonnement' }));
+      expect(toastService.warning).not.toHaveBeenCalled();
     });
 
     it('should handle 403 Forbidden error with toast', () => {
