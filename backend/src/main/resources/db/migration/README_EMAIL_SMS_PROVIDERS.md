@@ -1,5 +1,11 @@
 # Email and SMS Provider Integration
 
+> **Mise à jour (lot T4, décembre 2026)** : les webhooks `/api/webhooks/email/**` et
+> `/api/webhooks/sms/**` ont été retirés : hors de la liste des webhooks publics, aucun fournisseur
+> ne pouvait les appeler, et ils ne faisaient que journaliser le contenu. Un retour d'état des
+> e-mails et SMS est à reconstruire sous `/api/v1/webhooks/` avec signature obligatoire.
+
+
 ## Overview
 
 This document describes the Email and SMS provider implementations with SMTP, Twilio, and AWS SNS support. The architecture follows the same patterns as WhatsAppCloudApiProvider with comprehensive error mapping, rate limiting, idempotence, and delivery webhook support.

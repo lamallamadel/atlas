@@ -121,6 +121,59 @@ public class OutboundMessageService {
                 true);
     }
 
+    /**
+     * Envoi demandé par l'API (un agent) : le message part vers le client d'un dossier de l'agence,
+     * et vers lui seulement, sinon l'accord vérifié ne serait pas le sien. Avant (lot T4) : sans
+     * dossier, aucun accord n'était vérifié, et avec un dossier le destinataire était libre. Les
+     * envois internes (rappels, alertes) n'y passent pas.
+     */
+    @Transactional(readOnly = true)
+    public void requireDossierRecipient(Long dossierId, MessageChannel channel, String to) {
+        if (dossierId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "DOSSIER_REQUIRED: un message part vers le client d'un dossier.");
+        }
+        String orgId = TenantContext.getOrgId();
+        Dossier dossier =
+                dossierRepository
+                        .findById(dossierId)
+                        .filter(d -> orgId != null && orgId.equals(d.getOrgId()))
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Dossier not found with id: " + dossierId));
+        java.util.List<String> known = new java.util.ArrayList<>();
+        if (channel == MessageChannel.EMAIL) {
+            known.add(dossier.getLeadEmail());
+            dossier.getParties().forEach(p -> known.add(p.getEmail()));
+        } else {
+            known.add(dossier.getLeadPhone());
+            dossier.getParties().forEach(p -> known.add(p.getPhone()));
+        }
+        String wanted = contactKey(channel, to);
+        boolean ok =
+                wanted != null
+                        && known.stream().map(k -> contactKey(channel, k)).anyMatch(wanted::equals);
+        if (!ok) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "RECIPIENT_NOT_IN_DOSSIER: le destinataire n'est pas un contact de ce dossier.");
+        }
+    }
+
+    private static String contactKey(MessageChannel channel, String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        if (channel == MessageChannel.EMAIL) {
+            return value.trim().toLowerCase(java.util.Locale.ROOT);
+        }
+        String raw = value.replace("whatsapp:", "").trim();
+        return com.example.backend.owner.PhoneNumbers.normalize(raw)
+                .orElse(raw.replaceAll("[^0-9]", ""));
+    }
+
     private OutboundMessageEntity create(
             Long dossierId,
             MessageChannel channel,

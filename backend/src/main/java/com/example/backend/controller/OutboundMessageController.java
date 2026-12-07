@@ -57,6 +57,9 @@ public class OutboundMessageController {
                 request.getTo(),
                 idempotencyKey);
 
+        outboundMessageService.requireDossierRecipient(
+                request.getDossierId(), request.getChannel(), request.getTo());
+
         OutboundMessageEntity message =
                 outboundMessageService.createOutboundMessage(
                         request.getDossierId(),

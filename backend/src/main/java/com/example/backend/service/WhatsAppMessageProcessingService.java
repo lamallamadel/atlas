@@ -64,6 +64,13 @@ public class WhatsAppMessageProcessingService {
         this.portalAlerts = portalAlerts;
     }
 
+    private ConversationStateManager conversationReplies;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setConversationStateManager(ConversationStateManager conversationReplies) {
+        this.conversationReplies = conversationReplies;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setPitchReplyService(PitchReplyService pitchReplyService) {
         this.pitchReplyService = pitchReplyService;
@@ -145,6 +152,16 @@ public class WhatsAppMessageProcessingService {
         messageRepository.save(messageEntity);
 
         sessionWindowService.updateSessionWindow(orgId, phoneNumber, timestamp);
+
+        // Réponse à un rappel de rendez-vous (OUI / ANNULER / REPORTER) : traitée par la
+        // conversation du rappel, sans réponse automatique de prospection en plus.
+        if (conversationReplies != null
+                && "text".equals(message.getType())
+                && conversationReplies.handleClientReply(
+                        orgId, phoneVariants(phoneNumber), messageContent)) {
+            log.info("Réponse au rappel de rendez-vous traitée ({})", providerMessageId);
+            return;
+        }
 
         triggerPitchReply(orgId, dossier.getId(), messageEntity.getId(), messageContent, timestamp);
 

@@ -1,5 +1,13 @@
 # WhatsApp Conversation Flow Manager
 
+> **Mise à jour (lot T4, décembre 2026)** : les routes `POST /api/conversations/inbound`,
+> `/initialize` et les lectures `/api/conversations/**`, ainsi que l'ancien `POST /api/webhooks/whatsapp`
+> (Twilio), ont été retirées. La réponse du client (OUI / ANNULER / REPORTER) arrive par le webhook
+> WhatsApp signé `POST /api/v1/webhooks/whatsapp/inbound` et passe par
+> `ConversationStateManager.handleClientReply` ; la conversation est ouverte par le rappel
+> (`AppointmentReminderScheduler`). Les exemples ci-dessous sont historiques.
+
+
 ## Overview
 
 The WhatsApp Conversation Flow Manager enables interactive appointment confirmations through WhatsApp messaging. When appointment reminders are sent via WhatsApp, the system automatically initializes a conversation state machine that can process client responses and update appointment statuses accordingly.

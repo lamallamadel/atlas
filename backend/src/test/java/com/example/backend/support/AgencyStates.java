@@ -42,6 +42,24 @@ public class AgencyStates {
         subscriptions.saveAndFlush(s);
     }
 
+    /**
+     * Agence de nouveau en essai (14 jours) : fin de la lecture seule posée par {@link #readOnly}.
+     */
+    public void active(String orgId) {
+        agency(orgId);
+        AgencySubscriptionEntity s =
+                subscriptions.findByOrgId(orgId).orElseGet(AgencySubscriptionEntity::new);
+        s.setOrgId(orgId);
+        s.setStatus(SubscriptionStatus.TRIAL);
+        s.setTrialEndsAt(LocalDateTime.now().plusDays(14));
+        subscriptions.saveAndFlush(s);
+    }
+
+    /** Module de nouveau actif ({@link #moduleOff} défait). */
+    public void moduleOn(String orgId, Feature feature) {
+        entitlements.setEnabled(orgId, feature.key(), true);
+    }
+
     /** Module coupé pour l'agence ({@code feature_flag}). */
     public void moduleOff(String orgId, Feature feature) {
         entitlements.setEnabled(orgId, feature.key(), false);

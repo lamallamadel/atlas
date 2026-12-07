@@ -6,7 +6,6 @@ import com.example.backend.entity.enums.ActivityVisibility;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ConversationState;
 import com.example.backend.repository.*;
-import com.example.backend.util.TenantContext;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.slf4j.Logger;
@@ -71,6 +70,31 @@ public class ConversationStateManager {
 
         inboundMessage.setProcessedAt(LocalDateTime.now());
         inboundMessageRepository.save(inboundMessage);
+    }
+
+    /**
+     * Réponse WhatsApp d'un client (webhook Meta signé) à un rappel de rendez-vous qui attend sa
+     * confirmation : OUI confirme, ANNULER annule, REPORTER demande un autre créneau ; sinon une
+     * question de clarification. Renvoie {@code true} quand une conversation l'attendait (pas
+     * d'autre réponse automatique alors). Avant (lot T4) : les rappels ouvraient la conversation,
+     * mais aucune réponse du client n'y parvenait.
+     */
+    @Transactional
+    public boolean handleClientReply(String orgId, List<String> phoneVariants, String messageBody) {
+        if (orgId == null || messageBody == null || messageBody.isBlank()) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (String phone : phoneVariants) {
+            Optional<ConversationStateEntity> active =
+                    conversationStateRepository.findActiveConversation(orgId, phone, now);
+            if (active.isPresent()
+                    && active.get().getState() == ConversationState.AWAITING_CONFIRMATION) {
+                handleConversationReply(active.get(), messageBody, null);
+                return true;
+            }
+        }
+        return false;
     }
 
     @Transactional
@@ -432,7 +456,10 @@ public class ConversationStateManager {
             }
 
             ActivityEntity activity = new ActivityEntity();
-            activity.setOrgId(TenantContext.getOrgId());
+            // L'agence du dossier : le rappel (tâche planifiée) et la réponse du client (webhook)
+            // n'ont pas d'agence dans le contexte de la requête ; avant, l'activité partait
+            // sans agence, l'insertion échouait et laissait la session en erreur.
+            activity.setOrgId(dossier.getOrgId());
             activity.setDossier(dossier);
             activity.setType(activityType);
             activity.setContent(content);

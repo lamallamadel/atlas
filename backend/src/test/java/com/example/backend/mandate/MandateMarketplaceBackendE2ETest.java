@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entitlement.Feature;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MandateRequestEntity;
@@ -20,6 +21,7 @@ import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.MandateRequestRepository;
 import com.example.backend.repository.OrganizationRepository;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
@@ -59,6 +61,7 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private DossierRepository dossiers;
     @Autowired private BackendE2ETestDataBuilder testDataBuilder;
     @Autowired private ApplicationEventPublisher events;
+    @Autowired private AgencyStates agencyStates;
 
     @MockitoBean private OtpSender otpSender;
 
@@ -596,5 +599,192 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(agent(get("/api/v1/owner/mandate-requests"), A))
                 .andExpect(status().isForbidden());
+    }
+
+    // ------------------------------------------------- lot T4 : actions de fin de vie
+
+    /** Un second propriétaire, pour vérifier qu'on n'agit jamais sur la demande d'un autre. */
+    private <T extends MockHttpServletRequestBuilder> T otherOwner(T builder) {
+        OrganizationEntity other =
+                organizations
+                        .findByOrgId("OWN-mkt0000002")
+                        .orElseGet(
+                                () -> {
+                                    OrganizationEntity o = new OrganizationEntity();
+                                    o.setOrgId("OWN-mkt0000002");
+                                    o.setOrgType(OrganizationEntity.TYPE_OWNER);
+                                    o.setDisplayName("Karim B.");
+                                    o.setOwnerUserId("kc-owner-mkt-2");
+                                    o.setOwnerPhone("+212661000444");
+                                    return organizations.save(o);
+                                });
+        return as(builder, other.getOrgId(), "kc-owner-mkt-2", "OWNER");
+    }
+
+    private JsonNode ownerRequestView(Long requestId) throws Exception {
+        return read(
+                mockMvc.perform(owner(get("/api/v1/owner/mandate-requests/" + requestId)))
+                        .andExpect(status().isOk()));
+    }
+
+    private String agencyProposalStatus(Long proposalId, String org) throws Exception {
+        return read(mockMvc.perform(
+                                as(
+                                        get("/api/v1/marketplace/proposals/" + proposalId),
+                                        org,
+                                        "manager-" + org,
+                                        "MANAGER",
+                                        "PRO"))
+                        .andExpect(status().isOk()))
+                .get("status")
+                .asText();
+    }
+
+    @Test
+    void ownerCancelsARequest_openProposalsAreDeclined_onlyOnce_andOnlyByThatOwner()
+            throws Exception {
+        Long id = openRequest(List.of("SIMPLE"));
+        Long proposal = propose(id, A, "SIMPLE");
+        String url = "/api/v1/owner/mandate-requests/" + id + "/cancel";
+
+        // Autre propriétaire : la demande n'existe pas pour lui. Agence : route du propriétaire.
+        mockMvc.perform(otherOwner(post(url))).andExpect(status().isNotFound());
+        mockMvc.perform(agent(post(url), A)).andExpect(status().isForbidden());
+        assertThat(ownerRequestView(id).get("status").asText()).isEqualTo("MREQ_OPEN");
+
+        mockMvc.perform(owner(post(url)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("MREQ_CANCELLED"));
+        assertThat(ownerRequestView(id).get("status").asText()).isEqualTo("MREQ_CANCELLED");
+        assertThat(agencyProposalStatus(proposal, A)).isEqualTo("MPROP_DECLINED");
+
+        // Rejouée : refusée, rien ne change.
+        mockMvc.perform(owner(post(url))).andExpect(status().isConflict());
+        assertThat(ownerRequestView(id).get("status").asText()).isEqualTo("MREQ_CANCELLED");
+        // Plus de proposition possible sur une demande annulée.
+        json(
+                        agent(post("/api/v1/marketplace/requests/" + id + "/proposals"), B),
+                        Map.of("mandateType", "SIMPLE", "durationMonths", 3))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void ownerShortlistsAPendingProposal_once_andOnlyTheirOwn() throws Exception {
+        Long id = openRequest(List.of("SIMPLE"));
+        Long proposal = propose(id, A, "SIMPLE");
+        String url = "/api/v1/owner/proposals/" + proposal + "/shortlist";
+
+        mockMvc.perform(otherOwner(post(url))).andExpect(status().isNotFound());
+        mockMvc.perform(agent(post(url), A)).andExpect(status().isForbidden());
+        assertThat(agencyProposalStatus(proposal, A)).isEqualTo("MPROP_SENT");
+
+        mockMvc.perform(owner(post(url))).andExpect(status().isOk());
+        assertThat(ownerRequestView(id).get("proposals").get(0).get("status").asText())
+                .isEqualTo("MPROP_SHORTLISTED");
+        assertThat(agencyProposalStatus(proposal, A)).isEqualTo("MPROP_SHORTLISTED");
+
+        // Rejouée : la proposition n'est plus « envoyée ».
+        mockMvc.perform(owner(post(url))).andExpect(status().isConflict());
+        // Une proposition retenue peut toujours être acceptée.
+        JsonNode mandate = accept(proposal);
+        assertThat(mandate.get("status").asText()).isEqualTo("MANDATE_PENDING_SIGNATURE");
+        assertThat(mandate.get("mandateType").asText()).isEqualTo("SIMPLE");
+    }
+
+    @Test
+    void agencyWithdrawsItsProposal_authorOrManager_notAColleague_notAnotherAgency()
+            throws Exception {
+        Long id = openRequest(List.of("SIMPLE"));
+        Long proposal = propose(id, A, "SIMPLE");
+        String url = "/api/v1/marketplace/proposals/" + proposal + "/withdraw";
+
+        // Un collègue agent (pas l'auteur) et une autre agence : introuvable. Le propriétaire :
+        // refusé.
+        mockMvc.perform(as(post(url), A, "agent-2", "AGENT", "PRO"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(agent(post(url), B)).andExpect(status().isNotFound());
+        mockMvc.perform(owner(post(url))).andExpect(status().isForbidden());
+        assertThat(agencyProposalStatus(proposal, A)).isEqualTo("MPROP_SENT");
+
+        // Agence en lecture seule ou module coupé : refusé avant toute écriture.
+        agencyStates.readOnly(A);
+        mockMvc.perform(agent(post(url), A))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(
+                                        org.hamcrest.Matchers.containsString(
+                                                "SUBSCRIPTION_READ_ONLY")));
+        agencyStates.active(A);
+        agencyStates.moduleOff(A, Feature.MODULE_MANDATE_MARKETPLACE);
+        mockMvc.perform(agent(post(url), A))
+                .andExpect(status().isForbidden())
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(org.hamcrest.Matchers.containsString("FEATURE_DISABLED")));
+        agencyStates.moduleOn(A, Feature.MODULE_MANDATE_MARKETPLACE);
+        assertThat(agencyProposalStatus(proposal, A)).isEqualTo("MPROP_SENT");
+
+        // L'auteur retire ; le propriétaire ne la voit plus en attente.
+        mockMvc.perform(agent(post(url), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("MPROP_WITHDRAWN"));
+        assertThat(ownerRequestView(id).toString()).doesNotContain("MPROP_SENT");
+        // Rejouée : refusée ; le propriétaire ne peut plus l'accepter.
+        mockMvc.perform(agent(post(url), A)).andExpect(status().isConflict());
+        mockMvc.perform(owner(post("/api/v1/owner/proposals/" + proposal + "/accept/start")))
+                .andExpect(status().is4xxClientError());
+        // Le manager de l'agence peut retirer la proposition d'un de ses agents.
+        propertyId = createProperty(); // une seule demande ouverte par bien
+        Long second = propose(openRequest(List.of("SIMPLE")), A, "SIMPLE");
+        mockMvc.perform(
+                        as(
+                                post("/api/v1/marketplace/proposals/" + second + "/withdraw"),
+                                A,
+                                "manager-1",
+                                "MANAGER",
+                                "PRO"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void performanceIndexIsShownToOwnersOnlyOncePublished_byAdminOrManager() throws Exception {
+        String url = "/api/v1/agency/marketplace-profile/performance/publication";
+        String shown = "/api/v1/owner/agencies/performance?orgIds=" + A;
+        // Indice fiable = au moins 3 mesures (ici : délai de proposition sur 3 demandes).
+        for (int i = 0; i < 3; i++) {
+            propertyId = createProperty();
+            propose(openRequest(List.of("SIMPLE")), A, "SIMPLE");
+        }
+
+        mockMvc.perform(owner(get(shown)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        // Un agent ne publie pas l'indice de l'agence ; le propriétaire non plus.
+        json(agent(put(url), A), Map.of("published", true)).andExpect(status().isForbidden());
+        json(owner(put(url)), Map.of("published", true)).andExpect(status().isForbidden());
+        agencyStates.readOnly(A);
+        json(as(put(url), A, "admin-" + A, "ADMIN"), Map.of("published", true))
+                .andExpect(status().isPaymentRequired());
+        agencyStates.active(A);
+        mockMvc.perform(owner(get(shown))).andExpect(jsonPath("$.length()").value(0));
+
+        json(as(put(url), A, "manager-1", "MANAGER", "PRO"), Map.of("published", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true));
+        mockMvc.perform(owner(get(shown)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].agencyOrgId").value(A));
+        // Une agence ne publie que son propre indice : B publiée n'affiche pas A, et inversement.
+        mockMvc.perform(owner(get("/api/v1/owner/agencies/performance?orgIds=" + B)))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Retirer : l'indice disparaît pour les propriétaires ; rejouer ne change rien.
+        json(as(put(url), A, "admin-" + A, "ADMIN"), Map.of("published", false))
+                .andExpect(status().isOk());
+        json(as(put(url), A, "admin-" + A, "ADMIN"), Map.of("published", false))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(false));
+        mockMvc.perform(owner(get(shown))).andExpect(jsonPath("$.length()").value(0));
     }
 }

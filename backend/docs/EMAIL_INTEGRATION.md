@@ -1,5 +1,11 @@
 # Email Integration
 
+> **Mise à jour (lot T4, décembre 2026)** : les webhooks `/api/webhooks/email/**` et
+> `/api/webhooks/sms/**` ont été retirés : hors de la liste des webhooks publics, aucun fournisseur
+> ne pouvait les appeler, et ils ne faisaient que journaliser le contenu. Un retour d'état des
+> e-mails et SMS est à reconstruire sous `/api/v1/webhooks/` avec signature obligatoire.
+
+
 This document describes the email integration functionality for both inbound and outbound email messaging.
 
 ## Features

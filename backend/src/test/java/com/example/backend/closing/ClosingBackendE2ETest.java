@@ -46,6 +46,7 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private TaskRepository tasks;
     @Autowired private DataSource dataSource;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.example.backend.support.AgencyStates agencyStates;
 
     @AfterEach
     void clear() {
@@ -248,5 +249,60 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
                 new CompromisDraftService.Draft(
                         "<script>x</script>", "n", List.of(), List.of(), List.of());
         assertThat(CompromisDraftService.html(hostile)).doesNotContain("<script>x");
+    }
+
+    // ---------- lot T4 : cas obligatoires des routes d'écriture ----------
+
+    @Test
+    void initAndDraftDocument_onlyForTheAgency_writable_withTheModule() throws Exception {
+        Dossier d = dossier();
+        TenantContext.clear();
+        String base = "/api/v1/dossiers/" + d.getId() + "/closing";
+        String other = "ORG-CLOSING-OTHER";
+        String json = "{\"compromiseDate\":\"2026-12-01\",\"includeLoan\":true}";
+
+        // Autre agence : le dossier n'existe pas pour elle (rien n'est créé chez A).
+        mockMvc.perform(
+                        as(post(base + "/init"), other, "ADMIN")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(as(post(base + "/draft/document"), other, "ADMIN"))
+                .andExpect(status().isNotFound());
+        // Propriétaire particulier : refusé.
+        mockMvc.perform(as(post(base + "/init"), ORG, "OWNER")).andExpect(status().isForbidden());
+        // Date illisible : 400, pas 500.
+        mockMvc.perform(
+                        as(post(base + "/init"), ORG, "PRO")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"compromiseDate\":\"pas une date\"}"))
+                .andExpect(status().isBadRequest());
+        // Lecture seule, puis module coupé.
+        agencyStates.readOnly(ORG);
+        mockMvc.perform(as(post(base + "/draft/document"), ORG, "PRO"))
+                .andExpect(status().isPaymentRequired());
+        agencyStates.active(ORG);
+        agencyStates.moduleOff(ORG, com.example.backend.entitlement.Feature.MODULE_CLOSING);
+        mockMvc.perform(
+                        as(post(base + "/init"), ORG, "PRO")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json))
+                .andExpect(status().isForbidden());
+        agencyStates.moduleOn(ORG, com.example.backend.entitlement.Feature.MODULE_CLOSING);
+        assertThat(conditions.findAll().stream().filter(c -> d.getId().equals(c.getDossierId())))
+                .isEmpty();
+
+        // Avec crédit : la condition d'obtention du prêt fait partie de la liste.
+        mockMvc.perform(
+                        as(post(base + "/init"), ORG, "PRO")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conditions.length()").value(7));
+        // Le brouillon s'enregistre deux fois : deux documents distincts, aucun écrasé.
+        mockMvc.perform(as(post(base + "/draft/document"), ORG, "PRO")).andExpect(status().isOk());
+        mockMvc.perform(as(post(base + "/draft/document"), ORG, "PRO")).andExpect(status().isOk());
+        mockMvc.perform(as(get("/api/v1/documents/dossier/" + d.getId()), ORG, "PRO"))
+                .andExpect(jsonPath("$.content.length()").value(2));
     }
 }

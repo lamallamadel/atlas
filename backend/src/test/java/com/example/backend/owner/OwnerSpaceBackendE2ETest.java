@@ -457,4 +457,65 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
+
+    // ---------- lot T4 : retrait de l'annonce par le propriétaire ----------
+
+    @Test
+    void ownerWithdrawsTheirListing_pendingOrPublished_neverSomeoneElses() throws Exception {
+        String org = signup("0661223355");
+        Long propertyId = readyListing(org, "Appartement Malabata");
+        String url = "/api/v1/owner/properties/" + propertyId + "/annonce/withdraw";
+
+        // Sans annonce rédigée : rien à retirer.
+        Long bare = createProperty(org, "Terrain sans annonce");
+        mockMvc.perform(
+                        as(
+                                post("/api/v1/owner/properties/" + bare + "/annonce/withdraw"),
+                                org,
+                                "OWNER"))
+                .andExpect(status().isNotFound());
+
+        // En attente de modération : la demande de publication est annulée, l'annonce reste
+        // brouillon.
+        JsonNode pending = publish(org, propertyId);
+        Long annonceId = pending.get("id").asLong();
+        // Un autre propriétaire et une agence ne peuvent pas la retirer.
+        String other = signup("0661223366");
+        mockMvc.perform(as(post(url), other, "OWNER")).andExpect(status().isNotFound());
+        mockMvc.perform(as(post(url), AGENCY, "ADMIN")).andExpect(status().isForbidden());
+
+        mockMvc.perform(as(post(url), org, "OWNER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.moderationStatus").doesNotExist());
+        mockMvc.perform(
+                        as(
+                                get("/api/v1/admin/moderation/owner-annonces"),
+                                "ORG-001",
+                                "SUPER_ADMIN"))
+                .andExpect(jsonPath("$[?(@.id == " + annonceId + ")]").isEmpty());
+
+        // Publiée (après modération) : suspendue, elle quitte le portail.
+        publish(org, propertyId);
+        mockMvc.perform(
+                        as(
+                                post(
+                                        "/api/v1/admin/moderation/owner-annonces/"
+                                                + annonceId
+                                                + "/approve"),
+                                "ORG-001",
+                                "SUPER_ADMIN"))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/portal/annonces/" + annonceId)).andExpect(status().isOk());
+        mockMvc.perform(as(post(url), org, "OWNER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+        mockMvc.perform(get("/api/v1/portal/annonces/" + annonceId))
+                .andExpect(status().isNotFound());
+
+        // Rejouée : refusée proprement (pas d'erreur serveur), l'annonce reste suspendue.
+        mockMvc.perform(as(post(url), org, "OWNER")).andExpect(status().is4xxClientError());
+        mockMvc.perform(get("/api/v1/portal/annonces/" + annonceId))
+                .andExpect(status().isNotFound());
+    }
 }

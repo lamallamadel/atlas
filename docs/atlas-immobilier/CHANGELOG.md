@@ -1,3 +1,17 @@
+# Changelog — v0.38-tests-t4a-2026-12-08
+
+**Lot T4, première partie : routes d'écriture des mandats, de la clôture et des messages, avec le paquet de cas complet** (rôle autorisé puis relecture, rôle refusé, autre agence, lecture seule, module coupé, données invalides, action rejouée).
+- Mandats : annulation d'une demande par le propriétaire (propositions en cours déclinées), proposition retenue, proposition retirée par l'agence (auteur ou manager, jamais un collègue ni une autre agence), publication de l'indice de performance aux propriétaires, retrait de l'annonce par le propriétaire (en modération ou publiée). Aucun défaut trouvé.
+- Clôture : pose de la liste et enregistrement du brouillon de compromis, autres agences, lecture seule, module coupé, date illisible.
+
+**Failles et bugs corrigés :**
+- **Ancienne route WhatsApp Twilio** (`POST /api/webhooks/whatsapp`) : un utilisateur connecté de n'importe quelle agence créait un dossier dans une autre agence (sans statut ni historique) et faisait envoyer, depuis le numéro de la plateforme, une réponse de l'IA à n'importe quel numéro. Twilio ne pouvait de toute façon pas l'appeler (connexion exigée). Retirée avec son service.
+- **Webhooks e-mail et SMS** (`/api/webhooks/email|sms/**`) : signature facultative, agence prise dans l'URL, contenu (adresses, numéros) écrit en entier dans les journaux, et aucun effet. Retirés ; un retour d'état signé reste à construire.
+- **Message sortant par l'API** : sans dossier, aucun accord n'était vérifié (envoi à n'importe quel numéro) ; avec un dossier, le destinataire était libre (l'accord d'un client servait pour un autre). Le destinataire doit être un contact du dossier.
+- **Réponse au rappel de rendez-vous** : le rappel invite le client à répondre OUI / ANNULER / REPORTER, mais sa réponse WhatsApp n'arrivait jamais au traitement ; elle y arrive désormais (et sans réponse de prospection en plus). Deux défauts cachés derrière : l'activité de conversation partait sans agence (échec, session en erreur), et la base refusait les statuts de rendez-vous « confirmé » et « reporté » (contrainte de V4 ; migration V182).
+- Routes `/api/conversations/**` retirées : aucun écran ne les appelait, et elles permettaient de fabriquer la réponse d'un client.
+- Outils de test : `AgencyStates.active` et `moduleOn` pour rétablir une agence après un cas « lecture seule » ou « module coupé ».
+
 # Changelog — v0.37-tests-t3-2026-12-07
 
 **Lot T3 de la stratégie de tests : 10 parcours Playwright de bout en bout.** Chaque parcours se connecte avec un compte de démo, agit à l'écran, confirme l'état par l'API et passe axe (WCAG 2.1 AA) en clair et en sombre (`frontend/e2e/parcours`, `playwright.parcours.config.ts`) :

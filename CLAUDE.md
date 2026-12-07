@@ -142,7 +142,7 @@ docker-compose down
 
 **Agency modules (`entitlement/`):** `@RequiresFeature(Feature.X)` on a controller returns 403 `FEATURE_DISABLED` when the module is off for the org (`feature_flag`; no row = enabled; `core.*` always on). Webhooks from providers use `@SkipFeatureCheck`.
 
-**Outbound messaging:** Outbox pattern with retry/DLQ for WhatsApp, email, SMS.
+**Outbound messaging:** Outbox pattern with retry/DLQ for WhatsApp, email, SMS. `POST /api/v1/outbound/messages` (an agent) needs a `dossierId` of the agency and a recipient who is a contact of that dossier (`OutboundMessageService.requireDossierRecipient`), so the consent checked is that client's; internal senders call the service directly. Inbound provider callbacks live only under `/api/v1/webhooks/**` with a mandatory signature (the old `/api/webhooks/**` email/SMS/Twilio routes were removed in lot T4). A client's WhatsApp reply to an appointment reminder (OUI / ANNULER / REPORTER) goes from `WhatsAppMessageProcessingService` to `ConversationStateManager.handleClientReply`.
 
 **Caching:** Two-tier — Caffeine (in-process L1) + Redis (distributed L2).
 
@@ -152,10 +152,10 @@ docker-compose down
 - **PostgreSQL 16** in Docker/staging/prod; **H2** for local dev and unit tests
 - Multi-tenant `org_id` on all tables
 - **Flyway migrations are split into three folders** under `backend/src/main/resources/db/`:
-  - **`migration/`** — cross-database base migrations (V1–V180 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
+  - **`migration/`** — cross-database base migrations (V1–V182 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
   - **`migration-postgres/`** — PostgreSQL-only optimizations (V100–V107+): partial indexes, GIN/full-text, PL/pgSQL, upserts.
   - **`migration-h2/`** — H2-only variants (V200+) for cases where the base migration cannot be made portable. Do NOT put H2-specific DDL in the base `migration/` folder.
-- **Next available version numbers:** V181+ (highest is `V180__Create_agency_subscription.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V181+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
+- **Next available version numbers:** V183+ (highest is `V182__Appointment_status_confirmed_rescheduled.sql`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V181+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
 - In production the DB may have additional migrations applied outside this repo; always check before picking a version number: `SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5`.
 
 ### Spring Profiles
