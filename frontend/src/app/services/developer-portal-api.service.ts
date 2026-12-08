@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable } from 'rxjs';
 import {
   ApiKey,
@@ -11,6 +12,9 @@ import {
   WebhookStatus
 } from '../models/api-marketplace.models';
 
+/** L'écran affiche lui-même l'erreur de création (pas de double message). */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+
 @Injectable({
   providedIn: 'root'
 })
@@ -21,7 +25,7 @@ export class DeveloperPortalApiService {
 
   // API Keys
   createApiKey(request: CreateApiKeyRequest): Observable<ApiKey> {
-    return this.http.post<ApiKey>(`${this.baseUrl}/api-keys`, request);
+    return this.http.post<ApiKey>(`${this.baseUrl}/api-keys`, request, silent());
   }
 
   listApiKeys(): Observable<ApiKey[]> {
@@ -43,7 +47,7 @@ export class DeveloperPortalApiService {
 
   // Webhooks
   createWebhook(request: CreateWebhookRequest): Observable<WebhookSubscription> {
-    return this.http.post<WebhookSubscription>(`${this.baseUrl}/webhooks`, request);
+    return this.http.post<WebhookSubscription>(`${this.baseUrl}/webhooks`, request, silent());
   }
 
   listWebhooks(): Observable<WebhookSubscription[]> {

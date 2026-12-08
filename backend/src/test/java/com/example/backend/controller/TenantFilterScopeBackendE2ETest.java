@@ -49,7 +49,8 @@ class TenantFilterScopeBackendE2ETest extends BaseBackendE2ETest {
         testDataBuilder.dossierBuilder().withOrgId("ORG2").withLeadName("Dossier ORG2").persist();
         String key =
                 apiKeyService
-                        .createApiKey("ORG1", "test", null, ApiKeyEntity.ApiTier.values()[0], null, null)
+                        .createApiKey(
+                                "ORG1", "test", null, ApiKeyEntity.ApiTier.values()[0], null, null)
                         .getPlainTextKey();
 
         mockMvc.perform(
@@ -62,6 +63,12 @@ class TenantFilterScopeBackendE2ETest extends BaseBackendE2ETest {
                         get("/api/public/v1/dossiers")
                                 .header("X-API-Key", key)
                                 .header("X-Org-Id", "ORG1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].leadName").value("Dossier ORG1"));
+
+        // La clé désigne l'agence : l'outil d'un client n'a pas à envoyer X-Org-Id (avant : 400).
+        mockMvc.perform(get("/api/public/v1/dossiers").header("X-API-Key", key))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].leadName").value("Dossier ORG1"));

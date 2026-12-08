@@ -1,3 +1,11 @@
+# Changelog — v0.47-ecrans-2026-12-08
+
+**Écrans manquants (inventaire `03_technique/19_inventaire_ecrans.md`, script `scripts/tests/routes_sans_ecran.py`).** Chaque route d'agence testée doit avoir son écran, ou être retirée.
+
+- **Accès API** (*Paramètres → Plateforme → Accès API*, administrateur) : clés d'API (montrées une seule fois, révocation confirmée, utilisation sur 30 jours) et webhooks (adresse https contrôlée, refus du serveur affiché, suspension, derniers envois et secret de signature). Le niveau de quota n'est plus proposé à l'agence (il suit l'offre). **Retiré par choix** : l'ancienne page `pages/developer-portal`, jamais routée (messages en anglais, choix du niveau, confirmations du navigateur), remplacée par cet écran. Parcours Playwright 11.
+- **API publique** : une clé suffit, sans en-tête `X-Org-Id` (avant : 400 pour tout outil externe) ; un en-tête d'une autre agence reste refusé (403).
+- **Tâches** : décocher une tâche terminée appelait une route inexistante (404) → `POST /api/v1/tasks/{id}/reopen` (retour « à faire », date de fin effacée ; 409 si elle n'est pas terminée).
+
 # Changelog — v0.46-t3-points-ouverts-2026-12-08
 
 **Points ouverts trouvés par le lot T3 (parcours Playwright), hors tests.** Chaque correction est d'abord verrouillée par un test qui échoue.

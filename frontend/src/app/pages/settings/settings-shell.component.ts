@@ -23,7 +23,7 @@ export interface SettingsGroup {
  * Rubriques visibles selon le rôle : le compte pour tous, l'agence pour l'administrateur et les
  * managers (le serveur refuse de toute façon ce qui n'est pas permis).
  */
-export function settingsGroups(manager: boolean): SettingsGroup[] {
+export function settingsGroups(manager: boolean, admin = false): SettingsGroup[] {
   const groups: SettingsGroup[] = [
     {
       label: 'Compte',
@@ -46,7 +46,10 @@ export function settingsGroups(manager: boolean): SettingsGroup[] {
     });
   }
   // Agenda personnel pour tous ; WhatsApp et diffusion des annonces gérés par les managers.
-  groups.push({ label: 'Plateforme', links: [{ path: 'integrations', label: 'Intégrations', icon: 'refresh' }] });
+  const plateforme: SettingsLink[] = [{ path: 'integrations', label: 'Intégrations', icon: 'refresh' }];
+  // Clés d'API et webhooks : elles ouvrent les données de l'agence, donc l'administrateur seul.
+  if (admin) plateforme.push({ path: 'api', label: 'Accès API', icon: 'code' });
+  groups.push({ label: 'Plateforme', links: plateforme });
   return groups;
 }
 
@@ -135,7 +138,7 @@ export class SettingsShellComponent {
   private readonly auth = inject(AuthService);
 
   readonly manager = isManagerOrAdmin(this.auth);
-  readonly groups = settingsGroups(this.manager);
+  readonly groups = settingsGroups(this.manager, this.auth.hasRole('ADMIN') || this.auth.hasRole('SUPER_ADMIN'));
 
   private readonly data = signal<Record<string, unknown>>({});
   readonly title = computed(() => (this.data()['title'] as string | undefined) ?? '');

@@ -60,6 +60,21 @@ describe('Paramètres — menu des rubriques', () => {
     expect(manager.map((g) => g.label)).toEqual(['Compte', 'Agence', 'Plateforme']);
     expect(manager[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'abonnement']);
     expect(manager[2].links.map((l) => l.path)).toEqual(['integrations']);
+    // Accès API (palier Réseau) : clés et webhooks, réservé à l'administrateur.
+    const admin = settingsGroups(true, true);
+    expect(admin[2].links.map((l) => [l.path, l.label])).toEqual([['integrations', 'Intégrations'], ['api', 'Accès API']]);
+  });
+
+  it('route l’accès API, réservé à l’administrateur', async () => {
+    const { routes } = await import('../../app.routes');
+    const pro = routes.find((r) => r.path === 'pro');
+    const params = pro?.children?.find((r) => r.path === 'parametres');
+    const api = params?.children?.find((r) => r.path === 'api');
+    expect(api).toBeTruthy();
+    expect(api?.data?.['roles']).toEqual(['ADMIN', 'SUPER_ADMIN']);
+    expect(api?.data?.['title']).toBe('Accès API');
+    const component = await (api!.loadComponent as () => Promise<unknown>)();
+    expect((component as { name: string }).name).toContain('ApiAccessSettingsComponent');
   });
 
   async function shell(roles: string[], url: string) {

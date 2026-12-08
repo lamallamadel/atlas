@@ -27,7 +27,8 @@ export enum ApiTier {
 export interface CreateApiKeyRequest {
   name: string;
   description?: string;
-  tier: ApiTier;
+  /** Ignoré pour une agence : le niveau suit l'offre (seule la plateforme le fixe). */
+  tier?: ApiTier;
   scopes?: string;
   expiresAt?: string;
 }

@@ -55,6 +55,13 @@ public class TenantFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/")) {
             String orgId = request.getHeader(ORG_ID_HEADER);
 
+            if ((orgId == null || orgId.trim().isEmpty()) && path.startsWith("/api/public/v1/")) {
+                // API publique : l'agence est celle de la clé (ApiKeyAuthenticationFilter), pas
+                // un en-tête. Avec l'en-tête, il doit désigner la même agence (403 sinon).
+                filterChain.doFilter(request, response);
+                return;
+            }
+
             if (orgId == null || orgId.trim().isEmpty()) {
                 ProblemDetail problemDetail =
                         ProblemDetail.forStatusAndDetail(

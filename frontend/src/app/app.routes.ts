@@ -159,6 +159,16 @@ export const routes: Routes = [
               description: 'Relier le compte WhatsApp Business de l’agence (Meta). Réservé à l’administrateur : les clés donnent le droit d’écrire à vos clients au nom de l’agence.'
             }
           },          {
+            path: 'api',
+            loadComponent: () => import('./pages/settings/acces-api-settings.component').then(m => m.ApiAccessSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'SUPER_ADMIN'],
+              title: 'Accès API',
+              description: 'Clés d’API et webhooks pour relier vos outils à Atlas. Une clé ouvre les données de l’agence : réservé à l’administrateur.'
+            }
+          },
+          {
             path: 'integrations',
             loadComponent: () => import('./pages/settings/integrations-settings.component').then(m => m.IntegrationsSettingsComponent),
             data: {

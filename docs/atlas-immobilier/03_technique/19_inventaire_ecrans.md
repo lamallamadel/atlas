@@ -23,7 +23,7 @@ Ce sont les cas les plus graves : la vitrine ou la grille tarifaire promettent l
 | Fonction | Routes du backend | Frontend | Promesse |
 |---|---|---|---|
 | **Programmes neufs (promoteurs)** : programmes, lots, réservations | `/api/v1/programs` (3), `/programs/{id}/lots` (2), `/lots/{id}/reservations` (3), testées en T4 | Aucun service, aucun écran | `/biz/promoteurs` annonce six fonctions (programmes et lots, réservations en ligne, visite 3D, envoi automatique des disponibilités, simulateur de crédit, statistiques par programme). Aucune n'existe à l'écran ; la visite 3D et le simulateur n'existent pas non plus côté serveur. |
-| **Accès API (portail développeur)** | `/api/v1/developer/**` (11) | Page `pages/developer-portal` complète mais **non routée** | Palier Réseau : « Accès API » |
+| **Accès API (portail développeur)** | `/api/v1/developer/**` (11) | **Fait** : *Paramètres → Accès API* (admin), parcours 11. L'ancienne page non routée est remplacée. | Palier Réseau : « Accès API » (pas encore réservé à ce palier côté serveur) |
 | **Rapports automatiques par e-mail** | `/api/v1/scheduled-reports` (5) | Composant `scheduled-reports` non branché | `/biz/agences` : « Rapports hebdomadaires envoyés automatiquement » |
 | **Application mobile dédiée** | — | — | `/biz/agences` : « Application mobile Atlasia Pro ». Seul le site mobile (390 px) existe. |
 
