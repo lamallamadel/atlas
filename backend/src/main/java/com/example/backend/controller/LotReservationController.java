@@ -50,6 +50,16 @@ public class LotReservationController {
         return ResponseEntity.ok(reservationService.confirmReservation(lotId, reservationId));
     }
 
+    @PostMapping("/{reservationId}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Cancel a pending reservation",
+            description = "The lot becomes available again; 409 when not pending")
+    public ResponseEntity<LotReservationDto> cancelReservation(
+            @PathVariable Long lotId, @PathVariable Long reservationId) {
+        return ResponseEntity.ok(reservationService.cancelReservation(lotId, reservationId));
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @Operation(summary = "List reservations for a lot")

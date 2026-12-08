@@ -8,12 +8,11 @@ import { RouterLink } from '@angular/router';
     imports: [RouterLink]
 })
 export class PromoTeursComponent {
+  /** Uniquement ce que l'espace Pro fait aujourd'hui (Programmes neufs, dossiers, messagerie). */
   readonly features = [
-    { icon: '🏗️', title: 'Gestion de programmes', desc: 'Créez et gérez vos programmes avec lots, plans, disponibilités et prix.' },
-    { icon: '📑', title: 'Réservations en ligne', desc: 'Collectez les réservations et acomptes directement depuis le portail.' },
-    { icon: '🗺️', title: 'Visite virtuelle 3D', desc: 'Intégrez des visites virtuelles ou maquettes 3D directement dans vos annonces.' },
-    { icon: '📧', title: 'Communication automatisée', desc: 'Envoyez automatiquement les mises à jour de disponibilités à vos prospects.' },
-    { icon: '💰', title: 'Simulateur de financement', desc: 'Intégrez un simulateur de crédit immobilier sur vos fiches produits.' },
-    { icon: '📈', title: 'Analytics programmes', desc: "Suivez les performances de chaque programme : vues, leads, taux d'intérêt." },
+    { icon: '🏗️', title: 'Programmes et lots', desc: 'Chaque programme avec ses lots : type, surface, étage, prix, et ce qui reste disponible.' },
+    { icon: '📑', title: 'Réservations suivies', desc: 'Réservez un lot pour un acheteur, notez l’acompte, confirmez la vente ; sans confirmation sous 7 jours, le lot se libère.' },
+    { icon: '👥', title: 'Vos acheteurs dans le CRM', desc: 'Chaque acheteur est un dossier : relances, rendez-vous, appels et messages WhatsApp au même endroit.' },
+    { icon: '📣', title: 'Diffusion des annonces', desc: 'Publiez sur le portail Atlas et diffusez sur Mubawab et Avito.' },
   ];
 }

@@ -113,6 +113,36 @@ public class LotReservationService {
         return mapToDto(reservationRepository.save(reservation));
     }
 
+    /**
+     * Annule une réservation en attente (acheteur qui renonce, erreur de saisie) : le lot redevient
+     * disponible. Une vente confirmée ne s'annule pas ici (409).
+     */
+    @Transactional
+    public LotReservationDto cancelReservation(Long lotId, Long reservationId) {
+        String orgId = TenantContext.getOrgId();
+        LotReservation reservation =
+                reservationRepository
+                        .findById(reservationId)
+                        .filter(r -> r.getOrgId().equals(orgId))
+                        .filter(r -> r.getLot().getId().equals(lotId))
+                        .orElseThrow(() -> new EntityNotFoundException("Reservation not found"));
+        if (reservation.getStatus() != ReservationStatus.PENDING) {
+            throw conflict("Seule une réservation en attente peut être annulée.");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        reservation.setUpdatedAt(now);
+        ProgramLot lot = reservation.getLot();
+        if (lot.getStatus() == LotStatus.RESERVED) {
+            lot.setStatus(LotStatus.AVAILABLE);
+            lotRepository.save(lot);
+            RealEstateProgram program = lot.getProgram();
+            program.setAvailableLots(program.getAvailableLots() + 1);
+            programRepository.save(program);
+        }
+        return mapToDto(reservationRepository.save(reservation));
+    }
+
     @Transactional(readOnly = true)
     public List<LotReservationDto> getReservationsForLot(Long lotId) {
         String orgId = TenantContext.getOrgId();
@@ -127,6 +157,7 @@ public class LotReservationService {
         dto.setId(entity.getId());
         dto.setLotId(entity.getLot().getId());
         dto.setDossierId(entity.getDossier().getId());
+        dto.setDossierName(entity.getDossier().getLeadName());
         dto.setStatus(entity.getStatus());
         dto.setDepositAmount(entity.getDepositAmount());
         dto.setReservationDate(entity.getReservationDate());

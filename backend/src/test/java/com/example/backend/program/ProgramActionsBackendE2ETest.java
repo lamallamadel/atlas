@@ -126,6 +126,40 @@ class ProgramActionsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void aPendingReservationIsCancelled_theLotIsFreeAgain_andTheBuyerIsNamed() throws Exception {
+        long program = program(A);
+        long l1 = lot(A, program, "B1", 640000);
+        long reservation = id(reserve(A, l1, dossier(A)).andExpect(status().is2xxSuccessful()));
+        String base = "/api/v1/lots/" + l1 + "/reservations";
+
+        // L'écran montre à qui le lot est réservé.
+        mockMvc.perform(as(get(base), A, "AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].dossierName").value("Acheteur neuf"));
+
+        clearSession();
+        // Autre agence : 404 ; lecture seule : 402.
+        mockMvc.perform(as(post(base + "/" + reservation + "/cancel"), B, "ADMIN"))
+                .andExpect(status().isNotFound());
+        agencies.readOnly(A);
+        mockMvc.perform(as(post(base + "/" + reservation + "/cancel"), A, "AGENT"))
+                .andExpect(status().isPaymentRequired());
+        agencies.active(A);
+
+        mockMvc.perform(as(post(base + "/" + reservation + "/cancel"), A, "AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        clearSession();
+        assertThat(lots.findById(l1).orElseThrow().getStatus()).isEqualTo(LotStatus.AVAILABLE);
+        assertThat(programs.findById(program).orElseThrow().getAvailableLots()).isEqualTo(1);
+        // Rejouée : plus en attente.
+        mockMvc.perform(as(post(base + "/" + reservation + "/cancel"), A, "AGENT"))
+                .andExpect(status().isConflict());
+        // Le lot se réserve de nouveau.
+        reserve(A, l1, dossier(A)).andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
     void aTakenLotOrAReplayedConfirmationIsAConflict() throws Exception {
         long l1 = lot(A, program(A), "B1", 600000);
         long reservation = id(reserve(A, l1, dossier(A)).andExpect(status().is2xxSuccessful()));

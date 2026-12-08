@@ -180,6 +180,16 @@ export const routes: Routes = [
       },
       { path: 'settings', redirectTo: 'parametres/preferences', pathMatch: 'full' },
       {
+        path: 'programmes',
+        loadComponent: () => import('./pages/programmes/programmes.component').then(m => m.ProgrammesComponent),
+        data: { animation: 'ProgrammesPage' }
+      },
+      {
+        path: 'programmes/:id',
+        loadComponent: () => import('./pages/programmes/programme-detail.component').then(m => m.ProgrammeDetailComponent),
+        data: { animation: 'ProgrammePage' }
+      },
+      {
         path: 'coop',
         loadComponent: () => import('./pages/coop/coop-groups.component').then(m => m.CoopGroupsComponent),
         data: { animation: 'CoopPage' }

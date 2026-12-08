@@ -8,6 +8,10 @@ public class LotReservationDto {
     private Long id;
     private Long lotId;
     private Long dossierId;
+
+    /** Nom du prospect du dossier, pour l'écran du programme. */
+    private String dossierName;
+
     private ReservationStatus status;
     private BigDecimal depositAmount;
     private LocalDateTime reservationDate;
@@ -32,6 +36,14 @@ public class LotReservationDto {
 
     public void setLotId(Long lotId) {
         this.lotId = lotId;
+    }
+
+    public String getDossierName() {
+        return dossierName;
+    }
+
+    public void setDossierName(String dossierName) {
+        this.dossierName = dossierName;
     }
 
     public Long getDossierId() {
