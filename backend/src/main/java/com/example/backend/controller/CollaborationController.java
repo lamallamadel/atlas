@@ -91,23 +91,46 @@ public class CollaborationController {
         collaborationService.shareFilterPreset(filterPreset);
     }
 
+    /**
+     * Lot T4 : le dossier doit être de l'agence (sinon une agence diffusait une « valeur résolue »
+     * aux écrans ouverts d'un dossier d'une autre, sous un nom de son choix) ; l'auteur est
+     * l'utilisateur connecté.
+     */
     @RestController
     @RequestMapping("/api/collaboration")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','PRO')")
     public static class CollaborationRestController {
 
         private final CollaborationService collaborationService;
+        private final com.example.backend.repository.DossierRepository dossiers;
 
-        public CollaborationRestController(CollaborationService collaborationService) {
+        public CollaborationRestController(
+                CollaborationService collaborationService,
+                com.example.backend.repository.DossierRepository dossiers) {
             this.collaborationService = collaborationService;
+            this.dossiers = dossiers;
+        }
+
+        private void requireDossierOfAgency(Long dossierId) {
+            String orgId = com.example.backend.util.TenantContext.getOrgId();
+            dossiers.findById(dossierId)
+                    .filter(d -> d.getOrgId().equals(orgId))
+                    .orElseThrow(
+                            () ->
+                                    new org.springframework.web.server.ResponseStatusException(
+                                            org.springframework.http.HttpStatus.NOT_FOUND,
+                                            "Dossier introuvable"));
         }
 
         @GetMapping("/dossier/{dossierId}/viewers")
         public Set<String> getCurrentViewers(@PathVariable Long dossierId) {
+            requireDossierOfAgency(dossierId);
             return collaborationService.getCurrentViewers(dossierId);
         }
 
         @GetMapping("/dossier/{dossierId}/version")
         public Map<String, Object> getCurrentVersion(@PathVariable Long dossierId) {
+            requireDossierOfAgency(dossierId);
             return Map.of(
                     "dossierId",
                     dossierId,
@@ -125,7 +148,8 @@ public class CollaborationController {
                 @PathVariable Long dossierId, @RequestBody Map<String, Object> conflictResolution) {
             String fieldName = (String) conflictResolution.get("fieldName");
             Object resolvedValue = conflictResolution.get("resolvedValue");
-            String resolvedBy = (String) conflictResolution.get("resolvedBy");
+            requireDossierOfAgency(dossierId);
+            String resolvedBy = com.example.backend.util.CurrentUser.id().orElse("inconnu");
 
             collaborationService.broadcastConflictResolution(
                     dossierId, fieldName, resolvedValue, resolvedBy);

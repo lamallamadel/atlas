@@ -17,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DatabaseReplicationService {
 
+    private static final java.util.regex.Pattern REGION =
+            java.util.regex.Pattern.compile("^[a-z0-9-]{1,32}$");
+
     private static final Logger logger = LoggerFactory.getLogger(DatabaseReplicationService.class);
 
     @Autowired private MultiRegionConfig multiRegionConfig;
@@ -114,6 +117,20 @@ public class DatabaseReplicationService {
 
     @Transactional
     public void createSubscriptionToRemoteRegion(String remoteRegion, String connectionString) {
+        // Lot T4 : ces deux valeurs entraient telles quelles dans le SQL exécuté (injection).
+        if (remoteRegion == null || !REGION.matcher(remoteRegion).matches()) {
+            throw new IllegalArgumentException(
+                    "remoteRegion : lettres minuscules, chiffres et tirets seulement");
+        }
+        if (connectionString == null
+                || connectionString.isBlank()
+                || connectionString.contains("'")
+                || connectionString.contains(";")
+                || connectionString.contains("\\")) {
+            throw new IllegalArgumentException(
+                    "connectionString : chaîne libpq sans apostrophe, point-virgule ni barre oblique"
+                            + " inverse");
+        }
         if (!multiRegionConfig.getReplication().isSyncGlobalEntities()) {
             logger.info("Global entity synchronization is disabled");
             return;

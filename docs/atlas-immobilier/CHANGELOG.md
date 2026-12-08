@@ -1,3 +1,15 @@
+# Changelog — v0.40-tests-t4c-2026-12-08
+
+**Lot T4, troisième partie : opérations de plateforme et routes sans contrôle d'accès.** Relevé des routes d'écriture sans test et de leurs règles d'accès ; il reste 90 routes d'écriture sans test sur 338.
+
+**Failles corrigées (chacune reproduite d'abord par un test) :**
+- **Réplication entre régions** (`POST /api/region/replication/setup-subscription`) : ouverte à tout utilisateur connecté, et ses deux paramètres entraient tels quels dans du SQL exécuté sur la base (injection SQL, abonnement de la base à un serveur choisi). Réservée à la plateforme ; région et chaîne de connexion validées.
+- **Export complet des données d'une agence** (`/api/v1/data-export`) : tout membre pouvait le demander, et l'identifiant suffisait à une autre agence pour lire et télécharger l'export (la table n'a pas de filtre d'agence). Administrateur de l'agence seulement, chaque lecture vérifie l'agence.
+- **Webhooks sortants** : l'événement de test de l'API publique partait aux abonnements de toutes les agences, signé avec leur secret ; les événements de dossier auraient fait de même une fois branchés. Une livraison vise désormais une seule agence, et rien ne part sans agence.
+- **Édition à plusieurs** : une agence diffusait une « valeur résolue » (sous le nom de son choix) aux écrans ouverts sur un dossier d'une autre, et lisait qui le consultait. Dossier de l'agence obligatoire, auteur = utilisateur connecté.
+- **Rapports programmés `/api/v1/report-schedules`** : maquette en mémoire commune à toutes les agences (plannings et destinataires visibles et modifiables par les autres ; « exécuter » n'envoyait rien). Aucun écran ne l'utilisait (l'écran passe par `/api/v1/scheduled-reports`) : retirée avec son service frontend inutilisé.
+- Vider tout le cache partagé : réservé à la plateforme. Mesures de latence : régions de la configuration seulement (une boucle de noms inventés faisait grossir la mémoire).
+
 # Changelog — v0.39-tests-t4b-2026-12-08
 
 **Lot T4, seconde partie : documents, signature électronique, tâches et activités.** Il reste 102 routes d'écriture sans test sur 344. L'inventaire lit maintenant les constantes de chemin des tests, d'où quelques routes déjà testées qui en sortent.

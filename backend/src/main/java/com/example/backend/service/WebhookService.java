@@ -101,9 +101,27 @@ public class WebhookService {
 
     @Async
     public void triggerWebhook(String eventType, Map<String, Object> payload) {
+        triggerWebhookForOrg(com.example.backend.util.TenantContext.getOrgId(), eventType, payload);
+    }
+
+    /**
+     * Livre l'événement aux abonnements de cette agence seulement. Lot T4 : avant, tous les
+     * abonnements actifs à l'événement le recevaient, toutes agences confondues (un client de l'API
+     * d'une agence faisait livrer son contenu, signé, aux webhooks des autres). Sans agence, rien
+     * n'est livré.
+     */
+    public void triggerWebhookForOrg(String orgId, String eventType, Map<String, Object> payload) {
+        if (orgId == null || orgId.isBlank()) {
+            logger.warn("Webhook {} non livré : aucune agence", eventType);
+            return;
+        }
         List<WebhookSubscriptionEntity> subscriptions =
-                subscriptionRepository.findByEventTypeAndStatus(
-                        eventType, WebhookSubscriptionEntity.WebhookStatus.ACTIVE);
+                subscriptionRepository
+                        .findByEventTypeAndStatus(
+                                eventType, WebhookSubscriptionEntity.WebhookStatus.ACTIVE)
+                        .stream()
+                        .filter(sub -> orgId.equals(sub.getOrgId()))
+                        .toList();
 
         for (WebhookSubscriptionEntity subscription : subscriptions) {
             WebhookDeliveryEntity delivery = new WebhookDeliveryEntity();

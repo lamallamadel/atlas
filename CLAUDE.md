@@ -146,6 +146,8 @@ docker-compose down
 
 **Activities and tasks:** a dossier activity (`/api/v1/activities`) is edited or deleted by its author, a manager or the admin only (the timeline hides the menu otherwise); a task's `dossierId` must belong to the agency. `lead_activity` has no `org_id`: reads go through the (filtered) dossier first.
 
+**Platform operations and exports:** replication setup, whole-cache invalidation and region replication status are `SUPER_ADMIN`; the full agency data export (`/api/v1/data-export`, table without agency filter) is the agency ADMIN's and every read checks the org. Outgoing webhooks are delivered to one agency only (`WebhookService.triggerWebhookForOrg`, `triggerWebhook` uses `TenantContext`; nothing is sent without an agency). Scheduled reports live only in `/api/v1/scheduled-reports`.
+
 **Caching:** Two-tier — Caffeine (in-process L1) + Redis (distributed L2).
 
 **Observability:** Structured logging (Logstash encoder), Prometheus metrics, Grafana dashboards, `X-Correlation-Id` header for request tracing.

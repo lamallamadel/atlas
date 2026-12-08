@@ -39,6 +39,7 @@ public class RegionHealthController {
         return ResponseEntity.ok(multiRegionConfig.getRegions());
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
     @GetMapping("/replication/status")
     public ResponseEntity<Map<String, Object>> getReplicationStatus() {
         Map<String, Object> response = new HashMap<>();
@@ -58,6 +59,8 @@ public class RegionHealthController {
         return ResponseEntity.ok(response);
     }
 
+    /** Opération de plateforme (lot T4 : était ouverte à tout utilisateur connecté). */
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
     @PostMapping("/replication/setup-subscription")
     public ResponseEntity<Map<String, String>> setupSubscription(
             @RequestParam String remoteRegion, @RequestParam String connectionString) {
@@ -70,6 +73,9 @@ public class RegionHealthController {
             response.put("message", "Subscription created to " + remoteRegion);
 
             return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("status", "error", "message", e.getMessage()));
         } catch (Exception e) {
             Map<String, String> response = new HashMap<>();
             response.put("status", "error");

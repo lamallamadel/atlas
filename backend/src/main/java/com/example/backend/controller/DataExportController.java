@@ -20,6 +20,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+// Export complet des données de l'agence : l'administrateur seul (lot T4 : tout membre, et la
+// table n'ayant pas de filtre d'agence, l'identifiant suffisait pour lire l'export d'une autre).
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 @RequestMapping("/api/v1/data-export")
 @Tag(name = "Data Export", description = "GDPR-compliant data export APIs")
 public class DataExportController {
@@ -41,8 +44,13 @@ public class DataExportController {
         Boolean includeDocuments = (Boolean) request.getOrDefault("includeDocuments", true);
         Boolean includeAuditLogs = (Boolean) request.getOrDefault("includeAuditLogs", false);
 
-        String requesterEmail = authentication.getName();
-        String requesterUserId = (String) authentication.getPrincipal();
+        String requesterUserId =
+                com.example.backend.util.CurrentUser.id().orElse(authentication.getName());
+        String requesterEmail = requesterUserId;
+        if (authentication.getPrincipal() instanceof org.springframework.security.oauth2.jwt.Jwt jwt
+                && jwt.getClaimAsString("email") != null) {
+            requesterEmail = jwt.getClaimAsString("email");
+        }
 
         DataExportRequestEntity exportRequest =
                 exportService.createExportRequest(
@@ -70,20 +78,16 @@ public class DataExportController {
     @GetMapping("/requests/{id}")
     @Operation(summary = "Get specific export request status")
     public ResponseEntity<DataExportRequestEntity> getExportRequest(@PathVariable Long id) {
-        return exportService
-                .getExportRequest(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return ownExport(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/download/{id}")
     @Operation(summary = "Download exported data file")
     public ResponseEntity<Resource> downloadExport(@PathVariable Long id) {
-        DataExportRequestEntity request =
-                exportService
-                        .getExportRequest(id)
-                        .orElseThrow(
-                                () -> new IllegalArgumentException("Export request not found"));
+        DataExportRequestEntity request = ownExport(id).orElse(null);
+        if (request == null) {
+            return ResponseEntity.notFound().build();
+        }
 
         if (!"completed".equals(request.getStatus())) {
             return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
@@ -111,5 +115,11 @@ public class DataExportController {
                         "attachment; filename=\"" + file.getFilename() + "\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(file);
+    }
+
+    /** Demande de l'agence courante seulement. */
+    private java.util.Optional<DataExportRequestEntity> ownExport(Long id) {
+        String orgId = TenantContext.getOrgId();
+        return exportService.getExportRequest(id).filter(r -> r.getOrgId().equals(orgId));
     }
 }

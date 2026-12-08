@@ -51,6 +51,10 @@ public class PerformanceController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Vide tout le cache partagé, toutes agences : plateforme seulement (lot T4 : était ouvert).
+     */
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
     @PostMapping("/cache/invalidate")
     public ResponseEntity<Map<String, String>> invalidateCache() {
         long beforeSize = cacheService.getCacheSize();

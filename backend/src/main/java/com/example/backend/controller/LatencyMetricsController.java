@@ -21,10 +21,34 @@ public class LatencyMetricsController {
 
     @Autowired private MeterRegistry meterRegistry;
 
+    @Autowired(required = false)
+    private com.example.backend.config.MultiRegionConfig multiRegionConfig;
+
+    /**
+     * Régions acceptées : celles de la configuration. Lot T4 : chaque nom reçu créait un nouveau
+     * minuteur (histogramme) gardé en mémoire ; une boucle de noms inventés la faisait gonfler.
+     */
+    private boolean knownRegion(String region) {
+        if (region == null || multiRegionConfig == null) {
+            return false;
+        }
+        return region.equals(multiRegionConfig.getCurrentRegion())
+                || (multiRegionConfig.getRegions() != null
+                        && multiRegionConfig.getRegions().containsKey(region));
+    }
+
     private final Map<String, Timer> latencyTimers = new ConcurrentHashMap<>();
 
     @PostMapping("/latency")
     public ResponseEntity<Map<String, String>> recordLatency(@RequestBody LatencyMetric metric) {
+        if (metric == null
+                || metric.getLatency() == null
+                || metric.getLatency() < 0
+                || !knownRegion(metric.getRegion())
+                || metric.getMetric() == null
+                || !metric.getMetric().matches("[a-z0-9_.-]{1,40}")) {
+            return ResponseEntity.badRequest().body(Map.of("status", "ignored"));
+        }
         try {
             String timerName = "cross.region.latency";
 

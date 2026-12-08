@@ -2,6 +2,7 @@ package com.example.backend.controller;
 
 import com.example.backend.dto.DossierResponse;
 import com.example.backend.service.DossierService;
+import com.example.backend.service.SyndicationService;
 import com.example.backend.service.WebhookService;
 import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,11 +11,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import com.example.backend.service.SyndicationService;
-import org.springframework.http.MediaType;
 
 @RestController
 @RequestMapping("/api/public/v1")
@@ -26,14 +25,19 @@ public class PublicApiV1Controller {
     private final WebhookService webhookService;
     private final SyndicationService syndicationService;
 
-    public PublicApiV1Controller(DossierService dossierService, WebhookService webhookService, SyndicationService syndicationService) {
+    public PublicApiV1Controller(
+            DossierService dossierService,
+            WebhookService webhookService,
+            SyndicationService syndicationService) {
         this.dossierService = dossierService;
         this.webhookService = webhookService;
         this.syndicationService = syndicationService;
     }
 
     @GetMapping(value = "/syndication/mubawab", produces = MediaType.APPLICATION_XML_VALUE)
-    @Operation(summary = "Mubawab XML Feed", description = "Export active properties in Mubawab XML format")
+    @Operation(
+            summary = "Mubawab XML Feed",
+            description = "Export active properties in Mubawab XML format")
     public ResponseEntity<String> getMubawabFeed(@RequestAttribute("orgId") String orgId) {
         try {
             String xml = syndicationService.generateMubawabFeed(orgId);
@@ -44,7 +48,9 @@ public class PublicApiV1Controller {
     }
 
     @GetMapping(value = "/syndication/avito", produces = MediaType.APPLICATION_XML_VALUE)
-    @Operation(summary = "Avito XML Feed", description = "Export active properties in Avito XML format")
+    @Operation(
+            summary = "Avito XML Feed",
+            description = "Export active properties in Avito XML format")
     public ResponseEntity<String> getAvitoFeed(@RequestAttribute("orgId") String orgId) {
         try {
             String xml = syndicationService.generateAvitoFeed(orgId);
@@ -88,7 +94,7 @@ public class PublicApiV1Controller {
     @Operation(summary = "Test webhook", description = "Send a test webhook event")
     public ResponseEntity<Map<String, String>> testWebhook(
             @RequestAttribute("orgId") String orgId, @RequestBody Map<String, Object> payload) {
-        webhookService.triggerWebhook("test.event", payload);
+        webhookService.triggerWebhookForOrg(orgId, "test.event", payload);
         return ResponseEntity.ok(Map.of("message", "Test webhook triggered"));
     }
 }
