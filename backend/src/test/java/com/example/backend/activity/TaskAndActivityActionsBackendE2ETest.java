@@ -129,6 +129,52 @@ class TaskAndActivityActionsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void task_reopened_fromTheTaskList_backToDo_withoutCompletionDate() throws Exception {
+        // Bug d'écran : « décocher » une tâche faite appelait une route inexistante (404).
+        Dossier mine = dossier(A);
+        entityManager.clear();
+        Long id =
+                id(
+                        call(
+                                        post("/api/v1/tasks"),
+                                        A,
+                                        "agent-a",
+                                        "AGENT",
+                                        Map.of(
+                                                "dossierId",
+                                                mine.getId(),
+                                                "title",
+                                                "Envoyer le plan",
+                                                "priority",
+                                                "MEDIUM"))
+                                .andExpect(status().isCreated()));
+        String url = "/api/v1/tasks/" + id;
+
+        // Pas encore faite : rien à rouvrir.
+        call(post(url + "/reopen"), A, "agent-a", "AGENT", null).andExpect(status().isConflict());
+        call(post(url + "/complete"), A, "agent-a", "AGENT", Map.of()).andExpect(status().isOk());
+
+        call(post(url + "/reopen"), B, "agent-b", "AGENT", null).andExpect(status().isNotFound());
+        agencyStates.readOnly(A);
+        call(post(url + "/reopen"), A, "agent-a", "AGENT", null)
+                .andExpect(status().isPaymentRequired());
+        agencyStates.active(A);
+        // Pas de module dédié aux tâches (core).
+
+        call(post(url + "/reopen"), A, "agent-a", "AGENT", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("TODO"))
+                .andExpect(jsonPath("$.completedAt").doesNotExist());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(tasks.findById(id).orElseThrow().getCompletedAt()).isNull();
+        // Rejouée : déjà rouverte.
+        call(post(url + "/reopen"), A, "agent-a", "AGENT", null).andExpect(status().isConflict());
+        // Elle peut être terminée de nouveau.
+        call(post(url + "/complete"), A, "agent-a", "AGENT", Map.of()).andExpect(status().isOk());
+    }
+
+    @Test
     void activity_editedOrRemovedByItsAuthorOrAManager_notByAColleague() throws Exception {
         Dossier mine = dossier(A);
         entityManager.clear();

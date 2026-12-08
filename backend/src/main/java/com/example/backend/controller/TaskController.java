@@ -145,6 +145,16 @@ public class TaskController {
         }
     }
 
+    @PostMapping("/{id:\\d+}/reopen")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Reopen a completed task",
+            description =
+                    "Back to TODO, completion date cleared; 409 when the task is not completed")
+    public ResponseEntity<TaskResponse> reopen(@PathVariable Long id) {
+        return ResponseEntity.ok(taskService.reopen(id));
+    }
+
     @DeleteMapping("/{id:\\d+}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete a task", description = "Deletes a task by its ID (ADMIN only)")

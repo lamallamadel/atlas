@@ -1,0 +1,78 @@
+# Inventaire : routes du backend face aux écrans
+
+État au 2026-12-08. Ce document se regénère en partie avec `python scripts/tests/routes_sans_ecran.py`.
+Le script est heuristique : il reconnaît les chemins par leurs segments littéraux. Chaque ligne
+ci-dessous a donc été relue à la main.
+
+**Méthode.** Pour chaque contrôleur, on cherche les fichiers du frontend qui appellent ses chemins. On
+regarde ensuite si ces fichiers sont atteignables depuis `main.ts` (routes, imports, chargement
+paresseux). On cherche aussi les appels d'écrans vers des chemins que le backend n'a pas.
+
+**Résultat brut.**
+- 114 contrôleurs.
+- 74 ont un écran.
+- 18 ne sont appelés que par du code jamais branché (service ou page hors routes).
+- 22 ne sont appelés nulle part.
+- 133 fichiers du frontend ne sont atteints par aucune route, dont 70 composants.
+
+## 1. Fonctions vendues sans écran
+
+Ce sont les cas les plus graves : la vitrine ou la grille tarifaire promettent la fonction, et aucun
+écran ne permet de s'en servir.
+
+| Fonction | Routes du backend | Frontend | Promesse |
+|---|---|---|---|
+| **Programmes neufs (promoteurs)** : programmes, lots, réservations | `/api/v1/programs` (3), `/programs/{id}/lots` (2), `/lots/{id}/reservations` (3), testées en T4 | Aucun service, aucun écran | `/biz/promoteurs` annonce six fonctions (programmes et lots, réservations en ligne, visite 3D, envoi automatique des disponibilités, simulateur de crédit, statistiques par programme). Aucune n'existe à l'écran ; la visite 3D et le simulateur n'existent pas non plus côté serveur. |
+| **Accès API (portail développeur)** | `/api/v1/developer/**` (11) | Page `pages/developer-portal` complète mais **non routée** | Palier Réseau : « Accès API » |
+| **Rapports automatiques par e-mail** | `/api/v1/scheduled-reports` (5) | Composant `scheduled-reports` non branché | `/biz/agences` : « Rapports hebdomadaires envoyés automatiquement » |
+| **Application mobile dédiée** | — | — | `/biz/agences` : « Application mobile Atlasia Pro ». Seul le site mobile (390 px) existe. |
+
+## 2. Écran qui fait semblant
+
+- **Règles et modèles (`/pro/workflow-admin`, menu Administration).**
+  - L'éditeur d'étapes part d'une configuration écrite en dur dans `workflow-config.service.ts`.
+  - « Enregistrer » ne fait que donner un identifiant local (`wf-<horodatage>`) : rien n'est envoyé au serveur.
+  - L'API réelle des workflows n'a aucun écran : brouillon, publication, activation, simulation et modèles (`/api/v1/workflow/**`, 18 routes), alors qu'elle a été sécurisée et testée en T4.
+  - L'onglet des modèles WhatsApp du même écran, lui, est réel.
+- **Observabilité (`/pro/observability`).** Le graphique des échecs par code d'erreur répartit les totaux dans le temps avec `Math.random()`. Le commentaire du code l'admet : « Simulate distribution ».
+
+## 3. Bouton cassé sur un écran
+
+- **Tâches : décocher une tâche faite.** L'écran appelait `POST /api/v1/tasks/{id}/uncomplete`, une route qui n'existait pas (404). **Corrigé** : nouvelle route `POST /api/v1/tasks/{id}/reopen` (retour « à faire », date de fin effacée, 409 si la tâche n'est pas terminée), testée côté API et côté écran.
+
+## 4. Fonctions d'agence sans écran, non vendues
+
+Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (« retiré par choix »).
+
+| Fonction | Routes | Frontend existant non branché |
+|---|---|---|
+| Domaines personnalisés | `/api/v1/custom-domains` (5) | aucun |
+| Export complet des données de l'agence (admin ; utile pour la loi 09-08) | `/api/v1/data-export` (4) | service seul |
+| Signature électronique (DocuSign) | `/api/v1/esignature/**` (9) | dialogue de demande et suivi de signature |
+| Circuits de validation des documents | `/api/document-workflows` (19) | historique de versions, piste d'audit |
+| Commentaires et fils de discussion | `/api/comments/**` (13) | composants de fil et de recherche |
+| Réglage du score de leads | `/api/lead-scoring/config` (10) | page et dialogue complets |
+| Suggestions de réponses | `/api/v1/smart-suggestions/**` (6) | service seul |
+| Requêtes et rapports personnalisés, Metabase | `/api/v1/custom-queries` (9, plateforme), `/api/v1/analytics/**` (8) | constructeur de requêtes et de rapports |
+| Rapport des rappels de rendez-vous | `/api/v1/reports/appointment-reminders` (5) | aucun |
+| Audit des consentements | `/api/v1/reports/consent-audit` (2) | aucun |
+| Suivi de la mise en route | `/api/v1/onboarding/**` (3) | aucun (le tour guidé est local) |
+
+## 5. Plateforme (SUPER_ADMIN) : API sans écran, acceptable pour l'instant
+
+Configuration système (13), limites de débit (8), provisionnement (3), marque blanche et SSL (7),
+performance et caches (3), régions et réplication (5), diagnostics WhatsApp (6), latence (2).
+Proposition : une future « console plateforme ». D'ici là, ces routes restent réservées à
+`SUPER_ADMIN`, sans écran.
+
+## 6. Pas d'écran attendu
+
+- Webhooks : Stripe, DocuSign, WhatsApp entrant, statut des modèles WhatsApp.
+- `GET /api/v1/users/{id}/display-name`.
+- Routes historiques en double :
+  - `/api/dossiers/{id}/activities` ;
+  - `/api/v1/organization-settings/**` (13), en double de `/api/v1/admin/organization/settings` ;
+  - `/api/referentials` (6) et `/api/workflow-admin/referentials` (11), qu'aucun écran n'appelle ;
+  - `/api/ml/**`, déjà fermé à tous.
+
+  Ces routes en double sont à retirer quand on le décidera.

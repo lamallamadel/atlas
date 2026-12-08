@@ -154,7 +154,7 @@ export class TaskApiService {
   }
 
   uncomplete(id: number): Observable<TaskResponse> {
-    return this.http.post<TaskResponse>(`${this.apiUrl}/${id}/uncomplete`, {});
+    return this.http.post<TaskResponse>(`${this.apiUrl}/${id}/reopen`, {});
   }
 
   getUsers(): Observable<User[]> {

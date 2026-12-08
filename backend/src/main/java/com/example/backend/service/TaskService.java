@@ -191,6 +191,39 @@ public class TaskService {
         return taskMapper.toResponse(updated);
     }
 
+    /**
+     * Rouvre une tâche terminée (case décochée dans la liste) : retour « à faire », date de fin
+     * effacée. Tâche non terminée → 409 (rien à rouvrir, ou déjà rouverte).
+     */
+    @Transactional
+    public TaskResponse reopen(Long id) {
+        String orgId = TenantContext.getOrgId();
+        if (orgId == null) {
+            throw new IllegalStateException("Organization ID not found in context");
+        }
+        TaskEntity task =
+                taskRepository
+                        .findById(id)
+                        .filter(t -> orgId.equals(t.getOrgId()))
+                        .orElseThrow(
+                                () -> new EntityNotFoundException("Task not found with id: " + id));
+        if (task.getStatus() != TaskStatus.COMPLETED) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "TASK_NOT_COMPLETED: seule une tâche terminée peut être rouverte.");
+        }
+        task.setStatus(TaskStatus.TODO);
+        task.setCompletedAt(null);
+        task.setUpdatedAt(LocalDateTime.now());
+        TaskEntity updated = taskRepository.save(task);
+        auditEventService.logEvent(
+                "TASK",
+                updated.getId(),
+                "UPDATED",
+                String.format("Task reopened: %s", updated.getTitle()));
+        return taskMapper.toResponse(updated);
+    }
+
     @Transactional
     public void delete(Long id) {
         String orgId = TenantContext.getOrgId();
