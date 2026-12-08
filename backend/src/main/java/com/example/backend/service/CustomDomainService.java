@@ -24,14 +24,35 @@ public class CustomDomainService {
         this.whiteLabelService = whiteLabelService;
     }
 
+    /** Nom de domaine : étiquettes de lettres, chiffres et tirets, au moins un point. */
+    private static final java.util.regex.Pattern DOMAIN =
+            java.util.regex.Pattern.compile(
+                    "^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$");
+
+    /** Domaine écrit comme on le compare : minuscules, sans espace ni point final. */
+    public static String normalize(String domain) {
+        if (domain == null) {
+            throw new IllegalArgumentException("domain est obligatoire");
+        }
+        String d = domain.trim().toLowerCase(java.util.Locale.ROOT);
+        if (d.endsWith(".")) {
+            d = d.substring(0, d.length() - 1);
+        }
+        if (!DOMAIN.matcher(d).matches()) {
+            throw new IllegalArgumentException("Nom de domaine invalide : " + domain);
+        }
+        return d;
+    }
+
     @Transactional
     public CustomDomainMappingEntity addCustomDomain(
             String orgId, String domain, boolean isPrimary) {
-        logger.info("Adding custom domain {} for orgId={}", domain, orgId);
+        String name = normalize(domain);
+        logger.info("Adding custom domain {} for orgId={}", name, orgId);
 
-        Optional<CustomDomainMappingEntity> existing = domainRepository.findByDomain(domain);
-        if (existing.isPresent()) {
-            throw new IllegalArgumentException("Domain already in use: " + domain);
+        if (domainRepository.findByDomain(name).isPresent()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT, "Domaine déjà utilisé : " + name);
         }
 
         if (isPrimary) {
@@ -46,7 +67,7 @@ public class CustomDomainService {
 
         CustomDomainMappingEntity mapping = new CustomDomainMappingEntity();
         mapping.setOrgId(orgId);
-        mapping.setDomain(domain);
+        mapping.setDomain(name);
         mapping.setIsPrimary(isPrimary);
         mapping.setStatus("pending_verification");
 
@@ -56,80 +77,90 @@ public class CustomDomainService {
         return domainRepository.save(mapping);
     }
 
-    @Transactional
-    public boolean verifyDnsConfiguration(String domain) {
-        logger.info("Verifying DNS configuration for domain: {}", domain);
+    /**
+     * Domaine de l'agence (la table n'a pas de filtre d'agence) : 404 pour un domaine inconnu ou
+     * celui d'une autre agence (lot T4 : lecture, vérification et suppression se faisaient par le
+     * seul nom).
+     */
+    private CustomDomainMappingEntity ownDomain(String orgId, String domain) {
+        String name;
+        try {
+            name = normalize(domain);
+        } catch (IllegalArgumentException e) {
+            name = domain;
+        }
+        return domainRepository
+                .findByDomain(name)
+                .filter(m -> m.getOrgId().equals(orgId))
+                .orElseThrow(
+                        () ->
+                                new jakarta.persistence.EntityNotFoundException(
+                                        "Domaine introuvable : " + domain));
+    }
 
-        CustomDomainMappingEntity mapping =
-                domainRepository
-                        .findByDomain(domain)
-                        .orElseThrow(
-                                () -> new IllegalStateException("Domain not found: " + domain));
+    /**
+     * Vérifie que l'agence a publié l'enregistrement TXT donné à l'ajout. Le certificat n'est pas
+     * émis ici : le domaine passe « ssl_pending » et c'est la plateforme qui le déclare actif (lot
+     * T4 : la vérification répondait toujours oui et inventait un certificat).
+     */
+    @Transactional
+    public boolean verifyDnsConfiguration(String orgId, String domain) {
+        CustomDomainMappingEntity mapping = ownDomain(orgId, domain);
+        logger.info("Verifying DNS configuration for domain: {}", mapping.getDomain());
 
         mapping.setLastVerificationAttempt(LocalDateTime.now());
         mapping.setVerificationAttempts(mapping.getVerificationAttempts() + 1);
 
         boolean dnsVerified =
-                performDnsVerification(
-                        domain, mapping.getCnameTarget(), mapping.getTxtVerificationCode());
-
+                txtRecordPublished(mapping.getDomain(), mapping.getTxtVerificationCode());
         if (dnsVerified) {
             mapping.setDnsConfigured(true);
             mapping.setDnsVerifiedAt(LocalDateTime.now());
             mapping.setStatus("ssl_pending");
-            domainRepository.save(mapping);
-
-            provisionSslCertificate(mapping);
-            return true;
         } else {
             mapping.setStatus("dns_pending");
-            domainRepository.save(mapping);
+        }
+        domainRepository.save(mapping);
+        return dnsVerified;
+    }
+
+    /** Vrai si le domaine publie un enregistrement TXT égal au code de vérification. */
+    boolean txtRecordPublished(String domain, String code) {
+        java.util.Hashtable<String, String> env = new java.util.Hashtable<>();
+        env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
+        env.put("com.sun.jndi.dns.timeout.initial", "2000");
+        env.put("com.sun.jndi.dns.timeout.retries", "1");
+        try {
+            javax.naming.directory.DirContext dns =
+                    new javax.naming.directory.InitialDirContext(env);
+            try {
+                javax.naming.directory.Attribute txt =
+                        dns.getAttributes(domain, new String[] {"TXT"}).get("TXT");
+                if (txt == null) {
+                    return false;
+                }
+                for (int i = 0; i < txt.size(); i++) {
+                    String value = String.valueOf(txt.get(i)).replace("\"", "").trim();
+                    if (value.equals(code)) {
+                        return true;
+                    }
+                }
+                return false;
+            } finally {
+                dns.close();
+            }
+        } catch (javax.naming.NamingException | RuntimeException e) {
+            logger.info("Enregistrement TXT illisible pour {} : {}", domain, e.getMessage());
             return false;
         }
     }
 
-    private boolean performDnsVerification(String domain, String cnameTarget, String txtCode) {
-        logger.debug("Performing DNS verification for domain: {}", domain);
-        return true;
-    }
-
-    private void provisionSslCertificate(CustomDomainMappingEntity mapping) {
-        logger.info("Provisioning SSL certificate for domain: {}", mapping.getDomain());
-
+    public Optional<CustomDomainMappingEntity> getDomainMapping(String orgId, String domain) {
         try {
-            String certificateArn = requestLetsEncryptCertificate(mapping.getDomain());
-
-            mapping.setSslEnabled(true);
-            mapping.setSslCertificateArn(certificateArn);
-            mapping.setSslIssuedAt(LocalDateTime.now());
-            mapping.setSslExpiresAt(LocalDateTime.now().plusMonths(3));
-            mapping.setStatus("active");
-            domainRepository.save(mapping);
-
-            whiteLabelService.updateSslCertificate(
-                    mapping.getOrgId(),
-                    "active",
-                    mapping.getSslIssuedAt(),
-                    mapping.getSslExpiresAt());
-
-            logger.info(
-                    "SSL certificate provisioned successfully for domain: {}", mapping.getDomain());
-
-        } catch (Exception e) {
-            logger.error(
-                    "Failed to provision SSL certificate for domain: {}", mapping.getDomain(), e);
-            mapping.setStatus("failed");
-            domainRepository.save(mapping);
+            return Optional.of(ownDomain(orgId, domain));
+        } catch (jakarta.persistence.EntityNotFoundException e) {
+            return Optional.empty();
         }
-    }
-
-    private String requestLetsEncryptCertificate(String domain) {
-        logger.debug("Requesting Let's Encrypt certificate for: {}", domain);
-        return "arn:aws:acm:us-east-1:123456789:certificate/" + UUID.randomUUID();
-    }
-
-    public Optional<CustomDomainMappingEntity> getDomainMapping(String domain) {
-        return domainRepository.findByDomain(domain);
     }
 
     public List<CustomDomainMappingEntity> getOrgDomains(String orgId) {
@@ -137,29 +168,9 @@ public class CustomDomainService {
     }
 
     @Transactional
-    public void removeDomain(String domain) {
-        CustomDomainMappingEntity mapping =
-                domainRepository
-                        .findByDomain(domain)
-                        .orElseThrow(
-                                () -> new IllegalStateException("Domain not found: " + domain));
-
+    public void removeDomain(String orgId, String domain) {
+        CustomDomainMappingEntity mapping = ownDomain(orgId, domain);
         domainRepository.delete(mapping);
-        logger.info("Custom domain removed: {}", domain);
-    }
-
-    @Transactional
-    public void renewExpiringCertificates() {
-        LocalDateTime expirationThreshold = LocalDateTime.now().plusDays(30);
-        List<CustomDomainMappingEntity> expiringDomains = domainRepository.findByStatus("active");
-
-        for (CustomDomainMappingEntity domain : expiringDomains) {
-            if (domain.getSslExpiresAt() != null
-                    && domain.getSslExpiresAt().isBefore(expirationThreshold)
-                    && domain.getSslAutoRenew()) {
-                logger.info("Renewing SSL certificate for domain: {}", domain.getDomain());
-                provisionSslCertificate(domain);
-            }
-        }
+        logger.info("Custom domain removed: {}", mapping.getDomain());
     }
 }

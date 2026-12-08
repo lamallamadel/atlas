@@ -57,6 +57,7 @@ public class WebhookService {
             String eventType,
             String description,
             WebhookSubscriptionEntity.RetryPolicy retryPolicy) {
+        WebhookTargets.requireAllowed(url);
         WebhookSubscriptionEntity subscription = new WebhookSubscriptionEntity();
         subscription.setOrgId(orgId);
         subscription.setName(name);
@@ -81,22 +82,25 @@ public class WebhookService {
     @Transactional
     public void updateSubscriptionStatus(
             Long id, String orgId, WebhookSubscriptionEntity.WebhookStatus status) {
-        subscriptionRepository
-                .findById(id)
-                .filter(sub -> sub.getOrgId().equals(orgId))
-                .ifPresent(
-                        sub -> {
-                            sub.setStatus(status);
-                            subscriptionRepository.save(sub);
-                        });
+        WebhookSubscriptionEntity sub = ownSubscription(id, orgId);
+        sub.setStatus(status);
+        subscriptionRepository.save(sub);
     }
 
     @Transactional
     public void deleteSubscription(Long id, String orgId) {
-        subscriptionRepository
+        subscriptionRepository.delete(ownSubscription(id, orgId));
+    }
+
+    /** Abonnement de l'agence, sinon 404 (avant : rien ne se passait et la route disait 204). */
+    private WebhookSubscriptionEntity ownSubscription(Long id, String orgId) {
+        return subscriptionRepository
                 .findById(id)
                 .filter(sub -> sub.getOrgId().equals(orgId))
-                .ifPresent(subscriptionRepository::delete);
+                .orElseThrow(
+                        () ->
+                                new jakarta.persistence.EntityNotFoundException(
+                                        "Webhook introuvable : " + id));
     }
 
     @Async
@@ -155,6 +159,18 @@ public class WebhookService {
             }
 
             HttpEntity<String> request = new HttpEntity<>(payloadJson, headers);
+
+            // Le nom a pu changer d'adresse depuis la création : on revérifie avant d'appeler.
+            java.util.Optional<String> refused =
+                    WebhookTargets.refusal(subscription.getUrl(), true);
+            if (refused.isPresent()) {
+                delivery.setAttemptCount(delivery.getAttemptCount() + 1);
+                delivery.setLastAttemptAt(LocalDateTime.now());
+                delivery.setStatus(WebhookDeliveryEntity.DeliveryStatus.FAILED);
+                delivery.setErrorMessage(WebhookTargets.REFUSED + " : " + refused.get());
+                deliveryRepository.save(delivery);
+                return;
+            }
 
             delivery.setAttemptCount(delivery.getAttemptCount() + 1);
             delivery.setLastAttemptAt(LocalDateTime.now());

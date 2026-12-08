@@ -184,8 +184,14 @@ public class DeveloperPortalController {
             @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         String orgId = currentOrg();
-        WebhookSubscriptionEntity.WebhookStatus status =
-                WebhookSubscriptionEntity.WebhookStatus.valueOf(body.get("status"));
+        WebhookSubscriptionEntity.WebhookStatus status;
+        try {
+            status =
+                    WebhookSubscriptionEntity.WebhookStatus.valueOf(
+                            String.valueOf(body.get("status")));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("status : ACTIVE, PAUSED ou DISABLED");
+        }
         webhookService.updateSubscriptionStatus(id, orgId, status);
         return ResponseEntity.noContent().build();
     }

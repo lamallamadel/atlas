@@ -27,6 +27,9 @@ class LeadImportServiceTest {
 
     @Mock private ImportJobRepository importJobRepository;
 
+    // Lot T4 : chaque ligne passe par la création ordinaire des dossiers.
+    @Mock private DossierService dossierService;
+
     @InjectMocks private LeadImportService leadImportService;
 
     private AutoCloseable closeable;
@@ -34,6 +37,17 @@ class LeadImportServiceTest {
     @BeforeEach
     void setUp() {
         closeable = MockitoAnnotations.openMocks(this);
+        com.example.backend.dto.DossierResponse created =
+                new com.example.backend.dto.DossierResponse();
+        created.setId(42L);
+        org.mockito.Mockito.lenient()
+                .when(
+                        dossierService.create(
+                                any(com.example.backend.dto.DossierCreateRequest.class)))
+                .thenReturn(created);
+        org.mockito.Mockito.lenient()
+                .when(dossierRepository.findById(42L))
+                .thenReturn(java.util.Optional.of(new Dossier()));
         TenantContext.setOrgId("test-org");
     }
 
@@ -200,12 +214,11 @@ class LeadImportServiceTest {
         assertEquals(0, response.getErrorCount());
         assertEquals(0, response.getSkippedCount());
 
-        ArgumentCaptor<Dossier> dossierCaptor = ArgumentCaptor.forClass(Dossier.class);
-        verify(dossierRepository, times(1)).save(dossierCaptor.capture());
-
-        Dossier savedDossier = dossierCaptor.getValue();
-        assertEquals("John Doe", savedDossier.getLeadName());
-        assertEquals("+33612345678", savedDossier.getLeadPhone());
+        ArgumentCaptor<com.example.backend.dto.DossierCreateRequest> request =
+                ArgumentCaptor.forClass(com.example.backend.dto.DossierCreateRequest.class);
+        verify(dossierService, times(1)).create(request.capture());
+        assertEquals("John Doe", request.getValue().getLeadName());
+        assertEquals("+33612345678", request.getValue().getLeadPhone());
     }
 
     @Test

@@ -28,9 +28,13 @@ public class LeadImportService {
 
     private final DossierRepository dossierRepository;
     private final ImportJobRepository importJobRepository;
+    private final DossierService dossierService;
 
     public LeadImportService(
-            DossierRepository dossierRepository, ImportJobRepository importJobRepository) {
+            DossierRepository dossierRepository,
+            ImportJobRepository importJobRepository,
+            DossierService dossierService) {
+        this.dossierService = dossierService;
         this.dossierRepository = dossierRepository;
         this.importJobRepository = importJobRepository;
     }
@@ -40,6 +44,25 @@ public class LeadImportService {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
+        }
+
+        // Fichier lu avant d'ouvrir la tâche : illisible → 400, rien n'est écrit (lot T4).
+        List<LeadImportRow> rows;
+        try {
+            BufferedReader reader =
+                    new BufferedReader(
+                            new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
+            CsvToBean<LeadImportRow> csvToBean =
+                    new CsvToBeanBuilder<LeadImportRow>(reader)
+                            .withType(LeadImportRow.class)
+                            .withIgnoreLeadingWhiteSpace(true)
+                            .withIgnoreEmptyLine(true)
+                            .build();
+            rows = csvToBean.parse();
+        } catch (java.io.IOException | RuntimeException e) {
+            throw new IllegalArgumentException(
+                    "Fichier CSV illisible (en-tête attendu : name,phone,email,source,"
+                            + "lead_source,notes,score)");
         }
 
         ImportJobEntity importJob = new ImportJobEntity();
@@ -52,18 +75,6 @@ public class LeadImportService {
         response.setImportJobId(importJob.getId());
 
         try {
-            BufferedReader reader =
-                    new BufferedReader(
-                            new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
-
-            CsvToBean<LeadImportRow> csvToBean =
-                    new CsvToBeanBuilder<LeadImportRow>(reader)
-                            .withType(LeadImportRow.class)
-                            .withIgnoreLeadingWhiteSpace(true)
-                            .withIgnoreEmptyLine(true)
-                            .build();
-
-            List<LeadImportRow> rows = csvToBean.parse();
             int totalRows = rows.size();
             int successCount = 0;
             int errorCount = 0;
@@ -106,8 +117,7 @@ public class LeadImportService {
                         }
                     }
 
-                    Dossier dossier = createDossierFromRow(row, orgId);
-                    dossierRepository.save(dossier);
+                    createDossierFromRow(row);
                     successCount++;
 
                 } catch (Exception e) {
@@ -166,6 +176,11 @@ public class LeadImportService {
             }
         }
 
+        valid &= fits(row.getName(), 255, "name", rowNumber, response);
+        valid &= fits(row.getPhone(), 50, "phone", rowNumber, response);
+        valid &= fits(row.getEmail(), 255, "email", rowNumber, response);
+        valid &= fits(row.getLeadSource(), 100, "lead_source", rowNumber, response);
+
         if (row.getScore() != null && !row.getScore().trim().isEmpty()) {
             try {
                 int score = Integer.parseInt(row.getScore());
@@ -183,6 +198,16 @@ public class LeadImportService {
         return valid;
     }
 
+    private static boolean fits(
+            String value, int max, String field, int rowNumber, LeadImportResponse response) {
+        if (value != null && value.trim().length() > max) {
+            response.addValidationError(
+                    rowNumber, field, field + " : " + max + " caractères au plus");
+            return false;
+        }
+        return true;
+    }
+
     private String getValidationErrors(LeadImportRow row) {
         StringBuilder errors = new StringBuilder();
         if (row.getName() == null || row.getName().trim().isEmpty()) {
@@ -197,29 +222,36 @@ public class LeadImportService {
         return errors.toString().trim();
     }
 
-    private Dossier createDossierFromRow(LeadImportRow row, String orgId) {
-        Dossier dossier = new Dossier();
-        dossier.setOrgId(orgId);
-        dossier.setLeadName(row.getName());
-        dossier.setLeadPhone(row.getPhone());
-        dossier.setLeadEmail(row.getEmail());
-        dossier.setSource(DossierSource.fromValue(row.getSource().toLowerCase()));
-        dossier.setLeadSource(row.getLeadSource());
-        dossier.setNotes(row.getNotes());
-        dossier.setStatus(DossierStatus.NEW);
-
-        if (row.getScore() != null && !row.getScore().trim().isEmpty()) {
-            try {
-                dossier.setScore(Integer.parseInt(row.getScore()));
-            } catch (NumberFormatException ignored) {
+    /**
+     * Un lead importé passe par la création ordinaire (lot T4) : état initial du workflow,
+     * attribution à qui importe, langue, historique, indexation. Avant, le dossier était écrit
+     * directement, sans code de statut ni historique.
+     */
+    private void createDossierFromRow(LeadImportRow row) {
+        com.example.backend.dto.DossierCreateRequest request =
+                new com.example.backend.dto.DossierCreateRequest();
+        request.setLeadName(row.getName().trim());
+        request.setLeadPhone(row.getPhone().trim());
+        request.setSource(DossierSource.fromValue(row.getSource().trim().toLowerCase()));
+        request.setLeadSource(blankToNull(row.getLeadSource()));
+        request.setNotes(blankToNull(row.getNotes()));
+        Long id = dossierService.create(request).getId();
+        // E-mail et score du fichier : absents de la création ordinaire, posés ensuite (le score
+        // importé reste celui du fichier, comme avant).
+        String email = blankToNull(row.getEmail());
+        String score = blankToNull(row.getScore());
+        if (email != null || score != null) {
+            Dossier dossier = dossierRepository.findById(id).orElseThrow();
+            dossier.setLeadEmail(email);
+            if (score != null) {
+                dossier.setScore(Integer.parseInt(score));
             }
+            dossierRepository.save(dossier);
         }
+    }
 
-        LocalDateTime now = LocalDateTime.now();
-        dossier.setCreatedAt(now);
-        dossier.setUpdatedAt(now);
-
-        return dossier;
+    private static String blankToNull(String value) {
+        return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 
     private void updateDossierFromRow(Dossier dossier, LeadImportRow row) {

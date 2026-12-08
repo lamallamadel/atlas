@@ -1,3 +1,19 @@
+# Changelog — v0.44-tests-t4g-2026-12-08
+
+**Lot T4, septième partie : intégrations et API** (webhooks sortants, domaines personnalisés, import de leads, modèles et diagnostics WhatsApp, SSL de la marque blanche).
+
+**Failles corrigées (chacune reproduite d'abord par un test) :**
+- **Webhooks sortants (SSRF)** : l'URL d'un webhook n'était contrôlée que sur son préfixe ; une agence pouvait faire appeler par le serveur son propre réseau (boucle locale, Elasticsearch, réseau privé, métadonnées du cloud) et en sonder les réponses par l'historique des livraisons. Les cibles internes sont refusées à la création (400) et revérifiées à chaque envoi (livraison en échec `WEBHOOK_TARGET_REFUSED`, aucun appel). Statut inconnu → 400 ; webhook inconnu ou d'une autre agence → 404 (avant : 204 sans rien faire).
+- **Domaines personnalisés** : la table n'a pas de filtre d'agence et les routes par nom de domaine (lire, vérifier, supprimer) ne vérifiaient pas l'agence : n'importe quel administrateur lisait le code de vérification d'un autre ou supprimait son domaine. Domaine de l'agence obligatoire (404), nom validé et normalisé, doublon → 409.
+
+**Bugs corrigés :**
+- **Domaines personnalisés** : la vérification DNS répondait toujours oui et un faux certificat (ARN inventé) passait le domaine « actif ». La vérification lit désormais le vrai enregistrement TXT ; le domaine vérifié reste « ssl_pending » jusqu'à ce que la plateforme pose l'état du certificat (`PUT /api/v1/admin/white-label/{orgId}/ssl`). **Retiré par choix** : la fausse émission de certificat et son renouvellement `renewExpiringCertificates` (jamais appelé).
+- **Import de leads** : les dossiers importés étaient écrits directement, sans état initial du workflow, sans historique, sans attribution ni indexation. Chaque ligne passe maintenant par la création ordinaire des dossiers. Fichier CSV illisible → 400 (500 avant) ; longueurs vérifiées par ligne.
+- **SSL de la marque blanche** : état libre et dates effacées à chaque appel → états connus seulement (`pending`, `active`, `expired`, `failed`), dates d'émission et d'expiration acceptées.
+- **Modèles WhatsApp** : traduction déjà existante → 409.
+
+**Point ouvert :** les modèles WhatsApp sont soumis à Meta avec le compte WhatsApp Business de la plateforme (variables d'environnement), pas celui de l'agence ; sans ce compte, un identifiant « MOCK_SUBMISSION » est enregistré et le modèle paraît « en attente ».
+
 # Changelog — v0.43-tests-t4f-2026-12-08
 
 **Lot T4, sixième partie : routes de la plateforme** (configuration système, limites de débit, provisionnement d'agence, cache partagé) et mise en route d'une agence. Toutes les routes de plateforme étaient bien réservées à `SUPER_ADMIN` ; un test vérifie qu'un administrateur d'agence n'en atteint aucune.

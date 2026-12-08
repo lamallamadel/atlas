@@ -86,7 +86,30 @@ public class WhiteLabelAdminController {
     @Operation(summary = "Update SSL certificate status")
     public ResponseEntity<Void> updateSslStatus(
             @PathVariable String orgId, @RequestBody Map<String, Object> sslInfo) {
-        whiteLabelService.updateSslCertificate(orgId, (String) sslInfo.get("status"), null, null);
+        // État posé par la plateforme une fois le certificat réellement émis (lot T4) : valeurs
+        // connues seulement, dates gardées (elles étaient effacées à chaque appel).
+        Object status = sslInfo.get("status");
+        if (!(status instanceof String text)
+                || !java.util.Set.of("pending", "active", "expired", "failed").contains(text)) {
+            throw new IllegalArgumentException("status : pending, active, expired ou failed");
+        }
+        whiteLabelService.updateSslCertificate(
+                orgId, text, dateOf(sslInfo, "issuedAt"), dateOf(sslInfo, "expiresAt"));
         return ResponseEntity.ok().build();
+    }
+
+    private static java.time.LocalDateTime dateOf(Map<String, Object> body, String key) {
+        Object value = body.get(key);
+        if (value == null) {
+            return null;
+        }
+        try {
+            String text = String.valueOf(value);
+            return text.length() == 10
+                    ? java.time.LocalDate.parse(text).atStartOfDay()
+                    : java.time.LocalDateTime.parse(text);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException(key + " : date ISO attendue");
+        }
     }
 }

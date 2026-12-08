@@ -36,8 +36,11 @@ public class CustomDomainController {
     public ResponseEntity<CustomDomainMappingEntity> addDomain(
             @RequestBody Map<String, Object> request) {
         String orgId = TenantContext.getOrgId();
-        String domain = (String) request.get("domain");
-        Boolean isPrimary = (Boolean) request.getOrDefault("isPrimary", false);
+        Object rawDomain = request.get("domain");
+        Object rawPrimary = request.getOrDefault("isPrimary", false);
+        if (!(rawDomain instanceof String domain) || !(rawPrimary instanceof Boolean isPrimary)) {
+            throw new IllegalArgumentException("domain (texte) et isPrimary (true/false)");
+        }
 
         CustomDomainMappingEntity mapping = domainService.addCustomDomain(orgId, domain, isPrimary);
         return ResponseEntity.ok(mapping);
@@ -46,7 +49,7 @@ public class CustomDomainController {
     @PostMapping("/{domain}/verify")
     @Operation(summary = "Verify DNS configuration and provision SSL")
     public ResponseEntity<Map<String, Object>> verifyDomain(@PathVariable String domain) {
-        boolean verified = domainService.verifyDnsConfiguration(domain);
+        boolean verified = domainService.verifyDnsConfiguration(TenantContext.getOrgId(), domain);
 
         return ResponseEntity.ok(
                 Map.of(
@@ -54,14 +57,14 @@ public class CustomDomainController {
                         "verified", verified,
                         "message",
                                 verified
-                                        ? "DNS verified, SSL provisioning started"
+                                        ? "DNS vérifié : certificat en attente de la plateforme"
                                         : "DNS verification pending"));
     }
 
     @DeleteMapping("/{domain}")
     @Operation(summary = "Remove custom domain")
     public ResponseEntity<Void> removeDomain(@PathVariable String domain) {
-        domainService.removeDomain(domain);
+        domainService.removeDomain(TenantContext.getOrgId(), domain);
         return ResponseEntity.noContent().build();
     }
 
@@ -69,7 +72,7 @@ public class CustomDomainController {
     @Operation(summary = "Get domain mapping details")
     public ResponseEntity<CustomDomainMappingEntity> getDomain(@PathVariable String domain) {
         return domainService
-                .getDomainMapping(domain)
+                .getDomainMapping(TenantContext.getOrgId(), domain)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

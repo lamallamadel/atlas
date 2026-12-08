@@ -620,7 +620,8 @@ public class WhatsAppTemplateService {
         String orgId = TenantContext.getOrgId();
 
         if (templateRepository.existsByNameAndLanguage(originalTemplate.getName(), languageCode)) {
-            throw new IllegalArgumentException(
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
                     String.format(
                             "Translation already exists for template '%s' with language: %s",
                             originalTemplate.getName(), languageCode));
