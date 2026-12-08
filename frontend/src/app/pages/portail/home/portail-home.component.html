@@ -4,7 +4,7 @@
   <div class="at-container ph-hero-content">
     <span class="at-section-eyebrow">{{ 'Portail immobilier — Maroc' | t }}</span>
     <h1 class="ph-hero-title">{{ 'Trouvez votre bien' | t }}<br><em>{{ 'au Maroc' | t }}</em></h1>
-    <p class="ph-hero-subtitle">{{ 'Plus de 1 200 annonces vérifiées. Agences et particuliers. Vente et location dans toutes les villes.' | t }}</p>
+    <p class="ph-hero-subtitle">{{ heroSubtitle.key | t: { n: heroSubtitle.n ?? '' } }}</p>
 
     <!-- SEARCH BOX -->
     <div class="ph-search-box">
@@ -37,7 +37,8 @@
   </div>
 </section>
 
-<!-- ─── VILLES POPULAIRES ─── -->
+<!-- ─── VILLES POPULAIRES (chiffres lus en base) ─── -->
+@if (cities.length) {
 <section class="at-section" style="background:var(--ds-surface-2);">
   <div class="at-container">
     <div class="at-section-header--flex at-reveal">
@@ -53,12 +54,13 @@
           routerLink="/recherche" [queryParams]="{ville: city.name}">
           <div class="ph-city-icon">{{city.icon}}</div>
           <div class="ph-city-name">{{ city.name | t }}</div>
-          <div class="ph-city-count">{{ '{n} annonces' | t: { n: city.count } }}</div>
+          <div class="ph-city-count">{{ (city.count > 1 ? '{n} annonces' : '{n} annonce') | t: { n: city.count } }}</div>
         </a>
       }
     </div>
   </div>
 </section>
+}
 
 <!-- ─── ANNONCES RÉCENTES ─── -->
 <section class="at-section">
@@ -131,11 +133,11 @@
     <div class="ph-trust-grid at-reveal">
       <div class="ph-trust-card animate-scale-in stagger-delay-1">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
-        <div><div class="ph-trust-title">{{ 'Annonces vérifiées' | t }}</div><div class="ph-trust-desc">{{ 'Chaque annonce est contrôlée par notre équipe. Les duplicatas et fraudes sont supprimés.' | t }}</div></div>
+        <div><div class="ph-trust-title">{{ 'Annonces contrôlées' | t }}</div><div class="ph-trust-desc">{{ 'Les annonces de particuliers sont relues avant publication. Doublons et annonces suspectes sont repérés, et chacun peut signaler une annonce.' | t }}</div></div>
       </div>
       <div class="ph-trust-card animate-scale-in stagger-delay-2">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-        <div><div class="ph-trust-title">{{ 'Pros certifiés' | t }}</div><div class="ph-trust-desc">{{ 'Les agences et promoteurs partenaires sont vérifiés et portent un badge de confiance visible.' | t }}</div></div>
+        <div><div class="ph-trust-title">{{ 'Agences vérifiées' | t }}</div><div class="ph-trust-desc">{{ 'Les agences vérifiées par Atlasia (registre de commerce, ICE) portent un badge visible sur leurs annonces.' | t }}</div></div>
       </div>
       <div class="ph-trust-card animate-scale-in stagger-delay-3">
         <div class="ph-trust-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
@@ -155,7 +157,7 @@
     <div class="at-reveal" style="max-width:540px;margin-inline:auto;">
       <p class="at-section-eyebrow">{{ 'Vous êtes professionnel ?' | t }}</p>
       <h2 style="font-family:var(--ds-font-display);font-size:var(--ds-text-2xl);color:white;margin-bottom:var(--ds-space-4);">{{ 'Publiez vos annonces sur Atlasia' | t }}</h2>
-      <p style="color:oklch(1 0 0 / 0.6);font-size:var(--ds-text-base);margin-bottom:var(--ds-space-8);">{{ 'Rejoignez 150+ professionnels qui font confiance à Atlasia pour diffuser et gérer leurs annonces immobilières.' | t }}</p>
+      <p style="color:oklch(1 0 0 / 0.6);font-size:var(--ds-text-base);margin-bottom:var(--ds-space-8);">{{ prosPitch.key | t: { n: prosPitch.n ?? '' } }}</p>
       <a routerLink="/biz" class="at-btn at-btn-primary at-btn-lg">{{ 'Découvrir Atlasia Biz →' | t }}</a>
     </div>
   </div>

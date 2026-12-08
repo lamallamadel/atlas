@@ -1,4 +1,5 @@
 import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
+import { dossierOriginLabel } from '../../utils/lead-source';
 import { DossierClosingComponent } from '../../components/closing/dossier-closing.component';
 import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
 import { DossierCallsComponent } from '../../components/calls/dossier-calls.component';
@@ -52,6 +53,7 @@ import { DossierWhatsAppApiService } from '../../services/dossier-whatsapp-api.s
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule, DatePipe } from '@angular/common';
 
+import { WriteActionDirective } from '../../directives/write-action.directive';
 export interface RendezVous {
   id: number;
   date: Date;
@@ -85,7 +87,7 @@ export interface WhatsAppTemplate {
     standalone: true,
     templateUrl: './dossier-detail.component.html',
     styleUrls: ['./dossier-detail.component.css'],
-    imports: [
+    imports: [WriteActionDirective, 
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DossierNextActionsComponent,
@@ -116,6 +118,8 @@ export interface WhatsAppTemplate {
     ]
 })
 export class DossierDetailComponent implements OnInit, OnDestroy {
+  /** Source lisible du dossier (jamais un code comme BOURSE_MANDATS). */
+  readonly sourceLabel = dossierOriginLabel;
   private dossierApiService = inject(DossierApiService);
   private partiePrenanteApiService = inject(PartiePrenanteApiService);
   private messageApiService = inject(MessageApiService);

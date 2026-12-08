@@ -1,4 +1,5 @@
 import { Component, OnInit, ElementRef, AfterViewInit, viewChild, inject } from '@angular/core';
+import { leadSourceLabel } from '../utils/lead-source';
 import { Router } from '@angular/router';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { forkJoin, of } from 'rxjs';
@@ -344,7 +345,7 @@ export class ReportsDashboardComponent implements OnInit, AfterViewInit {
         key: 'source',
         header: 'Source',
         cell: (row) => {
-          const s = String(row['source'] ?? '');
+          const s = leadSourceLabel(String(row['source'] ?? ''));
           return `<span class="rpt-drill-label">${this.escapeHtml(s)}</span>`;
         },
       },
@@ -560,7 +561,7 @@ export class ReportsDashboardComponent implements OnInit, AfterViewInit {
   }
 
   private updateLeadSourceChart(data: LeadSourceData[]): void {
-    const sources = data.map(s => s.source);
+    const sources = data.map(s => leadSourceLabel(s.source));
     const counts = data.map(s => s.count);
     const colors = [
       'rgba(255, 99, 132, 0.8)',
@@ -579,7 +580,7 @@ export class ReportsDashboardComponent implements OnInit, AfterViewInit {
       labels: sources,
       datasets: [
         {
-          label: 'Lead Count',
+          label: 'Dossiers',
           data: counts,
           backgroundColor: colors.slice(0, sources.length),
           borderColor: colors.slice(0, sources.length).map(c => c.replace('0.8', '1')),
@@ -701,9 +702,9 @@ export class ReportsDashboardComponent implements OnInit, AfterViewInit {
       if (this.analyticsData.leadSources.length > 0) {
         autoTable(doc, {
           startY: yPos,
-          head: [['Source', 'Count', 'Percentage', 'Conversion Rate']],
+          head: [['Source', 'Dossiers', 'Part', 'Taux de conversion']],
           body: this.analyticsData.leadSources.map(source => [
-            source.source,
+            leadSourceLabel(source.source),
             source.count.toString(),
             `${source.percentage.toFixed(1)}%`,
             `${source.conversionRate.toFixed(1)}%`
@@ -789,10 +790,10 @@ export class ReportsDashboardComponent implements OnInit, AfterViewInit {
     if (this.analyticsData?.leadSources) {
       this.analyticsData.leadSources.forEach(source => {
         data.push({
-          Source: source.source,
-          Count: source.count,
-          Percentage: `${source.percentage.toFixed(1)}%`,
-          'Conversion Rate': `${source.conversionRate.toFixed(1)}%`
+          Source: leadSourceLabel(source.source),
+          Dossiers: source.count,
+          Part: `${source.percentage.toFixed(1)}%`,
+          'Taux de conversion': `${source.conversionRate.toFixed(1)}%`
         });
       });
     }

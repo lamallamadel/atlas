@@ -25,6 +25,7 @@ import {
 } from '../../services/calls-api.service';
 import { serverMessage } from '../annonce-publication-panel.component';
 
+import { WriteActionDirective } from '../../directives/write-action.directive';
 /**
  * Carte « Appels » de la fiche dossier : appeler depuis son téléphone (ou WhatsApp), puis noter
  * l'appel en quelques clics : issue, durée, note, rappel. L'appel noté compte comme premier contact
@@ -34,7 +35,7 @@ import { serverMessage } from '../annonce-publication-panel.component';
   selector: 'app-dossier-calls',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [WriteActionDirective, 
     DatePipe,
     FormsModule,
     DsBadgeComponent,
@@ -85,7 +86,7 @@ import { serverMessage } from '../annonce-publication-panel.component';
             </div>
           </form>
         } @else {
-          <ds-button variant="ghost" size="md" (dsClick)="open()">Noter un appel</ds-button>
+          <ds-button appWriteAction variant="ghost" size="md" (dsClick)="open()">Noter un appel</ds-button>
         }
 
         @if (calls().length) {

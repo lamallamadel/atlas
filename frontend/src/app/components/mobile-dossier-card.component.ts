@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { dossierOriginLabel } from '../utils/lead-source';
 import { DossierResponse } from '../services/dossier-api.service';
 import { SwipeGestureDirective } from '../directives/swipe-gesture.directive';
 import { BadgeStatusComponent } from './badge-status.component';
@@ -58,7 +59,7 @@ export interface DossierAction {
           @if (dossier().leadSource || dossier().source) {
             <div class="meta-item" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-text-faint);">
               <ds-icon name="refresh" [size]="16"></ds-icon>
-              <span class="meta-text">{{ dossier().leadSource || dossier().source }}</span>
+              <span class="meta-text">{{ origin() }}</span>
             </div>
           }
           <div class="meta-item" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-text-faint);">
@@ -183,6 +184,10 @@ export interface DossierAction {
 })
 export class MobileDossierCardComponent {
   readonly dossier = input.required<DossierResponse>();
+  /** Source lisible (jamais un code comme BOURSE_MANDATS). */
+  origin(): string | null {
+    return dossierOriginLabel(this.dossier());
+  }
   readonly action = output<DossierAction>();
 
   swipeProgress = 0;

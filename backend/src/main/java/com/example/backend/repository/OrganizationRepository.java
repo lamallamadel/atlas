@@ -15,4 +15,6 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
     java.util.List<OrganizationEntity> findByVerificationStatus(String verificationStatus);
 
     boolean existsByOwnerPhone(String ownerPhone);
+
+    long countByOrgTypeAndVerifiedTrue(String orgType);
 }

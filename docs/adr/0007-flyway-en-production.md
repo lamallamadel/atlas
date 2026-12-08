@@ -1,0 +1,82 @@
+# ADR 0007 — Migrations Flyway en production
+
+- Statut : **proposé** (décision d'Adel attendue ; rien n'est changé en production par ce document)
+- Date : 2026-12-08
+- Origine : point ouvert du lot de tests T3
+
+## Contexte : ce que fait le dépôt aujourd'hui
+
+1. **Le déploiement** (`.github/workflows/ci-cd.yml`, job `backend-deploy`) fait sur le serveur : `git pull`,
+   `docker compose build backend`, `docker compose up -d backend`, puis attend 2 minutes l'état *healthy*.
+   Aucune sauvegarde de la base avant, aucune étape de migration à part : Flyway tourne **au démarrage de
+   l'application**, dans le conteneur.
+2. **Le profil actif en production** vient de `infra/docker-compose.yml` :
+   `SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-elk}`. Si le `.env` du serveur ne le fixe pas,
+   seul `elk` est actif, et `application-elk.yml` ne dit rien de Flyway. C'est alors `application.yml`
+   qui s'applique :
+   - `locations: classpath:db/migration` seulement : **les migrations PostgreSQL** (`db/migration-postgres`,
+     V100–V106, V122, V143, V144 : index plein texte, index partiels de l'outbox et des consentements,
+     référentiels par agence) **ne sont jamais jouées** ;
+   - `baseline-on-migrate: true` avec la version de base par défaut (1).
+   Avec le profil `prod`, les deux dossiers sont chargés et la version de base est 0.
+3. **Numérotation** : les migrations PostgreSQL portent des numéros (V100–V144) plus bas que la dernière
+   migration commune (V183). Sur une base où V183 est déjà passée, Flyway **refuse de démarrer**
+   (« resolved migration not applied ») tant que `out-of-order` n'est pas activé. Passer de `elk` à `prod`
+   sans précaution bloquerait donc le démarrage.
+4. **`baseline-on-migrate: true`** : face à une base non vide sans table `flyway_schema_history`, Flyway
+   pose une ligne de base et joue ensuite toutes les migrations au-dessus, sur un schéma qui existe déjà.
+   Résultat au mieux un échec au démarrage, au pire un schéma à moitié modifié.
+5. **Garde-fou existant** : `ddl-auto: validate` partout hors dev — l'application ne démarre pas sur un
+   schéma qui ne correspond pas aux entités. Elle ne corrige rien.
+6. `CLAUDE.md` signale que la base de production « peut avoir des migrations appliquées hors du dépôt » :
+   la validation Flyway échoue alors au démarrage (« applied migration not resolved locally »).
+
+On ne sait pas, depuis le dépôt, lequel de ces cas est vrai en production. **Première étape, sans
+risque** : lire l'historique et le comparer au dépôt.
+
+```bash
+# Sur le serveur (lecture seule)
+docker exec -i <conteneur_postgres> psql -U atlas -d atlas -At -F, \
+  -c "SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank" > historique.csv
+docker exec backend_app printenv SPRING_PROFILES_ACTIVE
+# Dans le dépôt
+python3 scripts/db/flyway_prod_check.py historique.csv
+```
+
+Le script liste les migrations en échec, celles appliquées mais absentes du dépôt, celles plus basses
+que la dernière appliquée (refusées sans `out-of-order`) et celles en attente ; code retour 1 s'il y a
+un blocage.
+
+## Options
+
+| | A. Migration au démarrage, configuration corrigée | B. Étape de migration séparée dans le déploiement | C. Migrations à la main |
+|---|---|---|---|
+| Principe | On garde Flyway au démarrage ; profil `prod` explicite, `baseline-on-migrate: false`, sauvegarde `pg_dump` avant chaque déploiement | Le déploiement sauvegarde, lance `flyway migrate` (conteneur Flyway ou l'application en mode migration seule), puis démarre la nouvelle version, qui ne fait que valider | Adel lance les migrations avant chaque déploiement |
+| Effort | Faible | Moyen | Nul au départ |
+| Migration longue | Peut dépasser les 2 minutes du contrôle de santé | Hors du délai de démarrage | Maîtrisée |
+| Échec | L'ancienne version est déjà arrêtée | L'ancienne version tourne encore | Selon la discipline |
+| Risque d'oubli | Aucun | Aucun | Élevé |
+
+## Recommandation
+
+**A tout de suite, B ensuite**, une fois l'état réel connu :
+
+1. Lancer la vérification ci-dessus et me transmettre la sortie du script (aucun secret dedans).
+2. Selon le résultat :
+   - historique propre, profil `elk` seul → jouer **une fois**, à la main et après sauvegarde, les
+     migrations PostgreSQL manquantes avec `out-of-order` activé ponctuellement ; puis profil
+     `prod,elk` fixé dans le `.env` du serveur ;
+   - migrations appliquées hors dépôt → les rapatrier dans le dépôt (ou les déclarer ignorées par motif
+     précis) avant tout changement ;
+   - échec dans l'historique → réparer d'abord (`flyway repair` après examen), jamais pendant un déploiement.
+3. Dans le dépôt (lot suivant, une fois le point 2 fait) : `baseline-on-migrate: false` en `prod` et
+   `staging` ; `pg_dump` horodaté avant `docker compose up` dans `ci-cd.yml` ; règle pour les nouvelles
+   migrations PostgreSQL : numéro **au-dessus** de la dernière migration commune (plus de numéros bas).
+4. Plus tard (B) : étape `migrate` séparée avant le redémarrage, pour qu'un échec laisse l'ancienne
+   version en service.
+
+## Ce qui n'est pas fait ici
+
+Aucune modification de la configuration de production ni du workflow de déploiement : elles dépendent
+de l'état réel de la base, que seul le serveur montre. Activer `out-of-order` ou changer de profil à
+l'aveugle peut bloquer le démarrage ou jouer des migrations sur un schéma inattendu.

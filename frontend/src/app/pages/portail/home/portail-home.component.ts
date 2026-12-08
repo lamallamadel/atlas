@@ -12,6 +12,10 @@ import {
   DsSelectOption
 } from '../../../design-system';
 
+/** En dessous, un nombre se tait plutôt que d'afficher un chiffre qui ne rassure pas. */
+export const MIN_LISTINGS_SHOWN = 50;
+export const MIN_AGENCIES_SHOWN = 10;
+
 @Component({
     selector: 'app-portail-home',
     standalone: true,
@@ -29,6 +33,9 @@ import {
 })
 export class PortailHomeComponent implements OnInit, AfterViewInit {
   cities: City[] = [];
+  /** Annonces publiées (null tant que l'API n'a pas répondu, ou si elle échoue). */
+  listingCount: number | null = null;
+  agencyCount: number | null = null;
   recentListings: Listing[] = [];
   heroTab: 'vente' | 'location' = 'vente';
   heroVille = '';
@@ -36,9 +43,9 @@ export class PortailHomeComponent implements OnInit, AfterViewInit {
 
   private readonly i18n = inject(PortalI18nService);
 
-  readonly villeOptions: DsSelectOption[] = [
+  villeOptions: DsSelectOption[] = [
     { value: '', label: this.i18n.t('Toutes les villes') },
-    ...['Casablanca', 'Rabat', 'Tanger', 'Marrakech', 'Fès', 'Agadir'].map(c => ({ value: c, label: this.i18n.t(c) })),
+    // Complété par les villes qui ont réellement des annonces (voir ngOnInit).
   ];
 
   readonly budgetOptions: DsSelectOption[] = [
@@ -52,7 +59,30 @@ export class PortailHomeComponent implements OnInit, AfterViewInit {
   constructor(public portailService: PortailService, private router: Router) {}
 
   ngOnInit(): void {
-    this.cities = this.portailService.CITIES;
+    this.portailService.getFacets().subscribe({
+      next: f => {
+        this.villeOptions = [
+          this.villeOptions[0],
+          ...f.cities.map(c => ({ value: c, label: this.i18n.t(c) })),
+        ];
+      },
+      error: () => { /* la recherche reste possible dans toutes les villes */ },
+    });
+    this.portailService.getOverview().subscribe({
+      next: o => {
+        this.listingCount = o.listings;
+        this.agencyCount = o.verifiedAgencies;
+        this.cities = o.cities.map(c => ({
+          name: c.name,
+          count: c.count,
+          icon: PortailService.CITY_ICONS[c.name] ?? '🏠',
+        }));
+        // La section des villes vient d'apparaître : elle doit être observée elle aussi.
+        setTimeout(() => this.initReveals(), 0);
+      },
+      // Sans chiffres réels, l'accueil n'en affiche aucun.
+      error: () => { this.cities = []; },
+    });
     this.portailService.searchAnnonces({
       tx: '', ville: '', prixMin: null, prixMax: null,
       surfMin: null, surfMax: null, pieces: 0, sort: 'recent', page: 1
@@ -68,10 +98,28 @@ export class PortailHomeComponent implements OnInit, AfterViewInit {
 
   private initReveals(): void {
     const els = document.querySelectorAll('.at-reveal');
+    if (typeof IntersectionObserver === 'undefined') {
+      // Navigateur sans observateur : tout s'affiche, rien ne reste caché.
+      els.forEach(el => el.classList.add('visible'));
+      return;
+    }
     const obs = new IntersectionObserver(entries => {
       entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); } });
     }, { threshold: 0.1 });
-    els.forEach(el => obs.observe(el));
+    els.forEach(el => { if (!el.classList.contains('visible')) obs.observe(el); });
+  }
+
+  /** Phrase d'accroche : le nombre d'annonces seulement s'il est réel et parlant. */
+  get heroSubtitle(): { key: string; n?: string } {
+    return this.listingCount !== null && this.listingCount >= MIN_LISTINGS_SHOWN
+      ? { key: '{n} annonces en ligne. Agences et particuliers. Vente et location au Maroc.', n: this.i18n.num(this.listingCount) }
+      : { key: 'Agences et particuliers. Vente et location au Maroc.' };
+  }
+
+  get prosPitch(): { key: string; n?: string } {
+    return this.agencyCount !== null && this.agencyCount >= MIN_AGENCIES_SHOWN
+      ? { key: 'Rejoignez les {n} agences vérifiées qui diffusent et gèrent leurs annonces sur Atlasia.', n: this.i18n.num(this.agencyCount) }
+      : { key: 'Diffusez et gérez vos annonces immobilières sur Atlasia.' };
   }
 
   setHeroTab(tab: 'vente' | 'location'): void { this.heroTab = tab; }

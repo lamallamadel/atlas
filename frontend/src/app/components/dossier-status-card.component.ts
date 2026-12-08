@@ -17,6 +17,7 @@ import {
 import type { DsSelectOption } from '../design-system';
 import { serverMessage } from './annonce-publication-panel.component';
 
+import { WriteActionDirective } from '../directives/write-action.directive';
 /**
  * Message lisible pour un changement de statut refusé : la consigne du serveur (raison manquante,
  * rendez-vous à planifier, rôle insuffisant) plutôt que le détail technique.
@@ -41,7 +42,7 @@ export function transitionErrorMessage(err: unknown): string {
   selector: 'app-dossier-status-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSelectComponent],
+  imports: [WriteActionDirective, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSelectComponent],
   template: `
     <ds-card [pad]="true" elevation="xs">
       <section aria-labelledby="st-title">
@@ -67,7 +68,7 @@ export function transitionErrorMessage(err: unknown): string {
         } @else if (s.transitions.length) {
           <div class="st-actions">
             @for (t of s.transitions; track t.statusCode) {
-              <ds-button size="sm" [variant]="variant(t)" [disabled]="busy()" (dsClick)="choose(t)">
+              <ds-button appWriteAction size="sm" [variant]="variant(t)" [disabled]="busy()" (dsClick)="choose(t)">
                 {{ t.label }}
               </ds-button>
               @if (t.requires.includes('appointment')) {

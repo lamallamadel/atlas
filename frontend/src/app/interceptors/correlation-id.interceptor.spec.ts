@@ -12,6 +12,7 @@ import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.se
 import { CorrelationIdInterceptor } from './correlation-id.interceptor';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
+import { AgencyAccessService } from '../services/agency-access.service';
 
 describe('CorrelationIdInterceptor', () => {
   let httpMock: HttpTestingController;
@@ -41,6 +42,7 @@ describe('CorrelationIdInterceptor', () => {
         { provide: NotificationService, useValue: toastServiceSpy },
         { provide: AuthService, useValue: authSpy },
         { provide: DsToastService, useValue: { blocked: vi.fn() } },
+        { provide: AgencyAccessService, useValue: { markReadOnly: vi.fn() } },
         {
           provide: HTTP_INTERCEPTORS,
           useClass: CorrelationIdInterceptor,
@@ -112,6 +114,9 @@ describe('CorrelationIdInterceptor', () => {
       fail();
       expect(toasts.blocked).toHaveBeenLastCalledWith(expect.stringContaining('avant le règlement de l’abonnement'), expect.objectContaining({ label: 'Voir l’abonnement' }));
       expect(toastService.warning).not.toHaveBeenCalled();
+      // Les boutons d'écriture de l'écran passent en lecture seule sans recharger la page.
+      const access = TestBed.inject(AgencyAccessService) as unknown as { markReadOnly: ReturnType<typeof vi.fn> };
+      expect(access.markReadOnly).toHaveBeenCalledWith(authServiceSpy);
     });
 
     it('should handle 403 Forbidden error with toast', () => {

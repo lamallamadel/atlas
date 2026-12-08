@@ -27,7 +27,7 @@
         </ds-button>
       </div>
 
-      <ds-button variant="ghost" size="sm" (dsClick)="openImportDialog()" style="margin-right: 8px;">
+      <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="openImportDialog()" style="margin-right: 8px;">
         <ds-icon name="upload" [size]="20" style="margin-right: 8px;"></ds-icon>
         Importer
       </ds-button>
@@ -37,7 +37,7 @@
           Exporter
         </ds-button>
       }
-      <ds-button variant="marine" size="md" (dsClick)="createDossier()">
+      <ds-button appWriteAction variant="marine" size="md" (dsClick)="createDossier()">
         <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
         Nouveau dossier
       </ds-button>
@@ -126,7 +126,7 @@
         <ds-empty-state
           title="Aucun dossier trouvé"
           description="Ajustez vos filtres ou créez votre premier dossier pour commencer.">
-          <ds-button variant="marine" size="md" (dsClick)="createDossier()" style="margin-top: 24px;">
+          <ds-button appWriteAction variant="marine" size="md" (dsClick)="createDossier()" style="margin-top: 24px;">
             <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
             Nouveau dossier
           </ds-button>

@@ -37,9 +37,8 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   await lieu.getByRole('textbox', { name: 'Adresse' }).fill('Route de Malabata, Tanger');
   await lieu.getByRole('button', { name: 'Suivant' }).click();
 
-  // 3. et 4. Photos par lien et règles : rien ici, les photos s'importent sur la fiche.
-  await page.getByRole('form', { name: '3. Photos' }).getByRole('button', { name: 'Suivant' }).click();
-  await page.getByRole('form', { name: /^4\./ }).getByRole('button', { name: "Créer l'annonce" }).click();
+  // 3. Photos par lien : rien ici, les photos s'importent sur la fiche ; l'annonce se crée depuis cette étape.
+  await page.getByRole('form', { name: '3. Photos' }).getByRole('button', { name: "Créer l'annonce" }).click();
 
   // La fiche s'ouvre, en brouillon : publication impossible sans les 3 photos.
   await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();

@@ -27,6 +27,7 @@ import {
 } from '../design-system';
 import { CommonModule } from '@angular/common';
 
+import { WriteActionDirective } from '../directives/write-action.directive';
 enum ViewMode {
   LIST = 'list',
   CALENDAR = 'calendar',
@@ -52,7 +53,7 @@ type TaskListLayout = 'cards' | 'table';
   templateUrl: './task-list.component.html',
   styleUrls: ['./task-list.component.css'],
   animations: [cardStagger],
-  imports: [
+  imports: [WriteActionDirective, 
     CommonModule,
     FormsModule,
     TaskCardComponent,

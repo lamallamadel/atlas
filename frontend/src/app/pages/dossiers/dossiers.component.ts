@@ -1,4 +1,5 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { leadSourceLabel, leadSourceQuery } from '../../utils/lead-source';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -44,6 +45,7 @@ import {
 } from '../../design-system';
 import { CommonModule } from '@angular/common';
 
+import { WriteActionDirective } from '../../directives/write-action.directive';
 interface AppliedFilter {
   key: string;
   label: string;
@@ -56,7 +58,7 @@ interface AppliedFilter {
     standalone: true,
     templateUrl: './dossiers.component.html',
     styleUrls: ['./dossiers.component.scss'],
-    imports: [
+    imports: [WriteActionDirective, 
       CommonModule,
       FormsModule, 
       ReactiveFormsModule,
@@ -175,7 +177,7 @@ export class DossiersComponent implements OnInit {
         size: this.pageSize,
         status: this.selectedStatus || undefined,
         leadPhone: this.phoneFilter.trim() || undefined,
-        leadSource: this.sourceFilter.trim() || undefined,
+        leadSource: leadSourceQuery(this.sourceFilter) || undefined,
         annonceId: this.selectedAnnonceId || undefined,
         assignee: this.assigneeScope === 'all' ? undefined : this.assigneeScope,
         q: this.searchQuery.trim() || undefined
@@ -224,7 +226,7 @@ export class DossiersComponent implements OnInit {
 
     this.route.queryParams.subscribe(params => {
       if (params['status']) this.selectedStatus = params['status'] as DossierStatus;
-      if (params['source']) this.sourceFilter = params['source'];
+      if (params['source']) this.sourceFilter = leadSourceLabel(params['source']);
       this.refreshAppliedFilters();
       this.loadDossiers();
     });

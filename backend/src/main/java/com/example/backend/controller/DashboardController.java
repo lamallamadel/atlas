@@ -74,7 +74,7 @@ public class DashboardController {
     @Operation(
             summary = "Get recent dossiers",
             description =
-                    "Returns the 5 most recently created dossiers ordered by created_at descending")
+                    "Returns the 5 most recently created dossiers; filter A_TRAITER (status NEW), ASSIGNES (assigned to the caller) or RECENTS (all)")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -82,8 +82,9 @@ public class DashboardController {
                         description = "Recent dossiers retrieved successfully",
                         content = @Content(schema = @Schema(implementation = List.class)))
             })
-    public ResponseEntity<List<DossierResponse>> getRecentDossiers() {
-        List<DossierResponse> recentDossiers = dashboardService.getRecentDossiers();
+    public ResponseEntity<List<DossierResponse>> getRecentDossiers(
+            @RequestParam(required = false) String filter) {
+        List<DossierResponse> recentDossiers = dashboardService.getRecentDossiers(filter);
         return ResponseEntity.ok(recentDossiers);
     }
 

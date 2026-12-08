@@ -62,8 +62,9 @@ export const PORTAL_AR: Record<string, string> = {
   'Portail immobilier — Maroc': 'بوابة عقارية — المغرب',
   'Trouvez votre bien': 'اعثر على عقارك',
   'au Maroc': 'في المغرب',
-  'Plus de 1 200 annonces vérifiées. Agences et particuliers. Vente et location dans toutes les villes.':
-    'أكثر من 1200 إعلان موثّق. وكالات وملاك خواص. بيع وكراء في جميع المدن.',
+  '{n} annonces en ligne. Agences et particuliers. Vente et location au Maroc.':
+    '{n} إعلان منشور. وكالات وملاك خواص. بيع وكراء في المغرب.',
+  'Agences et particuliers. Vente et location au Maroc.': 'وكالات وملاك خواص. بيع وكراء في المغرب.',
   'Acheter': 'شراء',
   'Louer': 'كراء',
   'Ville ou zone': 'المدينة أو المنطقة',
@@ -75,18 +76,19 @@ export const PORTAL_AR: Record<string, string> = {
   'Villes populaires': 'المدن الأكثر طلبًا',
   'Toutes les villes →': 'جميع المدن ←',
   '{n} annonces': '{n} إعلان',
+  '{n} annonce': 'إعلان واحد',
   'Nouvelles annonces': 'إعلانات جديدة',
   'Annonces récentes': 'أحدث الإعلانات',
   'Voir tout →': 'عرض الكل ←',
   'Vérifié': 'موثّق',
   'Pourquoi Atlasia': 'لماذا Atlasia',
   'Annonces fiables, pros vérifiés': 'إعلانات موثوقة ومهنيون موثّقون',
-  'Annonces vérifiées': 'إعلانات موثّقة',
-  'Chaque annonce est contrôlée par notre équipe. Les duplicatas et fraudes sont supprimés.':
-    'يراجع فريقنا كل إعلان، وتُحذف الإعلانات المكررة والاحتيالية.',
-  'Pros certifiés': 'مهنيون معتمدون',
-  'Les agences et promoteurs partenaires sont vérifiés et portent un badge de confiance visible.':
-    'الوكالات والمنعشون العقاريون الشركاء موثّقون ويحملون شارة ثقة ظاهرة.',
+  'Annonces contrôlées': 'إعلانات مراقَبة',
+  'Les annonces de particuliers sont relues avant publication. Doublons et annonces suspectes sont repérés, et chacun peut signaler une annonce.':
+    'تُراجَع إعلانات الخواص قبل نشرها، وتُرصد الإعلانات المكررة والمشبوهة، ويمكن لأي شخص الإبلاغ عن إعلان.',
+  'Agences vérifiées': 'وكالات موثّقة',
+  'Les agences vérifiées par Atlasia (registre de commerce, ICE) portent un badge visible sur leurs annonces.':
+    'الوكالات التي تحققت منها Atlasia (السجل التجاري، المعرّف الموحد للمقاولة) تحمل شارة ظاهرة على إعلاناتها.',
   'Localisation précise': 'موقع دقيق',
   'Ville, quartier, coordonnées. Vous savez exactement où se trouve chaque bien avant de vous déplacer.':
     'المدينة والحي والعنوان: تعرف بالضبط مكان كل عقار قبل أن تتنقل.',
@@ -95,8 +97,9 @@ export const PORTAL_AR: Record<string, string> = {
     'واتساب واستمارة تواصل مدمجة. لا وسطاء بلا فائدة، أنت والبائع فقط.',
   'Vous êtes professionnel ?': 'هل أنت مهني؟',
   'Publiez vos annonces sur Atlasia': 'انشر إعلاناتك على Atlasia',
-  'Rejoignez 150+ professionnels qui font confiance à Atlasia pour diffuser et gérer leurs annonces immobilières.':
-    'انضم إلى أكثر من 150 مهنيًا يثقون في Atlasia لنشر إعلاناتهم العقارية وإدارتها.',
+  'Rejoignez les {n} agences vérifiées qui diffusent et gèrent leurs annonces sur Atlasia.':
+    'انضم إلى {n} وكالة موثّقة تنشر إعلاناتها وتديرها على Atlasia.',
+  'Diffusez et gérez vos annonces immobilières sur Atlasia.': 'انشر إعلاناتك العقارية وأدرها على Atlasia.',
   'Découvrir Atlasia Biz →': 'اكتشف Atlasia Biz ←',
 
   // ── Cartes d'annonce, prix

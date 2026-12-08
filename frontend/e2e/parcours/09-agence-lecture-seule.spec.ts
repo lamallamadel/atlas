@@ -1,11 +1,12 @@
-import { Page } from '@playwright/test';
+import { Locator } from '@playwright/test';
 import { DemoAccount } from '../../src/app/pages/login/demo-accounts';
 import { choisir, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 9 — Agence en lecture seule (essai terminé, délai de grâce passé ; graine e2e V903) :
- * l'agent lit ses dossiers ; chaque écriture tentée donne UN avis qui dit pourquoi et qui peut
- * débloquer, et rien n'est écrit ; l'admin, lui, est conduit à l'abonnement et peut le régler.
+ * l'agent lit ses dossiers ; les boutons d'écriture sont annoncés indisponibles d'avance, avec la
+ * raison et qui peut débloquer (pas de formulaire rempli pour rien) ; le serveur refuse quand même
+ * une écriture qui passerait (402) ; l'admin est conduit à l'abonnement et peut le régler.
  */
 const ORG = 'PARC-LECTURE';
 const membre = (sub: string, roles: string[], name: string) =>
@@ -14,16 +15,18 @@ const plateforme = membre('parc-lecture-plateforme', ['SUPER_ADMIN', 'ADMIN'], '
 const agent = membre('parc-lecture-agent', ['AGENT'], 'Agent Lecture');
 const admin = membre('parc-lecture-admin', ['ADMIN'], 'Admin Lecture');
 
-const AVIS_AGENT = 'Agence en lecture seule : vos données restent visibles, mais rien ne peut être créé ni modifié. L’administrateur de l’agence doit régler l’abonnement.';
+const RAISON_AGENT = 'Agence en lecture seule : rien ne peut être créé ni modifié. Prévenez l’administrateur de l’agence.';
+const RAISON_ADMIN = 'Agence en lecture seule : réglez l’abonnement (Paramètres → Abonnement) pour créer ou modifier.';
 
-/** Un seul avis à l'écran pour l'action refusée (pas de seconde erreur propre à l'écran). */
-async function unSeulAvis(page: Page, texte: string) {
-  const avis = page.getByText(texte, { exact: true }).filter({ visible: true });
-  await expect(avis).toHaveCount(1);
-  await expect(page.getByText(/impossible|réessayez/i).filter({ visible: true })).toHaveCount(0);
+/** Bouton d'écriture annoncé indisponible, raison en infobulle ; le clic n'ouvre rien. */
+async function indisponible(bouton: Locator, raison: string) {
+  await expect(bouton).toHaveAttribute('aria-disabled', 'true');
+  await expect(bouton).toHaveAttribute('title', raison);
+  // force : Playwright n'agit pas sur un élément aria-disabled ; on vérifie que le clic n'ouvre rien.
+  await bouton.click({ force: true });
 }
 
-test('agence en lecture seule : on lit, chaque écriture est refusée avec sa raison', async ({ page, browser, apiPour }) => {
+test('agence en lecture seule : on lit, chaque écriture est annoncée indisponible avec sa raison', async ({ page, browser, apiPour }) => {
   // Préparation : la plateforme (non soumise à l'abonnement) crée un dossier dans l'agence.
   const atlas = apiPour(plateforme);
   const nom = `Lecture ${Date.now()}`;
@@ -36,39 +39,36 @@ test('agence en lecture seule : on lit, chaque écriture est refusée avec sa ra
   await expect(page.getByRole('heading', { level: 1, name: nom })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Agence en lecture seule' })).toBeVisible();
 
-  // 1. Statut
+  // 1. Statut : bouton indisponible, aucun dialogue, rien d'écrit.
   const statut = page.getByRole('region', { name: 'Statut' });
-  await statut.getByRole('button', { name: 'En qualification' }).click();
-  await unSeulAvis(page, AVIS_AGENT);
-  await expect(page.getByRole('button', { name: 'Voir l’abonnement' })).toHaveCount(0);
+  await indisponible(statut.getByRole('button', { name: 'En qualification' }), RAISON_AGENT);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect((await api.get(`/api/v1/dossiers/${dossier.id}`)).statusCode).toBe('CRM_NEW');
 
-  // 2. Appel noté
-  await page.getByRole('button', { name: 'Noter un appel' }).click();
-  const appel = page.getByRole('form', { name: "Noter l'appel" });
-  await choisir(appel, 'Issue', 'Joint');
-  await appel.getByRole('button', { name: "Enregistrer l'appel" }).click();
-  await unSeulAvis(page, AVIS_AGENT);
+  // 2. Appel noté : le formulaire ne s'ouvre pas.
+  await indisponible(page.getByRole('button', { name: 'Noter un appel' }), RAISON_AGENT);
+  await expect(page.getByRole('form', { name: "Noter l'appel" })).toHaveCount(0);
   expect(await api.get(`/api/v1/dossiers/${dossier.id}/calls`)).toHaveLength(0);
   await sansViolationAxe(page, 'main');
 
-  // 3. Nouveau dossier
+  // 3. Nouveau dossier : pas de dialogue de création.
   await page.goto('/pro/dossiers');
   await expect(page.getByRole('main')).toContainText(nom);
-  await page.getByRole('button', { name: 'Nouveau dossier' }).click();
-  const creation = page.getByRole('dialog', { name: 'Créer un nouveau dossier' });
-  await creation.getByRole('textbox', { name: 'Nom complet' }).fill(`${nom} bis`);
-  await creation.getByRole('textbox', { name: 'Téléphone' }).fill('0661' + String(Date.now()).slice(-6));
-  await creation.getByRole('button', { name: 'Créer le dossier' }).click();
-  await unSeulAvis(page, AVIS_AGENT);
+  await indisponible(page.getByRole('button', { name: 'Nouveau dossier' }).first(), RAISON_AGENT);
+  await expect(page.getByRole('dialog', { name: 'Créer un nouveau dossier' })).toHaveCount(0);
+
+  // 4. Le serveur reste juge : une écriture envoyée quand même est refusée.
+  const refus = await api.raw('POST', '/api/v1/dossiers', { leadName: `${nom} bis`, leadPhone: '+212600009999', caseType: 'CRM_LEAD_BUY' });
+  expect(refus.status()).toBe(402);
+  expect((await refus.json()).detail).toMatch(/^SUBSCRIPTION_READ_ONLY/);
   expect((await api.get(`/api/v1/dossiers?q=${encodeURIComponent(nom + ' bis')}`)).content).toHaveLength(0);
 
-  // L'admin : l'avis mène à l'abonnement, qui reste modifiable.
+  // L'admin : la raison dit quoi faire, le bandeau mène à l'abonnement, qui reste modifiable.
   const adminPage = await (await browser.newContext()).newPage();
   await connecter(adminPage, admin);
   await adminPage.goto(`/pro/dossiers/${dossier.id}`);
-  await adminPage.getByRole('region', { name: 'Statut' }).getByRole('button', { name: 'En qualification' }).click();
-  await adminPage.getByRole('button', { name: 'Voir l’abonnement' }).click();
+  await indisponible(adminPage.getByRole('region', { name: 'Statut' }).getByRole('button', { name: 'En qualification' }), RAISON_ADMIN);
+  await adminPage.getByRole('status').filter({ hasText: 'Agence en lecture seule' }).getByRole('link', { name: 'Choisir une offre' }).click();
   await expect(adminPage).toHaveURL(/\/pro\/parametres\/abonnement$/);
   const abonnement = adminPage.getByRole('region', { name: 'Abonnement' });
   await expect(abonnement.getByRole('button', { name: 'Recevoir la facture' })).toBeEnabled();

@@ -34,6 +34,7 @@ public class PortalPublicController {
     private final com.example.backend.service.AnnonceMediaService annonceMediaService;
     private final com.example.backend.mandate.PropertyListingService propertyListings;
     private final com.example.backend.branding.AgencyBrandService brands;
+    private final com.example.backend.service.PortalOverviewService overview;
 
     public PortalPublicController(
             AnnonceService annonceService,
@@ -41,7 +42,9 @@ public class PortalPublicController {
             AnnonceReportService annonceReportService,
             com.example.backend.service.AnnonceMediaService annonceMediaService,
             com.example.backend.mandate.PropertyListingService propertyListings,
-            com.example.backend.branding.AgencyBrandService brands) {
+            com.example.backend.branding.AgencyBrandService brands,
+            com.example.backend.service.PortalOverviewService overview) {
+        this.overview = overview;
         this.propertyListings = propertyListings;
         this.brands = brands;
         this.annonceService = annonceService;
@@ -158,6 +161,24 @@ public class PortalPublicController {
     /** Colonnes de tri acceptées ; toute autre valeur retombe sur les plus récentes. */
     static final java.util.Set<String> SORTABLE =
             java.util.Set.of("id", "price", "surface", "createdAt");
+
+    @GetMapping("/overview")
+    @Operation(
+            summary = "Portal home figures",
+            description = "Annonces publiées, agences vérifiées et annonces par ville, lus en base")
+    public ResponseEntity<com.example.backend.service.PortalOverviewService.PortalOverview>
+            overview() {
+        try {
+            return ResponseEntity.ok()
+                    .cacheControl(
+                            org.springframework.http.CacheControl.maxAge(
+                                            java.time.Duration.ofMinutes(5))
+                                    .cachePublic())
+                    .body(overview.overview());
+        } finally {
+            TenantContext.clear();
+        }
+    }
 
     @GetMapping("/facets")
     @Operation(

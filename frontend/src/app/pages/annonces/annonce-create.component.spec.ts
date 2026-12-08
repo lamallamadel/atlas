@@ -60,4 +60,22 @@ describe('AnnonceCreateComponent', () => {
     expect(annonceApiService.getById).not.toHaveBeenCalled();
     expect(component.isEditMode).toBe(false);
   });
+
+  it('has no step asking agents to type JSON: three steps, and the photos step creates the listing', () => {
+    expect(component.stages().map(st => st.label)).toEqual(['Infos de base', 'Localisation', 'Photos']);
+    expect(fixture.nativeElement.textContent).not.toContain('JSON');
+
+    component.step1FormGroup.patchValue({ title: 'Appartement Malabata', description: 'Trois pièces lumineux, vue mer.', category: 'APARTMENT', annonceType: 'SALE' });
+    component.step2FormGroup.patchValue({ city: 'Tanger', address: 'Malabata', surface: 82, price: 1150000 });
+    component.activeStepIndex.set(2);
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const create = buttons.find(b => (b.textContent ?? '').includes('Créer l\'annonce'));
+    expect(create).toBeTruthy();
+    create!.click();
+
+    expect(annonceApiService.create).toHaveBeenCalledTimes(1);
+    const request = annonceApiService.create.mock.calls[0][0];
+    expect(request).not.toHaveProperty('rulesJson');
+  });
 });

@@ -12,7 +12,7 @@ import { DossierCreateDialogComponent } from '../dossiers/dossier-create-dialog.
 import { interval, Subject, takeUntil, takeWhile, BehaviorSubject, skip } from 'rxjs';
 import { listStaggerAnimation, itemAnimation } from '../../animations/list-animations';
 import { RouterLink } from '@angular/router';
-import { AsyncPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { AsyncPipe, DatePipe } from '@angular/common';
 // Design System
 import { PageHeaderComponent }     from '../../design-system/patterns/page-header/page-header.component';
 import { KpiCardComponent }        from '../../design-system/patterns/kpi-card/kpi-card.component';
@@ -22,33 +22,42 @@ import { DsBadgeComponent, DsBadgeStatus } from '../../design-system/primitives/
 import { DsEmptyStateComponent }   from '../../design-system/primitives/ds-empty-state/ds-empty-state.component';
 import { DsSkeletonComponent }     from '../../design-system/primitives/ds-skeleton/ds-skeleton.component';
 import { DsCardComponent }           from '../../design-system/primitives/ds-card/ds-card.component';
-import { colorToRgba, dsRgba, DS_CHART_FALLBACK_HEX } from '../../design-system/chart-ds-colors';
 
-type Chart = any;
-type ChartConfiguration = any;
+import { WriteActionDirective } from '../../directives/write-action.directive';
+/** Indicateurs du tableau de bord, chacun nommé d'après ce qu'il compte (voir DashboardKpiService). */
+export type KpiKey = 'annoncesPubliees' | 'dossiersATraiter' | 'nouveauxDossiers';
 
 interface KpiCard {
   title: string;
+  description: string;
   value: number;
   displayValue: number;
   loading: boolean;
   error: string;
-  icon: string;
-  color: string;
-  chartData: number[];
+  /** Évolution en %, ou null quand il n'y a rien à comparer (stocks, période précédente vide). */
+  trendValue: number | null;
   trend: string;
-  trendValue: number;
-  badgeColor?: string;
-  description?: string;
 }
+
+/** Libellés des statuts de dossier, comme dans la liste des dossiers. */
+export const DOSSIER_STATUS_LABELS: Record<string, string> = {
+  NEW: 'Nouveau', QUALIFYING: 'En qualification', QUALIFIED: 'Qualifié',
+  APPOINTMENT: 'RDV', WON: 'Gagné', LOST: 'Perdu', ARCHIVED: 'Archivé',
+};
+
+const PERIOD_DESCRIPTIONS: Record<string, string> = {
+  TODAY: "Aujourd'hui, comparé à hier à la même heure",
+  LAST_7_DAYS: '7 derniers jours, comparés aux 7 précédents',
+  LAST_30_DAYS: '30 derniers jours, comparés aux 30 précédents',
+};
 
 @Component({
     selector: 'app-dashboard',
     templateUrl: './dashboard.component.html',
     styleUrls: ['./dashboard.component.scss'],
     animations: [listStaggerAnimation, itemAnimation],
-    imports: [
-      AsyncPipe, DatePipe, DecimalPipe, RouterLink,
+    imports: [WriteActionDirective, 
+      AsyncPipe, DatePipe, RouterLink,
       PageHeaderComponent, KpiCardComponent, FilterBarComponent,
       DsAvatarComponent, DsBadgeComponent, DsEmptyStateComponent, DsSkeletonComponent,
       DsCardComponent,
@@ -82,10 +91,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   getDossierBadgeStatus(status: string): DsBadgeStatus {
     const map: Record<string, DsBadgeStatus> = {
-      NEW: 'new', QUALIFICATION: 'qualification', RDV: 'rdv',
-      WON: 'won', LOST: 'lost', ARCHIVED: 'archived',
+      NEW: 'new', QUALIFYING: 'qualification', QUALIFIED: 'qualification',
+      APPOINTMENT: 'rdv', WON: 'won', LOST: 'lost', ARCHIVED: 'archived',
     };
-    return (map[status] as DsBadgeStatus) ?? 'neutral';
+    return map[status] ?? 'neutral';
+  }
+
+  dossierStatusLabel(status: string | null | undefined): string {
+    return (status && DOSSIER_STATUS_LABELS[status]) || status || '—';
   }
 
   goToDossier(id: number): void {
@@ -96,63 +109,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.router.navigate(['/pro/annonces', id]);
   }
 
-  kpiCards: { [key: string]: KpiCard } = {
-    annoncesActives: {
-      title: 'Biens en Portefeuille',
-      value: 0,
-      displayValue: 0,
-      loading: true,
-      error: '',
-      icon: 'home',
-      color: DS_CHART_FALLBACK_HEX['--ds-marine'],
-      chartData: [12, 19, 15, 22, 18, 25, 28],
-      trend: '',
-      trendValue: 0,
-      badgeColor: DS_CHART_FALLBACK_HEX['--ds-primary'],
-      description: 'Propriétés disponibles'
-    },
-    dossiersATraiter: {
-      title: 'Leads Actifs',
-      value: 0,
-      displayValue: 0,
-      loading: true,
-      error: '',
-      icon: 'person_add',
-      color: DS_CHART_FALLBACK_HEX['--ds-warning'],
-      chartData: [8, 12, 10, 15, 13, 18, 20],
-
-      trend: '',
-      trendValue: 0,
-      badgeColor: DS_CHART_FALLBACK_HEX['--ds-success'],
-      description: 'Leads en attente'
-    },
-    conversionWhatsApp: {
-      title: 'Conversion WhatsApp %',
-      value: 0,
-      displayValue: 0,
-      loading: true,
-      error: '',
-      icon: 'connect_without_contact',
-      color: DS_CHART_FALLBACK_HEX['--ds-success'],
-      chartData: [4, 6, 8, 10, 15, 18, 24],
-      trend: '',
-      trendValue: 0
-    }
+  kpiCards: Record<KpiKey, KpiCard> = {
+    annoncesPubliees: this.card('Annonces publiées', 'En ligne sur le portail'),
+    dossiersATraiter: this.card('Dossiers à traiter', 'Nouveaux, pas encore pris en charge'),
+    nouveauxDossiers: this.card('Nouveaux dossiers', PERIOD_DESCRIPTIONS['TODAY']),
   };
 
   recentDossiers: DossierResponse[] = [];
   loadingRecent = false;
   errorRecent = '';
 
-  yieldAnnonces: AnnonceResponse[] = [];
-  loadingYield = false;
-
-  private annoncesChart?: Chart;
-  private dossiersChart?: Chart;
-  private conversionWhatsAppChart?: Chart;
-
-  get loadingAnnonces(): boolean { return this.loadingYield; }
-  get recentAnnonces(): AnnonceResponse[] { return this.yieldAnnonces; }
+  recentAnnonces: AnnonceResponse[] = [];
+  loadingAnnonces = false;
 
   constructor(
     private dashboardKpiService: DashboardKpiService,
@@ -162,6 +130,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private dialog: DsDialogService,
     private annonceApiService: AnnonceApiService
   ) { }
+
+  private card(title: string, description: string): KpiCard {
+    return { title, description, value: 0, displayValue: 0, loading: true, error: '', trendValue: null, trend: '' };
+  }
 
   ngOnInit(): void {
     this.observeBreakpoints();
@@ -177,7 +149,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       )
       .subscribe(() => {
-        this.loadKpis();
+        this.loadTrends();
       });
   }
 
@@ -211,77 +183,48 @@ export class DashboardComponent implements OnInit, OnDestroy {
       });
   }
 
-
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
-
-    if (this.annoncesChart) {
-      this.annoncesChart.destroy();
-    }
-    if (this.dossiersChart) {
-      this.dossiersChart.destroy();
-    }
-    if (this.conversionWhatsAppChart) {
-      this.conversionWhatsAppChart.destroy();
-    }
   }
 
   loadKpis(): void {
     this.loadTrends();
     this.loadRecentDossiers();
-    this.loadYieldAnnonces();
+    this.loadRecentAnnonces();
   }
 
   loadTrends(): void {
-    this.kpiCards['annoncesActives'].loading = true;
-    this.kpiCards['annoncesActives'].error = '';
-    this.kpiCards['dossiersATraiter'].loading = true;
-    this.kpiCards['dossiersATraiter'].error = '';
-
-    this.kpiCards['conversionWhatsApp'].loading = true;
-    this.kpiCards['conversionWhatsApp'].error = '';
-
     const period = this.selectedPeriod$.value;
+    this.kpiCards.nouveauxDossiers.description = PERIOD_DESCRIPTIONS[period] ?? PERIOD_DESCRIPTIONS['LAST_30_DAYS'];
+    for (const key of this.getKpiCardKeys()) {
+      this.kpiCards[key].loading = true;
+      this.kpiCards[key].error = '';
+    }
+
     this.dashboardKpiService.getTrends(period).subscribe({
       next: (trends) => {
-        if (trends['annoncesActives']) {
-          const annoncesData = trends['annoncesActives'];
-          this.kpiCards['annoncesActives'].value = annoncesData.currentValue;
-          this.kpiCards['annoncesActives'].trend = this.formatTrend(annoncesData.percentageChange);
-          this.kpiCards['annoncesActives'].trendValue = annoncesData.percentageChange;
-          this.kpiCards['annoncesActives'].loading = false;
-          this.animateCounter('annoncesActives', annoncesData.currentValue);
-          this.updateChart('annoncesActives', annoncesData.currentValue);
-          this.ariaAnnouncer.announcePolite(`${annoncesData.currentValue} biens chargés`);
+        for (const key of this.getKpiCardKeys()) {
+          const card = this.kpiCards[key];
+          const data = trends[key];
+          card.loading = false;
+          if (!data) {
+            card.error = 'Indicateur indisponible';
+            continue;
+          }
+          card.value = data.currentValue;
+          // Les stocks n'ont pas d'évolution ; une période précédente vide non plus.
+          card.trendValue = key === 'nouveauxDossiers' ? data.percentageChange : null;
+          card.trend = card.trendValue == null ? '' : this.formatTrend(card.trendValue);
+          this.animateCounter(key, data.currentValue);
         }
-
-        if (trends['dossiersATraiter']) {
-          const dossiersData = trends['dossiersATraiter'];
-          this.kpiCards['dossiersATraiter'].value = dossiersData.currentValue;
-          this.kpiCards['dossiersATraiter'].trend = this.formatTrend(dossiersData.percentageChange);
-          this.kpiCards['dossiersATraiter'].trendValue = dossiersData.percentageChange;
-          this.kpiCards['dossiersATraiter'].loading = false;
-          this.animateCounter('dossiersATraiter', dossiersData.currentValue);
-          this.updateChart('dossiersATraiter', dossiersData.currentValue);
-          this.ariaAnnouncer.announcePolite(`${dossiersData.currentValue} leads chargés`);
-        }
-
-        // Mock WhatsApp Conversion Rate
-        const mockConversion = period === 'TODAY' ? 12 : period === 'LAST_7_DAYS' ? 18 : 24;
-        this.kpiCards['conversionWhatsApp'].value = mockConversion;
-        this.kpiCards['conversionWhatsApp'].trend = '+15%';
-        this.kpiCards['conversionWhatsApp'].loading = false;
-        this.animateCounter('conversionWhatsApp', mockConversion);
-        this.updateChart('conversionWhatsApp', mockConversion);
+        this.ariaAnnouncer.announcePolite('Indicateurs du tableau de bord chargés');
       },
       error: () => {
-        this.kpiCards['annoncesActives'].loading = false;
-        this.kpiCards['annoncesActives'].error = 'Erreur lors du chargement des données';
-        this.kpiCards['dossiersATraiter'].loading = false;
-        this.kpiCards['dossiersATraiter'].error = 'Erreur lors du chargement des données';
-        this.kpiCards['conversionWhatsApp'].loading = false;
-        this.kpiCards['conversionWhatsApp'].error = 'Erreur serveur';
+        for (const key of this.getKpiCardKeys()) {
+          this.kpiCards[key].loading = false;
+          this.kpiCards[key].error = 'Erreur lors du chargement des données';
+        }
         this.ariaAnnouncer.announceAssertive('Erreur lors du chargement des données du tableau de bord');
       }
     });
@@ -297,6 +240,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  kpiTrend(card: KpiCard): 'up' | 'down' | 'flat' | null {
+    if (card.trendValue == null) return null;
+    return card.trendValue > 0 ? 'up' : card.trendValue < 0 ? 'down' : 'flat';
+  }
+
   loadRecentDossiers(): void {
     this.loadingRecent = true;
     this.errorRecent = '';
@@ -306,7 +254,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       next: (dossiers) => {
         this.recentDossiers = dossiers;
         this.loadingRecent = false;
-        this.ariaAnnouncer.announcePolite(`${dossiers.length} dossiers récents chargés`);
+        this.ariaAnnouncer.announcePolite(`${dossiers.length} dossiers chargés`);
       },
       error: () => {
         this.loadingRecent = false;
@@ -316,20 +264,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  loadYieldAnnonces(): void {
-    this.loadingYield = true;
-    this.annonceApiService.list({ size: 100, sort: 'updatedAt,desc' }).subscribe({
+  /** Les 5 dernières annonces modifiées de l'agence. */
+  loadRecentAnnonces(): void {
+    this.loadingAnnonces = true;
+    this.annonceApiService.list({ size: 5, sort: 'updatedAt,desc' }).subscribe({
       next: (page) => {
-        this.yieldAnnonces = page.content.filter(a => a.aiScoreDetails && a.aiScoreDetails.includes('Yield Management'));
-        this.loadingYield = false;
+        this.recentAnnonces = page.content;
+        this.loadingAnnonces = false;
       },
       error: () => {
-        this.loadingYield = false;
+        this.loadingAnnonces = false;
       }
     });
   }
 
-  animateCounter(cardKey: string, targetValue: number): void {
+  animateCounter(cardKey: KpiKey, targetValue: number): void {
     const duration = 1000;
     const steps = 60;
     const increment = targetValue / steps;
@@ -354,149 +303,24 @@ export class DashboardComponent implements OnInit, OnDestroy {
       });
   }
 
-  updateChart(cardKey: string, newValue: number): void {
-    const card = this.kpiCards[cardKey];
-    card.chartData.push(newValue);
-    if (card.chartData.length > 7) {
-      card.chartData.shift();
-    }
-
-    if (cardKey === 'annoncesActives' && this.annoncesChart) {
-      this.annoncesChart.data.datasets[0].data = [...card.chartData];
-      this.annoncesChart.update('none');
-    } else if (cardKey === 'dossiersATraiter' && this.dossiersChart) {
-      this.dossiersChart.data.datasets[0].data = [...card.chartData];
-      this.dossiersChart.update('none');
-    } else if (cardKey === 'conversionWhatsApp' && this.conversionWhatsAppChart) {
-      this.conversionWhatsAppChart.data.datasets[0].data = [...card.chartData];
-      this.conversionWhatsAppChart.update('none');
-    }
+  getKpiCardKeys(): KpiKey[] {
+    return Object.keys(this.kpiCards) as KpiKey[];
   }
 
-
-  async createChart(canvas: HTMLCanvasElement, card: KpiCard): Promise<Chart> {
-    const chartModule = await import('chart.js/auto');
-    const Chart = chartModule.Chart;
-
-    const config: ChartConfiguration = {
-      type: 'line',
-      data: {
-        labels: ['J-6', 'J-5', 'J-4', 'J-3', 'J-2', 'J-1', 'Aujourd\'hui'],
-        datasets: [{
-          label: card.title,
-          data: card.chartData,
-          borderColor: card.color,
-          backgroundColor: colorToRgba(card.color, 0.1),
-          tension: 0.4,
-          fill: true,
-          pointRadius: 3,
-          pointHoverRadius: 5,
-          pointBackgroundColor: card.color,
-          pointBorderColor: DS_CHART_FALLBACK_HEX['--ds-surface'],
-          pointBorderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            display: false
-          },
-          tooltip: {
-            enabled: true,
-            mode: 'index',
-            intersect: false
-          }
-        },
-        scales: {
-          x: {
-            display: true,
-            grid: {
-              display: false
-            },
-            ticks: {
-              font: {
-                size: 10
-              }
-            }
-          },
-          y: {
-            display: true,
-            beginAtZero: true,
-            grid: {
-              color: dsRgba('--ds-text', 0.06)
-            },
-            ticks: {
-              font: {
-                size: 10
-              },
-              precision: 0
-            }
-          }
-        },
-        interaction: {
-          mode: 'nearest',
-          axis: 'x',
-          intersect: false
-        }
-      }
-    };
-
-    return new Chart(canvas, config);
-  }
-
-  navigateToAnnoncesActives(): void {
-    this.router.navigate(['/pro/annonces'], {
-      queryParams: { status: 'PUBLISHED' }
-    });
-  }
-
-  navigateToDossiersATraiter(): void {
-    this.router.navigate(['/dossiers'], {
-      queryParams: { status: 'NEW' }
-    });
-  }
-
-  getKpiCardKeys(): string[] {
-    return Object.keys(this.kpiCards);
-  }
-
-  trackByKey(index: number, key: string): string {
-    return key;
-  }
-
-  trackByDossierId(index: number, dossier: DossierResponse): number {
-    return dossier.id;
-  }
-
-  getPeriodLabel(period: string): string {
-    switch (period) {
-      case 'TODAY':
-        return "aujourd'hui";
-      case 'LAST_7_DAYS':
-        return '7 derniers jours';
-      case 'LAST_30_DAYS':
-        return '30 derniers jours';
-      default:
-        return '';
-    }
-  }
-
-  onKpiCardClick(cardKey: string, event?: Event): void {
+  onKpiCardClick(cardKey: KpiKey, event?: Event): void {
     if (this.kpiCards[cardKey].loading || this.kpiCards[cardKey].error) {
       return;
     }
-
     if (event) {
       event.preventDefault();
       event.stopPropagation();
     }
-
-    if (cardKey === 'annoncesActives') {
-      this.navigateToAnnoncesActives();
+    if (cardKey === 'annoncesPubliees') {
+      this.router.navigate(['/pro/annonces'], { queryParams: { status: 'PUBLISHED' } });
     } else if (cardKey === 'dossiersATraiter') {
-      this.navigateToDossiersATraiter();
+      this.router.navigate(['/pro/dossiers'], { queryParams: { status: 'NEW' } });
+    } else {
+      this.router.navigate(['/pro/dossiers']);
     }
   }
 
@@ -549,11 +373,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const Papa = await import('papaparse');
 
       const csvData = this.recentDossiers.map(dossier => ({
-        ID: dossier.id,
-        'Lead Name': dossier.leadName,
-        'Lead Phone': dossier.leadPhone,
-        'Status': dossier.status,
-        'Created At': dossier.createdAt
+        'N°': dossier.id,
+        Prospect: dossier.leadName,
+        'Téléphone': dossier.leadPhone,
+        'Statut': this.dossierStatusLabel(dossier.status),
+        'Créé le': dossier.createdAt
       }));
 
       const csv = Papa.unparse(csvData);
@@ -597,25 +421,25 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const doc = new JsPDFClass();
 
       doc.setFontSize(18);
-      doc.text('Dashboard Report', 14, 20);
+      doc.text('Tableau de bord', 14, 20);
 
       doc.setFontSize(12);
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 30);
+      doc.text(`Édité le ${new Date().toLocaleString('fr-FR')}`, 14, 30);
 
       let yPosition = 45;
 
       doc.setFontSize(14);
-      doc.text('KPI Summary', 14, yPosition);
+      doc.text('Indicateurs', 14, yPosition);
       yPosition += 10;
 
-      const kpiData = [
-        ['Annonces Actives', this.kpiCards['annoncesActives'].value.toString(), this.kpiCards['annoncesActives'].trend],
-        ['Dossiers à Traiter', this.kpiCards['dossiersATraiter'].value.toString(), this.kpiCards['dossiersATraiter'].trend]
-      ];
+      const kpiData = this.getKpiCardKeys().map(key => {
+        const card = this.kpiCards[key];
+        return [card.title, card.value.toString(), card.description, card.trend || '—'];
+      });
 
       (doc as any).autoTable({
         startY: yPosition,
-        head: [['Metric', 'Value', 'Trend']],
+        head: [['Indicateur', 'Valeur', 'Ce qui est compté', 'Évolution']],
         body: kpiData,
         theme: 'grid',
         styles: { fontSize: 10 },
@@ -626,20 +450,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
       if (this.recentDossiers.length > 0) {
         doc.setFontSize(14);
-        doc.text('Recent Dossiers', 14, yPosition);
+        doc.text('Derniers dossiers', 14, yPosition);
         yPosition += 10;
 
         const dossierData = this.recentDossiers.map(dossier => [
           dossier.id.toString(),
-          dossier.leadName || 'N/A',
-          dossier.leadPhone || 'N/A',
-          dossier.status,
-          new Date(dossier.createdAt).toLocaleDateString()
+          dossier.leadName || '—',
+          dossier.leadPhone || '—',
+          this.dossierStatusLabel(dossier.status),
+          new Date(dossier.createdAt).toLocaleDateString('fr-FR')
         ]);
 
         (doc as any).autoTable({
           startY: yPosition,
-          head: [['ID', 'Lead Name', 'Lead Phone', 'Status', 'Created At']],
+          head: [['N°', 'Prospect', 'Téléphone', 'Statut', 'Créé le']],
           body: dossierData,
           theme: 'striped',
           styles: { fontSize: 9 },
@@ -647,7 +471,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         });
       }
 
-      doc.save(`dashboard_report_${new Date().toISOString()}.pdf`);
+      doc.save(`tableau-de-bord_${new Date().toISOString().slice(0, 10)}.pdf`);
 
       this.ariaAnnouncer.announcePolite('Export PDF terminé avec succès');
     } catch (error) {

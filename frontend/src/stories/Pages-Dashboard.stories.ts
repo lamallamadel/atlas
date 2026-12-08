@@ -39,12 +39,9 @@ import { Component } from '@angular/core';
 
       <!-- KPIs -->
       <section style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-bottom:32px;">
-        <ds-kpi-card value="42" label="Biens en Portefeuille" trend="up" delta="+12%"
-          [sparkline]="[12,19,15,22,18,25,28]"></ds-kpi-card>
-        <ds-kpi-card value="18" label="Leads Actifs" trend="up" delta="+8%"
-          [sparkline]="[8,12,10,15,13,18,20]"></ds-kpi-card>
-        <ds-kpi-card value="24%" label="Conversion WhatsApp" trend="up" delta="+15%"
-          [sparkline]="[4,6,8,10,15,18,24]"></ds-kpi-card>
+        <ds-kpi-card value="42" label="Annonces publiées"></ds-kpi-card>
+        <ds-kpi-card value="7" label="Dossiers à traiter"></ds-kpi-card>
+        <ds-kpi-card value="18" label="Nouveaux dossiers" trend="up" delta="+12%"></ds-kpi-card>
       </section>
 
       <!-- Main grid -->
@@ -148,9 +145,9 @@ export const ChargementKPIs: Story = {
       <div style="padding:32px; max-width:1200px; margin:0 auto; background:var(--ds-bg);">
         <h2 style="margin-bottom:24px;font-size:13.5px;font-weight:700;color:var(--ds-text-muted);">État de chargement des KPIs</h2>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
-          <ds-kpi-card value="—" label="Biens en Portefeuille" [loading]="true"></ds-kpi-card>
-          <ds-kpi-card value="—" label="Leads Actifs" [loading]="true"></ds-kpi-card>
-          <ds-kpi-card value="—" label="Conversion WhatsApp" [loading]="true"></ds-kpi-card>
+          <ds-kpi-card value="—" label="Annonces publiées" [loading]="true"></ds-kpi-card>
+          <ds-kpi-card value="—" label="Dossiers à traiter" [loading]="true"></ds-kpi-card>
+          <ds-kpi-card value="—" label="Nouveaux dossiers" [loading]="true"></ds-kpi-card>
         </div>
       </div>
     `,

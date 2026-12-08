@@ -5,6 +5,8 @@ import com.example.backend.entity.enums.DossierStatus;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -149,6 +151,21 @@ public interface DossierRepository
         return countByStatusInAndOrgId(
                 Arrays.asList(DossierStatus.NEW, DossierStatus.QUALIFIED), orgId);
     }
+
+    /** Dossiers arrivés dans l'agence entre deux instants (début inclus, fin exclue). */
+    @Query(
+            "SELECT COUNT(d) FROM Dossier d WHERE d.orgId = :orgId AND d.createdAt >= :from"
+                    + " AND d.createdAt < :to")
+    long countCreatedBetween(
+            @Param("orgId") String orgId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    /** Derniers dossiers d'un statut (tableau de bord, filtre « À traiter »). */
+    Page<Dossier> findByStatus(DossierStatus status, Pageable pageable);
+
+    /** Derniers dossiers attribués à un membre (tableau de bord, filtre « Assignés à moi »). */
+    Page<Dossier> findByAssignedTo(String assignedTo, Pageable pageable);
 
     /** Agents déjà assignés dans l'agence : [identifiant, nom]. */
     @Query(

@@ -1,4 +1,5 @@
 import { Component, OnInit, OnChanges, SimpleChanges, input, output, inject } from '@angular/core';
+import { dossierOriginLabel } from '../utils/lead-source';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { DossierResponse, DossierStatus, DossierApiService } from '../services/dossier-api.service';
@@ -138,8 +139,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     const subtitleParts = [d.leadPhone, d.annonceTitle].filter(Boolean) as string[];
     const tags: string[] = [];
     if (d.score !== null && d.score !== undefined) tags.push(`Score ${d.score}`);
-    const src = d.leadSource || d.source;
-    if (src) tags.push(String(src));
+    const src = dossierOriginLabel(d);
+    if (src) tags.push(src);
     const updated = d.updatedAt ? new Date(d.updatedAt) : null;
     return {
       id: d.id,

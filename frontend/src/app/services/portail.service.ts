@@ -232,6 +232,13 @@ export interface PriceMap {
   computedAt: string;
 }
 
+/** Accueil du portail (`GET /api/v1/portal/overview`). */
+export interface PortalOverview {
+  listings: number;
+  verifiedAgencies: number;
+  cities: { name: string; count: number }[];
+}
+
 /** Valeurs des filtres présentes parmi les annonces publiées (`GET /api/v1/portal/facets`). */
 export interface PortalFacets {
   cities: string[];
@@ -253,16 +260,11 @@ export class PortailService {
   readonly PAGE_SIZE = 9;
   private readonly i18n = inject(PortalI18nService);
 
-  readonly CITIES: City[] = [
-    { name: 'Casablanca', count: 342, icon: '🏙️' },
-    { name: 'Rabat',      count: 187, icon: '🏛️' },
-    { name: 'Tanger',     count: 156, icon: '🌊' },
-    { name: 'Marrakech',  count: 203, icon: '🌴' },
-    { name: 'Fès',        count: 98,  icon: '🕌' },
-    { name: 'Agadir',     count: 112, icon: '☀️' },
-    { name: 'Meknès',     count: 67,  icon: '🏰' },
-    { name: 'Tétouan',    count: 54,  icon: '🏔️' },
-  ];
+  /** Pictogramme d'une ville de l'accueil (les chiffres, eux, viennent de l'API). */
+  static readonly CITY_ICONS: Record<string, string> = {
+    Casablanca: '🏙️', Rabat: '🏛️', Tanger: '🌊', Marrakech: '🌴',
+    'Fès': '🕌', Agadir: '☀️', 'Meknès': '🏰', 'Tétouan': '🏔️',
+  };
 
   private filterState$ = new BehaviorSubject<FilterState>({
     tx: '', ville: '', prixMin: null, prixMax: null,
@@ -354,6 +356,11 @@ export class PortailService {
     'prix-desc': 'price,desc',
     'surface-desc': 'surface,desc',
   };
+
+  /** Chiffres de l'accueil, lus en base : annonces publiées, agences vérifiées, villes. */
+  getOverview(): Observable<PortalOverview> {
+    return this.http.get<PortalOverview>('/api/v1/portal/overview');
+  }
 
   /** Villes, types de bien et quartiers (de la ville donnée) réellement publiés. */
   getFacets(city?: string): Observable<PortalFacets> {

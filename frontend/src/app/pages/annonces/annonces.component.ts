@@ -29,13 +29,14 @@ import {
   DsDialogService
 } from '../../design-system';
 
+import { WriteActionDirective } from '../../directives/write-action.directive';
 @Component({
     selector: 'app-annonces',
     standalone: true,
     templateUrl: './annonces.component.html',
     styleUrls: ['./annonces.component.scss'],
     animations: [listStaggerAnimation, itemAnimation],
-    imports: [
+    imports: [WriteActionDirective, 
       CommonModule,
       FormsModule, DecimalPipe,
       PageHeaderComponent, FilterBarComponent,

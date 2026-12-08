@@ -12,12 +12,13 @@ import {
   DsCardComponent
 } from '../../design-system';
 
+import { WriteActionDirective } from '../../directives/write-action.directive';
 @Component({
     selector: 'app-outbound-message-form',
     standalone: true,
     templateUrl: './outbound-message-form.component.html',
     styleUrls: ['./outbound-message-form.component.css'],
-    imports: [
+    imports: [WriteActionDirective, 
       CommonModule,
       FormsModule,
       DsButtonComponent,

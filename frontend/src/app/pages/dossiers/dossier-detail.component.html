@@ -28,11 +28,11 @@
     </div>
 
     <div style="display: flex; gap: 12px;">
-      <ds-button variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="loading">
+      <ds-button appWriteAction variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="loading">
         <ds-icon name="edit" [size]="20" style="margin-right: 8px;"></ds-icon>
         Générer compromis
       </ds-button>
-      <ds-button variant="marine" size="md" (dsClick)="openMessageDialog()" [disabled]="loading">
+      <ds-button appWriteAction variant="marine" size="md" (dsClick)="openMessageDialog()" [disabled]="loading">
         <ds-icon name="mail" [size]="20" style="margin-right: 8px;"></ds-icon>
         Nouveau message
       </ds-button>
@@ -55,7 +55,7 @@
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px;">
           <span style="font-size: 11px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase;">Source</span>
-          <span style="font-weight: 600; font-size: 14px;">{{ dossier?.leadSource || '—' }}</span>
+          <span style="font-weight: 600; font-size: 14px;">{{ dossier ? (sourceLabel(dossier) ?? '—') : '—' }}</span>
         </div>
       </div>
     </ds-card>
@@ -103,7 +103,7 @@
           <div class="ds-form-stack">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
               <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Parties prenantes</h2>
-              <ds-button variant="ghost" size="sm" (dsClick)="openPartiePrenanteDialog()">
+              <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="openPartiePrenanteDialog()">
                 <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Ajouter
               </ds-button>
             </div>
@@ -116,8 +116,8 @@
                       {{ getRoleLabel(p.role) }}
                     </ds-badge>
                     <div style="display: flex; gap: 4px;">
-                      <ds-button variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                      <ds-button variant="icon" ariaLabel="Supprimer la partie prenante" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                      <ds-button appWriteAction variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                      <ds-button appWriteAction variant="icon" ariaLabel="Supprimer la partie prenante" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
                     </div>
                   </div>
                   <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">{{ p.firstName }} {{ p.lastName }}</div>
@@ -143,7 +143,7 @@
           <div class="ds-form-stack">
             <div class="dd-panel__head">
               <h2 class="dd-panel__title">Messages</h2>
-              <ds-button variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openMessageDialog()">Consigner un échange</ds-button>
+              <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openMessageDialog()">Consigner un échange</ds-button>
             </div>
             @if (loadingMessages) {
               <ds-skeleton variant="rect" width="100%" height="160px" [animate]="true"></ds-skeleton>
@@ -226,7 +226,7 @@
           <div class="ds-form-stack">
             <div class="dd-panel__head">
               <h2 class="dd-panel__title">Rendez-vous</h2>
-              <ds-button variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
+              <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
             </div>
             @if (loadingAppointments) {
               <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
@@ -242,10 +242,10 @@
                       <strong>{{ formatDate(a.startTime) }}</strong>
                       <span class="dd-push dd-actions">
                         @if (a.status === 'SCHEDULED') {
-                          <ds-button variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
+                          <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
                         }
-                        <ds-button variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                        <ds-button variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                        <ds-button appWriteAction variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                        <ds-button appWriteAction variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
                       </span>
                     </div>
                     @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
@@ -262,8 +262,8 @@
             <div class="dd-panel__head">
               <h2 class="dd-panel__title">Consentements</h2>
               <span class="dd-actions">
-                <ds-button variant="ghost" size="sm" prefixIcon="edit" (dsClick)="openConsentPanel('record')" data-testid="dd-consent-record">Noter un accord</ds-button>
-                <ds-button variant="marine" size="sm" prefixIcon="send" (dsClick)="openConsentPanel('link')" data-testid="dd-consent-link">Lien de confirmation</ds-button>
+                <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="edit" (dsClick)="openConsentPanel('record')" data-testid="dd-consent-record">Noter un accord</ds-button>
+                <ds-button appWriteAction variant="marine" size="sm" prefixIcon="send" (dsClick)="openConsentPanel('link')" data-testid="dd-consent-link">Lien de confirmation</ds-button>
               </span>
             </div>
             <p class="dd-muted dd-intro">

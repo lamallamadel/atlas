@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DsIconComponent } from '../design-system';
 import { AuthService } from '../services/auth.service';
 import { isManagerOrAdmin } from '../services/agency-role';
 import { BillingApiService, BillingStatus, daysUntil, longDate } from '../services/billing-api.service';
+import { AgencyAccessService } from '../services/agency-access.service';
 
 type Tone = 'info' | 'warning' | 'error';
 
@@ -74,17 +75,20 @@ export function bannerMessage(s: BillingStatus | null, now = new Date()): { tone
   `],
 })
 export class SubscriptionBannerComponent {
-  private readonly api = inject(BillingApiService);
-  readonly manager = isManagerOrAdmin(inject(AuthService));
-  readonly status = signal<BillingStatus | null>(null);
-  readonly message = computed(() => bannerMessage(this.status()));
-
   private readonly auth = inject(AuthService);
+  private readonly access = inject(AgencyAccessService);
+  readonly manager = isManagerOrAdmin(this.auth);
+  /** Même état que les boutons d'écriture (`appWriteAction`). */
+  readonly status = this.access.status;
+  readonly message = computed(() => bannerMessage(this.status()));
 
   constructor() {
     // La plateforme n'a pas d'abonnement : pas de bandeau ni d'appel.
     if (this.auth.hasRole('SUPER_ADMIN')) return;
-    // Sans réponse (propriétaire, plateforme, serveur ancien) : pas de bandeau.
-    this.api.status().subscribe({ next: (s) => this.status.set(s), error: () => this.status.set(null) });
+    // Sans réponse (propriétaire, plateforme, serveur ancien) : pas de bandeau, rien de bloqué.
+    inject(BillingApiService).status().subscribe({
+      next: (s) => this.access.set(s, this.auth),
+      error: () => this.access.set(null, this.auth),
+    });
   }
 }

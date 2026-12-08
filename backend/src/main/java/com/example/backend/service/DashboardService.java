@@ -8,6 +8,7 @@ import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.util.TenantContext;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -132,8 +133,31 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public List<DossierResponse> getRecentDossiers() {
+        return getRecentDossiers(null);
+    }
+
+    /**
+     * Les 5 derniers dossiers selon le filtre de l'écran : {@code A_TRAITER} (statut Nouveau),
+     * {@code ASSIGNES} (attribués à l'appelant), sinon tous ({@code RECENTS}).
+     */
+    @Transactional(readOnly = true)
+    public List<DossierResponse> getRecentDossiers(String filter) {
         Pageable pageable = PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt"));
-        List<Dossier> recentDossiers = dossierRepository.findAll(pageable).getContent();
+        List<Dossier> recentDossiers;
+        if ("A_TRAITER".equals(filter)) {
+            recentDossiers =
+                    dossierRepository
+                            .findByStatus(DashboardKpiService.A_TRAITER, pageable)
+                            .getContent();
+        } else if ("ASSIGNES".equals(filter)) {
+            String userId = TenantContext.getUserId();
+            recentDossiers =
+                    userId == null
+                            ? List.of()
+                            : dossierRepository.findByAssignedTo(userId, pageable).getContent();
+        } else {
+            recentDossiers = dossierRepository.findAll(pageable).getContent();
+        }
         return recentDossiers.stream().map(dossierMapper::toResponse).collect(Collectors.toList());
     }
 }

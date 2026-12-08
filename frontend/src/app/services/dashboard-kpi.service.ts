@@ -12,7 +12,7 @@ export interface KpiCardResponse {
 export interface TrendData {
   currentValue: number;
   previousValue: number;
-  percentageChange: number;
+  percentageChange: number | null;
 }
 
 export interface TrendsResponse {
@@ -56,7 +56,7 @@ export class DashboardKpiService {
           return {
             value: trend.currentValue,
             label: kpiType,
-            changePercent: trend.percentageChange
+            changePercent: trend.percentageChange ?? 0
           };
         }
         return { value: 0, label: kpiType, changePercent: 0 };

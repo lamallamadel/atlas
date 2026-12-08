@@ -1008,3 +1008,15 @@ kbd {
   to { transform: translateY(0); }
 }
 
+
+/* Bouton d'écriture d'une agence en lecture seule (directive appWriteAction) :
+   annoncé indisponible, toujours atteignable au clavier, raison dans l'infobulle. */
+.app-write-blocked,
+.app-write-blocked button,
+button.app-write-blocked {
+  cursor: not-allowed !important;
+}
+.app-write-blocked :is(button, a[href]),
+button.app-write-blocked {
+  opacity: 0.55;
+}

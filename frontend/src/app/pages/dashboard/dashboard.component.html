@@ -6,7 +6,7 @@
     titleAccent="Accueil"
     description="Vos indicateurs, vos derniers dossiers et les actions rapides.">
     <ng-container slot="actions">
-      <div class="dash-period" role="group" aria-label="Sélecteur de période">
+      <div class="dash-period" role="group" aria-label="Période des nouveaux dossiers">
         @for (p of periods; track p.value) {
           <button
             class="dash-period__btn"
@@ -31,14 +31,14 @@
           [value]="kpiCards[key].loading ? '—' : kpiCards[key].displayValue"
           [label]="kpiCards[key].title"
           [loading]="kpiCards[key].loading"
-          [trend]="kpiCards[key].trendValue > 0 ? 'up' : kpiCards[key].trendValue < 0 ? 'down' : 'flat'"
+          [trend]="kpiTrend(kpiCards[key])"
           [delta]="kpiCards[key].trend || null"
-          [sparkline]="kpiCards[key].chartData.length ? kpiCards[key].chartData : null"
           [attr.role]="!kpiCards[key].loading && !kpiCards[key].error ? 'button' : null"
           [attr.tabindex]="!kpiCards[key].loading && !kpiCards[key].error ? 0 : null"
           (click)="onKpiCardClick(key)"
           (keydown.enter)="onKpiCardClick(key, $event)"
           (keydown.space)="onKpiCardClick(key, $event)">
+          <p class="kpi-desc">{{ kpiCards[key].description }}</p>
           @if (kpiCards[key].error) {
             <div class="kpi-error" role="alert">{{ kpiCards[key].error }}</div>
           }
@@ -87,7 +87,7 @@
         <div class="dash-error" role="alert">{{ errorRecent }}</div>
       }
       @if (!loadingRecent && !errorRecent && recentDossiers.length === 0) {
-        <ds-empty-state
+        <ds-empty-state appWriteAction
           title="Aucun dossier récent"
           description="Commencez par créer un nouveau dossier pour un lead."
           ctaLabel="Nouveau dossier"
@@ -112,7 +112,7 @@
                 <div class="dossier-row__name">{{ dossier.leadName || '—' }}</div>
                 <div class="dossier-row__meta">{{ dossier.leadPhone || '' }}</div>
               </div>
-              <ds-badge [status]="getDossierBadgeStatus(dossier.status)">{{ dossier.status }}</ds-badge>
+              <ds-badge [status]="getDossierBadgeStatus(dossier.status)">{{ dossierStatusLabel(dossier.status) }}</ds-badge>
               <div class="dossier-row__date">{{ dossier.createdAt | date:'d MMM y' }}</div>
             </div>
           }
@@ -131,7 +131,7 @@
         <div class="dash-stack">
         <h2 id="quick-actions-title" class="dash-section__title">Actions rapides</h2>
         <div class="quick-actions">
-          <button class="quick-action-btn" (click)="openCreateDossierDialog()" aria-label="Nouveau dossier">
+          <button appWriteAction class="quick-action-btn" (click)="openCreateDossierDialog()" aria-label="Nouveau dossier">
             <div class="quick-action-btn__icon">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </div>

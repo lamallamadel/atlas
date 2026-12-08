@@ -1,5 +1,7 @@
-import { Component, OnInit, AfterViewInit } from '@angular/core';
+import { Component, OnInit, AfterViewInit, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { PortailService } from '../../../services/portail.service';
+import { MIN_AGENCIES_SHOWN, MIN_LISTINGS_SHOWN } from '../../portail/home/portail-home.component';
 
 @Component({
     selector: 'app-vitrine-home',
@@ -10,12 +12,12 @@ import { Router, RouterLink } from '@angular/router';
 export class VitrineHomeComponent implements OnInit, AfterViewInit {
   billingAnnual = false;
 
-  readonly stats = [
-    { value: '150+', label: 'Professionnels actifs' },
-    { value: '1 200+', label: 'Annonces publiées' },
-    { value: '98%', label: 'Taux de satisfaction' },
-    { value: '40%', label: 'Gain de temps moyen' },
-  ];
+  /**
+   * Chiffres lus en base (`/api/v1/portal/overview`), montrés seulement s'ils sont parlants. Les
+   * anciens « 150+ », « 1 200+ », « 98 % de satisfaction » et « 40 % de gain de temps » étaient
+   * inventés : rien ne mesure ni la satisfaction ni le temps gagné.
+   */
+  stats: { value: string; label: string }[] = [];
 
   readonly features = [
     { icon: 'target', title: 'Portail partenaire', desc: 'Publiez vos annonces sur le portail Atlasia avec diffusion multi-canale intégrée.' },
@@ -26,16 +28,22 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
     { icon: 'zap', title: 'Diffusion WhatsApp', desc: 'Envoyez des annonces et relances directement par WhatsApp Business depuis la plateforme.' },
   ];
 
-  readonly testimonials = [
-    { quote: `Depuis que nous utilisons Atlasia, notre productivité a augmenté de 40%. La gestion des dossiers est enfin centralisée.`, name: 'Karim A.', role: 'DG, Prestige Immo Casablanca', initials: 'KA' },
-    { quote: `Le portail partenaire nous a apporté 3x plus de leads qualifiés que notre ancienne solution. Le ROI est là.`, name: 'Sara F.', role: 'Responsable Marketing, ImmoPlus Rabat', initials: 'SF' },
-    { quote: `L'agenda et la gestion des visites nous a fait économiser 2h par jour. C'est le bon outil pour les pros du secteur.`, name: 'Ahmed B.', role: 'Directeur, Maroc Luxury Properties', initials: 'AB' },
-  ];
+
+  private readonly portail = inject(PortailService);
 
   constructor(private router: Router) {}
 
   ngOnInit(): void {
-    void 0;
+    this.portail.getOverview().subscribe({
+      next: o => {
+        const nf = new Intl.NumberFormat('fr-FR');
+        this.stats = [
+          ...(o.listings >= MIN_LISTINGS_SHOWN ? [{ value: nf.format(o.listings), label: 'Annonces publiées' }] : []),
+          ...(o.verifiedAgencies >= MIN_AGENCIES_SHOWN ? [{ value: nf.format(o.verifiedAgencies), label: 'Agences vérifiées' }] : []),
+        ];
+      },
+      error: () => { this.stats = []; },
+    });
   }
 
   ngAfterViewInit(): void {

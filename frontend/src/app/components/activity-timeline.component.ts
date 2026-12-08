@@ -16,12 +16,13 @@ import { CommonModule } from '@angular/common';
 import { AuthService } from '../services/auth.service';
 import { isManagerOrAdmin } from '../services/agency-role';
 
+import { WriteActionDirective } from '../directives/write-action.directive';
 @Component({
     selector: 'app-activity-timeline',
     standalone: true,
     templateUrl: './activity-timeline.component.html',
     styleUrls: ['./activity-timeline.component.css'],
-    imports: [
+    imports: [WriteActionDirective, 
       CommonModule,
       DsButtonComponent,
       DsIconComponent,

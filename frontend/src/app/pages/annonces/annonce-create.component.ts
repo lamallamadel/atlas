@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, FormArray, FormControl, AbstractControl, ValidationErrors, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, FormArray, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CdkDragDrop, CdkDropList, CdkDrag, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 import {
@@ -54,7 +54,6 @@ export class AnnonceCreateComponent implements OnInit {
   step1FormGroup!: FormGroup;
   step2FormGroup!: FormGroup;
   step3FormGroup!: FormGroup;
-  step4FormGroup!: FormGroup;
 
   isEditMode = false;
   annonceId: number | null = null;
@@ -95,8 +94,7 @@ export class AnnonceCreateComponent implements OnInit {
   readonly stages = computed<DsStage[]>(() => [
     { label: 'Infos de base', state: this.getStageState(0) },
     { label: 'Localisation', state: this.getStageState(1) },
-    { label: 'Photos', state: this.getStageState(2) },
-    { label: 'Règles', state: this.getStageState(3) }
+    { label: 'Photos', state: this.getStageState(2) }
   ]);
 
   private getStageState(index: number): 'done' | 'current' | 'upcoming' {
@@ -127,10 +125,6 @@ export class AnnonceCreateComponent implements OnInit {
 
     this.step3FormGroup = this.fb.group({
       photos: this.fb.array([])
-    });
-
-    this.step4FormGroup = this.fb.group({
-      rulesJson: ['', [this.jsonValidator]]
     });
   }
 
@@ -235,30 +229,6 @@ export class AnnonceCreateComponent implements OnInit {
     this.reindexPreviews();
   }
 
-  jsonValidator(control: AbstractControl): ValidationErrors | null {
-    try {
-      const value = control.value?.trim();
-      if (value && value !== '') {
-        JSON.parse(value);
-      }
-      return null;
-    } catch (e) {
-      const error = e as Error;
-      let position: number | null = null;
-
-      const positionMatch = error.message.match(/position\s+(\d+)|character\s+(\d+)|at\s+(\d+)/i);
-      if (positionMatch) {
-        position = parseInt(positionMatch[1] || positionMatch[2] || positionMatch[3], 10);
-      }
-
-      return {
-        invalidJson: true,
-        jsonParseError: error.message,
-        jsonErrorPosition: position
-      };
-    }
-  }
-
   checkEditMode(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
@@ -298,13 +268,6 @@ export class AnnonceCreateComponent implements OnInit {
             this.previewUrls[index] = photo;
           });
         }
-
-        this.step4FormGroup.patchValue({
-          rulesJson:
-            annonce.rulesJson && Object.keys(annonce.rulesJson).length > 0
-              ? JSON.stringify(annonce.rulesJson, null, 2)
-              : ''
-        });
 
         this.loading = false;
       },
@@ -348,7 +311,6 @@ export class AnnonceCreateComponent implements OnInit {
       case 0: return this.step1FormGroup;
       case 1: return this.step2FormGroup;
       case 2: return this.step3FormGroup;
-      case 3: return this.step4FormGroup;
       default: return this.step1FormGroup;
     }
   }
@@ -359,8 +321,7 @@ export class AnnonceCreateComponent implements OnInit {
     if (
       this.step1FormGroup.invalid ||
       this.step2FormGroup.invalid ||
-      this.step3FormGroup.invalid ||
-      this.step4FormGroup.invalid
+      this.step3FormGroup.invalid
     ) {
       this.toastService.error('Certaines étapes contiennent des erreurs.');
       return;
@@ -374,20 +335,6 @@ export class AnnonceCreateComponent implements OnInit {
       this.updateAnnonce();
     } else {
       this.createAnnonce();
-    }
-  }
-
-  private parseRulesJson(): Record<string, unknown> | undefined {
-    const step4Value = this.step4FormGroup.value;
-    try {
-      const rulesJsonStr = step4Value.rulesJson?.trim();
-      let parsed = rulesJsonStr && rulesJsonStr !== '' ? JSON.parse(rulesJsonStr) : undefined;
-      if (parsed && Object.keys(parsed).length === 0) {
-        parsed = undefined;
-      }
-      return parsed;
-    } catch {
-      return undefined;
     }
   }
 
@@ -408,7 +355,6 @@ export class AnnonceCreateComponent implements OnInit {
 
       currency: 'MAD', // marché marocain : dirham
       photos: this.step3FormGroup.value.photos,
-      rulesJson: this.parseRulesJson(),
       meta: { source: 'wizard' }
     };
 
@@ -444,7 +390,6 @@ export class AnnonceCreateComponent implements OnInit {
       price: step2Value.price !== null && step2Value.price !== '' ? step2Value.price : undefined,
 
       photos: this.step3FormGroup.value.photos,
-      rulesJson: this.parseRulesJson(),
       meta: { source: 'wizard-edit' }
     };
 
@@ -494,7 +439,6 @@ export class AnnonceCreateComponent implements OnInit {
     this.markFormGroupTouched(this.step1FormGroup);
     this.markFormGroupTouched(this.step2FormGroup);
     this.markFormGroupTouched(this.step3FormGroup);
-    this.markFormGroupTouched(this.step4FormGroup);
   }
 
   markFormGroupTouched(formGroup: FormGroup): void {
@@ -551,8 +495,7 @@ export class AnnonceCreateComponent implements OnInit {
       price: 'Prix',
       city: 'Ville',
       address: 'Adresse',
-      surface: 'Surface',
-      rulesJson: 'Règles JSON'
+      surface: 'Surface'
     };
     return labels[fieldName] || fieldName;
   }
@@ -560,18 +503,6 @@ export class AnnonceCreateComponent implements OnInit {
   isFieldInvalid(formGroup: FormGroup, fieldName: string): boolean {
     const control = formGroup.get(fieldName);
     return !!(control && control.touched && (control.invalid || this.validationErrors[fieldName]));
-  }
-
-  formatJson(): void {
-    try {
-      const control = this.step4FormGroup.get('rulesJson');
-      if (control && control.value?.trim()) {
-        const parsed = JSON.parse(control.value);
-        control.setValue(JSON.stringify(parsed, null, 2));
-      }
-    } catch (error) {
-      // Invalid JSON, do nothing
-    }
   }
 
   isStepCompleted(stepIndex: number): boolean {
@@ -582,8 +513,6 @@ export class AnnonceCreateComponent implements OnInit {
         return this.step2FormGroup.valid;
       case 2:
         return this.step3FormGroup.valid;
-      case 3:
-        return this.step4FormGroup.valid;
       default:
         return false;
     }

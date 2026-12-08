@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { AgencyAccessService } from '../services/agency-access.service';
 import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent, HttpErrorResponse, HttpContextToken } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -27,7 +28,8 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
     private notificationService: NotificationService,
     private router: Router,
     private authService: AuthService,
-    private toasts: DsToastService
+    private toasts: DsToastService,
+    private access: AgencyAccessService
   ) { }
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
@@ -80,6 +82,8 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         break;
 
       case 402:
+        // Les boutons d'écriture de l'écran passent en lecture seule sans recharger la page.
+        this.access.markReadOnly(this.authService);
         // Lot 5 : agence en lecture seule faute d'abonnement payé. Un seul avis par action refusée
         // (l'erreur propre à l'écran est tue), avec ce que la personne peut faire selon son rôle.
         this.toasts.blocked(

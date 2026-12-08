@@ -86,6 +86,12 @@ public interface AnnonceRepository
                     + " order by a.city")
     List<String> findPublicCities(@Param("status") AnnonceStatus status);
 
+    /** Annonces publiées par ville, de la plus fournie à la moins fournie (accueil du portail). */
+    @Query(
+            "select a.city, count(a) from Annonce a where a.status = :status and a.city is not null"
+                    + " group by a.city order by count(a) desc, a.city")
+    List<Object[]> countPublicByCity(@Param("status") AnnonceStatus status);
+
     @Query(
             "select distinct a.category from Annonce a where a.status = :status"
                     + " and a.category is not null order by a.category")

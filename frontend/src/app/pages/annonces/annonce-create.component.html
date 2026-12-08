@@ -210,42 +210,6 @@
 
               <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
                 <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
-                <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>
-              </div>
-            </form>
-          }
-
-          <!-- Step 4: Règles JSON -->
-          @if (activeStepIndex() === 3) {
-            <form [formGroup]="step4FormGroup" class="step-form ds-form-stack" aria-labelledby="step4-title">
-              <h2 id="step4-title" class="step-title" style="margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">4. Règles d'automatisation</h2>
-              <p style="margin: 0 0 24px; font-size: 14px; color: var(--ds-text-muted);">Configurez des règles optionnelles au format JSON pour les déclencheurs intelligents.</p>
-              
-              <div class="json-editor-controls" style="margin-bottom: 12px;">
-                <ds-button variant="ghost" size="sm" (dsClick)="formatJson()">
-                  <ds-icon name="code" [size]="16" style="margin-right: 8px;"></ds-icon>
-                  Formater le JSON
-                </ds-button>
-              </div>
-
-              <div class="ds-field">
-                <label for="annonce-create-field-232" class="ds-field__label">Configuration JSON</label>
-                <div class="ds-field__wrap">
-                  <textarea id="annonce-create-field-232"
-                    class="ds-field__input"
-                    formControlName="rulesJson"
-                    placeholder='Ex: {"allowPets": true, "smokingAllowed": false}'
-                    rows="10"
-                    style="height: auto; font-family: var(--ds-font-mono); font-size: 13px; padding: 16px; border: 1px solid var(--ds-divider);"></textarea>
-                </div>
-                @if (getFieldError(step4FormGroup, 'rulesJson')) {
-                  <p class="ds-field__error">{{ getFieldError(step4FormGroup, 'rulesJson') }}</p>
-                }
-                <p class="ds-field__hint">Utilisez des guillemets doubles pour les clés et les valeurs de type chaîne.</p>
-              </div>
-
-              <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
-                <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
                 <ds-button
                   variant="marine"
                   size="md"
@@ -261,6 +225,7 @@
               </div>
             </form>
           }
+
         </div>
       </div>
     }

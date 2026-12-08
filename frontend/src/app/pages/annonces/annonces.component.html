@@ -27,7 +27,7 @@
         </ds-button>
       </div>
 
-      <ds-button variant="marine" size="md" (dsClick)="createAnnonce()">
+      <ds-button appWriteAction variant="marine" size="md" (dsClick)="createAnnonce()">
         <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
         Nouvelle annonce
       </ds-button>
@@ -129,7 +129,7 @@
         icon="home"
         title="Aucune annonce"
         description="Publiez votre premier bien pour commencer à recevoir des leads.">
-        <ds-button variant="marine" size="md" (dsClick)="createAnnonce()" style="margin-top: 24px;">
+        <ds-button appWriteAction variant="marine" size="md" (dsClick)="createAnnonce()" style="margin-top: 24px;">
           <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
           Créer une annonce
         </ds-button>
