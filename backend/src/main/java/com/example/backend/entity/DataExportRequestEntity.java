@@ -41,6 +41,8 @@ public class DataExportRequestEntity {
     @Column(name = "processing_completed_at")
     private LocalDateTime processingCompletedAt;
 
+    // Chemin sur le serveur : jamais renvoyé au navigateur.
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "export_file_path", length = 500)
     private String exportFilePath;
 

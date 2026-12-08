@@ -30,6 +30,7 @@ public class DataExportService {
     private final DocumentRepository documentRepository;
     private final AuditEventRepository auditEventRepository;
     private final ObjectMapper objectMapper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public DataExportService(
             DataExportRequestRepository exportRequestRepository,
@@ -39,7 +40,9 @@ public class DataExportService {
             MessageRepository messageRepository,
             DocumentRepository documentRepository,
             AuditEventRepository auditEventRepository,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.exportRequestRepository = exportRequestRepository;
         this.dossierRepository = dossierRepository;
         this.partiePrenanteRepository = partiePrenanteRepository;
@@ -131,25 +134,14 @@ public class DataExportService {
 
         String exportPath = exportDir.resolve(filename).toString();
 
-        Map<String, Object> exportData = new HashMap<>();
+        Map<String, Object> exportData = new LinkedHashMap<>();
         exportData.put("exportMetadata", buildExportMetadata(request));
-        exportData.put("dossiers", collectDossiers(orgId));
-        exportData.put("parties", collectParties(orgId));
-        exportData.put("activities", collectActivities(orgId));
-        exportData.put("messages", collectMessages(orgId));
+        exportData.putAll(
+                collect(orgId, request.getIncludeDocuments(), request.getIncludeAuditLogs()));
 
-        if (request.getIncludeDocuments()) {
-            exportData.put("documents", collectDocuments(orgId));
-        }
-
-        if (request.getIncludeAuditLogs()) {
-            exportData.put("auditLogs", collectAuditLogs(orgId));
-        }
-
-        if ("json".equals(request.getExportFormat())) {
-            try (FileWriter writer = new FileWriter(exportPath)) {
-                objectMapper.writerWithDefaultPrettyPrinter().writeValue(writer, exportData);
-            }
+        // Seul format produit : JSON (la demande est enregistrée en JSON quel que soit le choix).
+        try (FileWriter writer = new FileWriter(exportPath)) {
+            objectMapper.writerWithDefaultPrettyPrinter().writeValue(writer, exportData);
         }
 
         return exportPath;
@@ -164,29 +156,57 @@ public class DataExportService {
         return metadata;
     }
 
-    private List<Map<String, Object>> collectDossiers(String orgId) {
-        List<Map<String, Object>> data = new ArrayList<>();
+    /** Tables exportées, clé du fichier → table (chacune porte org_id). */
+    private static final Map<String, String> TABLES = new LinkedHashMap<>();
+
+    static {
+        TABLES.put("annonces", "annonce");
+        TABLES.put("dossiers", "dossier");
+        TABLES.put("statusHistory", "dossier_status_history");
+        TABLES.put("parties", "partie_prenante");
+        TABLES.put("activities", "activity");
+        TABLES.put("messages", "message");
+        TABLES.put("appointments", "appointment");
+        TABLES.put("tasks", "task");
+        TABLES.put("consents", "consentement");
+    }
+
+    /**
+     * Données de l'agence, table par table, lues par son identifiant explicite (le traitement est
+     * asynchrone, sans contexte d'agence). Les colonnes de secrets (chiffrées, empreintes, jetons)
+     * ne sortent pas ; les documents sont décrits (métadonnées), leurs fichiers restent stockés.
+     */
+    public Map<String, Object> collect(
+            String orgId, boolean includeDocuments, boolean includeAuditLogs) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        TABLES.forEach((key, table) -> data.put(key, rows(table, orgId)));
+        if (includeDocuments) {
+            data.put("documents", rows("document", orgId));
+        }
+        if (includeAuditLogs) {
+            data.put("auditLogs", rows("audit_event", orgId));
+        }
         return data;
     }
 
-    private List<Map<String, Object>> collectParties(String orgId) {
-        return new ArrayList<>();
-    }
-
-    private List<Map<String, Object>> collectActivities(String orgId) {
-        return new ArrayList<>();
-    }
-
-    private List<Map<String, Object>> collectMessages(String orgId) {
-        return new ArrayList<>();
-    }
-
-    private List<Map<String, Object>> collectDocuments(String orgId) {
-        return new ArrayList<>();
-    }
-
-    private List<Map<String, Object>> collectAuditLogs(String orgId) {
-        return new ArrayList<>();
+    private List<Map<String, Object>> rows(String table, String orgId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> row :
+                jdbc.queryForList("SELECT * FROM " + table + " WHERE org_id = ?", orgId)) {
+            Map<String, Object> clean = new LinkedHashMap<>();
+            row.forEach(
+                    (k, v) -> {
+                        String col = k.toLowerCase(Locale.ROOT);
+                        if (!col.endsWith("_encrypted")
+                                && !col.contains("hash")
+                                && !col.contains("token")
+                                && !col.contains("secret")) {
+                            clean.put(col, v);
+                        }
+                    });
+            out.add(clean);
+        }
+        return out;
     }
 
     private String generateDownloadUrl(Long requestId) {

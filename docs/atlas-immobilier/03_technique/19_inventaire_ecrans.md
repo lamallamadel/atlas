@@ -43,7 +43,7 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 | Fonction | Routes | Frontend existant non branché |
 |---|---|---|
 | Domaines personnalisés | `/api/v1/custom-domains` (5) | aucun |
-| Export complet des données de l'agence (admin ; utile pour la loi 09-08) | `/api/v1/data-export` (4) | service seul |
+| Export complet des données de l'agence (admin ; utile pour la loi 09-08) | `/api/v1/data-export` (4) | **Fait** : *Paramètres → Agence → Export des données*. Le fichier « prêt » était vide (toutes les collectes renvoyaient des listes vides) : il contient désormais les données de l'agence, sans secret. |
 | Signature électronique (DocuSign) | `/api/v1/esignature/**` (9) | dialogue de demande et suivi de signature |
 | Circuits de validation des documents | `/api/document-workflows` (19) | historique de versions, piste d'audit |
 | Commentaires et fils de discussion | `/api/comments/**` (13) | composants de fil et de recherche |

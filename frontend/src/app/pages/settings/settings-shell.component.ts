@@ -42,6 +42,7 @@ export function settingsGroups(manager: boolean, admin = false): SettingsGroup[]
         { path: 'agence', label: 'Informations', icon: 'building' },
         { path: 'equipe', label: 'Équipe', icon: 'users' },
         { path: 'abonnement', label: 'Abonnement', icon: 'coin' },
+        ...(admin ? [{ path: 'export', label: 'Export des données', icon: 'download' }] : []),
       ],
     });
   }

@@ -150,6 +150,16 @@ export const routes: Routes = [
             }
           },
           {
+            path: 'export',
+            loadComponent: () => import('./pages/settings/export-donnees-settings.component').then(m => m.ExportDonneesSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'SUPER_ADMIN'],
+              title: 'Export des données',
+              description: 'Toutes les données de l’agence dans un fichier, pour les garder ou les reprendre ailleurs. Réservé à l’administrateur.'
+            }
+          },
+          {
             path: 'integrations/whatsapp',
             loadComponent: () => import('./pages/settings/whatsapp-config.component').then(m => m.WhatsAppConfigComponent),
             canActivate: [RoleGuard],

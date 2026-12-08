@@ -62,6 +62,7 @@ describe('Paramètres — menu des rubriques', () => {
     expect(manager[2].links.map((l) => l.path)).toEqual(['integrations']);
     // Accès API (palier Réseau) : clés et webhooks, réservé à l'administrateur.
     const admin = settingsGroups(true, true);
+    expect(admin[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'abonnement', 'export']);
     expect(admin[2].links.map((l) => [l.path, l.label])).toEqual([['integrations', 'Intégrations'], ['api', 'Accès API']]);
   });
 

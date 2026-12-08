@@ -40,7 +40,8 @@ public class DataExportController {
 
         String orgId = TenantContext.getOrgId();
         String requestType = (String) request.getOrDefault("requestType", "full");
-        String exportFormat = (String) request.getOrDefault("exportFormat", "json");
+        // Un seul format produit (JSON) : la demande l'enregistre tel quel.
+        String exportFormat = "json";
         Boolean includeDocuments = (Boolean) request.getOrDefault("includeDocuments", true);
         Boolean includeAuditLogs = (Boolean) request.getOrDefault("includeAuditLogs", false);
 
