@@ -48,13 +48,17 @@ def fragments(path):
 
 
 CONST = re.compile(r'\bString\s+(\w+)\s*=\s*"([^"]*)"\s*;')
+# Chemin construit avec une variable au milieu (`"/api/v1/dossiers/" + id + "/closing"`) : seule
+# la fin littérale compte pour retrouver la fin de la route (`base + "/init"` → "/closing/init").
+TAIL_CONST = re.compile(r'\bString\s+(\w+)\s*=\s*"/[^";]*"\s*\+[^;]*\+\s*"(/[^"]*)"\s*;')
 
 
 def expand(text):
     """Remplace les constantes de chemin par leur valeur (`BASE + "/x"` → `"/api/…/x"`), sur
     quelques passes pour les chaînes construites en plusieurs fois (`url = BASE + "/a"`)."""
     for _ in range(3):
-        consts = dict(CONST.findall(text))
+        consts = dict(TAIL_CONST.findall(text))
+        consts.update(CONST.findall(text))
         if not consts:
             break
         changed = text

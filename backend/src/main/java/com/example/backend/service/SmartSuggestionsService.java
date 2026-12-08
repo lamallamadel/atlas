@@ -80,7 +80,10 @@ public class SmartSuggestionsService {
         Dossier dossier =
                 dossierRepository
                         .findById(dossierId)
-                        .orElseThrow(() -> new RuntimeException("Dossier not found"));
+                        .orElseThrow(
+                                () ->
+                                        new jakarta.persistence.EntityNotFoundException(
+                                                "Dossier not found: " + dossierId));
 
         List<SmartSuggestionResponse> suggestions = new ArrayList<>();
 
@@ -278,15 +281,15 @@ public class SmartSuggestionsService {
     public PrefilledMessageResponse getPrefilledMessage(Long templateId, Long dossierId) {
         String orgId = TenantContext.getOrgId();
 
-        MessageTemplate template =
-                messageTemplateRepository
-                        .findById(templateId)
-                        .orElseThrow(() -> new RuntimeException("Template not found"));
+        MessageTemplate template = visibleTemplate(templateId);
 
         Dossier dossier =
                 dossierRepository
                         .findById(dossierId)
-                        .orElseThrow(() -> new RuntimeException("Dossier not found"));
+                        .orElseThrow(
+                                () ->
+                                        new jakarta.persistence.EntityNotFoundException(
+                                                "Dossier not found: " + dossierId));
 
         Map<String, String> variables = buildVariablesMap(dossier);
         String filledContent = fillTemplate(template.getContent(), variables);
@@ -307,10 +310,7 @@ public class SmartSuggestionsService {
 
     @Transactional
     public void recordTemplateUsage(Long templateId) {
-        MessageTemplate template =
-                messageTemplateRepository
-                        .findById(templateId)
-                        .orElseThrow(() -> new RuntimeException("Template not found"));
+        MessageTemplate template = visibleTemplate(templateId);
         template.incrementUsageCount();
         messageTemplateRepository.save(template);
     }
@@ -391,5 +391,20 @@ public class SmartSuggestionsService {
     private String getCurrentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null ? authentication.getName() : "system";
+    }
+
+    /**
+     * Modèle de l'agence ou partagé ({@code default}) : {@code message_template} n'a pas de filtre
+     * d'agence (lot T4 : une agence lisait ou comptait les modèles d'une autre par leur id).
+     */
+    private MessageTemplate visibleTemplate(Long templateId) {
+        String orgId = TenantContext.getOrgId();
+        return messageTemplateRepository
+                .findById(templateId)
+                .filter(t -> "default".equals(t.getOrgId()) || t.getOrgId().equals(orgId))
+                .orElseThrow(
+                        () ->
+                                new jakarta.persistence.EntityNotFoundException(
+                                        "Template not found: " + templateId));
     }
 }

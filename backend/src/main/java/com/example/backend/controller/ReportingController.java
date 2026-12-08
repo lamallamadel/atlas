@@ -634,24 +634,13 @@ public class ReportingController {
             @Parameter(description = "Organization ID") @RequestParam(required = false)
                     String orgId) {
 
-        String effectiveOrgId = orgOf(orgId);
-
-        java.util.Map<String, Object> response = new java.util.HashMap<>();
-        response.put("status", "success");
-        response.put("definition", definition);
-
-        java.util.List<java.util.Map<String, Object>> mockResults = new java.util.ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            java.util.Map<String, Object> row = new java.util.HashMap<>();
-            row.put("date", "2024-01-" + String.format("%02d", i + 1));
-            row.put("status", new String[] {"NEW", "QUALIFIED", "WON"}[i % 3]);
-            row.put("dossierCount", 10 + (int) (Math.random() * 50));
-            row.put("conversionRate", 0.2 + Math.random() * 0.3);
-            mockResults.add(row);
-        }
-        response.put("results", mockResults);
-
-        return ResponseEntity.ok(response);
+        orgOf(orgId);
+        // Les chiffres renvoyés ici étaient tirés au hasard (Math.random) et présentés comme un
+        // rapport. Aucun moteur de rapport personnalisé n'existe : 501 plutôt que de faux chiffres
+        // (lot T4).
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_IMPLEMENTED,
+                "CUSTOM_REPORT_NOT_AVAILABLE: le rapport personnalisé n'est pas encore disponible.");
     }
 
     @GetMapping("/dimensions")

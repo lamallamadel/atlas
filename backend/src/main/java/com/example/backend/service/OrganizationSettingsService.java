@@ -28,14 +28,17 @@ public class OrganizationSettingsService {
     private final OrganizationSettingsRepository organizationSettingsRepository;
     private final FieldEncryptionService fieldEncryptionService;
     private final ObjectMapper objectMapper;
+    private final com.example.backend.integrations.WhatsAppMetaClient whatsAppMetaClient;
 
     public OrganizationSettingsService(
             OrganizationSettingsRepository organizationSettingsRepository,
             FieldEncryptionService fieldEncryptionService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            com.example.backend.integrations.WhatsAppMetaClient whatsAppMetaClient) {
         this.organizationSettingsRepository = organizationSettingsRepository;
         this.fieldEncryptionService = fieldEncryptionService;
         this.objectMapper = objectMapper;
+        this.whatsAppMetaClient = whatsAppMetaClient;
     }
 
     @Transactional(readOnly = true)
@@ -660,14 +663,20 @@ public class OrganizationSettingsService {
             return IntegrationTestResponse.failure("WhatsApp phone number ID is required");
         }
 
-        logger.info("WhatsApp connection test successful for phone number ID: {}", phoneNumberId);
-
+        // Vraie lecture du numéro chez Meta (lot T4 : le « test » répondait « configuré » sans
+        // rien appeler).
+        try {
+            whatsAppMetaClient.phoneNumber(phoneNumberId, accessToken);
+        } catch (com.example.backend.integrations.WhatsAppMetaClient.MetaCheckException e) {
+            return IntegrationTestResponse.failure(
+                    "Meta refuse ces identifiants : " + e.getMessage());
+        } catch (RuntimeException e) {
+            return IntegrationTestResponse.failure("Meta injoignable : réessayez plus tard.");
+        }
         Map<String, Object> details = new HashMap<>();
         details.put("provider", "WhatsApp Cloud API");
         details.put("phoneNumberId", phoneNumberId);
-
-        return IntegrationTestResponse.success(
-                "WhatsApp connection configured successfully", details);
+        return IntegrationTestResponse.success("Numéro WhatsApp lu chez Meta.", details);
     }
 
     private IntegrationTestResponse testEmailConnection(IntegrationTestRequest request) {
@@ -687,12 +696,9 @@ public class OrganizationSettingsService {
             return IntegrationTestResponse.failure("Email API key is required");
         }
 
-        logger.info("Email connection test successful for provider: {}", provider);
-
-        Map<String, Object> details = new HashMap<>();
-        details.put("provider", provider);
-
-        return IntegrationTestResponse.success("Email connection configured successfully", details);
+        // Aucun appel au fournisseur ici : on ne prétend pas que la connexion marche (lot T4).
+        return IntegrationTestResponse.failure(
+                "NOT_VERIFIED : champs e-mail complets, connexion non vérifiée par Atlas.");
     }
 
     private IntegrationTestResponse testSmsConnection(IntegrationTestRequest request) {
@@ -718,12 +724,8 @@ public class OrganizationSettingsService {
             return IntegrationTestResponse.failure("SMS auth token is required");
         }
 
-        logger.info("SMS connection test successful for provider: {}", provider);
-
-        Map<String, Object> details = new HashMap<>();
-        details.put("provider", provider);
-        details.put("accountSid", accountSid);
-
-        return IntegrationTestResponse.success("SMS connection configured successfully", details);
+        // Aucun appel au fournisseur ici : on ne prétend pas que la connexion marche (lot T4).
+        return IntegrationTestResponse.failure(
+                "NOT_VERIFIED : champs SMS complets, connexion non vérifiée par Atlas.");
     }
 }

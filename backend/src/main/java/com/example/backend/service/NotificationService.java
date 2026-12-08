@@ -257,7 +257,13 @@ public class NotificationService {
                 String.format(
                         "/%s/%d/comments/%d", entityType.name().toLowerCase(), entityId, commentId);
 
-        createInAppNotification("default", null, recipient, "New Mention", message, actionUrl);
+        createInAppNotification(
+                com.example.backend.util.TenantContext.getOrgId(),
+                null,
+                recipient,
+                "New Mention",
+                message,
+                actionUrl);
     }
 
     @Transactional
@@ -275,6 +281,12 @@ public class NotificationService {
                 String.format(
                         "/%s/%d/comments/%d", entityType.name().toLowerCase(), entityId, commentId);
 
-        createInAppNotification("default", null, recipient, "New Comment", message, actionUrl);
+        createInAppNotification(
+                com.example.backend.util.TenantContext.getOrgId(),
+                null,
+                recipient,
+                "New Comment",
+                message,
+                actionUrl);
     }
 }

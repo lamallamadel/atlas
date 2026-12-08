@@ -1,3 +1,19 @@
+# Changelog — v0.45-tests-t4h-2026-12-08
+
+**Lot T4, huitième et dernière partie : les 22 dernières routes d'écriture.** Toutes les routes d'écriture de l'API ont maintenant au moins un test (0 sur 338 sans test). L'inventaire reconnaît aussi les chemins construits avec une variable au milieu (`"/dossiers/" + id + "/closing"` puis `base + "/init"`).
+
+**Failles corrigées (chacune reproduite d'abord par un test) :**
+- **Modèles de messages** : `message_template` n'a pas de filtre d'agence ; « préremplir » et « compter l'usage » chargeaient un modèle par son seul id, y compris celui d'une autre agence. Modèle de l'agence ou partagé (`default`) seulement, 404 sinon. Le registre des tables sans filtre le classe désormais en données d'agence : le balayage d'isolation le couvre.
+- **Filtres enregistrés** : un filtre privé se lisait par son id depuis toute l'agence → 404 hors de son auteur ; modifier ou supprimer celui d'un collègue → 403 (500 avant).
+- **Tableaux Metabase intégrés** : la durée du lien signé était choisie par le client sans limite (un lien valable des années) → une heure au plus ; sans secret Metabase configuré, les liens étaient signés avec la clé d'exemple publique → 503 `METABASE_NOT_CONFIGURED`.
+
+**Bugs corrigés :**
+- **Notifications de mention et de commentaire** : créées dans l'organisation `default`, jamais visibles par l'agence. Elles vont désormais dans l'agence. Notification interne : lien vers un chemin de l'application seulement, dossier de l'agence obligatoire.
+- **Test de connexion d'une intégration** : répondait « connexion configurée avec succès » sans rien appeler. WhatsApp : lecture réelle du numéro chez Meta ; e-mail et SMS : « NOT_VERIFIED » (aucun fournisseur interrogé ici).
+- **Rapport personnalisé** (`POST /api/v1/reports/custom`) : renvoyait des chiffres tirés au hasard présentés comme un rapport → 501 `CUSTOM_REPORT_NOT_AVAILABLE` (aucun écran routé ne l'utilise).
+- **Rapports programmés** : rapport d'une autre agence ou inconnu → 404 (500 avant).
+- **Agence en lecture seule** : l'agent IA et l'ouverture d'un tableau Metabase (lectures faites en POST) répondaient 402 ; ils restent ouverts.
+
 # Changelog — v0.44-tests-t4g-2026-12-08
 
 **Lot T4, septième partie : intégrations et API** (webhooks sortants, domaines personnalisés, import de leads, modèles et diagnostics WhatsApp, SSL de la marque blanche).

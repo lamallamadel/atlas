@@ -69,10 +69,14 @@ public class ScheduledReportService {
         ScheduledReportEntity entity =
                 scheduledReportRepository
                         .findById(id)
-                        .orElseThrow(() -> new RuntimeException("Scheduled report not found"));
+                        .orElseThrow(
+                                () ->
+                                        new jakarta.persistence.EntityNotFoundException(
+                                                "Scheduled report not found: " + id));
 
         if (!entity.getOrgId().equals(orgId)) {
-            throw new RuntimeException("Access denied");
+            throw new jakarta.persistence.EntityNotFoundException(
+                    "Scheduled report not found: " + id);
         }
 
         return mapToResponse(entity);
@@ -84,10 +88,14 @@ public class ScheduledReportService {
         ScheduledReportEntity entity =
                 scheduledReportRepository
                         .findById(id)
-                        .orElseThrow(() -> new RuntimeException("Scheduled report not found"));
+                        .orElseThrow(
+                                () ->
+                                        new jakarta.persistence.EntityNotFoundException(
+                                                "Scheduled report not found: " + id));
 
         if (!entity.getOrgId().equals(orgId)) {
-            throw new RuntimeException("Access denied");
+            throw new jakarta.persistence.EntityNotFoundException(
+                    "Scheduled report not found: " + id);
         }
 
         entity.setName(request.getName());
@@ -115,10 +123,14 @@ public class ScheduledReportService {
         ScheduledReportEntity entity =
                 scheduledReportRepository
                         .findById(id)
-                        .orElseThrow(() -> new RuntimeException("Scheduled report not found"));
+                        .orElseThrow(
+                                () ->
+                                        new jakarta.persistence.EntityNotFoundException(
+                                                "Scheduled report not found: " + id));
 
         if (!entity.getOrgId().equals(orgId)) {
-            throw new RuntimeException("Access denied");
+            throw new jakarta.persistence.EntityNotFoundException(
+                    "Scheduled report not found: " + id);
         }
 
         scheduledReportRepository.delete(entity);

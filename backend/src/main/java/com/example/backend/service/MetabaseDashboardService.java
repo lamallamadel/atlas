@@ -42,13 +42,12 @@ public class MetabaseDashboardService {
         String dashboardId = request.getDashboardId();
         Map<String, Object> params =
                 request.getParams() != null ? request.getParams() : new HashMap<>();
-        Long expirationMinutes =
-                request.getExpirationMinutes() != null ? request.getExpirationMinutes() : 10L;
+        long expirationMinutes = boundedMinutes(request.getExpirationMinutes());
 
         Instant expiration = Instant.now().plus(expirationMinutes, ChronoUnit.MINUTES);
 
         Map<String, Object> payload = new HashMap<>();
-        payload.put("resource", Map.of("dashboard", Integer.parseInt(dashboardId)));
+        payload.put("resource", Map.of("dashboard", numericId("dashboardId", dashboardId)));
         payload.put("params", params);
         payload.put("exp", expiration.getEpochSecond());
 
@@ -64,14 +63,11 @@ public class MetabaseDashboardService {
 
     public MetabaseEmbedResponse generateQuestionEmbedUrl(
             String questionId, Map<String, Object> params, Long expirationMinutes) {
-        if (expirationMinutes == null) {
-            expirationMinutes = 10L;
-        }
-
-        Instant expiration = Instant.now().plus(expirationMinutes, ChronoUnit.MINUTES);
+        Instant expiration =
+                Instant.now().plus(boundedMinutes(expirationMinutes), ChronoUnit.MINUTES);
 
         Map<String, Object> payload = new HashMap<>();
-        payload.put("resource", Map.of("question", Integer.parseInt(questionId)));
+        payload.put("resource", Map.of("question", numericId("questionId", questionId)));
         payload.put("params", params != null ? params : new HashMap<>());
         payload.put("exp", expiration.getEpochSecond());
 
@@ -127,7 +123,32 @@ public class MetabaseDashboardService {
         }
     }
 
+    /** Lien intégré court : 10 minutes par défaut, jamais plus d'une heure (lot T4). */
+    private static long boundedMinutes(Long requested) {
+        long minutes = requested == null ? 10L : requested;
+        return Math.max(1L, Math.min(60L, minutes));
+    }
+
+    private static int numericId(String name, String value) {
+        try {
+            return Integer.parseInt(value == null ? "" : value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(name + " : identifiant numérique attendu");
+        }
+    }
+
+    /**
+     * Sans secret partagé avec Metabase (ou avec la valeur d'exemple), aucun jeton n'est signé :
+     * 503 au lieu d'un lien signé par une clé connue de tous (lot T4).
+     */
     private String generateJwtToken(Map<String, Object> claims, Instant expiration) {
+        if (metabaseSecretKey == null
+                || metabaseSecretKey.isBlank()
+                || "your-secret-key-here".equals(metabaseSecretKey)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "METABASE_NOT_CONFIGURED: tableaux intégrés indisponibles.");
+        }
         SecretKey key = Keys.hmacShaKeyFor(metabaseSecretKey.getBytes(StandardCharsets.UTF_8));
 
         return Jwts.builder()

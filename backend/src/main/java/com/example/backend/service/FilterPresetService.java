@@ -45,6 +45,15 @@ public class FilterPresetService {
                                 () ->
                                         new EntityNotFoundException(
                                                 "Filter preset not found with id: " + id));
+        // Un filtre privé n'est visible que de son auteur (lot T4) ; partagés et prédéfinis
+        // restent visibles de toute l'agence.
+        boolean visible =
+                Boolean.TRUE.equals(entity.getIsShared())
+                        || Boolean.TRUE.equals(entity.getIsPredefined())
+                        || getCurrentUserId().equals(entity.getCreatedBy());
+        if (!visible) {
+            throw new EntityNotFoundException("Filter preset not found with id: " + id);
+        }
 
         return filterPresetMapper.toResponse(entity);
     }
@@ -92,12 +101,14 @@ public class FilterPresetService {
                                                 "Filter preset not found with id: " + id));
 
         if (entity.getIsPredefined()) {
-            throw new IllegalStateException("Cannot update predefined filter preset");
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Cannot update predefined filter preset");
         }
 
         String currentUserId = getCurrentUserId();
         if (!entity.getCreatedBy().equals(currentUserId)) {
-            throw new IllegalStateException("Cannot update filter preset created by another user");
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Cannot update filter preset created by another user");
         }
 
         filterPresetMapper.updateEntity(entity, request);
@@ -116,12 +127,14 @@ public class FilterPresetService {
                                                 "Filter preset not found with id: " + id));
 
         if (entity.getIsPredefined()) {
-            throw new IllegalStateException("Cannot delete predefined filter preset");
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Cannot delete predefined filter preset");
         }
 
         String currentUserId = getCurrentUserId();
         if (!entity.getCreatedBy().equals(currentUserId)) {
-            throw new IllegalStateException("Cannot delete filter preset created by another user");
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Cannot delete filter preset created by another user");
         }
 
         filterPresetRepository.delete(entity);

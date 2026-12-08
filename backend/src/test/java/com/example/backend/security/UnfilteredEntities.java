@@ -75,6 +75,15 @@ final class UnfilteredEntities {
         add("AppointmentReminderMetricsEntity", Kind.AGENCY_DATA, "mesures des rappels par agence");
         add("ConsentRequest", Kind.AGENCY_DATA, "demande d'accord liée à un dossier de l'agence");
 
+        add(
+                "MessageTemplate",
+                Kind.AGENCY_DATA,
+                "modèles de l'agence ou partagés (default), lus avec l'agence (lot T4)");
+        add(
+                "SuggestionTemplate",
+                Kind.AGENCY_DATA,
+                "modèles de l'agence ou partagés (default), listés avec l'agence");
+
         add("MandateEntity", Kind.CROSS_ORG, "ADR 0005 : MandateLifecycleService");
         add("MandateRequestEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
         add("MandateProposalEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
@@ -113,9 +122,6 @@ final class UnfilteredEntities {
                 "lot T2 : ses préférences seulement");
         add("UserPreferences", Kind.KEYED_BY_ORG_OR_USER, "préférences v2, par utilisateur");
         add("TenantOnboardingEntity", Kind.KEYED_BY_ORG_OR_USER, "agence et utilisateur du jeton");
-
-        add("MessageTemplate", Kind.GLOBAL, "modèles de messages communs");
-        add("SuggestionTemplate", Kind.GLOBAL, "modèles de suggestions communs");
         add("PhoneVerificationEntity", Kind.GLOBAL, "inscription d'un propriétaire, par numéro");
         add("PortalAlertEntity", Kind.GLOBAL, "alertes des visiteurs du portail, par numéro");
     }

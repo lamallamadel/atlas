@@ -29,11 +29,15 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final NotificationMapper notificationMapper;
+    private final com.example.backend.repository.DossierRepository dossierRepository;
 
     public NotificationController(
-            NotificationService notificationService, NotificationMapper notificationMapper) {
+            NotificationService notificationService,
+            NotificationMapper notificationMapper,
+            com.example.backend.repository.DossierRepository dossierRepository) {
         this.notificationService = notificationService;
         this.notificationMapper = notificationMapper;
+        this.dossierRepository = dossierRepository;
     }
 
     @PostMapping
@@ -140,6 +144,18 @@ public class NotificationController {
     public ResponseEntity<NotificationResponse> createInAppNotification(
             @Valid @RequestBody InAppNotificationRequest request) {
         String orgId = TenantContext.getOrgId();
+        // Lien interne à l'application seulement ; dossier de l'agence (lot T4).
+        String actionUrl = request.getActionUrl();
+        if (actionUrl != null
+                && !actionUrl.isBlank()
+                && (!actionUrl.startsWith("/") || actionUrl.startsWith("//"))) {
+            throw new IllegalArgumentException("actionUrl : chemin interne attendu (/pro/…)");
+        }
+        if (request.getDossierId() != null
+                && dossierRepository.findById(request.getDossierId()).isEmpty()) {
+            throw new jakarta.persistence.EntityNotFoundException(
+                    "Dossier introuvable : " + request.getDossierId());
+        }
 
         NotificationEntity notification =
                 notificationService.createInAppNotification(
