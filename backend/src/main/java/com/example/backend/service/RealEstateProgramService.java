@@ -37,7 +37,7 @@ public class RealEstateProgramService {
         program.setCity(request.getCity());
         program.setDeliveryDate(request.getDeliveryDate());
         program.setStatus(ProgramStatus.DRAFT);
-        
+
         LocalDateTime now = LocalDateTime.now();
         program.setCreatedAt(now);
         program.setUpdatedAt(now);
@@ -56,10 +56,65 @@ public class RealEstateProgramService {
     @Transactional(readOnly = true)
     public RealEstateProgramDto getById(Long id) {
         String orgId = TenantContext.getOrgId();
-        RealEstateProgram program = repository.findById(id)
+        RealEstateProgram program =
+                repository
+                        .findById(id)
+                        .filter(p -> p.getOrgId().equals(orgId))
+                        .orElseThrow(() -> new EntityNotFoundException("Program not found"));
+        return mapToDto(program);
+    }
+
+    /** Modification partielle : seuls les champs présents changent ; visite 3D vérifiée. */
+    @Transactional
+    public RealEstateProgramDto update(Long id, java.util.Map<String, Object> changes) {
+        RealEstateProgram program = own(id);
+        if (changes.containsKey("name")) {
+            String name = str(changes.get("name"));
+            if (name == null) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "NAME_REQUIRED: le nom du programme est obligatoire.");
+            }
+            program.setName(name);
+        }
+        if (changes.containsKey("description"))
+            program.setDescription(str(changes.get("description")));
+        if (changes.containsKey("location")) program.setLocation(str(changes.get("location")));
+        if (changes.containsKey("city")) program.setCity(str(changes.get("city")));
+        if (changes.containsKey("deliveryDate")) {
+            String d = str(changes.get("deliveryDate"));
+            program.setDeliveryDate(d == null ? null : java.time.LocalDate.parse(d));
+        }
+        if (changes.containsKey("virtualTourUrl")) {
+            program.setVirtualTourUrl(
+                    com.example.backend.neuf.VirtualTours.check(
+                            str(changes.get("virtualTourUrl"))));
+        }
+        program.setUpdatedAt(LocalDateTime.now());
+        return mapToDto(repository.save(program));
+    }
+
+    /** Publié (ACTIVE) : visible sur le portail et réservable en ligne ; sinon brouillon. */
+    @Transactional
+    public RealEstateProgramDto setPublished(Long id, boolean published) {
+        RealEstateProgram program = own(id);
+        program.setStatus(published ? ProgramStatus.ACTIVE : ProgramStatus.DRAFT);
+        program.setUpdatedAt(LocalDateTime.now());
+        return mapToDto(repository.save(program));
+    }
+
+    private RealEstateProgram own(Long id) {
+        String orgId = TenantContext.getOrgId();
+        return repository
+                .findById(id)
                 .filter(p -> p.getOrgId().equals(orgId))
                 .orElseThrow(() -> new EntityNotFoundException("Program not found"));
-        return mapToDto(program);
+    }
+
+    private static String str(Object v) {
+        if (v == null) return null;
+        String s = v.toString().trim();
+        return s.isEmpty() ? null : s;
     }
 
     private RealEstateProgramDto mapToDto(RealEstateProgram entity) {
@@ -76,6 +131,8 @@ public class RealEstateProgramService {
         dto.setMinPrice(entity.getMinPrice());
         dto.setCurrency(entity.getCurrency());
         dto.setBrochureUrl(entity.getBrochureUrl());
+        dto.setVirtualTourUrl(entity.getVirtualTourUrl());
+        dto.setViewCount(entity.getViewCount());
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setUpdatedAt(entity.getUpdatedAt());
         return dto;

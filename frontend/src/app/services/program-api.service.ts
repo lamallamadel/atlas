@@ -18,6 +18,10 @@ export interface Program {
   availableLots: number;
   minPrice?: number | null;
   currency?: string;
+  /** DRAFT : visible de l'agence seule ; ACTIVE : publié sur le portail, réservation en ligne ouverte. */
+  status?: 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  virtualTourUrl?: string | null;
+  viewCount?: number;
 }
 export interface CreateProgram { name: string; city?: string; location?: string; description?: string; deliveryDate?: string }
 
@@ -32,6 +36,7 @@ export interface ProgramLot {
   bathrooms?: number | null;
   price: number;
   status: LotStatus;
+  virtualTourUrl?: string | null;
 }
 export interface CreateLot { lotNumber: string; type: LotType; price: number; surface?: number; floorNumber?: number; bedrooms?: number }
 
@@ -44,7 +49,24 @@ export interface LotReservation {
   depositAmount?: number | null;
   reservationDate?: string;
   expiryDate?: string | null;
+  /** AGENT : réservée par l'agence ; ONLINE : par l'acheteur sur le portail. */
+  channel?: 'AGENT' | 'ONLINE';
 }
+
+/** Statistiques d'un programme (consultations de la page publique, réservations, ventes). */
+export interface ProgramStats {
+  views: number;
+  onlineReservations: number;
+  agencyReservations: number;
+  pendingReservations: number;
+  confirmedSales: number;
+  cancelledReservations: number;
+  lotsSold: number;
+  lotsAvailable: number;
+  lotsTotal: number;
+  salesAmount: number;
+}
+export type ProgramChanges = Partial<Pick<Program, 'name' | 'description' | 'location' | 'city' | 'deliveryDate' | 'virtualTourUrl'>>;
 
 /** L'écran affiche lui-même l'erreur (lot déjà pris, réservation expirée…). */
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
@@ -58,6 +80,15 @@ export class ProgramApiService {
   list(): Observable<Program[]> { return this.http.get<Program[]>(this.base); }
   get(id: number): Observable<Program> { return this.http.get<Program>(`${this.base}/${id}`); }
   create(body: CreateProgram): Observable<Program> { return this.http.post<Program>(this.base, body, silent()); }
+  update(id: number, changes: ProgramChanges): Observable<Program> {
+    return this.http.patch<Program>(`${this.base}/${id}`, changes, silent());
+  }
+  publish(id: number): Observable<Program> { return this.http.post<Program>(`${this.base}/${id}/publish`, {}, silent()); }
+  unpublish(id: number): Observable<Program> { return this.http.post<Program>(`${this.base}/${id}/unpublish`, {}, silent()); }
+  stats(id: number): Observable<ProgramStats> { return this.http.get<ProgramStats>(`${this.base}/${id}/stats`); }
+  updateLot(programId: number, lotId: number, changes: { price?: number; virtualTourUrl?: string | null }): Observable<ProgramLot> {
+    return this.http.patch<ProgramLot>(`${this.base}/${programId}/lots/${lotId}`, changes, silent());
+  }
   lots(programId: number): Observable<ProgramLot[]> { return this.http.get<ProgramLot[]>(`${this.base}/${programId}/lots`); }
   addLot(programId: number, body: CreateLot): Observable<ProgramLot> {
     return this.http.post<ProgramLot>(`${this.base}/${programId}/lots`, body, silent());

@@ -13,6 +13,9 @@ export const PORTAIL_ROUTES: Routes = [
   { path: 'annonces/:id', component: AnnonceDetailComponent },
   // Lot 4 : page publique d'une agence (/agences/<nom>-<clé>).
   { path: 'agences/:slug', loadComponent: () => import('./agence/agency-page.component').then(m => m.AgencyPageComponent) },
+  // Programmes neufs publiés : visite 3D, simulateur de crédit, réservation en ligne d'un lot.
+  { path: 'programmes', loadComponent: () => import('./programmes/programmes-list.component').then(m => m.ProgrammesListComponent) },
+  { path: 'programmes/:id', loadComponent: () => import('./programmes/programme-page.component').then(m => m.ProgrammePageComponent) },
   { path: 'mentions-legales', component: MentionsLegalesComponent },
   { path: 'confidentialite', component: ConfidentialiteComponent },
   { path: 'consentement/:token', component: ConsentementComponent },

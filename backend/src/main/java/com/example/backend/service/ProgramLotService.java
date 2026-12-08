@@ -21,7 +21,8 @@ public class ProgramLotService {
     private final ProgramLotRepository lotRepository;
     private final RealEstateProgramRepository programRepository;
 
-    public ProgramLotService(ProgramLotRepository lotRepository, RealEstateProgramRepository programRepository) {
+    public ProgramLotService(
+            ProgramLotRepository lotRepository, RealEstateProgramRepository programRepository) {
         this.lotRepository = lotRepository;
         this.programRepository = programRepository;
     }
@@ -29,10 +30,12 @@ public class ProgramLotService {
     @Transactional
     public ProgramLotDto createLot(Long programId, CreateLotRequest request) {
         String orgId = TenantContext.getOrgId();
-        
-        RealEstateProgram program = programRepository.findById(programId)
-                .filter(p -> p.getOrgId().equals(orgId))
-                .orElseThrow(() -> new EntityNotFoundException("Program not found"));
+
+        RealEstateProgram program =
+                programRepository
+                        .findById(programId)
+                        .filter(p -> p.getOrgId().equals(orgId))
+                        .orElseThrow(() -> new EntityNotFoundException("Program not found"));
 
         ProgramLot lot = new ProgramLot();
         lot.setOrgId(orgId);
@@ -47,7 +50,7 @@ public class ProgramLotService {
         lot.setStatus(LotStatus.AVAILABLE);
         lot.setPlanImageUrl(request.getPlanImageUrl());
         lot.setVirtualTourUrl(request.getVirtualTourUrl());
-        
+
         LocalDateTime now = LocalDateTime.now();
         lot.setCreatedAt(now);
         lot.setUpdatedAt(now);
@@ -57,13 +60,52 @@ public class ProgramLotService {
         // Update program counters
         program.setTotalLots(program.getTotalLots() + 1);
         program.setAvailableLots(program.getAvailableLots() + 1);
-        
-        if (program.getMinPrice() == null || request.getPrice().compareTo(program.getMinPrice()) < 0) {
+
+        if (program.getMinPrice() == null
+                || request.getPrice().compareTo(program.getMinPrice()) < 0) {
             program.setMinPrice(request.getPrice());
         }
-        
+
         programRepository.save(program);
 
+        return mapToDto(saved);
+    }
+
+    /** Prix, plan ou visite 3D d'un lot du programme ; le prix d'appel du programme suit. */
+    @Transactional
+    public ProgramLotDto updateLot(
+            Long programId, Long lotId, java.util.Map<String, Object> changes) {
+        String orgId = TenantContext.getOrgId();
+        ProgramLot lot =
+                lotRepository
+                        .findById(lotId)
+                        .filter(l -> l.getOrgId().equals(orgId))
+                        .filter(l -> l.getProgram().getId().equals(programId))
+                        .orElseThrow(() -> new EntityNotFoundException("Lot not found"));
+        if (changes.containsKey("virtualTourUrl")) {
+            Object v = changes.get("virtualTourUrl");
+            lot.setVirtualTourUrl(
+                    com.example.backend.neuf.VirtualTours.check(v == null ? null : v.toString()));
+        }
+        if (changes.containsKey("price") && changes.get("price") != null) {
+            java.math.BigDecimal price = new java.math.BigDecimal(changes.get("price").toString());
+            if (price.signum() <= 0) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "PRICE_REQUIRED: le prix doit être positif.");
+            }
+            lot.setPrice(price);
+        }
+        lot.setUpdatedAt(java.time.LocalDateTime.now());
+        ProgramLot saved = lotRepository.save(lot);
+        RealEstateProgram program = saved.getProgram();
+        program.setMinPrice(
+                lotRepository.findByProgramId(programId).stream()
+                        .map(ProgramLot::getPrice)
+                        .filter(java.util.Objects::nonNull)
+                        .min(java.math.BigDecimal::compareTo)
+                        .orElse(null));
+        programRepository.save(program);
         return mapToDto(saved);
     }
 

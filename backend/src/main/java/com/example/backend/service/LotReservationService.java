@@ -41,6 +41,15 @@ public class LotReservationService {
 
     @Transactional
     public LotReservationDto reserveLot(Long lotId, CreateReservationRequest request) {
+        return reserveLot(lotId, request, "AGENT");
+    }
+
+    /**
+     * Réservation saisie par l'agence (AGENT) ou demandée par l'acheteur sur le portail (ONLINE).
+     */
+    @Transactional
+    public LotReservationDto reserveLot(
+            Long lotId, CreateReservationRequest request, String channel) {
         String orgId = TenantContext.getOrgId();
 
         ProgramLot lot =
@@ -65,6 +74,7 @@ public class LotReservationService {
         reservation.setLot(lot);
         reservation.setDossier(dossier);
         reservation.setStatus(ReservationStatus.PENDING);
+        reservation.setChannel(channel);
         reservation.setDepositAmount(request.getDepositAmount());
 
         LocalDateTime now = LocalDateTime.now();
@@ -158,6 +168,7 @@ public class LotReservationService {
         dto.setLotId(entity.getLot().getId());
         dto.setDossierId(entity.getDossier().getId());
         dto.setDossierName(entity.getDossier().getLeadName());
+        dto.setChannel(entity.getChannel());
         dto.setStatus(entity.getStatus());
         dto.setDepositAmount(entity.getDepositAmount());
         dto.setReservationDate(entity.getReservationDate());
@@ -168,7 +179,22 @@ public class LotReservationService {
         return dto;
     }
 
-    private static boolean isExpired(LotReservation reservation) {
+    /** Disponible pour l'acheteur : libre, ou réservé seulement par des demandes expirées. */
+    public boolean availableNow(ProgramLot lot) {
+        if (lot.getStatus() == LotStatus.AVAILABLE) {
+            return true;
+        }
+        if (lot.getStatus() != LotStatus.RESERVED) {
+            return false;
+        }
+        List<LotReservation> pending =
+                reservationRepository.findByLotId(lot.getId()).stream()
+                        .filter(r -> r.getStatus() == ReservationStatus.PENDING)
+                        .toList();
+        return !pending.isEmpty() && pending.stream().allMatch(LotReservationService::isExpired);
+    }
+
+    public static boolean isExpired(LotReservation reservation) {
         return reservation.getExpiryDate() != null
                 && reservation.getExpiryDate().isBefore(LocalDateTime.now());
     }

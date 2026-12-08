@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ProgrammesComponent } from './programmes.component';
 import { ProgrammeDetailComponent, reservationLabel } from './programme-detail.component';
-import { ProgramApiService, Program, ProgramLot, LotReservation } from '../../services/program-api.service';
+import { ProgramApiService, Program, ProgramLot, LotReservation, ProgramStats } from '../../services/program-api.service';
 import { DossierApiService } from '../../services/dossier-api.service';
 import { NAV_GROUPS, NavContext, visibleGroups } from '../../layout/navigation';
 
@@ -14,6 +14,7 @@ const lots: ProgramLot[] = [
   { id: 11, programId: 5, lotNumber: 'A1', type: 'APARTMENT', surface: 82, floorNumber: 3, bedrooms: 2, price: 900000, status: 'RESERVED' },
   { id: 12, programId: 5, lotNumber: 'A2', type: 'APARTMENT', surface: 64, floorNumber: 1, bedrooms: 1, price: 750000, status: 'AVAILABLE' },
 ];
+const stats: ProgramStats = { views: 42, onlineReservations: 1, agencyReservations: 2, pendingReservations: 1, confirmedSales: 1, cancelledReservations: 1, lotsSold: 1, lotsTotal: 2, lotsAvailable: 1, salesAmount: 900000 };
 const pending: LotReservation = { id: 30, lotId: 11, dossierId: 77, dossierName: 'Samira B.', status: 'PENDING', depositAmount: 20000, reservationDate: '2026-12-05T10:00:00', expiryDate: '2099-12-12T10:00:00' };
 
 function button(el: HTMLElement, label: string): HTMLButtonElement {
@@ -73,6 +74,11 @@ describe('Programme : lots et réservations', () => {
       reserve: vi.fn(() => of(pending)),
       confirm: vi.fn(() => of({ ...pending, status: 'CONFIRMED' })),
       cancel: vi.fn(() => of({ ...pending, status: 'CANCELLED' })),
+      stats: vi.fn(() => of(stats)),
+      update: vi.fn((_id: number, c: object) => of({ ...program, ...c })),
+      publish: vi.fn(() => of({ ...program, status: 'ACTIVE' })),
+      unpublish: vi.fn(() => of({ ...program, status: 'DRAFT' })),
+      updateLot: vi.fn(() => of(lots[1])),
     };
     const dossiers = { list: vi.fn(() => of({ content: [{ id: 91, leadName: 'Karim T.', leadPhone: '+212600000001' }], totalElements: 1 })) };
     TestBed.configureTestingModule({
@@ -148,5 +154,51 @@ describe('Programme : lots et réservations', () => {
     fixture.detectChanges();
     button(el, 'Enregistrer le lot').click();
     expect(api.addLot).toHaveBeenCalledWith(5, { lotNumber: 'B1', type: 'APARTMENT', price: 980000, surface: 95 });
+  });
+
+  it('shows the programme statistics and an online reservation as such', () => {
+    const { el, api } = setup();
+    expect(api.stats).toHaveBeenCalledWith(5);
+    const card = Array.from(el.querySelectorAll('.prg-stats div')).map((d) => `${text(d.querySelector('dt'))} ${text(d.querySelector('dd'))}`).join(' | ');
+    expect(card).toContain('Consultations de la page publique 42');
+    expect(card).toContain('Réservations en ligne 1');
+    expect(card).toContain('Réservations par l’agence 2');
+    expect(card).toContain('Lots vendus 1 sur 2');
+    expect(card).toMatch(/Montant des ventes 900\s000 MAD/);
+    expect(text(el)).toContain('1 réservation annulée ou expirée.');
+  });
+
+  it('publishes the programme, then links to its public page', () => {
+    const { el, fixture, api } = setup();
+    expect(text(el)).toContain('Non publié');
+    button(el, 'Publier sur le portail').click();
+    fixture.detectChanges();
+    expect(api.publish).toHaveBeenCalledWith(5);
+    expect(text(el)).toContain('En ligne sur le portail');
+    expect(el.querySelector('a[href="/programmes/5"]')?.textContent).toContain('Voir la page publique');
+    button(el, 'Retirer du portail').click();
+    expect(api.unpublish).toHaveBeenCalledWith(5);
+  });
+
+  it('saves the public presentation and a lot 3D tour; shows the server refusal', async () => {
+    const { el, fixture, api } = setup();
+    await fixture.whenStable();
+    fill(el, 'description', 'Vue mer, piscine.');
+    fill(el, 'virtualTourUrl', 'https://my.matterport.com/show/?m=abc');
+    fixture.detectChanges();
+    button(el, 'Enregistrer la présentation').click();
+    expect(api.update).toHaveBeenCalledWith(5, { description: 'Vue mer, piscine.', virtualTourUrl: 'https://my.matterport.com/show/?m=abc' });
+
+    const row = Array.from(el.querySelectorAll('tbody tr'))[1] as HTMLElement;
+    button(row, 'Ajouter une visite 3D').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    api.updateLot.mockReturnValueOnce(throwError(() => ({ error: { detail: 'VIRTUAL_TOUR_REFUSED: lien https d’un hébergeur de visites 3D attendu.' } })));
+    fill(el, 'lotTour', 'http://exemple.ma/tour');
+    fixture.detectChanges();
+    button(el, 'Enregistrer la visite').click();
+    fixture.detectChanges();
+    expect(api.updateLot).toHaveBeenCalledWith(5, 12, { virtualTourUrl: 'http://exemple.ma/tour' });
+    expect(text(el.querySelector('[role="alert"]'))).toBe('lien https d’un hébergeur de visites 3D attendu.');
   });
 });

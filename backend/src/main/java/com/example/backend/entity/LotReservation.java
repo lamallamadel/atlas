@@ -42,6 +42,10 @@ public class LotReservation extends BaseEntity {
     @Column(name = "contract_url", length = 1000)
     private String contractUrl;
 
+    /** AGENT (saisie par l'agence) ou ONLINE (demandée par l'acheteur sur le portail). */
+    @Column(name = "channel", nullable = false, length = 20)
+    private String channel = "AGENT";
+
     public Long getId() {
         return id;
     }
@@ -104,5 +108,13 @@ public class LotReservation extends BaseEntity {
 
     public void setContractUrl(String contractUrl) {
         this.contractUrl = contractUrl;
+    }
+
+    public String getChannel() {
+        return channel;
+    }
+
+    public void setChannel(String channel) {
+        this.channel = channel;
     }
 }

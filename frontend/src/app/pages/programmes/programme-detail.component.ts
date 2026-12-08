@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
 import type { DsBadgeStatus } from '../../design-system';
-import { CreateLot, LotReservation, LotType, Program, ProgramApiService, ProgramLot } from '../../services/program-api.service';
+import { CreateLot, LotReservation, LotType, Program, ProgramApiService, ProgramLot, ProgramStats } from '../../services/program-api.service';
 import { DossierApiService, DossierResponse } from '../../services/dossier-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -54,14 +54,72 @@ function num(v: unknown): number | undefined {
         <ds-page-header eyebrow="Programme neuf" [titleBefore]="p.name"
           [description]="(place(p)) + (p.deliveryDate ? ' · livraison ' + (p.deliveryDate | date: 'MMMM y' : '' : 'fr-FR') : '')">
           <ng-container slot="actions">
+            @if (p.status === 'ACTIVE') {
+              <a class="prg-link" [href]="'/programmes/' + p.id" target="_blank" rel="noopener">Voir la page publique</a>
+              <ds-button appWriteAction variant="ghost" size="md" [loading]="publishing()" (dsClick)="setPublished(false)">Retirer du portail</ds-button>
+            } @else {
+              <ds-button appWriteAction variant="copper" size="md" [loading]="publishing()" (dsClick)="setPublished(true)">Publier sur le portail</ds-button>
+            }
             @if (!addingLot()) {
               <ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="startLot()">Ajouter un lot</ds-button>
             }
           </ng-container>
         </ds-page-header>
-        <p class="prg-summary">{{ p.availableLots }} lot{{ p.availableLots > 1 ? 's' : '' }} disponible{{ p.availableLots > 1 ? 's' : '' }} sur {{ p.totalLots }}@if (p.minPrice) { · à partir de {{ mad(p.minPrice) }} }</p>
+        <p class="prg-summary">
+          <ds-badge [status]="p.status === 'ACTIVE' ? 'active' : 'draft'" size="sm">{{ p.status === 'ACTIVE' ? 'En ligne sur le portail' : 'Non publié' }}</ds-badge>
+          {{ p.availableLots }} lot{{ p.availableLots > 1 ? 's' : '' }} disponible{{ p.availableLots > 1 ? 's' : '' }} sur {{ p.totalLots }}@if (p.minPrice) { · à partir de {{ mad(p.minPrice) }} }</p>
       } @else {
         <ds-skeleton variant="heading" width="40%"></ds-skeleton>
+      }
+
+      @if (stats(); as st) {
+        <ds-card [pad]="true">
+          <h2 class="prg-h2">Statistiques du programme</h2>
+          <dl class="prg-stats">
+            <div><dt>Consultations de la page publique</dt><dd>{{ st.views }}</dd></div>
+            <div><dt>Réservations en ligne</dt><dd>{{ st.onlineReservations }}</dd></div>
+            <div><dt>Réservations par l’agence</dt><dd>{{ st.agencyReservations }}</dd></div>
+            <div><dt>En attente de confirmation</dt><dd>{{ st.pendingReservations }}</dd></div>
+            <div><dt>Lots vendus</dt><dd>{{ st.lotsSold }} sur {{ st.lotsTotal }}</dd></div>
+            <div><dt>Montant des ventes</dt><dd>{{ mad(st.salesAmount) }}</dd></div>
+          </dl>
+          @if (st.cancelledReservations) {
+            <p class="prg-muted">{{ st.cancelledReservations }} réservation{{ st.cancelledReservations > 1 ? 's' : '' }} annulée{{ st.cancelledReservations > 1 ? 's' : '' }} ou expirée{{ st.cancelledReservations > 1 ? 's' : '' }}.</p>
+          }
+        </ds-card>
+      }
+
+      @if (program()) {
+        <ds-card [pad]="true">
+          <form class="prg-form" (ngSubmit)="savePresentation()" aria-label="Présentation publique">
+            <h2 class="prg-h2">Présentation publique</h2>
+            <label class="ds-field"><span class="ds-field__label">Description</span>
+              <textarea class="ds-field__input" name="description" rows="4" maxlength="5000" [(ngModel)]="presentation.description"></textarea></label>
+            <label class="ds-field"><span class="ds-field__label">Lien de la visite 3D du programme</span>
+              <input class="ds-field__input" name="virtualTourUrl" type="url" [(ngModel)]="presentation.virtualTourUrl" aria-describedby="prg-tour-hint" /></label>
+            <p id="prg-tour-hint" class="prg-muted">{{ tourHint }}</p>
+            @if (presentationError()) { <p class="prg-error" role="alert">{{ presentationError() }}</p> }
+            <div class="prg-actions">
+              <ds-button appWriteAction nativeType="submit" variant="marine" size="sm" [loading]="busy()">Enregistrer la présentation</ds-button>
+            </div>
+          </form>
+        </ds-card>
+      }
+
+      @if (touring(); as target) {
+        <ds-card [pad]="true">
+          <form class="prg-form" (ngSubmit)="saveLotTour(target)" [attr.aria-label]="'Visite 3D du lot ' + target.lotNumber">
+            <h2 class="prg-h2">Visite 3D du lot {{ target.lotNumber }}</h2>
+            <label class="ds-field"><span class="ds-field__label">Lien de la visite 3D</span>
+              <input class="ds-field__input" name="lotTour" type="url" [(ngModel)]="lotTour" aria-describedby="prg-lot-tour-hint" /></label>
+            <p id="prg-lot-tour-hint" class="prg-muted">{{ tourHint }} Laissez vide pour retirer la visite.</p>
+            @if (lotTourError()) { <p class="prg-error" role="alert">{{ lotTourError() }}</p> }
+            <div class="prg-actions">
+              <ds-button appWriteAction nativeType="submit" variant="marine" size="sm" [loading]="busy()">Enregistrer la visite</ds-button>
+              <ds-button variant="ghost" size="sm" (dsClick)="touring.set(null)">Annuler</ds-button>
+            </div>
+          </form>
+        </ds-card>
       }
 
       @if (addingLot()) {
@@ -140,10 +198,11 @@ function num(v: unknown): number | undefined {
                   <td>
                     @if (current(l); as r) {
                       <a [routerLink]="['/pro/dossiers', r.dossierId]">{{ r.dossierName || 'Dossier ' + r.dossierId }}</a>
-                      <div class="prg-muted">{{ reservationLabel(r) }}@if (r.status === 'PENDING' && r.expiryDate) { · jusqu’au {{ r.expiryDate | date: 'd MMM' : '' : 'fr-FR' }} }@if (r.depositAmount) { · acompte {{ mad(r.depositAmount) }} }</div>
+                      <div class="prg-muted">@if (r.channel === 'ONLINE') { Réservé en ligne · }{{ reservationLabel(r) }}@if (r.status === 'PENDING' && r.expiryDate) { · jusqu’au {{ r.expiryDate | date: 'd MMM' : '' : 'fr-FR' }} }@if (r.depositAmount) { · acompte {{ mad(r.depositAmount) }} }</div>
                     } @else { — }
                   </td>
                   <td class="prg-row-actions">
+                    <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startLotTour(l)">{{ l.virtualTourUrl ? 'Modifier la visite 3D' : 'Ajouter une visite 3D' }}</ds-button>
                     @if (l.status === 'AVAILABLE') {
                       <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startReserve(l)">Réserver</ds-button>
                     }
@@ -175,7 +234,12 @@ function num(v: unknown): number | undefined {
   `,
   styles: [`
     .prg-back { align-self: flex-start; font-size: var(--ds-text-sm); }
-    .prg-summary { margin: 0; }
+    .prg-summary { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+    .prg-link { align-self: center; font-size: var(--ds-text-sm); }
+    .prg-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--ds-space-3); margin: 0 0 var(--ds-space-2); }
+    .prg-stats div { padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); }
+    .prg-stats dt { font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+    .prg-stats dd { margin: var(--ds-space-1) 0 0; font-size: var(--ds-text-lg); font-weight: 700; }
     .prg-muted { margin: 0; color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
     .prg-h2 { margin: 0; font-size: var(--ds-text-lg); }
     .prg-form { display: grid; gap: var(--ds-space-3); max-width: 640px; }
@@ -203,6 +267,14 @@ export class ProgrammeDetailComponent {
   readonly lots = signal<ProgramLot[]>([]);
   readonly reservations = signal<Record<number, LotReservation[]>>({});
   readonly busy = signal(false);
+  readonly stats = signal<ProgramStats | null>(null);
+  readonly publishing = signal(false);
+  readonly presentationError = signal<string | null>(null);
+  readonly touring = signal<ProgramLot | null>(null);
+  readonly lotTourError = signal<string | null>(null);
+  readonly tourHint = 'Lien https de Matterport, Kuula, Momento360, CloudPano, YouTube ou Vimeo.';
+  presentation = { description: '', virtualTourUrl: '' };
+  lotTour = '';
 
   readonly addingLot = signal(false);
   readonly lotError = signal<string | null>(null);
@@ -230,7 +302,13 @@ export class ProgrammeDetailComponent {
   }
 
   private load(): void {
-    this.api.get(this.id).subscribe({ next: (p) => this.program.set(p) });
+    this.api.get(this.id).subscribe({
+      next: (p) => {
+        this.program.set(p);
+        this.presentation = { description: p.description ?? '', virtualTourUrl: p.virtualTourUrl ?? '' };
+      },
+    });
+    this.api.stats(this.id).subscribe({ next: (st) => this.stats.set(st) });
     this.api.lots(this.id).subscribe({
       next: (lots) => {
         this.lots.set(lots);
@@ -306,6 +384,41 @@ export class ProgrammeDetailComponent {
     this.api.cancel(l.id, r.id).subscribe({
       next: () => { this.toasts.success(`Lot ${l.lotNumber} de nouveau disponible`); this.load(); },
       error: (err) => { this.toasts.error(serverMessage(err, 'Annulation impossible.')); this.load(); },
+    });
+  }
+
+  setPublished(on: boolean): void {
+    this.publishing.set(true);
+    (on ? this.api.publish(this.id) : this.api.unpublish(this.id)).subscribe({
+      next: (p) => {
+        this.publishing.set(false);
+        this.program.set(p);
+        this.toasts.success(on ? 'Programme en ligne : les acheteurs peuvent réserver un lot disponible.' : 'Programme retiré du portail');
+      },
+      error: (err) => { this.publishing.set(false); this.toasts.error(serverMessage(err, 'Action impossible.')); },
+    });
+  }
+
+  savePresentation(): void {
+    this.presentationError.set(null);
+    this.busy.set(true);
+    this.api.update(this.id, {
+      description: this.presentation.description.trim(),
+      virtualTourUrl: this.presentation.virtualTourUrl.trim() || null,
+    }).subscribe({
+      next: (p) => { this.busy.set(false); this.program.set(p); this.toasts.success('Présentation enregistrée'); },
+      error: (err) => { this.busy.set(false); this.presentationError.set(serverMessage(err, 'La présentation n’a pas pu être enregistrée.')); },
+    });
+  }
+
+  startLotTour(l: ProgramLot): void { this.touring.set(l); this.lotTour = l.virtualTourUrl ?? ''; this.lotTourError.set(null); }
+
+  saveLotTour(l: ProgramLot): void {
+    this.lotTourError.set(null);
+    this.busy.set(true);
+    this.api.updateLot(this.id, l.id, { virtualTourUrl: this.lotTour.trim() || null }).subscribe({
+      next: () => { this.busy.set(false); this.touring.set(null); this.toasts.success(`Visite 3D du lot ${l.lotNumber} enregistrée`); this.load(); },
+      error: (err) => { this.busy.set(false); this.lotTourError.set(serverMessage(err, 'La visite n’a pas pu être enregistrée.')); },
     });
   }
 }

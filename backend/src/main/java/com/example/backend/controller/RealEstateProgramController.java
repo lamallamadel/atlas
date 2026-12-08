@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PatchMapping;
 
 @RequiresFeature(Feature.MODULE_NEUF)
 @RestController
@@ -22,8 +23,13 @@ public class RealEstateProgramController {
 
     private final RealEstateProgramService programService;
 
-    public RealEstateProgramController(RealEstateProgramService programService) {
+    private final com.example.backend.neuf.ProgramPublicService stats;
+
+    public RealEstateProgramController(
+            RealEstateProgramService programService,
+            com.example.backend.neuf.ProgramPublicService stats) {
         this.programService = programService;
+        this.stats = stats;
     }
 
     @PostMapping
@@ -47,5 +53,35 @@ public class RealEstateProgramController {
     @Operation(summary = "Get a specific program by ID")
     public ResponseEntity<RealEstateProgramDto> getProgram(@PathVariable Long id) {
         return ResponseEntity.ok(programService.getById(id));
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Update a program (description, place, delivery, 3D tour)")
+    public ResponseEntity<RealEstateProgramDto> updateProgram(
+            @PathVariable Long id, @RequestBody java.util.Map<String, Object> changes) {
+        return ResponseEntity.ok(programService.update(id, changes));
+    }
+
+    @PostMapping("/{id}/publish")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Publish the program on the portal (online reservation open)")
+    public ResponseEntity<RealEstateProgramDto> publish(@PathVariable Long id) {
+        return ResponseEntity.ok(programService.setPublished(id, true));
+    }
+
+    @PostMapping("/{id}/unpublish")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Take the program off the portal")
+    public ResponseEntity<RealEstateProgramDto> unpublish(@PathVariable Long id) {
+        return ResponseEntity.ok(programService.setPublished(id, false));
+    }
+
+    @GetMapping("/{id}/stats")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Program statistics: views, reservations, sales")
+    public ResponseEntity<com.example.backend.neuf.ProgramPublicService.ProgramStats> stats(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(stats.stats(id));
     }
 }

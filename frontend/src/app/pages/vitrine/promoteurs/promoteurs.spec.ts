@@ -3,14 +3,17 @@ import { provideRouter } from '@angular/router';
 import { PromoTeursComponent } from './promoteurs.component';
 
 describe('Vitrine — promoteurs', () => {
-  it('ne promet que ce que l’espace Pro sait faire', () => {
+  it('présente les fonctions promoteurs qui existent, avec un lien vers les programmes en ligne', () => {
     TestBed.configureTestingModule({ imports: [PromoTeursComponent], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(PromoTeursComponent);
     fixture.detectChanges();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Programmes et lots');
-    expect(text).toContain('Réservations suivies');
-    // Absents de l'application : pas de promesse.
-    expect(text).not.toMatch(/3D|Simulateur|simulateur|Analytics|en ligne depuis le portail|automatiquement les mises à jour/);
+    const el = fixture.nativeElement as HTMLElement;
+    const text = el.textContent ?? '';
+    for (const f of ['Programmes et lots', 'Réservations suivies', 'Visite 3D', 'Simulateur de crédit', 'Réservation en ligne par l’acheteur', 'Statistiques par programme']) {
+      expect(text).toContain(f);
+    }
+    expect(el.querySelector('a[href="/programmes"]')?.textContent).toContain('Voir les programmes en ligne');
+    // Toujours rien d'inventé : pas de synchronisation automatique ni de paiement en ligne.
+    expect(text).not.toMatch(/automatiquement les mises à jour|paiement en ligne/);
   });
 });

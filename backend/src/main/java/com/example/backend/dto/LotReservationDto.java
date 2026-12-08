@@ -17,6 +17,7 @@ public class LotReservationDto {
     private LocalDateTime reservationDate;
     private LocalDateTime expiryDate;
     private String contractUrl;
+    private String channel;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -108,5 +109,13 @@ public class LotReservationDto {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getChannel() {
+        return channel;
+    }
+
+    public void setChannel(String channel) {
+        this.channel = channel;
     }
 }

@@ -54,6 +54,14 @@ public class RealEstateProgram extends BaseEntity {
     @Column(name = "brochure_url", length = 1000)
     private String brochureUrl;
 
+    /** Visite virtuelle 3D (lien d'un hébergeur autorisé, voir ProgramPublicService). */
+    @Column(name = "virtual_tour_url", length = 1000)
+    private String virtualTourUrl;
+
+    /** Consultations de la page publique du programme. */
+    @Column(name = "view_count", nullable = false)
+    private Long viewCount = 0L;
+
     @OneToMany(mappedBy = "program", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProgramLot> lots = new ArrayList<>();
 
@@ -159,5 +167,21 @@ public class RealEstateProgram extends BaseEntity {
 
     public void setLots(List<ProgramLot> lots) {
         this.lots = lots;
+    }
+
+    public String getVirtualTourUrl() {
+        return virtualTourUrl;
+    }
+
+    public void setVirtualTourUrl(String virtualTourUrl) {
+        this.virtualTourUrl = virtualTourUrl;
+    }
+
+    public Long getViewCount() {
+        return viewCount;
+    }
+
+    public void setViewCount(Long viewCount) {
+        this.viewCount = viewCount;
     }
 }

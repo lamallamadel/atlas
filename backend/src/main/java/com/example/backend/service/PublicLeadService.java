@@ -148,6 +148,74 @@ public class PublicLeadService {
             source = SOURCE_VITRINE;
         }
 
+        return persistLead(
+                request,
+                phone,
+                email,
+                requestType,
+                orgId,
+                caseType,
+                source,
+                annonceId,
+                ipAddress,
+                userAgent,
+                announce);
+    }
+
+    /**
+     * Demande de réservation en ligne d'un lot de programme neuf : même lead que le portail
+     * (consentement, contact, dossier « Achat » de l'agence du programme, source PORTAIL), sans
+     * annonce liée. Le programme et son agence sont décidés par le serveur.
+     */
+    public Long createProgramLead(
+            PortalLeadRequest request,
+            String orgId,
+            String note,
+            String ipAddress,
+            String userAgent) {
+        if (!Boolean.TRUE.equals(request.getConsent())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "CONSENT_REQUIRED: cochez la case pour accepter d'être recontacté(e).");
+        }
+        String phone = blankToNull(request.getPhone());
+        String email = blankToNull(request.getEmail());
+        if (phone == null && email == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "CONTACT_REQUIRED: indiquez un téléphone ou une adresse e-mail.");
+        }
+        if (request.getName() == null || request.getName().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "NAME_REQUIRED: indiquez votre nom.");
+        }
+        request.setMessage(note);
+        return persistLead(
+                request,
+                phone,
+                email,
+                "LOT_RESERVED",
+                orgId,
+                "CRM_LEAD_BUY",
+                SOURCE_PORTAIL,
+                null,
+                ipAddress,
+                userAgent,
+                false);
+    }
+
+    private Long persistLead(
+            PortalLeadRequest request,
+            String phone,
+            String email,
+            String requestType,
+            String orgId,
+            String caseType,
+            String source,
+            Long annonceId,
+            String ipAddress,
+            String userAgent,
+            boolean announce) {
         String previousOrg = TenantContext.getOrgId();
         TenantContext.setOrgId(orgId);
         try {
@@ -254,6 +322,7 @@ public class PublicLeadService {
                 switch (requestType) {
                     case "VISIT" -> "Demande de visite";
                     case "VISIT_BOOKED" -> "Visite réservée en ligne";
+                    case "LOT_RESERVED" -> "Lot réservé en ligne";
                     case "DEMO" -> "Demande de démo";
                     case "CONTACT" -> "Message depuis le site";
                     default -> "Demande d'information";

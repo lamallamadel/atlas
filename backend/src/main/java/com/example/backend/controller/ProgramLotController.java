@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PatchMapping;
 
 @RequiresFeature(Feature.MODULE_NEUF)
 @RestController
@@ -40,5 +41,15 @@ public class ProgramLotController {
     @Operation(summary = "List all lots in a program")
     public ResponseEntity<List<ProgramLotDto>> getLotsByProgram(@PathVariable Long programId) {
         return ResponseEntity.ok(lotService.getLotsByProgram(programId));
+    }
+
+    @PatchMapping("/{lotId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Update a lot (price, 3D tour)")
+    public ResponseEntity<ProgramLotDto> updateLot(
+            @PathVariable Long programId,
+            @PathVariable Long lotId,
+            @RequestBody java.util.Map<String, Object> changes) {
+        return ResponseEntity.ok(lotService.updateLot(programId, lotId, changes));
     }
 }
