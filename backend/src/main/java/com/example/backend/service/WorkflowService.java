@@ -1,6 +1,7 @@
 package com.example.backend.service;
 
 import com.example.backend.dto.*;
+import com.example.backend.dto.WorkflowDefinitionRequest;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.WorkflowDefinition;
 import com.example.backend.entity.WorkflowTransition;
@@ -10,6 +11,8 @@ import com.example.backend.repository.WorkflowTransitionRepository;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -28,6 +31,7 @@ public class WorkflowService {
     private final WorkflowValidationService workflowValidationService;
     private final WorkflowVersioningService workflowVersioningService;
     private final DossierRepository dossierRepository;
+    private final DossierStatusCodeValidationService statusLabels;
 
     public WorkflowService(
             WorkflowDefinitionRepository workflowDefinitionRepository,
@@ -36,7 +40,9 @@ public class WorkflowService {
             WorkflowTransitionMapper workflowTransitionMapper,
             WorkflowValidationService workflowValidationService,
             WorkflowVersioningService workflowVersioningService,
-            DossierRepository dossierRepository) {
+            DossierRepository dossierRepository,
+            DossierStatusCodeValidationService statusLabels) {
+        this.statusLabels = statusLabels;
         this.workflowDefinitionRepository = workflowDefinitionRepository;
         this.workflowTransitionRepository = workflowTransitionRepository;
         this.workflowDefinitionMapper = workflowDefinitionMapper;
@@ -71,6 +77,157 @@ public class WorkflowService {
 
         WorkflowDefinition saved = workflowDefinitionRepository.save(definition);
         return workflowDefinitionMapper.toResponse(saved);
+    }
+
+    /**
+     * Brouillon de l'agence copié du workflow standard d'un type de dossier : mêmes codes de statut
+     * (libellés, étapes, entonnoir et effets en dépendent), mêmes passages ; l'agence modifie
+     * ensuite les passages permis, les rôles et les champs exigés.
+     */
+    @Transactional
+    public WorkflowDefinitionResponse draftFromSystem(String caseType) {
+        com.example.backend.workflow.DossierWorkflow system =
+                com.example.backend.workflow.DossierWorkflowCatalog.systemWorkflow(caseType)
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Type de dossier sans workflow standard : "
+                                                        + caseType));
+        List<Map<String, Object>> states = new ArrayList<>();
+        List<String> finals = new ArrayList<>();
+        for (com.example.backend.workflow.DossierWorkflow.State st : system.states()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("stateCode", st.code());
+            m.put("stateName", statusLabels.label("CASE_STATUS", st.code()));
+            m.put("stage", st.stage().name());
+            m.put("funnelStep", st.funnelStep() != null ? st.funnelStep().name() : null);
+            m.put("requires", st.requires());
+            m.put("isInitial", st.code().equals(system.initialState()));
+            boolean last = st.stage() != com.example.backend.workflow.DossierWorkflow.Stage.OPEN;
+            m.put("isFinal", last);
+            if (last) {
+                finals.add(st.code());
+            }
+            states.add(m);
+        }
+        List<Map<String, Object>> transitions = new ArrayList<>();
+        for (com.example.backend.workflow.DossierWorkflow.Transition t : system.transitions()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("fromState", t.from());
+            m.put("toState", t.to());
+            m.put("requiredFields", t.requiredFields());
+            m.put("allowedRoles", t.allowedRoles());
+            m.put("isActive", true);
+            transitions.add(m);
+        }
+        WorkflowDefinitionRequest request = new WorkflowDefinitionRequest();
+        request.setName("Règles de l'agence");
+        request.setDescription("Copie du workflow standard, à adapter puis publier.");
+        request.setCaseType(caseType);
+        request.setStatesJson(states);
+        request.setTransitionsJson(transitions);
+        request.setInitialState(system.initialState());
+        request.setFinalStates(String.join(",", finals));
+        return createDefinition(request);
+    }
+
+    /** L'agence revient au workflow standard : la définition reste, inactive. */
+    @Transactional
+    public WorkflowDefinitionResponse deactivateWorkflow(Long id) {
+        String orgId = TenantContext.getOrgId();
+        WorkflowDefinition definition =
+                workflowDefinitionRepository
+                        .findById(id)
+                        .filter(d -> orgId != null && orgId.equals(d.getOrgId()))
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Workflow definition not found with id: " + id));
+        definition.setIsActive(false);
+        definition.setUpdatedAt(LocalDateTime.now());
+        return workflowDefinitionMapper.toResponse(workflowDefinitionRepository.save(definition));
+    }
+
+    /**
+     * Une définition d'agence pour un type de dossier standard ne garde que des statuts de ce type
+     * (libellés, étapes, entonnoir et effets en dépendent) et chaque passage relie deux de ses
+     * statuts.
+     */
+    private void validateAgainstSystem(WorkflowDefinition definition) {
+        java.util.Set<String> codes = new java.util.LinkedHashSet<>();
+        if (definition.getStatesJson() != null) {
+            for (Map<String, Object> st : definition.getStatesJson()) {
+                Object code = st.get("stateCode");
+                if (code != null) {
+                    codes.add(code.toString());
+                }
+            }
+        }
+        List<String> errors = new ArrayList<>();
+        com.example.backend.workflow.DossierWorkflowCatalog.systemWorkflow(definition.getCaseType())
+                .ifPresent(
+                        system -> {
+                            for (String code : codes) {
+                                if (!system.hasState(code)) {
+                                    errors.add("Statut inconnu pour ce type de dossier : " + code);
+                                }
+                            }
+                        });
+        if (definition.getInitialState() != null && !codes.contains(definition.getInitialState())) {
+            errors.add("Statut de départ absent : " + definition.getInitialState());
+        }
+        if (definition.getTransitionsJson() != null) {
+            for (Map<String, Object> t : definition.getTransitionsJson()) {
+                String from = String.valueOf(t.get("fromState"));
+                String to = String.valueOf(t.get("toState"));
+                if (!codes.contains(from) || !codes.contains(to)) {
+                    errors.add("Passage vers ou depuis un statut absent : " + from + " → " + to);
+                }
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new com.example.backend.exception.WorkflowValidationException(
+                    "Workflow structure validation failed: " + String.join(" ; ", errors),
+                    Map.of("errors", errors));
+        }
+    }
+
+    /**
+     * Activer ne doit laisser aucun dossier ouvert dans un statut que la nouvelle définition n'a
+     * plus : il ne pourrait plus bouger.
+     */
+    private void requireOpenDossiersStillPlaced(String orgId, WorkflowDefinition definition) {
+        com.example.backend.workflow.DossierWorkflow next =
+                com.example.backend.workflow.DossierWorkflow.fromDefinition(definition);
+        java.util.Set<String> stranded = new java.util.TreeSet<>();
+        for (Object[] row : dossierRepository.findCaseTypeAndStatusCodes(orgId)) {
+            String caseType =
+                    com.example.backend.workflow.DossierStatusCodes.effectiveCaseType(
+                            (String) row[0]);
+            String code = (String) row[1];
+            if (code == null || !definition.getCaseType().equals(caseType) || next.hasState(code)) {
+                continue;
+            }
+            boolean open =
+                    com.example.backend.workflow.DossierWorkflowCatalog.systemWorkflow(caseType)
+                            .flatMap(w -> w.state(code))
+                            .map(
+                                    st ->
+                                            st.stage()
+                                                    == com.example.backend.workflow.DossierWorkflow
+                                                            .Stage.OPEN)
+                            .orElse(true);
+            if (open) {
+                stranded.add(code);
+            }
+        }
+        if (!stranded.isEmpty()) {
+            throw conflict(
+                    "WORKFLOW_STRANDS_DOSSIERS: des dossiers ouverts sont dans des statuts que ce"
+                            + " workflow retire : "
+                            + String.join(", ", stranded)
+                            + ". Gardez ces statuts ou déplacez d'abord les dossiers.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -215,6 +372,7 @@ public class WorkflowService {
         }
 
         workflowValidationService.validateWorkflowStructure(definition);
+        validateAgainstSystem(definition);
 
         definition.setIsPublished(true);
         definition.setUpdatedAt(LocalDateTime.now());
@@ -245,6 +403,7 @@ public class WorkflowService {
         if (!definition.getIsPublished()) {
             throw conflict("Cannot activate unpublished workflow. Publish it first.");
         }
+        requireOpenDossiersStillPlaced(orgId, definition);
 
         List<WorkflowDefinition> activeWorkflows =
                 workflowDefinitionRepository

@@ -107,6 +107,16 @@ public final class DossierWorkflow {
         return states.containsKey(code);
     }
 
+    /** États, dans l'ordre du workflow. */
+    public List<State> states() {
+        return new ArrayList<>(states.values());
+    }
+
+    /** Passages permis. */
+    public List<Transition> transitions() {
+        return transitions;
+    }
+
     public List<String> stateCodes() {
         return new ArrayList<>(states.keySet());
     }

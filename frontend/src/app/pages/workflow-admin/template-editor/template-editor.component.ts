@@ -186,11 +186,11 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
     
     if (this.isEditMode && this.templateId) {
       this.templateService.updateTemplate(this.templateId, request).subscribe(() => {
-        this.router.navigate(['/workflow-admin/templates']);
+        this.router.navigate(['/pro/workflow-admin/templates']);
       });
     } else {
       this.templateService.createTemplate(request).subscribe(() => {
-        this.router.navigate(['/workflow-admin/templates']);
+        this.router.navigate(['/pro/workflow-admin/templates']);
       });
     }
   }
@@ -224,6 +224,6 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    this.router.navigate(['/workflow-admin/templates']);
+    this.router.navigate(['/pro/workflow-admin/templates']);
   }
 }

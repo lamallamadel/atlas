@@ -195,6 +195,26 @@ public class WorkflowController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/definitions/from-system/{caseType}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Draft from the standard workflow",
+            description = "Copies the standard workflow of a case type into an agency draft")
+    public ResponseEntity<WorkflowDefinitionResponse> draftFromSystem(
+            @PathVariable String caseType) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
+                .body(workflowService.draftFromSystem(caseType));
+    }
+
+    @PostMapping("/definitions/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Back to the standard workflow",
+            description = "Deactivates the agency definition; the standard workflow applies again")
+    public ResponseEntity<WorkflowDefinitionResponse> deactivateWorkflow(@PathVariable Long id) {
+        return ResponseEntity.ok(workflowService.deactivateWorkflow(id));
+    }
+
     @PostMapping("/definitions/{id}/version")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(

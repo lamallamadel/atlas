@@ -1,83 +1,23 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
-import { Subject, takeUntil } from 'rxjs';
-import { WorkflowConfigService } from './services/workflow-config.service';
-import { WorkflowConfiguration, CaseType } from './models/workflow.model';
-import { 
-  DsCardComponent, 
-  DsButtonComponent, 
-  DsIconComponent, 
-  DsTabsComponent, 
-  DsTab,
-  DsToastService
-} from '../../design-system';
-import { WorkflowEditorComponent } from './workflow-editor/workflow-editor.component';
-import { WorkflowPreviewComponent } from './workflow-preview/workflow-preview.component';
-import { TransitionRuleFormComponent } from './transition-rule-form/transition-rule-form.component';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PageHeaderComponent } from '../../design-system/index';
-import { CommonModule } from '@angular/common';
+import { DsCardComponent, DsIconComponent, DsTabsComponent, DsTab, PageHeaderComponent } from '../../design-system';
+import { WorkflowRulesComponent } from './workflow-rules.component';
 
+/**
+ * Règles et modèles (administrateur) : les règles des dossiers de l'agence (passages de statut
+ * permis, qui peut les faire, ce qu'ils exigent) et les modèles de messages WhatsApp.
+ */
 @Component({
-    selector: 'app-workflow-admin',
-    standalone: true,
-    templateUrl: './workflow-admin.component.html',
-    styleUrls: ['./workflow-admin.component.scss'],
-    imports: [
-      CommonModule,
-      DsCardComponent, 
-      DsButtonComponent, 
-      DsIconComponent, 
-      DsTabsComponent, 
-      WorkflowEditorComponent, 
-      WorkflowPreviewComponent, 
-      TransitionRuleFormComponent, 
-      RouterLink, 
-      PageHeaderComponent
-    ]
+  selector: 'app-workflow-admin',
+  standalone: true,
+  templateUrl: './workflow-admin.component.html',
+  styleUrls: ['./workflow-admin.component.scss'],
+  imports: [DsCardComponent, DsIconComponent, DsTabsComponent, RouterLink, PageHeaderComponent, WorkflowRulesComponent],
 })
-export class WorkflowAdminComponent implements OnInit, OnDestroy {
-  private workflowService = inject(WorkflowConfigService);
-  private toastService = inject(DsToastService);
-
-  workflow: WorkflowConfiguration | null = null;
-  
-  tabs: DsTab[] = [
-    { value: 'editor', label: 'Éditeur' },
-    { value: 'preview', label: 'Aperçu' },
-    { value: 'rules', label: 'Règles & Automatisations' },
-    { value: 'whatsapp', label: 'Modèles WhatsApp' }
+export class WorkflowAdminComponent {
+  readonly tabs: DsTab[] = [
+    { value: 'rules', label: 'Règles des dossiers' },
+    { value: 'whatsapp', label: 'Modèles WhatsApp' },
   ];
-  activeTab = 'editor';
-  
-  CaseType = CaseType;
-  
-  private destroy$ = new Subject<void>();
-
-  ngOnInit(): void {
-    this.workflowService.workflow$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(workflow => {
-        this.workflow = workflow;
-      });
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  onCaseTypeChange(caseType: CaseType): void {
-    this.workflowService.loadWorkflow(caseType);
-  }
-
-  onSaveWorkflow(): void {
-    this.workflowService.saveWorkflow().subscribe({
-      next: () => {
-        this.toastService.success('Workflow sauvegardé avec succès');
-      },
-      error: () => {
-        this.toastService.error('Erreur lors de la sauvegarde du workflow');
-      }
-    });
-  }
+  activeTab = 'rules';
 }

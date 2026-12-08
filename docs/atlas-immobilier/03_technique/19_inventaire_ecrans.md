@@ -29,11 +29,7 @@ Ce sont les cas les plus graves : la vitrine ou la grille tarifaire promettent l
 
 ## 2. Écran qui fait semblant
 
-- **Règles et modèles (`/pro/workflow-admin`, menu Administration).**
-  - L'éditeur d'étapes part d'une configuration écrite en dur dans `workflow-config.service.ts`.
-  - « Enregistrer » ne fait que donner un identifiant local (`wf-<horodatage>`) : rien n'est envoyé au serveur.
-  - L'API réelle des workflows n'a aucun écran : brouillon, publication, activation, simulation et modèles (`/api/v1/workflow/**`, 18 routes), alors qu'elle a été sécurisée et testée en T4.
-  - L'onglet des modèles WhatsApp du même écran, lui, est réel.
+- **Règles et modèles (`/pro/workflow-admin`, menu Administration).** ~~L'éditeur partait d'une configuration écrite en dur et « Enregistrer » ne sauvegardait rien.~~ **Fait** : l'onglet *Règles des dossiers* part du workflow standard du type de dossier (mêmes statuts), modifie les passages permis, qui peut les faire et ce qu'ils exigent, puis publie, active, ou revient au standard (nouvelles routes `from-system/{caseType}` et `{id}/deactivate`). Le serveur refuse un statut inconnu et une activation qui laisserait des dossiers ouverts dans un statut retiré. Parcours 13. **Retiré par choix** : l'éditeur factice et ses composants (éditeur graphique, aperçu, règles et automatisations, variables, configuration en dur). La simulation et les modèles de workflow restent sans écran : ces modèles utilisent d'autres codes de statut que ceux des dossiers, et les activer laisserait tous les dossiers sans passage possible.
 - **Observabilité (`/pro/observability`).** Le graphique des échecs par code d'erreur répartit les totaux dans le temps avec `Math.random()`. Le commentaire du code l'admet : « Simulate distribution ».
 
 ## 3. Bouton cassé sur un écran

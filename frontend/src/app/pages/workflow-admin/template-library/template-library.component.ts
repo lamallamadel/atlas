@@ -108,7 +108,7 @@ export class TemplateLibraryComponent implements OnInit, OnDestroy {
   }
 
   createNewTemplate(): void {
-    this.router.navigate(['/workflow-admin/templates/new']);
+    this.router.navigate(['/pro/workflow-admin/templates/new']);
   }
 
   editTemplate(template: WhatsAppTemplate): void {
@@ -139,7 +139,7 @@ export class TemplateLibraryComponent implements OnInit, OnDestroy {
       whatsAppTemplateId: undefined,
       rejectionReason: undefined
     };
-    this.router.navigate(['/workflow-admin/templates/new'], { state: { template: duplicate } });
+    this.router.navigate(['/pro/workflow-admin/templates/new'], { state: { template: duplicate } });
   }
 
   deleteTemplate(template: WhatsAppTemplate): void {

@@ -1,14 +1,20 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+/** L'écran « Règles et modèles » affiche lui-même les refus (validation, dossiers bloqués). */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 import { Observable } from 'rxjs';
 
 export interface WorkflowState {
   stateCode: string;
   stateName: string;
-  stateType: 'initial' | 'intermediate' | 'final';
-  color: string;
-  positionX: number;
-  positionY: number;
+  stateType?: 'initial' | 'intermediate' | 'final';
+  color?: string;
+  positionX?: number;
+  positionY?: number;
+  /** OPEN, WON ou LOST (projection du statut). */
+  stage?: string;
   isInitial: boolean;
   isFinal: boolean;
   description?: string;
@@ -17,7 +23,7 @@ export interface WorkflowState {
 export interface WorkflowTransition {
   fromState: string;
   toState: string;
-  label: string;
+  label?: string;
   requiredFields: string[];
   allowedRoles: string[];
   isActive: boolean;
@@ -102,6 +108,16 @@ export class WorkflowApiService {
     return this.http.get<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}`);
   }
 
+  /** Brouillon de l'agence copié du workflow standard du type de dossier (mêmes statuts). */
+  draftFromStandard(caseType: string): Observable<WorkflowDefinition> {
+    return this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/from-system/${caseType}`, {}, silent());
+  }
+
+  /** Retour au workflow standard d'Atlas (la version de l'agence reste, inactive). */
+  backToStandard(id: number): Observable<WorkflowDefinition> {
+    return this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/deactivate`, {}, silent());
+  }
+
   listWorkflows(
     caseType?: string,
     isActive?: boolean,
@@ -131,19 +147,19 @@ export class WorkflowApiService {
   }
 
   updateWorkflow(id: number, workflow: WorkflowDefinition): Observable<WorkflowDefinition> {
-    return this.http.put<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}`, workflow);
+    return this.http.put<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}`, workflow, silent());
   }
 
   deleteWorkflow(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/definitions/${id}`);
+    return this.http.delete<void>(`${this.apiUrl}/definitions/${id}`, silent());
   }
 
   publishWorkflow(id: number): Observable<WorkflowDefinition> {
-    return this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/publish`, {});
+    return this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/publish`, {}, silent());
   }
 
   activateWorkflow(id: number): Observable<WorkflowDefinition> {
-    return this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/activate`, {});
+    return this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/activate`, {}, silent());
   }
 
   createNewVersion(id: number, description?: string): Observable<WorkflowDefinition> {

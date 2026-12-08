@@ -1,9 +1,9 @@
 <div class="workflow-admin-container">
-  <ds-page-header 
+  <ds-page-header
     eyebrow="Administration"
     titleBefore="Règles et"
     titleAccent="modèles"
-    description="Les étapes de vos dossiers, les automatisations et les modèles de messages WhatsApp.">
+    description="Les passages de statut permis dans vos dossiers, et les modèles de messages WhatsApp.">
   </ds-page-header>
 
   <ds-card class="workflow-admin-card" [pad]="false" [elevation]="'sm'">
@@ -11,50 +11,18 @@
       <div class="workflow-admin-tabs-nav">
         <ds-tabs [tabs]="tabs" [activeTab]="activeTab" (tabChange)="activeTab = $event"></ds-tabs>
       </div>
-
       <div class="tab-viewport">
-        @if (activeTab === 'editor') {
-          <div class="tab-content">
-            <div class="workflow-selector">
-              <div class="ds-toggle-group" role="group" aria-label="Type de workflow">
-                <button type="button" class="ds-toggle-btn" [class.active]="workflow?.caseType === CaseType.DOSSIER" (click)="onCaseTypeChange(CaseType.DOSSIER)">Workflow dossier</button>
-                <button type="button" class="ds-toggle-btn" [class.active]="workflow?.caseType === CaseType.ANNONCE" (click)="onCaseTypeChange(CaseType.ANNONCE)">Workflow annonce</button>
-              </div>
-            </div>
-
-            @if (workflow) {
-              <app-workflow-editor></app-workflow-editor>
-            }
-
-            <div class="actions">
-              <ds-button variant="marine" size="md" (dsClick)="onSaveWorkflow()">
-                <ds-icon name="upload" [size]="16" />
-                Enregistrer le workflow
-              </ds-button>
-            </div>
-          </div>
-        }
-
-        @if (activeTab === 'preview') {
-          <div class="tab-content">
-            @if (workflow) {
-              <app-workflow-preview [workflow]="workflow"></app-workflow-preview>
-            }
-          </div>
-        }
-
         @if (activeTab === 'rules') {
-          <div class="tab-content rules-tab-content">
-            <app-transition-rule-form></app-transition-rule-form>
+          <div class="tab-content">
+            <app-workflow-rules></app-workflow-rules>
           </div>
         }
-
         @if (activeTab === 'whatsapp') {
           <div class="tab-content">
             <p class="tab-description">
               Gérez les modèles de messages WhatsApp de votre organisation. Les modèles doivent être approuvés par WhatsApp avant utilisation.
             </p>
-            <a class="ds-btn ds-btn--marine ds-btn--md" style="display: inline-flex; text-decoration: none;" [routerLink]="'/workflow-admin/templates'">
+            <a class="ds-btn ds-btn--marine ds-btn--md" style="display: inline-flex; text-decoration: none;" routerLink="/pro/workflow-admin/templates">
               <ds-icon name="whatsapp" [size]="16" />
               Gérer les modèles
             </a>

@@ -152,6 +152,10 @@ public interface DossierRepository
                 Arrays.asList(DossierStatus.NEW, DossierStatus.QUALIFIED), orgId);
     }
 
+    /** Couples (type de dossier, code de statut) présents dans l'agence. */
+    @Query("SELECT DISTINCT d.caseType, d.statusCode FROM Dossier d WHERE d.orgId = :orgId")
+    List<Object[]> findCaseTypeAndStatusCodes(@Param("orgId") String orgId);
+
     /** Dossiers arrivés dans l'agence entre deux instants (début inclus, fin exclue). */
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.orgId = :orgId AND d.createdAt >= :from"
