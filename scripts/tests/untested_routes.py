@@ -91,11 +91,15 @@ def main():
     missing = untested()
     total = sum(1 for _ in routes())
     if "--update" in sys.argv:
-        BASELINE.write_text("\n".join(missing) + "\n", encoding="utf-8")
+        BASELINE.write_text("".join(r + "\n" for r in missing), encoding="utf-8")
         print(f"Base mise à jour : {len(missing)} routes sans test sur {total}.")
         return 0
     if "--check" in sys.argv:
-        known = set(BASELINE.read_text(encoding="utf-8").splitlines()) if BASELINE.exists() else set()
+        known = (
+            {l for l in BASELINE.read_text(encoding="utf-8").splitlines() if l.strip()}
+            if BASELINE.exists()
+            else set()
+        )
         new = [r for r in missing if r not in known]
         print(f"Routes d'écriture sans test : {len(missing)} sur {total} (base : {len(known)}).")
         if new:
