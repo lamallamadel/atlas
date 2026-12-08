@@ -695,6 +695,12 @@ public class UserPreferencesService {
         logger.debug(
                 "Applying role template '{}' for userId={}, orgId={}", roleTemplate, userId, orgId);
 
+        if (roleTemplate == null
+                || !java.util.Set.of("agent", "manager", "admin")
+                        .contains(roleTemplate.toLowerCase(java.util.Locale.ROOT))) {
+            throw new IllegalArgumentException(
+                    "Modèle inconnu : agent, manager ou admin (lot T4).");
+        }
         Map<String, Object> templateLayout = getTemplateLayout(roleTemplate);
 
         UserPreferencesEntity entity =

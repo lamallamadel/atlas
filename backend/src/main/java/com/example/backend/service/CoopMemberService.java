@@ -22,6 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CoopMemberService {
 
+    private final com.example.backend.repository.CoopLotRepository coopLotRepository;
+    private final com.example.backend.repository.CoopContributionRepository
+            coopContributionRepository;
+
     private final CoopMemberRepository coopMemberRepository;
     private final CoopGroupRepository coopGroupRepository;
     private final CoopMemberMapper coopMemberMapper;
@@ -31,11 +35,15 @@ public class CoopMemberService {
             CoopMemberRepository coopMemberRepository,
             CoopGroupRepository coopGroupRepository,
             CoopMemberMapper coopMemberMapper,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            com.example.backend.repository.CoopLotRepository coopLotRepository,
+            com.example.backend.repository.CoopContributionRepository coopContributionRepository) {
         this.coopMemberRepository = coopMemberRepository;
         this.coopGroupRepository = coopGroupRepository;
         this.coopMemberMapper = coopMemberMapper;
         this.notificationService = notificationService;
+        this.coopLotRepository = coopLotRepository;
+        this.coopContributionRepository = coopContributionRepository;
     }
 
     @Transactional
@@ -156,6 +164,19 @@ public class CoopMemberService {
                                         new EntityNotFoundException(
                                                 "Coop member not found with id: " + id));
 
+        // Le schéma supprimerait tous ses versements en cascade : on refuse (lot T4).
+        if (coopLotRepository
+                        .findByMemberIdAndOrgId(
+                                id, orgId, org.springframework.data.domain.PageRequest.of(0, 1))
+                        .hasContent()
+                || coopContributionRepository
+                        .findByMemberIdAndOrgId(
+                                id, orgId, org.springframework.data.domain.PageRequest.of(0, 1))
+                        .hasContent()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Ce membre a encore des lots ou des versements : supprimez-les d'abord.");
+        }
         coopMemberRepository.delete(member);
     }
 

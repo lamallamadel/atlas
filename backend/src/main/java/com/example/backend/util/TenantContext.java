@@ -33,8 +33,14 @@ public final class TenantContext {
         USER_ID.set(userId);
     }
 
+    /**
+     * Utilisateur de la requête. Rien n'appelle {@link #setUserId} dans une requête HTTP : sans
+     * valeur posée (tâche de fond), c'est l'utilisateur du JWT validé (lot T4 : la langue et les
+     * préférences par catégorie s'enregistraient avec un utilisateur vide).
+     */
     public static String getUserId() {
-        return USER_ID.get();
+        String user = USER_ID.get();
+        return user != null ? user : CurrentUser.id().orElse(null);
     }
 
     public static void clear() {

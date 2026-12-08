@@ -1,6 +1,10 @@
 package com.example.backend.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 @Schema(description = "Referential template for import/export")
@@ -18,7 +22,8 @@ public class ReferentialTemplateDto {
     private String version;
 
     @Schema(description = "List of referential items")
-    private List<ReferentialTemplateItem> items;
+    @NotEmpty(message = "Items are required")
+    private List<@Valid ReferentialTemplateItem> items;
 
     public String getTemplateName() {
         return templateName;
@@ -56,12 +61,18 @@ public class ReferentialTemplateDto {
     public static class ReferentialTemplateItem {
 
         @Schema(description = "Category", example = "CASE_TYPE")
+        @NotBlank
+        @Size(max = 100)
         private String category;
 
         @Schema(description = "Code", example = "CRM_LEAD_BUY")
+        @NotBlank
+        @Size(max = 100)
         private String code;
 
         @Schema(description = "Label", example = "Prospect Achat")
+        @NotBlank
+        @Size(max = 255)
         private String label;
 
         @Schema(description = "Description", example = "Lead for property purchase")

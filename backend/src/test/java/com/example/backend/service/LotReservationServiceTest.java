@@ -37,8 +37,7 @@ class LotReservationServiceTest {
     @Mock private DossierRepository dossierRepository;
     @Mock private RealEstateProgramRepository programRepository;
 
-    @InjectMocks
-    private LotReservationService service;
+    @InjectMocks private LotReservationService service;
 
     private ProgramLot lot;
     private RealEstateProgram program;
@@ -109,8 +108,8 @@ class LotReservationServiceTest {
         request.setDossierId(500L);
 
         assertThatThrownBy(() -> service.reserveLot(100L, request))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("not available for reservation");
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("pas disponible");
     }
 
     @Test
@@ -126,7 +125,7 @@ class LotReservationServiceTest {
         when(reservationRepository.findById(999L)).thenReturn(Optional.of(reservation));
         when(reservationRepository.save(any())).thenReturn(reservation);
 
-        LotReservationDto response = service.confirmReservation(999L);
+        LotReservationDto response = service.confirmReservation(100L, 999L);
 
         assertThat(response.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
         assertThat(lot.getStatus()).isEqualTo(LotStatus.SOLD);

@@ -148,6 +148,8 @@ docker-compose down
 
 **Platform operations and exports:** replication setup, whole-cache invalidation and region replication status are `SUPER_ADMIN`; the full agency data export (`/api/v1/data-export`, table without agency filter) is the agency ADMIN's and every read checks the org. Outgoing webhooks are delivered to one agency only (`WebhookService.triggerWebhookForOrg`, `triggerWebhook` uses `TenantContext`; nothing is sent without an agency). Scheduled reports live only in `/api/v1/scheduled-reports`.
 
+**Agency referentials and custom workflows:** `/api/workflow-admin/referentials` writes are ADMIN only (reads stay open to members). A `WorkflowDefinition` is always created or edited as a draft: publish (`validateWorkflowStructure`) and activate (one active per case type) only through their routes; out-of-order steps answer 409. Platform templates live in org `SYSTEM` (visible through `orgIdFilter`, never editable by an agency). `TenantContext.getUserId()` falls back to the JWT subject when nothing was set (nothing sets it in HTTP requests). The legacy `/api/ml/**` routes require `SCOPE_*` authorities the app never grants: closed to every role (`ConversionModelRoutesBackendE2ETest`).
+
 **Caching:** Two-tier — Caffeine (in-process L1) + Redis (distributed L2).
 
 **Observability:** Structured logging (Logstash encoder), Prometheus metrics, Grafana dashboards, `X-Correlation-Id` header for request tracing.

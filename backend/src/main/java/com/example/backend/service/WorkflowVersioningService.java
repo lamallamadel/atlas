@@ -44,7 +44,9 @@ public class WorkflowVersioningService {
         }
 
         if (!parent.getIsPublished()) {
-            throw new IllegalStateException("Cannot create version from unpublished workflow");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Cannot create version from unpublished workflow");
         }
 
         Integer maxVersion =

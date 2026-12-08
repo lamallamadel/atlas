@@ -217,14 +217,19 @@ public class UserPreferencesAdminController {
         UserPreferencesDTO dto = new UserPreferencesDTO();
         dto.setUserId(userId);
 
+        // Fichier importé : un champ du mauvais type est refusé (400), pas une erreur serveur.
         if (configuration.containsKey("dashboardLayout")) {
-            dto.setDashboardLayout((Map<String, Object>) configuration.get("dashboardLayout"));
+            dto.setDashboardLayout(objectField(configuration, "dashboardLayout"));
         }
         if (configuration.containsKey("widgetSettings")) {
-            dto.setWidgetSettings((Map<String, Object>) configuration.get("widgetSettings"));
+            dto.setWidgetSettings(objectField(configuration, "widgetSettings"));
         }
         if (configuration.containsKey("roleTemplate")) {
-            dto.setRoleTemplate((String) configuration.get("roleTemplate"));
+            Object template = configuration.get("roleTemplate");
+            if (template != null && !(template instanceof String)) {
+                throw new IllegalArgumentException("roleTemplate doit être un texte");
+            }
+            dto.setRoleTemplate((String) template);
         }
 
         UserPreferencesDTO updated = userPreferencesService.saveUserPreferences(self(userId), dto);
@@ -389,5 +394,14 @@ public class UserPreferencesAdminController {
         }
         throw new org.springframework.security.access.AccessDeniedException(
                 "Préférences d'un autre utilisateur");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> objectField(Map<String, Object> configuration, String key) {
+        Object value = configuration.get(key);
+        if (value != null && !(value instanceof Map)) {
+            throw new IllegalArgumentException(key + " doit être un objet");
+        }
+        return (Map<String, Object>) value;
     }
 }

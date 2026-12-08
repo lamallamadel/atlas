@@ -63,7 +63,8 @@ public class ReferentialService {
         }
 
         if (referentialRepository.existsByCategoryAndCode(entity.getCategory(), entity.getCode())) {
-            throw new IllegalArgumentException(
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
                     String.format(
                             "Referential already exists with category: %s and code: %s",
                             entity.getCategory(), entity.getCode()));

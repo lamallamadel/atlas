@@ -32,6 +32,8 @@ public class SubscriptionGuard implements HandlerInterceptor {
                     "/api/v1/auth/",
                     "/api/v1/me",
                     "/api/v1/user-preferences",
+                    "/api/user-preferences/",
+                    "/api/v1/user/preferences",
                     "/api/v1/notifications");
 
     private final ObjectProvider<SubscriptionService> subscriptions;

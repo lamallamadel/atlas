@@ -19,6 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CoopProjectService {
 
+    private final com.example.backend.repository.CoopLotRepository coopLotRepository;
+    private final com.example.backend.repository.CoopContributionRepository
+            coopContributionRepository;
+
     private final CoopProjectRepository coopProjectRepository;
     private final CoopGroupRepository coopGroupRepository;
     private final CoopProjectMapper coopProjectMapper;
@@ -26,10 +30,14 @@ public class CoopProjectService {
     public CoopProjectService(
             CoopProjectRepository coopProjectRepository,
             CoopGroupRepository coopGroupRepository,
-            CoopProjectMapper coopProjectMapper) {
+            CoopProjectMapper coopProjectMapper,
+            com.example.backend.repository.CoopLotRepository coopLotRepository,
+            com.example.backend.repository.CoopContributionRepository coopContributionRepository) {
         this.coopProjectRepository = coopProjectRepository;
         this.coopGroupRepository = coopGroupRepository;
         this.coopProjectMapper = coopProjectMapper;
+        this.coopLotRepository = coopLotRepository;
+        this.coopContributionRepository = coopContributionRepository;
     }
 
     @Transactional
@@ -147,6 +155,20 @@ public class CoopProjectService {
                                         new EntityNotFoundException(
                                                 "Coop project not found with id: " + id));
 
+        // Le schéma supprime les lots en cascade et détache les versements : on refuse plutôt
+        // que d'effacer en silence (lot T4).
+        if (coopLotRepository
+                        .findByProjectIdAndOrgId(
+                                id, orgId, org.springframework.data.domain.PageRequest.of(0, 1))
+                        .hasContent()
+                || coopContributionRepository
+                        .findByProjectIdAndOrgId(
+                                id, orgId, org.springframework.data.domain.PageRequest.of(0, 1))
+                        .hasContent()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Ce projet a encore des lots ou des versements : supprimez-les d'abord.");
+        }
         coopProjectRepository.delete(project);
     }
 }

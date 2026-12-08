@@ -1,3 +1,17 @@
+# Changelog — v0.42-tests-t4e-2026-12-08
+
+**Lot T4, cinquième partie : workflows, préférences, coopératives, programmes neufs et modèle de conversion.** Paquet de cas complet sur chaque route d'écriture de ces familles.
+
+**Failles et bugs corrigés (chacun reproduit d'abord par un test) :**
+- **Référentiels de l'agence** (`/api/workflow-admin/referentials` : types de dossier, statuts, sources, motifs de perte et de gain) : n'importe quel agent pouvait les créer, renommer, supprimer, réimporter. Écriture réservée à l'administrateur, comme l'écran ; la lecture reste ouverte aux membres. Doublon → 409 ; modèle importé sans éléments ou élément sans code → 400 (500 avant).
+- **Workflows personnalisés** : créer ou modifier une définition avec `isActive`/`isPublished` à `true` la rendait active sans validation de sa structure, et à côté d'un autre workflow actif du même type. Création et modification donnent toujours un brouillon ; publier et activer passent par leurs routes. Étapes hors d'ordre (activer un brouillon, modifier un publié, supprimer l'actif, versionner un brouillon) → 409 au lieu de 500. Supprimer une version dont une autre est issue échouait (clé étrangère) : la suivante se rattache au parent.
+- **Modèles de workflow** : le second « semer les modèles » échouait toujours (500) : la vérification cherchait `SALE_STANDARD` dans la catégorie `SALE`. Copier un élément qui n'est pas un modèle → 404.
+- **Langue et préférences par catégorie** (`/api/user-preferences/locale`, `/api/v1/user/preferences`) : enregistrer la langue échouait toujours (500) : l'utilisateur était lu dans `TenantContext.getUserId()`, que rien ne remplit. Il vient désormais du JWT validé quand rien n'a été posé (repli commun, profitable aussi aux préférences par catégorie). Ces deux routes restent ouvertes en lecture seule, comme les autres préférences. Modèle de tableau de bord inconnu → 400 ; configuration importée de mauvais type → 400 (500 avant).
+- **Coopératives** : supprimer un projet effaçait ses lots en cascade, supprimer un membre effaçait tout son historique de versements. Refusé (409) tant qu'il en reste ; aucun écran ne proposait la suppression.
+- **Programmes neufs** : réserver un lot déjà pris → 500 (409 désormais) ; une réservation se confirmait deux fois, après son expiration, ou par le chemin d'un autre lot (404). Une réservation non confirmée « expire après 7 jours » mais rien ne libérait le lot : il est libéré à la réservation suivante (réservation passée en annulée, compteur du programme rétabli).
+
+**Point ouvert :** les anciennes routes `/api/ml/**` (prédiction, entraînement, retour arrière, tests A/B) demandent des autorités `SCOPE_*` que l'application ne délivre pas et aucun écran routé ne les appelle : elles sont fermées à tous, ce qu'un test fige. Les rouvrir ferait doublon avec le score de conversion (ADR 0006) et le retour arrière contournerait sa garde de qualité.
+
 # Changelog — v0.41-tests-t4d-2026-12-08
 
 **Lot T4, quatrième partie : le balayage d'isolation couvre les tables sans filtre d'agence.** `BaseEntity` ne fait que déclarer le filtre d'agence : il ne s'applique qu'aux entités qui portent elles-mêmes `@Filter(orgIdFilter)`. 42 entités n'en ont pas (bourse aux mandats, espace client, facturation, clés d'API, webhooks, exports, réglages…).

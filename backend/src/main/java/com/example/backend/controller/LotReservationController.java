@@ -46,9 +46,8 @@ public class LotReservationController {
             description = "Marks a reservation as confirmed and the lot as sold")
     public ResponseEntity<LotReservationDto> confirmReservation(
             @PathVariable Long lotId, @PathVariable Long reservationId) {
-        // lotId is part of the path for hierarchical consistency, though not strictly required if
-        // reservationId is unique
-        return ResponseEntity.ok(reservationService.confirmReservation(reservationId));
+        // La réservation doit être celle du lot du chemin (lot T4).
+        return ResponseEntity.ok(reservationService.confirmReservation(lotId, reservationId));
     }
 
     @GetMapping

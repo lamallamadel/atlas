@@ -55,6 +55,9 @@ public class WorkflowService {
 
         WorkflowDefinition definition = workflowDefinitionMapper.toEntity(request);
         definition.setOrgId(orgId);
+        // Toujours un brouillon : publier valide la structure, activer en garde un seul par type.
+        definition.setIsPublished(false);
+        definition.setIsActive(false);
 
         Integer maxVersion =
                 workflowDefinitionRepository
@@ -179,11 +182,13 @@ public class WorkflowService {
         }
 
         if (definition.getIsPublished()) {
-            throw new IllegalStateException(
-                    "Cannot update published workflow. Create a new version instead.");
+            throw conflict("Cannot update published workflow. Create a new version instead.");
         }
 
         workflowDefinitionMapper.updateEntity(definition, request);
+        // Publier et activer passent par leurs routes, jamais par une modification.
+        definition.setIsPublished(false);
+        definition.setIsActive(false);
         definition.setUpdatedAt(LocalDateTime.now());
 
         WorkflowDefinition updated = workflowDefinitionRepository.save(definition);
@@ -238,8 +243,7 @@ public class WorkflowService {
         }
 
         if (!definition.getIsPublished()) {
-            throw new IllegalStateException(
-                    "Cannot activate unpublished workflow. Publish it first.");
+            throw conflict("Cannot activate unpublished workflow. Publish it first.");
         }
 
         List<WorkflowDefinition> activeWorkflows =
@@ -291,7 +295,7 @@ public class WorkflowService {
         }
 
         if (definition.getIsActive()) {
-            throw new IllegalStateException("Cannot delete active workflow. Deactivate it first.");
+            throw conflict("Cannot delete active workflow. Deactivate it first.");
         }
 
         long activeDossiers =
@@ -302,12 +306,21 @@ public class WorkflowService {
                                         cb.equal(root.get("workflowDefinitionId"), id)));
 
         if (activeDossiers > 0) {
-            throw new IllegalStateException(
+            throw conflict(
                     "Cannot delete workflow with active dossiers. Found "
                             + activeDossiers
                             + " dossiers.");
         }
 
+        // Les versions tirées de celle-ci se rattachent à son parent (la lignée reste lisible).
+        for (WorkflowDefinition child :
+                workflowDefinitionRepository.findAllVersionsByCaseType(
+                        orgId, definition.getCaseType())) {
+            if (id.equals(child.getParentVersionId())) {
+                child.setParentVersionId(definition.getParentVersionId());
+                workflowDefinitionRepository.save(child);
+            }
+        }
         workflowDefinitionRepository.delete(definition);
     }
 
@@ -346,5 +359,11 @@ public class WorkflowService {
         }
 
         return workflowValidationService.checkTransitionValidity(dossier, fromStatus, toStatus);
+    }
+
+    /** Étape faite hors de l'ordre brouillon → publié → actif (lot T4) : 409, pas 500. */
+    private static org.springframework.web.server.ResponseStatusException conflict(String message) {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, message);
     }
 }

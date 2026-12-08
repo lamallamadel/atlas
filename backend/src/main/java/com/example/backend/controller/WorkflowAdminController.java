@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,6 +27,10 @@ import org.springframework.web.bind.annotation.*;
         name = "Workflow Admin - Referentials",
         description =
                 "Admin operations for managing referential data with versioning and templates")
+/**
+ * Référentiels de l'agence. Lecture : membres de l'agence (motifs de perte, sources…) ; écriture :
+ * administrateur seulement, comme l'écran (lot T4).
+ */
 public class WorkflowAdminController {
 
     private final ReferentialService referentialService;
@@ -74,6 +79,7 @@ public class WorkflowAdminController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @Auditable(action = "CREATE", entityType = "REFERENTIAL")
     @Operation(summary = "Create referential", description = "Creates a new referential item")
     public ResponseEntity<ReferentialResponse> create(
@@ -87,6 +93,7 @@ public class WorkflowAdminController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Auditable(action = "UPDATE", entityType = "REFERENTIAL")
     @Operation(
             summary = "Update referential with versioning",
@@ -109,6 +116,7 @@ public class WorkflowAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Auditable(action = "DELETE", entityType = "REFERENTIAL")
     @Operation(
             summary = "Delete referential",
@@ -152,6 +160,7 @@ public class WorkflowAdminController {
     }
 
     @PostMapping("/seed")
+    @PreAuthorize("hasRole('ADMIN')")
     @Auditable(action = "SEED", entityType = "REFERENTIAL")
     @Operation(
             summary = "Seed default referentials",
@@ -185,6 +194,7 @@ public class WorkflowAdminController {
     }
 
     @PostMapping("/import")
+    @PreAuthorize("hasRole('ADMIN')")
     @Auditable(action = "IMPORT", entityType = "REFERENTIAL")
     @Operation(
             summary = "Import referentials from template",

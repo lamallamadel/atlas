@@ -50,12 +50,12 @@ public class WorkflowTemplateLibraryService {
                         .findById(templateId)
                         .orElseThrow(
                                 () ->
-                                        new IllegalArgumentException(
+                                        new jakarta.persistence.EntityNotFoundException(
                                                 "Template not found with id: " + templateId));
 
-        if (!template.getIsTemplate()) {
-            throw new IllegalArgumentException(
-                    "Workflow with id " + templateId + " is not a template");
+        if (!Boolean.TRUE.equals(template.getIsTemplate())) {
+            throw new jakarta.persistence.EntityNotFoundException(
+                    "Template not found with id: " + templateId);
         }
 
         WorkflowDefinition newWorkflow = new WorkflowDefinition();
@@ -93,7 +93,7 @@ public class WorkflowTemplateLibraryService {
     }
 
     private void seedSaleTemplate() {
-        if (templateExists("SALE_STANDARD")) {
+        if (templateExists("SALE")) {
             return;
         }
 
@@ -148,7 +148,7 @@ public class WorkflowTemplateLibraryService {
     }
 
     private void seedRentalTemplate() {
-        if (templateExists("RENTAL_STANDARD")) {
+        if (templateExists("RENTAL")) {
             return;
         }
 
@@ -214,7 +214,7 @@ public class WorkflowTemplateLibraryService {
     }
 
     private void seedMandateTemplate() {
-        if (templateExists("MANDATE_STANDARD")) {
+        if (templateExists("MANDATE")) {
             return;
         }
 
@@ -280,7 +280,7 @@ public class WorkflowTemplateLibraryService {
     }
 
     private void seedConstructionTemplate() {
-        if (templateExists("CONSTRUCTION_STANDARD")) {
+        if (templateExists("CONSTRUCTION")) {
             return;
         }
 

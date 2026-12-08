@@ -43,17 +43,22 @@ public class LotReservationService {
     public LotReservationDto reserveLot(Long lotId, CreateReservationRequest request) {
         String orgId = TenantContext.getOrgId();
 
-        ProgramLot lot = lotRepository.findById(lotId)
-                .filter(l -> l.getOrgId().equals(orgId))
-                .orElseThrow(() -> new EntityNotFoundException("Lot not found"));
+        ProgramLot lot =
+                lotRepository
+                        .findById(lotId)
+                        .filter(l -> l.getOrgId().equals(orgId))
+                        .orElseThrow(() -> new EntityNotFoundException("Lot not found"));
 
+        releaseIfExpired(lot);
         if (lot.getStatus() != LotStatus.AVAILABLE) {
-            throw new IllegalStateException("Lot is not available for reservation");
+            throw conflict("Ce lot n'est pas disponible.");
         }
 
-        Dossier dossier = dossierRepository.findById(request.getDossierId())
-                .filter(d -> d.getOrgId().equals(orgId))
-                .orElseThrow(() -> new EntityNotFoundException("Dossier not found"));
+        Dossier dossier =
+                dossierRepository
+                        .findById(request.getDossierId())
+                        .filter(d -> d.getOrgId().equals(orgId))
+                        .orElseThrow(() -> new EntityNotFoundException("Dossier not found"));
 
         LotReservation reservation = new LotReservation();
         reservation.setOrgId(orgId);
@@ -61,7 +66,7 @@ public class LotReservationService {
         reservation.setDossier(dossier);
         reservation.setStatus(ReservationStatus.PENDING);
         reservation.setDepositAmount(request.getDepositAmount());
-        
+
         LocalDateTime now = LocalDateTime.now();
         reservation.setReservationDate(now);
         reservation.setExpiryDate(now.plusDays(7)); // Auto-expire in 7 days if not confirmed
@@ -81,22 +86,30 @@ public class LotReservationService {
 
         return mapToDto(saved);
     }
-    
+
     @Transactional
-    public LotReservationDto confirmReservation(Long reservationId) {
+    public LotReservationDto confirmReservation(Long lotId, Long reservationId) {
         String orgId = TenantContext.getOrgId();
-        
-        LotReservation reservation = reservationRepository.findById(reservationId)
-                .filter(r -> r.getOrgId().equals(orgId))
-                .orElseThrow(() -> new EntityNotFoundException("Reservation not found"));
-                
+
+        LotReservation reservation =
+                reservationRepository
+                        .findById(reservationId)
+                        .filter(r -> r.getOrgId().equals(orgId))
+                        .filter(r -> r.getLot().getId().equals(lotId))
+                        .orElseThrow(() -> new EntityNotFoundException("Reservation not found"));
+        if (reservation.getStatus() != ReservationStatus.PENDING) {
+            throw conflict("Cette réservation n'est plus en attente.");
+        }
+        if (isExpired(reservation)) {
+            throw conflict("Cette réservation a expiré : le lot peut être réservé à nouveau.");
+        }
         reservation.setStatus(ReservationStatus.CONFIRMED);
         reservation.setUpdatedAt(LocalDateTime.now());
-        
+
         ProgramLot lot = reservation.getLot();
         lot.setStatus(LotStatus.SOLD);
         lotRepository.save(lot);
-        
+
         return mapToDto(reservationRepository.save(reservation));
     }
 
@@ -122,5 +135,43 @@ public class LotReservationService {
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setUpdatedAt(entity.getUpdatedAt());
         return dto;
+    }
+
+    private static boolean isExpired(LotReservation reservation) {
+        return reservation.getExpiryDate() != null
+                && reservation.getExpiryDate().isBefore(LocalDateTime.now());
+    }
+
+    /**
+     * Une réservation en attente expire après 7 jours sans confirmation : à la réservation
+     * suivante, elle est annulée et le lot redevient disponible (lot T4 ; rien ne le faisait, le
+     * lot restait réservé pour toujours).
+     */
+    private void releaseIfExpired(ProgramLot lot) {
+        if (lot.getStatus() != LotStatus.RESERVED) {
+            return;
+        }
+        java.util.List<LotReservation> pending =
+                reservationRepository.findByLotId(lot.getId()).stream()
+                        .filter(r -> r.getStatus() == ReservationStatus.PENDING)
+                        .toList();
+        if (pending.isEmpty() || !pending.stream().allMatch(LotReservationService::isExpired)) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (LotReservation r : pending) {
+            r.setStatus(ReservationStatus.CANCELLED);
+            r.setUpdatedAt(now);
+            reservationRepository.save(r);
+        }
+        lot.setStatus(LotStatus.AVAILABLE);
+        RealEstateProgram program = lot.getProgram();
+        program.setAvailableLots(program.getAvailableLots() + 1);
+        programRepository.save(program);
+    }
+
+    private static org.springframework.web.server.ResponseStatusException conflict(String message) {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, message);
     }
 }
