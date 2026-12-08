@@ -24,7 +24,7 @@ Ce sont les cas les plus graves : la vitrine ou la grille tarifaire promettent l
 |---|---|---|---|
 | **Programmes neufs (promoteurs)** : programmes, lots, réservations | `/api/v1/programs` (3), `/programs/{id}/lots` (2), `/lots/{id}/reservations` (4 avec l'annulation) | **Fait** : *Immobilier → Programmes neufs* (module `module.neuf`), liste, fiche du programme, lots, réservation pour un dossier, vente confirmée, réservation annulée ; parcours 12. | `/biz/promoteurs` ramenée à ce qui existe : la visite 3D, le simulateur de crédit, les statistiques par programme, l'envoi automatique des disponibilités et la réservation en ligne par l'acheteur sont retirés de la page. |
 | **Accès API (portail développeur)** | `/api/v1/developer/**` (11) | **Fait** : *Paramètres → Accès API* (admin), parcours 11. L'ancienne page non routée est remplacée. | Palier Réseau : « Accès API » (pas encore réservé à ce palier côté serveur) |
-| **Rapports automatiques par e-mail** | `/api/v1/scheduled-reports` (5) | Composant `scheduled-reports` non branché | `/biz/agences` : « Rapports hebdomadaires envoyés automatiquement » |
+| **Rapports automatiques par e-mail** | `/api/v1/scheduled-reports` (5) | Composant `scheduled-reports` non branché. **Le moteur aussi manque** : rien n'appelle `executeDueReports` et le rapport joint est un fichier vide. | `/biz/agences` : « Rapports hebdomadaires envoyés automatiquement » |
 | **Application mobile dédiée** | — | — | `/biz/agences` : « Application mobile Atlasia Pro ». Seul le site mobile (390 px) existe. |
 
 ## 2. Écran qui fait semblant
@@ -42,9 +42,9 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 
 | Fonction | Routes | Frontend existant non branché |
 |---|---|---|
-| Domaines personnalisés | `/api/v1/custom-domains` (5) | aucun |
+| Domaines personnalisés | `/api/v1/custom-domains` (5) | aucun. **Bloqué** : un domaine vérifié ne sert rien — aucun routage par nom d'hôte (nginx, Cloudflare, page d'agence) n'existe. Un écran promettrait un site qui ne s'affiche pas ; il faut d'abord décider de l'hébergement (ex. Cloudflare for SaaS). |
 | Export complet des données de l'agence (admin ; utile pour la loi 09-08) | `/api/v1/data-export` (4) | **Fait** : *Paramètres → Agence → Export des données*. Le fichier « prêt » était vide (toutes les collectes renvoyaient des listes vides) : il contient désormais les données de l'agence, sans secret. |
-| Signature électronique (DocuSign) | `/api/v1/esignature/**` (9) | dialogue de demande et suivi de signature |
+| Signature électronique (DocuSign) | `/api/v1/esignature/**` (9) | dialogue de demande et suivi de signature. **À préparer** : fonctionne avec un vrai compte DocuSign (clé d'intégration, compte, clé HMAC Connect) et des modèles de contrat déposés ; sans clé, l'envoi est refusé. |
 | Circuits de validation des documents | `/api/document-workflows` (19) | historique de versions, piste d'audit |
 | Commentaires et fils de discussion | `/api/comments/**` (13) | composants de fil et de recherche |
 | Réglage du score de leads | `/api/lead-scoring/config` (10) | page et dialogue complets |
