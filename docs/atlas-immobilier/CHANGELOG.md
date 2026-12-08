@@ -1,3 +1,14 @@
+# Changelog — v0.43-tests-t4f-2026-12-08
+
+**Lot T4, sixième partie : routes de la plateforme** (configuration système, limites de débit, provisionnement d'agence, cache partagé) et mise en route d'une agence. Toutes les routes de plateforme étaient bien réservées à `SUPER_ADMIN` ; un test vérifie qu'un administrateur d'agence n'en atteint aucune.
+
+**Bugs corrigés (chacun reproduit d'abord par un test) :**
+- **Provisionnement d'agence** : un champ manquant ou mal typé, une demande en double ou une agence inconnue finissaient en erreur serveur (500) → 400, 409, 404. Relancer un provisionnement terminé recommençait tout (référentiels et données d'exemple en double) → 409 ; un provisionnement en échec peut toujours être relancé. Offre inconnue → 400.
+- **Limites de débit** : créer une seconde limite pour la même agence → 500 (409 désormais) ; modifier ou supprimer celle d'une agence inconnue → 404 (400 avant) ; adresse IP illisible → 400.
+- **Configuration système** : les réglages réseau, sécurité et performance pouvaient s'écrire par la route générique `PUT /{key}`, sans validation et avec la politique de mot de passe en clair (illisible ensuite) ; ils passent désormais par leurs routes.
+- **Cache partagé injoignable** (Redis) : 503 « CACHE_UNAVAILABLE » au lieu d'une erreur serveur.
+- **Mise en route** : une étape inconnue était enregistrée telle quelle → 400.
+
 # Changelog — v0.42-tests-t4e-2026-12-08
 
 **Lot T4, cinquième partie : workflows, préférences, coopératives, programmes neufs et modèle de conversion.** Paquet de cas complet sur chaque route d'écriture de ces familles.

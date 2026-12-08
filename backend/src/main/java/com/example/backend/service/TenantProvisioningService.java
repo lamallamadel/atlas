@@ -54,6 +54,12 @@ public class TenantProvisioningService {
 
         logger.info("Initiating tenant provisioning for orgId={}, company={}", orgId, companyName);
 
+        if (provisioningRepository.findByOrgId(orgId).isPresent()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Un provisionnement existe déjà pour cette agence.");
+        }
+
         TenantProvisioningEntity provisioning = new TenantProvisioningEntity();
         provisioning.setOrgId(orgId);
         provisioning.setCompanyName(companyName);
@@ -76,9 +82,17 @@ public class TenantProvisioningService {
                         .findByOrgId(orgId)
                         .orElseThrow(
                                 () ->
-                                        new IllegalStateException(
+                                        new jakarta.persistence.EntityNotFoundException(
                                                 "Provisioning record not found for orgId: "
                                                         + orgId));
+        // Déjà fait ou en cours : on ne recommence pas (référentiels et données d'exemple en
+        // double). Un provisionnement en échec peut être relancé.
+        if ("completed".equals(provisioning.getStatus())
+                || "in_progress".equals(provisioning.getStatus())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Provisionnement déjà " + provisioning.getStatus());
+        }
 
         try {
             provisioning.setStatus("in_progress");

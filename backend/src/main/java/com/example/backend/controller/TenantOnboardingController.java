@@ -17,6 +17,16 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Tenant Onboarding", description = "Onboarding wizard and progress tracking")
 public class TenantOnboardingController {
 
+    /** Étapes de la mise en route : une autre clé serait stockée telle quelle (lot T4). */
+    private static final java.util.Set<String> STEPS =
+            java.util.Set.of(
+                    "profile",
+                    "branding",
+                    "first_dossier",
+                    "team_member",
+                    "integration",
+                    "workflow");
+
     private final TenantOnboardingRepository onboardingRepository;
 
     public TenantOnboardingController(TenantOnboardingRepository onboardingRepository) {
@@ -41,6 +51,9 @@ public class TenantOnboardingController {
     @Operation(summary = "Mark onboarding step as completed")
     public ResponseEntity<TenantOnboardingEntity> completeStep(
             @PathVariable String stepName, Authentication authentication) {
+        if (!STEPS.contains(stepName)) {
+            throw new IllegalArgumentException("Étape inconnue : " + stepName);
+        }
 
         String orgId = TenantContext.getOrgId();
         String userId = authentication.getName();

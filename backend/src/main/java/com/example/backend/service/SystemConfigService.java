@@ -390,6 +390,14 @@ public class SystemConfigService {
         logger.debug("Updating system configuration parameter: {}", key);
 
         validateConfigValue(key, value);
+        // Réglages réseau, sécurité et performance : par leurs routes, qui valident et chiffrent
+        // (la politique de mot de passe écrite ici resterait en clair et illisible) — lot T4.
+        if (NETWORK_SETTINGS_KEY.equals(key)
+                || SECURITY_SETTINGS_KEY.equals(key)
+                || PERFORMANCE_SETTINGS_KEY.equals(key)) {
+            throw new IllegalArgumentException(
+                    "Ce réglage se modifie par sa route dédiée (/network, /security, /performance).");
+        }
 
         Optional<SystemConfig> existingOpt = systemConfigRepository.findByKey(key);
         SystemConfig config;

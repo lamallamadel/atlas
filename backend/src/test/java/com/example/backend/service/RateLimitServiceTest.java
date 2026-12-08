@@ -210,7 +210,7 @@ class RateLimitServiceTest {
         dto.setRequestsPerMinute(1000);
 
         assertThatThrownBy(() -> rateLimitService.updateRateLimit("unknown-org", dto))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(jakarta.persistence.EntityNotFoundException.class)
                 .hasMessageContaining("Rate limit not found");
     }
 
@@ -229,7 +229,7 @@ class RateLimitServiceTest {
         when(rateLimitTierRepository.findByOrgId("unknown-org")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> rateLimitService.deleteRateLimit("unknown-org"))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(jakarta.persistence.EntityNotFoundException.class)
                 .hasMessageContaining("Rate limit not found");
     }
 

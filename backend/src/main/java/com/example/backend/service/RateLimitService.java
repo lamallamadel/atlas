@@ -175,6 +175,11 @@ public class RateLimitService {
 
     @Transactional
     public RateLimitTierDto createRateLimit(RateLimitTierDto dto) {
+        if (rateLimitTierRepository.findByOrgId(dto.getOrgId()).isPresent()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Cette agence a déjà une limite : modifiez-la.");
+        }
         RateLimitTier entity = new RateLimitTier();
         entity.setOrgId(dto.getOrgId());
         entity.setTierName(dto.getTierName());
@@ -197,7 +202,7 @@ public class RateLimitService {
                         .findByOrgId(orgId)
                         .orElseThrow(
                                 () ->
-                                        new IllegalArgumentException(
+                                        new jakarta.persistence.EntityNotFoundException(
                                                 "Rate limit not found for orgId: " + orgId));
 
         entity.setTierName(dto.getTierName());
@@ -220,7 +225,7 @@ public class RateLimitService {
                         .findByOrgId(orgId)
                         .orElseThrow(
                                 () ->
-                                        new IllegalArgumentException(
+                                        new jakarta.persistence.EntityNotFoundException(
                                                 "Rate limit not found for orgId: " + orgId));
 
         rateLimitTierRepository.delete(entity);
@@ -238,6 +243,11 @@ public class RateLimitService {
     }
 
     public void clearBucketForIp(String ipAddress) {
+        if (ipAddress == null
+                || !(ipAddress.matches("^(\\d{1,3}\\.){3}\\d{1,3}$")
+                        || ipAddress.matches("^[0-9a-fA-F:]{2,39}$") && ipAddress.contains(":"))) {
+            throw new IllegalArgumentException("Adresse IP invalide");
+        }
         String key = BUCKET_KEY_PREFIX_IP + ipAddress;
         buckets.remove(key);
         logger.info("Cleared rate limit bucket for IP: {}", ipAddress);

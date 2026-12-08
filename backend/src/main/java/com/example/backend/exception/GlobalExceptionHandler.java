@@ -330,6 +330,28 @@ public class GlobalExceptionHandler {
      * Statut et message choisis par le service (409, 422…). Sans ce gestionnaire, ces exceptions
      * tombaient dans le gestionnaire générique et sortaient en 500.
      */
+    /**
+     * Cache partagé (Redis) injoignable : service momentanément indisponible, pas une erreur de
+     * l'application (lot T4).
+     */
+    @ExceptionHandler(org.springframework.data.redis.RedisConnectionFailureException.class)
+    public ResponseEntity<ProblemDetail> handleRedisUnavailable(
+            org.springframework.data.redis.RedisConnectionFailureException ex,
+            HttpServletRequest request) {
+        UNEXPECTED_LOG.warn(
+                "Redis injoignable sur {} {}", request.getMethod(), request.getRequestURI());
+        ProblemDetail problemDetail =
+                new ProblemDetail(
+                        "about:blank",
+                        "Service Unavailable",
+                        HttpStatus.SERVICE_UNAVAILABLE.value(),
+                        "CACHE_UNAVAILABLE: le cache partagé est injoignable, réessayez plus tard.",
+                        request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(MediaType.parseMediaType(PROBLEM_JSON_MEDIA_TYPE))
+                .body(problemDetail);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ProblemDetail> handleResponseStatusException(
             ResponseStatusException ex, HttpServletRequest request) {

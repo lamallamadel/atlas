@@ -28,13 +28,19 @@ public class TenantProvisioningController {
     public ResponseEntity<TenantProvisioningEntity> initiateProvisioning(
             @RequestBody Map<String, Object> request) {
 
-        String orgId = (String) request.get("orgId");
-        String companyName = (String) request.get("companyName");
-        String adminUserEmail = (String) request.get("adminUserEmail");
-        String adminUserName = (String) request.getOrDefault("adminUserName", "");
-        String planTier = (String) request.getOrDefault("planTier", "starter");
-        Boolean includeSampleData = (Boolean) request.getOrDefault("includeSampleData", true);
-
+        // Demande lue champ par champ : absent ou mal typé → 400, pas une erreur serveur (lot T4).
+        String orgId = requiredText(request, "orgId");
+        String companyName = requiredText(request, "companyName");
+        String adminUserEmail = requiredText(request, "adminUserEmail");
+        String adminUserName = optionalText(request, "adminUserName", "");
+        String planTier = optionalText(request, "planTier", "starter").toLowerCase();
+        if (!java.util.Set.of("starter", "professional", "enterprise").contains(planTier)) {
+            throw new IllegalArgumentException("planTier : starter, professional ou enterprise");
+        }
+        Object sample = request.getOrDefault("includeSampleData", true);
+        if (!(sample instanceof Boolean includeSampleData)) {
+            throw new IllegalArgumentException("includeSampleData doit être true ou false");
+        }
         TenantProvisioningEntity provisioning =
                 provisioningService.initiateTenantProvisioning(
                         orgId,
@@ -61,5 +67,24 @@ public class TenantProvisioningController {
         Optional<TenantProvisioningEntity> provisioning =
                 provisioningService.getProvisioningStatus(orgId);
         return provisioning.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
+    private static String requiredText(Map<String, Object> request, String key) {
+        Object value = request.get(key);
+        if (!(value instanceof String text) || text.isBlank()) {
+            throw new IllegalArgumentException(key + " est obligatoire");
+        }
+        return text.trim();
+    }
+
+    private static String optionalText(Map<String, Object> request, String key, String fallback) {
+        Object value = request.get(key);
+        if (value == null) {
+            return fallback;
+        }
+        if (!(value instanceof String text)) {
+            throw new IllegalArgumentException(key + " doit être un texte");
+        }
+        return text;
     }
 }
