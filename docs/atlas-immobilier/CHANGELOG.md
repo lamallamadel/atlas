@@ -1,3 +1,12 @@
+# Changelog — v0.41-tests-t4d-2026-12-08
+
+**Lot T4, quatrième partie : le balayage d'isolation couvre les tables sans filtre d'agence.** `BaseEntity` ne fait que déclarer le filtre d'agence : il ne s'applique qu'aux entités qui portent elles-mêmes `@Filter(orgIdFilter)`. 42 entités n'en ont pas (bourse aux mandats, espace client, facturation, clés d'API, webhooks, exports, réglages…).
+- **Inventaire** (`UnfilteredEntitiesInventoryBackendE2ETest`) : chaque entité sans filtre est déclarée dans `security/UnfilteredEntities` avec sa sorte (données d'agence lues avec contrôle, rattachée au dossier, entre deux organisations, espace client, plateforme, réglage par agence ou utilisateur, référentiel commun) et la protection qui remplace le filtre. Une nouvelle entité non déclarée fait échouer le test, une entrée périmée aussi.
+- **Balayage** : une ligne marquée de l'agence A est insérée dans chacune de ces tables (hors référentiel commun), parents compris, colonnes lues dans le schéma. L'agence B appelle ensuite toutes les routes de lecture et d'écriture avec ces identifiants ; le contrôle d'écriture regarde aussi les tables sans colonne d'agence rattachées aux dossiers de A (`lead_activity`).
+
+**Faille corrigée (reproduite d'abord par un test) :**
+- **Consommation d'une clé d'API** (`GET /api/v1/developer/api-keys/{id}/usage`) : la route lisait la consommation par le seul identifiant de la clé ; n'importe quelle agence voyait les appels d'une autre (points d'accès, volumes). Clé de l'agence obligatoire, 404 sinon.
+
 # Changelog — v0.40-tests-t4c-2026-12-08
 
 **Lot T4, troisième partie : opérations de plateforme et routes sans contrôle d'accès.** Relevé des routes d'écriture sans test et de leurs règles d'accès ; il reste 90 routes d'écriture sans test sur 338.

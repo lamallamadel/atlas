@@ -104,7 +104,7 @@ docker-compose down
 
 ### Key Architectural Patterns
 
-**Multi-tenancy:** Row-level isolation via `org_id` column on all tables. Hibernate `@FilterDef(name="orgIdFilter")` on `BaseEntity`. Frontend sends `X-Org-Id` header.
+**Multi-tenancy:** Row-level isolation via `org_id` column on all tables. `BaseEntity` only *declares* `@FilterDef(name="orgIdFilter")`: an entity is filtered only if it carries `@Filter(name = "orgIdFilter", …)` itself (extending `BaseEntity` is not enough). Every entity without it is listed in `security/UnfilteredEntities` (test) with its kind and protection — `UnfilteredEntitiesInventoryBackendE2ETest` fails on a new unlisted one — and the isolation sweep seeds a marked row of agency A in each of their tables. Frontend sends `X-Org-Id` header.
 
 **Authentication:** Keycloak (OAuth2/OIDC). Backend is a stateless OAuth2 Resource Server validating JWTs. Frontend uses `angular-oauth2-oidc`. When `issuer-uri` is blank/"mock", backend accepts mock tokens (for E2E tests); `mock-demo-<b64 header>.<b64 payload>.<sig>` tokens take `sub`, `roles` and `org_id` from the payload (demo accounts on `/login`, see below).
 

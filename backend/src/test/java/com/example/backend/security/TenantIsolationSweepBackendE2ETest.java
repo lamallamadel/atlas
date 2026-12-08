@@ -144,8 +144,46 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
         ids.add(activities.save(activity).getId());
 
         entityManager.flush();
+        ids.addAll(seedUnfilteredTables(dossier, annonce, ids.get(4)).values());
         entityManager.clear();
         return ids;
+    }
+
+    /**
+     * Lot T4 : une ligne marquée de l'agence A dans chaque table sans filtre d'agence (voir {@link
+     * UnfilteredEntities}) ; les tables du référentiel commun sont laissées de côté. Renvoie l'id
+     * de chaque ligne, par table.
+     */
+    private Map<String, Long> seedUnfilteredTables(
+            Dossier dossier, Annonce annonce, Long appointmentId) {
+        Map<String, Long> references = new TreeMap<>();
+        references.put("dossier_id", dossier.getId());
+        references.put("annonce_id", annonce.getId());
+        MarkedRows rows =
+                new MarkedRows(jdbc, entityManager, ORG_A, MARK, references)
+                        .known("dossier", dossier.getId())
+                        .known("annonce", annonce.getId())
+                        .known("appointment", appointmentId);
+        Map<String, Long> known = Map.copyOf(rows.seeded());
+        List<String> failed = new ArrayList<>();
+        for (String table :
+                rows.tablesOf(
+                        UnfilteredEntities.Kind.AGENCY_DATA,
+                        UnfilteredEntities.Kind.THROUGH_DOSSIER,
+                        UnfilteredEntities.Kind.CLIENT_PORTAL,
+                        UnfilteredEntities.Kind.CROSS_ORG,
+                        UnfilteredEntities.Kind.PLATFORM,
+                        UnfilteredEntities.Kind.KEYED_BY_ORG_OR_USER)) {
+            try {
+                rows.insert(table, MarkedRows.OVERRIDES.getOrDefault(table, Map.of()));
+            } catch (RuntimeException e) {
+                failed.add(table + " : " + e.getMessage());
+            }
+        }
+        assertThat(failed).as("tables sans filtre d'agence non garnies").isEmpty();
+        Map<String, Long> inserted = new TreeMap<>(rows.seeded());
+        inserted.keySet().removeAll(known.keySet());
+        return inserted;
     }
 
     private Set<String> getRoutes() {
@@ -206,12 +244,37 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
                                 + " LOWER(column_name) = 'org_id' AND LOWER(table_schema) ="
                                 + " 'public'",
                         String.class);
+        // Tables sans agence rattachées au dossier (lead_activity…) : lignes des dossiers de A.
+        List<String> byDossier =
+                jdbc.queryForList(
+                        "SELECT DISTINCT LOWER(table_name) FROM information_schema.columns c WHERE"
+                                + " LOWER(column_name) = 'dossier_id' AND LOWER(table_schema) ="
+                                + " 'public' AND NOT EXISTS (SELECT 1 FROM"
+                                + " information_schema.columns o WHERE o.table_name = c.table_name"
+                                + " AND o.table_schema = c.table_schema AND LOWER(o.column_name) ="
+                                + " 'org_id')",
+                        String.class);
         for (String table : tables) {
+            snapshot(snapshot, table, "SELECT * FROM " + table + " WHERE org_id = ?");
+        }
+        for (String table : byDossier) {
+            snapshot(
+                    snapshot,
+                    table,
+                    "SELECT * FROM "
+                            + table
+                            + " WHERE dossier_id IN (SELECT id FROM dossier WHERE org_id = ?)");
+        }
+        return snapshot;
+    }
+
+    private void snapshot(Map<String, String> snapshot, String table, String sql) {
+        {
             // getString : un JSON ou un CLOB se compare par son texte, pas par son objet Java.
             String rows =
                     jdbc
                             .query(
-                                    "SELECT * FROM " + table + " WHERE org_id = ?",
+                                    sql,
                                     (rs, n) -> {
                                         StringBuilder row = new StringBuilder();
                                         int cols = rs.getMetaData().getColumnCount();
@@ -232,14 +295,15 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
                 snapshot.put(table, rows);
             }
         }
-        return snapshot;
     }
 
     @Test
     void anotherAgencyNeverChangesAgencyAData() throws Exception {
         List<Long> ids = seedAgencyA();
         Map<String, String> before = snapshotOfAgencyA();
-        assertThat(before).as("données de A visibles par le contrôle").containsKey("dossier");
+        assertThat(before)
+                .as("données de A visibles par le contrôle, tables sans filtre comprises")
+                .containsKeys("dossier", "lead_activity", "api_usage", "webhook_delivery");
 
         List<String> changedBy = new ArrayList<>();
         for (Map.Entry<String, RequestMethod> route : writeRoutes().entrySet()) {

@@ -1,0 +1,124 @@
+package com.example.backend.security;
+
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Entités qui échappent au filtre d'agence ({@code orgIdFilter}) : chacune est déclarée ici avec la
+ * raison pour laquelle elle n'en a pas besoin, et la façon dont son accès est protégé.
+ *
+ * <p>{@code BaseEntity} ne fait que <em>déclarer</em> le filtre ; il ne s'applique qu'aux entités
+ * qui portent {@code @Filter(name = "orgIdFilter")}. Une nouvelle entité sans filtre fait échouer
+ * {@link UnfilteredEntitiesInventoryBackendE2ETest} tant qu'elle n'est pas classée ici. Les entités
+ * {@link Kind#AGENCY_DATA} sont couvertes par des lignes marquées dans {@link
+ * TenantIsolationSweepBackendE2ETest}.
+ */
+final class UnfilteredEntities {
+
+    enum Kind {
+        /** Données d'une agence, lues par un service qui compare l'agence lui-même. */
+        AGENCY_DATA,
+        /** Rattachée à un dossier sans colonne d'agence : on passe par le dossier (filtré). */
+        THROUGH_DOSSIER,
+        /**
+         * Lie deux organisations (bourse aux mandats) : accès par les services dédiés seulement.
+         */
+        CROSS_ORG,
+        /** Espace client : borné au lien (jeton) du client, contrôles explicites. */
+        CLIENT_PORTAL,
+        /** Tenue par la plateforme (abonnements, quotas, modules…) : routes SUPER_ADMIN. */
+        PLATFORM,
+        /** Réglage ou trace d'un utilisateur ou d'une agence, lus par clé (agence, utilisateur). */
+        KEYED_BY_ORG_OR_USER,
+        /** Sans donnée d'agence (référentiel commun, vérification de téléphone, portail public). */
+        GLOBAL
+    }
+
+    record Entry(Kind kind, String reason) {}
+
+    static final Map<String, Entry> REGISTRY = new TreeMap<>();
+
+    private static void add(String entity, Kind kind, String reason) {
+        REGISTRY.put(entity, new Entry(kind, reason));
+    }
+
+    static {
+        add(
+                "LeadActivity",
+                Kind.THROUGH_DOSSIER,
+                "lead_activity : lecture après le dossier filtré (lot T4)");
+
+        add("DataExportRequestEntity", Kind.AGENCY_DATA, "DataExportController.ownExport (lot T4)");
+        add(
+                "WebhookSubscriptionEntity",
+                Kind.AGENCY_DATA,
+                "WebhookService.getSubscription(id, orgId)");
+        add("WebhookDeliveryEntity", Kind.AGENCY_DATA, "lu par l'abonnement de l'agence");
+        add(
+                "ApiKeyEntity",
+                Kind.AGENCY_DATA,
+                "ApiKeyService.getApiKey(id, orgId) ; recherche par empreinte à l'authentification");
+        add(
+                "CustomDomainMappingEntity",
+                Kind.AGENCY_DATA,
+                "domaine personnalisé de l'agence, ADMIN");
+        add("WhiteLabelConfigEntity", Kind.AGENCY_DATA, "WhiteLabelService.findByOrgId");
+        add(
+                "SuggestionFeedback",
+                Kind.AGENCY_DATA,
+                "retours sur suggestions, écrits pour l'agence courante");
+        add(
+                "UserBehaviorPattern",
+                Kind.AGENCY_DATA,
+                "habitudes d'un utilisateur, par agence et utilisateur");
+        add("AnalyticsMetricEntity", Kind.AGENCY_DATA, "mesures par agence, lues par agence");
+        add("AppointmentReminderMetricsEntity", Kind.AGENCY_DATA, "mesures des rappels par agence");
+        add("ConsentRequest", Kind.AGENCY_DATA, "demande d'accord liée à un dossier de l'agence");
+
+        add("MandateEntity", Kind.CROSS_ORG, "ADR 0005 : MandateLifecycleService");
+        add("MandateRequestEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
+        add("MandateProposalEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
+        add("MandateInvitationEntity", Kind.CROSS_ORG, "ADR 0005");
+        add("MandateOfferEntity", Kind.CROSS_ORG, "ADR 0005 : MandateOfferService");
+        add("MarketplaceMessageEntity", Kind.CROSS_ORG, "ADR 0005 : fil propriétaire / agence");
+        add("AgencyReviewEntity", Kind.CROSS_ORG, "avis d'un propriétaire sur une agence");
+        add("LeadConversationLinkEntity", Kind.CROSS_ORG, "lien lead / conversation propriétaire");
+
+        add("ClientAppointmentRequest", Kind.CLIENT_PORTAL, "espace client : lien du client");
+        add("ClientAuthToken", Kind.CLIENT_PORTAL, "espace client : empreinte du jeton");
+        add("ClientSatisfactionSurvey", Kind.CLIENT_PORTAL, "espace client : lien du client");
+        add("ClientSecureMessage", Kind.CLIENT_PORTAL, "espace client : lien du client");
+
+        add("AgencySubscriptionEntity", Kind.PLATFORM, "abonnement (lot 5), routes de facturation");
+        add("AgencyInvoiceEntity", Kind.PLATFORM, "factures (lot 5)");
+        add("AgencyInvoiceCounterEntity", Kind.PLATFORM, "numérotation des factures");
+        add("FeatureFlagEntity", Kind.PLATFORM, "modules par agence");
+        add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
+        add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
+        add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");
+        add("ApiUsageEntity", Kind.PLATFORM, "consommation de l'API publique");
+        add("SystemConfig", Kind.PLATFORM, "configuration de la plateforme, SUPER_ADMIN");
+
+        add(
+                "OrganizationEntity",
+                Kind.KEYED_BY_ORG_OR_USER,
+                "registre des organisations (ADR 0005), lu par org_id");
+        add(
+                "OrganizationSettings",
+                Kind.KEYED_BY_ORG_OR_USER,
+                "lot T2 : agence du chemin = agence de la requête");
+        add(
+                "UserPreferencesEntity",
+                Kind.KEYED_BY_ORG_OR_USER,
+                "lot T2 : ses préférences seulement");
+        add("UserPreferences", Kind.KEYED_BY_ORG_OR_USER, "préférences v2, par utilisateur");
+        add("TenantOnboardingEntity", Kind.KEYED_BY_ORG_OR_USER, "agence et utilisateur du jeton");
+
+        add("MessageTemplate", Kind.GLOBAL, "modèles de messages communs");
+        add("SuggestionTemplate", Kind.GLOBAL, "modèles de suggestions communs");
+        add("PhoneVerificationEntity", Kind.GLOBAL, "inscription d'un propriétaire, par numéro");
+        add("PortalAlertEntity", Kind.GLOBAL, "alertes des visiteurs du portail, par numéro");
+    }
+
+    private UnfilteredEntities() {}
+}

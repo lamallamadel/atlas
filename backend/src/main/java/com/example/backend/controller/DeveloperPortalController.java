@@ -105,6 +105,10 @@ public class DeveloperPortalController {
             @PathVariable Long id,
             @RequestParam(required = false, defaultValue = "30") int days) {
         String orgId = currentOrg();
+        // api_usage n'a pas de filtre d'agence : la clé doit être celle de l'agence (lot T4).
+        if (apiKeyService.getApiKey(id, orgId).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = endDate.minusDays(days);
 
