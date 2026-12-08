@@ -3,7 +3,6 @@ package com.example.backend.controller;
 import com.example.backend.dto.*;
 import com.example.backend.entitlement.Feature;
 import com.example.backend.entitlement.RequiresFeature;
-import com.example.backend.entitlement.SkipFeatureCheck;
 import com.example.backend.entity.SignatureRequestEntity;
 import com.example.backend.service.ContractTemplateService;
 import com.example.backend.service.ESignatureService;
@@ -11,7 +10,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -50,15 +48,14 @@ public class ESignatureController {
     public ResponseEntity<SignatureRequestResponse> createSignatureRequest(
             @Valid @RequestBody SignatureRequestRequest request,
             @RequestHeader("X-Org-Id") String orgId,
-            @RequestHeader("X-User-Id") String userId) {
-        try {
-            SignatureRequestEntity entity =
-                    eSignatureService.createSignatureRequest(request, orgId, userId);
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(signatureRequestMapper.toResponse(entity));
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to create signature request: " + e.getMessage(), e);
-        }
+            @RequestHeader("X-User-Id") String userId)
+            throws Exception {
+        // Les erreurs suivent le gestionnaire global (404, 400…) ; avant (lot T4), toutes
+        // devenaient une 500.
+        SignatureRequestEntity entity =
+                eSignatureService.createSignatureRequest(request, orgId, userId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(signatureRequestMapper.toResponse(entity));
     }
 
     @PostMapping("/signature-requests/{id}/send")
@@ -67,13 +64,9 @@ public class ESignatureController {
             summary = "Send signature request",
             description = "Sends the signature request to DocuSign")
     public ResponseEntity<SignatureRequestResponse> sendSignatureRequest(
-            @PathVariable Long id, @RequestHeader("X-Org-Id") String orgId) {
-        try {
-            SignatureRequestEntity entity = eSignatureService.sendForSignature(id, orgId);
-            return ResponseEntity.ok(signatureRequestMapper.toResponse(entity));
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to send signature request: " + e.getMessage(), e);
-        }
+            @PathVariable Long id, @RequestHeader("X-Org-Id") String orgId) throws Exception {
+        SignatureRequestEntity entity = eSignatureService.sendForSignature(id, orgId);
+        return ResponseEntity.ok(signatureRequestMapper.toResponse(entity));
     }
 
     @GetMapping("/signature-requests/dossier/{dossierId}")
@@ -101,29 +94,6 @@ public class ESignatureController {
             @PathVariable Long id, @RequestHeader("X-Org-Id") String orgId) {
         SignatureRequestEntity entity = eSignatureService.getSignatureRequest(id, orgId);
         return ResponseEntity.ok(signatureRequestMapper.toResponse(entity));
-    }
-
-    @PostMapping("/webhook")
-    @SkipFeatureCheck
-    @Operation(
-            summary = "DocuSign webhook callback",
-            description = "Receives webhook events from DocuSign")
-    public ResponseEntity<Map<String, String>> handleDocuSignWebhook(@RequestBody String payload) {
-        try {
-            Map<String, Object> webhookData =
-                    new com.fasterxml.jackson.databind.ObjectMapper().readValue(payload, Map.class);
-
-            String envelopeId = (String) webhookData.get("envelopeId");
-            String eventType = (String) webhookData.get("event");
-            String orgId = (String) webhookData.getOrDefault("orgId", "default");
-
-            eSignatureService.handleWebhookEvent(envelopeId, eventType, orgId, payload);
-
-            return ResponseEntity.ok(Map.of("status", "processed"));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", e.getMessage()));
-        }
     }
 
     @PostMapping(value = "/templates", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

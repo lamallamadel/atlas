@@ -199,6 +199,18 @@ public class ActivityService {
             throw new EntityNotFoundException("Activity not found with id: " + id);
         }
 
+        // L'auteur, un manager ou l'administrateur (lot T4 : avant, tout collègue réécrivait ou
+        // supprimait l'activité d'un autre, appel noté compris).
+        if (!com.example.backend.security.AccessPolicy.isManagerOrAdmin()
+                && !com.example.backend.util.CurrentUser.id()
+                        .map(me -> me.equals(activity.getCreatedBy()))
+                        .orElse(false)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "NOT_THE_AUTHOR: seul l'auteur, un manager ou l'administrateur modifie cette"
+                            + " activité.");
+        }
+
         if (request.getContent() != null) {
             activity.setContent(request.getContent());
         }
@@ -235,6 +247,18 @@ public class ActivityService {
 
         if (!orgId.equals(activity.getOrgId())) {
             throw new EntityNotFoundException("Activity not found with id: " + id);
+        }
+
+        // L'auteur, un manager ou l'administrateur (lot T4 : avant, tout collègue réécrivait ou
+        // supprimait l'activité d'un autre, appel noté compris).
+        if (!com.example.backend.security.AccessPolicy.isManagerOrAdmin()
+                && !com.example.backend.util.CurrentUser.id()
+                        .map(me -> me.equals(activity.getCreatedBy()))
+                        .orElse(false)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "NOT_THE_AUTHOR: seul l'auteur, un manager ou l'administrateur modifie cette"
+                            + " activité.");
         }
 
         activityRepository.delete(activity);

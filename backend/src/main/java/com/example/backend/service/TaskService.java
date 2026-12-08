@@ -32,6 +32,30 @@ public class TaskService {
         this.auditEventService = auditEventService;
     }
 
+    private com.example.backend.repository.DossierRepository dossierRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDossierRepository(com.example.backend.repository.DossierRepository dossierRepository) {
+        this.dossierRepository = dossierRepository;
+    }
+
+    /**
+     * Une tâche ne se rattache qu'à un dossier de l'agence (lot T4 : avant, le dossier d'une autre
+     * agence était accepté ; invariant {@code tache-meme-agence}).
+     */
+    private void requireDossierOfAgency(Long dossierId, String orgId) {
+        if (dossierId == null || dossierRepository == null) {
+            return;
+        }
+        dossierRepository
+                .findById(dossierId)
+                .filter(d -> orgId.equals(d.getOrgId()))
+                .orElseThrow(
+                        () ->
+                                new EntityNotFoundException(
+                                        "Dossier not found with id: " + dossierId));
+    }
+
     @Transactional
     public TaskResponse create(TaskCreateRequest request) {
         String orgId = TenantContext.getOrgId();
@@ -39,6 +63,7 @@ public class TaskService {
             throw new IllegalStateException("Organization ID not found in context");
         }
 
+        requireDossierOfAgency(request.getDossierId(), orgId);
         TaskEntity task = taskMapper.toEntity(request);
         task.setOrgId(orgId);
 
@@ -96,6 +121,7 @@ public class TaskService {
 
         TaskStatus oldStatus = task.getStatus();
 
+        requireDossierOfAgency(request.getDossierId(), orgId);
         taskMapper.updateEntity(task, request);
         task.setUpdatedAt(LocalDateTime.now());
 
@@ -137,7 +163,9 @@ public class TaskService {
         }
 
         if (task.getStatus() == TaskStatus.COMPLETED) {
-            throw new IllegalStateException("Task is already completed");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "TASK_ALREADY_COMPLETED: cette tâche est déjà terminée.");
         }
 
         LocalDateTime now = LocalDateTime.now();

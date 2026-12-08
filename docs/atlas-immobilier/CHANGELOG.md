@@ -1,3 +1,14 @@
+# Changelog — v0.39-tests-t4b-2026-12-08
+
+**Lot T4, seconde partie : documents, signature électronique, tâches et activités.** Il reste 102 routes d'écriture sans test sur 344. L'inventaire lit maintenant les constantes de chemin des tests, d'où quelques routes déjà testées qui en sortent.
+
+**Failles et bugs corrigés (chacun reproduit d'abord par un test) :**
+- **Signature électronique, retour DocuSign** : la route exigeait une connexion, donc DocuSign ne pouvait pas l'appeler (les statuts ne bougeaient jamais), et un agent pouvait y déclarer « signé » un contrat que personne n'avait signé. Nouveau webhook `/api/v1/webhooks/docusign` : signature HMAC obligatoire (`DOCUSIGN_CONNECT_HMAC_KEY`, rien d'accepté sans elle), agence prise sur l'enveloppe. Demande de signature : modèle d'une autre agence refusé ; DocuSign non configuré → message clair (503) au lieu d'une erreur serveur.
+- **Activités de score d'un lead** (`/api/dossiers/{id}/activities`) : n'importe quelle agence lisait les activités de n'importe quel dossier (la table n'a pas de colonne d'agence) ; impact de score libre (+1000 accepté). Lecture par le dossier de l'agence, impact borné à ±100, score maintenu entre 0 et 100, route réservée aux membres d'agence.
+- **Activités du dossier** : un collègue réécrivait ou supprimait la note ou l'appel noté d'un autre. Réservé à l'auteur, au manager et à l'administrateur ; le menu n'apparaît plus sur les notes des autres.
+- **Tâches** : une tâche se rattachait au dossier d'une autre agence (relevé aussi par l'invariant `tache-meme-agence`) ; terminer une tâche déjà terminée donnait une erreur serveur (409 désormais).
+- **Circuits de validation des documents** : créer un circuit depuis un modèle échouait toujours (clé étrangère vers la mauvaise table, `contract_template` au lieu de `workflow_template` ; migration V183) ; champ manquant, modèle inconnu ou action rejouée → erreur serveur (400/404/409 désormais) ; une « décision » pouvait valoir `PENDING` ; l'approbation groupée taisait les refus (elle dit maintenant ce qu'elle a décidé et refusé) ; un identifiant envoyé à la création d'un modèle faisait réécrire un modèle existant ; versions : toute erreur devenait 500.
+
 # Changelog — v0.38-tests-t4a-2026-12-08
 
 **Lot T4, première partie : routes d'écriture des mandats, de la clôture et des messages, avec le paquet de cas complet** (rôle autorisé puis relecture, rôle refusé, autre agence, lecture seule, module coupé, données invalides, action rejouée).

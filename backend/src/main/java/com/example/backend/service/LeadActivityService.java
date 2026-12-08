@@ -28,8 +28,9 @@ public class LeadActivityService {
                         .findById(dossierId)
                         .orElseThrow(
                                 () ->
-                                        new IllegalArgumentException(
-                                                "Dossier not found: " + dossierId));
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Dossier introuvable"));
 
         LeadActivity activity = new LeadActivity();
         activity.setDossier(dossier);
@@ -42,7 +43,8 @@ public class LeadActivityService {
         // Update Dossier total score
         if (scoreImpact != null && scoreImpact != 0) {
             int currentScore = dossier.getScore() != null ? dossier.getScore() : 0;
-            dossier.setScore(currentScore + scoreImpact);
+            // Le score d'un lead reste entre 0 et 100 (comme à la création du dossier).
+            dossier.setScore(Math.max(0, Math.min(100, currentScore + scoreImpact)));
             dossierRepository.save(dossier);
         }
 
@@ -51,6 +53,15 @@ public class LeadActivityService {
 
     @Transactional(readOnly = true)
     public List<LeadActivity> getActivitiesForDossier(Long dossierId) {
+        // lead_activity n'a pas de colonne d'agence : le dossier (filtré par agence) fait foi.
+        // Avant (lot T4) : n'importe quelle agence lisait les activités de n'importe quel dossier.
+        dossierRepository
+                .findById(dossierId)
+                .orElseThrow(
+                        () ->
+                                new org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.NOT_FOUND,
+                                        "Dossier introuvable"));
         return leadActivityRepository.findByDossierIdOrderByCreatedAtDesc(dossierId);
     }
 }

@@ -14,6 +14,9 @@ public interface SignatureRequestRepository extends JpaRepository<SignatureReque
 
     Optional<SignatureRequestEntity> findByEnvelopeIdAndOrgId(String envelopeId, String orgId);
 
+    /** Webhook DocuSign : l'enveloppe désigne l'agence (lecture hors filtre d'agence). */
+    Optional<SignatureRequestEntity> findFirstByEnvelopeId(String envelopeId);
+
     Optional<SignatureRequestEntity> findByIdAndOrgId(Long id, String orgId);
 
     List<SignatureRequestEntity> findByOrgIdAndStatus(String orgId, SignatureStatus status);

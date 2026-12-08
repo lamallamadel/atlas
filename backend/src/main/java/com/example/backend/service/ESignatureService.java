@@ -87,8 +87,21 @@ public class ESignatureService {
         Dossier dossier =
                 dossierRepository
                         .findById(request.getDossierId())
-                        .orElseThrow(() -> new IllegalArgumentException("Dossier not found"));
+                        .filter(d -> orgId.equals(d.getOrgId()))
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Dossier introuvable"));
 
+        if (request.getTemplateId() != null
+                && contractTemplateRepository
+                        .findById(request.getTemplateId())
+                        .filter(t -> orgId.equals(t.getOrgId()))
+                        .isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Modèle de contrat introuvable");
+        }
         SignatureRequestEntity signatureRequest = new SignatureRequestEntity();
         signatureRequest.setOrgId(orgId);
         signatureRequest.setCreatedBy(userId);
@@ -116,12 +129,23 @@ public class ESignatureService {
                 signatureRequestRepository
                         .findByIdAndOrgId(signatureRequestId, orgId)
                         .orElseThrow(
-                                () -> new IllegalArgumentException("Signature request not found"));
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Demande de signature introuvable"));
 
         if (signatureRequest.getStatus() != SignatureStatus.PENDING) {
-            throw new IllegalStateException("Signature request has already been sent");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "ALREADY_SENT: cette demande a déjà été envoyée.");
         }
 
+        if (docusignIntegrationKey == null || docusignIntegrationKey.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "ESIGN_NOT_CONFIGURED: la signature électronique (DocuSign) n'est pas"
+                            + " configurée sur cette plateforme.");
+        }
         ApiClient apiClient = getDocuSignApiClient();
         EnvelopesApi envelopesApi = new EnvelopesApi(apiClient);
 

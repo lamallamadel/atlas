@@ -67,7 +67,11 @@ public class ContractTemplateService {
     public ContractTemplateEntity getTemplate(Long id, String orgId) {
         return contractTemplateRepository
                 .findByIdAndOrgId(id, orgId)
-                .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                .orElseThrow(
+                        () ->
+                                new org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.NOT_FOUND,
+                                        "Modèle de contrat introuvable"));
     }
 
     @Transactional
@@ -76,7 +80,11 @@ public class ContractTemplateService {
         ContractTemplateEntity template =
                 contractTemplateRepository
                         .findByIdAndOrgId(id, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Modèle de contrat introuvable"));
 
         template.setTemplateName(request.getTemplateName());
         template.setTemplateType(request.getTemplateType());
@@ -92,7 +100,11 @@ public class ContractTemplateService {
         ContractTemplateEntity template =
                 contractTemplateRepository
                         .findByIdAndOrgId(id, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Modèle de contrat introuvable"));
 
         template.setIsActive(false);
         contractTemplateRepository.save(template);

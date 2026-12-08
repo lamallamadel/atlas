@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','PRO')")
 @RequestMapping("/api/dossiers/{id}/activities")
 public class LeadActivityController {
 

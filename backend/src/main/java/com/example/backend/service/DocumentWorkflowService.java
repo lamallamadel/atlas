@@ -55,7 +55,11 @@ public class DocumentWorkflowService {
         DocumentEntity document =
                 documentRepository
                         .findByIdAndOrgId(request.getDocumentId(), orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Document not found"));
 
         DocumentWorkflowEntity workflow = new DocumentWorkflowEntity();
         workflow.setOrgId(orgId);
@@ -98,16 +102,24 @@ public class DocumentWorkflowService {
         DocumentWorkflowEntity workflow =
                 workflowRepository
                         .findByIdAndOrgId(workflowId, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Workflow not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Workflow not found"));
 
         if (workflow.getStatus() != WorkflowStatus.DRAFT) {
-            throw new IllegalStateException("Workflow is not in DRAFT status");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "WORKFLOW_NOT_DRAFT: ce circuit a déjà démarré.");
         }
 
         List<WorkflowStepEntity> steps =
                 stepRepository.findByWorkflowIdAndOrgIdOrderByStepOrder(workflowId, orgId);
         if (steps.isEmpty()) {
-            throw new IllegalStateException("Workflow has no steps defined");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "WORKFLOW_WITHOUT_STEPS: le circuit n'a aucune étape.");
         }
 
         workflow.setStatus(WorkflowStatus.ACTIVE);
@@ -128,16 +140,29 @@ public class DocumentWorkflowService {
                 approvalRepository
                         .findByIdAndOrgId(approvalId, orgId)
                         .orElseThrow(
-                                () -> new IllegalArgumentException("Approval request not found"));
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Approval request not found"));
 
         if (!approval.getApproverId().equals(userId)) {
-            throw new IllegalArgumentException("User is not authorized to approve this request");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "NOT_THE_APPROVER: cette demande est adressée à un autre approbateur.");
         }
 
         if (approval.getDecision() != null) {
-            throw new IllegalStateException("Approval decision has already been submitted");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "ALREADY_DECIDED: une décision a déjà été rendue.");
         }
 
+        if (request.getDecision() != WorkflowStepStatus.APPROVED
+                && request.getDecision() != WorkflowStepStatus.REJECTED) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "DECISION_INVALID: la décision est APPROVED ou REJECTED.");
+        }
         approval.setDecision(request.getDecision());
         approval.setComments(request.getComments());
         approval.setReason(request.getReason());
@@ -147,7 +172,11 @@ public class DocumentWorkflowService {
         WorkflowStepEntity step =
                 stepRepository
                         .findByIdAndOrgId(approval.getStepId(), orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Workflow step not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Workflow step not found"));
 
         if (request.getDecision() == WorkflowStepStatus.APPROVED) {
             step.setApprovalsReceived(step.getApprovalsReceived() + 1);
@@ -182,7 +211,14 @@ public class DocumentWorkflowService {
     }
 
     @Transactional
-    public void bulkApprove(BulkApprovalRequest request, String orgId, String userId) {
+    /**
+     * Décide plusieurs demandes d'un coup ; chacune suit les règles d'une décision seule (seules
+     * les demandes adressées à l'utilisateur sont décidées). Dit ce qui a été décidé et refusé ;
+     * avant (lot T4), les refus étaient tus et la réponse toujours « OK ».
+     */
+    public BulkResult bulkApprove(BulkApprovalRequest request, String orgId, String userId) {
+        int decided = 0;
+        List<Long> refused = new java.util.ArrayList<>();
         for (Long approvalId : request.getApprovalIds()) {
             try {
                 WorkflowApprovalRequest singleRequest = new WorkflowApprovalRequest();
@@ -190,11 +226,16 @@ public class DocumentWorkflowService {
                 singleRequest.setComments(request.getComments());
                 singleRequest.setReason(request.getReason());
                 submitApproval(approvalId, singleRequest, orgId, userId);
+                decided++;
             } catch (Exception e) {
-                logger.error("Error processing approval {}: {}", approvalId, e.getMessage());
+                logger.warn("Approval {} not decided: {}", approvalId, e.getMessage());
+                refused.add(approvalId);
             }
         }
+        return new BulkResult(decided, refused);
     }
+
+    public record BulkResult(int decided, List<Long> refused) {}
 
     private void activateStep(WorkflowStepEntity step, String orgId, String userId) {
         step.setStatus(WorkflowStepStatus.IN_PROGRESS);
@@ -329,7 +370,11 @@ public class DocumentWorkflowService {
         WorkflowTemplateEntity template =
                 templateRepository
                         .findByIdAndOrgId(templateId, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Template not found"));
 
         int order = 1;
         for (Map<String, Object> stepDef : template.getStepsDefinition()) {
@@ -399,7 +444,11 @@ public class DocumentWorkflowService {
         DocumentWorkflowEntity workflow =
                 workflowRepository
                         .findByIdAndOrgId(workflowId, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Workflow not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Workflow not found"));
         return mapToResponse(workflow);
     }
 

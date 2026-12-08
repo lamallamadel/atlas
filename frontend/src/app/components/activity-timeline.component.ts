@@ -13,6 +13,8 @@ import {
   DsDialogService
 } from '../design-system';
 import { CommonModule } from '@angular/common';
+import { AuthService } from '../services/auth.service';
+import { isManagerOrAdmin } from '../services/agency-role';
 
 @Component({
     selector: 'app-activity-timeline',
@@ -35,6 +37,13 @@ export class ActivityTimelineComponent implements OnInit, OnChanges {
   private toastService = inject(DsToastService);
   private dsDialogService = inject(DsDialogService);
   private sanitizer = inject(DomSanitizer);
+  private auth = inject(AuthService, { optional: true });
+
+  /** Modifier / supprimer une note : son auteur, un manager ou l'administrateur (règle de l'API). */
+  canEdit(activity: ActivityResponse): boolean {
+    if (!this.auth) return true;
+    return activity.createdBy === this.auth.getUserId() || isManagerOrAdmin(this.auth);
+  }
 
   /** Menu actions note (remplace `mat-menu`, une ligne ouverte à la fois). */
   noteActionsMenuOpenForId: number | null = null;

@@ -54,7 +54,7 @@
                       {{ getVisibilityLabel(activity.visibility) }}
                     </span>
                   </div>
-                  @if (activity.type === ActivityType.NOTE) {
+                  @if (activity.type === ActivityType.NOTE && canEdit(activity)) {
                     <span class="tl-note-menu-origin" cdkOverlayOrigin #noteMenuOrigin="cdkOverlayOrigin">
                       <button
                         type="button"

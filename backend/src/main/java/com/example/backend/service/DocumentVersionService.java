@@ -46,7 +46,11 @@ public class DocumentVersionService {
         DocumentEntity document =
                 documentRepository
                         .findByIdAndOrgId(documentId, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Document not found"));
 
         versionRepository
                 .findByDocumentIdAndIsCurrentTrueAndOrgId(documentId, orgId)
@@ -98,7 +102,11 @@ public class DocumentVersionService {
     public DocumentVersionEntity getCurrentVersion(Long documentId, String orgId) {
         return versionRepository
                 .findByDocumentIdAndIsCurrentTrueAndOrgId(documentId, orgId)
-                .orElseThrow(() -> new IllegalArgumentException("No current version found"));
+                .orElseThrow(
+                        () ->
+                                new org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.NOT_FOUND,
+                                        "No current version found"));
     }
 
     @Transactional
@@ -107,7 +115,11 @@ public class DocumentVersionService {
         DocumentVersionEntity versionToRestore =
                 versionRepository
                         .findByDocumentIdAndVersionNumberAndOrgId(documentId, versionNumber, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Version not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Version not found"));
 
         versionRepository
                 .findByDocumentIdAndIsCurrentTrueAndOrgId(documentId, orgId)
@@ -135,12 +147,20 @@ public class DocumentVersionService {
         DocumentVersionEntity from =
                 versionRepository
                         .findByDocumentIdAndVersionNumberAndOrgId(documentId, fromVersion, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("From version not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "From version not found"));
 
         DocumentVersionEntity to =
                 versionRepository
                         .findByDocumentIdAndVersionNumberAndOrgId(documentId, toVersion, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("To version not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "To version not found"));
 
         Map<String, Object> comparison = new HashMap<>();
         comparison.put("fromVersion", fromVersion);

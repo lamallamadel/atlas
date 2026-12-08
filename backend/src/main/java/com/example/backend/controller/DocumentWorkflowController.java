@@ -77,12 +77,11 @@ public class DocumentWorkflowController {
     }
 
     @PostMapping("/approvals/bulk")
-    public ResponseEntity<Void> bulkApprove(
+    public ResponseEntity<DocumentWorkflowService.BulkResult> bulkApprove(
             @Valid @RequestBody BulkApprovalRequest request,
             @RequestHeader("X-Org-Id") String orgId,
             @RequestHeader("X-User-Id") String userId) {
-        workflowService.bulkApprove(request, orgId, userId);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(workflowService.bulkApprove(request, orgId, userId));
     }
 
     @GetMapping("/approvals/pending")
@@ -106,14 +105,13 @@ public class DocumentWorkflowController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "versionNotes", required = false) String versionNotes,
             @RequestHeader("X-Org-Id") String orgId,
-            @RequestHeader("X-User-Id") String userId) {
-        try {
-            DocumentVersionEntity version =
-                    versionService.createVersion(documentId, file, versionNotes, orgId, userId);
-            return ResponseEntity.status(HttpStatus.CREATED).body(version);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
+            @RequestHeader("X-User-Id") String userId)
+            throws java.io.IOException, java.security.NoSuchAlgorithmException {
+        // Les erreurs suivent le gestionnaire global (404 document absent…) ; avant, toutes
+        // devenaient une 500 sans message.
+        DocumentVersionEntity version =
+                versionService.createVersion(documentId, file, versionNotes, orgId, userId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(version);
     }
 
     @GetMapping("/documents/{documentId}/versions")

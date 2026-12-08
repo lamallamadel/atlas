@@ -9,7 +9,10 @@ public class LeadActivityLogRequest {
 
     private String description;
 
-    @NotNull private Integer scoreImpact;
+    @NotNull
+    @jakarta.validation.constraints.Min(-100)
+    @jakarta.validation.constraints.Max(100)
+    private Integer scoreImpact;
 
     public String getActivityType() {
         return activityType;

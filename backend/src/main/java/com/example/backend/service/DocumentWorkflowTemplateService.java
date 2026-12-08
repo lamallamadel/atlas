@@ -333,7 +333,11 @@ public class DocumentWorkflowTemplateService {
     public WorkflowTemplateEntity getTemplate(Long templateId, String orgId) {
         return templateRepository
                 .findByIdAndOrgId(templateId, orgId)
-                .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                .orElseThrow(
+                        () ->
+                                new org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.NOT_FOUND,
+                                        "Template not found"));
     }
 
     public List<WorkflowTemplateEntity> getPopularTemplates(String orgId) {
@@ -343,6 +347,10 @@ public class DocumentWorkflowTemplateService {
     @Transactional
     public WorkflowTemplateEntity createCustomTemplate(
             WorkflowTemplateEntity template, String orgId, String userId) {
+        validate(template);
+        // Toujours un nouveau modèle : un identifiant envoyé par le client ferait réécrire un
+        // modèle existant (enregistrement par fusion).
+        template.setId(null);
         template.setOrgId(orgId);
         template.setIsSystemTemplate(false);
         template.setIsActive(true);
@@ -357,12 +365,19 @@ public class DocumentWorkflowTemplateService {
         WorkflowTemplateEntity template =
                 templateRepository
                         .findByIdAndOrgId(templateId, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Template not found"));
 
         if (template.getIsSystemTemplate()) {
-            throw new IllegalStateException("Cannot modify system templates");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "SYSTEM_TEMPLATE: un modèle Atlas ne se modifie pas.");
         }
 
+        validate(updates);
         template.setTemplateName(updates.getTemplateName());
         template.setDescription(updates.getDescription());
         template.setStepsDefinition(updates.getStepsDefinition());
@@ -378,13 +393,44 @@ public class DocumentWorkflowTemplateService {
         WorkflowTemplateEntity template =
                 templateRepository
                         .findByIdAndOrgId(templateId, orgId)
-                        .orElseThrow(() -> new IllegalArgumentException("Template not found"));
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.web.server.ResponseStatusException(
+                                                org.springframework.http.HttpStatus.NOT_FOUND,
+                                                "Template not found"));
 
         if (template.getIsSystemTemplate()) {
-            throw new IllegalStateException("Cannot delete system templates");
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "SYSTEM_TEMPLATE: un modèle Atlas ne se supprime pas.");
         }
 
         template.setIsActive(false);
         templateRepository.save(template);
+    }
+
+    /** Nom, type et étapes lisibles : sinon 400 (avant : 500 à l'insertion ou au démarrage). */
+    private static void validate(WorkflowTemplateEntity t) {
+        if (t == null || t.getTemplateName() == null || t.getTemplateName().isBlank()) {
+            throw bad("TEMPLATE_NAME_REQUIRED: donnez un nom au modèle.");
+        }
+        if (t.getWorkflowType() == null) {
+            throw bad("WORKFLOW_TYPE_REQUIRED: précisez le type de circuit.");
+        }
+        if (t.getStepsDefinition() != null) {
+            for (Map<String, Object> step : t.getStepsDefinition()) {
+                Object type = step.get("stepType");
+                try {
+                    com.example.backend.entity.enums.WorkflowStepType.valueOf(String.valueOf(type));
+                } catch (IllegalArgumentException e) {
+                    throw bad("STEP_TYPE_INVALID: type d'étape inconnu (" + type + ").");
+                }
+            }
+        }
+    }
+
+    private static org.springframework.web.server.ResponseStatusException bad(String message) {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, message);
     }
 }

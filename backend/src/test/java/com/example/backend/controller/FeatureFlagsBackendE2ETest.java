@@ -84,8 +84,9 @@ class FeatureFlagsBackendE2ETest extends BaseBackendE2ETest {
         mockMvc.perform(in(ORG, get("/api/v1/esignature/templates")).with(user(ORG, "PRO")))
                 .andExpect(status().isForbidden());
         mockMvc.perform(
-                        in(ORG, post("/api/v1/esignature/webhook"))
-                                .with(user(ORG, "PRO"))
+                        // Webhook DocuSign (lot T4 : /api/v1/webhooks/docusign) : jamais bloqué
+                        // par le module de l'agence.
+                        post("/api/v1/webhooks/docusign")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{}"))
                 .andExpect(
