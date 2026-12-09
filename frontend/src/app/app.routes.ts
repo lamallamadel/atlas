@@ -121,6 +121,11 @@ export const routes: Routes = [
             data: { title: 'Notifications', description: 'Où et pour quels événements vous êtes prévenu.', sections: ['notifications'] }
           },
           {
+            path: 'agenda',
+            loadComponent: () => import('./pages/settings/agenda-settings.component').then(m => m.AgendaSettingsComponent),
+            data: { title: 'Agenda', description: 'Votre Google Agenda ou votre Outlook, synchronisé avec vos rendez-vous Atlas.' }
+          },
+          {
             path: 'securite',
             loadComponent: () => import('./pages/settings/security-settings.component').then(m => m.SecuritySettingsComponent),
             data: { title: 'Sécurité', description: 'Mot de passe, double authentification et session.' }

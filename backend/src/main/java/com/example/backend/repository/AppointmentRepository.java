@@ -53,4 +53,14 @@ public interface AppointmentRepository
 
     /** Rendez-vous d'un contact (visites du propriétaire). */
     List<AppointmentEntity> findByDossier_Id(Long dossierId);
+
+    /** Rendez-vous d'un membre de l'agence sur une période (synchronisation d'agenda). */
+    @Query(
+            "SELECT a FROM AppointmentEntity a WHERE a.orgId = :orgId AND a.assignedTo = :user"
+                    + " AND a.startTime >= :from AND a.startTime < :to")
+    List<AppointmentEntity> findForAgent(
+            @Param("orgId") String orgId,
+            @Param("user") String user,
+            @Param("from") java.time.LocalDateTime from,
+            @Param("to") java.time.LocalDateTime to);
 }

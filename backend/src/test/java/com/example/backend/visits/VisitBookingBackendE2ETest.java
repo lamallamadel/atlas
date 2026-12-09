@@ -217,6 +217,43 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
         assertThat(av.days()).hasSize(3);
     }
 
+    @Autowired
+    private com.example.backend.calendar.CalendarConnectionRepository calendarConnections;
+
+    @Autowired private com.example.backend.calendar.CalendarBusyBlockRepository calendarBusy;
+
+    @Test
+    void aBusyTimeFromTheAgentsGoogleOrOutlookCalendarIsNotOffered() {
+        open();
+        member("agent-a");
+        Annonce a = annonce("agent-a");
+        orgScope.run(
+                ORG,
+                () -> {
+                    var c = new com.example.backend.calendar.CalendarConnection();
+                    c.setOrgId(ORG);
+                    c.setUserId("agent-a");
+                    c.setProvider("GOOGLE");
+                    c.setStatus("CONNECTED");
+                    c.setCreatedAt(NOW);
+                    c.setUpdatedAt(NOW);
+                    calendarConnections.save(c);
+                    // Rendez-vous personnel mardi 11 h – 11 h 30.
+                    var b = new com.example.backend.calendar.CalendarBusyBlock();
+                    b.setOrgId(ORG);
+                    b.setConnectionId(c.getId());
+                    b.setUserId("agent-a");
+                    b.setStartAt(NOW.plusDays(1).withHour(11));
+                    b.setEndAt(NOW.plusDays(1).withHour(11).withMinute(30));
+                    b.setCreatedAt(NOW);
+                    b.setUpdatedAt(NOW);
+                    calendarBusy.save(b);
+                });
+
+        Availability av = visits.availability(a.getId(), NOW);
+        assertThat(times(av, 1)).containsExactly("10:00");
+    }
+
     @Test
     void bookingCreatesTheLeadTheAppointmentAndTakesTheSlot() {
         open();

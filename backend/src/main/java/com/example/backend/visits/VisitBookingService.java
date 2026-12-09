@@ -112,6 +112,9 @@ public class VisitBookingService {
 
     private record Busy(String agent, LocalDateTime start, LocalDateTime end) {}
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.backend.calendar.CalendarBusyBlockRepository calendarBusy;
+
     private final PublicLeadService publicLeads;
     private final VisitSettingsService visitSettings;
     private final VisitBookingRepository bookings;
@@ -253,6 +256,12 @@ public class VisitBookingService {
             LocalDateTime end = row[2] != null ? (LocalDateTime) row[2] : start.plusHours(1);
             if (end.isAfter(from)) {
                 out.add(new Busy((String) row[0], start, end));
+            }
+        }
+        // Plages occupées des agendas Google / Outlook connectés par les agents.
+        if (calendarBusy != null && !ctx.agents().isEmpty()) {
+            for (var b : calendarBusy.findBusy(ctx.org().getOrgId(), ctx.agents(), from, to)) {
+                out.add(new Busy(b.getUserId(), b.getStartAt(), b.getEndAt()));
             }
         }
         return out;

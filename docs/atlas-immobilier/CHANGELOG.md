@@ -1,3 +1,14 @@
+# Changelog — v0.49-agenda-google-outlook-2026-12-09
+
+**Synchronisation Google Agenda et Outlook (reconstruite, réelle).** L'ancienne « synchronisation » supprimée en lot 3 répondait sans rien appeler ; celle-ci se connecte vraiment, en plus de l'abonnement iCal qui reste.
+
+- **Paramètres → Agenda** (chaque membre) : « Connecter Google Agenda » ou « Connecter Outlook (Microsoft 365) », accord chez le fournisseur, retour sur Atlas (« Agenda connecté », « Connexion annulée » ou échec). Carte de l'agenda : compte, dernière synchronisation, rendez-vous ajoutés, plages occupées relevées ; « Synchroniser maintenant », « Reconnecter » si le fournisseur a retiré l'accès, « Déconnecter » (les rendez-vous ajoutés par Atlas sont retirés de l'agenda). Jamais « Connecté » sans connexion réelle.
+- **Rendez-vous → agenda** : les rendez-vous Atlas du membre sur 90 jours deviennent des événements (« Rendez-vous Atlas — client », lieu, lien vers le dossier), modifiés quand ils changent, retirés à l'annulation ou s'ils passent à un autre agent, recréés si l'événement a été supprimé à la main.
+- **Agenda → visites en ligne** : les plages occupées de l'agenda (30 jours ; Outlook : sauf « disponible ») ne sont plus proposées aux visiteurs qui réservent une visite.
+- Toutes les 10 minutes et à la demande. Jetons chiffrés (Jasypt), jamais renvoyés ; « state » OAuth à usage unique, gardé en empreinte, 10 minutes ; retour sans session sous `/api/v1/portal/calendar/oauth/callback`.
+- **Configuration de la plateforme** (sans elle, rien n'est proposé, l'écran le dit) : `atlas.calendar.google.client-id` / `client-secret` (Google Cloud, API Calendar, URI de redirection `https://<domaine>/api/v1/portal/calendar/oauth/callback`) ; `atlas.calendar.microsoft.client-id` / `client-secret` (Azure, `Calendars.ReadWrite`, `offline_access`, `User.Read`, même URI). Adresse publique : `atlas.consent.public-base-url`.
+- Migration V186. Tests `CalendarSyncBackendE2ETest` (faux serveurs Google et Microsoft), `CalendarNotConfiguredBackendE2ETest`, visite refusée sur une plage occupée (`VisitBookingBackendE2ETest`), `agenda-settings.component.spec.ts`, parcours Playwright 16 (faux Google local).
+
 # Changelog — v0.48-regles-graphe-2026-12-09
 
 **Éditeur graphique des règles, reconstruit et branché sur le serveur.** L'éditeur supprimé dans la v0.47 (nœuds, flèches, formulaire de passage, aperçu, variables) fonctionnait en mémoire ; il est reconstruit sur les vrais workflows de l'agence.

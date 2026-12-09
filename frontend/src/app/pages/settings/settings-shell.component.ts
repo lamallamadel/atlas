@@ -31,6 +31,7 @@ export function settingsGroups(manager: boolean, admin = false): SettingsGroup[]
         { path: 'profil', label: 'Profil', icon: 'user' },
         { path: 'preferences', label: 'Préférences', icon: 'settings' },
         { path: 'notifications', label: 'Notifications', icon: 'bell' },
+        { path: 'agenda', label: 'Agenda', icon: 'calendar' },
         { path: 'securite', label: 'Sécurité', icon: 'lock' },
       ],
     },

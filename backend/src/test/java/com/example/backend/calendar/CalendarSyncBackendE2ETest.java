@@ -1,0 +1,401 @@
+package com.example.backend.calendar;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.example.backend.annotation.BackendE2ETest;
+import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entity.AppointmentEntity;
+import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.AppointmentStatus;
+import com.example.backend.mandate.OrgScope;
+import com.example.backend.repository.AppointmentRepository;
+import com.example.backend.repository.DossierRepository;
+import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * Agenda Google ou Outlook d'un agent, contre de faux serveurs Google et Microsoft : connexion
+ * OAuth (state à usage unique, jetons chiffrés, jamais renvoyés), rendez-vous poussés, modifiés,
+ * retirés à l'annulation, plages occupées relevées, accès retiré → « à reconnecter ».
+ */
+@BackendE2ETest
+@TestPropertySource(
+        properties = {
+            "atlas.calendar.google.client-id=google-client",
+            "atlas.calendar.google.client-secret=google-secret",
+            "atlas.calendar.microsoft.client-id=ms-client",
+            "atlas.calendar.microsoft.client-secret=ms-secret",
+            "atlas.consent.public-base-url=https://atlas.test"
+        })
+class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
+
+    private static final String ORG = "ORG-AGENDA";
+    private static final String AGENT = "agent-agenda";
+
+    @Autowired private GoogleCalendarProvider google;
+    @Autowired private MicrosoftCalendarProvider microsoft;
+    @Autowired private BackendE2ETestDataBuilder data;
+    @Autowired private DossierRepository dossiers;
+    @Autowired private AppointmentRepository appointments;
+    @Autowired private OrgScope orgScope;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private CalendarBusyBlockRepository busy;
+
+    private HttpServer fake;
+    private final List<String> calls = new CopyOnWriteArrayList<>();
+    private volatile boolean revoked;
+
+    @BeforeEach
+    void fakeProviders() throws IOException {
+        fake = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        fake.createContext("/", this::handle);
+        fake.start();
+        String base = "http://127.0.0.1:" + fake.getAddress().getPort();
+        google.pointTo(base);
+        microsoft.pointTo(base);
+    }
+
+    @AfterEach
+    void stop() {
+        fake.stop(0);
+        google.pointTo("http://127.0.0.1:9");
+        microsoft.pointTo("http://127.0.0.1:9");
+    }
+
+    private void handle(HttpExchange x) throws IOException {
+        String body = new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String path = x.getRequestURI().getPath();
+        calls.add(
+                x.getRequestMethod()
+                        + " "
+                        + path
+                        + " "
+                        + URLDecoder.decode(body, StandardCharsets.UTF_8));
+        String auth = x.getRequestHeaders().getFirst("Authorization");
+        String out;
+        int code = 200;
+        if (path.endsWith("/token")) {
+            out =
+                    revoked
+                            ? "{\"error\":\"invalid_grant\"}"
+                            : "{\"access_token\":\"at-secret-123\",\"refresh_token\":\"rt-secret-456\",\"expires_in\":3600}";
+            code = revoked ? 400 : 200;
+        } else if (revoked || auth == null || !auth.equals("Bearer at-secret-123")) {
+            code = 401;
+            out = "{}";
+        } else if (path.equals("/userinfo")) {
+            out = "{\"email\":\"agent@gmail.test\"}";
+        } else if (path.equals("/graph/me")) {
+            out = "{\"mail\":\"agent@outlook.test\"}";
+        } else if (path.endsWith("/events") && x.getRequestMethod().equals("POST")) {
+            out = "{\"id\":\"evt-" + calls.size() + "\"}";
+        } else if (path.contains("/events/") && x.getRequestMethod().equals("DELETE")) {
+            code = 204;
+            out = "";
+        } else if (path.contains("/events/")) {
+            out = "{\"id\":\"same\"}";
+        } else if (path.endsWith("/freeBusy")) {
+            out =
+                    "{\"calendars\":{\"primary\":{\"busy\":[{\"start\":\""
+                            + tomorrow(13)
+                            + "Z\",\"end\":\""
+                            + tomorrow(14)
+                            + "Z\"}]}}}";
+        } else if (path.equals("/graph/me/calendarView")) {
+            out =
+                    "{\"value\":[{\"start\":{\"dateTime\":\""
+                            + tomorrow(15)
+                            + ".0000000\"},\"end\":{\"dateTime\":\""
+                            + tomorrow(16)
+                            + ".0000000\"},\"showAs\":\"busy\"},{\"start\":{\"dateTime\":\""
+                            + tomorrow(17)
+                            + ".0000000\"},\"end\":{\"dateTime\":\""
+                            + tomorrow(18)
+                            + ".0000000\"},\"showAs\":\"free\"}]}";
+        } else {
+            code = 404;
+            out = "{}";
+        }
+        byte[] b = out.getBytes(StandardCharsets.UTF_8);
+        x.sendResponseHeaders(code, code == 204 ? -1 : b.length);
+        if (code != 204) {
+            x.getResponseBody().write(b);
+        }
+        x.close();
+    }
+
+    private static String tomorrow(int hour) {
+        return LocalDate.now().plusDays(1).atTime(hour, 0, 0).toString();
+    }
+
+    private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder b) {
+        return b.header(TENANT_HEADER, ORG).with(asUser(ORG, AGENT, "AGENT"));
+    }
+
+    private long appointment(int hour, AppointmentStatus status) {
+        Dossier d = data.dossierBuilder().withOrgId(ORG).withLeadName("Samira Bennani").persist();
+        return orgScope.as(
+                ORG,
+                () -> {
+                    AppointmentEntity a = new AppointmentEntity();
+                    a.setOrgId(ORG);
+                    a.setDossier(dossiers.findById(d.getId()).orElseThrow());
+                    a.setStartTime(LocalDate.now().plusDays(2).atTime(hour, 0));
+                    a.setEndTime(LocalDate.now().plusDays(2).atTime(hour + 1, 0));
+                    a.setLocation("12 rue de Fès, Tanger");
+                    a.setAssignedTo(AGENT);
+                    a.setStatus(status);
+                    a.setCreatedAt(LocalDateTime.now());
+                    a.setUpdatedAt(LocalDateTime.now());
+                    return appointments.save(a).getId();
+                });
+    }
+
+    private String connect(String provider) throws Exception {
+        JsonNode r =
+                objectMapper.readTree(
+                        mockMvc.perform(as(post("/api/v1/calendar/connect/" + provider)))
+                                .andExpect(status().isOk())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString());
+        String url = r.get("authorizationUrl").asText();
+        String state = url.replaceAll(".*[?&]state=([^&]+).*", "$1");
+        return URLDecoder.decode(state, StandardCharsets.UTF_8) + "|" + url;
+    }
+
+    @Test
+    void googleConnectionPushesAppointmentsAndReadsBusyTimes() throws Exception {
+        mockMvc.perform(as(get("/api/v1/calendar")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableProviders[0]").value("GOOGLE"))
+                .andExpect(jsonPath("$.availableProviders[1]").value("MICROSOFT"))
+                .andExpect(jsonPath("$.provider").doesNotExist());
+        long rdv = appointment(10, AppointmentStatus.SCHEDULED);
+        appointment(15, AppointmentStatus.CANCELLED);
+
+        String[] started = connect("google").split("\\|", 2);
+        assertThat(started[1])
+                .contains("client_id=google-client")
+                .contains("access_type=offline")
+                .contains("calendar.events")
+                .contains(
+                        "redirect_uri=https%3A%2F%2Fatlas.test%2Fapi%2Fv1%2Fportal%2Fcalendar%2Foauth%2Fcallback");
+
+        // Retour du navigateur, sans session Atlas.
+        mockMvc.perform(
+                        get(
+                                "/api/v1/portal/calendar/oauth/callback?code=code-1&state="
+                                        + started[0]))
+                .andExpect(status().isFound())
+                .andExpect(
+                        header().string(
+                                        "Location",
+                                        "https://atlas.test/pro/parametres/agenda?agenda=connecte"));
+        // Le même « state » ne sert pas deux fois.
+        mockMvc.perform(
+                        get(
+                                "/api/v1/portal/calendar/oauth/callback?code=code-1&state="
+                                        + started[0]))
+                .andExpect(
+                        header().string(
+                                        "Location",
+                                        "https://atlas.test/pro/parametres/agenda?agenda=erreur"));
+
+        assertThat(calls)
+                .anySatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith("POST /token")
+                                        .contains("code=code-1")
+                                        .contains("client_secret=google-secret"));
+        assertThat(
+                        calls.stream()
+                                .filter(
+                                        c ->
+                                                c.startsWith(
+                                                        "POST /calendar/v3/calendars/primary/events"))
+                                .toList())
+                .singleElement()
+                .satisfies(
+                        c ->
+                                assertThat(c)
+                                        .contains("Rendez-vous Atlas — Samira Bennani")
+                                        .contains("12 rue de Fès")
+                                        .contains("https://atlas.test/pro/dossiers/"));
+
+        String body =
+                mockMvc.perform(as(get("/api/v1/calendar")))
+                        .andExpect(jsonPath("$.provider").value("GOOGLE"))
+                        .andExpect(jsonPath("$.accountEmail").value("agent@gmail.test"))
+                        .andExpect(jsonPath("$.status").value("CONNECTED"))
+                        .andExpect(jsonPath("$.eventsPushed").value(1))
+                        .andExpect(jsonPath("$.busyBlocks").value(1))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        assertThat(body).doesNotContain("secret");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT access_token_encrypted FROM calendar_connection WHERE user_id = ?",
+                                String.class,
+                                AGENT))
+                .isNotBlank()
+                .doesNotContain("at-secret-123");
+        // 13 h – 14 h UTC → 14 h – 15 h à Casablanca (UTC+1).
+        // (lu par Hibernate : le JDBC brut compte en UTC, cf. hibernate.jdbc.time_zone)
+        assertThat(
+                        orgScope.as(
+                                ORG,
+                                () ->
+                                        busy.findBusy(
+                                                ORG,
+                                                List.of(AGENT),
+                                                LocalDateTime.now(),
+                                                LocalDateTime.now().plusDays(3))))
+                .singleElement()
+                .satisfies(b -> assertThat(b.getStartAt().getHour()).isEqualTo(14));
+
+        // Rendez-vous déplacé → modifié ; annulé → retiré.
+        orgScope.run(
+                ORG,
+                () -> {
+                    AppointmentEntity a = appointments.findById(rdv).orElseThrow();
+                    a.setStartTime(a.getStartTime().plusHours(1));
+                    a.setEndTime(a.getEndTime().plusHours(1));
+                    appointments.save(a);
+                });
+        calls.clear();
+        mockMvc.perform(as(post("/api/v1/calendar/sync"))).andExpect(status().isOk());
+        assertThat(calls)
+                .anySatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith(
+                                                "PATCH /calendar/v3/calendars/primary/events/"));
+        assertThat(calls)
+                .noneSatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith("POST /calendar/v3/calendars/primary/events"));
+        orgScope.run(
+                ORG,
+                () -> {
+                    AppointmentEntity a = appointments.findById(rdv).orElseThrow();
+                    a.setStatus(AppointmentStatus.CANCELLED);
+                    appointments.save(a);
+                });
+        calls.clear();
+        mockMvc.perform(as(post("/api/v1/calendar/sync")))
+                .andExpect(jsonPath("$.eventsPushed").value(0));
+        assertThat(calls)
+                .anySatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith(
+                                                "DELETE /calendar/v3/calendars/primary/events/"));
+
+        // Accès retiré chez Google : « à reconnecter », pas d'erreur 500.
+        revoked = true;
+        jdbc.update(
+                "UPDATE calendar_connection SET token_expires_at = ? WHERE user_id = ?",
+                LocalDateTime.now().minusHours(1),
+                AGENT);
+        mockMvc.perform(as(post("/api/v1/calendar/sync")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RECONNECT"))
+                .andExpect(
+                        jsonPath("$.lastError")
+                                .value("L’accès à votre agenda a été retiré : reconnectez-le."));
+
+        // Déconnexion.
+        revoked = false;
+        mockMvc.perform(as(delete("/api/v1/calendar"))).andExpect(status().isNoContent());
+        mockMvc.perform(as(get("/api/v1/calendar")))
+                .andExpect(jsonPath("$.provider").doesNotExist());
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM calendar_busy_block WHERE user_id = ?",
+                                Long.class,
+                                AGENT))
+                .isZero();
+    }
+
+    @Test
+    void outlookConnectionSkipsFreeEvents_andBadOrForeignCallbacksConnectNothing()
+            throws Exception {
+        appointment(9, AppointmentStatus.SCHEDULED);
+        String[] started = connect("microsoft").split("\\|", 2);
+        assertThat(started[1])
+                .contains("client_id=ms-client")
+                .contains("Calendars.ReadWrite")
+                .contains("offline_access");
+
+        // Refus de l'utilisateur chez Microsoft : rien n'est connecté.
+        mockMvc.perform(
+                        get(
+                                "/api/v1/portal/calendar/oauth/callback?error=access_denied&state="
+                                        + started[0]))
+                .andExpect(
+                        header().string(
+                                        "Location",
+                                        "https://atlas.test/pro/parametres/agenda?agenda=refus"));
+        mockMvc.perform(get("/api/v1/portal/calendar/oauth/callback?code=x&state=inventé"))
+                .andExpect(
+                        header().string(
+                                        "Location",
+                                        "https://atlas.test/pro/parametres/agenda?agenda=erreur"));
+        mockMvc.perform(as(get("/api/v1/calendar")))
+                .andExpect(jsonPath("$.provider").doesNotExist());
+
+        started = connect("microsoft").split("\\|", 2);
+        mockMvc.perform(
+                        get(
+                                "/api/v1/portal/calendar/oauth/callback?code=code-2&state="
+                                        + started[0]))
+                .andExpect(
+                        header().string(
+                                        "Location",
+                                        "https://atlas.test/pro/parametres/agenda?agenda=connecte"));
+        mockMvc.perform(as(get("/api/v1/calendar")))
+                .andExpect(jsonPath("$.provider").value("MICROSOFT"))
+                .andExpect(jsonPath("$.accountEmail").value("agent@outlook.test"))
+                .andExpect(jsonPath("$.eventsPushed").value(1))
+                // L'événement « disponible » (showAs free) n'est pas une plage occupée.
+                .andExpect(jsonPath("$.busyBlocks").value(1));
+        assertThat(calls)
+                .anySatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith("POST /graph/me/events")
+                                        .contains("\"timeZone\":\"UTC\""));
+
+        // Autre agence : ne voit pas cette connexion.
+        mockMvc.perform(
+                        get("/api/v1/calendar")
+                                .header(TENANT_HEADER, "ORG-AUTRE")
+                                .with(asUser("ORG-AUTRE", AGENT, "AGENT")))
+                .andExpect(jsonPath("$.provider").doesNotExist());
+        mockMvc.perform(as(post("/api/v1/calendar/connect/yahoo")))
+                .andExpect(status().isBadRequest());
+    }
+}

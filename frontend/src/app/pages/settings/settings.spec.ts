@@ -55,7 +55,7 @@ class StubSectionComponent {}
 describe('Paramètres — menu des rubriques', () => {
   it('montre le compte à tous et l’agence aux managers', () => {
     expect(settingsGroups(false).map((g) => g.label)).toEqual(['Compte', 'Plateforme']);
-    expect(settingsGroups(false)[0].links.map((l) => l.path)).toEqual(['profil', 'preferences', 'notifications', 'securite']);
+    expect(settingsGroups(false)[0].links.map((l) => l.path)).toEqual(['profil', 'preferences', 'notifications', 'agenda', 'securite']);
     const manager = settingsGroups(true);
     expect(manager.map((g) => g.label)).toEqual(['Compte', 'Agence', 'Plateforme']);
     expect(manager[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'abonnement']);
@@ -107,13 +107,13 @@ describe('Paramètres — menu des rubriques', () => {
     expect(text(el.querySelector('.set-section__desc')!)).toContain('Votre identité.');
     const current = el.querySelector('a[aria-current="page"]')!;
     expect(text(current as HTMLElement)).toContain('Profil');
-    expect(el.querySelectorAll('.set-nav__link').length).toBe(8);
+    expect(el.querySelectorAll('.set-nav__link').length).toBe(9);
   });
 
   it('ne montre pas l’agence à un agent', async () => {
     const el = await shell(['AGENT'], '/p/profil');
     expect(el.querySelector('h1')!.textContent).toContain('compte.');
-    expect(el.querySelectorAll('.set-nav__link').length).toBe(5);
+    expect(el.querySelectorAll('.set-nav__link').length).toBe(6);
     expect(text(el)).not.toContain('Équipe');
     expect(text(el)).toContain('Intégrations');
   });

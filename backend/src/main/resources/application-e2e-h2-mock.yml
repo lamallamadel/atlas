@@ -86,6 +86,15 @@ rate-limit:
 
 # Parcours Playwright (lot T3) : coordonnées fictives pour proposer le virement.
 atlas:
+  # Parcours 16 : faux Google Agenda local (e2e/parcours/faux-google-agenda.ts, port 8099).
+  calendar:
+    google:
+      client-id: parcours-google
+      client-secret: parcours-secret
+      auth-url: http://localhost:8099/auth
+      token-url: http://localhost:8099/token
+      api-url: http://localhost:8099
+      userinfo-url: http://localhost:8099/userinfo
   billing:
     seller:
       name: Atlas Immobilier (test)

@@ -1,0 +1,64 @@
+package com.example.backend.calendar;
+
+import com.example.backend.entity.BaseEntity;
+import jakarta.persistence.*;
+import org.hibernate.annotations.Filter;
+
+/** Rendez-vous Atlas poussé dans l'agenda externe (identifiant de l'événement, contenu envoyé). */
+@Entity
+@Table(name = "calendar_event_link")
+@Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+public class CalendarEventLink extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "connection_id", nullable = false)
+    private Long connectionId;
+
+    @Column(name = "appointment_id", nullable = false)
+    private Long appointmentId;
+
+    @Column(name = "external_id", nullable = false, length = 1024)
+    private String externalId;
+
+    @Column(name = "content_hash", nullable = false, length = 64)
+    private String contentHash;
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getConnectionId() {
+        return connectionId;
+    }
+
+    public void setConnectionId(Long v) {
+        this.connectionId = v;
+    }
+
+    public Long getAppointmentId() {
+        return appointmentId;
+    }
+
+    public void setAppointmentId(Long v) {
+        this.appointmentId = v;
+    }
+
+    public String getExternalId() {
+        return externalId;
+    }
+
+    public void setExternalId(String v) {
+        this.externalId = v;
+    }
+
+    public String getContentHash() {
+        return contentHash;
+    }
+
+    public void setContentHash(String v) {
+        this.contentHash = v;
+    }
+}
