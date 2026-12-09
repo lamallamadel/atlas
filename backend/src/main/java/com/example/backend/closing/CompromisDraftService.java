@@ -58,6 +58,7 @@ public class CompromisDraftService {
     private final OrganizationRepository organizations;
     private final ClosingConditionRepository conditions;
     private final OrgScope orgScope;
+    private final CompromisClauseRepository clauses;
 
     public CompromisDraftService(
             DossierRepository dossiers,
@@ -68,7 +69,8 @@ public class CompromisDraftService {
             AnnonceRepository annonces,
             OrganizationRepository organizations,
             ClosingConditionRepository conditions,
-            OrgScope orgScope) {
+            OrgScope orgScope,
+            CompromisClauseRepository clauses) {
         this.dossiers = dossiers;
         this.parties = parties;
         this.mandates = mandates;
@@ -78,6 +80,7 @@ public class CompromisDraftService {
         this.organizations = organizations;
         this.conditions = conditions;
         this.orgScope = orgScope;
+        this.clauses = clauses;
     }
 
     public record Section(String heading, List<String> paragraphs) {}
@@ -331,6 +334,19 @@ public class CompromisDraftService {
             missing.add("Date limite de l'acte définitif");
         }
         missing.add("Prise en charge des frais d'acte");
+
+        // Conditions particulières validées par l'agent (écrites ou proposées par l'IA puis
+        // relues).
+        List<String> special =
+                clauses.findByDossierIdOrderByPositionAscIdAsc(d.getId()).stream()
+                        .map(CompromisClause::getText)
+                        .toList();
+        if (!special.isEmpty()) {
+            sections.add(new Section("Conditions particulières", special));
+            if (special.stream().anyMatch(t -> t.contains(MISSING))) {
+                missing.add("Précisions des conditions particulières");
+            }
+        }
 
         BigDecimal agreed = price;
         String fees = mandate.map(m -> commission(m, agreed)).orElse(null);

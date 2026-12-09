@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+
+from document import clauses as clause_drafting
 from pydantic import BaseModel
 
 from security import verify_api_key
@@ -105,3 +107,16 @@ La présente vente est consentie et acceptée moyennant le prix principal de : {
     
     logger.info(f"Contract generated for Dossier {req.dossier_id} ({round((time.time()-start)*1000)}ms)")
     return ContractResponse(content=content, status="DRAFT_GENERATED")
+
+@router.get("/api/document/capabilities")
+async def capabilities(_: str = Depends(verify_api_key)):
+    """Un LLM est réglé : la rédaction des clauses peut être proposée."""
+    return {"clauses": clause_drafting.engine() is not None}
+
+
+@router.post("/api/document/draft-clauses", response_model=clause_drafting.ClausesResponse)
+async def draft_clauses(req: clause_drafting.ClausesRequest, _: str = Depends(verify_api_key)):
+    try:
+        return await clause_drafting.draft(req)
+    except clause_drafting.LlmUnavailable:
+        raise HTTPException(status_code=503, detail="LLM_UNAVAILABLE")

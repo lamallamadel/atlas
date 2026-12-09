@@ -94,6 +94,7 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     VisitProposalEntity.class,
                     com.example.backend.workflow.approval.StatusChangeRequest.class,
                     com.example.backend.voice.VoiceCall.class,
+                    com.example.backend.closing.CompromisClause.class,
                     WorkflowTransition.class);
 
     private static final ClassValue<Function<Object, Long>> DOSSIER_ID =

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable } from 'rxjs';
 
 export type ClosingParty = 'BUYER' | 'SELLER' | 'AGENCY';
@@ -106,11 +107,49 @@ export class ClosingApiService {
     });
   }
 
+  /** Conditions particulières enregistrées, et si la rédaction par l'IA est disponible. */
+  clauses(dossierId: number): Observable<CompromisClauses> {
+    return this.http.get<CompromisClauses>(`/api/v1/dossiers/${dossierId}/closing/clauses`);
+  }
+
+  /** L'IA met en forme les points convenus ; rien n'est enregistré. Erreur affichée par l'écran. */
+  suggestClauses(dossierId: number, points: string): Observable<ClauseSuggestions> {
+    return this.http.post<ClauseSuggestions>(`/api/v1/dossiers/${dossierId}/closing/clauses/suggestions`, { points }, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
+  }
+
+  saveClauses(dossierId: number, clauses: CompromisClause[]): Observable<CompromisClauses> {
+    return this.http.put<CompromisClauses>(`/api/v1/dossiers/${dossierId}/closing/clauses`, { clauses });
+  }
+
   saveDraft(dossierId: number, depositPercent: number): Observable<{ id: number; fileName: string }> {
     return this.http.post<{ id: number; fileName: string }>(`/api/v1/dossiers/${dossierId}/closing/draft/document`, null, {
       params: new HttpParams().set('depositPercent', depositPercent),
     });
   }
+}
+
+export interface CompromisClause {
+  text: string;
+  /** Proposée par l'IA puis relue par l'agent. */
+  aiDrafted: boolean;
+}
+
+export interface CompromisClauses {
+  clauses: CompromisClause[];
+  aiAvailable: boolean;
+}
+
+export interface ClauseSuggestion {
+  text: string;
+  /** Nombres de la proposition absents des points convenus. */
+  unsupportedNumbers: string[];
+}
+
+export interface ClauseSuggestions {
+  suggestions: ClauseSuggestion[];
+  engine: string;
 }
 
 /** « dans 5 j », « aujourd’hui », « en retard de 2 j ». */

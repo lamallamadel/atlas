@@ -1,3 +1,14 @@
+# Changelog — v0.51-clauses-ia-2026-12-09
+
+**Conditions particulières du compromis rédigées par l'IA (reconstruit, réel).** L'ancienne « génération de contrat » renvoyait un modèle fixe en euros, sans IA ; elle avait été retirée. L'IA sert maintenant là où elle aide : mettre en forme ce que les parties ont convenu.
+
+- **Dossier → Compromis et acte → Conditions particulières** : l'agent écrit les points convenus (« cuisine équipée laissée », « départ du vendeur 2 mois après l'acte »…) puis « Rédiger les clauses avec l'IA ». Chaque proposition se garde ou s'écarte ; les clauses se corrigent, se réordonnent, s'ajoutent à la main, puis « Enregistrer les clauses ».
+- **Rien d'inventé** : la consigne interdit d'ajouter un fait, un montant, une date ou une condition ; un point flou devient « [à compléter] » ; Atlas compare les nombres de chaque proposition aux points donnés et signale ceux qui n'y figurent pas (« À vérifier : 3 ne figure pas dans vos points. »). Une proposition n'écrit rien : seules les clauses enregistrées entrent au projet.
+- **Projet de compromis** : nouvelle section « Conditions particulières » (aperçu et document enregistré), avec les précisions manquantes dans la liste « À compléter ».
+- **Brain** : `POST /api/document/draft-clauses` et `GET /api/document/capabilities` (OpenAI ou Ollama, ceux du brain). Sans LLM réglé, l'écran le dit et l'agent écrit les clauses lui-même. Côté backend, `BRAIN_CLAUSES_URL` (par défaut l'adresse du module document), délai 60 s.
+- Correction au passage : la création d'un dossier journalisait une fausse erreur « Issue du dossier non enregistrée » (statut de départ absent).
+- Migration V188. Tests `CompromisClausesBackendE2ETest` (faux brain), `brain/tests/test_clauses.py`, `compromis-clauses.component.spec.ts`, parcours Playwright 18.
+
 # Changelog — v0.50-telephonie-twilio-2026-12-09
 
 **Téléphonie par Twilio (reconstruite, réelle).** L'ancienne fenêtre « VoIP » (Twilio, Asterisk) gardait un réglage dans le navigateur et n'appelait rien ; elle avait été retirée. La téléphonie est maintenant branchée sur Twilio.

@@ -108,3 +108,8 @@ atlas:
 twilio:
   api:
     base-url: http://localhost:8098/2010-04-01
+
+# Parcours 18 : faux module de rédaction des clauses (e2e/parcours/faux-brain-clauses.ts, port 8096).
+brain:
+  clauses:
+    base-url: http://localhost:8096

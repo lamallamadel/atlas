@@ -17,6 +17,17 @@ public class BrainProperties {
     private ServiceConfig document = new ServiceConfig();
     private ServiceConfig vision = new ServiceConfig();
 
+    /** Rédaction des conditions particulières du compromis (module document du brain, LLM). */
+    private ServiceConfig clauses = new ServiceConfig();
+
+    public ServiceConfig getClauses() {
+        return clauses;
+    }
+
+    public void setClauses(ServiceConfig clauses) {
+        this.clauses = clauses;
+    }
+
     public ServiceConfig getScoring() {
         return scoring;
     }

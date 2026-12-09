@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { CompromisClausesComponent } from './compromis-clauses.component';
 import { DossierClosingComponent } from './dossier-closing.component';
 import { Closing, CompromisDraft, draftParts, dueLabel } from '../../services/closing-api.service';
 
@@ -29,6 +31,12 @@ const DRAFT: CompromisDraft = {
   warnings: ['Acquéreur non inscrit au dossier.'],
 };
 
+@Component({ selector: 'app-compromis-clauses', standalone: true, template: '' })
+class ClausesStub {
+  @Input() dossierId!: number;
+  @Output() saved = new EventEmitter<void>();
+}
+
 describe('DossierClosingComponent', () => {
   let httpMock: HttpTestingController;
   const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
@@ -46,6 +54,11 @@ describe('DossierClosingComponent', () => {
     TestBed.configureTestingModule({
       imports: [DossierClosingComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    // Les conditions particulières ont leur propre spec.
+    TestBed.overrideComponent(DossierClosingComponent, {
+      remove: { imports: [CompromisClausesComponent] },
+      add: { imports: [ClausesStub] },
     });
     httpMock = TestBed.inject(HttpTestingController);
   });

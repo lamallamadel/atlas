@@ -26,6 +26,7 @@ import {
   draftParts,
   dueLabel,
 } from '../../services/closing-api.service';
+import { CompromisClausesComponent } from './compromis-clauses.component';
 
 const STATUS_BADGES: Record<ClosingStatus, DsBadgeStatus> = {
   PENDING: 'warning',
@@ -58,6 +59,7 @@ function today(): string {
     DsSelectComponent,
     DsSkeletonComponent,
     DsSwitchComponent,
+    CompromisClausesComponent,
   ],
   template: `
     <div class="cl-stack">
@@ -151,6 +153,8 @@ function today(): string {
           <p class="cl-issue" role="alert">{{ error() }}</p>
         }
       </ds-card>
+
+      <app-compromis-clauses [dossierId]="dossierId" (saved)="clausesSaved()"></app-compromis-clauses>
 
       <ds-card [pad]="true" elevation="xs">
         <div #draftAnchor tabindex="-1" class="cl-anchor"></div>
@@ -311,6 +315,11 @@ export class DossierClosingComponent implements OnChanges {
       },
       error: () => { this.drafting.set(false); this.toast.error('Projet de compromis indisponible.'); },
     });
+  }
+
+  /** Les clauses changent le projet : l'aperçu ouvert est relu. */
+  clausesSaved(): void {
+    if (this.draft()) this.preview();
   }
 
   saveDraft(): void {

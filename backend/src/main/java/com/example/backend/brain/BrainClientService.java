@@ -302,4 +302,53 @@ public class BrainClientService {
             return Optional.empty();
         }
     }
+
+    /** Réponse du brain pour les clauses : liste rédigée, ou vide si aucun LLM ne répond. */
+    public record DraftedClauses(List<String> clauses, String engine) {}
+
+    /** Un LLM est réglé côté brain (faux si le brain est injoignable). */
+    public boolean clauseDraftingAvailable() {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
+            ResponseEntity<java.util.Map> response =
+                    restTemplate.exchange(
+                            properties.getClauses().getBaseUrl() + "/api/document/capabilities",
+                            org.springframework.http.HttpMethod.GET,
+                            new HttpEntity<>(headers),
+                            java.util.Map.class);
+            return response.getBody() != null
+                    && Boolean.TRUE.equals(response.getBody().get("clauses"));
+        } catch (Exception e) {
+            log.debug("Document service unavailable (capabilities): {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Met en forme les points convenus en clauses (LLM du brain). Vide : pas de LLM, brain
+     * injoignable ou réponse illisible.
+     */
+    public Optional<DraftedClauses> draftClauses(String points, String context) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            java.util.Map<String, Object> body = new java.util.HashMap<>();
+            body.put("points", points);
+            body.put("context", context);
+            ResponseEntity<DraftedClauses> response =
+                    restTemplate.postForEntity(
+                            properties.getClauses().getBaseUrl() + "/api/document/draft-clauses",
+                            new HttpEntity<>(body, headers),
+                            DraftedClauses.class);
+            DraftedClauses r = response.getBody();
+            return r == null || r.clauses() == null || r.clauses().isEmpty()
+                    ? Optional.empty()
+                    : Optional.of(r);
+        } catch (Exception e) {
+            log.warn("Document service unavailable (clauses): {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
 }

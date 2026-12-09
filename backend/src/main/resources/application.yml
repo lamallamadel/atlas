@@ -74,6 +74,11 @@ brain:
     base-url: ${BRAIN_DOCUMENT_URL:http://localhost:8000}
     api-key: ${BRAIN_API_KEY:change-me-in-production}
     timeout-seconds: ${BRAIN_DOCUMENT_TIMEOUT:15}
+  # Conditions particulières du compromis rédigées par le LLM (même module document du brain)
+  clauses:
+    base-url: ${BRAIN_CLAUSES_URL:${BRAIN_DOCUMENT_URL:http://localhost:8000}}
+    api-key: ${BRAIN_API_KEY:change-me-in-production}
+    timeout-seconds: ${BRAIN_CLAUSES_TIMEOUT:60}
   # Analyse visuelle des photos : un appel au modèle de vision peut prendre plusieurs dizaines de secondes
   vision:
     base-url: ${BRAIN_VISION_URL:http://localhost:8000}

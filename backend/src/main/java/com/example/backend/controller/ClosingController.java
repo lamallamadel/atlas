@@ -24,12 +24,15 @@ public class ClosingController {
     private final CompromisDraftService drafts;
     private final DocumentService documents;
     private final com.example.backend.branding.AgencyDocuments agencyDocuments;
+    private final com.example.backend.closing.CompromisClauseService clauses;
 
     public ClosingController(
             ClosingService closing,
             CompromisDraftService drafts,
             DocumentService documents,
-            com.example.backend.branding.AgencyDocuments agencyDocuments) {
+            com.example.backend.branding.AgencyDocuments agencyDocuments,
+            com.example.backend.closing.CompromisClauseService clauses) {
+        this.clauses = clauses;
         this.closing = closing;
         this.drafts = drafts;
         this.documents = documents;
@@ -87,5 +90,28 @@ public class ClosingController {
                 html,
                 "text/html",
                 CompromisDraftService.CATEGORY);
+    }
+
+    /** Conditions particulières enregistrées, et si la rédaction par l'IA est disponible. */
+    @GetMapping("/dossiers/{id}/closing/clauses")
+    public com.example.backend.closing.CompromisClauseService.Clauses clauses(
+            @PathVariable Long id) {
+        return clauses.get(id);
+    }
+
+    /** L'IA met en forme les points convenus ; rien n'est enregistré. */
+    @PostMapping("/dossiers/{id}/closing/clauses/suggestions")
+    public com.example.backend.closing.CompromisClauseService.Suggestions suggestClauses(
+            @PathVariable Long id,
+            @RequestBody com.example.backend.closing.CompromisClauseService.SuggestBody body) {
+        return clauses.suggest(id, body);
+    }
+
+    /** Remplace les conditions particulières par la liste validée par l'agent. */
+    @PutMapping("/dossiers/{id}/closing/clauses")
+    public com.example.backend.closing.CompromisClauseService.Clauses saveClauses(
+            @PathVariable Long id,
+            @RequestBody com.example.backend.closing.CompromisClauseService.SaveBody body) {
+        return clauses.save(id, body);
     }
 }

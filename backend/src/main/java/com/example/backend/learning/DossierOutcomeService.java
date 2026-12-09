@@ -32,6 +32,12 @@ public class DossierOutcomeService {
     private static final Logger log = LoggerFactory.getLogger(DossierOutcomeService.class);
 
     static final Set<DossierStatus> CLOSED = Set.of(DossierStatus.WON, DossierStatus.LOST);
+
+    /** Statut de clôture ; faux sans statut (création d'un dossier : pas de statut de départ). */
+    static boolean closed(DossierStatus status) {
+        return status != null && CLOSED.contains(status);
+    }
+
     static final int BATCH = 500;
 
     private final DossierOutcomeRepository outcomes;
@@ -74,9 +80,9 @@ public class DossierOutcomeService {
                             orgScope.run(
                                     dossier.getOrgId(),
                                     () -> {
-                                        if (CLOSED.contains(event.getToStatus())) {
+                                        if (closed(event.getToStatus())) {
                                             record(dossier, LocalDateTime.now());
-                                        } else if (CLOSED.contains(event.getFromStatus())) {
+                                        } else if (closed(event.getFromStatus())) {
                                             outcomes.findByDossierId(dossier.getId())
                                                     .ifPresent(outcomes::delete);
                                         }
