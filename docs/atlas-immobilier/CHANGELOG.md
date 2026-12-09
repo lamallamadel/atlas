@@ -1,3 +1,12 @@
+# Changelog — v0.52-statistiques-api-2026-12-09
+
+**Statistiques d'utilisation de l'API (reconstruites, réelles).** L'ancien portail développeur montrait des « statistiques d'utilisation » sans données ; Accès API n'affichait qu'un total par clé sur 30 jours.
+
+- **Paramètres → Accès API → Utilisation de l'API** (administrateur) : sur 7, 30 ou 90 jours, appels, en erreur (avec le taux), refusés par la limite de la clé (429), temps de réponse moyen ; appels par jour (graphique et tableau des jours avec appels) ; routes les plus appelées ; par clé : appels, erreurs, refus, limite par minute du palier, dernier appel. Sans appel sur la période, l'écran le dit (pas de courbe de zéros).
+- Les routes sont regroupées par modèle (`GET /api/public/v1/dossiers/{id}`) au lieu d'une ligne par identifiant ; les refus par la limite sont comptés à part.
+- `GET /api/v1/developer/usage?days=7|30|90` (administrateur de l'agence ; autre période : 400).
+- Migration V189. Tests `ApiUsageStatsBackendE2ETest`, `utilisation-api.component.spec.ts`, parcours Playwright 11 complété (l'appel fait avec la clé apparaît dans les statistiques).
+
 # Changelog — v0.51-clauses-ia-2026-12-09
 
 **Conditions particulières du compromis rédigées par l'IA (reconstruit, réel).** L'ancienne « génération de contrat » renvoyait un modèle fixe en euros, sans IA ; elle avait été retirée. L'IA sert maintenant là où elle aide : mettre en forme ce que les parties ont convenu.

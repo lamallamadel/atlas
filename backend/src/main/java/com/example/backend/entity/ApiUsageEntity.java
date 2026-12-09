@@ -39,6 +39,10 @@ public class ApiUsageEntity extends BaseEntity {
     @Column(name = "error_count")
     private Long errorCount = 0L;
 
+    /** Appels refusés par la limite de la clé (429), inclus dans les erreurs. */
+    @Column(name = "rate_limited_count")
+    private Long rateLimitedCount = 0L;
+
     @Column(name = "avg_response_time_ms")
     private Double avgResponseTimeMs;
 
@@ -104,5 +108,13 @@ public class ApiUsageEntity extends BaseEntity {
 
     public void setAvgResponseTimeMs(Double avgResponseTimeMs) {
         this.avgResponseTimeMs = avgResponseTimeMs;
+    }
+
+    public Long getRateLimitedCount() {
+        return rateLimitedCount;
+    }
+
+    public void setRateLimitedCount(Long rateLimitedCount) {
+        this.rateLimitedCount = rateLimitedCount;
     }
 }

@@ -62,11 +62,30 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
 
         long duration = System.currentTimeMillis() - startTime;
-        boolean success = response.getStatus() < 400;
-
         apiKeyService.updateLastUsed(keyEntity.getId());
         usageTrackingService.trackApiUsage(
-                keyEntity.getId(), keyEntity.getOrgId(), requestUri, success, duration);
+                keyEntity.getId(),
+                keyEntity.getOrgId(),
+                route(request, requestUri),
+                response.getStatus(),
+                duration);
+    }
+
+    /**
+     * Route appelée, regroupée par modèle (« GET /api/public/v1/dossiers/{id} ») : le modèle de
+     * Spring quand la requête est arrivée au contrôleur, sinon les segments numériques remplacés.
+     */
+    static String route(HttpServletRequest request, String uri) {
+        Object pattern =
+                request.getAttribute(
+                        org.springframework.web.servlet.HandlerMapping
+                                .BEST_MATCHING_PATTERN_ATTRIBUTE);
+        String path =
+                pattern instanceof String p && !p.isBlank()
+                        ? p
+                        : (uri == null ? "" : uri.replaceAll("/\\d+(?=/|$)", "/{id}"));
+        String r = request.getMethod() + " " + path;
+        return r.length() > 500 ? r.substring(0, 500) : r;
     }
 
     private String extractApiKey(HttpServletRequest request) {

@@ -30,6 +30,9 @@ public class DeveloperPortalController {
     private final WebhookService webhookService;
     private final ApiUsageTrackingService usageTrackingService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.service.ApiUsageStatsService usageStats;
+
     public DeveloperPortalController(
             ApiKeyService apiKeyService,
             WebhookService webhookService,
@@ -96,6 +99,14 @@ public class DeveloperPortalController {
         String orgId = currentOrg();
         apiKeyService.revokeApiKey(id, orgId);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Utilisation de l'API par l'agence : totaux, par jour, par route et par clé. */
+    @GetMapping("/usage")
+    @Operation(summary = "API usage statistics of the agency")
+    public com.example.backend.service.ApiUsageStatsService.Stats usageStats(
+            @RequestParam(defaultValue = "30") int days) {
+        return usageStats.forOrg(currentOrg(), days);
     }
 
     @GetMapping("/api-keys/{id}/usage")

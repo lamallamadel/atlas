@@ -18,7 +18,8 @@ public class ApiUsageTrackingService {
 
     @Transactional
     public void trackApiUsage(
-            Long apiKeyId, String orgId, String endpoint, boolean success, double responseTimeMs) {
+            Long apiKeyId, String orgId, String endpoint, int httpStatus, double responseTimeMs) {
+        boolean success = httpStatus < 400;
         LocalDate today = LocalDate.now();
 
         ApiUsageEntity usage =
@@ -34,6 +35,7 @@ public class ApiUsageTrackingService {
                                     newUsage.setRequestCount(0L);
                                     newUsage.setSuccessCount(0L);
                                     newUsage.setErrorCount(0L);
+                                    newUsage.setRateLimitedCount(0L);
                                     newUsage.setAvgResponseTimeMs(0.0);
                                     return newUsage;
                                 });
@@ -43,6 +45,10 @@ public class ApiUsageTrackingService {
             usage.setSuccessCount(usage.getSuccessCount() + 1);
         } else {
             usage.setErrorCount(usage.getErrorCount() + 1);
+        }
+        if (httpStatus == 429) {
+            long limited = usage.getRateLimitedCount() == null ? 0 : usage.getRateLimitedCount();
+            usage.setRateLimitedCount(limited + 1);
         }
 
         double currentAvg =

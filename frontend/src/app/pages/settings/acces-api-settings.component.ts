@@ -20,6 +20,7 @@ import {
 } from '../../models/api-marketplace.models';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { UtilisationApiComponent } from './utilisation-api.component';
 
 /** Événements que le serveur envoie réellement (WebhookService). */
 export const WEBHOOK_EVENTS: { value: string; label: string }[] = [
@@ -71,7 +72,7 @@ export function webhookUrlError(url: string): string | null {
   selector: 'app-api-access-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective],
+  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, UtilisationApiComponent],
   template: `
     <ds-card [pad]="true" class="api-block">
       <h2 class="api-title">Utiliser l’API</h2>
@@ -162,6 +163,8 @@ export function webhookUrlError(url: string): string | null {
         </ul>
       }
     </section>
+
+    <app-utilisation-api class="api-block"></app-utilisation-api>
 
     <section class="api-block" aria-labelledby="api-hooks-title">
       <div class="api-head">

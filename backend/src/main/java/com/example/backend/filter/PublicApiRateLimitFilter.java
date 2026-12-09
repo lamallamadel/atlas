@@ -55,13 +55,17 @@ public class PublicApiRateLimitFilter extends OncePerRequestFilter {
         }
     }
 
+    /** Appels permis par minute pour une clé de ce niveau. */
+    public static int requestsPerMinute(ApiKeyEntity.ApiTier tier) {
+        return switch (tier) {
+            case FREE -> 60;
+            case PRO -> 600;
+            case ENTERPRISE -> 6000;
+        };
+    }
+
     private Bucket createBucket(ApiKeyEntity.ApiTier tier) {
-        int requestsPerMinute =
-                switch (tier) {
-                    case FREE -> 60;
-                    case PRO -> 600;
-                    case ENTERPRISE -> 6000;
-                };
+        int requestsPerMinute = requestsPerMinute(tier);
 
         Bandwidth limit =
                 Bandwidth.classic(

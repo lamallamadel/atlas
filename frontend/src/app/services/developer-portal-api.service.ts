@@ -40,6 +40,11 @@ export class DeveloperPortalApiService {
     return this.http.delete<void>(`${this.baseUrl}/api-keys/${id}`);
   }
 
+  /** Utilisation de l'API par l'agence (7, 30 ou 90 jours). */
+  getUsageStats(days: 7 | 30 | 90): Observable<ApiUsageStats> {
+    return this.http.get<ApiUsageStats>(`${this.baseUrl}/usage`, { params: new HttpParams().set('days', days) });
+  }
+
   getApiKeyUsage(id: number, days = 30): Observable<ApiUsage[]> {
     const params = new HttpParams().set('days', days.toString());
     return this.http.get<ApiUsage[]>(`${this.baseUrl}/api-keys/${id}/usage`, { params });
@@ -72,4 +77,17 @@ export class DeveloperPortalApiService {
       .set('size', size.toString());
     return this.http.get<{ content: WebhookDelivery[] }>(`${this.baseUrl}/webhooks/${id}/deliveries`, { params });
   }
+}
+
+export interface ApiUsageStats {
+  days: number;
+  from: string;
+  to: string;
+  totals: { requests: number; errors: number; rateLimited: number; avgResponseMs: number | null };
+  daily: { date: string; requests: number; errors: number; rateLimited: number }[];
+  endpoints: { endpoint: string; requests: number; errors: number; avgResponseMs: number | null }[];
+  keys: {
+    id: number; name: string; prefix: string; tier: string; status: string | null; limitPerMinute: number;
+    requests: number; errors: number; rateLimited: number; lastUsedAt: string | null;
+  }[];
 }

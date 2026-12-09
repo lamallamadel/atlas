@@ -22,6 +22,7 @@ function setup(over: Partial<Record<keyof DeveloperPortalApiService, unknown>> =
     createApiKey: vi.fn(() => of({ ...key(3), plainTextKey: 'atlas_secret_value_1234567890' })),
     revokeApiKey: vi.fn(() => of(undefined)),
     getApiKeyUsage: vi.fn(() => of([])),
+    getUsageStats: vi.fn(() => of({ days: 30, from: '2026-11-10', to: '2026-12-09', totals: { requests: 0, errors: 0, rateLimited: 0, avgResponseMs: null }, daily: [], endpoints: [], keys: [] })),
     listWebhooks: vi.fn(() => of([hook(7)])),
     createWebhook: vi.fn(() => of(hook(8))),
     updateWebhookStatus: vi.fn(() => of(undefined)),

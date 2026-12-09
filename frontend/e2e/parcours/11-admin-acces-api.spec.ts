@@ -32,6 +32,17 @@ test('admin : clé d’API créée, utilisée puis révoquée ; webhook vers une
   expect(enregistree).toMatchObject({ status: 'ACTIVE', tier: 'FREE' });
   expect(enregistree.plainTextKey ?? null).toBeNull();
 
+  // L'appel est compté : Utilisation de l'API (relue en changeant de période), par route et par clé.
+  const usage = page.getByRole('region', { name: 'Utilisation de l’API' });
+  await usage.getByLabel('Période', { exact: true }).selectOption({ label: '7 derniers jours' });
+  await expect(usage.getByRole('list', { name: 'Totaux de la période' }).getByRole('listitem').first()).toContainText('1');
+  await expect(usage.getByRole('img', { name: /Appels par jour sur 7 jours : 1 au total/ })).toBeVisible();
+  await expect(usage.getByRole('row').filter({ hasText: 'GET /api/public/v1/dossiers' })).toBeVisible();
+  await expect(usage.getByRole('row').filter({ hasText: 'Logiciel comptable' })).toContainText('60 / min');
+  const stats = await api.get('/api/v1/developer/usage?days=7');
+  expect(stats.totals.requests).toBe(1);
+  await sansViolationAxe(page, 'main');
+
   // Webhook : l'adresse du réseau interne est refusée par le serveur, l'externe enregistrée.
   const hooks = page.getByRole('region', { name: 'Webhooks' });
   await hooks.getByRole('button', { name: 'Ajouter un webhook' }).click();
