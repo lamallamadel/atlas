@@ -63,6 +63,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Activité',
     items: [
       { id: 'relances', label: 'Relances et visites', route: '/pro/relances', icon: 'clock', hint: 'Les clients qui attendent une réponse et les visites à planifier', keywords: ['relances', 'visites', 'réponses', 'clients'], badge: 'relances', visible: member },
+      { id: 'validations', label: 'Passages à valider', route: '/pro/validations', icon: 'check', hint: 'Les changements de statut demandés par les agents', keywords: ['validation', 'approbation', 'statut', 'manager'], visible: manager },
       { id: 'agenda', label: 'Agenda', route: '/pro/calendar', icon: 'calendar', hint: 'Vos rendez-vous et visites', keywords: ['calendrier', 'rendez-vous', 'rdv', 'calendar'], shortcut: 'g+c' },
       { id: 'taches', label: 'Tâches', route: '/pro/tasks', icon: 'tasks', hint: 'Les autres actions à faire', keywords: ['todo', 'tasks'], shortcut: 'g+t' },
     ],

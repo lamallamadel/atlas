@@ -1,4 +1,5 @@
 import { Component, OnInit, OnChanges, SimpleChanges, input, output, inject } from '@angular/core';
+import { isApprovalRequest } from '../services/status-approval-api.service';
 import { dossierOriginLabel } from '../utils/lead-source';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
@@ -175,7 +176,14 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     this.distributeDosiersToColumns();
 
     try {
-      await firstValueFrom(this.dossierApiService.patchStatus(dossier.id, to));
+      const result = await firstValueFrom(this.dossierApiService.patchStatus(dossier.id, to));
+      if (isApprovalRequest(result)) {
+        // Le dossier reste où il est tant qu'un manager n'a pas validé.
+        dossier.status = previousStatus;
+        this.distributeDosiersToColumns();
+        this.toastService.success(`Demande envoyée : un manager doit valider le passage vers « ${this.columnTitle(to)} »`);
+        return;
+      }
       this.toastService.success(`Dossier #${dossier.id} déplacé vers « ${this.columnTitle(to)} »`);
       this.dossierUpdated.emit();
     } catch (error) {

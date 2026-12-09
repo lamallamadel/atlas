@@ -36,6 +36,8 @@ export function managersOnly(t: WorkflowTransition): boolean {
             <option value="ALL">Toute l’équipe</option>
             <option value="MANAGERS">Managers et administrateur</option>
           </select></label>
+        <label class="trf-check"><input type="checkbox" name="moveApproval" [checked]="t.requiresApproval === true" (change)="approval(t, $event)" />
+          Validation d’un manager avant le passage (les managers et l’administrateur passent directement)</label>
         <fieldset class="trf-fieldset">
           <legend>Exigé avant le passage</legend>
           @for (f of fields; track f.value) {
@@ -128,6 +130,11 @@ export class TransitionRuleFormComponent {
 
   who(t: WorkflowTransition, v: string): void {
     t.allowedRoles = v === 'MANAGERS' ? [...MANAGER_ROLES] : [];
+    this.changed.emit();
+  }
+
+  approval(t: WorkflowTransition, e: Event): void {
+    t.requiresApproval = (e.target as HTMLInputElement).checked || undefined;
     this.changed.emit();
   }
 

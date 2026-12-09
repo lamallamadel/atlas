@@ -1,4 +1,5 @@
 import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
+import { isApprovalRequest } from '../../services/status-approval-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
 import { DossierClosingComponent } from '../../components/closing/dossier-closing.component';
 import { DossierNextActionsComponent } from '../../components/next-actions/dossier-next-actions.component';
@@ -743,9 +744,11 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     if (!this.dossier || !this.selectedStatus || this.selectedStatus === this.dossier.status) return;
     this.updatingStatus = true;
     this.dossierApiService.patchStatus(this.dossier.id, this.selectedStatus).subscribe({
-      next: () => {
+      next: (result) => {
         this.updatingStatus = false;
-        this.toastService.success('Statut mis à jour avec succès');
+        this.toastService.success(isApprovalRequest(result)
+          ? 'Demande envoyée : un manager doit valider ce passage'
+          : 'Statut mis à jour avec succès');
         this.loadDossier();
         this.showStatusChange = false;
       },

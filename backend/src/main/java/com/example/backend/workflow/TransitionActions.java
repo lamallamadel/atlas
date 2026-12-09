@@ -35,6 +35,15 @@ public final class TransitionActions {
             return errors;
         }
         for (Map<String, Object> t : transitions) {
+            Object approval = t.get("requiresApproval");
+            if (approval != null && !(approval instanceof Boolean)) {
+                errors.add(
+                        "Validation du passage "
+                                + t.get("fromState")
+                                + " → "
+                                + t.get("toState")
+                                + " : oui ou non attendu.");
+            }
             Object raw = t.get("actionsJson");
             if (raw == null) {
                 continue;

@@ -82,6 +82,13 @@ export const routes: Routes = [
       { path: 'search',        component: SearchComponent,               data: { animation: 'SearchPage' } },
       { path: 'tasks',         component: TaskListComponent,             data: { animation: 'TasksPage' } },
       { path: 'calendar',      component: CalendarViewComponent,         data: { animation: 'CalendarPage' } },
+      // Passages de statut à valider (managers et administrateur).
+      {
+        path: 'validations',
+        loadComponent: () => import('./pages/validations/validations.component').then(m => m.ValidationsComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'ValidationsPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
+      },
       {
         path: 'relances',
         loadComponent: () => import('./pages/relances/relances.component').then(m => m.RelancesComponent),

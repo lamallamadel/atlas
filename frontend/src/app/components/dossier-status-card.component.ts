@@ -16,6 +16,9 @@ import {
 } from '../design-system';
 import type { DsSelectOption } from '../design-system';
 import { serverMessage } from './annonce-publication-panel.component';
+import { StatusApprovalApiService, StatusChangeRequestView, isApprovalRequest } from '../services/status-approval-api.service';
+import { AuthService } from '../services/auth.service';
+import { isManagerOrAdmin } from '../services/agency-role';
 
 import { WriteActionDirective } from '../directives/write-action.directive';
 /**
@@ -50,6 +53,24 @@ export function transitionErrorMessage(err: unknown): string {
       @if (state(); as s) {
         <ds-badge class="st-current" [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge>
 
+        @if (approval(); as a) {
+          <div class="st-approval" role="status">
+            <p class="st-approval__text">Passage vers « {{ a.toName }} » en attente de la validation d’un manager.</p>
+            @if (manager()) {
+              <label class="ds-field"><span class="ds-field__label">Note pour l’agent (facultatif)</span>
+                <input class="ds-field__input" name="approvalNote" maxlength="500" [(ngModel)]="note" /></label>
+              <div class="st-reason__actions">
+                <ds-button appWriteAction size="sm" variant="ghost" [disabled]="busy()" (dsClick)="decide(a, false)">Refuser</ds-button>
+                <ds-button appWriteAction size="sm" variant="marine" [disabled]="busy()" (dsClick)="decide(a, true)">Valider le passage</ds-button>
+              </div>
+            } @else if (a.requestedBy === me()) {
+              <div class="st-reason__actions">
+                <ds-button appWriteAction size="sm" variant="ghost" [disabled]="busy()" (dsClick)="withdraw(a)">Retirer ma demande</ds-button>
+              </div>
+            }
+          </div>
+        }
+
         @if (pending(); as p) {
           <div class="st-reason">
             <ds-select
@@ -77,6 +98,9 @@ export function transitionErrorMessage(err: unknown): string {
               @if (t.requires.includes('completedAppointment')) {
                 <span class="st-hint">Nécessite un rendez-vous marqué effectué</span>
               }
+              @if (t.needsApproval) {
+                <span class="st-hint">Validé par un manager avant de s’appliquer</span>
+              }
             }
           </div>
         } @else {
@@ -96,6 +120,8 @@ export function transitionErrorMessage(err: unknown): string {
     .st-reason { display: flex; flex-direction: column; gap: 8px; }
     .st-reason__actions { display: flex; justify-content: flex-end; gap: 8px; }
     .st-final { margin: 0; font-size: 13px; color: var(--ds-text-muted); }
+    .st-approval { display: grid; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); }
+    .st-approval__text { margin: 0; font-size: 13px; color: var(--ds-text); }
   `],
 })
 export class DossierStatusCardComponent {
@@ -105,6 +131,14 @@ export class DossierStatusCardComponent {
 
   private readonly api = inject(DossierApiService);
   private readonly toast = inject(DsToastService);
+  private readonly approvals = inject(StatusApprovalApiService);
+  private readonly auth = inject(AuthService);
+
+  /** Demande de passage en attente sur ce dossier. */
+  readonly approval = signal<StatusChangeRequestView | null>(null);
+  readonly manager = signal(isManagerOrAdmin(this.auth));
+  readonly me = signal(this.auth.getUserId());
+  note = '';
 
   readonly state = signal<DossierTransitions | null>(null);
   readonly failed = signal(false);
@@ -166,6 +200,11 @@ export class DossierStatusCardComponent {
       next: d => {
         this.busy.set(false);
         this.pending.set(null);
+        if (isApprovalRequest(d)) {
+          this.approval.set(d);
+          this.toast.success(`Demande envoyée : un manager doit valider le passage vers « ${t.label} »`);
+          return;
+        }
         this.toast.success(`Statut : ${t.label}`);
         this.changed.emit(d);
       },
@@ -176,7 +215,41 @@ export class DossierStatusCardComponent {
     });
   }
 
+  decide(a: StatusChangeRequestView, approve: boolean): void {
+    this.busy.set(true);
+    (approve ? this.approvals.approve(a.id, this.note) : this.approvals.reject(a.id, this.note)).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.approval.set(null);
+        this.note = '';
+        this.toast.success(approve ? `Passage vers « ${a.toName} » validé` : 'Demande refusée');
+        if (approve) this.api.getById(this.dossier().id).subscribe({ next: d => this.changed.emit(d) });
+      },
+      error: err => {
+        this.busy.set(false);
+        this.toast.error(serverMessage(err, 'Décision impossible.'));
+        this.loadApproval();
+      },
+    });
+  }
+
+  withdraw(a: StatusChangeRequestView): void {
+    this.busy.set(true);
+    this.approvals.cancel(a.id).subscribe({
+      next: () => { this.busy.set(false); this.approval.set(null); this.toast.success('Demande retirée'); },
+      error: err => { this.busy.set(false); this.toast.error(serverMessage(err, 'Retrait impossible.')); },
+    });
+  }
+
+  private loadApproval(): void {
+    this.approvals.list({ dossierId: this.dossier().id, status: 'PENDING' }).subscribe({
+      next: list => this.approval.set(list[0] ?? null),
+      error: () => this.approval.set(null),
+    });
+  }
+
   private load(): void {
+    this.loadApproval();
     const id = this.dossier().id;
     this.api.transitions(id).subscribe({
       next: s => { this.state.set(s); this.failed.set(false); },

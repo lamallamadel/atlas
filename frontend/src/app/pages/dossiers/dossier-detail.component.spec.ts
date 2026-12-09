@@ -198,7 +198,7 @@ describe('DossierDetailComponent', () => {
       providers: [
         { provide: DossierApiService, useValue: dossierApiService },
         // Carte « Agent » : rôles de l'utilisateur (agent simple ici).
-        { provide: AuthService, useValue: { hasRole: () => false } },
+        { provide: AuthService, useValue: { hasRole: () => false, getUserId: () => 'agent-1' } },
         {
           provide: PartiePrenanteApiService,
           useValue: partiePrenanteApiService},

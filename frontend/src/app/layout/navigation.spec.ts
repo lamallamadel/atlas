@@ -23,6 +23,8 @@ describe('navigation', () => {
     const manager = { ...base, manager: true, feature: (k: string) => k !== 'module.win_loss' };
     expect(ids(manager)).toContain('rapports');
     expect(ids(manager)).toContain('parcours');
+    expect(ids(manager)).toContain('validations');
+    expect(ids(base)).not.toContain('validations');
     expect(ids(manager)).not.toContain('gagnes-perdus');
     expect(ids(manager)).not.toContain('regles');
   });

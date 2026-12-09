@@ -534,7 +534,8 @@ public class DossierService {
                                 statusCodeValidationService.label("CASE_STATUS", target),
                                 state.map(st -> st.stage().name()).orElse(null),
                                 List.copyOf(requires),
-                                reasons));
+                                reasons,
+                                needsApproval(w, current, target)));
             }
         }
         return new DossierTransitionsResponse(
@@ -543,6 +544,23 @@ public class DossierService {
                 statusCodeValidationService.label("CASE_STATUS", current),
                 currentState.map(st -> st.stage().name()).orElse(null),
                 options);
+    }
+
+    /** Le passage attendra la validation d'un manager (l'utilisateur n'en est pas un). */
+    private static boolean needsApproval(DossierWorkflow w, String from, String to) {
+        if (com.example.backend.security.AccessPolicy.isManagerOrAdmin()) {
+            return false;
+        }
+        return w
+                .definition()
+                .map(com.example.backend.entity.WorkflowDefinition::getTransitionsJson)
+                .orElse(List.of())
+                .stream()
+                .anyMatch(
+                        t ->
+                                java.util.Objects.equals(t.get("fromState"), from)
+                                        && java.util.Objects.equals(t.get("toState"), to)
+                                        && Boolean.TRUE.equals(t.get("requiresApproval")));
     }
 
     /**

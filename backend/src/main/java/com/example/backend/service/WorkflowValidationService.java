@@ -156,6 +156,56 @@ public class WorkflowValidationService {
         return workflow;
     }
 
+    /**
+     * Mêmes contrôles que {@link #validateAndRecordTransition}, sans rien enregistrer : sert avant
+     * de mettre un passage en attente de validation. Lève {@link WorkflowValidationException}.
+     */
+    public DossierWorkflow checkTransition(Dossier dossier, String fromStatus, String toStatus) {
+        String orgId = TenantContext.getOrgId();
+        if (orgId == null) {
+            throw new IllegalStateException("Organization ID not found in context");
+        }
+        String caseType = DossierStatusCodes.effectiveCaseType(dossier.getCaseType());
+        String from = DossierStatusCodes.normalize(fromStatus);
+        String to = DossierStatusCodes.normalize(toStatus);
+        DossierWorkflow workflow =
+                workflowResolver
+                        .resolve(orgId, caseType)
+                        .orElseThrow(
+                                () ->
+                                        new WorkflowValidationException(
+                                                "No workflow is defined for case type " + caseType,
+                                                Map.of("transition", "No workflow")));
+        DossierWorkflow.Transition rule =
+                workflow.transition(from, to)
+                        .orElseThrow(
+                                () ->
+                                        new WorkflowValidationException(
+                                                String.format(
+                                                        "Transition from %s to %s is not allowed"
+                                                                + " for case type %s",
+                                                        from, to, caseType),
+                                                Map.of(
+                                                        "transition",
+                                                        "not allowed",
+                                                        "allowedTransitions",
+                                                        workflow.targetsFrom(from))));
+        WorkflowDefinition definition = workflow.definition().orElseGet(WorkflowDefinition::new);
+        Map<String, Object> errors = new HashMap<>();
+        validateRequiredFields(dossier, definition, rule, errors);
+        workflow.state(to).ifPresent(state -> validateStateRequirements(dossier, state, errors));
+        validateRoleBasedAuthorization(to, rule, errors);
+        validatePreConditions(dossier, definition, to, errors);
+        validateCustomConditions(dossier, definition, errors);
+        if (!errors.isEmpty()) {
+            throw new WorkflowValidationException(
+                    String.format(
+                            "Workflow validation failed for transition from %s to %s", from, to),
+                    errors);
+        }
+        return workflow;
+    }
+
     private void reject(
             WorkflowTransition transition,
             Map<String, Object> errors,

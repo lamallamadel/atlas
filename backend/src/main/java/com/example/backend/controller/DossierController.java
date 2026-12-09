@@ -50,6 +50,9 @@ public class DossierController {
     private final DossierAdvancedFilterService advancedFilterService;
     private final com.example.backend.service.DossierAssignmentService dossierAssignmentService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.backend.workflow.approval.StatusChangeApprovalService approvals;
+
     public DossierController(
             DossierService dossierService,
             com.example.backend.service.DossierMatchingService dossierMatchingService,
@@ -313,10 +316,18 @@ public class DossierController {
                         description = "Invalid request data",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
-    public ResponseEntity<DossierResponse> patchStatus(
+    public ResponseEntity<?> patchStatus(
             @Parameter(description = "ID of the dossier to update", required = true) @PathVariable
                     Long id,
             @Valid @RequestBody DossierStatusPatchRequest request) {
+        // Passage soumis à la validation d'un manager : demande en attente (202), rien ne bouge.
+        var pending =
+                approvals == null
+                        ? java.util.Optional.<Object>empty()
+                        : approvals.requestIfNeeded(id, request).map(Object.class::cast);
+        if (pending.isPresent()) {
+            return ResponseEntity.accepted().body(pending.get());
+        }
         DossierResponse response = dossierService.patchStatus(id, request);
         return ResponseEntity.ok(response);
     }

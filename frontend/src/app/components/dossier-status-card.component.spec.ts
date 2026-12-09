@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 import { DossierStatusCardComponent } from './dossier-status-card.component';
+import { StatusApprovalApiService } from '../services/status-approval-api.service';
+import { AuthService } from '../services/auth.service';
 import { DossierResponse, DossierStatus, DossierTransitions } from '../services/dossier-api.service';
 
 const DOSSIER = { id: 7, orgId: 'ORG', status: 'QUALIFIED', statusCode: 'B2B_QUALIFIED', createdAt: '', updatedAt: '' } as unknown as DossierResponse;
@@ -37,7 +40,12 @@ describe('DossierStatusCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [DossierStatusCardComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        // Pas de demande de passage en attente sur ces dossiers.
+        { provide: StatusApprovalApiService, useValue: { list: () => of([]) } },
+        { provide: AuthService, useValue: { hasRole: () => false, getUserId: () => 'agent-1' } },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });

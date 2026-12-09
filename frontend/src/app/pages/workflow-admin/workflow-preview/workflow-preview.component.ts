@@ -62,6 +62,7 @@ export const TEST_ROLES = [
               <ds-badge [status]="m.allowed ? 'success' : 'error'" size="sm">{{ m.allowed ? 'Permis' : 'Bloqué' }}</ds-badge>
               <strong>→ {{ m.toName }}</strong>
               @for (r of m.reasons; track r) { <span class="wp-reason">{{ r }}</span> }
+              @if (m.allowed && m.needsApproval) { <span class="wp-reason">Après validation d’un manager.</span> }
               @if (m.allowed && m.actions.length) {
                 <span class="wp-actions">Ensuite : {{ m.actions.join(' ; ') }}</span>
               }

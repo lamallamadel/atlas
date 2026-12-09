@@ -16,14 +16,26 @@ public record DossierTransitionsResponse(
 
     /**
      * Une transition possible. {@code reasons} : valeurs acceptées pour la raison exigée ({@code
-     * lossReason}), vide sinon.
+     * lossReason}), vide sinon. {@code needsApproval} : pour l'utilisateur courant, le passage
+     * attendra la validation d'un manager.
      */
     public record Option(
             String statusCode,
             String label,
             String stage,
             List<String> requires,
-            List<Reason> reasons) {}
+            List<Reason> reasons,
+            boolean needsApproval) {
+
+        public Option(
+                String statusCode,
+                String label,
+                String stage,
+                List<String> requires,
+                List<Reason> reasons) {
+            this(statusCode, label, stage, requires, reasons, false);
+        }
+    }
 
     public record Reason(String code, String label) {}
 }

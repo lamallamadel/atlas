@@ -30,6 +30,8 @@ export interface WorkflowTransition {
   priority?: number;
   conditionsJson?: any;
   actionsJson?: TransitionAction[];
+  /** Un agent qui fait ce passage crée une demande qu'un manager valide. */
+  requiresApproval?: boolean;
 }
 
 /** Action automatique d'un passage, exécutée après le changement de statut. */
@@ -43,6 +45,8 @@ export interface SimulatedMove {
   toName: string;
   label?: string | null;
   allowed: boolean;
+  /** Permis, mais attendra la validation d'un manager (rôle agent). */
+  needsApproval?: boolean;
   reasons: string[];
   actions: string[];
 }

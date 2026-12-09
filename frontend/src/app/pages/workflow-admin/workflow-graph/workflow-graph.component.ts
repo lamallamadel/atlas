@@ -48,6 +48,17 @@ export function arrowPath(from: WorkflowState, to: WorkflowState, both: boolean)
   return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
 }
 
+/** Point au milieu de la courbe d'un passage (marque « validation d'un manager »). */
+export function midpoint(from: WorkflowState, to: WorkflowState, both: boolean): [number, number] {
+  const ax = (from.positionX ?? 0) + NODE_W / 2, ay = (from.positionY ?? 0) + NODE_H / 2;
+  const bx = (to.positionX ?? 0) + NODE_W / 2, by = (to.positionY ?? 0) + NODE_H / 2;
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const bend = both ? 28 : 14;
+  // Sommet de la courbe quadratique : moitié du décalage du point de contrôle.
+  return [(ax + bx) / 2 - (dy / len) * bend / 2, (ay + by) / 2 + (dx / len) * bend / 2];
+}
+
 /**
  * Graphe des règles d'un brouillon : les statuts en cases déplaçables (souris, doigt ou flèches
  * du clavier), les passages permis en flèches. Choisir une case montre ses passages ; « Ajouter
@@ -61,7 +72,7 @@ export function arrowPath(from: WorkflowState, to: WorkflowState, both: boolean)
   imports: [DsButtonComponent],
   template: `
     <p id="wg-help" class="wg-help">
-      Déplacez les statuts à la souris ou, une fois choisis, avec les flèches du clavier. Choisissez un statut puis
+      Rond orange : validation d’un manager. Déplacez les statuts à la souris ou, une fois choisis, avec les flèches du clavier. Choisissez un statut puis
       « Ajouter un passage » et le statut d’arrivée ; choisissez une flèche pour régler son passage.
     </p>
     @if (linkFrom(); as f) {
@@ -83,6 +94,7 @@ export function arrowPath(from: WorkflowState, to: WorkflowState, both: boolean)
         @for (a of arrows(); track a.key) {
           <path [attr.d]="a.d" class="wg-arrow" [class.wg-arrow--on]="a.selected" [class.wg-arrow--managers]="a.managers"
             [attr.marker-end]="a.selected ? 'url(#wg-head-on)' : 'url(#wg-head)'"></path>
+          @if (a.approval) { <circle [attr.cx]="a.mid[0]" [attr.cy]="a.mid[1]" r="5" class="wg-approval"></circle> }
           <path [attr.d]="a.d" class="wg-hit" (click)="selectMove.emit(a.t)"></path>
         }
       </svg>
@@ -111,6 +123,7 @@ export function arrowPath(from: WorkflowState, to: WorkflowState, both: boolean)
     .wg-arrow--on { stroke: var(--ds-marine); stroke-width: 3; }
     .wg-head { fill: var(--ds-text-muted); }
     .wg-head--on { fill: var(--ds-marine); }
+    .wg-approval { fill: var(--ds-warning); stroke: var(--ds-surface); stroke-width: 2; }
     .wg-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; pointer-events: stroke; }
     .wg-node { position: absolute; width: ${NODE_W}px; height: ${NODE_H}px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
       padding: 0 var(--ds-space-3); text-align: left; border: 2px solid var(--ds-border); border-radius: var(--ds-radius-md);
@@ -164,6 +177,8 @@ export class WorkflowGraphComponent {
           t,
           d: arrowPath(byCode.get(t.fromState)!, byCode.get(t.toState)!, both),
           selected: !!sel && sel.fromState === t.fromState && sel.toState === t.toState,
+          approval: t.requiresApproval === true,
+          mid: midpoint(byCode.get(t.fromState)!, byCode.get(t.toState)!, both),
           managers: t.allowedRoles.length > 0 && !t.allowedRoles.includes('AGENT') && !t.allowedRoles.includes('PRO'),
         };
       });

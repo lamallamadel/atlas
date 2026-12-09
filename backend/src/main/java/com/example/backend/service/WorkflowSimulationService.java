@@ -350,6 +350,9 @@ public class WorkflowSimulationService {
             move.put("toName", names.getOrDefault(to, to));
             move.put("label", t.get("label"));
             move.put("allowed", reasons.isEmpty());
+            move.put(
+                    "needsApproval",
+                    Boolean.TRUE.equals(t.get("requiresApproval")) && "AGENT".equals(role));
             move.put("reasons", reasons);
             move.put("actions", actions);
             out.add(move);

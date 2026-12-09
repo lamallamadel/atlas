@@ -1,3 +1,4 @@
+import type { StatusChangeRequestView } from './status-approval-api.service';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
@@ -100,6 +101,8 @@ export interface DossierTransitionOption {
   requires: string[];
   /** Raisons acceptées quand une raison est exigée. */
   reasons: { code: string; label: string }[];
+  /** Le passage attendra la validation d'un manager (pour l'utilisateur connecté). */
+  needsApproval?: boolean;
 }
 
 export interface DossierTransitions {
@@ -253,9 +256,10 @@ export class DossierApiService {
     return this.http.post<DossierResponse>(this.apiUrl, request);
   }
 
-  patchStatus(id: number, status: DossierStatus): Observable<DossierResponse> {
+  /** Réponse : le dossier à jour, ou (202) la demande en attente de validation d'un manager. */
+  patchStatus(id: number, status: DossierStatus): Observable<DossierResponse | StatusChangeRequestView> {
     const request: DossierStatusPatchRequest = { status };
-    return this.http.patch<DossierResponse>(`${this.apiUrl}/${id}/status`, request);
+    return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, request);
   }
 
   /** Nombre de dossiers d'un type (ex. pour afficher le pipeline B2B s'il y a des démos). */
@@ -269,8 +273,8 @@ export class DossierApiService {
   }
 
   /** Change le statut par code ; le serveur valide la transition et ses exigences. */
-  changeStatus(id: number, change: DossierStatusChange): Observable<DossierResponse> {
-    return this.http.patch<DossierResponse>(`${this.apiUrl}/${id}/status`, change);
+  changeStatus(id: number, change: DossierStatusChange): Observable<DossierResponse | StatusChangeRequestView> {
+    return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, change);
   }
 
   patchLead(id: number, leadName: string, leadPhone: string): Observable<DossierResponse> {
