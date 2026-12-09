@@ -192,6 +192,15 @@ public class WorkflowService {
         }
     }
 
+    /** Actions automatiques des passages (tâche, e-mail) : refus en français, 400. */
+    private static void requireValidActions(List<Map<String, Object>> transitions) {
+        List<String> errors = com.example.backend.workflow.TransitionActions.validate(transitions);
+        if (!errors.isEmpty()) {
+            throw new com.example.backend.exception.WorkflowValidationException(
+                    String.join(" ", errors), Map.of("errors", errors));
+        }
+    }
+
     /**
      * Activer ne doit laisser aucun dossier ouvert dans un statut que la nouvelle définition n'a
      * plus : il ne pourrait plus bouger.
@@ -342,6 +351,7 @@ public class WorkflowService {
             throw conflict("Cannot update published workflow. Create a new version instead.");
         }
 
+        requireValidActions(request.getTransitionsJson());
         workflowDefinitionMapper.updateEntity(definition, request);
         // Publier et activer passent par leurs routes, jamais par une modification.
         definition.setIsPublished(false);
@@ -373,6 +383,7 @@ public class WorkflowService {
 
         workflowValidationService.validateWorkflowStructure(definition);
         validateAgainstSystem(definition);
+        requireValidActions(definition.getTransitionsJson());
 
         definition.setIsPublished(true);
         definition.setUpdatedAt(LocalDateTime.now());

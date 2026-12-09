@@ -203,7 +203,8 @@ public class DossierStatusTransitionService {
         logStatusChangeActivity(dossier, fromStatus, toStatus, fromCode, toCode, userId, reason);
 
         eventPublisher.publishEvent(
-                new DossierStatusChangedEvent(this, dossier, fromStatus, toStatus, userId, reason));
+                new DossierStatusChangedEvent(
+                        this, dossier, fromStatus, toStatus, fromCode, toCode, userId, reason));
     }
 
     private void logStatusChangeActivity(

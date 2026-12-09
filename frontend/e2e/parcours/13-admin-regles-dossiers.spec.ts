@@ -18,6 +18,7 @@ test('admin : règles des dossiers personnalisées, publiées, actives, puis ret
   await page.getByRole('navigation').getByRole('link', { name: 'Règles et modèles' }).click();
   await expect(page.getByText('Les règles standard d’Atlas s’appliquent à ce type de dossier.')).toBeVisible();
   await page.getByRole('button', { name: 'Personnaliser les règles' }).click();
+  await page.getByRole('group', { name: 'Affichage des règles' }).getByRole('button', { name: 'Liste' }).click();
 
   const depuisNouveau = page.getByRole('group', { name: 'Depuis « Nouveau »' });
   await depuisNouveau.getByRole('checkbox', { name: /^Nouveau → Visite/ }).uncheck();
@@ -42,4 +43,56 @@ test('admin : règles des dossiers personnalisées, publiées, actives, puis ret
   await expect(page.getByText('Les règles standard d’Atlas s’appliquent à ce type de dossier.')).toBeVisible();
   expect(await cibles()).toContain('CRM_VISIT_PLANNED');
   await sansViolationAxe(page, 'main');
+});
+
+/**
+ * Parcours 13 bis — Graphe des règles : l'admin déplace un statut, choisit le passage « Nouveau →
+ * Qualifié », y ajoute une tâche automatique, enregistre, teste les règles, publie et active ; un
+ * dossier qualifié reçoit la tâche.
+ */
+test('admin : graphe des règles, tâche automatique sur un passage, essai, puis effet réel', async ({ page, apiPour }) => {
+  const admin = agenceNeuve('PARC-GRAPHE');
+  const api = apiPour(admin);
+  const lead = await api.nouveauLead('Acheteur graphe');
+
+  await connecter(page, admin);
+  await page.goto('/pro/workflow-admin');
+  await page.getByRole('button', { name: 'Personnaliser les règles' }).click();
+
+  const nouveau = page.getByRole('button', { name: /^Nouveau Départ/ });
+  const avant = await nouveau.boundingBox();
+  await nouveau.hover();
+  await page.mouse.down();
+  await page.mouse.move(avant!.x + avant!.width / 2 + 60, avant!.y + avant!.height / 2 + 40, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByText('Changements non enregistrés')).toBeVisible();
+
+  await nouveau.click();
+  const reglages = page.getByRole('complementary', { name: 'Réglages' });
+  await reglages.getByRole('button', { name: /^→ Qualifi/ }).click();
+  const passage = reglages.getByRole('region', { name: /^Passage Nouveau → Qualifi/ });
+  await passage.getByRole('button', { name: 'Ajouter une tâche' }).click();
+  await passage.getByLabel('Titre de la tâche').fill('Proposer trois biens');
+  await passage.getByLabel('À faire sous (jours)').fill('2');
+  await sansViolationAxe(page, 'main');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Changements non enregistrés')).toHaveCount(0);
+
+  const essai = page.getByRole('region', { name: 'Tester les règles' });
+  await essai.getByRole('button', { name: 'Tester' }).click();
+  const resultat = essai.getByRole('list', { name: 'Résultat de l’essai' });
+  await expect(resultat.getByRole('listitem').filter({ hasText: 'Qualifié' }).first()).toContainText('Tâche « Proposer trois biens », à faire sous 2 jours');
+  await sansViolationAxe(page, 'main');
+
+  await page.getByRole('button', { name: 'Publier' }).click();
+  await page.getByRole('button', { name: 'Activer pour l’agence' }).click();
+  await expect(page.getByText(/Les règles de l’agence s’appliquent \(version \d+\)/)).toBeVisible();
+
+  // Positions et action enregistrées, puis effet sur un vrai passage.
+  const active = (await api.get('/api/v1/workflow/definitions?caseType=CRM_LEAD_BUY')).content.find((v: any) => v.isActive);
+  const depart = active.statesJson.find((st: any) => st.stateCode === 'CRM_NEW');
+  expect(depart.positionX).toBeGreaterThan(24);
+  await api.send('PATCH', `/api/v1/dossiers/${lead.id}/status`, { statusCode: 'CRM_QUALIFIED' });
+  await expect.poll(async () =>
+    (await api.get(`/api/v1/tasks?dossierId=${lead.id}`)).content.map((t: any) => t.title)).toContain('Proposer trois biens');
 });

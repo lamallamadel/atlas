@@ -55,4 +55,15 @@ public class WorkflowSimulationRequest {
     public void setTestDataJson(Map<String, Object> testDataJson) {
         this.testDataJson = testDataJson;
     }
+
+    /** Rôle simulé : AGENT (défaut), MANAGER ou ADMIN. */
+    private String role;
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
 }

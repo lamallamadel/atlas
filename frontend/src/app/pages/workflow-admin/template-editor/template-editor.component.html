@@ -142,6 +142,13 @@
                   <ds-input label="Exemple" formControlName="exampleValue" placeholder="John Doe"></ds-input>
                   <div style="display: flex; flex-direction: column; gap: 12px; align-items: center;">
                     <ds-checkbox formControlName="isRequired" label="Requis"></ds-checkbox>
+                    <span style="font-size: 12px; color: var(--ds-text-muted);">{{ slot(i) }}</span>
+                    <ds-button variant="icon" [ariaLabel]="'Monter la variable ' + (i + 1)" size="sm" (dsClick)="moveVariable(i, -1)" [disabled]="isViewMode || i === 0">
+                      <ds-icon name="chevron-up" [size]="16"></ds-icon>
+                    </ds-button>
+                    <ds-button variant="icon" [ariaLabel]="'Descendre la variable ' + (i + 1)" size="sm" (dsClick)="moveVariable(i, 1)" [disabled]="isViewMode || i === variables.length - 1">
+                      <ds-icon name="chevron-down" [size]="16"></ds-icon>
+                    </ds-button>
                     <ds-button variant="icon" ariaLabel="Retirer la variable" size="sm" (dsClick)="removeVariable(i)" [disabled]="isViewMode" style="color: var(--ds-error);">
                       <ds-icon name="trash" [size]="16"></ds-icon>
                     </ds-button>

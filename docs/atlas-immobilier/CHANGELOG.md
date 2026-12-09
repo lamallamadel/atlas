@@ -1,3 +1,14 @@
+# Changelog — v0.48-regles-graphe-2026-12-09
+
+**Éditeur graphique des règles, reconstruit et branché sur le serveur.** L'éditeur supprimé dans la v0.47 (nœuds, flèches, formulaire de passage, aperçu, variables) fonctionnait en mémoire ; il est reconstruit sur les vrais workflows de l'agence.
+
+- **Graphe** (*Règles et modèles → Règles des dossiers*, affichage « Graphe », la « Liste » reste) : une case par statut, placée par étape de l'entonnoir puis déplaçable à la souris, au doigt ou aux flèches du clavier ; une flèche par passage permis (pointillés : réservé aux managers). Les positions sont enregistrées avec le brouillon (`positionX`, `positionY` des statuts). Choisir un statut liste ses passages ; « Ajouter un passage » puis le statut d'arrivée (ou une liste, au clavier) crée le passage, avec les exigences déjà posées vers ce statut ; aucun passage ne part d'un statut de fin.
+- **Réglage d'un passage** : nom, qui peut le faire, ce qu'il exige, et **actions automatiques** : tâche (titre, échéance de 0 à 365 jours, pour l'agent du dossier ou l'auteur du passage) et **e-mail au client** (objet, texte avec `{prenom}`, `{nom}`, `{agence}`), envoyé seulement avec son accord « suivi du dossier » par e-mail. Actions vérifiées à l'enregistrement et à la publication (400 avec la raison en français). Exécutées après le changement de statut, dans le workflow actif de l'agence (`workflow/TransitionActionRunner`, une transaction par action : un échec n'annule ni le passage ni les autres actions). Le moteur d'actions existant ne lisait que des règles qu'aucun écran ni aucune route ne permettait de créer.
+- **Tester les règles** (aperçu) : statut de départ, rôle (agent, manager, administrateur) et ce qui est déjà renseigné ; le serveur (`POST /api/v1/workflow/simulations`, champ `role`, résultat `moves`) dit pour chaque passage « Permis » ou « Bloqué », pourquoi (« Il manque : e-mail du client. », « Réservé aux managers et à l’administrateur. ») et quelles actions suivraient. La simulation tient compte désormais du rôle et des exigences des statuts (rendez-vous réalisé…).
+- **Variables des modèles WhatsApp** : l'ordre des variables se change (« Monter », « Descendre »), leur numéro `{{n}}` suit.
+- Pas reconstruit : l'« approbation » d'un passage, qui n'était qu'une case de l'ancien éditeur sans rien côté serveur.
+- Tests : `WorkflowGraphEditorBackendE2ETest`, `workflow-rules.spec.ts`, `template-editor.component.spec.ts`, parcours Playwright 13 bis.
+
 # Changelog — v0.47-ecrans-2026-12-08
 
 **Écrans manquants (inventaire `03_technique/19_inventaire_ecrans.md`, script `scripts/tests/routes_sans_ecran.py`).** Chaque route d'agence testée doit avoir son écran, ou être retirée.

@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import { WorkflowApiService, WorkflowDefinition, WorkflowState, WorkflowTransition } from '../../services/workflow-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { WorkflowGraphComponent } from './workflow-graph/workflow-graph.component';
+import { TransitionRuleFormComponent } from './transition-rule-form/transition-rule-form.component';
+import { WorkflowPreviewComponent } from './workflow-preview/workflow-preview.component';
 
 export const CASE_TYPES = [
   { value: 'CRM_LEAD_BUY', label: 'Achat' },
@@ -30,7 +33,7 @@ export const REQUIRABLE = [
   selector: 'app-workflow-rules',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective],
+  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, WorkflowGraphComponent, TransitionRuleFormComponent, WorkflowPreviewComponent],
   template: `
     <div class="wr">
       <label class="ds-field wr-type">
@@ -83,6 +86,52 @@ export const REQUIRABLE = [
       }
 
       @if (editing(); as d) {
+        <div class="wr-row" role="group" aria-label="Affichage des règles">
+          <ds-button variant="ghost" size="sm" [attr.aria-pressed]="view() === 'graph'" (dsClick)="view.set('graph')">Graphe</ds-button>
+          <ds-button variant="ghost" size="sm" [attr.aria-pressed]="view() === 'list'" (dsClick)="view.set('list')">Liste</ds-button>
+          @if (dirty()) { <span class="wr-muted wr-inline">Changements non enregistrés</span> }
+        </div>
+      }
+      @if (editing(); as d) {
+        @if (view() === 'graph') {
+          <ds-card [pad]="true">
+            <h2 class="wr-h2">Graphe des règles</h2>
+            <div class="wr-graph">
+              <app-workflow-graph [definition]="d" [selected]="selectedState()" [selectedMove]="selectedMove()"
+                (selectState)="pickState($event)" (selectMove)="pickMove($event)" (addMove)="addMove(d, $event.from, $event.to)" (moved)="touch()"></app-workflow-graph>
+              <aside class="wr-panel" aria-label="Réglages">
+                @if (selectedMove(); as t) {
+                  <app-transition-rule-form [transition]="t" [fromName]="name(d, t.fromState)" [toName]="name(d, t.toState)"
+                    (changed)="touch()" (remove)="removeMove(d, $event)"></app-transition-rule-form>
+                } @else if (selectedStateObj(d); as st) {
+                  <h3 class="wr-h3">{{ st.stateName }}</h3>
+                  @if (!st.isFinal && (st.stage ?? 'OPEN') === 'OPEN') {
+                    <p class="wr-muted">Passages depuis ce statut :</p>
+                    <ul class="wr-out">
+                      @for (t of outgoing(d, st.stateCode); track t.toState) {
+                        <li><ds-button variant="ghost" size="sm" (dsClick)="pickMove(t)">→ {{ name(d, t.toState) }}</ds-button></li>
+                      } @empty { <li class="wr-muted">Aucun.</li> }
+                    </ul>
+                    <ds-button appWriteAction variant="marine" size="sm" prefixIcon="plus" (dsClick)="graph()?.startLink(st)">Ajouter un passage</ds-button>
+                    <label class="ds-field wr-to"><span class="ds-field__label">Ou choisir le statut d’arrivée</span>
+                      <select class="ds-field__input" name="addTarget" (change)="addFromSelect(d, st.stateCode, $event)">
+                        <option value="">—</option>
+                        @for (to of missingTargets(d, st.stateCode); track to.stateCode) { <option [value]="to.stateCode">{{ to.stateName }}</option> }
+                      </select></label>
+                  } @else {
+                    <p class="wr-muted">Statut de fin : aucun passage n’en part.</p>
+                  }
+                } @else {
+                  <p class="wr-muted">Choisissez un statut ou une flèche pour la régler.</p>
+                }
+              </aside>
+            </div>
+            <div class="wr-row">
+              <ds-button appWriteAction variant="marine" size="sm" [loading]="busy()" (dsClick)="save(d)">Enregistrer le brouillon</ds-button>
+              <ds-button variant="ghost" size="sm" (dsClick)="close()">Fermer sans enregistrer</ds-button>
+            </div>
+          </ds-card>
+        } @else {
         <ds-card [pad]="true">
           <h2 class="wr-h2">Passages permis</h2>
           <p class="wr-muted">Pour chaque statut, cochez les statuts vers lesquels un dossier peut passer. Les statuts eux-mêmes sont ceux d’Atlas.</p>
@@ -126,8 +175,12 @@ export const REQUIRABLE = [
           </ul>
           <div class="wr-row">
             <ds-button appWriteAction variant="marine" size="sm" [loading]="busy()" (dsClick)="save(d)">Enregistrer le brouillon</ds-button>
-            <ds-button variant="ghost" size="sm" (dsClick)="editing.set(null)">Fermer sans enregistrer</ds-button>
+            <ds-button variant="ghost" size="sm" (dsClick)="close()">Fermer sans enregistrer</ds-button>
           </div>
+        </ds-card>
+        }
+        <ds-card [pad]="true">
+          <app-workflow-preview [definition]="d" [dirty]="dirty()"></app-workflow-preview>
         </ds-card>
       }
     </div>
@@ -148,6 +201,13 @@ export const REQUIRABLE = [
     .wr-moves { list-style: none; margin: 0 0 var(--ds-space-3); padding: 0; display: grid; gap: var(--ds-space-3); }
     .wr-moves li { display: grid; gap: var(--ds-space-2); padding-bottom: var(--ds-space-3); border-bottom: 1px solid var(--ds-divider); }
     .wr-who { max-width: 280px; }
+    .wr-inline { margin: 0; }
+    .wr-graph { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--ds-space-4); align-items: start; margin-bottom: var(--ds-space-3); }
+    @media (max-width: 1024px) { .wr-graph { grid-template-columns: 1fr; } }
+    .wr-panel { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3); border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); }
+    .wr-h3 { margin: 0; font-size: var(--ds-text-lg); }
+    .wr-out { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-1); }
+    .wr-to { margin-top: var(--ds-space-2); }
     .wr-req { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); }
   `],
 })
@@ -164,6 +224,11 @@ export class WorkflowRulesComponent {
   readonly error = signal<string | null>(null);
   readonly editing = signal<WorkflowDefinition | null>(null);
   readonly confirmStandard = signal(false);
+  readonly view = signal<'graph' | 'list'>('graph');
+  readonly dirty = signal(false);
+  readonly selectedState = signal<string | null>(null);
+  readonly selectedMove = signal<WorkflowTransition | null>(null);
+  readonly graph = viewChild(WorkflowGraphComponent);
 
   readonly active = computed(() => this.versions().find((v) => v.isActive) ?? null);
   /** Version la plus récente pas encore active (brouillon ou publiée). */
@@ -227,6 +292,63 @@ export class WorkflowRulesComponent {
 
   edit(d: WorkflowDefinition): void {
     this.editing.set(structuredClone(d));
+    this.dirty.set(false);
+    this.selectedState.set(null);
+    this.selectedMove.set(null);
+  }
+
+  close(): void {
+    this.editing.set(null);
+    this.dirty.set(false);
+  }
+
+  /** Le brouillon a changé en place : on le signale pour réafficher et prévenir. */
+  touch(): void {
+    this.dirty.set(true);
+    this.editing.update((d) => (d ? { ...d } : d));
+  }
+
+  pickState(code: string): void { this.selectedState.set(code); this.selectedMove.set(null); }
+  pickMove(t: WorkflowTransition): void { this.selectedMove.set(t); this.selectedState.set(t.fromState); }
+
+  selectedStateObj(d: WorkflowDefinition): WorkflowState | null {
+    return d.statesJson.find((s) => s.stateCode === this.selectedState()) ?? null;
+  }
+
+  outgoing(d: WorkflowDefinition, code: string): WorkflowTransition[] {
+    return d.transitionsJson.filter((t) => t.fromState === code);
+  }
+
+  missingTargets(d: WorkflowDefinition, code: string): WorkflowState[] {
+    return d.statesJson.filter((s) => s.stateCode !== code && !this.move(d, code, s.stateCode));
+  }
+
+  addFromSelect(d: WorkflowDefinition, from: string, e: Event): void {
+    const to = (e.target as HTMLSelectElement).value;
+    if (to) this.addMove(d, from, to);
+  }
+
+  /** Nouveau passage : reprend ce qu'exigent déjà les passages vers ce statut (raison de perte…). */
+  addMove(d: WorkflowDefinition, from: string, to: string): void {
+    const fromState = d.statesJson.find((s) => s.stateCode === from);
+    if (!fromState || fromState.isFinal || (fromState.stage ?? 'OPEN') !== 'OPEN') {
+      this.toasts.error('Aucun passage ne peut partir d’un statut de fin.');
+      return;
+    }
+    let t = this.move(d, from, to);
+    if (!t) {
+      const required = new Set(d.transitionsJson.filter((x) => x.toState === to).flatMap((x) => x.requiredFields));
+      t = { fromState: from, toState: to, requiredFields: [...required], allowedRoles: [], isActive: true };
+      d.transitionsJson = [...d.transitionsJson, t];
+      this.touch();
+    }
+    this.pickMove(t);
+  }
+
+  removeMove(d: WorkflowDefinition, t: WorkflowTransition): void {
+    d.transitionsJson = d.transitionsJson.filter((x) => x !== t);
+    this.selectedMove.set(null);
+    this.touch();
   }
 
   toggle(from: WorkflowState, to: WorkflowState): void {
@@ -240,24 +362,33 @@ export class WorkflowRulesComponent {
       const required = new Set(d.transitionsJson.filter((t) => t.toState === to.stateCode).flatMap((t) => t.requiredFields));
       d.transitionsJson = [...d.transitionsJson, { fromState: from.stateCode, toState: to.stateCode, requiredFields: [...required], allowedRoles: [], isActive: true }];
     }
-    this.editing.set({ ...d });
+    this.touch();
   }
 
   setWho(t: WorkflowTransition, who: string): void {
     t.allowedRoles = who === 'MANAGERS' ? [...MANAGERS] : [];
-    this.editing.update((d) => (d ? { ...d } : d));
+    this.touch();
   }
 
   toggleField(t: WorkflowTransition, field: string): void {
     t.requiredFields = t.requiredFields.includes(field) ? t.requiredFields.filter((f) => f !== field) : [...t.requiredFields, field];
-    this.editing.update((d) => (d ? { ...d } : d));
+    this.touch();
   }
 
   save(d: WorkflowDefinition): void {
     this.busy.set(true);
     this.error.set(null);
     this.api.updateWorkflow(d.id!, d).subscribe({
-      next: (saved) => { this.busy.set(false); this.replace(saved); this.editing.set(null); this.toasts.success('Brouillon enregistré'); },
+      next: (saved) => {
+        this.busy.set(false);
+        this.replace(saved);
+        const move = this.selectedMove();
+        this.editing.set(structuredClone(saved));
+        this.dirty.set(false);
+        // La flèche choisie reste choisie (nouvel objet après enregistrement).
+        this.selectedMove.set(move ? this.move(this.editing()!, move.fromState, move.toState) ?? null : null);
+        this.toasts.success('Brouillon enregistré');
+      },
       error: (err) => { this.busy.set(false); this.error.set(serverMessage(err, 'Le brouillon n’a pas pu être enregistré.')); },
     });
   }

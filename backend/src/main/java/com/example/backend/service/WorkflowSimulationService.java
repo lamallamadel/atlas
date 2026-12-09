@@ -73,13 +73,23 @@ public class WorkflowSimulationService {
                 String toState = (String) transition.get("toState");
 
                 if (fromState.equals(currentState)) {
-                    boolean canTransition = validateTransition(transition, testData, executionLog);
+                    boolean canTransition =
+                            validateTransition(transition, testData, executionLog)
+                                    && roleAllows(transition, role(request.getRole()));
                     if (canTransition) {
                         possibleTransitions.add(toState);
                     }
                 }
             }
 
+            result.put(
+                    "moves",
+                    moves(
+                            workflow,
+                            currentState,
+                            request.getRole(),
+                            testData == null ? Map.of() : testData));
+            result.put("role", role(request.getRole()));
             result.put("currentState", currentState);
             result.put("possibleTransitions", possibleTransitions);
             result.put("totalTransitionsEvaluated", transitions.size());
@@ -237,5 +247,113 @@ public class WorkflowSimulationService {
             logEntry.put("error", error);
         }
         return logEntry;
+    }
+
+    // ── « Tester les règles » : chaque passage depuis le statut, permis ou non, et pourquoi ──
+
+    private static final Map<String, String> FIELD_LABELS =
+            Map.ofEntries(
+                    Map.entry("leadName", "nom du client"),
+                    Map.entry("leadPhone", "téléphone du client"),
+                    Map.entry("leadEmail", "e-mail du client"),
+                    Map.entry("annonceId", "annonce liée"),
+                    Map.entry("appointment", "rendez-vous planifié"),
+                    Map.entry("completedAppointment", "rendez-vous réalisé"),
+                    Map.entry("lossReason", "raison de la perte"),
+                    Map.entry("wonReason", "raison du gain"));
+
+    static String role(String role) {
+        String r = role == null ? "" : role.trim().toUpperCase();
+        return switch (r) {
+            case "MANAGER", "ADMIN" -> r;
+            default -> "AGENT";
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    static boolean roleAllows(Map<String, Object> transition, String role) {
+        Object raw = transition.get("allowedRoles");
+        if (!(raw instanceof List<?> roles) || roles.isEmpty()) {
+            return true;
+        }
+        if (roles.contains(role)) {
+            return true;
+        }
+        // PRO = ancien nom de l'agent (et des managers, qui l'ont aussi).
+        return !"ADMIN".equals(role) && roles.contains("PRO");
+    }
+
+    private static boolean filled(Map<String, Object> data, String field) {
+        Object v = data.get(field);
+        return v != null && !Boolean.FALSE.equals(v) && !(v instanceof String str && str.isBlank());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> moves(
+            WorkflowDefinition workflow, String from, String roleParam, Map<String, Object> data) {
+        String role = role(roleParam);
+        Map<String, String> names = new HashMap<>();
+        if (workflow.getStatesJson() != null) {
+            for (Map<String, Object> st : workflow.getStatesJson()) {
+                Object code = st.get("stateCode");
+                if (code != null) {
+                    Object name = st.get("stateName");
+                    names.put(code.toString(), name == null ? code.toString() : name.toString());
+                }
+            }
+        }
+        java.util.Optional<com.example.backend.workflow.DossierWorkflow> system =
+                com.example.backend.workflow.DossierWorkflowCatalog.systemWorkflow(
+                        workflow.getCaseType());
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> t : workflow.getTransitionsJson()) {
+            if (!from.equals(t.get("fromState")) || Boolean.FALSE.equals(t.get("isActive"))) {
+                continue;
+            }
+            String to = String.valueOf(t.get("toState"));
+            List<String> reasons = new ArrayList<>();
+            if (!roleAllows(t, role)) {
+                List<String> roles =
+                        t.get("allowedRoles") instanceof List<?> l
+                                ? l.stream().map(String::valueOf).toList()
+                                : List.of();
+                reasons.add(
+                        roles.contains("MANAGER")
+                                ? "Réservé aux managers et à l’administrateur."
+                                : "Réservé à l’administrateur.");
+            }
+            java.util.LinkedHashSet<String> needed = new java.util.LinkedHashSet<>();
+            if (t.get("requiredFields") instanceof List<?> req) {
+                req.forEach(f -> needed.add(String.valueOf(f)));
+            }
+            system.flatMap(w -> w.state(to)).ifPresent(st -> needed.addAll(st.requires()));
+            List<String> missing =
+                    needed.stream()
+                            .filter(f -> !filled(data, f))
+                            .map(f -> FIELD_LABELS.getOrDefault(f, f))
+                            .toList();
+            if (!missing.isEmpty()) {
+                reasons.add("Il manque : " + String.join(", ", missing) + ".");
+            }
+            List<String> actions = new ArrayList<>();
+            if (t.get("actionsJson") instanceof List<?> as) {
+                for (Object a : as) {
+                    if (a instanceof Map<?, ?> m) {
+                        actions.add(
+                                com.example.backend.workflow.TransitionActions.describe(
+                                        (Map<String, Object>) m));
+                    }
+                }
+            }
+            Map<String, Object> move = new java.util.LinkedHashMap<>();
+            move.put("toState", to);
+            move.put("toName", names.getOrDefault(to, to));
+            move.put("label", t.get("label"));
+            move.put("allowed", reasons.isEmpty());
+            move.put("reasons", reasons);
+            move.put("actions", actions);
+            out.add(move);
+        }
+        return out;
     }
 }

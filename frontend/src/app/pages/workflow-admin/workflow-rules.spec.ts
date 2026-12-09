@@ -36,6 +36,10 @@ function setup(versions: WorkflowDefinition[] = [], over: Record<string, unknown
     activateWorkflow: vi.fn(() => of(draft({ isPublished: true, isActive: true }))),
     backToStandard: vi.fn(() => of(draft({ isPublished: true, isActive: false }))),
     deleteWorkflow: vi.fn(() => of(undefined)),
+    runSimulation: vi.fn(() => of({ id: 1, resultJson: { moves: [
+      { toState: 'CRM_QUALIFIED', toName: 'Qualifié', allowed: true, reasons: [], actions: ['Tâche « Proposer des biens », à faire sous 2 jours'] },
+      { toState: 'CRM_VISIT_PLANNED', toName: 'Visite prévue', allowed: false, reasons: ['Réservé aux managers et à l’administrateur.'], actions: [] },
+    ] } })),
     ...over,
   };
   TestBed.configureTestingModule({ imports: [WorkflowRulesComponent], providers: [provideRouter([]), { provide: WorkflowApiService, useValue: api }] });
@@ -63,6 +67,8 @@ describe('Règles et modèles — règles des dossiers', () => {
     button(el, 'Personnaliser les règles').click();
     fixture.detectChanges();
     expect(api.draftFromStandard).toHaveBeenCalledWith('CRM_LEAD_BUY');
+    button(el, 'Liste').click();
+    fixture.detectChanges();
     // Libellés des statuts, jamais les codes.
     expect(text(el)).toContain('Nouveau → Visite prévue');
     expect(text(el)).not.toMatch(/CRM_/);
@@ -73,6 +79,8 @@ describe('Règles et modèles — règles des dossiers', () => {
   it('saves a removed move and a manager-only move, then publishes and activates', () => {
     const { el, fixture, api } = setup([draft()]);
     button(el, 'Modifier le brouillon').click();
+    fixture.detectChanges();
+    button(el, 'Liste').click();
     fixture.detectChanges();
     box(el, 'Nouveau → Visite prévue').click();
     fixture.detectChanges();
@@ -113,5 +121,99 @@ describe('Règles et modèles — règles des dossiers', () => {
     expect(api.backToStandard).not.toHaveBeenCalled();
     button(el, 'Oui, revenir au standard').click();
     expect(api.backToStandard).toHaveBeenCalledWith(40);
+  });
+
+  it('draws the rules as a graph: one box per status, one arrow per move, placed by funnel step', () => {
+    const { el, fixture } = setup([draft()]);
+    button(el, 'Modifier le brouillon').click();
+    fixture.detectChanges();
+    const nodes = Array.from(el.querySelectorAll('.wg-node')) as HTMLElement[];
+    expect(nodes.map((n) => text(n.querySelector('.wg-name')))).toEqual(['Nouveau', 'Qualifié', 'Visite prévue', 'Perdu']);
+    expect(el.querySelectorAll('path.wg-arrow').length).toBe(3);
+    expect(nodes.every((n) => n.style.left && n.style.top)).toBe(true);
+    expect(text(nodes[0])).toContain('Départ');
+    expect(text(nodes[3])).toContain('Perdu');
+    expect(text(el)).not.toMatch(/CRM_/);
+  });
+
+  it('adds a move from the graph, sets a task and a client e-mail on it, and saves positions and actions', async () => {
+    const { el, fixture, api } = setup([draft()]);
+    button(el, 'Modifier le brouillon').click();
+    fixture.detectChanges();
+    const node = (name: string) => Array.from(el.querySelectorAll('.wg-node')).find((n) => text(n.querySelector('.wg-name')) === name) as HTMLElement;
+    const press = (n: HTMLElement, key: string) => { n.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); fixture.detectChanges(); };
+
+    press(node('Nouveau'), 'ArrowRight');
+    expect(text(el)).toContain('Changements non enregistrés');
+    press(node('Nouveau'), 'Enter');
+    button(el, 'Ajouter un passage').click();
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role="status"]'))).toContain('Choisissez le statut d’arrivée du passage depuis « Nouveau »');
+    press(node('Perdu'), 'Enter');
+    const panel = el.querySelector('section[aria-label="Passage Nouveau → Perdu"]') as HTMLElement;
+    expect(panel).toBeTruthy();
+
+    button(panel, 'Ajouter une tâche').click();
+    fixture.detectChanges();
+    const title = panel.querySelector('input[name="taskTitle0"]') as HTMLInputElement;
+    title.value = 'Appeler pour comprendre';
+    title.dispatchEvent(new Event('input'));
+    const due = panel.querySelector('input[name="taskDue0"]') as HTMLInputElement;
+    due.value = '2';
+    due.dispatchEvent(new Event('input'));
+    button(panel, 'Ajouter un e-mail au client').click();
+    fixture.detectChanges();
+    const mail = panel.querySelector('textarea[name="mailText1"]') as HTMLTextAreaElement;
+    mail.value = 'Bonjour {prenom}, merci pour votre confiance.';
+    mail.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Tant que ce n'est pas enregistré, l'essai est bloqué.
+    const test = button(el, 'Tester');
+    expect(test.disabled || test.getAttribute('aria-disabled') === 'true').toBe(true);
+    button(el, 'Enregistrer le brouillon').click();
+    fixture.detectChanges();
+    const sent = api.updateWorkflow.mock.calls[0][1] as WorkflowDefinition;
+    const lost = sent.transitionsJson.find((t) => t.fromState === 'CRM_NEW' && t.toState === 'CRM_CLOSED_LOST')!;
+    expect(lost.requiredFields).toContain('lossReason');
+    expect(lost.actionsJson).toEqual([
+      { type: 'CREATE_TASK', title: 'Appeler pour comprendre', dueInDays: 2, assignTo: 'DOSSIER_AGENT' },
+      { type: 'SEND_EMAIL', subject: '', text: 'Bonjour {prenom}, merci pour votre confiance.' },
+    ]);
+    const start = sent.statesJson.find((s) => s.stateCode === 'CRM_NEW')!;
+    expect(start.positionX).toBe(24 + 10);
+    expect(sent.statesJson.every((s) => typeof s.positionY === 'number')).toBe(true);
+  });
+
+  it('tests the saved draft: role and filled facts sent, allowed and blocked moves with their reasons', () => {
+    const { el, fixture, api } = setup([draft()]);
+    button(el, 'Modifier le brouillon').click();
+    fixture.detectChanges();
+    const role = el.querySelector('select[name="testRole"]') as HTMLSelectElement;
+    role.value = 'MANAGER';
+    role.dispatchEvent(new Event('change'));
+    const fact = Array.from(el.querySelectorAll('label')).find((l) => text(l) === 'E-mail du client')!.querySelector('input') as HTMLInputElement;
+    fact.click();
+    fixture.detectChanges();
+    button(el, 'Tester').click();
+    fixture.detectChanges();
+    expect(api.runSimulation).toHaveBeenCalledWith(expect.objectContaining({
+      workflowDefinitionId: 40, currentState: 'CRM_NEW', role: 'MANAGER', testDataJson: { leadPhone: true, leadEmail: true },
+    }));
+    const rows = Array.from(el.querySelectorAll('ul[aria-label="Résultat de l’essai"] li')).map((li) =>
+      Array.from(li.children).map((c) => text(c)).join(' | '));
+    expect(rows[0]).toBe('Permis | → Qualifié | Ensuite : Tâche « Proposer des biens », à faire sous 2 jours');
+    expect(rows[1]).toBe('Bloqué | → Visite prévue | Réservé aux managers et à l’administrateur.');
+  });
+
+  it('refuses a move leaving a final status', () => {
+    const { el, fixture } = setup([draft()]);
+    button(el, 'Modifier le brouillon').click();
+    fixture.detectChanges();
+    const lost = Array.from(el.querySelectorAll('.wg-node')).find((n) => text(n.querySelector('.wg-name')) === 'Perdu') as HTMLElement;
+    lost.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(text(el.querySelector('aside'))).toContain('Statut de fin : aucun passage n’en part.');
+    expect(Array.from(el.querySelectorAll('button')).some((b) => text(b) === 'Ajouter un passage')).toBe(false);
   });
 });

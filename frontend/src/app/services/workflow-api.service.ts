@@ -29,7 +29,22 @@ export interface WorkflowTransition {
   isActive: boolean;
   priority?: number;
   conditionsJson?: any;
-  actionsJson?: any[];
+  actionsJson?: TransitionAction[];
+}
+
+/** Action automatique d'un passage, exécutée après le changement de statut. */
+export type TransitionAction =
+  | { type: 'CREATE_TASK'; title: string; dueInDays: number; assignTo: 'DOSSIER_AGENT' | 'MOVER' }
+  | { type: 'SEND_EMAIL'; subject?: string; text: string };
+
+/** Résultat de « Tester les règles » pour un passage. */
+export interface SimulatedMove {
+  toState: string;
+  toName: string;
+  label?: string | null;
+  allowed: boolean;
+  reasons: string[];
+  actions: string[];
 }
 
 export interface WorkflowDefinition {
@@ -70,6 +85,8 @@ export interface WorkflowSimulationRequest {
   simulationName: string;
   currentState: string;
   testDataJson: any;
+  /** AGENT (défaut), MANAGER ou ADMIN. */
+  role?: string;
 }
 
 export interface WorkflowSimulationResponse {
@@ -191,7 +208,7 @@ export class WorkflowApiService {
   }
 
   runSimulation(request: WorkflowSimulationRequest): Observable<WorkflowSimulationResponse> {
-    return this.http.post<WorkflowSimulationResponse>(`${this.apiUrl}/simulations`, request);
+    return this.http.post<WorkflowSimulationResponse>(`${this.apiUrl}/simulations`, request, silent());
   }
 
   getSimulationById(id: number): Observable<WorkflowSimulationResponse> {

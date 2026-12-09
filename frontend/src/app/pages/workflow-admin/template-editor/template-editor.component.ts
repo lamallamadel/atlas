@@ -177,6 +177,24 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
 
   removeVariable(index: number): void {
     this.variables.removeAt(index);
+    this.renumberVariables();
+  }
+
+  /** Repère de la variable dans le texte du modèle : {{1}}, {{2}}… */
+  slot(i: number): string { return '{{' + (i + 1) + '}}'; }
+
+  /** Change l'ordre des variables : la position est le numéro {{n}} utilisé dans le texte. */
+  moveVariable(index: number, delta: -1 | 1): void {
+    const to = index + delta;
+    if (to < 0 || to >= this.variables.length) return;
+    const control = this.variables.at(index);
+    this.variables.removeAt(index);
+    this.variables.insert(to, control);
+    this.renumberVariables();
+  }
+
+  private renumberVariables(): void {
+    this.variables.controls.forEach((c, i) => c.get('position')?.setValue(i + 1));
   }
 
   saveTemplate(): void {
