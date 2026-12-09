@@ -113,7 +113,17 @@ public class CallLogService {
         return log(dossierId, in, LocalDateTime.now());
     }
 
+    /** Appel noté par Atlas pour un agent (appel passé par la téléphonie de l'agence). */
+    @Transactional
+    public CallView logFor(Long dossierId, CallRequest in, String author) {
+        return log(dossierId, in, LocalDateTime.now(), author);
+    }
+
     CallView log(Long dossierId, CallRequest in, LocalDateTime now) {
+        return log(dossierId, in, now, null);
+    }
+
+    private CallView log(Long dossierId, CallRequest in, LocalDateTime now, String author) {
         Dossier dossier = dossier(dossierId);
         Outcome outcome = parse(Outcome.class, in == null ? null : in.outcome(), null, "OUTCOME");
         Direction direction =
@@ -192,8 +202,13 @@ public class CallLogService {
         a.setMetadata(meta);
         a.setCreatedAt(calledAt);
         a.setUpdatedAt(now);
+        if (author != null) {
+            a.setCreatedBy(author);
+        }
         ActivityEntity saved = activities.save(a);
-        if (saved.getCreatedBy() == null) {
+        if (author != null) {
+            saved.setCreatedBy(author);
+        } else if (saved.getCreatedBy() == null) {
             saved.setCreatedBy(currentUser());
         }
         return view(saved);

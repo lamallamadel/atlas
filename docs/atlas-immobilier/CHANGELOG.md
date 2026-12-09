@@ -1,3 +1,14 @@
+# Changelog — v0.50-telephonie-twilio-2026-12-09
+
+**Téléphonie par Twilio (reconstruite, réelle).** L'ancienne fenêtre « VoIP » (Twilio, Asterisk) gardait un réglage dans le navigateur et n'appelait rien ; elle avait été retirée. La téléphonie est maintenant branchée sur Twilio.
+
+- **Intégrations → Téléphonie (Twilio)** (administrateur) : Account SID, Auth Token, numéro de l'agence. Rien n'est enregistré si Twilio refuse les identifiants ou si le numéro n'appartient pas au compte ; le jeton est chiffré et jamais renvoyé. Les autres membres voient seulement si la téléphonie est reliée.
+- **Dossier → Appels → « Appeler avec le numéro de l’agence »** : le téléphone de l'agent sonne d'abord (numéro de son profil, demandé s'il manque), puis Twilio appelle le client en présentant le numéro de l'agence. Suivi à l'écran (« Votre téléphone sonne », « Appel du client en cours », « Appel terminé et noté »). À la fin, l'appel est noté seul dans le dossier au nom de l'agent : joint (durée arrondie à la minute supérieure), pas de réponse, occupé ; rien si l'agent n'a pas décroché. Il compte comme premier contact partout. Pas d'enregistrement de la conversation.
+- Rappels de Twilio signés (`X-Twilio-Signature`, jeton de l'agence), rejoués sans doublon ; jeton d'appel aléatoire dans l'adresse.
+- L'appel depuis son propre téléphone (`tel:`, WhatsApp) puis « Noter un appel » reste possible.
+- Pas construit : les appels entrants vers le numéro de l'agence.
+- Migration V187. Tests `VoiceCallBackendE2ETest` (faux Twilio), `dossier-calls-voice.spec.ts`, parcours Playwright 17 (faux Twilio local). Parcours 1 : attente corrigée (le bouton « Gagné » contient déjà le mot attendu ; il attend maintenant « Dossier clôturé. »).
+
 # Changelog — v0.49-agenda-google-outlook-2026-12-09
 
 **Synchronisation Google Agenda et Outlook (reconstruite, réelle).** L'ancienne « synchronisation » supprimée en lot 3 répondait sans rien appeler ; celle-ci se connecte vraiment, en plus de l'abonnement iCal qui reste.

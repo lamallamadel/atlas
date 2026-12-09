@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { VoiceApiService, VoiceAvailability, VoiceCall } from '../../services/voice-api.service';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -35,7 +37,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
   selector: 'app-dossier-calls',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WriteActionDirective, 
+  imports: [WriteActionDirective, RouterLink, 
     DatePipe,
     FormsModule,
     DsBadgeComponent,
@@ -50,6 +52,16 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     <ds-card [pad]="true" elevation="xs">
       <section class="ca" aria-labelledby="ca-title">
         <h3 class="ca-title" id="ca-title">Appels</h3>
+        @if (tel && voice()?.enabled) {
+          @if (voice()!.agentPhone) {
+            <ds-button appWriteAction variant="marine" size="md" [loading]="dialing()" [disabled]="!!live() && !ended(live()!)" (dsClick)="dial()">Appeler avec le numéro de l’agence</ds-button>
+          } @else {
+            <p class="ca-muted">Pour appeler avec le numéro de l’agence, indiquez votre téléphone dans <a routerLink="/pro/parametres/profil">Paramètres → Profil</a> : il sonne d’abord.</p>
+          }
+        }
+        @if (live(); as c) {
+          <p class="ca-live" role="status">{{ liveText(c) }}</p>
+        }
         @if (tel) {
           <div class="ca-actions">
             <a class="ca-link ca-link--primary" [href]="tel" (click)="startCall('PHONE')">Appeler {{ phone }}</a>
@@ -125,6 +137,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     .ca-form { display: flex; flex-direction: column; gap: var(--ds-space-3); padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border); }
     .ca-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--ds-space-3); }
     .ca-form__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--ds-space-2); }
+    .ca-live { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); font-size: var(--ds-text-sm); color: var(--ds-text); }
     .ca-error { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-error); }
     .ca-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .ca-item { display: flex; flex-direction: column; gap: 2px; padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border); }
@@ -136,6 +149,14 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 export class DossierCallsComponent implements OnChanges {
   private readonly api = inject(CallsApiService);
   private readonly toast = inject(DsToastService);
+  private readonly voiceApi = inject(VoiceApiService);
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Téléphonie de l'agence disponible (et numéro de l'agent renseigné). */
+  readonly voice = signal<VoiceAvailability | null>(null);
+  readonly dialing = signal(false);
+  /** Appel en cours lancé par Atlas. */
+  readonly live = signal<VoiceCall | null>(null);
 
   @Input({ required: true }) dossierId!: number;
   @Input() phone: string | null = null;
@@ -154,6 +175,8 @@ export class DossierCallsComponent implements OnChanges {
   whatsApp: string | null = null;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => { if (this.pollTimer) clearTimeout(this.pollTimer); });
+    this.voiceApi.availability().subscribe({ next: (v) => this.voice.set(v), error: () => this.voice.set(null) });
     // Bouton « Appeler le client » des actions rapides : ouvre la fiche d'appel ici.
     effect(() => {
       const requested = this.api.logRequested();
@@ -213,6 +236,40 @@ export class DossierCallsComponent implements OnChanges {
         this.error.set(serverMessage(err, "L'appel n'a pas été enregistré. Réessayez."));
       },
     });
+  }
+
+  ended(c: VoiceCall): boolean { return c.status === 'ENDED' || c.status === 'AGENT_UNREACHED' || c.status === 'FAILED'; }
+
+  liveText(c: VoiceCall): string {
+    switch (c.status) {
+      case 'RINGING_AGENT': return 'Votre téléphone sonne : décrochez pour joindre le client.';
+      case 'CONNECTING': return 'Appel du client en cours…';
+      case 'AGENT_UNREACHED': return 'Vous n’avez pas décroché : l’appel n’a pas eu lieu.';
+      case 'FAILED': return 'L’appel n’a pas abouti.';
+      default: return c.outcome === 'ANSWERED' ? 'Appel terminé et noté dans le dossier.' : 'Le client n’a pas répondu : c’est noté dans le dossier.';
+    }
+  }
+
+  dial(): void {
+    this.dialing.set(true);
+    this.voiceApi.dial(this.dossierId).subscribe({
+      next: (c) => { this.dialing.set(false); this.live.set(c); this.poll(c.id, 0); },
+      error: (err) => { this.dialing.set(false); this.toast.error(serverMessage(err, 'L’appel n’a pas pu être lancé.')); },
+    });
+  }
+
+  /** Suit l'appel toutes les 3 secondes (au plus 30 minutes) ; à la fin, l'appel noté apparaît. */
+  private poll(id: number, n: number): void {
+    if (n > 600) return;
+    this.pollTimer = setTimeout(() => {
+      this.voiceApi.call(id).subscribe({
+        next: (c) => {
+          this.live.set(c);
+          if (this.ended(c)) { this.load(); } else { this.poll(id, n + 1); }
+        },
+        error: () => this.poll(id, n + 1),
+      });
+    }, 3000);
   }
 
   badge(outcome: CallOutcome): DsBadgeStatus {

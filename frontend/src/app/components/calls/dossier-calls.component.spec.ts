@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
 import { DossierCallsComponent } from './dossier-calls.component';
+import { VoiceApiService } from '../../services/voice-api.service';
 import { CallLog, CallsApiService, telLink, whatsAppLink } from '../../services/calls-api.service';
 
 const CALL: CallLog = {
@@ -26,7 +28,7 @@ describe('DossierCallsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [DossierCallsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: VoiceApiService, useValue: { availability: () => of({ enabled: false, agentPhone: false, callerNumber: null }) } }],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });

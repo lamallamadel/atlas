@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { VoiceConfigCardComponent } from './voice-config-card.component';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import type { DsBadgeStatus, DsIconName } from '../../design-system';
 import {
@@ -100,7 +101,7 @@ const FEEDS: FeedCopy[] = [
   selector: 'app-integrations-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent],
+  imports: [RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, VoiceConfigCardComponent],
   template: `
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="in-error" role="alert">{{ error() }}</p></ds-card>
@@ -146,6 +147,8 @@ const FEEDS: FeedCopy[] = [
           </section>
         </ds-card>
       }
+
+      <app-voice-config-card [admin]="admin"></app-voice-config-card>
 
       @for (f of feeds; track f.kind) {
         @let feed = d[f.key];

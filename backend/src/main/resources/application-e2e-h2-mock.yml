@@ -103,3 +103,8 @@ atlas:
       holder: Atlas Immobilier (test)
       name: Banque de test
       rib: "000 000 0000000000000000 00"
+
+# Parcours 17 : faux Twilio local (e2e/parcours/faux-twilio.ts, port 8098).
+twilio:
+  api:
+    base-url: http://localhost:8098/2010-04-01

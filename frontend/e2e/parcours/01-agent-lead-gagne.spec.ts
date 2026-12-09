@@ -56,7 +56,8 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
 
   // 5. Gagné.
   await statut.getByRole('button', { name: 'Gagné' }).click();
-  await expect(statut).toContainText('Gagné');
+  // Le bouton « Gagné » contient déjà le mot : on attend la fin du dossier, pas le libellé.
+  await expect(statut.getByText('Dossier clôturé.')).toBeVisible();
 
   const dossier = await api.get(`/api/v1/dossiers/${id}`);
   expect(dossier.statusCode).toBe('CRM_CLOSED_WON');

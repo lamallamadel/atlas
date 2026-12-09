@@ -1,3 +1,5 @@
+import { VoiceApiService } from '../../services/voice-api.service';
+import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -38,6 +40,7 @@ describe('Paramètres — intégrations', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: AuthService, useValue: { hasRole: (r: string) => r === role } },
+        { provide: VoiceApiService, useValue: { availability: () => of({ enabled: false, agentPhone: false, callerNumber: null }), config: () => of({ configured: false, enabled: false, accountSid: null, callerNumber: null, friendlyName: null, verifiedAt: null }) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
