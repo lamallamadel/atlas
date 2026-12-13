@@ -14,6 +14,6 @@ export class AgencesComponent {
     { icon: '👥', title: 'Multi-agents', desc: 'Ajoutez vos agents, chacun avec ses accès et ses droits selon son profil.' },
     { icon: '🤝', title: 'Bourse aux mandats', desc: 'Recevez les demandes des propriétaires qui cherchent une agence dans votre ville et proposez-leur vos services.' },
     { icon: '📊', title: 'Rapports automatiques', desc: 'Rapports hebdomadaires de performance envoyés automatiquement par email.' },
-    { icon: '🔗', title: 'Intégration multi-portails', desc: 'Diffusez sur Mubawab, Avito et le portail Atlas Immobilier en un clic.' },
+    { icon: '🔗', title: 'Flux vers les portails', desc: 'Atlas Immobilier produit un flux de vos annonces pour Mubawab et Avito, en plus du portail Atlas Immobilier.' },
   ];
 }

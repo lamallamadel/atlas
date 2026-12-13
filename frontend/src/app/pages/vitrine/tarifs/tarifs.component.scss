@@ -15,3 +15,17 @@
 }
 .tf-toggle.on .tf-toggle-thumb { transform: translateX(20px); }
 .tf-save { background: var(--ds-success-hl); color: var(--ds-success); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: var(--ds-radius-pill); margin-left: var(--ds-space-1); }
+
+/* Promesse sous la grille */
+.tf-promise { text-align: center; margin-top: var(--ds-space-6); font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+
+/* Tableau « Voir toutes les fonctions » */
+.tf-compare-toggle { display: flex; justify-content: center; margin-top: var(--ds-space-8); }
+.tf-compare { margin-top: var(--ds-space-6); overflow-x: auto; }
+.tf-compare-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-sm); }
+.tf-compare-caption { caption-side: top; text-align: left; color: var(--ds-text-muted); padding-bottom: var(--ds-space-3); }
+.tf-compare-table th, .tf-compare-table td { padding: var(--ds-space-2) var(--ds-space-3); border-bottom: 1px solid var(--ds-divider); }
+.tf-compare-table thead th { text-align: center; font-weight: 700; }
+.tf-compare-table thead th:first-child, .tf-compare-table tbody th { text-align: left; font-weight: 400; }
+.tf-compare-table td { text-align: center; color: var(--ds-success); }
+.tf-compare-group th { font-weight: 700 !important; background: var(--ds-surface-2); }
