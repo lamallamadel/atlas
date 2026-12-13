@@ -52,6 +52,13 @@ public class SecurityConfig {
     @Value("${app.security.jwt.jwk-set-uri:}")
     private String jwkSetUri;
 
+    /**
+     * Autorise le décodeur de jetons fictifs (tests, développement, démonstration). Désactivé par
+     * défaut : sans émetteur réel et sans ce réglage, l'application refuse de démarrer.
+     */
+    @Value("${atlas.security.mock-auth-enabled:false}")
+    private boolean mockAuthEnabled;
+
     @Value("${cors.allowed-origins:}")
     private String corsAllowedOrigins;
 
@@ -289,7 +296,11 @@ public class SecurityConfig {
     /**
      * JWT decoder bean that supports both mock mode (for tests) and real OAuth2 JWT validation.
      *
-     * <p><strong>Mock Mode:</strong> Activated when issuer-uri is null, blank, or "mock".
+     * <p><strong>Mock Mode:</strong> Activated when issuer-uri is null, blank, or "mock" AND {@code
+     * atlas.security.mock-auth-enabled=true} (set by the dev, local, test and e2e mock profiles, or
+     * explicitly through {@code ATLAS_SECURITY_MOCK_AUTH_ENABLED}). Without a real issuer and
+     * without that flag the application refuses to start, so a production server can never fall
+     * back silently to accepting forged tokens.
      *
      * <p>In mock mode, the decoder:
      *
@@ -309,7 +320,14 @@ public class SecurityConfig {
     @Bean
     public JwtDecoder jwtDecoder() {
         // For tests/local runs without a real IdP:
-        if (issuerUri == null || issuerUri.isBlank() || issuerUri.equalsIgnoreCase("mock")) {
+        if (isMockIssuer(issuerUri)) {
+            if (!mockAuthEnabled) {
+                throw new IllegalStateException(
+                        "Aucun émetteur JWT configuré (spring.security.oauth2.resourceserver.jwt"
+                                + ".issuer-uri) et jetons fictifs non autorisés. Renseignez"
+                                + " OAUTH2_ISSUER_URI (Keycloak) ou, pour une démonstration"
+                                + " uniquement, ATLAS_SECURITY_MOCK_AUTH_ENABLED=true.");
+            }
             return token -> {
                 // Reject tokens that look like malformed JWTs or explicitly invalid patterns
                 if (token == null || token.isBlank()) {
@@ -415,6 +433,10 @@ public class SecurityConfig {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(withIssuer, withTimestamp));
 
         return decoder;
+    }
+
+    static boolean isMockIssuer(String issuer) {
+        return issuer == null || issuer.isBlank() || issuer.equalsIgnoreCase("mock");
     }
 
     static final String MOCK_DEMO_PREFIX = "mock-demo-";

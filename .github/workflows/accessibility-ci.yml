@@ -64,6 +64,7 @@ jobs:
         working-directory: backend
         env:
           SPRING_PROFILES_ACTIVE: test
+          ATLAS_SECURITY_MOCK_AUTH_ENABLED: "true"
 
       - name: Install frontend dependencies
         run: npm ci
@@ -244,6 +245,7 @@ jobs:
         working-directory: backend
         env:
           SPRING_PROFILES_ACTIVE: test
+          ATLAS_SECURITY_MOCK_AUTH_ENABLED: "true"
 
       - name: Install frontend dependencies
         run: npm ci

@@ -113,3 +113,7 @@ twilio:
 brain:
   clauses:
     base-url: http://localhost:8096
+
+# Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
+# et sans ce réglage, l'application refuse de démarrer.
+atlas.security.mock-auth-enabled: true

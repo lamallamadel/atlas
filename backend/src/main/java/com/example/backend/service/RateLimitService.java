@@ -5,6 +5,8 @@ import com.example.backend.dto.RateLimitStatsDto;
 import com.example.backend.dto.RateLimitTierDto;
 import com.example.backend.entity.RateLimitTier;
 import com.example.backend.repository.RateLimitTierRepository;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.BucketConfiguration;
@@ -34,6 +36,16 @@ public class RateLimitService {
     private final RateLimitTierRepository rateLimitTierRepository;
     private final RateLimitConfig rateLimitConfig;
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+
+    /**
+     * Compteurs par IP du portail public : bornés en nombre et oubliés après un jour sans requête,
+     * pour qu'un balayage d'adresses ne fasse pas grossir la mémoire sans fin.
+     */
+    private final Cache<String, Bucket> portalBuckets =
+            Caffeine.newBuilder()
+                    .maximumSize(200_000)
+                    .expireAfterAccess(Duration.ofDays(1))
+                    .build();
 
     private final Counter rateLimitHitsCounter;
     private final Counter rateLimitRejectionsCounter;
@@ -122,6 +134,58 @@ public class RateLimitService {
 
                     return consumed;
                 });
+    }
+
+    /**
+     * Limite par IP pour le portail public. {@code scope} sépare les compteurs (lecture,
+     * formulaires, réservation de lot) ; une limite à 0 n'est pas appliquée.
+     */
+    public boolean tryConsumeForPortal(
+            String scope, String ipAddress, int perMinute, int perHour, int perDay) {
+        rateLimitHitsCounter.increment();
+        rateLimitIpHitsCounter.increment();
+        String key = "rate-limit:portal:" + scope + ":" + ipAddress;
+        Bucket bucket =
+                portalBuckets.get(
+                        key,
+                        k -> {
+                            var builder = Bucket.builder();
+                            if (perMinute > 0) {
+                                builder.addLimit(
+                                        Bandwidth.classic(
+                                                perMinute,
+                                                Refill.intervally(
+                                                        perMinute, Duration.ofMinutes(1))));
+                            }
+                            if (perHour > 0) {
+                                builder.addLimit(
+                                        Bandwidth.classic(
+                                                perHour,
+                                                Refill.intervally(perHour, Duration.ofHours(1))));
+                            }
+                            if (perDay > 0) {
+                                builder.addLimit(
+                                        Bandwidth.classic(
+                                                perDay,
+                                                Refill.intervally(perDay, Duration.ofDays(1))));
+                            }
+                            if (perMinute <= 0 && perHour <= 0 && perDay <= 0) {
+                                builder.addLimit(
+                                        Bandwidth.classic(
+                                                Long.MAX_VALUE / 2,
+                                                Refill.intervally(
+                                                        Long.MAX_VALUE / 2,
+                                                        Duration.ofMinutes(1))));
+                            }
+                            return builder.build();
+                        });
+        boolean consumed = bucket.tryConsume(1);
+        if (!consumed) {
+            rateLimitRejectionsCounter.increment();
+            rateLimitIpRejectionsCounter.increment();
+            logger.warn("Portal rate limit exceeded. Scope: {}, IP: {}", scope, ipAddress);
+        }
+        return consumed;
     }
 
     private boolean tryConsumeBucket(String key, Supplier<BucketConfiguration> configSupplier) {

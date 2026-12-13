@@ -24,8 +24,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -60,7 +60,7 @@ class ConsentementControllerTest {
         return (T)
                 builder.header(ORG_ID_HEADER, ORG_ID)
                         .header(CORRELATION_ID_HEADER, CORRELATION_ID)
-                        .header("Authorization", "Bearer mock-token");
+                        .header("Authorization", "Bearer mock-token-" + ORG_ID);
     }
 
     @BeforeEach
@@ -465,4 +465,3 @@ class ConsentementControllerTest {
                 .andExpect(status().isBadRequest());
     }
 }
-

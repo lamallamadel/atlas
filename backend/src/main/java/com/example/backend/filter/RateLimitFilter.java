@@ -15,15 +15,43 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+/**
+ * Limites de débit.
+ *
+ * <ul>
+ *   <li>Portail public ({@code /api/v1/portal/**}) : par IP, avec des compteurs plus stricts pour
+ *       les formulaires (contact, signalement, visite, alerte, inscription) et la réservation en
+ *       ligne d'un lot.
+ *   <li>Webhooks et consentement public : par IP.
+ *   <li>Reste de l'API : par agence, l'agence étant lue dans le jeton déjà authentifié (claim
+ *       {@code org_id}) et jamais dans l'en-tête {@code X-Org-Id}, qu'un appelant peut choisir pour
+ *       épuiser le compteur d'une autre agence. Sans agence dans le jeton : par IP.
+ * </ul>
+ *
+ * <p>L'IP est celle que Nginx transmet dans {@code X-Real-IP} ($remote_addr, corrigé par real_ip
+ * pour les plages Cloudflare), sinon l'adresse de la connexion. {@code X-Forwarded-For} n'est pas
+ * lu : son premier élément est fourni par le client.
+ *
+ * <p>Ordre : ce filtre tourne après la chaîne Spring Security (ordre -100), ce qui permet de lire
+ * l'authentification. La valeur est la même qu'avant ({@code HIGHEST_PRECEDENCE - 50} débordait
+ * vers {@code LOWEST_PRECEDENCE - 49}), écrite ici sans débordement.
+ */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE - 50)
+@Order(Ordered.LOWEST_PRECEDENCE - 49)
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger logger = LoggerFactory.getLogger(RateLimitFilter.class);
-    private static final String ORG_ID_HEADER = "X-Org-Id";
+    private static final String ORG_ID_CLAIM = "org_id";
+    private static final String PORTAL_PREFIX = "/api/v1/portal/";
+    private static final String LOT_RESERVATION_PATTERN =
+            "^/api/v1/portal/programmes/[^/]+/lots/[^/]+/reservations/?$";
     private static final int RETRY_AFTER_SECONDS = 60;
 
     private final RateLimitService rateLimitService;
@@ -56,17 +84,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        boolean rateLimitExceeded = false;
         String rateLimitType = null;
 
-        if (path.startsWith("/api/")) {
-            String orgId = request.getHeader(ORG_ID_HEADER);
-
-            if (orgId != null && !orgId.trim().isEmpty()) {
-                boolean allowed = rateLimitService.tryConsumeForOrg(orgId);
-                if (!allowed) {
-
-                    rateLimitExceeded = true;
+        if (path.startsWith(PORTAL_PREFIX)) {
+            rateLimitType = checkPortal(request, path);
+        } else if (path.startsWith("/api/public/v1/")) {
+            // API publique par clé : limitée par PublicApiRateLimitFilter (palier de la clé).
+        } else if (path.startsWith("/api/")) {
+            String orgId = authenticatedOrgId();
+            if (orgId != null) {
+                if (!rateLimitService.tryConsumeForOrg(orgId)) {
                     rateLimitType = "organization";
                     logger.warn(
                             "Rate limit exceeded for organization. OrgId: {}, Path: {}, IP: {}",
@@ -74,11 +101,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
                             path,
                             getClientIpAddress(request));
                 }
-            } else if (isPublicEndpoint(path)) {
+            } else if (isPublicEndpoint(path) || !isAuthenticated()) {
                 String ipAddress = getClientIpAddress(request);
-                boolean allowed = rateLimitService.tryConsumeForIp(ipAddress);
-                if (!allowed) {
-                    rateLimitExceeded = true;
+                if (!rateLimitService.tryConsumeForIp(ipAddress)) {
                     rateLimitType = "IP address";
                     logger.warn(
                             "Rate limit exceeded for public endpoint. IP: {}, Path: {}",
@@ -87,6 +112,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 }
             }
         }
+        boolean rateLimitExceeded = rateLimitType != null;
 
         if (rateLimitExceeded) {
             sendRateLimitExceededResponse(response, rateLimitType);
@@ -116,6 +142,69 @@ public class RateLimitFilter extends OncePerRequestFilter {
         response.getWriter().write(objectMapper.writeValueAsString(problemDetail));
     }
 
+    /** Renvoie le type de limite dépassée, ou {@code null} si la requête passe. */
+    private String checkPortal(HttpServletRequest request, String path) {
+        String ip = getClientIpAddress(request);
+        if (!rateLimitService.tryConsumeForPortal(
+                "all", ip, rateLimitConfig.getPortalRequestsPerMinute(), 0, 0)) {
+            return "IP address";
+        }
+        String method = request.getMethod();
+        if ("POST".equalsIgnoreCase(method) && path.matches(LOT_RESERVATION_PATTERN)) {
+            if (!rateLimitService.tryConsumeForPortal(
+                    "lot-reservation",
+                    ip,
+                    0,
+                    rateLimitConfig.getPortalLotReservationsPerHour(),
+                    rateLimitConfig.getPortalLotReservationsPerDay())) {
+                return "IP address";
+            }
+        } else if (isPortalForm(method, path)) {
+            if (!rateLimitService.tryConsumeForPortal(
+                    "forms",
+                    ip,
+                    rateLimitConfig.getPortalFormsPerMinute(),
+                    rateLimitConfig.getPortalFormsPerHour(),
+                    0)) {
+                return "IP address";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Formulaires publics sans compte qui créent quelque chose chez une agence ou envoient un
+     * message (SMS, e-mail) : demande de contact, signalement, réservation de visite, alerte,
+     * inscription d'un propriétaire.
+     */
+    static boolean isPortalForm(String method, String path) {
+        if (!"POST".equalsIgnoreCase(method)) {
+            return false;
+        }
+        return path.equals("/api/v1/portal/leads")
+                || path.matches("^/api/v1/portal/annonces/[^/]+/(reports|visits)/?$")
+                || path.equals("/api/v1/portal/alerts")
+                || path.startsWith("/api/v1/portal/owner/signup/");
+    }
+
+    private static String authenticatedOrgId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            String orgId = jwtAuth.getToken().getClaimAsString(ORG_ID_CLAIM);
+            if (orgId != null && !orgId.isBlank()) {
+                return orgId;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isAuthenticated() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null
+                && auth.isAuthenticated()
+                && !(auth instanceof AnonymousAuthenticationToken);
+    }
+
     private boolean isExemptEndpoint(String path) {
         return path.startsWith("/actuator/")
                 || path.startsWith("/swagger-ui/")
@@ -128,17 +217,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return path.startsWith("/api/v1/webhooks/") || path.startsWith("/api/v1/public/");
     }
 
-    private String getClientIpAddress(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-
+    static String getClientIpAddress(HttpServletRequest request) {
         String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
+        if (xRealIp != null && !xRealIp.isBlank()) {
+            return xRealIp.trim();
         }
-
         return request.getRemoteAddr();
     }
 }
