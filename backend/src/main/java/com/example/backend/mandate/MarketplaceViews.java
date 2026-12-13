@@ -204,6 +204,33 @@ public final class MarketplaceViews {
             String endedBy,
             LocalDateTime endedAt) {}
 
+    /**
+     * Signature du mandat. {@code mode} vaut ONLINE si l'agence a le module « Signature
+     * électronique », sinon PAPER (signature déclarée par l'agence). {@code blockedReason} dit
+     * pourquoi la signature en ligne n'est pas possible (ESIGN_DISABLED, MANDATE_NOT_PENDING,
+     * TEMPLATE_NOT_VALIDATED). {@code level} est le niveau de la signature fournie par Atlas
+     * (SIMPLE au sens de la loi n° 43-20) ; {@code provider} le prestataire externe branché, s'il y
+     * en a un.
+     */
+    public record MandateSignature(
+            String mode,
+            boolean canSignOnline,
+            String blockedReason,
+            String templateVersion,
+            boolean templateValidated,
+            String documentSha256,
+            LocalDateTime ownerSignedAt,
+            LocalDateTime agencySignedAt,
+            String agencySignerName,
+            boolean completed,
+            String signedDocumentSha256,
+            String level,
+            String provider) {}
+
+    /** Document du mandat à lire avant de signer (HTML échappé, à afficher dans un cadre isolé). */
+    public record MandateDocument(
+            String html, String documentSha256, String templateVersion, boolean signed) {}
+
     public record Owner(
             String name,
             String phone,

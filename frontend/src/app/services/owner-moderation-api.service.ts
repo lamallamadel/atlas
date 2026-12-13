@@ -17,6 +17,10 @@ export interface PendingOwnerAnnonce {
   photoCount: number;
   photoIds: number[];
   requestedAt: string;
+  /** Attente en minutes ouvrées de l'équipe Atlas (lun.-ven., 9 h-18 h, Casablanca). */
+  waitingBusinessMinutes: number;
+  /** Délai cible de 4 heures ouvrées dépassé (spec 13, Q6). */
+  overTarget: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

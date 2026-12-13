@@ -4,8 +4,10 @@ import com.example.backend.entitlement.Feature;
 import com.example.backend.entitlement.RequiresFeature;
 import com.example.backend.mandate.MandateLifecycleService;
 import com.example.backend.mandate.MandateMarketplaceService;
+import com.example.backend.mandate.MandateSignatureService;
 import com.example.backend.mandate.MarketplaceViews;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,11 +27,14 @@ public class MarketplaceController {
     private final MandateMarketplaceService marketplace;
     private final MandateLifecycleService lifecycle;
     private final com.example.backend.mandate.MandateOfferService offers;
+    private final MandateSignatureService signatures;
 
     public MarketplaceController(
             MandateMarketplaceService marketplace,
             MandateLifecycleService lifecycle,
-            com.example.backend.mandate.MandateOfferService offers) {
+            com.example.backend.mandate.MandateOfferService offers,
+            MandateSignatureService signatures) {
+        this.signatures = signatures;
         this.marketplace = marketplace;
         this.lifecycle = lifecycle;
         this.offers = offers;
@@ -106,6 +111,31 @@ public class MarketplaceController {
         return lifecycle.markSigned(id);
     }
 
+    /** Document du mandat (généré depuis le modèle, puis figé) ; le document signé s'il existe. */
+    @GetMapping("/mandates/{id}/document")
+    public MarketplaceViews.MandateDocument document(@PathVariable Long id) {
+        return signatures.agencyDocument(id);
+    }
+
+    @GetMapping("/mandates/{id}/signature")
+    public MarketplaceViews.MandateSignature signature(@PathVariable Long id) {
+        return signatures.agencyStatus(id);
+    }
+
+    public record AgencySignBody(boolean consent, String documentSha256) {}
+
+    /** Signature en ligne de l'agence depuis son compte (consentement explicite). */
+    @PostMapping("/mandates/{id}/signature")
+    public MarketplaceViews.MandateSignature sign(
+            @PathVariable Long id, @RequestBody AgencySignBody body, HttpServletRequest http) {
+        return signatures.agencySign(
+                id,
+                body != null && body.consent(),
+                body == null ? null : body.documentSha256(),
+                clientIp(http),
+                http.getHeader("User-Agent"));
+    }
+
     public record EndBody(String reason) {}
 
     /** Fin du mandat par l'agence (UC-P9), motif obligatoire. */
@@ -137,5 +167,13 @@ public class MarketplaceController {
     @PostMapping("/mandates/{id}/annonce")
     public Map<String, Long> annonce(@PathVariable Long id) {
         return lifecycle.createAgencyAnnonce(id);
+    }
+
+    private static String clientIp(HttpServletRequest http) {
+        String cf = http.getHeader("CF-Connecting-IP");
+        if (cf != null && !cf.isBlank()) {
+            return cf.trim();
+        }
+        return http.getRemoteAddr();
     }
 }

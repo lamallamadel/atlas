@@ -215,6 +215,14 @@ atlas:
     direct-response-hours: ${MARKETPLACE_DIRECT_RESPONSE_HOURS:72}
     monthly-proposal-quota: ${MARKETPLACE_MONTHLY_PROPOSAL_QUOTA:30}
     pending-signature-days: ${MARKETPLACE_PENDING_SIGNATURE_DAYS:7}
+  # Lot B : document de mandat et signature en ligne (spec 13, UC-P7 étape 4).
+  mandate:
+    document:
+      # Passer à true seulement quand un juriste a validé le texte du modèle (MANDAT-2026-12-v1).
+      template-validated: ${ATLAS_MANDATE_TEMPLATE_VALIDATED:false}
+    signature:
+      # Démonstration seulement : autorise la signature en ligne sur un modèle non validé.
+      allow-unvalidated-template: ${ATLAS_MANDATE_SIGNATURE_ALLOW_UNVALIDATED:false}
   consent:
     public-base-url: ${PUBLIC_BASE_URL:http://localhost:4200}
     link-validity-days: ${CONSENT_LINK_VALIDITY_DAYS:7}

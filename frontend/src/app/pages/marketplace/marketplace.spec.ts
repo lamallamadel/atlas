@@ -92,6 +92,9 @@ describe('Bourse aux mandats', () => {
     // Indices de performance publiés des agences : chargés en plus, sans effet sur ces parcours.
     current?.match(r => r.url.includes('/agencies/performance')).forEach(r => r.flush([]));
     current?.match(r => r.url.endsWith('/marketplace-profile/performance')).forEach(r => r.flush({ indicators: [] }));
+    // Panneau du document de mandat et de sa signature : chargé en plus, testé à part.
+    current?.match(r => /\/mandates\/\d+\/signature$/.test(r.url)).forEach(r => r.flush({ mode: 'PAPER', canSignOnline: false, blockedReason: 'ESIGN_DISABLED', templateVersion: 'v1', templateValidated: true, documentSha256: null, ownerSignedAt: null, agencySignedAt: null, agencySignerName: null, completed: false, signedDocumentSha256: null, level: 'SIMPLE', provider: null }));
+    current?.match(r => /\/mandates\/\d+\/document$/.test(r.url)).forEach(r => r.flush({ html: '', documentSha256: 'x', templateVersion: 'v1', signed: false }));
     current?.verify();
     current = null;
   });
