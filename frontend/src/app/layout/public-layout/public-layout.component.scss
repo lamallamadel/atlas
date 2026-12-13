@@ -215,6 +215,9 @@
   gap: var(--ds-space-10);
   margin-bottom: var(--ds-space-10);
 }
+.pub-footer-grid--5 {
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+}
 
 /* Liens du pied de page : la règle globale des cibles tactiles (a { padding: 8px 16px;
    justify-content: center }) centrait le logo et décalait les liens sous les titres. */
