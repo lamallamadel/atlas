@@ -334,6 +334,34 @@ export interface MarketplaceThread {
 }
 
 /** Côté propriétaire : `/api/v1/owner/...`. */
+/** Document du mandat (HTML échappé côté serveur, affiché dans un cadre isolé). */
+export interface MandateDocumentView {
+  html: string;
+  /** Empreinte du document à signer, renvoyée au moment de signer. */
+  documentSha256: string;
+  templateVersion: string;
+  /** Vrai quand c'est le document signé (document + annexe des preuves). */
+  signed: boolean;
+}
+
+/** Signature du mandat : en ligne si l'agence a le module « Signature électronique », sinon papier. */
+export interface MandateSignatureView {
+  mode: 'ONLINE' | 'PAPER';
+  canSignOnline: boolean;
+  blockedReason: 'ESIGN_DISABLED' | 'MANDATE_NOT_PENDING' | 'TEMPLATE_NOT_VALIDATED' | null;
+  templateVersion: string;
+  templateValidated: boolean;
+  documentSha256: string | null;
+  ownerSignedAt: string | null;
+  agencySignedAt: string | null;
+  agencySignerName: string | null;
+  completed: boolean;
+  signedDocumentSha256: string | null;
+  /** Niveau de la signature fournie par Atlas : signature électronique simple (loi 43-20). */
+  level: string;
+  provider: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OwnerMandateApiService {
   private readonly http = inject(HttpClient);
@@ -410,6 +438,23 @@ export class OwnerMandateApiService {
 
   mandate(id: number): Observable<MandateFollowUp> {
     return this.http.get<MandateFollowUp>(`${this.base}/mandates/${id}`);
+  }
+
+  mandateDocument(id: number): Observable<MandateDocumentView> {
+    return this.http.get<MandateDocumentView>(`${this.base}/mandates/${id}/document`);
+  }
+
+  mandateSignature(id: number): Observable<MandateSignatureView> {
+    return this.http.get<MandateSignatureView>(`${this.base}/mandates/${id}/signature`);
+  }
+
+  /** Envoie le code de signature au numéro vérifié ; renvoie le canal (WHATSAPP ou SMS). */
+  startMandateSignature(id: number): Observable<{ channel: string }> {
+    return this.http.post<{ channel: string }>(`${this.base}/mandates/${id}/signature/start`, {});
+  }
+
+  signMandate(id: number, code: string, documentSha256: string): Observable<MandateSignatureView> {
+    return this.http.post<MandateSignatureView>(`${this.base}/mandates/${id}/signature`, { code, documentSha256 });
   }
 
   endMandate(id: number, reason: string): Observable<MandateFollowUp> {

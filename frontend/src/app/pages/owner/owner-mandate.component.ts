@@ -32,6 +32,7 @@ import {
 import { OfferDialogData, OfferDialogResult, OwnerOfferDialogComponent } from './owner-offer-dialog.component';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { EndMandateDialogData, OwnerEndMandateDialogComponent } from './owner-end-mandate-dialog.component';
+import { MandateSignaturePanelComponent } from '../../components/mandate-signature-panel.component';
 
 const EVENT_TITLES: Record<string, string> = {
   NOTE: 'Point de l\'agence',
@@ -64,6 +65,7 @@ const LISTING_STATUS: Record<string, { label: string; status: 'info' | 'warning'
     DatePipe, FormsModule, RouterLink,
     DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent,
     DsRadioGroupComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent, TimelineComponent,
+    MandateSignaturePanelComponent,
   ],
   template: `
     <div class="pro-page ds-form-stack om-page">
@@ -94,6 +96,12 @@ const LISTING_STATUS: Record<string, { label: string; status: 'info' | 'warning'
             <ds-icon name="clock" [size]="16"></ds-icon>
             <span>{{ x.mandate.agencyName }} doit vous faire signer le mandat avant le {{ signatureDeadline() | date: 'd MMMM' }}. Sans signature, il prend fin de lui-même.</span>
           </p>
+        }
+
+        @if (x.mandate.status === 'MANDATE_PENDING_SIGNATURE' || x.mandate.status === 'MANDATE_ACTIVE') {
+          <ds-card [pad]="true" elevation="xs">
+            <app-mandate-signature-panel [mandateId]="x.mandate.id" side="owner" (completed)="reload()"></app-mandate-signature-panel>
+          </ds-card>
         }
 
         <div class="om-layout">
@@ -311,6 +319,11 @@ export class OwnerMandateComponent implements OnInit {
 
   ngOnInit(): void {
     this.id = Number(this.route.snapshot.paramMap.get('id'));
+    this.reload();
+  }
+
+  /** Recharge le suivi (après la signature en ligne, le mandat devient actif). */
+  reload(): void {
     this.api.mandate(this.id).subscribe({
       next: f => { this.f.set(f); this.loading.set(false); },
       error: err => { this.loading.set(false); if (err?.status !== 404) this.toast.error(serverMessage(err, 'Impossible de charger le mandat')); },

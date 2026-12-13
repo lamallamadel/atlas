@@ -115,6 +115,9 @@ elasticsearch:
 
 # Relances des propositions de biens : la tâche planifiée est appelée directement par les tests.
 atlas:
+  mandate:
+    signature:
+      allow-unvalidated-template: true
   follow-up:
     enabled: false
   # Abonnement (lot 5) : coordonnées fictives pour exercer le virement et la carte (serveur Stripe

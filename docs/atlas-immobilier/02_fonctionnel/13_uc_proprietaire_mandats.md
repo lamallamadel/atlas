@@ -178,7 +178,13 @@ Garde-fous :
 > - Échéances (tâche horaire) : demande ouverte 14 jours ; mandat non signé sous 7 jours résilié (`NOT_SIGNED`) ; mandat actif échu (`TERM_REACHED`).
 > - Alertes : propriétaire par WhatsApp (modèle `<site>/p/{{1}}`, `d<id>` pour une demande, `m<id>` pour le suivi d'un mandat depuis le lot C) à chaque proposition, message d'agence, refus d'une demande directe, signature ; agent par notification in-app (message, décision, mandat).
 >
-> **Restent à faire** : génération du document de mandat depuis un modèle validé par un juriste et signature en ligne. (Les alertes aux agences, à l'ouverture et pour une demande directe, sont livrées avec le lot C.)
+> **Livré (lot B, reste, 2026-12-13).**
+> - Document de mandat généré depuis le modèle `MANDAT-2026-12-v1` (parties, bien, objet, simple ou exclusif, durée sans reconduction tacite, commission et débiteur, services, estimation, engagements, fin, loi 09-08, rappel « pas une procuration »), en HTML imprimable, figé à sa première lecture avec son empreinte SHA-256 (table `mandate_document`). Une donnée absente reste « [à compléter] ». Tant que `atlas.mandate.document.template-validated` n'est pas `true`, le document affiche « Modèle en attente de validation par un juriste ».
+> - Signature électronique **simple** en ligne si l'agence a le module `addon.esign` : le propriétaire signe avec un code à usage unique (objet `MANDATE_SIGN`, WhatsApp puis SMS), l'agent depuis son compte en cochant son consentement. Chaque signature porte sur l'empreinte du document (refus `DOCUMENT_CHANGED` sinon) et enregistre l'heure, le numéro masqué, le canal du code, l'adresse IP, le navigateur et le texte du consentement (table `mandate_signature`). Ordre libre ; à la seconde signature, le document signé (document + annexe des preuves) est versé au dossier de l'agence (catégorie `MANDAT_SIGNE`), le dossier passe `CRM_MANDATE_SIGNED` et le mandat devient actif.
+> - Signature en ligne refusée (`TEMPLATE_NOT_VALIDATED`) tant que le modèle n'est pas validé, sauf réglage de démonstration `atlas.mandate.signature.allow-unvalidated-template` (actif en dev, local et tests). La signature papier déclarée par l'agence reste possible dans tous les cas.
+> - Prestataire de signature avancée ou qualifiée : interface `ExternalSignatureProvider`, non branchée (choix et contrat à faire).
+>
+> **Restent à faire** : validation du modèle par un juriste ; choix d'un prestataire si une signature qualifiée est voulue. (Les alertes aux agences, à l'ouverture et pour une demande directe, sont livrées avec le lot C.)
 
 ### UC-P8 — Suivre son bien délégué
 
@@ -279,6 +285,7 @@ Une statistique agrégée inter-agences (« 40 acquéreurs actifs pour ce type d
 - **Données personnelles (loi 09-08)** : la plateforme collecte les données du propriétaire pour la mise en relation ; elles ne sont transmises à une agence qu'avec son accord explicite (R-PROP-09), qui devient alors responsable de leur traitement pour le mandat. La déclaration du traitement auprès de la CNDP est à mettre à jour.
 - **Procurations (loi 31.18)** : depuis le 1er juin 2026, une procuration portant sur un droit réel doit être enregistrée. Le mandat de commercialisation n'est pas une procuration : il ne permet pas à l'agent de signer la vente. La spec ne prévoit aucune procuration ; l'écran du mandat le rappelle.
 - **Modèle de mandat** : document généré depuis un modèle à faire valider par un juriste (type, durée, commission, débiteur de la commission, clause d'exclusivité, résiliation).
+- **Signature électronique (loi 43-20)** : la loi distingue trois niveaux, simple, avancée et qualifiée (art. 4). Une signature simple ou avancée ne peut pas être privée d'effet juridique ou écartée comme preuve au seul motif qu'elle est électronique (art. 7) ; seule la signature qualifiée (certificat d'un prestataire agréé par la DGSSI, avec horodatage qualifié) est présumée fiable et équivaut à la signature manuscrite. Atlas fournit une signature **simple** : elle identifie le signataire et enregistre son accord sur un document précis, mais en cas de contestation c'est à la partie qui s'en prévaut d'en prouver la fiabilité. Non vérifié à ce jour : forme exigée pour un mandat de commercialisation, droit de rétractation du consommateur pour un contrat conclu à distance (loi 31-08), mention de la CNIE sur le mandat, mentions fiscales de la commission. Ces points sont à trancher avec le juriste qui valide le modèle.
 
 ## 8. Modèle de données (cible)
 
@@ -373,6 +380,8 @@ Nouveau rôle Keycloak `OWNER` : il donne `ROLE_OWNER` et **pas** `ROLE_PRO`. Le
 | `GET /api/v1/owner/mandate-requests/{id}/proposals`, `/recommended-agencies` | `OWNER` | Propositions reçues, agences recommandées (§ 5.1) |
 | `POST /api/v1/owner/proposals/{id}/accept` (code à usage unique), `/decline`, `/shortlist` | `OWNER` | Décision ; l'acceptation crée mandat et dossier |
 | `GET /api/v1/owner/mandates/{id}` | `OWNER` | Suivi du mandat et événements visibles |
+| `GET /api/v1/owner/mandates/{id}/document`, `/signature`, `POST …/signature/start`, `POST …/signature` (code, empreinte) | `OWNER` | Document de mandat, état de la signature, signature par code (livré) |
+| `GET /api/v1/marketplace/mandates/{id}/document`, `/signature`, `POST …/signature` (consentement, empreinte) | Agence mandatée, agent assigné | Document, état, signature de l'agence (livré) |
 | `GET /api/v1/marketplace/mandate-requests?city=&type=&transaction=` | Pro, agence vérifiée, module actif | Bourse anonymisée, triée par score |
 | `GET /api/v1/marketplace/mandate-requests/{id}` | Idem | Fiche anonymisée + acquéreurs compatibles de l'agence (§ 5.2) |
 | `POST /api/v1/marketplace/mandate-requests/{id}/proposals`, `DELETE …/proposals/{pid}` | Idem | Envoyer, retirer |
@@ -480,14 +489,14 @@ Décidé le 2026-11-25 :
 | Q3 | Échanges prospect ↔ propriétaire | Messagerie de la plateforme + alerte WhatsApp ; numéro du propriétaire caché sauf s'il choisit de l'afficher |
 | Q4 | Agents indépendants | Admis comme agence d'une personne, avec la même vérification |
 
-Encore ouvertes (valeur par défaut retenue si rien n'est décidé avant le lot) :
+Réponses proposées le 2026-12-13 (appliquées, à confirmer ou à changer par le produit) :
 
-| # | Question | Proposition par défaut | Lot |
+| # | Question | Réponse | Pourquoi |
 |---|---|---|---|
-| Q5 | Canal du code à usage unique | WhatsApp (modèle d'authentification Meta), SMS en secours | A |
-| Q6 | Modération a priori de la première annonce : par qui, avec quel délai ? | Équipe Atlas, objectif sous 4 h ouvrées | A |
-| Q7 | Statistique agrégée d'acquéreurs inter-agences (§ 5.3) | Non au lancement ; à proposer aux agences en option | C |
-| Q8 | Qui paie la commission par défaut, et faut-il un barème indicatif ? | Champ libre dans la proposition, sans barème imposé | B |
+| Q5 | Canal du code à usage unique | WhatsApp (modèle d'authentification Meta), SMS en secours ; le même code sert à l'inscription, à l'acceptation et à la signature du mandat | Canal le plus utilisé au Maroc ; déjà en place (`ProviderOtpSender`) |
+| Q6 | Modération a priori de la première annonce : par qui, avec quel délai ? | Équipe Atlas, objectif 4 heures ouvrées (lundi au vendredi, 9 h à 18 h, heure de Casablanca, jours fériés non déduits). La file de modération affiche l'attente en heures ouvrées et signale le délai dépassé | Délai court pour un propriétaire qui découvre le service ; mesuré pour être tenu |
+| Q7 | Statistique agrégée d'acquéreurs inter-agences (§ 5.3) | Non au lancement ; à proposer aux agences en option plus tard | Exploite les données des agences : demande leur accord explicite (loi 09-08) ; rien n'est construit |
+| Q8 | Qui paie la commission par défaut, et faut-il un barème indicatif ? | L'agence choisit le débiteur dans sa proposition (vendeur par défaut, acquéreur, ou partagé à parts égales) ; pas de barème imposé. Le document de mandat reprend ce choix | Les usages varient selon les villes ; un barème imposé par la plateforme exposerait à un reproche d'entente sur les prix |
 
 ## 18. Phase « vendeur » (2026-11-28)
 

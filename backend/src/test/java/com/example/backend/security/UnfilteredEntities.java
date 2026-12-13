@@ -89,6 +89,8 @@ final class UnfilteredEntities {
         add("MandateProposalEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
         add("MandateInvitationEntity", Kind.CROSS_ORG, "ADR 0005");
         add("MandateOfferEntity", Kind.CROSS_ORG, "ADR 0005 : MandateOfferService");
+        add("MandateDocumentEntity", Kind.CROSS_ORG, "ADR 0005 : MandateDocumentService");
+        add("MandateSignatureEntity", Kind.CROSS_ORG, "ADR 0005 : MandateSignatureService");
         add("MarketplaceMessageEntity", Kind.CROSS_ORG, "ADR 0005 : fil propriétaire / agence");
         add("AgencyReviewEntity", Kind.CROSS_ORG, "avis d'un propriétaire sur une agence");
         add("LeadConversationLinkEntity", Kind.CROSS_ORG, "lien lead / conversation propriétaire");

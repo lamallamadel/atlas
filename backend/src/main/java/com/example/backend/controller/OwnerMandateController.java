@@ -27,6 +27,7 @@ public class OwnerMandateController {
     private final com.example.backend.mandate.VerificationService verification;
     private final com.example.backend.mandate.MandateOfferService offers;
     private final com.example.backend.mandate.AgencyPerformanceService performance;
+    private final com.example.backend.mandate.MandateSignatureService signatures;
 
     public OwnerMandateController(
             AgencyDirectoryService directory,
@@ -34,7 +35,9 @@ public class OwnerMandateController {
             MandateLifecycleService lifecycle,
             com.example.backend.mandate.VerificationService verification,
             com.example.backend.mandate.MandateOfferService offers,
-            com.example.backend.mandate.AgencyPerformanceService performance) {
+            com.example.backend.mandate.AgencyPerformanceService performance,
+            com.example.backend.mandate.MandateSignatureService signatures) {
+        this.signatures = signatures;
         this.performance = performance;
         this.verification = verification;
         this.offers = offers;
@@ -150,6 +153,37 @@ public class OwnerMandateController {
     @GetMapping("/mandates/{id}")
     public MarketplaceViews.MandateFollowUp mandate(@PathVariable Long id) {
         return lifecycle.followUp(id);
+    }
+
+    /** Document du mandat à lire avant de signer ; le document signé s'il existe. */
+    @GetMapping("/mandates/{id}/document")
+    public MarketplaceViews.MandateDocument document(@PathVariable Long id) {
+        return signatures.ownerDocument(id);
+    }
+
+    @GetMapping("/mandates/{id}/signature")
+    public MarketplaceViews.MandateSignature signature(@PathVariable Long id) {
+        return signatures.ownerStatus(id);
+    }
+
+    /** Envoie le code qui signera le mandat au numéro vérifié du propriétaire. */
+    @PostMapping("/mandates/{id}/signature/start")
+    public Map<String, String> startSignature(@PathVariable Long id, HttpServletRequest http) {
+        return Map.of("channel", signatures.startOwnerSignature(id, clientIp(http)));
+    }
+
+    public record SignBody(String code, String documentSha256) {}
+
+    /** Signature en ligne du propriétaire avec le code reçu. */
+    @PostMapping("/mandates/{id}/signature")
+    public MarketplaceViews.MandateSignature sign(
+            @PathVariable Long id, @RequestBody SignBody body, HttpServletRequest http) {
+        return signatures.ownerSign(
+                id,
+                body == null ? null : body.code(),
+                body == null ? null : body.documentSha256(),
+                clientIp(http),
+                http.getHeader("User-Agent"));
     }
 
     @PostMapping("/mandates/{id}/end")

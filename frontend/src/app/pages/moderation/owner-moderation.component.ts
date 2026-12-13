@@ -119,6 +119,7 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
                     <ds-badge size="sm" [status]="a.fraudScore >= 50 ? 'error' : 'neutral'">Fraude {{ a.fraudScore }}</ds-badge>
                   }
                   @if (a.duplicateStatut) { <ds-badge size="sm" status="warning">Doublon : {{ a.duplicateStatut }}</ds-badge> }
+                  <ds-badge size="sm" [status]="a.overTarget ? 'error' : 'neutral'" [attr.title]="'Délai cible : 4 heures ouvrées'">{{ waiting(a.waitingBusinessMinutes) }}{{ a.overTarget ? ' · délai dépassé' : '' }}</ds-badge>
                 </div>
               </header>
               <ul class="om-photos" role="list">
@@ -177,6 +178,15 @@ export class OwnerModerationComponent implements OnInit, OnDestroy {
   readonly verifying = signal(false);
   agencyOrg = '';
   accountKind: 'AGENCY' | 'OWNER' = 'AGENCY';
+
+  /** Attente en heures ouvrées, par ex. « 2 h 15 ouvrées ». */
+  waiting(minutes: number | null | undefined): string {
+    const m = Math.max(0, Math.round(minutes ?? 0));
+    if (m < 60) return `${m} min ouvrées`;
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return rest ? `${h} h ${String(rest).padStart(2, '0')} ouvrées` : `${h} h ouvrées`;
+  }
   readonly accountKinds: DsSelectOption[] = [{ value: 'AGENCY', label: 'Agence' }, { value: 'OWNER', label: 'Propriétaire' }];
 
   /** Lots B et C : l'équipe Atlas vérifie une agence (accès à la bourse) ou un propriétaire (badge). */

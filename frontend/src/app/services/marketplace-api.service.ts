@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { AgencyReview, CommissionKind, CommissionPayer, MandateOffer, MandateType, MandateView, MarketplaceThread } from './mandate-api.service';
+import type { AgencyReview, CommissionKind, CommissionPayer, MandateDocumentView, MandateOffer, MandateSignatureView, MandateType, MandateView, MarketplaceThread } from './mandate-api.service';
 
 /** Demande vue par une agence : anonymisée (ni adresse, ni téléphone). */
 export interface AgencyRequest {
@@ -299,6 +299,19 @@ export class MarketplaceApiService {
 
   markSigned(id: number): Observable<MandateView> {
     return this.http.post<MandateView>(`${this.base}/mandates/${id}/signed`, {});
+  }
+
+  mandateDocument(id: number): Observable<MandateDocumentView> {
+    return this.http.get<MandateDocumentView>(`${this.base}/mandates/${id}/document`);
+  }
+
+  mandateSignature(id: number): Observable<MandateSignatureView> {
+    return this.http.get<MandateSignatureView>(`${this.base}/mandates/${id}/signature`);
+  }
+
+  /** Signature en ligne de l'agence depuis son compte, consentement coché. */
+  signMandate(id: number, documentSha256: string): Observable<MandateSignatureView> {
+    return this.http.post<MandateSignatureView>(`${this.base}/mandates/${id}/signature`, { consent: true, documentSha256 });
   }
 
   endMandate(id: number, reason: string): Observable<MandateView> {

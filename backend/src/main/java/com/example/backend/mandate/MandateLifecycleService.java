@@ -643,6 +643,15 @@ public class MandateLifecycleService {
                 });
     }
 
+    /**
+     * Signature en ligne terminée (les deux parties ont signé le document) : le dossier de l'agence
+     * passe « Mandat signé » si son workflow le permet, et le mandat devient actif.
+     */
+    void completeOnlineSignature(MandateEntity m) {
+        moveDossier(m, MANDATE_SIGNED);
+        activate(m);
+    }
+
     MandateEntity ownerMandateEntity(Long id) {
         String orgId = ownerContext.requireOwnerOrg().getOrgId();
         return mandates.findById(id)

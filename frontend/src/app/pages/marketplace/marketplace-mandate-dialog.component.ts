@@ -22,6 +22,7 @@ import { AGENCY_END_REASON_CHOICES, END_REASON_LABELS, MANDATE_STATUS, MANDATE_T
 /** Motifs de fin côté agence (UC-P9), dans l'ordre de l'API. */
 const AGENCY_END_REASONS = ['DEAL_CLOSED_AGENCY', 'SOLD_THIRD_PARTY', 'WITHDRAWN_AGENCY'];
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { MandateSignaturePanelComponent } from '../../components/mandate-signature-panel.component';
 
 /**
  * Mandat obtenu : coordonnées du propriétaire et adresse du bien (révélées à la seule agence
@@ -31,7 +32,7 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
   selector: 'app-marketplace-mandate-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe, FormsModule, DsBadgeComponent, DsInputComponent, DsRadioGroupComponent, DsTextareaComponent, DsButtonComponent, DsDialogActionsComponent, DsDialogContentComponent, DsDialogHeaderComponent, DsIconComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, DsBadgeComponent, DsInputComponent, DsRadioGroupComponent, DsTextareaComponent, DsButtonComponent, DsDialogActionsComponent, DsDialogContentComponent, DsDialogHeaderComponent, DsIconComponent, MandateSignaturePanelComponent],
   template: `
     <ds-dialog-header [subtitle]="typeLabel + ' · ' + m().durationMonths + ' mois'" (close)="ref.close(m())">Mandat n°{{ m().id }}</ds-dialog-header>
     <ds-dialog-content>
@@ -65,7 +66,10 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
           <ds-radio-group name="endReason" label="Motif de fin" [options]="endOptions" [(ngModel)]="endReason"></ds-radio-group>
           <p class="mm-hint"><ds-icon name="info" [size]="16"></ds-icon><span>Le propriétaire est prévenu du motif et pourra noter votre agence. Le dossier est clos et vos annonces du bien quittent le portail.</span></p>
         } @else if (m().status === 'MANDATE_PENDING_SIGNATURE') {
-          <p class="mm-hint"><ds-icon name="info" [size]="16"></ds-icon> Faites signer le mandat au propriétaire sous 7 jours, puis déclarez-le signé : vous pourrez alors publier le bien.</p>
+          <p class="mm-hint"><ds-icon name="info" [size]="16"></ds-icon> Faites signer le mandat au propriétaire sous 7 jours, en ligne ci-dessous ou sur papier (puis déclarez-le signé) : vous pourrez alors publier le bien.</p>
+        }
+        @if (!offering() && !ending() && (m().status === 'MANDATE_PENDING_SIGNATURE' || m().status === 'MANDATE_ACTIVE')) {
+          <app-mandate-signature-panel [mandateId]="m().id" side="agency" (completed)="onlineSigned()"></app-mandate-signature-panel>
         }
         @if (!offering() && !ending() && (m().status === 'MANDATE_ACTIVE' || offers().length)) {
           <section class="mm-offers" aria-label="Offres">
@@ -217,6 +221,11 @@ export class MarketplaceMandateDialogComponent {
       next: updated => { this.busy.set(false); this.ending.set(false); this.m.set(updated); this.toast.success('Mandat terminé, le propriétaire est prévenu'); },
       error: err => { this.busy.set(false); this.toast.error(serverMessage(err, 'Action impossible')); },
     });
+  }
+
+  /** Seconde signature en ligne : le mandat est actif, le bien peut être publié. */
+  onlineSigned(): void {
+    this.m.set({ ...this.m(), status: 'MANDATE_ACTIVE' });
   }
 
   signed(): void {

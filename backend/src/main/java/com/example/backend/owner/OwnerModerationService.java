@@ -62,7 +62,15 @@ public class OwnerModerationService {
             String duplicateStatut,
             int photoCount,
             List<Long> photoIds,
-            LocalDateTime requestedAt) {}
+            LocalDateTime requestedAt,
+            long waitingBusinessMinutes,
+            boolean overTarget) {}
+
+    /**
+     * Délai cible de la modération d'une première annonce (spec 13, Q6) : 4 heures ouvrées de
+     * l'équipe Atlas ({@link BusinessHours}).
+     */
+    public static final long TARGET_BUSINESS_MINUTES = 4 * 60;
 
     @Transactional(readOnly = true)
     public List<PendingAnnonce> pending() {
@@ -147,6 +155,12 @@ public class OwnerModerationService {
                         .findByOrgId(a.getOrgId())
                         .map(o -> o.getDisplayName())
                         .orElse(a.getOrgId());
+        long waiting =
+                a.getUpdatedAt() == null
+                        ? 0
+                        : BusinessHours.minutesBetween(
+                                a.getUpdatedAt().atZone(java.time.ZoneId.systemDefault()),
+                                java.time.ZonedDateTime.now());
         return new PendingAnnonce(
                 a.getId(),
                 a.getOrgId(),
@@ -160,7 +174,9 @@ public class OwnerModerationService {
                 a.getDuplicateStatut(),
                 photos.size(),
                 photos,
-                a.getUpdatedAt());
+                a.getUpdatedAt(),
+                waiting,
+                waiting > TARGET_BUSINESS_MINUTES);
     }
 
     private void acrossOrganizations() {
