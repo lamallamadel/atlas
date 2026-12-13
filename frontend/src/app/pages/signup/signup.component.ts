@@ -63,7 +63,7 @@ export class SignupComponent implements OnInit {
       email: { eyebrow: 'Inscription — Étape 1/4', titleBefore: 'Créez votre', titleAccent: 'compte',      subtitle: 'Commencez avec votre adresse e-mail professionnelle.' },
       otp:   { eyebrow: 'Inscription — Étape 2/4', titleBefore: 'Vérifiez votre', titleAccent: 'identité',  subtitle: 'Un code à 6 chiffres a été envoyé à votre e-mail.' },
       role:  { eyebrow: 'Inscription — Étape 3/4', titleBefore: 'Choisissez votre', titleAccent: 'profil',  subtitle: 'Votre rôle détermine les fonctionnalités disponibles.' },
-      org:   { eyebrow: 'Inscription — Étape 4/4', titleBefore: 'Votre', titleAccent: 'organisation',       subtitle: 'Configurez votre espace de travail Atlasia.' },
+      org:   { eyebrow: 'Inscription — Étape 4/4', titleBefore: 'Votre', titleAccent: 'organisation',       subtitle: 'Configurez votre espace de travail Atlas Immobilier.' },
     };
     return map[this.step];
   }

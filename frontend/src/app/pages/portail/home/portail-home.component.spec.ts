@@ -43,7 +43,7 @@ describe('PortailHomeComponent', () => {
   it("ne met pas en avant un petit nombre d'annonces ou d'agences", () => {
     const el = create({ listings: 3, verifiedAgencies: 2, cities: [] });
     expect(text(el)).toContain('Agences et particuliers. Vente et location au Maroc.');
-    expect(text(el)).toContain('Diffusez et gérez vos annonces immobilières sur Atlasia.');
+    expect(text(el)).toContain('Diffusez et gérez vos annonces immobilières sur Atlas Immobilier.');
     expect(text(el)).not.toMatch(/1 200|150\+/);
     expect(text(el)).not.toContain('Villes populaires');
   });

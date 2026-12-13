@@ -30,7 +30,7 @@ export class TarifsComponent {
       monthly: 1290,
       annual: 1032,
       note: 'HT par mois · 10 utilisateurs inclus',
-      desc: 'Le plus choisi par les agences',
+      desc: 'Pour les agences avec une équipe',
       featured: true,
       features: ['10 utilisateurs', 'Toutes les fonctions d’Essentiel', 'Distribution des leads dans l’équipe', 'Bourse aux mandats', 'Score de conversion et parcours client', 'Gagnés / perdus'],
       cta: 'Essayer 14 jours'

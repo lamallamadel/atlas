@@ -225,7 +225,7 @@ export class ProgrammePageComponent {
 
   private load(): void {
     this.api.get(this.id).subscribe({
-      next: (p) => { this.program.set(p); this.title.setTitle(`${p.name} — Atlasia`); },
+      next: (p) => { this.program.set(p); this.title.setTitle(`${p.name} — Atlas Immobilier`); },
       error: () => this.notFound.set(true),
     });
   }

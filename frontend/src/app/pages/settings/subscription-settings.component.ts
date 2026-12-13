@@ -153,7 +153,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
               @for (p of v.plans; track p.plan) {
                 <label class="sb-plan" [class.sb-plan--on]="plan() === p.plan">
                   <input type="radio" name="plan" class="sr-only" [value]="p.plan" [checked]="plan() === p.plan" (change)="plan.set(p.plan)">
-                  @if (p.plan === 'AGENCE') { <span class="sb-plan__tag">Le plus choisi</span> }
+                  @if (p.plan === 'AGENCE') { <span class="sb-plan__tag">Recommandé</span> }
                   <span class="sb-plan__name">{{ p.label }}</span>
                   <span class="sb-plan__price">{{ money(period() === 'ANNUAL' ? p.annualMonthlyHtCents : p.monthlyHtCents) }}</span>
                   <span class="sb-plan__unit">HT par mois</span>

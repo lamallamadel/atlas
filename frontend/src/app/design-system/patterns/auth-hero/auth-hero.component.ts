@@ -11,7 +11,7 @@ import { CommonModule } from '@angular/common';
       <div class="ds-auth__panel" id="main-content">
         <div class="ds-auth__brand">
           <div class="ds-auth__brand-mark" aria-hidden="true">A</div>
-          <span class="ds-auth__brand-name">Atlasia</span>
+          <span class="ds-auth__brand-name">Atlas Immobilier</span>
         </div>
         <div class="ds-auth__form-wrap">
           @if (eyebrow) {

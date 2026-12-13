@@ -39,9 +39,9 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it(`should have as title 'Atlasia Pro'`, () => {
+  it(`should have as title 'Atlas Immobilier'`, () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toEqual('Atlasia Pro');
+    expect(app.title).toEqual('Atlas Immobilier');
   });
 });

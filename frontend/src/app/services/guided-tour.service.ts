@@ -106,7 +106,7 @@ export class GuidedTourService {
     const id: GuidedTourId = 'dashboard-welcome';
     const t = this.buildTour(S, id);
 
-    t.addStep({ id: 'welcome', title: '👋 Bienvenue sur Atlasia',
+    t.addStep({ id: 'welcome', title: '👋 Bienvenue sur Atlas Immobilier',
       text: `<p>Votre CRM immobilier est prêt. Ce guide rapide (<strong>3 min</strong>) vous présente les éléments clés.</p>`,
       buttons: [this.makeBtnSkip(t), this.makeBtnNext(t, 'Commencer')],
     });
@@ -173,7 +173,7 @@ export class GuidedTourService {
     const t = this.buildTour(S, id);
 
     t.addStep({ id: 'intro', title: '💬 Messagerie multi-canal',
-      text: `<p>Atlasia centralise vos échanges <strong>WhatsApp</strong>, <strong>Email</strong> et <strong>SMS</strong> dans une interface unifiée.</p>`,
+      text: `<p>Atlas Immobilier centralise vos échanges <strong>WhatsApp</strong>, <strong>Email</strong> et <strong>SMS</strong> dans une interface unifiée.</p>`,
       buttons: [this.makeBtnSkip(t), this.makeBtnNext(t, 'Découvrir')],
     });
     t.addStep({ id: 'thread', title: '📩 Fil de conversation',
@@ -192,7 +192,7 @@ export class GuidedTourService {
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });
     t.addStep({ id: 'consent', title: '🛡️ Consentements RGPD',
-      text: `<p>Atlasia <strong>bloque automatiquement</strong> tout envoi marketing sans consentement actif du prospect.</p>`,
+      text: `<p>Atlas Immobilier <strong>bloque automatiquement</strong> tout envoi marketing sans consentement actif du prospect.</p>`,
       buttons: [this.makeBtnBack(t), this.makeBtnFinish(t)],
     });
 

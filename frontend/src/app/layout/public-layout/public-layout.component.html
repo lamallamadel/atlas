@@ -5,14 +5,14 @@
     <div class="pub-header-inner">
 
       <!-- Logo -->
-      <a [routerLink]="isVitrine() ? '/biz' : '/'" class="pub-header-logo" [attr.aria-label]="'Atlasia — Accueil' | t">
+      <a [routerLink]="isVitrine() ? '/biz' : '/'" class="pub-header-logo" [attr.aria-label]="'Atlas Immobilier — Accueil' | t">
         <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <rect width="32" height="32" rx="8" fill="#0d2c4a"/>
           <path d="M16 6 L26 16 L16 26 L6 16 Z" fill="none" stroke="#b5622e" stroke-width="1.5"/>
           <path d="M16 10 L22 16 L16 22 L10 16 Z" fill="#b5622e" opacity="0.35"/>
           <circle cx="16" cy="16" r="2.5" fill="#b5622e"/>
         </svg>
-        <span class="pub-logo-text">atlasia</span>
+        <span class="pub-logo-text">Atlas Immobilier</span>
       </a>
 
       <!-- Desktop Navigation — Portail -->
@@ -118,7 +118,7 @@
             <path d="M16 6 L26 16 L16 26 L6 16 Z" fill="none" stroke="#b5622e" stroke-width="1.5"/>
             <circle cx="16" cy="16" r="2.5" fill="#b5622e"/>
           </svg>
-          atlasia
+          Atlas Immobilier
       </a>
       @if (isPortail()) {
         <p class="pub-footer-desc">{{ 'Portail immobilier au Maroc. Annonces vente et location dans toutes les grandes villes.' | t }}</p>
@@ -145,7 +145,7 @@
         <p class="pub-footer-col-title">{{ 'Professionnels' | t }}</p>
         <ul class="pub-footer-links">
           <li><a routerLink="/pro">{{ 'Connexion Espace Pro' | t }}</a></li>
-          <li><a routerLink="/biz">{{ 'Atlasia Biz (Solutions Pro)' | t }}</a></li>
+          <li><a routerLink="/biz">{{ 'Atlas Immobilier (Solutions Pro)' | t }}</a></li>
           <li><a routerLink="/biz/demo">{{ 'Demander une démo' | t }}</a></li>
         </ul>
       </div>
@@ -185,7 +185,7 @@
   </div>
 
   <div class="pub-footer-bottom">
-    <span>{{ '© 2026 Atlasia Technologies SARL — Maroc' | t }}</span>
+    <span>{{ '© 2026 Atlas Immobilier — Maroc' | t }}</span>
     <span>{{ 'Tous droits réservés' | t }}</span>
   </div>
 </div>
