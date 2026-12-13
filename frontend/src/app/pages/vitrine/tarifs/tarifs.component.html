@@ -23,7 +23,7 @@
       @for (plan of plans; track plan) {
         <div class="at-pricing-card" [class.at-pricing-card--featured]="plan.featured">
           @if (plan.featured) {
-            <div class="at-pricing-badge">Le plus choisi</div>
+            <div class="at-pricing-badge">Recommandé</div>
           }
           <div class="at-pricing-plan-name">{{plan.name}}</div>
           <div class="at-pricing-price">
@@ -46,6 +46,44 @@
         </div>
       }
     </div>
+
+    <p class="tf-promise">Aucune commission sur vos ventes · Pas de frais d’installation · Facture en dirhams · Sans engagement</p>
+
+    <!-- TOUTES LES FONCTIONS -->
+    <div class="tf-compare-toggle">
+      <button type="button" class="at-btn at-btn-secondary" (click)="showAllFeatures.set(!showAllFeatures())"
+        [attr.aria-expanded]="showAllFeatures()" aria-controls="tf-compare">
+        {{ showAllFeatures() ? 'Masquer le détail des fonctions' : 'Voir toutes les fonctions' }}
+      </button>
+    </div>
+    @if (showAllFeatures()) {
+      <div class="tf-compare" id="tf-compare">
+        <table class="tf-compare-table">
+          <caption class="tf-compare-caption">Toutes les fonctions sont incluses dans chaque palier ; seuls les utilisateurs inclus changent.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fonction</th>
+              @for (plan of plans; track plan.name) { <th scope="col">{{ plan.name }}</th> }
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="tf-compare-group"><th scope="rowgroup" colspan="4">Limites</th></tr>
+            @for (l of limits; track l.label) {
+              <tr><th scope="row">{{ l.label }}</th>@for (v of l.values; track $index) { <td>{{ v }}</td> }</tr>
+            }
+            @for (g of featureGroups; track g.title) {
+              <tr class="tf-compare-group"><th scope="rowgroup" colspan="4">{{ g.title }}</th></tr>
+              @for (r of g.rows; track r) {
+                <tr>
+                  <th scope="row">{{ r }}</th>
+                  @for (plan of plans; track plan.name) { <td><span aria-label="Inclus">✓</span></td> }
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
 
     <!-- ADD-ONS -->
     <div style="margin-top:var(--ds-space-16);">

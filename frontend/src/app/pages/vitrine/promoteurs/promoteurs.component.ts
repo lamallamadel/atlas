@@ -17,6 +17,6 @@ export class PromoTeursComponent {
     { icon: '🏗️', title: 'Programmes et lots', desc: 'Chaque programme avec ses lots : type, surface, étage, prix, et ce qui reste disponible.' },
     { icon: '📑', title: 'Réservations suivies', desc: 'Réservez un lot pour un acheteur, notez l’acompte, confirmez la vente ; sans confirmation sous 7 jours, le lot se libère.' },
     { icon: '👥', title: 'Vos acheteurs dans le CRM', desc: 'Chaque acheteur est un dossier : relances, rendez-vous, appels et messages WhatsApp au même endroit.' },
-    { icon: '📣', title: 'Diffusion des annonces', desc: 'Publiez sur le portail Atlas et diffusez sur Mubawab et Avito.' },
+    { icon: '📣', title: 'Diffusion des annonces', desc: 'Publiez sur le portail Atlas Immobilier, avec un flux d’annonces pour Mubawab et Avito.' },
   ];
 }

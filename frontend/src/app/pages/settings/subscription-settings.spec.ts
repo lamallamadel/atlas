@@ -50,7 +50,7 @@ describe('SubscriptionSettingsComponent', () => {
     expect(text(el)).toContain('Choisissez votre offre avant la fin de l’essai');
     expect(el.querySelectorAll('.sb-plan').length).toBe(3);
     expect(text(el)).toContain('1 290 MADHT par mois');
-    expect(text(el)).toContain('Le plus choisi');
+    expect(text(el)).toContain('Recommandé');
 
     const cmp = fixture.componentInstance;
     cmp.period.set('ANNUAL');

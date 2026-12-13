@@ -214,7 +214,7 @@ export class ReportBuilderComponent {
               title: this.reportTitle,
               subtitle: this.reportSubtitle || `Generated on ${new Date().toLocaleDateString('fr-FR')}`,
               branding: {
-                companyName: 'Atlasia CRM',
+                companyName: 'Atlas Immobilier',
                 primaryColor: DS_CHART_FALLBACK_HEX['--ds-marine'],
               }
             },

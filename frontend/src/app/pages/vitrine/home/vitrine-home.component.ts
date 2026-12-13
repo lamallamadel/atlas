@@ -20,11 +20,11 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
   stats: { value: string; label: string }[] = [];
 
   readonly features = [
-    { icon: 'target', title: 'Portail partenaire', desc: 'Publiez vos annonces sur le portail Atlasia avec diffusion multi-canale intégrée.' },
+    { icon: 'target', title: 'Portail partenaire', desc: 'Publiez vos annonces sur le portail Atlas Immobilier, avec la page de votre agence.' },
     { icon: 'users', title: 'CRM immobilier', desc: "Gérez vos prospects, dossiers et rendez-vous depuis un espace centralisé. Suivi complet du cycle de vente." },
-    { icon: 'calendar', title: 'Agenda intelligent', desc: 'Planifiez visites et rappels. Synchronisation avec vos calendriers existants.' },
+    { icon: 'calendar', title: 'Agenda', desc: 'Planifiez visites et rappels, et exportez-les vers votre agenda.' },
     { icon: 'chart', title: 'Analytiques', desc: "Tableaux de bord de performance : vues d'annonces, leads, conversions, tendances marché." },
-    { icon: 'shield', title: 'Badge Pro Vérifié', desc: 'Obtenez le badge de confiance Atlasia. Vos annonces sont mises en avant auprès des acheteurs.' },
+    { icon: 'shield', title: 'Badge Pro Vérifié', desc: 'Obtenez le badge de confiance Atlas Immobilier. Vos annonces sont mises en avant auprès des acheteurs.' },
     { icon: 'zap', title: 'Diffusion WhatsApp', desc: 'Envoyez des annonces et relances directement par WhatsApp Business depuis la plateforme.' },
   ];
 

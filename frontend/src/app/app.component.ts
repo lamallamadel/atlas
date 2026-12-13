@@ -42,7 +42,7 @@ import { CommonModule } from '@angular/common';
     ]
 })
 export class AppComponent implements OnInit, OnDestroy {
-  title = 'Atlasia Pro';
+  title = 'Atlas Immobilier';
   isNavigating = signal(false);
   navigationProgress = signal(0);
   private progressInterval: any;

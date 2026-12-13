@@ -11,9 +11,9 @@ export class AgencesComponent {
   readonly features = [
     { icon: '📋', title: 'Tableau de bord agence', desc: 'Gérez vos agents, annonces et performances depuis un espace centralisé.' },
     { icon: '🏷️', title: 'Badge Pro Vérifié', desc: 'Obtenez le badge de confiance visible par tous les acheteurs sur le portail.' },
-    { icon: '👥', title: 'Multi-agents', desc: '2 à 50 agents avec accès et droits personnalisés par profil.' },
-    { icon: '📱', title: 'Application mobile dédiée', desc: "Continuez à gérer votre activité depuis l'application mobile Atlasia Pro." },
+    { icon: '👥', title: 'Multi-agents', desc: 'Ajoutez vos agents, chacun avec ses accès et ses droits selon son profil.' },
+    { icon: '🤝', title: 'Bourse aux mandats', desc: 'Recevez les demandes des propriétaires qui cherchent une agence dans votre ville et proposez-leur vos services.' },
     { icon: '📊', title: 'Rapports automatiques', desc: 'Rapports hebdomadaires de performance envoyés automatiquement par email.' },
-    { icon: '🔗', title: 'Intégration multi-portails', desc: 'Diffusez sur Mubawab, Avito et Atlasia en un clic.' },
+    { icon: '🔗', title: 'Flux vers les portails', desc: 'Atlas Immobilier produit un flux de vos annonces pour Mubawab et Avito, en plus du portail Atlas Immobilier.' },
   ];
 }

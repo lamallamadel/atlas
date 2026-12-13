@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 @Component({
@@ -14,6 +14,9 @@ export class TarifsComponent {
    * Offre par paliers (lot 5) : mêmes prix que Paramètres → Abonnement (serveur : `Plan`). Toutes
    * les fonctions dans chaque palier ; seul le nombre d'utilisateurs change. Prix hors taxes.
    */
+  /** Mêmes points clés sur chaque carte : toutes les fonctions sont dans chaque palier (décision du 13/12/2026). */
+  private static readonly KEY_FEATURES = ['Toutes les fonctions incluses', 'Bourse aux mandats', 'WhatsApp Business dans le dossier client, pour toute l’équipe', 'CRM, pipeline, relances et visites réservées en ligne', 'Portail Atlas Immobilier et page de l’agence'];
+
   readonly plans = [
     {
       name: 'Essentiel',
@@ -22,7 +25,7 @@ export class TarifsComponent {
       note: 'HT par mois · 3 utilisateurs inclus',
       desc: 'Pour l’agence qui démarre',
       featured: false,
-      features: ['3 utilisateurs', 'Annonces illimitées', 'CRM, pipeline et relances', 'Portail Atlas et page de l’agence', 'WhatsApp Business et diffusion Mubawab / Avito', 'Visites réservées en ligne'],
+      features: ['3 utilisateurs inclus', ...TarifsComponent.KEY_FEATURES],
       cta: 'Essayer 14 jours'
     },
     {
@@ -30,9 +33,9 @@ export class TarifsComponent {
       monthly: 1290,
       annual: 1032,
       note: 'HT par mois · 10 utilisateurs inclus',
-      desc: 'Le plus choisi par les agences',
+      desc: 'Pour les agences avec une équipe',
       featured: true,
-      features: ['10 utilisateurs', 'Toutes les fonctions d’Essentiel', 'Distribution des leads dans l’équipe', 'Bourse aux mandats', 'Score de conversion et parcours client', 'Gagnés / perdus'],
+      features: ['10 utilisateurs inclus', ...TarifsComponent.KEY_FEATURES],
       cta: 'Essayer 14 jours'
     },
     {
@@ -42,9 +45,31 @@ export class TarifsComponent {
       note: 'HT par mois · 30 utilisateurs inclus',
       desc: 'Pour les réseaux et grandes équipes',
       featured: false,
-      features: ['30 utilisateurs', 'Toutes les fonctions d’Agence', 'Accès réservé à ses dossiers par agent', 'Accès API', 'Accompagnement à la mise en route'],
+      features: ['30 utilisateurs inclus', ...TarifsComponent.KEY_FEATURES],
       cta: 'Essayer 14 jours'
     },
+  ];
+
+  /**
+   * Tableau « Voir toutes les fonctions » : uniquement des fonctions présentes dans le code et qui ne
+   * dépendent pas des services d'IA (brain, ml-service). Toutes sont dans chaque palier ; seules les
+   * limites changent. Laissés de côté tant qu'ils ne sont pas vérifiés : flux Mubawab / Avito,
+   * darija et photos, plafond d'annonces, doublons, rapprochement acheteurs-biens, score.
+   */
+  readonly showAllFeatures = signal(false);
+  readonly limits = [
+    { label: 'Utilisateurs inclus', values: ['3', '10', '30'] },
+    { label: 'Utilisateur en plus', values: ['99 MAD HT / mois', '99 MAD HT / mois', '99 MAD HT / mois'] },
+  ];
+  readonly featureGroups = [
+    { title: 'Annonces', rows: ['Annonces et page de l’agence sur le portail Atlas Immobilier', 'Badge Pro Vérifié'] },
+    { title: 'Contacts et dossiers', rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads', 'Suggestions d’action sur les dossiers'] },
+    { title: 'WhatsApp', rows: ['WhatsApp Business par l’API officielle de Meta, dans le dossier client'] },
+    { title: 'Propriétaires et mandats', rows: ['Bourse aux mandats et profil de l’agence', 'Zones couvertes par l’agence', 'Espace propriétaire : suivi du mandat et des contacts', 'Espace client ouvert par un lien'] },
+    { title: 'Équipe', rows: ['Rôles et droits par profil', 'Chaque agent ne voit que ses dossiers', 'Distribution automatique des leads', 'Validation des changements d’étape par un manager', 'Règles et modèles d’étapes'] },
+    { title: 'Pilotage', rows: ['Tableau de bord et rapports', 'Rapports envoyés par e-mail', 'Gagnés / perdus', 'Parcours des dossiers étape par étape'] },
+    { title: 'Vente', rows: ['Compromis et conditions suspensives'] },
+    { title: 'Données et intégrations', rows: ['Export de vos données', 'Export des leads', 'Accès API'] },
   ];
 
   readonly addons = [

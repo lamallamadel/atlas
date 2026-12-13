@@ -61,7 +61,7 @@ export class ProgrammesListComponent {
   readonly truthy = (x: unknown) => !!x;
 
   constructor() {
-    inject(Title).setTitle('Programmes neufs — Atlasia');
+    inject(Title).setTitle('Programmes neufs — Atlas Immobilier');
     inject(PortalProgramApiService).list().subscribe({ next: (l) => this.programs.set(l), error: () => this.programs.set([]) });
   }
 

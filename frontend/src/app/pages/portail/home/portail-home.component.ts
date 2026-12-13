@@ -118,8 +118,8 @@ export class PortailHomeComponent implements OnInit, AfterViewInit {
 
   get prosPitch(): { key: string; n?: string } {
     return this.agencyCount !== null && this.agencyCount >= MIN_AGENCIES_SHOWN
-      ? { key: 'Rejoignez les {n} agences vérifiées qui diffusent et gèrent leurs annonces sur Atlasia.', n: this.i18n.num(this.agencyCount) }
-      : { key: 'Diffusez et gérez vos annonces immobilières sur Atlasia.' };
+      ? { key: 'Rejoignez les {n} agences vérifiées qui diffusent et gèrent leurs annonces sur Atlas Immobilier.', n: this.i18n.num(this.agencyCount) }
+      : { key: 'Diffusez et gérez vos annonces immobilières sur Atlas Immobilier.' };
   }
 
   setHeroTab(tab: 'vente' | 'location'): void { this.heroTab = tab; }
