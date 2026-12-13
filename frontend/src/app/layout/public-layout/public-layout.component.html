@@ -109,7 +109,7 @@
 <!-- Footer -->
 <footer class="pub-footer">
   <div class="at-container">
-    <div class="pub-footer-grid">
+    <div class="pub-footer-grid" [class.pub-footer-grid--5]="isVitrine()">
       <!-- Brand -->
       <div>
         <a [routerLink]="isVitrine() ? '/biz' : '/'" class="pub-footer-logo">
@@ -147,6 +147,7 @@
           <li><a routerLink="/pro">{{ 'Connexion Espace Pro' | t }}</a></li>
           <li><a routerLink="/biz">{{ 'Atlas Immobilier (Solutions Pro)' | t }}</a></li>
           <li><a routerLink="/biz/demo">{{ 'Demander une démo' | t }}</a></li>
+          <li><a routerLink="/biz/aide">{{ 'Centre d’aide' | t }}</a></li>
         </ul>
       </div>
     }
@@ -159,6 +160,16 @@
           <li><a routerLink="/biz/agences">Agences</a></li>
           <li><a routerLink="/biz/promoteurs">Promoteurs</a></li>
           <li><a routerLink="/biz/tarifs">Tarifs</a></li>
+        </ul>
+      </div>
+    }
+    @if (isVitrine()) {
+      <div>
+        <p class="pub-footer-col-title">Ressources</p>
+        <ul class="pub-footer-links">
+          <li><a routerLink="/biz/aide">Centre d’aide</a></li>
+          <li><a routerLink="/biz/formation">Formation à l’outil</a></li>
+          <li><a routerLink="/biz/cours-crm">Cours CRM</a></li>
         </ul>
       </div>
     }
@@ -180,6 +191,11 @@
       <ul class="pub-footer-links">
         <li><a routerLink="/mentions-legales">{{ 'Mentions légales' | t }}</a>@if (i18n.lang() === 'ar') { <span class="pub-fr-note">({{ 'Contenu en français' | t }})</span> }</li>
         <li><a routerLink="/confidentialite">{{ 'Confidentialité' | t }}</a></li>
+        <li><a routerLink="/conditions-utilisation">{{ 'Conditions d’utilisation' | t }}</a></li>
+        @if (isVitrine()) {
+          <li><a routerLink="/conditions-abonnement">Conditions d’abonnement</a></li>
+        }
+        <li><a routerLink="/cookies">{{ 'Cookies' | t }}</a></li>
       </ul>
     </div>
   </div>

@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { AuthService } from '../../services/auth.service';
 import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-button.component';
@@ -7,7 +7,7 @@ import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-b
 @Component({
   selector: 'app-session-expired',
   standalone: true,
-  imports: [DsButtonComponent],
+  imports: [DsButtonComponent, RouterLink],
   templateUrl: './session-expired.component.html',
   styleUrls: ['./session-expired.component.css'],
   animations: [
