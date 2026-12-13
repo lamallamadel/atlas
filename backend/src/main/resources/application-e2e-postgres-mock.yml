@@ -94,3 +94,7 @@ atlas:
       holder: Atlas Immobilier (test)
       name: Banque de test
       rib: "000 000 0000000000000000 00"
+
+# Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
+# et sans ce réglage, l'application refuse de démarrer.
+atlas.security.mock-auth-enabled: true

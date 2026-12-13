@@ -44,10 +44,10 @@ class SmokeTests {
         headers.add("X-Org-Id", "org123");
         headers.add("X-Correlation-Id", "test-correlation-id");
 
-        // Security is enabled: provide any Bearer token.
+        // Security is enabled: a mock token that carries the agency of the X-Org-Id header.
         // In tests/local runs, the JwtDecoder falls back to a permissive decoder
         // when issuer-uri is not configured (or set to "mock" in application-test.yml).
-        headers.setBearerAuth("test-token");
+        headers.setBearerAuth("mock-token-org123");
 
         ResponseEntity<PongResponse> response =
                 restTemplate.exchange(

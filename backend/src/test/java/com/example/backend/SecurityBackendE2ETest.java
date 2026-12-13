@@ -309,7 +309,7 @@ class SecurityBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         get("/api/v1/annonces")
-                                .header("Authorization", "Bearer any-token-value")
+                                .header("Authorization", "Bearer mock-token-ORG1")
                                 .header(TENANT_HEADER, "ORG1")
                                 .header(CORRELATION_ID_HEADER, "test-corr-id"))
                 .andExpect(status().isOk());

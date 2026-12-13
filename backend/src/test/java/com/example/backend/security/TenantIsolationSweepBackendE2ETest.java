@@ -1,6 +1,7 @@
 package com.example.backend.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
@@ -19,6 +20,7 @@ import com.example.backend.repository.TaskRepository;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +36,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -390,6 +394,61 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
         assertThat(leaks)
                 .as("routes qui montrent à l'agence B des données de l'agence A")
                 .isEmpty();
+    }
+
+    @Test
+    void aTokenWithoutAgencyNeverReadsAgencyAData() throws Exception {
+        // Compte Keycloak créé sans attribut orgId : son jeton n'a pas de claim org_id. Avec
+        // l'en-tête de l'agence A, il ne doit rien lire de A (403 partout où l'agence compte).
+        List<Long> ids = seedAgencyA();
+        Jwt noOrg =
+                Jwt.withTokenValue("no-org")
+                        .header("alg", "none")
+                        .claim("sub", "iso-no-org")
+                        .claim("roles", List.of("ADMIN"))
+                        .claim("realm_access", Map.of("roles", List.of("ADMIN")))
+                        .issuedAt(Instant.now())
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
+        List<String> leaks = new ArrayList<>();
+        for (String route : getRoutes()) {
+            List<String> paths =
+                    VAR.matcher(route).find()
+                            ? ids.stream().map(id -> fill(route, id)).toList()
+                            : List.of(route);
+            for (String path : paths) {
+                MvcResult r =
+                        mockMvc.perform(
+                                        get(path)
+                                                .header("X-Org-Id", ORG_A)
+                                                .with(
+                                                        jwt().jwt(noOrg)
+                                                                .authorities(
+                                                                        new SimpleGrantedAuthority(
+                                                                                "ROLE_ADMIN"))))
+                                .andReturn();
+                if (r.getResponse().getContentAsString().contains(MARK)) {
+                    leaks.add(route + " (" + path + ", " + r.getResponse().getStatus() + ")");
+                }
+            }
+        }
+        assertThat(leaks)
+                .as("routes qui montrent des données de l'agence A à un jeton sans agence")
+                .isEmpty();
+
+        int status =
+                mockMvc.perform(
+                                get("/api/v1/dossiers/" + ids.get(1))
+                                        .header("X-Org-Id", ORG_A)
+                                        .with(
+                                                jwt().jwt(noOrg)
+                                                        .authorities(
+                                                                new SimpleGrantedAuthority(
+                                                                        "ROLE_ADMIN"))))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+        assertThat(status).isEqualTo(403);
     }
 
     @Test

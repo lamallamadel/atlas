@@ -132,3 +132,7 @@ atlas:
       secret-key: "sk_test_atlas_fake"
       webhook-secret: "whsec_atlas_test"
       base-url: "http://127.0.0.1:9"
+
+# Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
+# et sans ce réglage, l'application refuse de démarrer.
+atlas.security.mock-auth-enabled: true

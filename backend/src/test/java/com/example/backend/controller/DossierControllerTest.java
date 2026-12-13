@@ -22,8 +22,8 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -58,7 +58,7 @@ class DossierControllerTest {
         return (T)
                 builder.header(ORG_ID_HEADER, ORG_ID)
                         .header(CORRELATION_ID_HEADER, CORRELATION_ID)
-                        .header("Authorization", "Bearer mock-token");
+                        .header("Authorization", "Bearer mock-token-" + ORG_ID);
     }
 
     @BeforeEach
@@ -582,4 +582,3 @@ class DossierControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 }
-

@@ -18,8 +18,8 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -51,7 +51,7 @@ class MessageControllerTest {
         return (T)
                 builder.header(ORG_ID_HEADER, ORG_ID)
                         .header(CORRELATION_ID_HEADER, CORRELATION_ID)
-                        .header("Authorization", "Bearer mock-token");
+                        .header("Authorization", "Bearer mock-token-" + ORG_ID);
     }
 
     private <T extends org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>
@@ -59,7 +59,7 @@ class MessageControllerTest {
         return (T)
                 builder.header(ORG_ID_HEADER, orgId)
                         .header(CORRELATION_ID_HEADER, CORRELATION_ID)
-                        .header("Authorization", "Bearer mock-token");
+                        .header("Authorization", "Bearer mock-token-" + orgId);
     }
 
     @BeforeEach
@@ -473,4 +473,3 @@ class MessageControllerTest {
         return messageRepository.save(message);
     }
 }
-
