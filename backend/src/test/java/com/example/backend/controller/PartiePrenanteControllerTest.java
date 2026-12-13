@@ -19,8 +19,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -53,7 +53,7 @@ class PartiePrenanteControllerTest {
         return (T)
                 builder.header(ORG_ID_HEADER, ORG_ID)
                         .header(CORRELATION_ID_HEADER, CORRELATION_ID)
-                        .header("Authorization", "Bearer mock-token");
+                        .header("Authorization", "Bearer mock-token-" + ORG_ID);
     }
 
     private <T extends org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>
@@ -662,4 +662,3 @@ class PartiePrenanteControllerTest {
                 .andExpect(status().isNotFound());
     }
 }
-

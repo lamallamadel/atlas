@@ -1,14 +1,19 @@
+# Serveur unique (déploiement CI). Seul Nginx (80/443) est ouvert sur Internet : tous les autres
+# ports ne sont publiés que sur 127.0.0.1 (accès par tunnel SSH ou par un proxy de l'hôte).
+# Les mots de passe n'ont plus de valeur par défaut : la commande échoue tant qu'ils ne sont pas
+# définis dans infra/.env (voir .env.example). Le développement local utilise docker-compose.local.yml.
 services:
   postgres:
     image: postgres:16-alpine
     container_name: postgres_db
     restart: unless-stopped
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-atlas}
       POSTGRES_USER: ${POSTGRES_USER:-atlas}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atlas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans infra/.env}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,13 +26,16 @@ services:
     image: redis:7-alpine
     container_name: redis_cache
     restart: unless-stopped
+    mem_limit: ${REDIS_MEM_LIMIT:-512m}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD manquant dans infra/.env}
     ports:
-      - "${REDIS_PORT:-6379}:6379"
-    command: redis-server --appendonly yes --maxmemory ${REDIS_MAX_MEMORY:-256mb} --maxmemory-policy allkeys-lru
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    command: redis-server --appendonly yes --maxmemory ${REDIS_MAX_MEMORY:-256mb} --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD manquant dans infra/.env}"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: [ "CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,17 +44,18 @@ services:
     image: quay.io/keycloak/keycloak:24.0.5
     container_name: keycloak_app
     restart: unless-stopped
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1g}
     command: [ "start-dev", "--import-realm" ]
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD manquant dans infra/.env}
       KC_HTTP_ENABLED: "true"
       KC_HOSTNAME_STRICT: "false"
       KC_HEALTH_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME: identity.afroware.app
     ports:
-      - "${KEYCLOAK_PORT:-8081}:8080"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
     depends_on:
@@ -66,10 +75,11 @@ services:
       dockerfile: Dockerfile
     container_name: brain_app
     restart: unless-stopped
+    mem_limit: ${BRAIN_MEM_LIMIT:-4g}
     ports:
-      - "${BRAIN_PORT:-8000}:8000"
+      - "127.0.0.1:${BRAIN_PORT:-8000}:8000"
     environment:
-      API_KEY: ${BRAIN_API_KEY:-change-me-in-production}
+      API_KEY: ${BRAIN_API_KEY:?BRAIN_API_KEY manquant dans infra/.env}
       OLLAMA_ENABLED: ${OLLAMA_ENABLED:-false}
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
@@ -92,8 +102,9 @@ services:
       dockerfile: infra/Dockerfile.backend
     container_name: backend_app
     restart: unless-stopped
+    mem_limit: ${BACKEND_MEM_LIMIT:-2g}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -101,8 +112,10 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+      # Le brain charge ses modèles pendant plusieurs minutes : le backend n'attend que son
+      # démarrage, ses appels au brain gèrent déjà l'indisponibilité.
       brain:
-        condition: service_healthy
+        condition: service_started
       elasticsearch:
         condition: service_healthy
       logstash:
@@ -112,10 +125,12 @@ services:
 
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-atlas}
       DB_USERNAME: ${POSTGRES_USER:-atlas}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-atlas}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans infra/.env}
 
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
+      # Lu par Spring (spring.data.redis.*) : REDIS_HOST seul n'était pas pris en compte.
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD manquant dans infra/.env}
       CACHE_REDIS_ENABLED: ${CACHE_REDIS_ENABLED:-true}
 
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://afroware.app,http://localhost:4200}
@@ -123,12 +138,20 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://afroware.app}
 
       APP_SECURITY_JWT_JWK_SET_URI: ${OAUTH2_JWK_SET_URI:-http://keycloak:8080/realms/myrealm/protocol/openid-connect/certs}
-      OAUTH2_ISSUER_URI: ${OAUTH2_ISSUER_URI:-https://identity.afroware.app/realms/myrealm}
+      # Émetteur des jetons Keycloak (identique au champ « iss » des jetons, donc à l'adresse
+      # publique de Keycloak). Sans émetteur, le backend ne démarre que si les jetons fictifs sont
+      # autorisés explicitement (démonstration uniquement, jamais en production).
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${OAUTH2_ISSUER_URI:-}
+      ATLAS_SECURITY_MOCK_AUTH_ENABLED: ${ATLAS_SECURITY_MOCK_AUTH_ENABLED:-false}
 
       ELASTICSEARCH_ENABLED: ${ELASTICSEARCH_ENABLED:-true}
       ELASTICSEARCH_URIS: ${ELASTICSEARCH_URIS:-http://elasticsearch:9200}
 
       APP_ENV: ${APP_ENV:-docker}
+      # Documentation de l'API (Swagger, /v3/api-docs) : coupée sur le serveur par défaut.
+      SPRINGDOC_ENABLED: ${SPRINGDOC_ENABLED:-false}
+      # Mémoire de la JVM rapportée à la limite du conteneur (mem_limit).
+      JAVA_TOOL_OPTIONS: ${BACKEND_JAVA_OPTS:--XX:MaxRAMPercentage=75}
       APP_VERSION: ${APP_VERSION:-@project.version@}
 
       # Brain unified service — all endpoints on a single host
@@ -141,7 +164,7 @@ services:
       BRAIN_AGENT_URL: http://brain:8000
       BRAIN_DOCUMENT_URL: http://brain:8000
       BRAIN_VISION_URL: http://brain:8000
-      BRAIN_API_KEY: ${BRAIN_API_KEY:-change-me-in-production}
+      BRAIN_API_KEY: ${BRAIN_API_KEY:?BRAIN_API_KEY manquant dans infra/.env}
 
       # Modèle de conversion (profil « ml ») : l'entraînement mensuel n'a lieu que si le seuil
       # de dossiers clos exploitables est atteint (GET /api/v1/admin/learning/data-quality).
@@ -167,6 +190,13 @@ services:
       ATLAS_BILLING_BANK_SWIFT: ${ATLAS_BILLING_BANK_SWIFT:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Agenda Google / Outlook (Paramètres → Agenda) : un fournisseur sans identifiants n'est
+      # pas proposé aux membres.
+      ATLAS_CALENDAR_GOOGLE_CLIENT_ID: ${ATLAS_CALENDAR_GOOGLE_CLIENT_ID:-}
+      ATLAS_CALENDAR_GOOGLE_CLIENT_SECRET: ${ATLAS_CALENDAR_GOOGLE_CLIENT_SECRET:-}
+      ATLAS_CALENDAR_MICROSOFT_CLIENT_ID: ${ATLAS_CALENDAR_MICROSOFT_CLIENT_ID:-}
+      ATLAS_CALENDAR_MICROSOFT_CLIENT_SECRET: ${ATLAS_CALENDAR_MICROSOFT_CLIENT_SECRET:-}
+      ATLAS_CALENDAR_MICROSOFT_TENANT: ${ATLAS_CALENDAR_MICROSOFT_TENANT:-common}
     volumes:
       - backend_logs:/var/log/atlas
     healthcheck:
@@ -180,10 +210,11 @@ services:
     image: adminer
     container_name: adminer
     restart: unless-stopped
+    mem_limit: ${ADMINER_MEM_LIMIT:-128m}
     environment:
       ADMINER_DEFAULT_SERVER: postgres
     ports:
-      - "${ADMINER_PORT:-8082}:8080"
+      - "127.0.0.1:${ADMINER_PORT:-8082}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -193,13 +224,14 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
     container_name: elasticsearch
     restart: unless-stopped
+    mem_limit: ${ES_MEM_LIMIT:-1536m}
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
     ports:
-      - "${ES_HTTP_PORT:-9200}:9200"
-      - "${ES_TRANSPORT_PORT:-9300}:9300"
+      - "127.0.0.1:${ES_HTTP_PORT:-9200}:9200"
+      - "127.0.0.1:${ES_TRANSPORT_PORT:-9300}:9300"
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
     healthcheck:
@@ -213,10 +245,11 @@ services:
     image: docker.elastic.co/kibana/kibana:8.17.0
     container_name: kibana
     restart: unless-stopped
+    mem_limit: ${KIBANA_MEM_LIMIT:-1536m}
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     ports:
-      - "${KIBANA_PORT:-5601}:5601"
+      - "127.0.0.1:${KIBANA_PORT:-5601}:5601"
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -225,11 +258,12 @@ services:
     image: docker.elastic.co/logstash/logstash:8.17.0
     container_name: logstash
     restart: unless-stopped
+    mem_limit: ${LOGSTASH_MEM_LIMIT:-1536m}
     volumes:
       - ./elk/logstash/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
     ports:
-      - "${LOGSTASH_BEATS_PORT:-5044}:5044"
+      - "127.0.0.1:${LOGSTASH_BEATS_PORT:-5044}:5044"
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -238,6 +272,7 @@ services:
     image: docker.elastic.co/beats/filebeat:8.17.0
     container_name: filebeat
     restart: unless-stopped
+    mem_limit: ${FILEBEAT_MEM_LIMIT:-256m}
     user: root
     command: [ "filebeat", "-e", "--strict.perms=false" ]
     volumes:
@@ -251,8 +286,9 @@ services:
     image: prom/prometheus:v2.54.1
     container_name: prometheus
     restart: unless-stopped
+    mem_limit: ${PROMETHEUS_MEM_LIMIT:-512m}
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -262,11 +298,12 @@ services:
     image: grafana/grafana:11.6.0
     container_name: grafana
     restart: unless-stopped
+    mem_limit: ${GRAFANA_MEM_LIMIT:-512m}
     ports:
-      - "${GRAFANA_PORT:-3000}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD manquant dans infra/.env}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana_data:/var/lib/grafana
@@ -285,6 +322,7 @@ services:
       dockerfile: Dockerfile
     container_name: ml_service
     restart: unless-stopped
+    mem_limit: ${ML_MEM_LIMIT:-1g}
     expose:
       - "5000"
     environment:
@@ -306,7 +344,7 @@ services:
     container_name: ollama
     restart: unless-stopped
     ports:
-      - "${OLLAMA_PORT:-11434}:11434"
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
     volumes:
       - ollama_data:/root/.ollama
     profiles: [ "ai" ]
@@ -315,6 +353,7 @@ services:
     image: nginx:1.27-alpine
     container_name: nginx
     restart: unless-stopped
+    mem_limit: ${NGINX_MEM_LIMIT:-256m}
     ports:
       - "80:80"
       - "443:443"

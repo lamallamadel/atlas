@@ -56,3 +56,7 @@ atlas.owner.alerts.log-links: true
 atlas.portal.alerts.log-links: true
 # Lot B : signature en ligne du mandat possible en local sur le modèle non validé.
 atlas.mandate.signature.allow-unvalidated-template: true
+
+# Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
+# et sans ce réglage, l'application refuse de démarrer.
+atlas.security.mock-auth-enabled: true

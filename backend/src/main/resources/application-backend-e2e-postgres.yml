@@ -60,3 +60,7 @@ logging:
     root: INFO
     com.example.backend: INFO
     org.flywaydb: DEBUG
+
+# Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
+# et sans ce réglage, l'application refuse de démarrer.
+atlas.security.mock-auth-enabled: true

@@ -226,3 +226,11 @@ atlas:
   consent:
     public-base-url: ${PUBLIC_BASE_URL:http://localhost:4200}
     link-validity-days: ${CONSENT_LINK_VALIDITY_DAYS:7}
+
+# Documentation de l'API (Swagger UI, /v3/api-docs). Coupée sur le serveur par
+# SPRINGDOC_ENABLED=false (infra/docker-compose.yml).
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:true}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:true}

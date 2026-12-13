@@ -13,6 +13,59 @@ public class RateLimitConfig {
     private Boolean enabled = true;
     private Boolean useRedis = true;
 
+    /** Portail public (/api/v1/portal/**), par IP : toutes les requêtes. */
+    private Integer portalRequestsPerMinute = 300;
+
+    /** Formulaires publics (contact, signalement, visite, alerte, inscription), par IP. */
+    private Integer portalFormsPerMinute = 5;
+
+    private Integer portalFormsPerHour = 30;
+
+    /** Réservation en ligne d'un lot neuf, par IP. */
+    private Integer portalLotReservationsPerHour = 3;
+
+    private Integer portalLotReservationsPerDay = 10;
+
+    public Integer getPortalRequestsPerMinute() {
+        return portalRequestsPerMinute;
+    }
+
+    public void setPortalRequestsPerMinute(Integer portalRequestsPerMinute) {
+        this.portalRequestsPerMinute = portalRequestsPerMinute;
+    }
+
+    public Integer getPortalFormsPerMinute() {
+        return portalFormsPerMinute;
+    }
+
+    public void setPortalFormsPerMinute(Integer portalFormsPerMinute) {
+        this.portalFormsPerMinute = portalFormsPerMinute;
+    }
+
+    public Integer getPortalFormsPerHour() {
+        return portalFormsPerHour;
+    }
+
+    public void setPortalFormsPerHour(Integer portalFormsPerHour) {
+        this.portalFormsPerHour = portalFormsPerHour;
+    }
+
+    public Integer getPortalLotReservationsPerHour() {
+        return portalLotReservationsPerHour;
+    }
+
+    public void setPortalLotReservationsPerHour(Integer portalLotReservationsPerHour) {
+        this.portalLotReservationsPerHour = portalLotReservationsPerHour;
+    }
+
+    public Integer getPortalLotReservationsPerDay() {
+        return portalLotReservationsPerDay;
+    }
+
+    public void setPortalLotReservationsPerDay(Integer portalLotReservationsPerDay) {
+        this.portalLotReservationsPerDay = portalLotReservationsPerDay;
+    }
+
     @Value("${spring.data.redis.host:localhost}")
     private String redisHost;
 

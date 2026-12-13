@@ -20,6 +20,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.RedisPassword;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
@@ -35,6 +37,9 @@ public class CacheConfig implements CachingConfigurer {
     @Value("${spring.data.redis.port:6379}")
     private int redisPort;
 
+    @Value("${spring.data.redis.password:}")
+    private String redisPassword;
+
     @Value("${cache.redis.enabled:true}")
     private boolean redisEnabled;
 
@@ -44,7 +49,12 @@ public class CacheConfig implements CachingConfigurer {
             havingValue = "true",
             matchIfMissing = true)
     public RedisConnectionFactory redisConnectionFactory() {
-        LettuceConnectionFactory factory = new LettuceConnectionFactory(redisHost, redisPort);
+        RedisStandaloneConfiguration standalone =
+                new RedisStandaloneConfiguration(redisHost, redisPort);
+        if (redisPassword != null && !redisPassword.isBlank()) {
+            standalone.setPassword(RedisPassword.of(redisPassword));
+        }
+        LettuceConnectionFactory factory = new LettuceConnectionFactory(standalone);
         factory.afterPropertiesSet();
         return factory;
     }

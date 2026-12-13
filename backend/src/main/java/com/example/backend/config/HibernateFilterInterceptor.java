@@ -32,8 +32,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
  * <p>Avec une clé d'API ({@code /api/public/v1}), l'agence est celle de la clé, jamais l'en-tête
  * {@code X-Org-Id} : un en-tête différent est refusé (403).
  *
- * <p>Avec un jeton JWT qui porte {@code org_id}, l'en-tête doit lui correspondre (403 sinon), sauf
- * pour un SUPER_ADMIN.
+ * <p>Avec un jeton JWT, l'en-tête doit correspondre à son {@code org_id} (403 sinon), sauf pour un
+ * SUPER_ADMIN. Un jeton sans {@code org_id} (compte Keycloak créé sans agence) est refusé (403) :
+ * sinon il pourrait lire n'importe quelle agence en changeant l'en-tête.
  */
 @Component
 public class HibernateFilterInterceptor implements HandlerInterceptor {
@@ -79,11 +80,12 @@ public class HibernateFilterInterceptor implements HandlerInterceptor {
             }
             orgId = apiKeyOrgId;
             TenantContext.setOrgId(orgId);
-        } else if (orgId != null && !orgId.isBlank() && !headerMatchesToken(orgId)) {
-            response.sendError(
-                    HttpServletResponse.SC_FORBIDDEN,
-                    "X-Org-Id does not match the token organization");
-            return false;
+        } else if (orgId != null && !orgId.isBlank()) {
+            String refusal = tokenRefusal(orgId);
+            if (refusal != null) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, refusal);
+                return false;
+            }
         }
 
         if (orgId == null || orgId.isBlank()) {
@@ -120,20 +122,28 @@ public class HibernateFilterInterceptor implements HandlerInterceptor {
     }
 
     /**
-     * Un jeton qui porte une agence ({@code org_id}) doit correspondre à l'en-tête. Sans cette
-     * claim, ou pour un SUPER_ADMIN (qui agit sur plusieurs agences), on ne contrôle rien.
+     * Le jeton doit porter l'agence de l'en-tête ({@code org_id}). Un SUPER_ADMIN agit sur
+     * plusieurs agences et n'est pas contrôlé. Renvoie le motif du refus, ou {@code null}.
      */
-    private static boolean headerMatchesToken(String headerOrgId) {
+    static String tokenRefusal(String headerOrgId) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (!(auth instanceof JwtAuthenticationToken jwtAuth)) {
-            return true;
+            return null;
+        }
+        boolean superAdmin =
+                auth.getAuthorities().stream()
+                        .anyMatch(a -> SUPER_ADMIN_AUTHORITY.equals(a.getAuthority()));
+        if (superAdmin) {
+            return null;
         }
         String tokenOrgId = jwtAuth.getToken().getClaimAsString(ORG_ID_CLAIM);
-        if (tokenOrgId == null || tokenOrgId.isBlank() || tokenOrgId.equals(headerOrgId)) {
-            return true;
+        if (tokenOrgId == null || tokenOrgId.isBlank()) {
+            return "Token has no organization (org_id)";
         }
-        return auth.getAuthorities().stream()
-                .anyMatch(a -> SUPER_ADMIN_AUTHORITY.equals(a.getAuthority()));
+        if (!tokenOrgId.equals(headerOrgId)) {
+            return "X-Org-Id does not match the token organization";
+        }
+        return null;
     }
 
     @Override
