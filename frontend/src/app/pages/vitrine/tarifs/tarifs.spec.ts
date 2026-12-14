@@ -27,6 +27,22 @@ describe('Vitrine — tarifs', () => {
     expect(text).toContain('Aucune commission sur vos ventes');
   });
 
+  it('affiche le prix fondateur : moitié prix les 12 premiers mois, puis le prix du palier', () => {
+    const fixture = render();
+    const el = fixture.nativeElement as HTMLElement;
+    const nbsp = (t: string | null | undefined) => (t ?? '').replace(/\u00a0/g, ' ');
+    expect(el.querySelector('.tf-founder-banner')?.textContent).toContain('Prix fondateur');
+    const agence = Array.from(el.querySelectorAll('.at-pricing-card'))[1];
+    expect(nbsp(agence.querySelector('.at-pricing-price')?.textContent)).toContain('645');
+    expect(nbsp(agence.querySelector('.tf-founder-note s')?.textContent)).toContain('1 290');
+
+    fixture.componentInstance.annual = true;
+    fixture.detectChanges();
+    expect(nbsp(agence.querySelector('.at-pricing-price')?.textContent)).toContain('516');
+    expect(nbsp(agence.querySelector('.tf-founder-note s')?.textContent)).toContain('1 032');
+    expect(el.textContent).toContain('Comment fonctionne le prix fondateur ?');
+  });
+
   it('ouvre le tableau de toutes les fonctions', () => {
     const fixture = render();
     const el = fixture.nativeElement as HTMLElement;
@@ -36,7 +52,8 @@ describe('Vitrine — tarifs', () => {
     fixture.detectChanges();
     const table = el.querySelector('.tf-compare-table');
     expect(table).not.toBeNull();
-    expect(table!.textContent).toContain('Accès API');
+    expect(table!.textContent).toContain('Export des leads');
+    expect(table!.textContent).not.toContain('Accès API');
     expect(table!.textContent).not.toMatch(/Mubawab|darija/);
   });
 

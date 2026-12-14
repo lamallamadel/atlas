@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { SubscriptionSettingsComponent } from './subscription-settings.component';
-import { BillingStatus, SubscriptionView, mad, quote } from '../../services/billing-api.service';
+import { BillingStatus, MessageQuotaStatus, SubscriptionView, founderApplies, mad, quote } from '../../services/billing-api.service';
 import { bannerMessage } from '../../components/subscription-banner.component';
 
 const PLANS = [
@@ -25,7 +25,12 @@ describe('SubscriptionSettingsComponent', () => {
   let http: HttpTestingController;
   const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
 
-  function create(view: SubscriptionView, query: Record<string, string> = {}) {
+  const AGENCY_QUOTA: MessageQuotaStatus = {
+    period: '2027-03', whatsappMode: 'AGENCY', smsMode: null, counted: false, plan: 'AGENCE',
+    includedUnits: 800, packUnits: 0, usedUnits: 0, remainingUnits: 800, smsUnits: 10, packSize: 500, packPriceHtCents: 25000,
+  };
+
+  function create(view: SubscriptionView, query: Record<string, string> = {}, quota: MessageQuotaStatus = AGENCY_QUOTA) {
     TestBed.configureTestingModule({
       imports: [SubscriptionSettingsComponent],
       providers: [
@@ -37,6 +42,7 @@ describe('SubscriptionSettingsComponent', () => {
     const fixture = TestBed.createComponent(SubscriptionSettingsComponent);
     http.expectOne('/api/v1/billing/subscription').flush(view);
     http.expectOne('/api/v1/billing/invoices').flush([]);
+    http.expectOne('/api/v1/message-quota').flush(quota);
     fixture.detectChanges();
     return fixture;
   }
@@ -116,13 +122,41 @@ describe('SubscriptionSettingsComponent', () => {
     expect(text(fixture.nativeElement)).toContain('Agence en lecture seule depuis le');
     expect(text(fixture.nativeElement)).toContain('vos annonces en ligne');
   });
+
+  it('montre les messages inclus du mois pour une agence sur le compte Atlas', () => {
+    const fixture = create(TRIAL, {}, {
+      ...AGENCY_QUOTA, whatsappMode: 'ATLAS', smsMode: 'ATLAS', counted: true,
+      packUnits: 500, usedUnits: 1240, remainingUnits: 60,
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).toContain('1240 sur 1300 messages utilisés ce mois, 60 restants.');
+    expect(text(el)).toContain('Un SMS compte pour 10 messages.');
+    expect(text(el)).toContain('pack de 500 messages');
+  });
+
+  it('dit qu’une agence sur ses propres comptes n’est pas comptée', () => {
+    const fixture = create(TRIAL);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).toContain('Vos messages passent par vos propres comptes WhatsApp et SMS');
+    expect(text(el)).not.toContain('messages utilisés ce mois');
+  });
 });
 
 describe('Abonnement : calculs et bandeau', () => {
   it('formate les montants en dirhams', () => {
     expect(mad(129000)).toBe('1\u00a0290\u00a0MAD');
     expect(mad(178560)).toBe('1\u00a0785,60\u00a0MAD');
-    expect(quote(PLANS[0], 'MONTHLY', 0, 9900, 20, 20)).toEqual({ ht: 69000, tva: 13800, ttc: 82800, monthlyHt: 69000 });
+    expect(quote(PLANS[0], 'MONTHLY', 0, 9900, 20, 20)).toEqual({ ht: 69000, tva: 13800, ttc: 82800, monthlyHt: 69000, founderDiscount: 0 });
+  });
+
+  it('applique le prix fondateur comme le serveur : moitié du hors taxes, TVA sur le reste', () => {
+    expect(quote(PLANS[1], 'MONTHLY', 2, 9900, 20, 20, 50)).toEqual({ ht: 74400, tva: 14880, ttc: 89280, monthlyHt: 74400, founderDiscount: 74400 });
+    const now = new Date('2026-12-10T09:00:00');
+    const v = { ...TRIAL, founderOfferOpen: true, founderDiscountPercent: 50 } as SubscriptionView;
+    expect(founderApplies(v, now)).toBe(true);
+    expect(founderApplies({ ...v, founderOfferOpen: false }, now)).toBe(false);
+    expect(founderApplies({ ...v, founderOfferOpen: false, founderUntil: '2027-12-01T00:00:00' }, now)).toBe(true);
+    expect(founderApplies({ ...v, founderOfferOpen: false, founderUntil: '2026-12-01T00:00:00' }, now)).toBe(false);
   });
 
   it('ne montre le bandeau que lorsqu’il y a quelque chose à faire', () => {

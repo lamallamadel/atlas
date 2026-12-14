@@ -64,6 +64,12 @@ final class UnfilteredEntities {
                 "domaine personnalisé de l'agence, ADMIN");
         add("WhiteLabelConfigEntity", Kind.AGENCY_DATA, "WhiteLabelService.findByOrgId");
         add(
+                "AgencyFeedbackEntity",
+                Kind.AGENCY_DATA,
+                "AgencyFeedbackService : une ligne par agence, lue et écrite par findByOrgId(agence"
+                        + " courante) ; la liste de toutes les agences est SUPER_ADMIN"
+                        + " (PlatformAdoptionController)");
+        add(
                 "SuggestionFeedback",
                 Kind.AGENCY_DATA,
                 "retours sur suggestions, écrits pour l'agence courante");
@@ -104,6 +110,10 @@ final class UnfilteredEntities {
         add("AgencyInvoiceEntity", Kind.PLATFORM, "factures (lot 5)");
         add("AgencyInvoiceCounterEntity", Kind.PLATFORM, "numérotation des factures");
         add("FeatureFlagEntity", Kind.PLATFORM, "modules par agence");
+        add(
+                "MessageQuotaUsageEntity",
+                Kind.PLATFORM,
+                "messages inclus (compte Atlas) : MessageQuotaService par agence, routes SUPER_ADMIN");
         add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
         add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");

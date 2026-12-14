@@ -1,3 +1,4 @@
+import { MediaEmbedComponent } from '../../components/media-embed/media-embed.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DsToastService } from '../../design-system/index';
 import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
@@ -5,6 +6,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus } from '../../services/annonce-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { DateFormatPipe } from '../../pipes/date-format.pipe';
+import { conditionSentences, isRentType, categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
+import { ListingMapComponent } from '../../components/listing-map/listing-map.component';
 import { PriceFormatPipe } from '../../pipes/price-format.pipe';
 import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
 import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-panel.component';
@@ -24,6 +27,7 @@ import {
   templateUrl: './annonce-detail.component.html',
   styleUrls: ['./annonce-detail.component.css'],
   imports: [
+    MediaEmbedComponent,
     DateFormatPipe,
     PriceFormatPipe,
     DsButtonComponent,
@@ -36,10 +40,54 @@ import {
     AnnonceBuyerMatchesComponent,
     AnnoncePublicationPanelComponent,
     AnnonceReportsPanelComponent,
+    ListingMapComponent,
   ],
 })
 export class AnnonceDetailComponent implements OnInit, OnDestroy {
   readonly statusLabel = annonceStatusLabel;
+  readonly categoryLabel = categoryLabel;
+  readonly typeLabel = typeLabel;
+  readonly featureLabel = featureLabel;
+  readonly conditionLabel = conditionLabel;
+
+  get hasPoint(): boolean {
+    const a = this.annonce;
+    return !!a && typeof a.latitude === 'number' && typeof a.longitude === 'number';
+  }
+
+  get mapLabel(): string {
+    const a = this.annonce;
+    return a ? [a.address, a.district, a.city].filter(Boolean).join(', ') || 'Position du bien' : '';
+  }
+
+  /** Conditions de location renseignées (vide pour une vente). */
+  get conditions(): string[] {
+    const a = this.annonce;
+    return a && isRentType(a.type) ? conditionSentences(a.rulesJson) : [];
+  }
+
+  /** Caractéristiques renseignées uniquement (rien n'est affiché pour une valeur absente). */
+  get facts(): { label: string; value: string }[] {
+    const a = this.annonce;
+    if (!a) return [];
+    const out: { label: string; value: string }[] = [];
+    const add = (label: string, v: unknown, suffix = '') => {
+      if (v !== null && v !== undefined && v !== '') out.push({ label, value: `${v}${suffix}` });
+    };
+    add('Type', typeLabel(a.type));
+    add('Surface', a.surface, ' m²');
+    add('Terrain', a.landSurface, ' m²');
+    add('Pièces', a.rooms);
+    add('Chambres', a.bedrooms);
+    add('Salles de bain', a.bathrooms);
+    if (a.floor !== null && a.floor !== undefined) {
+      add('Étage', a.floor === 0 ? 'Rez-de-chaussée' : a.floor, a.totalFloors ? ` sur ${a.totalFloors}` : '');
+    }
+    add('Construit en', a.yearBuilt);
+    if (a.furnished !== null && a.furnished !== undefined) add('Ameublement', a.furnished ? 'Meublé' : 'Non meublé');
+    add('État', conditionLabel(a.propertyCondition));
+    return out;
+  }
 
   annonce: AnnonceResponse | null = null;
   loading = false;

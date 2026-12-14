@@ -63,8 +63,8 @@ export interface AnnonceResponse {
   orgId: string;
   title: string;
   description?: string;
-  category?: string; // APARTMENT/HOUSE/STUDIO/COMMERCIAL
-  type?: string;     // SALE/RENT/LEASE/EXCHANGE
+  category?: string; // voir CATEGORY_OPTIONS (utils/annonce-referentials)
+  type?: string;     // SALE/RENT/EXCHANGE (RENTAL/LEASE : anciennes annonces)
   address?: string;
   surface?: number;
   city?: string;
@@ -74,6 +74,27 @@ export interface AnnonceResponse {
   photos?: string[];
   rulesJson?: any;
   meta?: any;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: number;
+  totalFloors?: number;
+  yearBuilt?: number;
+  furnished?: boolean;
+  /** Lien YouTube/Vimeo ; vide à la modification = effacer. */
+  videoUrl?: string | null;
+  /** Lien de visite 3D (hôtes acceptés par le serveur) ; vide = effacer. */
+  virtualTourUrl?: string | null;
+  /** neuf | bon_etat | a_rafraichir | a_renover */
+  propertyCondition?: string;
+  landSurface?: number;
+  /** Codes d'équipements (voir utils/annonce-referentials). */
+  features?: string[];
+  latitude?: number;
+  longitude?: number;
+  /** EXACT : point publié tel quel ; APPROXIMATE : le portail ne montre qu'une zone. */
+  locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
+  district?: string;
   aiScore?: number;
   aiScoreDetails?: string;
   fraudScore?: number;
@@ -101,6 +122,27 @@ export interface AnnonceCreateRequest {
   photos?: string[];
   rulesJson?: any;
   meta?: any;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: number;
+  totalFloors?: number;
+  yearBuilt?: number;
+  furnished?: boolean;
+  /** Lien YouTube/Vimeo ; vide à la modification = effacer. */
+  videoUrl?: string | null;
+  /** Lien de visite 3D (hôtes acceptés par le serveur) ; vide = effacer. */
+  virtualTourUrl?: string | null;
+  /** neuf | bon_etat | a_rafraichir | a_renover */
+  propertyCondition?: string;
+  landSurface?: number;
+  /** Codes d'équipements (voir utils/annonce-referentials). */
+  features?: string[];
+  latitude?: number;
+  longitude?: number;
+  /** EXACT : point publié tel quel ; APPROXIMATE : le portail ne montre qu'une zone. */
+  locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
+  district?: string;
 }
 
 export interface AnnonceUpdateRequest {
@@ -117,6 +159,30 @@ export interface AnnonceUpdateRequest {
   photos?: string[];
   rulesJson?: any;
   meta?: any;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: number;
+  totalFloors?: number;
+  yearBuilt?: number;
+  furnished?: boolean;
+  /** Lien YouTube/Vimeo ; vide à la modification = effacer. */
+  videoUrl?: string | null;
+  /** Lien de visite 3D (hôtes acceptés par le serveur) ; vide = effacer. */
+  virtualTourUrl?: string | null;
+  /** neuf | bon_etat | a_rafraichir | a_renover */
+  propertyCondition?: string;
+  landSurface?: number;
+  /** Codes d'équipements (voir utils/annonce-referentials). */
+  features?: string[];
+  latitude?: number;
+  longitude?: number;
+  /** EXACT : point publié tel quel ; APPROXIMATE : le portail ne montre qu'une zone. */
+  locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
+  district?: string;
+  clearLocation?: boolean;
+  /** Caractéristiques à effacer (un champ absent reste inchangé). */
+  clearFields?: string[];
 }
 
 export interface Page<T> {
@@ -153,9 +219,21 @@ export interface AnnonceListParams {
   q?: string;
   city?: string;
   type?: string;
+  category?: string;
+  roomsMin?: number;
+  priceMin?: number;
+  priceMax?: number;
   page?: number;
   size?: number;
   sort?: string;
+}
+
+export interface GeocodeCandidate {
+  label: string;
+  latitude: number;
+  longitude: number;
+  district?: string | null;
+  city?: string | null;
 }
 
 export interface AnnonceBulkUpdateRequest {
@@ -200,6 +278,18 @@ export class AnnonceApiService {
     if (params.type !== undefined) {
       httpParams = httpParams.set('type', params.type);
     }
+    if (params.category) {
+      httpParams = httpParams.set('category', params.category);
+    }
+    if (params.roomsMin) {
+      httpParams = httpParams.set('roomsMin', params.roomsMin.toString());
+    }
+    if (params.priceMin != null) {
+      httpParams = httpParams.set('priceMin', params.priceMin.toString());
+    }
+    if (params.priceMax != null) {
+      httpParams = httpParams.set('priceMax', params.priceMax.toString());
+    }
     if (params.page !== undefined) {
       httpParams = httpParams.set('page', params.page.toString());
     }
@@ -211,6 +301,13 @@ export class AnnonceApiService {
     }
 
     return this.http.get<Page<AnnonceResponse>>(this.apiUrl, { params: httpParams });
+  }
+
+  /** Points candidats pour une adresse (rien n'est enregistré). 503 si le service est indisponible. */
+  geocode(address: string, city: string): Observable<GeocodeCandidate[]> {
+    return this.http.post<GeocodeCandidate[]>(`${this.apiUrl}/geocode`, { address, city }, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   getDistinctCities(): Observable<string[]> {

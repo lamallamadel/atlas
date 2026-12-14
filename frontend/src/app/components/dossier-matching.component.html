@@ -70,6 +70,34 @@
           <ds-input label="Surface maximum (m²)" type="number" [(ngModel)]="form.surfaceMax" name="surfaceMax"></ds-input>
         </div>
 
+        <div class="dm__grid">
+          <ds-input label="Pièces minimum" type="number" [(ngModel)]="form.roomsMin" name="roomsMin"></ds-input>
+          <ds-input label="Chambres minimum" type="number" [(ngModel)]="form.bedroomsMin" name="bedroomsMin"></ds-input>
+          <ds-input label="Quartiers (séparés par des virgules)" placeholder="Malabata, Marshan"
+                    [(ngModel)]="form.districts" name="districts"></ds-input>
+        </div>
+
+        <ds-radio-group label="Animal de compagnie" [options]="petsOptions" [inline]="true"
+                        [(ngModel)]="form.pets" name="pets"></ds-radio-group>
+
+        <fieldset class="dm__group">
+          <legend>Secteur recherché</legend>
+          <p class="dm__hint">Placez un point sur la carte et indiquez un rayon : les biens plus proches sont mieux classés, ceux au-delà du double du rayon sont écartés.</p>
+          <div class="dm__grid">
+            <ds-input label="Rayon (km)" type="number" placeholder="5" [(ngModel)]="form.maxDistanceKm" name="maxDistanceKm"></ds-input>
+            <ds-button variant="ghost" size="sm" (dsClick)="showSectorMap = !showSectorMap">{{ showSectorMap ? 'Masquer la carte' : 'Choisir sur la carte' }}</ds-button>
+            @if (sectorLat !== null && sectorLng !== null) {
+              <ds-button variant="ghost" size="sm" (dsClick)="clearSector()">Retirer le secteur</ds-button>
+            }
+          </div>
+          @if (showSectorMap) {
+            <app-listing-map [editable]="true" [latitude]="sectorLat" [longitude]="sectorLng" label="Secteur recherché" (positionChange)="setSector($event)"></app-listing-map>
+          }
+          @if (sectorLat !== null && sectorLng !== null && !form.maxDistanceKm) {
+            <p class="dm__hint" role="status">Indiquez un rayon pour que le secteur soit pris en compte.</p>
+          }
+        </fieldset>
+
         <ds-radio-group label="Mobilier" [options]="furnishedOptions" [inline]="true"
                         [(ngModel)]="form.furnished" name="furnished"></ds-radio-group>
 

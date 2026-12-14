@@ -14,6 +14,15 @@ export interface DossierSearchCriteria {
   furnished: boolean | null;
   equipments: string[];
   acceptedConditions: string[];
+  roomsMin: number | null;
+  bedroomsMin: number | null;
+  /** true = le client a un animal ; null = indifférent */
+  petsRequired: boolean | null;
+  districts: string[];
+  /** Secteur recherché : un point et un rayon, ensemble. */
+  centerLat: number | null;
+  centerLng: number | null;
+  maxDistanceKm: number | null;
 }
 
 export type MatchScope = 'ALL' | 'OFF_MARKET';

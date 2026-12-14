@@ -46,7 +46,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | EX-VIT-006 | Afficher le prix fondateur sur la page Tarifs, une fois codé dans `Plan` | Must | Produit, puis développement |
 | SF-08 | Coder le prix fondateur (taux, durée, conditions) | Must | Développement |
 | EX-MSG-013 | Écrire la procédure d'installation WhatsApp d'une nouvelle agence | Must | Produit |
-| EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Quotas validés (SF-08) ; choisir le montage du compte Atlas, construire le compte Atlas et le compteur mensuel | Must | Produit, puis développement |
+| EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Quotas validés (SF-08) ; compteur mensuel et mode « compte Atlas » livrés (V197) ; reste à ouvrir les comptes Meta et Twilio d'Atlas et à brancher le paiement du pack | Must | Produit, puis développement |
 | EX-MB-004 à 007 | Construire couleurs, domaine propre et écran d'administration de la marque (décidé le 2026-12-14 : tout, avec domaine) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |

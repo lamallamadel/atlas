@@ -34,7 +34,7 @@
 | Neuf | `real_estate_program`, `program_lot`, `lot_reservation` | Module `module.neuf` |
 | Coop habitat | `coop_group`, `coop_member`, `coop_contribution`, `coop_project`, `coop_lot` | Module coupé par défaut au lancement |
 | Consentements et audit | `consentement`, `consentement_event`, `consent_request`, `audit_event`, `data_export_request` | Loi 09-08 |
-| Facturation | `agency_subscription`, `stripe_subscription`, `agency_invoice`, `agency_invoice_counter`, `tenant_usage` | Prix fondateur : voir le pilotage |
+| Facturation | `agency_subscription`, `stripe_subscription`, `agency_invoice`, `agency_invoice_counter`, `tenant_usage` | Prix fondateur : `agency_subscription.founder_until` (SF-08) |
 | API publique | `api_key`, `api_usage`, `webhook_subscription`, `webhook_delivery`, `rate_limit_tier` | Dossiers et webhooks : module coupé par défaut |
 | Apprentissage et IA | `dossier_outcome`, `ml_model_version`, `ml_prediction`, `next_action_signal`, `suggestion_feedback` | ADR 0006 |
 | Workflows paramétrables | `workflow_definition`, `workflow_state`, `workflow_transition`, `workflow_transition_rule`, `workflow_step`, `workflow_approval`, `referential`, `referential_version` | — |

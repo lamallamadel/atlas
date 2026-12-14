@@ -11,8 +11,8 @@ import { Meta, Title } from '@angular/platform-browser';
  *   Paramètres → Intégrations) ;
  * - agenda : abonnement iCal (carte « Mon agenda ») ; connexion directe Google / Microsoft
  *   (`calendar/`) seulement quand elle est activée pour l'agence ;
- * - API : clés d'API (Paramètres → Accès API), lecture des dossiers sur /api/public/v1/dossiers.
- *   Les webhooks s'enregistrent mais seul l'événement de test part : ils restent dans « pas encore » ;
+ * - l'API publique (clés, /api/public/v1/dossiers, webhooks) est coupée au lancement
+ *   (`addon.public_api` désactivé par défaut, décision du 2026-12-14) : elle n'est pas présentée ;
  * - fichiers : import de leads en CSV, export des leads et export complet de l'agence.
  */
 @Component({
@@ -52,12 +52,6 @@ export class IntegrationsComponent {
       help: { label: 'Voir vos rendez-vous dans votre agenda', route: '/biz/aide/agenda' },
     },
     {
-      name: 'Accès API',
-      kind: 'Vos outils',
-      what: 'Une clé d’API permet à vos outils de lire les dossiers de l’agence.',
-      setup: 'L’administrateur crée et révoque les clés dans Paramètres → Accès API : une clé ouvre les données de l’agence.',
-    },
-    {
       name: 'Excel et CSV',
       kind: 'Fichiers',
       what: 'Vos leads s’importent depuis un fichier CSV. La liste des leads et l’ensemble des données de l’agence s’exportent.',
@@ -68,7 +62,7 @@ export class IntegrationsComponent {
 
   /** Ce qui n'existe pas encore, dit tel quel. */
   readonly notYet = [
-    'Les webhooks qui préviennent vos outils d’un nouveau dossier ou d’un changement d’étape : l’abonnement existe, les événements ne partent pas encore.',
+    'Une API pour relier vos propres outils aux dossiers de l’agence.',
     'La publication directe sur Facebook ou Instagram.',
     'Le lien avec un logiciel de comptabilité.',
   ];
@@ -77,7 +71,7 @@ export class IntegrationsComponent {
     inject(Title).setTitle('Intégrations — Atlas Immobilier');
     inject(Meta).updateTag({
       name: 'description',
-      content: 'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda, une API et vos fichiers Excel ou CSV.',
+      content: 'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda et vos fichiers Excel ou CSV.',
     });
   }
 }

@@ -52,11 +52,12 @@ describe('Vitrine — vague 3 : Nouveautés et Intégrations', () => {
     const titles = [...el.querySelectorAll('.ig-card h2')].map(h => h.textContent?.trim());
     expect(titles).toEqual([
       'WhatsApp Business', 'Mubawab', 'Avito Immobilier',
-      'Google Agenda, Outlook, Apple Calendrier', 'Accès API', 'Excel et CSV',
+      'Google Agenda, Outlook, Apple Calendrier', 'Excel et CSV',
     ]);
     const text = el.textContent ?? '';
     expect(text).toContain('Pas encore disponible');
-    expect(text).toContain('les événements ne partent pas encore');
+    expect(text).toContain('Une API pour relier vos propres outils');
+    expect(text).not.toContain('Accès API');
     expect(el.querySelector('a[href="/biz/aide/diffuser-mubawab-avito"]')).not.toBeNull();
     expect(text).not.toMatch(OVERCLAIMS);
   });
