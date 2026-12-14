@@ -11,6 +11,12 @@ on:
       - '.github/workflows/accessibility-ci.yml'
   workflow_dispatch:
 
+# Les deux jobs commentent la PR (github.rest.issues.createComment) : sans ce droit, le jeton
+# en lecture seule fait échouer l'étape et le job, même quand tous les tests passent.
+permissions:
+  contents: read
+  pull-requests: write
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
