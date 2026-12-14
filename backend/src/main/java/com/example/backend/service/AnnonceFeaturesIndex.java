@@ -19,7 +19,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Rattrapage de {@code annonce.features_index} (V194) pour les annonces dont les équipements ont
+ * Rattrapage de {@code annonce.features_index} (V195) pour les annonces dont les équipements ont
  * été enregistrés avant la colonne : sans lui, elles n'apparaîtraient pas dans la recherche du
  * portail par équipement. Les annonces enregistrées ensuite le reçoivent par {@code
  * Annonce.setFeatures}. Une seule passe au démarrage, sans effet quand tout est à jour.
