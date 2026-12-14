@@ -44,6 +44,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private AgencyInvoiceRepository invoices;
     @Autowired private StripeClient stripeClient;
     @Autowired private SubscriptionService service;
+    @Autowired private BillingSettings billingSettings;
 
     private HttpServer stripe;
     private final List<String> stripeRequests = new CopyOnWriteArrayList<>();
@@ -75,9 +76,11 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                     String reply =
                             path.equals("/v1/customers")
                                     ? "{\"id\":\"cus_test1\"}"
-                                    : path.equals("/v1/checkout/sessions")
-                                            ? "{\"id\":\"cs_test1\",\"url\":\"https://checkout.stripe.test/cs_test1\"}"
-                                            : "{\"id\":\"sub_x\"}";
+                                    : path.equals("/v1/coupons")
+                                            ? "{\"id\":\"co_fondateur1\"}"
+                                            : path.equals("/v1/checkout/sessions")
+                                                    ? "{\"id\":\"cs_test1\",\"url\":\"https://checkout.stripe.test/cs_test1\"}"
+                                                    : "{\"id\":\"sub_x\"}";
                     byte[] out = reply.getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().add("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, out.length);
@@ -90,6 +93,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
 
     @AfterEach
     void tearDown() {
+        billingSettings.setFounderOfferOpen(false);
         stripe.stop(0);
         stripeClient.setBaseUrl("http://127.0.0.1:9");
     }
@@ -175,6 +179,8 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         assertThat(invoice.getDueAt()).isEqualTo(sub().getTrialEndsAt());
         assertThat(invoice.getAmountHtCents()).isEqualTo(148_800);
         assertThat(invoice.getCustomerIce()).isEqualTo("001234567000089");
+        // Offre fondateur fermée : prix public, pas de prix fondateur posé.
+        assertThat(sub().getFounderUntil()).isNull();
 
         String html =
                 as(get("/api/v1/billing/invoices/" + invoice.getId()), "ADMIN")
@@ -223,6 +229,69 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                                 .content("{\"reference\":\"X\"}"),
                         "ADMIN")
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theFounderPriceHalvesTheFirstTwelveMonthsByTransferAndByCard() throws Exception {
+        billingSettings.setFounderOfferOpen(true);
+        as(get("/api/v1/billing/subscription"), "ADMIN")
+                .andExpect(jsonPath("$.founderOfferOpen").value(true))
+                .andExpect(jsonPath("$.founderUntil").doesNotExist())
+                .andExpect(jsonPath("$.founderDiscountPercent").value(50));
+
+        // Virement : la première facture (après l'essai) est à moitié prix, TVA comprise.
+        json(
+                        post("/api/v1/billing/subscription"),
+                        "ADMIN",
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"extraUsers\":2,\"method\":\"TRANSFER\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(89_280))
+                .andExpect(jsonPath("$.view.founderOfferOpen").value(false))
+                .andExpect(jsonPath("$.view.founderUntil").exists());
+        assertThat(sub().getFounderUntil()).isEqualTo(sub().getTrialEndsAt().plusMonths(12));
+        AgencyInvoiceEntity invoice = invoices.findByOrgIdAndStatus(ORG, InvoiceStatus.OPEN).get(0);
+        assertThat(invoice.getAmountHtCents()).isEqualTo(74_400);
+        String html =
+                as(get("/api/v1/billing/invoices/" + invoice.getId()), "ADMIN")
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("Prix fondateur");
+
+        // Carte : le prix Stripe reste le prix public, un coupon de 50 % sur 12 prélèvements.
+        json(
+                        post("/api/v1/billing/subscription"),
+                        "ADMIN",
+                        "{\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"method\":\"CARD\"}")
+                .andExpect(status().isOk());
+        assertThat(stripeRequests.stream().filter(r -> r.startsWith("/v1/coupons")).findFirst())
+                .hasValueSatisfying(
+                        r ->
+                                assertThat(r)
+                                        .contains("percent_off=50")
+                                        .contains("duration=repeating")
+                                        .contains("duration_in_months=12"));
+        assertThat(
+                        stripeRequests.stream()
+                                .filter(r -> r.startsWith("/v1/checkout/sessions"))
+                                .findFirst())
+                .hasValueSatisfying(
+                        r ->
+                                assertThat(r)
+                                        .contains("line_items[0][price_data][unit_amount]=298800")
+                                        .contains("discounts[0][coupon]=co_fondateur1"));
+
+        // Après les 12 mois : prix public, et le prix fondateur n'est pas reposé.
+        AgencySubscriptionEntity s = sub();
+        s.setFounderUntil(LocalDateTime.now().minusDays(1));
+        subscriptions.saveAndFlush(s);
+        json(
+                        post("/api/v1/billing/subscription"),
+                        "ADMIN",
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"extraUsers\":2,\"method\":\"TRANSFER\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(178_560));
+        assertThat(sub().getFounderUntil()).isBefore(LocalDateTime.now());
     }
 
     @Test

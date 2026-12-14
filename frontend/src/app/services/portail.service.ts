@@ -56,6 +56,9 @@ export interface PublicAgency {
   phone: string | null;
   email: string | null;
   website: string | null;
+  /** Marque blanche (SF-13) : couleurs #rrggbb de l'agence ; null : celles d'Atlas. */
+  brandColor?: string | null;
+  accentColor?: string | null;
 }
 
 /** Page publique d'une agence. */
@@ -470,6 +473,11 @@ export class PortailService {
 
   cancelVisit(token: string): Observable<VisitBooking> {
     return this.http.delete<VisitBooking>(`/api/v1/portal/visits/${encodeURIComponent(token)}`);
+  }
+
+  /** Agence servie sur un domaine propre (SF-13) ; 404 pour un domaine qui n'est pas celui d'une agence. */
+  agencyForDomain(host: string): Observable<{ domain: string; path: string }> {
+    return this.http.get<{ domain: string; path: string }>(`/api/v1/portal/domaines/${encodeURIComponent(host)}`);
   }
 
   /** Page publique d'une agence (adresse /agences/<nom>-<clé>). */

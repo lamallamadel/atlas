@@ -19,9 +19,19 @@ public final class Pricing {
             long tvaCents,
             long ttcCents,
             /** Équivalent mensuel hors taxes (le prix affiché sur les cartes de palier). */
-            long monthlyHtCents) {}
+            long monthlyHtCents,
+            /** Remise du prix fondateur appliquée à cette période. */
+            boolean founder) {}
 
     public static Quote quote(Plan plan, BillingPeriod period, int extraUsers) {
+        return quote(plan, period, extraUsers, false);
+    }
+
+    /**
+     * {@code founder} : la période commence avant la fin des 12 mois du prix fondateur ; une ligne
+     * négative retire {@link Plan#FOUNDER_DISCOUNT_PERCENT} % du hors taxes, la TVA suit.
+     */
+    public static Quote quote(Plan plan, BillingPeriod period, int extraUsers, boolean founder) {
         if (extraUsers < 0 || extraUsers > Plan.MAX_EXTRA_USERS) {
             throw new IllegalArgumentException(
                     "EXTRA_USERS_INVALID: entre 0 et "
@@ -51,6 +61,20 @@ public final class Pricing {
                             extraUnit,
                             extraUnit * extraUsers));
         }
+        if (founder) {
+            long subtotal = lines.stream().mapToLong(Line::totalCents).sum();
+            long discount = Math.round(subtotal * Plan.FOUNDER_DISCOUNT_PERCENT / 100.0);
+            lines.add(
+                    new Line(
+                            "Prix fondateur −"
+                                    + Plan.FOUNDER_DISCOUNT_PERCENT
+                                    + " % ("
+                                    + Plan.FOUNDER_MONTHS
+                                    + " premiers mois)",
+                            1,
+                            -discount,
+                            -discount));
+        }
         long ht = lines.stream().mapToLong(Line::totalCents).sum();
         long tva = Math.round(ht * Plan.TVA_PERCENT / 100.0);
         return new Quote(
@@ -61,7 +85,8 @@ public final class Pricing {
                 ht,
                 tva,
                 ht + tva,
-                Math.round((double) ht / months));
+                Math.round((double) ht / months),
+                founder);
     }
 
     static long discounted(long cents, BillingPeriod period) {

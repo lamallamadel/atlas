@@ -97,7 +97,12 @@ public class SubscriptionService {
             long extraUserMonthlyHtCents,
             int annualDiscountPercent,
             int tvaPercent,
-            int graceDays) {}
+            int graceDays,
+            /** Offre fondateur ouverte : choisir maintenant donne droit au prix fondateur. */
+            boolean founderOfferOpen,
+            /** Fin du prix fondateur de l'agence, null si elle n'y a pas droit. */
+            LocalDateTime founderUntil,
+            int founderDiscountPercent) {}
 
     public record Choice(
             Plan plan, BillingPeriod period, Integer extraUsers, PaymentMethod method) {}
@@ -344,7 +349,46 @@ public class SubscriptionService {
                 Plan.EXTRA_USER_CENTS,
                 Plan.ANNUAL_DISCOUNT_PERCENT,
                 Plan.TVA_PERCENT,
-                settings.graceDays());
+                settings.graceDays(),
+                settings.founderOfferOpen() && s.getFounderUntil() == null,
+                s.getFounderUntil(),
+                Plan.FOUNDER_DISCOUNT_PERCENT);
+    }
+
+    /** La période qui commence à {@code start} est au prix fondateur. */
+    static boolean founderAt(AgencySubscriptionEntity s, LocalDateTime start) {
+        return s.getFounderUntil() != null && start != null && start.isBefore(s.getFounderUntil());
+    }
+
+    /** Mois de prix fondateur qui restent à partir de {@code start} (arrondi au mois entamé). */
+    static int founderMonthsLeft(AgencySubscriptionEntity s, LocalDateTime start) {
+        if (!founderAt(s, start)) {
+            return 0;
+        }
+        long months = java.time.temporal.ChronoUnit.MONTHS.between(start, s.getFounderUntil());
+        if (start.plusMonths(months).isBefore(s.getFounderUntil())) {
+            months++;
+        }
+        return (int) Math.min(Plan.FOUNDER_MONTHS, Math.max(1, months));
+    }
+
+    /** Début de la première période payée : fin de la couverture (essai), ou maintenant. */
+    private LocalDateTime nextPeriodStart(AgencySubscriptionEntity s) {
+        LocalDateTime now = now();
+        LocalDateTime covered = access(s).coveredUntil();
+        return covered == null || covered.isBefore(now) ? now : covered;
+    }
+
+    /**
+     * Premier choix d'offre pendant l'offre fondateur : 12 mois à moitié prix à partir de la
+     * première période payée. Une agence qui a déjà eu une offre, ou déjà un prix fondateur, n'en
+     * reçoit pas d'autre.
+     */
+    private void grantFounderIfOpen(AgencySubscriptionEntity s) {
+        if (settings.founderOfferOpen() && s.getFounderUntil() == null && s.getPlan() == null) {
+            s.setFounderUntil(nextPeriodStart(s).plusMonths(Plan.FOUNDER_MONTHS));
+            subscriptions.save(s);
+        }
     }
 
     static List<PlanOffer> offers() {
@@ -423,6 +467,7 @@ public class SubscriptionService {
                     "COMPLIMENTARY: l'accès de votre agence est offert, rien à payer.");
         }
         requireSeats(orgId, choice.plan().includedUsers() + extra);
+        grantFounderIfOpen(s);
         return choice.method() == PaymentMethod.CARD
                 ? chooseCard(s, quote)
                 : chooseTransfer(s, quote);
@@ -461,7 +506,7 @@ public class SubscriptionService {
             s.setStatus(SubscriptionStatus.ACTIVE);
         }
         voidOpenInvoices(s.getOrgId());
-        issueNextTransferInvoice(s, quote, true);
+        issueNextTransferInvoice(s, true);
         subscriptions.save(s);
         return new ChoiceResult(view(s), null);
     }
@@ -472,13 +517,15 @@ public class SubscriptionService {
      * délai de grâce court ensuite. {@code force} : émise même si l'échéance est lointaine.
      */
     private AgencyInvoiceEntity issueNextTransferInvoice(
-            AgencySubscriptionEntity s, Pricing.Quote quote, boolean force) {
+            AgencySubscriptionEntity s, boolean force) {
         LocalDateTime now = now();
-        LocalDateTime covered = access(s).coveredUntil();
-        LocalDateTime start = covered == null || covered.isBefore(now) ? now : covered;
+        LocalDateTime start = nextPeriodStart(s);
         if (!force && start.isAfter(now.plusDays(settings.renewalNoticeDays()))) {
             return null;
         }
+        Pricing.Quote quote =
+                Pricing.quote(
+                        s.getPlan(), s.getBillingPeriod(), s.getExtraUsers(), founderAt(s, start));
         // Plus couverte : une semaine pour payer (l'accès reste en lecture seule jusqu'au
         // paiement).
         LocalDateTime due = start.equals(now) ? now.plusDays(7) : start;
@@ -553,6 +600,16 @@ public class SubscriptionService {
         if (covered != null && covered.isAfter(now().plusHours(STRIPE_MIN_TRIAL_HOURS))) {
             p.put("subscription_data[trial_end]", String.valueOf(covered.toEpochSecond(offset())));
         }
+        // Prix fondateur : le prix Stripe reste le prix public, un coupon retire la remise sur les
+        // prélèvements mensuels qui restent dans les 12 mois, ou sur la première année.
+        int founderMonths = founderMonthsLeft(s, nextPeriodStart(s));
+        if (founderMonths > 0) {
+            p.put(
+                    "discounts[0][coupon]",
+                    stripe.createFounderCoupon(
+                            Plan.FOUNDER_DISCOUNT_PERCENT,
+                            quote.period() == BillingPeriod.ANNUAL ? null : founderMonths));
+        }
         String base = settings.publicBaseUrl();
         p.put("success_url", base + "/pro/parametres/abonnement?paiement=ok");
         p.put("cancel_url", base + "/pro/parametres/abonnement?paiement=annule");
@@ -619,8 +676,7 @@ public class SubscriptionService {
         s.setCancelAtPeriodEnd(false);
         s.setStatus(SubscriptionStatus.ACTIVE);
         if (s.getPaymentMethod() == PaymentMethod.TRANSFER) {
-            issueNextTransferInvoice(
-                    s, Pricing.quote(s.getPlan(), s.getBillingPeriod(), s.getExtraUsers()), true);
+            issueNextTransferInvoice(s, true);
         }
         subscriptions.save(s);
         return view(s);
@@ -810,7 +866,12 @@ public class SubscriptionService {
             log.warn("Facture Stripe payée pour un abonnement inconnu");
             return;
         }
-        Pricing.Quote quote = Pricing.quote(s.getPlan(), s.getBillingPeriod(), s.getExtraUsers());
+        Pricing.Quote quote =
+                Pricing.quote(
+                        s.getPlan(),
+                        s.getBillingPeriod(),
+                        s.getExtraUsers(),
+                        founderAt(s, periodStart));
         LocalDateTime now = now();
         AgencyInvoiceEntity i =
                 invoiceService.issue(
@@ -873,11 +934,7 @@ public class SubscriptionService {
                     && s.getPaymentMethod() == PaymentMethod.TRANSFER
                     && s.getPlan() != null
                     && !hasOpen.containsKey(s.getOrgId())) {
-                if (issueNextTransferInvoice(
-                                s,
-                                Pricing.quote(s.getPlan(), s.getBillingPeriod(), s.getExtraUsers()),
-                                false)
-                        != null) {
+                if (issueNextTransferInvoice(s, false) != null) {
                     sent++;
                 }
             }

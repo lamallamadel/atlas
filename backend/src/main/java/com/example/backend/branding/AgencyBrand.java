@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /**
  * Ce que les clients voient d'une agence : nom, logo et coordonnées saisis dans Paramètres →
- * Informations. Les couleurs restent celles d'Atlas (lot 4 : logo seulement).
+ * Informations, avec ses couleurs de marque (SF-13) ; null : celles d'Atlas.
  *
  * @param key clé publique stable, fin de l'adresse de la page agence
  */
@@ -22,7 +22,38 @@ public record AgencyBrand(
         String email,
         String website,
         boolean hasLogo,
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt,
+        String brandColor,
+        String accentColor) {
+
+    /** Agence sans couleurs propres. */
+    public AgencyBrand(
+            String orgId,
+            String key,
+            String name,
+            boolean verified,
+            String addressLine,
+            String city,
+            String phone,
+            String email,
+            String website,
+            boolean hasLogo,
+            LocalDateTime updatedAt) {
+        this(
+                orgId,
+                key,
+                name,
+                verified,
+                addressLine,
+                city,
+                phone,
+                email,
+                website,
+                hasLogo,
+                updatedAt,
+                null,
+                null);
+    }
 
     /** Adresse de la page publique sur le portail : {@code /agences/agence-iberia-k3m9p2qa}. */
     public String path() {

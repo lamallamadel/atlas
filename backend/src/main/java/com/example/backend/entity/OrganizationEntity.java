@@ -78,6 +78,14 @@ public class OrganizationEntity {
     @Column(name = "website", length = 255)
     private String website;
 
+    /** Couleur principale de l'agence (#RRGGBB) ; null : celle d'Atlas. */
+    @Column(name = "brand_color", length = 7)
+    private String brandColor;
+
+    /** Couleur d'accent de l'agence (#RRGGBB), boutons ; null : celle d'Atlas. */
+    @Column(name = "accent_color", length = 7)
+    private String accentColor;
+
     @Column(name = "logo_path", length = 500)
     private String logoPath;
 
@@ -286,6 +294,22 @@ public class OrganizationEntity {
 
     public void setContactEmail(String contactEmail) {
         this.contactEmail = contactEmail;
+    }
+
+    public String getBrandColor() {
+        return brandColor;
+    }
+
+    public void setBrandColor(String brandColor) {
+        this.brandColor = brandColor;
+    }
+
+    public String getAccentColor() {
+        return accentColor;
+    }
+
+    public void setAccentColor(String accentColor) {
+        this.accentColor = accentColor;
     }
 
     public String getWebsite() {

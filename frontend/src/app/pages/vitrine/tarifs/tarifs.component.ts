@@ -30,6 +30,15 @@ export class TarifsComponent {
   /** Mêmes points clés sur chaque carte : toutes les fonctions sont dans chaque palier (décision du 13/12/2026). */
   private static readonly KEY_FEATURES = ['Toutes les fonctions incluses', 'Bourse aux mandats', 'WhatsApp Business dans le dossier client, pour toute l’équipe', 'CRM, pipeline, relances et visites réservées en ligne', 'Portail Atlas Immobilier et page de l’agence'];
 
+  /**
+   * Prix fondateur (décision du 2026-12-14) : −50 % pendant les 12 premiers mois payés, pour toute
+   * agence qui s'abonne pendant l'offre de lancement, sans limite d'agences. Le serveur l'applique
+   * (`Plan.FOUNDER_DISCOUNT_PERCENT`, `atlas.billing.founder-offer.enabled`) ; quand l'offre
+   * ferme, passer `founderOffer` à false.
+   */
+  readonly founderOffer = true;
+  readonly founderPercent = 50;
+
   readonly plans = [
     {
       name: 'Essentiel',
@@ -73,6 +82,7 @@ export class TarifsComponent {
 
   readonly addons = [
     { label: 'Utilisateur supplémentaire, sur tous les paliers', price: '99 MAD HT / mois' },
+    { label: 'Prix fondateur, pour toutes les agences qui s’abonnent pendant l’offre de lancement', price: '−50 % pendant 12 mois' },
     { label: 'Abonnement annuel', price: '−20 %' },
     { label: 'Paiement par carte bancaire ou par virement sur facture', price: 'Au choix' },
     { label: 'Plus de 80 utilisateurs ou plusieurs agences', price: 'Nous contacter' },
@@ -82,6 +92,7 @@ export class TarifsComponent {
     { q: 'Comment fonctionne la période d\'essai ?', a: 'Vous avez 14 jours d\'essai gratuit, toutes fonctions comprises, sans carte bancaire. Choisissez votre palier avant la fin de l\'essai pour continuer sans interruption.' },
     { q: 'Que se passe-t-il si je ne paie pas à temps ?', a: 'Vous gardez un accès complet pendant 7 jours après l\'échéance. Ensuite, l\'agence passe en lecture seule : vos données restent visibles, vos annonces en ligne et les demandes de vos clients continuent d\'arriver, mais rien ne peut être créé ni modifié avant le règlement.' },
     { q: 'Puis-je changer de palier en cours d\'abonnement ?', a: 'Oui, à tout moment depuis Paramètres → Abonnement. Le nouveau palier s\'applique à la prochaine échéance.' },
+    { q: 'Comment fonctionne le prix fondateur ?', a: 'Toute agence qui choisit son palier pendant l\'offre de lancement paie moitié prix pendant ses 12 premiers mois payés, à partir de la fin de l\'essai. Il n\'y a pas de nombre limité d\'agences. La remise s\'ajoute à celle de l\'abonnement annuel. Ensuite, le prix du palier s\'applique.' },
     { q: 'Comment payer ?', a: 'Par carte bancaire (prélèvement automatique à chaque échéance) ou par virement : une facture en dirhams, TVA comprise, vous est envoyée avant chaque échéance avec le RIB d\'Atlas.' },
     { q: 'Proposez-vous des tarifs pour les groupes et réseaux ?', a: 'Le palier Réseau couvre 30 utilisateurs, et chaque utilisateur en plus coûte 99 MAD HT par mois. Au-delà, ou pour plusieurs agences, contactez notre équipe.' },
     { q: 'Quel est le délai de mise en service ?', a: 'Votre espace est opérationnel en moins de 24h. Notre équipe vous accompagne lors de la mise en route.' },
@@ -106,4 +117,9 @@ export class TarifsComponent {
   }
 
   get price() { return (p: typeof this.plans[0]) => this.annual ? p.annual : p.monthly; }
+
+  /** Prix des 12 premiers mois avec le prix fondateur, arrondi au dirham comme sur la facture. */
+  founderPrice(p: typeof this.plans[0]): number {
+    return Math.round(this.price(p) * (100 - this.founderPercent) / 100);
+  }
 }

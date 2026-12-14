@@ -15,8 +15,10 @@ import {
   SubscriptionView,
   daysUntil,
   longDate,
+  founderApplies,
   mad,
   quote,
+  MessageQuotaStatus,
 } from '../../services/billing-api.service';
 
 interface Badge { status: DsBadgeStatus; label: string }
@@ -137,6 +139,11 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
               Toutes les fonctions sont comprises dans chaque palier ; seul le nombre d’utilisateurs change. Prix hors taxes, TVA de {{ v.tvaPercent }} % en plus.
               @if (v.plan) { Un changement s’applique à la prochaine échéance. }
             </p>
+            @if (founder()) {
+              <p class="sb-founder">
+                <strong>Prix fondateur</strong> : −{{ v.founderDiscountPercent }} % sur vos 12 premiers mois payés{{ v.founderUntil ? ', jusqu’au ' + date(v.founderUntil) : '' }}.
+              </p>
+            }
 
             <fieldset class="sb-period">
               <legend class="sr-only">Durée de l’abonnement</legend>
@@ -193,6 +200,9 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
 
             @if (total(); as t) {
               <dl class="sb-total" aria-live="polite">
+                @if (t.founderDiscount) {
+                  <div><dt>Prix fondateur −{{ v.founderDiscountPercent }} %</dt><dd>−{{ money(t.founderDiscount) }}</dd></div>
+                }
                 <div><dt>Total HT</dt><dd>{{ money(t.ht) }}</dd></div>
                 <div><dt>TVA {{ v.tvaPercent }} %</dt><dd>{{ money(t.tva) }}</dd></div>
                 <div class="sb-total__ttc"><dt>À payer {{ period() === 'ANNUAL' ? 'par an' : 'par mois' }}</dt><dd>{{ money(t.ttc) }} TTC</dd></div>
@@ -206,6 +216,20 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
               </ds-button>
             </div>
           </form>
+        </ds-card>
+      }
+
+      @if (quota(); as q) {
+        <ds-card [pad]="true" elevation="xs">
+          <div class="sb-card">
+            <h3 class="sb-title">Messages WhatsApp et SMS</h3>
+            @if (q.counted) {
+              <p class="sb-quota" data-testid="message-quota">{{ q.usedUnits }} sur {{ q.includedUnits + q.packUnits }} messages utilisés ce mois, {{ q.remainingUnits }} restants.</p>
+              <p class="sb-muted">Un SMS compte pour {{ q.smsUnits }} messages. Les réponses dans les 24 h qui suivent le message d’un client ne sont pas comptées. Au-delà, l’équipe Atlas peut ajouter un pack de {{ q.packSize }} messages à {{ money(q.packPriceHtCents) }} HT.</p>
+            } @else {
+              <p class="sb-muted" data-testid="message-quota">Vos messages passent par vos propres comptes WhatsApp et SMS : ils vous sont facturés directement et ne sont pas comptés.</p>
+            }
+          </div>
         </ds-card>
       }
 
@@ -245,6 +269,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
     .sb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
     .sb-title { margin: 0; font-size: var(--ds-text-lg); font-weight: 600; color: var(--ds-text); }
     .sb-lead { margin: 0; font-size: var(--ds-text-base); color: var(--ds-text); }
+    .sb-quota { margin: 0; font-weight: 600; }
     .sb-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
     .sb-error { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-error); }
     .sb-label { font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
@@ -266,6 +291,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
     .sb-seg:focus-within { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
     .sb-seg--on { background: var(--ds-surface); color: var(--ds-text); box-shadow: var(--ds-shadow-sm); }
     .sb-save { font-size: var(--ds-text-xs); color: var(--ds-success); }
+    .sb-founder { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-success-hl); color: var(--ds-success); font-size: var(--ds-text-sm); }
     .sb-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); }
     .sb-plan { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-5) var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); cursor: pointer; }
     .sb-plan:hover { border-color: var(--ds-text-muted); }
@@ -311,6 +337,7 @@ export class SubscriptionSettingsComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
+  readonly quota = signal<MessageQuotaStatus | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly view = signal<SubscriptionView | null>(null);
   readonly invoices = signal<InvoiceRow[]>([]);
@@ -335,7 +362,13 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     const v = this.view();
     const o = this.offer();
     if (!v || !o) return null;
-    return quote(o, this.period(), this.extra(), v.extraUserMonthlyHtCents, v.annualDiscountPercent, v.tvaPercent);
+    const founderPercent = founderApplies(v) ? (v.founderDiscountPercent ?? 0) : 0;
+    return quote(o, this.period(), this.extra(), v.extraUserMonthlyHtCents, v.annualDiscountPercent, v.tvaPercent, founderPercent);
+  });
+
+  readonly founder = computed(() => {
+    const v = this.view();
+    return !!v && founderApplies(v);
   });
 
   /** Membres actifs au-delà des utilisateurs choisis (null si assez de place ou inconnu). */
@@ -409,6 +442,8 @@ export class SubscriptionSettingsComponent implements OnDestroy {
 
   constructor() {
     this.load();
+    // Lu une fois : une page sans compteur reste utilisable.
+    this.api.messageQuota().subscribe({ next: (q) => this.quota.set(q), error: () => this.quota.set(null) });
   }
 
   ngOnDestroy(): void {

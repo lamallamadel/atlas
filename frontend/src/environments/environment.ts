@@ -9,6 +9,12 @@ export const environment = {
   vitrine: {
     selfServiceTrial: false,
   },
+  /**
+   * Noms d'hôte d'Atlas (sans le domaine propre d'une agence) : l'accueil du portail n'y cherche pas
+   * d'agence. À compléter avec le domaine d'Atlas une fois choisi ; vide, l'accueil pose la question
+   * une fois par visite et le serveur répond 404.
+   */
+  platformHosts: [] as string[],
   vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
   oidc: {
     enabled: true,

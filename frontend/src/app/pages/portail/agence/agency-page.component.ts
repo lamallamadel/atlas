@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -6,6 +8,8 @@ import { DsBadgeComponent, DsIconComponent } from '../../../design-system';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { AgencyPage, Listing, PortailService, telHref, websiteLabel } from '../../../services/portail.service';
+import { ThemeService } from '../../../services/theme.service';
+import { agencyThemeVars } from '../../../utils/agency-theme';
 
 /** Annonces chargées par « Afficher plus ». */
 const PAGE = 9;
@@ -21,7 +25,7 @@ const PAGE = 9;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, TranslatePipe, DsBadgeComponent, DsIconComponent],
   template: `
-    <div class="ag-page">
+    <div class="ag-page" [style]="brandVars()">
       @if (page(); as p) {
         <header class="ag-head">
           @if (p.agency.logoUrl) {
@@ -179,6 +183,12 @@ export class AgencyPageComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);
 
   readonly page = signal<AgencyPage | null>(null);
+  private readonly dark = toSignal(inject(ThemeService).currentTheme$.pipe(map((t) => t === 'dark')), { initialValue: false });
+  /** Marque blanche (SF-13) : la page prend les couleurs de l'agence, en thème clair. */
+  readonly brandVars = computed(() => {
+    const a = this.page()?.agency;
+    return !a || this.dark() ? null : agencyThemeVars(a.brandColor, a.accentColor);
+  });
   readonly notFound = signal(false);
   readonly listings = signal<Listing[]>([]);
   readonly total = signal(0);

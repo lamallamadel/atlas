@@ -81,9 +81,14 @@ Un forfait mensuel par agence selon le nombre d'utilisateurs inclus, **toutes le
 - Essai : 14 jours (`atlas.billing.trial-days`), à l'inscription en libre-service.
 - Paiement par carte (Stripe) ou par virement sur facture.
 
-### Prix fondateur (décidé le 2026-12-14, pas encore codé)
+### Prix fondateur (décidé le 2026-12-14)
 
-Une remise de lancement a été décidée ; ses paramètres (taux, durée, nombre d'agences) sont dans le journal des décisions du pilotage (hors dépôt). Rien n'est encore construit : ni le code de remise dans `Pricing`, ni la mention sur la page Tarifs, ni sa fin automatique. À spécifier avec la page Tarifs avant le lancement.
+- **Règle** : −50 % (`Plan.FOUNDER_DISCOUNT_PERCENT`) sur les 12 premiers mois payés (`Plan.FOUNDER_MONTHS`), pour toute agence qui choisit son offre pendant que l'offre est ouverte, sans limite du nombre d'agences. La remise s'ajoute à celle de l'abonnement annuel.
+- **Ouverture** : `atlas.billing.founder-offer.enabled` (variable `ATLAS_BILLING_FOUNDER_OFFER_ENABLED`, `true` par défaut). La fermer n'enlève rien aux agences qui en ont déjà le droit.
+- **Droit** : au premier choix d'offre, `agency_subscription.founder_until` = début de la première période payée (fin de l'essai) + 12 mois. Une agence qui a déjà une offre ou un prix fondateur n'en reçoit pas d'autre.
+- **Facturation** : une période qui commence avant `founder_until` porte une ligne « Prix fondateur −50 % (12 premiers mois) » négative sur le hors taxes ; la TVA suit (`Pricing.quote(…, founder)`). Par carte, le prix Stripe reste le prix public et un coupon Stripe de 50 % couvre les prélèvements mensuels restants, ou la première année.
+- **Affichage** : page Tarifs de la vitrine (bandeau, prix barré, FAQ) et Paramètres → Abonnement (mention et ligne de remise dans le total). La vitrine garde un interrupteur `founderOffer` à passer à `false` quand l'offre ferme.
+- **Migration** : `V196__Founder_price.sql` (colonne `founder_until`).
 
 ### Messages WhatsApp et SMS inclus (décidé et validé le 2026-12-14)
 
@@ -104,7 +109,8 @@ Une remise de lancement a été décidée ; ses paramètres (taux, durée, nombr
 - **Hors quota** : les réponses de l'agent dans la fenêtre de 24 h (Meta en offre 1 000 par numéro et par mois, au-delà au tarif utilitaire) ; les codes de signature du propriétaire, envoyés et payés par la plateforme.
 - **Au-delà du quota** : pack de 500 messages à 250 MAD HT (0,50 MAD le message), ou blocage des envois à modèle jusqu'au mois suivant si l'agence n'achète pas de pack. Les réponses dans la fenêtre de 24 h ne sont jamais bloquées.
 - **Hypothèses de coût** : tarifs Meta pour le Maroc au 2026-10-01 (marketing 0,0414 USD, utilitaire et authentification 0,0230 USD par message délivré), SMS Twilio vers le Maroc 0,2244 USD ; 1 USD ≈ 9,3 MAD (à ajuster) ; mélange 80 % utilitaire, 20 % marketing ; « au pire » = 100 % marketing. Usage estimé : environ 75 messages payants par agent actif et par mois (30 accusés de réception, 30 confirmations et rappels de visite, 10 pitchs hors fenêtre, 5 invitations).
-- **Écart avec le code** : le compte de l'agence existe déjà (`whatsapp_provider_config`, `sms_provider_config` par organisation). Le compte Atlas pour une agence reste à construire : choix du compte à l'installation, envoi par les comptes d'Atlas (Atlas fournisseur technique Meta avec sa ligne de crédit, ou numéro partagé ; sous-comptes Twilio d'Atlas), et compteur mensuel par agence et par catégorie. Le compteur existant (`whatsapp_rate_limit`) limite le débit sur 24 h, il ne compte pas le mois. Voir SF-09, EX-MSG-012 et EX-MSG-014.
+- **Livré (compteur)** : table `message_quota_usage` (une ligne par agence et par mois, migration V197) et colonne `billing_mode` (`AGENCY` par défaut, ou `ATLAS`) sur `whatsapp_provider_config` et `sms_provider_config`. En mode `ATLAS`, un message à modèle réussi compte 1, un SMS 10 ; une réponse libre dans la fenêtre de 24 h n'est pas comptée. Au-delà du quota et des packs du mois, l'envoi échoue avec `MESSAGE_QUOTA_EXCEEDED` sans appeler Meta ni Twilio. L'agence reçoit une alerte à 80 % puis à 100 %. Elle voit son compteur dans Paramètres → Abonnement (`GET /api/v1/message-quota`). L'équipe Atlas pose le mode (`PUT /api/v1/admin/message-quota/{orgId}/mode`) et ajoute des packs (`POST /api/v1/admin/message-quota/{orgId}/packs`). Le paiement du pack n'est pas branché : ce point d'appel est l'endroit où le brancher.
+- **Écart avec le code (avant le compteur)** : le compte de l'agence existe déjà (`whatsapp_provider_config`, `sms_provider_config` par organisation). Le compte Atlas pour une agence reste à construire : choix du compte à l'installation, envoi par les comptes d'Atlas (Atlas fournisseur technique Meta avec sa ligne de crédit, ou numéro partagé ; sous-comptes Twilio d'Atlas), et compteur mensuel par agence et par catégorie. Le compteur existant (`whatsapp_rate_limit`) limite le débit sur 24 h, il ne compte pas le mois. Voir SF-09, EX-MSG-012 et EX-MSG-014.
 
 ### Visibilité des modules au lancement (décision du 2026-12-14)
 

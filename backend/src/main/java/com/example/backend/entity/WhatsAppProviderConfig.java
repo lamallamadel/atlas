@@ -50,6 +50,15 @@ public class WhatsAppProviderConfig extends BaseEntity {
     @Column(name = "enabled", nullable = false)
     private Boolean enabled = true;
 
+    /**
+     * Qui paie les messages : l'agence (ses comptes, hors quota) ou Atlas (quota du palier). Posé
+     * par l'équipe Atlas quand elle branche l'agence sur un compte d'Atlas.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "billing_mode", nullable = false, length = 16)
+    private com.example.backend.messagequota.MessageBillingMode billingMode =
+            com.example.backend.messagequota.MessageBillingMode.AGENCY;
+
     public Long getId() {
         return id;
     }
@@ -140,5 +149,13 @@ public class WhatsAppProviderConfig extends BaseEntity {
 
     public void setVerifiedAt(java.time.LocalDateTime verifiedAt) {
         this.verifiedAt = verifiedAt;
+    }
+
+    public com.example.backend.messagequota.MessageBillingMode getBillingMode() {
+        return billingMode;
+    }
+
+    public void setBillingMode(com.example.backend.messagequota.MessageBillingMode billingMode) {
+        this.billingMode = billingMode;
     }
 }
