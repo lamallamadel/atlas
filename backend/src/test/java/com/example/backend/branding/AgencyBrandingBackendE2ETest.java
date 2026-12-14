@@ -185,6 +185,45 @@ class AgencyBrandingBackendE2ETest extends BaseBackendE2ETest {
                 .isZero();
     }
 
+    private org.springframework.test.web.servlet.ResultActions identity(String body)
+            throws Exception {
+        return mockMvc.perform(
+                put("/api/v1/agency/identity")
+                        .header(TENANT_HEADER, ORG)
+                        .with(jwtAs(ORG, "u-man", "MANAGER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
+    }
+
+    @Test
+    void theAgencyColoursReachItsPortalPageAndTooLightColoursAreRefused() throws Exception {
+        identity("{\"name\":\"Agence du Port\",\"brandColor\":\"#1B4D3E\","
+                        + "\"accentColor\":\"8a2be2\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.brandColor").value("#1b4d3e"))
+                .andExpect(jsonPath("$.accentColor").value("#8a2be2"));
+        String key = organizations.findByOrgId(ORG).orElseThrow().getPublicKey();
+        JsonNode page = json("/api/v1/portal/agences/agence-du-port-" + key);
+        assertThat(page.at("/agency/brandColor").asText()).isEqualTo("#1b4d3e");
+        assertThat(page.at("/agency/accentColor").asText()).isEqualTo("#8a2be2");
+
+        // Un texte blanc sur un jaune clair ne se lit pas : refusé, rien n'est changé.
+        identity("{\"name\":\"Agence du Port\",\"brandColor\":\"#ffd54f\"}")
+                .andExpect(status().isBadRequest());
+        identity("{\"name\":\"Agence du Port\",\"accentColor\":\"rouge\"}")
+                .andExpect(status().isBadRequest());
+        assertThat(organizations.findByOrgId(ORG).orElseThrow().getBrandColor())
+                .isEqualTo("#1b4d3e");
+
+        // Couleurs retirées : celles d'Atlas reviennent.
+        identity("{\"name\":\"Agence du Port\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.brandColor").doesNotExist());
+        JsonNode cleared =
+                json("/api/v1/portal/agences/agence-du-port-" + key).at("/agency/brandColor");
+        assertThat(cleared.isNull() || cleared.isMissingNode()).isTrue();
+    }
+
     @Test
     void renamingTheAgencyRenamesItsMarketplaceProfileToo() throws Exception {
         AgencyProfileEntity p = new AgencyProfileEntity();

@@ -136,7 +136,9 @@ public class AgencyBrandService {
                 blankToNull(o.getContactEmail()),
                 blankToNull(o.getWebsite()),
                 o.getLogoPath() != null,
-                o.getUpdatedAt());
+                o.getUpdatedAt(),
+                o.getBrandColor(),
+                o.getAccentColor());
     }
 
     private Optional<Logo> read(OrganizationEntity o) {

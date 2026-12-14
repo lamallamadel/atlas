@@ -63,7 +63,9 @@ public class AccountService {
             String roleLabel,
             String orgId,
             String agencyName,
-            boolean agencyVerified) {}
+            boolean agencyVerified,
+            String brandColor,
+            String accentColor) {}
 
     public record ProfileUpdate(String phone, String bio) {}
 
@@ -78,7 +80,9 @@ public class AccountService {
             boolean hasLogo,
             boolean verified,
             boolean canEdit,
-            String publicPath) {}
+            String publicPath,
+            String brandColor,
+            String accentColor) {}
 
     public record AgencyIdentityUpdate(
             String name,
@@ -86,7 +90,9 @@ public class AccountService {
             String city,
             String phone,
             String email,
-            String website) {}
+            String website,
+            String brandColor,
+            String accentColor) {}
 
     public record ImageContent(InputStream stream, String contentType) {}
 
@@ -173,7 +179,9 @@ public class AccountService {
                 role == null ? null : role.label(),
                 orgId,
                 agencyName(org, orgId),
-                org != null && org.isVerified());
+                org != null && org.isVerified(),
+                org == null ? null : org.getBrandColor(),
+                org == null ? null : org.getAccentColor());
     }
 
     @Transactional
@@ -234,7 +242,8 @@ public class AccountService {
         boolean canEdit = AccessPolicy.isManagerOrAdmin();
         if (org == null) {
             return new AgencyIdentityView(
-                    orgId, orgId, null, null, null, null, null, false, false, canEdit, null);
+                    orgId, orgId, null, null, null, null, null, false, false, canEdit, null, null,
+                    null);
         }
         return new AgencyIdentityView(
                 orgId,
@@ -252,7 +261,9 @@ public class AccountService {
                         ? null
                         : brands.brand(orgId)
                                 .map(com.example.backend.branding.AgencyBrand::path)
-                                .orElse(null));
+                                .orElse(null),
+                org.getBrandColor(),
+                org.getAccentColor());
     }
 
     @Transactional
@@ -279,6 +290,12 @@ public class AccountService {
         org.setContactPhone(phone(update.phone(), "Le téléphone de l'agence"));
         org.setContactEmail(email(update.email()));
         org.setWebsite(website(update.website()));
+        org.setBrandColor(
+                com.example.backend.branding.BrandColors.normalize(
+                        update.brandColor(), "La couleur principale"));
+        org.setAccentColor(
+                com.example.backend.branding.BrandColors.normalize(
+                        update.accentColor(), "La couleur d'accent"));
         organizations.save(org);
         return agency();
     }

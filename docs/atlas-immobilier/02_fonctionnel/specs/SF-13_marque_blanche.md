@@ -1,7 +1,7 @@
 # SF-13 Marque blanche : l'agence à son nom devant ses clients
 
 > **Type** : AS-IS partiel + TO-BE  
-> **Statut** : Partiel. Le logo et la présentation de l'agence sont livrés (lot 4) ; couleurs, feuille de style, domaine propre et expéditeur d'e-mail existent côté serveur sans écran. **Décision produit du 2026-12-14 : marque blanche complète au lancement, logo, couleurs et domaine propre à l'agence** (« Tout, avec domaine »).  
+> **Statut** : Partiel. Le logo et la présentation de l'agence sont livrés (lot 4) ; couleurs et domaine propre ont leur écran (Paramètres → Informations) ; certificat à la demande et expéditeur d'e-mail de l'agence restent à faire. **Décision produit du 2026-12-14 : marque blanche complète au lancement, logo, couleurs et domaine propre à l'agence** (« Tout, avec domaine »).  
 > **Source de vérité** : Oui (ce que l'agence peut personnaliser)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-14, sur `master` au commit `ab3cf33`  
@@ -28,10 +28,10 @@ Aujourd'hui, une agence met son logo et ses coordonnées : ils apparaissent sur 
 | EX-MB-001 | L'agence charge son logo et son identité ; le logo apparaît sur sa page du portail. | Livré |
 | EX-MB-002 | La fiche imprimable d'un bien et les courriers portent l'en-tête de l'agence. | Livré |
 | EX-MB-003 | Les e-mails envoyés au nom de l'agence utilisent sa mise en page (logo, coordonnées). | Livré |
-| EX-MB-004 | L'application et le portail prennent les couleurs de l'agence. | Serveur seulement (`/api/v1/admin/white-label/{orgId}/theme`), écran à faire |
-| EX-MB-005 | L'agence sert son espace sur son propre domaine, avec certificat. | Serveur seulement (`/api/v1/custom-domains`, `/ssl`), écran et procédure à faire |
+| EX-MB-004 | L'application et le portail prennent les couleurs de l'agence. | Livré : couleur principale et couleur d'accent dans Paramètres → Informations (`organization.brand_color`, `accent_color`, migration V194), appliquées à l'application en thème clair et à la page de l'agence du portail. Une couleur qui offre moins de 4,5:1 sous un texte blanc est refusée |
+| EX-MB-005 | L'agence sert son espace sur son propre domaine, avec certificat. | Livré côté application : l'administrateur ajoute son domaine, voit les enregistrements CNAME et TXT, vérifie ; un domaine vérifié ouvre la page de l'agence (`GET /api/v1/portal/domaines/{host}`). Reste côté serveur web : émettre le certificat à la demande, en demandant d'abord `GET /api/v1/portal/domaines/tls?domain=` (200 = domaine vérifié) |
 | EX-MB-006 | Les e-mails partent d'une adresse de l'agence. | Champ stocké (`email_from_*`), envoi à vérifier |
-| EX-MB-007 | L'administrateur d'agence règle lui-même sa marque blanche depuis l'application. | À faire (`white-label.service.ts` n'est utilisé par aucun écran) |
+| EX-MB-007 | L'administrateur d'agence règle lui-même sa marque blanche depuis l'application. | Livré : logo, couleurs (administrateur et managers) et domaine propre (administrateur) dans Paramètres → Informations |
 
 ## 4. Règles
 

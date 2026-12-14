@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.repository.CustomDomainMappingRepository;
+import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.support.AgencyStates;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -35,6 +37,7 @@ class CustomDomainActionsBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private AgencyStates agencies;
     @Autowired private CustomDomainMappingRepository domains;
+    @Autowired private OrganizationRepository organizations;
     @PersistenceContext private EntityManager entityManager;
 
     private MockHttpServletRequestBuilder as(
@@ -77,6 +80,43 @@ class CustomDomainActionsBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isNoContent());
         entityManager.flush();
         assertThat(domains.findByDomain(DOMAIN)).isEmpty();
+    }
+
+    @Test
+    void theDomainShowsTheAgencyPageOnlyOnceItsDnsIsVerified() throws Exception {
+        OrganizationEntity org = new OrganizationEntity();
+        org.setOrgId(A);
+        org.setOrgType(OrganizationEntity.TYPE_AGENCY);
+        org.setDisplayName("Immo A");
+        organizations.save(org);
+        add(A, DOMAIN);
+        mockMvc.perform(as(get(BASE + "/" + DOMAIN), A, "ADMIN"))
+                .andExpect(jsonPath("$.cnameTarget").value("app.atlas-crm.com"));
+
+        // Avant la vérification : ni page, ni certificat.
+        mockMvc.perform(get("/api/v1/portal/domaines/" + DOMAIN)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/portal/domaines/tls").param("domain", DOMAIN))
+                .andExpect(status().isNotFound());
+
+        var mapping = domains.findByDomain(DOMAIN).orElseThrow();
+        mapping.setDnsConfigured(true);
+        mapping.setStatus("ssl_pending");
+        domains.save(mapping);
+        entityManager.flush();
+        entityManager.clear();
+
+        String key = organizations.findByOrgId(A).orElseThrow().getPublicKey();
+        mockMvc.perform(get("/api/v1/portal/domaines/Immo-A.atlas-test.invalid"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.domain").value(DOMAIN))
+                .andExpect(jsonPath("$.path").value(org.hamcrest.Matchers.endsWith("-" + key)));
+        mockMvc.perform(get("/api/v1/portal/domaines/tls").param("domain", DOMAIN))
+                .andExpect(status().isOk());
+        mockMvc.perform(
+                        get("/api/v1/portal/domaines/tls")
+                                .param("domain", "autre.atlas-test.invalid"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/portal/domaines/tls")).andExpect(status().isNotFound());
     }
 
     @Test

@@ -21,6 +21,9 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
 import { phoneError } from './profile-settings.component';
 import { AgencySettings, AgencyVerification, MarketplaceApiService } from '../../services/marketplace-api.service';
 import { AgencyVerificationPanelComponent } from '../marketplace/agency-verification-panel.component';
+import { AgencyDomainSettingsComponent } from './agency-domain-settings.component';
+import { AgencyThemeService } from '../../services/agency-theme.service';
+import { agencyThemeVars, brandColorError, normalizeHex } from '../../utils/agency-theme';
 
 const TRANSACTION_LABELS: Record<string, string> = { SALE: 'Vente', RENT: 'Location' };
 
@@ -54,12 +57,13 @@ export function emailError(value: string): string | null {
   return !v || /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v) ? null : 'E-mail non valide.';
 }
 
-type IdentityForm = { [K in keyof AgencyIdentityUpdate]: string };
+type IdentityForm = { [K in keyof AgencyIdentityUpdate]-?: string };
 
 function formOf(i: AgencyIdentity): IdentityForm {
   return {
     name: i.name ?? '', addressLine: i.addressLine ?? '', city: i.city ?? '',
     phone: i.phone ?? '', email: i.email ?? '', website: i.website ?? '',
+    brandColor: i.brandColor ?? '', accentColor: i.accentColor ?? '',
   };
 }
 
@@ -76,7 +80,7 @@ function formOf(i: AgencyIdentity): IdentityForm {
   imports: [
     FormsModule, RouterLink,
     DsBadgeComponent, DsButtonComponent, DsCardComponent, DsInputComponent, DsSkeletonComponent,
-    AgencyVerificationPanelComponent,
+    AgencyVerificationPanelComponent, AgencyDomainSettingsComponent,
   ],
   template: `
     @if (error()) {
@@ -129,6 +133,29 @@ function formOf(i: AgencyIdentity): IdentityForm {
               <ds-input label="E-mail de contact" type="email" name="email" placeholder="contact@agence.ma" [(ngModel)]="form.email"
                 (ngModelChange)="touch()" [error]="emailErr()"></ds-input>
               <ds-input label="Site web" name="website" placeholder="agence.ma" [(ngModel)]="form.website" (ngModelChange)="touch()"></ds-input>
+              <fieldset class="ai-colors ai-span">
+                <legend class="ai-strong">Couleurs de l'agence</legend>
+                <p class="ai-muted">Elles remplacent celles d'Atlas dans l'application (thème clair) et sur la page de l'agence du portail. Laissez vide pour garder celles d'Atlas.</p>
+                <div class="ai-color">
+                  <input class="ai-swatch" type="color" aria-label="Choisir la couleur principale"
+                    [value]="hexOr(form.brandColor, '#0d2c4a')" (input)="pick('brandColor', $event)">
+                  <ds-input label="Couleur principale (bandeaux, titres)" name="brandColor" placeholder="#0d2c4a"
+                    [(ngModel)]="form.brandColor" (ngModelChange)="touch()" [error]="brandErr()"></ds-input>
+                </div>
+                <div class="ai-color">
+                  <input class="ai-swatch" type="color" aria-label="Choisir la couleur d'accent"
+                    [value]="hexOr(form.accentColor, '#b55126')" (input)="pick('accentColor', $event)">
+                  <ds-input label="Couleur d'accent (boutons)" name="accentColor" placeholder="#b55126"
+                    [(ngModel)]="form.accentColor" (ngModelChange)="touch()" [error]="accentErr()"></ds-input>
+                </div>
+                <div class="ai-preview" [style]="previewVars()" aria-hidden="true" data-testid="brand-preview">
+                  <span class="ai-preview__band">{{ form.name || 'Votre agence' }}</span>
+                  <span class="ai-preview__btn">Contacter l'agence</span>
+                </div>
+                @if (form.brandColor || form.accentColor) {
+                  <ds-button variant="ghost" size="sm" (dsClick)="resetColors()">Revenir aux couleurs d'Atlas</ds-button>
+                }
+              </fieldset>
               <div class="ai-actions ai-span">
                 <ds-button variant="marine" size="md" nativeType="submit" [loading]="saving()"
                   [disabled]="saving() || !dirty() || invalid()">Enregistrer</ds-button>
@@ -141,6 +168,7 @@ function formOf(i: AgencyIdentity): IdentityForm {
               <div class="ai-field"><dt>Téléphone</dt><dd>@if (id.phone) { <bdi dir="ltr">{{ id.phone }}</bdi> } @else { — }</dd></div>
               <div class="ai-field"><dt>E-mail</dt><dd>{{ id.email || '—' }}</dd></div>
               <div class="ai-field"><dt>Site web</dt><dd>{{ id.website || '—' }}</dd></div>
+              <div class="ai-field"><dt>Couleurs</dt><dd>{{ id.brandColor || id.accentColor ? [id.brandColor, id.accentColor].filter(Boolean).join(', ') : 'Celles d’Atlas' }}</dd></div>
             </dl>
             <p class="ai-muted">Seuls l'administrateur et les managers modifient ces informations.</p>
           }
@@ -155,6 +183,10 @@ function formOf(i: AgencyIdentity): IdentityForm {
           }
         </div>
       </ds-card>
+
+      @if (id.canEdit) {
+        <app-agency-domain-settings></app-agency-domain-settings>
+      }
 
       @if (profile(); as p) {
         <ds-card [pad]="true" elevation="xs">
@@ -222,6 +254,16 @@ function formOf(i: AgencyIdentity): IdentityForm {
     .ai-link:hover { background: var(--ds-surface-offset); }
     .ai-link:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
     .ai-error { margin: 0; color: var(--ds-error); }
+    .ai-colors { display: flex; flex-direction: column; gap: var(--ds-space-3); margin: 0; padding: var(--ds-space-4) 0 0; border: none; border-top: 1px solid var(--ds-divider); }
+    .ai-colors legend { padding: 0; }
+    .ai-color { display: flex; align-items: flex-end; gap: var(--ds-space-3); max-width: 420px; }
+    .ai-color ds-input { flex: 1; }
+    .ai-swatch { flex: none; width: 44px; height: 44px; padding: 2px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); cursor: pointer; }
+    .ai-swatch:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    .ai-preview { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); max-width: 420px; padding: var(--ds-space-3) var(--ds-space-4);
+      border-radius: var(--ds-radius-md); background: var(--ds-marine); color: #ffffff; }
+    .ai-preview__band { font-family: var(--ds-font-display); font-weight: 700; overflow-wrap: anywhere; }
+    .ai-preview__btn { flex: none; padding: var(--ds-space-1) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-primary); color: #ffffff; font-size: var(--ds-text-sm); font-weight: 600; }
     :host-context([data-theme='dark']) .ai-logo__frame--empty,
     :host-context(.dark-theme) .ai-logo__frame--empty { color: var(--ds-marine-light); }
   `],
@@ -231,6 +273,7 @@ export class AgencyInfoSettingsComponent {
   private readonly accounts = inject(AccountApiService);
   private readonly marketplace = inject(MarketplaceApiService);
   private readonly toast = inject(DsToastService);
+  private readonly agencyTheme = inject(AgencyThemeService);
 
   readonly identity = signal<AgencyIdentity | null>(null);
   readonly profile = signal<AgencySettings | null>(null);
@@ -253,7 +296,12 @@ export class AgencyInfoSettingsComponent {
   readonly nameErr = computed(() => (this.edits(), this.form.name.trim() ? null : 'Indiquez le nom de l’agence.'));
   readonly phoneErr = computed(() => (this.edits(), phoneError(this.form.phone)));
   readonly emailErr = computed(() => (this.edits(), emailError(this.form.email)));
-  readonly invalid = computed(() => !!(this.nameErr() || this.phoneErr() || this.emailErr()));
+  readonly brandErr = computed(() => (this.edits(), brandColorError(this.form.brandColor)));
+  readonly accentErr = computed(() => (this.edits(), brandColorError(this.form.accentColor)));
+  /** Aperçu : bandeau et bouton aux couleurs saisies (celles d'Atlas tant qu'elles ne sont pas valides). */
+  readonly previewVars = computed(() => (this.edits(), agencyThemeVars(this.form.brandColor, this.form.accentColor)));
+  readonly invalid = computed(() =>
+    !!(this.nameErr() || this.phoneErr() || this.emailErr() || this.brandErr() || this.accentErr()));
   readonly dirty = computed(() => {
     this.edits();
     const i = this.identity();
@@ -297,12 +345,15 @@ export class AgencyInfoSettingsComponent {
       phone: this.form.phone.trim() || null,
       email: this.form.email.trim() || null,
       website: this.form.website.trim() || null,
+      brandColor: normalizeHex(this.form.brandColor),
+      accentColor: normalizeHex(this.form.accentColor),
     };
     this.api.update(body).subscribe({
       next: (i) => {
         this.saving.set(false);
         this.apply(i);
         this.accounts.forget();
+        this.agencyTheme.set(i.brandColor, i.accentColor);
         this.toast.success('Informations de l’agence enregistrées.');
       },
       error: (err) => {
@@ -310,6 +361,21 @@ export class AgencyInfoSettingsComponent {
         this.toast.error(serverMessage(err, 'Les informations n’ont pas pu être enregistrées.'));
       },
     });
+  }
+
+  hexOr(value: string, fallback: string): string {
+    return normalizeHex(value) ?? fallback;
+  }
+
+  pick(field: 'brandColor' | 'accentColor', event: Event): void {
+    this.form[field] = (event.target as HTMLInputElement).value;
+    this.touch();
+  }
+
+  resetColors(): void {
+    this.form.brandColor = '';
+    this.form.accentColor = '';
+    this.touch();
   }
 
   onLogo(event: Event): void {

@@ -4,6 +4,7 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { AuthService } from '../../services/auth.service';
 import { Account, AccountApiService } from '../../services/account-api.service';
+import { AgencyThemeService } from '../../services/agency-theme.service';
 import { isManagerOrAdmin } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
 import { FeatureService } from '../../services/feature.service';
@@ -83,6 +84,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   readonly features = inject(FeatureService);
   private coopApi = inject(CoopApiService);
   public themeService = inject(ThemeService);
+  private agencyTheme = inject(AgencyThemeService);
   private dossierApiService = inject(DossierApiService);
   private notificationApiService = inject(NotificationApiService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
@@ -153,6 +155,11 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Marque blanche (SF-13) : l'application prend les couleurs de l'agence.
+    this.accountApi.me().pipe(take(1)).subscribe({
+      next: a => this.agencyTheme.set(a?.brandColor, a?.accentColor),
+      error: () => undefined,
+    });
     this.subscriptions.add(
       this.isHandset$.subscribe(isHandset => {
         this.isHandset.set(isHandset);
@@ -193,6 +200,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
+    this.agencyTheme.clear();
   }
 
   toggleSidebar(): void {
