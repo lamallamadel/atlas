@@ -152,6 +152,13 @@ export const VITRINE_AR: Record<string, string> = {
   'Utilisateurs en plus et paiement': 'المستخدمون الإضافيون والأداء',
   'Utilisateur supplémentaire, sur tous les paliers': 'مستخدم إضافي، في جميع الباقات',
   'Abonnement annuel': 'اشتراك سنوي',
+  'Prix fondateur': 'سعر المؤسسين',
+  'Moitié prix pendant vos 12 premiers mois, pour toutes les agences qui s’abonnent pendant l’offre de lancement.': 'نصف السعر خلال أول 12 شهرًا، لكل الوكالات التي تشترك خلال عرض الإطلاق.',
+  'Prix fondateur les 12 premiers mois, puis': 'سعر المؤسسين خلال أول 12 شهرًا، ثم',
+  'Prix fondateur, pour toutes les agences qui s’abonnent pendant l’offre de lancement': 'سعر المؤسسين، لكل الوكالات التي تشترك خلال عرض الإطلاق',
+  '−50 % pendant 12 mois': 'خصم 50 % خلال 12 شهرًا',
+  'Comment fonctionne le prix fondateur ?': 'كيف يعمل سعر المؤسسين؟',
+  "Toute agence qui choisit son palier pendant l'offre de lancement paie moitié prix pendant ses 12 premiers mois payés, à partir de la fin de l'essai. Il n'y a pas de nombre limité d'agences. La remise s'ajoute à celle de l'abonnement annuel. Ensuite, le prix du palier s'applique.": 'كل وكالة تختار باقتها خلال عرض الإطلاق تؤدي نصف السعر خلال أول 12 شهرًا مؤدّى عنها، ابتداءً من نهاية الفترة التجريبية. لا يوجد حد لعدد الوكالات. يُضاف هذا الخصم إلى خصم الاشتراك السنوي. بعد ذلك يُطبَّق سعر الباقة.',
   'Paiement par carte bancaire ou par virement sur facture':
     'الأداء بالبطاقة البنكية أو بالتحويل بناءً على فاتورة',
   'Au choix': 'حسب اختياركم',

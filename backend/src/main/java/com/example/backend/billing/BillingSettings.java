@@ -33,6 +33,7 @@ public class BillingSettings {
     private final String stripeBaseUrl;
     private final String stripeCurrency;
     private final String publicBaseUrl;
+    private volatile boolean founderOfferOpen;
 
     public BillingSettings(
             @Value("${atlas.billing.trial-days:14}") int trialDays,
@@ -56,7 +57,8 @@ public class BillingSettings {
                     String stripeWebhookSecret,
             @Value("${atlas.billing.stripe.base-url:https://api.stripe.com}") String stripeBaseUrl,
             @Value("${atlas.billing.stripe.currency:mad}") String stripeCurrency,
-            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl) {
+            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
+            @Value("${atlas.billing.founder-offer.enabled:true}") boolean founderOfferOpen) {
         this.trialDays = trialDays;
         this.graceDays = graceDays;
         this.renewalNoticeDays = renewalNoticeDays;
@@ -79,6 +81,17 @@ public class BillingSettings {
         this.stripeBaseUrl = stripeBaseUrl.replaceAll("/+$", "");
         this.stripeCurrency = stripeCurrency.toLowerCase(java.util.Locale.ROOT);
         this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
+        this.founderOfferOpen = founderOfferOpen;
+    }
+
+    /** Offre fondateur ouverte : une agence qui choisit son offre maintenant y a droit. */
+    public boolean founderOfferOpen() {
+        return founderOfferOpen;
+    }
+
+    /** Pour les tests : ouvre ou ferme l'offre fondateur. */
+    void setFounderOfferOpen(boolean open) {
+        this.founderOfferOpen = open;
     }
 
     public int trialDays() {

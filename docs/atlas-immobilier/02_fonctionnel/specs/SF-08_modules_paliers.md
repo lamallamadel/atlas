@@ -81,9 +81,14 @@ Un forfait mensuel par agence selon le nombre d'utilisateurs inclus, **toutes le
 - Essai : 14 jours (`atlas.billing.trial-days`), à l'inscription en libre-service.
 - Paiement par carte (Stripe) ou par virement sur facture.
 
-### Prix fondateur (décidé le 2026-12-14, pas encore codé)
+### Prix fondateur (décidé le 2026-12-14)
 
-Une remise de lancement a été décidée ; ses paramètres (taux, durée, nombre d'agences) sont dans le journal des décisions du pilotage (hors dépôt). Rien n'est encore construit : ni le code de remise dans `Pricing`, ni la mention sur la page Tarifs, ni sa fin automatique. À spécifier avec la page Tarifs avant le lancement.
+- **Règle** : −50 % (`Plan.FOUNDER_DISCOUNT_PERCENT`) sur les 12 premiers mois payés (`Plan.FOUNDER_MONTHS`), pour toute agence qui choisit son offre pendant que l'offre est ouverte, sans limite du nombre d'agences. La remise s'ajoute à celle de l'abonnement annuel.
+- **Ouverture** : `atlas.billing.founder-offer.enabled` (variable `ATLAS_BILLING_FOUNDER_OFFER_ENABLED`, `true` par défaut). La fermer n'enlève rien aux agences qui en ont déjà le droit.
+- **Droit** : au premier choix d'offre, `agency_subscription.founder_until` = début de la première période payée (fin de l'essai) + 12 mois. Une agence qui a déjà une offre ou un prix fondateur n'en reçoit pas d'autre.
+- **Facturation** : une période qui commence avant `founder_until` porte une ligne « Prix fondateur −50 % (12 premiers mois) » négative sur le hors taxes ; la TVA suit (`Pricing.quote(…, founder)`). Par carte, le prix Stripe reste le prix public et un coupon Stripe de 50 % couvre les prélèvements mensuels restants, ou la première année.
+- **Affichage** : page Tarifs de la vitrine (bandeau, prix barré, FAQ) et Paramètres → Abonnement (mention et ligne de remise dans le total). La vitrine garde un interrupteur `founderOffer` à passer à `false` quand l'offre ferme.
+- **Migration** : `V196__Founder_price.sql` (colonne `founder_until`).
 
 ### Messages WhatsApp et SMS inclus (décidé et validé le 2026-12-14)
 

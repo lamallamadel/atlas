@@ -21,6 +21,15 @@ public enum Plan {
     /** Utilisateurs supplémentaires au plus, quel que soit le palier. */
     public static final int MAX_EXTRA_USERS = 50;
 
+    /**
+     * Prix fondateur (décision du 2026-12-14) : moitié prix pendant les 12 premiers mois payés, pour
+     * toute agence qui choisit son offre tant que l'offre est ouverte ({@code
+     * atlas.billing.founder-offer.enabled}), sans limite du nombre d'agences.
+     */
+    public static final int FOUNDER_DISCOUNT_PERCENT = 50;
+
+    public static final int FOUNDER_MONTHS = 12;
+
     private final String label;
     private final long monthlyCents;
     private final int includedUsers;

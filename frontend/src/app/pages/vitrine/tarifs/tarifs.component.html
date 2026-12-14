@@ -18,6 +18,10 @@
       <span [class.active]="annual">{{ 'Annuel' | t }} <span class="tf-save">−20%</span></span>
     </div>
 
+    @if (founderOffer) {
+      <p class="tf-founder-banner"><strong>{{ 'Prix fondateur' | t }}</strong> · {{ 'Moitié prix pendant vos 12 premiers mois, pour toutes les agences qui s’abonnent pendant l’offre de lancement.' | t }}</p>
+    }
+
     <!-- PRICING GRID -->
     <div class="at-pricing-grid" style="margin-top:var(--ds-space-8)">
       @for (plan of plans; track plan) {
@@ -27,7 +31,9 @@
           }
           <div class="at-pricing-plan-name">{{plan.name}}</div>
           <div class="at-pricing-price">
-            @if (plan.monthly) {
+            @if (plan.monthly && founderOffer) {
+              {{ fmt(founderPrice(plan)) }} <span style="font-size:1rem;font-family:var(--ds-font-body);">{{ 'MAD' | t }}</span>
+            } @else if (plan.monthly) {
               {{ fmt(annual ? plan.annual : plan.monthly) }} <span style="font-size:1rem;font-family:var(--ds-font-body);">{{ 'MAD' | t }}</span>
             }
             @if (!plan.monthly) {
@@ -35,6 +41,9 @@
             }
           </div>
           <div class="at-pricing-price-note">{{ plan.note | t }}</div>
+          @if (plan.monthly && founderOffer) {
+            <div class="tf-founder-note">{{ 'Prix fondateur les 12 premiers mois, puis' | t }} <s>{{ fmt(annual ? plan.annual : plan.monthly) }} {{ 'MAD' | t }}</s></div>
+          }
           <div class="at-pricing-divider"></div>
           <ul class="at-pricing-features">
             @for (f of plan.features; track f) {
