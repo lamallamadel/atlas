@@ -20,8 +20,8 @@ This project includes a comprehensive test validation suite with multiple databa
 ```
 
 **Documentation:**
-- 📖 [Complete Test Suite Guide](TEST_VALIDATION_SUITE.md)
-- ⚡ [Quick Test Reference](QUICK_TEST_GUIDE.md)
+- 📖 [Stratégie de test](docs/atlas-immobilier/04_qa_prod/01_testing_strategy.md)
+- ✅ [Scénarios d'acceptation de bout en bout](docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md)
 
 **Features:**
 - ✅ Backend E2E tests (H2 + PostgreSQL with Testcontainers)
@@ -33,10 +33,12 @@ This project includes a comprehensive test validation suite with multiple databa
 
 ## Project Docs
 
-- **Current delivery status**: [docs/PROJECT_STATUS.md](./docs/PROJECT_STATUS.md)
-- **MVP roadmap (S1→S13)**: [docs/MVP_ROADMAP.md](./docs/MVP_ROADMAP.md)
-- **UAT scenarios**: [docs/UAT_SCENARIOS.md](./docs/UAT_SCENARIOS.md)
-- **API Rate Limiting**: [backend/RATE_LIMITING.md](./backend/RATE_LIMITING.md) | [Quick Start](./backend/RATE_LIMITING_QUICKSTART.md)
+- **Index de la documentation** : [docs/atlas-immobilier/README.md](./docs/atlas-immobilier/README.md)
+- **État d'avancement (ce qui existe)** : [00_etat_avancement_mvp.md](./docs/atlas-immobilier/05_roadmap/00_etat_avancement_mvp.md)
+- **Backlog (ce qui reste, dans l'ordre)** : [02_backlog_mvp_execution.md](./docs/atlas-immobilier/05_roadmap/02_backlog_mvp_execution.md)
+- **Scénarios d'acceptation** : [03_e2e_acceptance_mvp.md](./docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md)
+- **Décisions d'architecture** : [docs/adr/](./docs/adr/)
+- **Limitation de débit de l'API** : [backend/docs/RATE_LIMITING.md](./backend/docs/RATE_LIMITING.md) | [Démarrage rapide](./backend/docs/RATE_LIMITING_QUICKSTART.md)
 
 ## 🚀 Quick Start (< 10 minutes)
 
@@ -163,8 +165,7 @@ docker-compose logs -f    # View logs
 ├── .github/            # GitHub templates
 │   ├── ISSUE_TEMPLATE/
 │   └── PULL_REQUEST_TEMPLATE.md
-├── docs/               # Documentation
-│   └── CONTRIBUTING.md
+├── docs/               # Documentation (index : docs/atlas-immobilier/README.md)
 ├── dev                 # Development script (Linux/Mac)
 ├── dev.ps1            # Development script (Windows)
 ├── Makefile           # Make commands
@@ -174,24 +175,29 @@ docker-compose logs -f    # View logs
 ## 🛠️ Tech Stack
 
 ### Backend
-- Spring Boot 3.2.1
-- Java 17
+- Spring Boot 4.0.3
+- Java 25
 - Maven
-- Spring Web, Validation, Actuator
-- SpringDoc OpenAPI (Swagger)
+- Spring Web, Validation, Actuator, Security (OAuth2 resource server)
+- Flyway, SpringDoc OpenAPI (Swagger, désactivé en production)
 
 ### Frontend
-- Angular 16
+- Angular 21 (composants standalone, signals)
 - TypeScript
-- RxJS
+- Vitest (tests unitaires), Playwright (parcours de bout en bout)
+
+### Services Python
+- `brain/` : FastAPI (agent, matching, négociation, documents, vision, scoring)
+- `ml-service/` : Flask (modèle d'issue gagné / perdu des dossiers)
 
 ### Infrastructure
-- PostgreSQL 16
-- Docker & Docker Compose
+- PostgreSQL 16 (H2 en local et en test)
+- Keycloak (mode simulé en local)
+- Docker & Docker Compose, Nginx, Cloudflare
 
 ## 📚 Documentation
 
-- **[CONTRIBUTING.md](./docs/CONTRIBUTING.md)** - Contributing guidelines
+- **[Index de la documentation](./docs/atlas-immobilier/README.md)** - Conventions et plan des documents
 - **[AGENTS.md](./AGENTS.md)** - Agent development guide
 - **[CLAUDE.md](./CLAUDE.md)** - Claude Code guidance
 - **[Backend README](./backend/README.md)** - Backend documentation
@@ -359,7 +365,7 @@ mvn verify -Pbackend-e2e-postgres
 ```
 
 **Prerequisites:**
-- Java 17
+- Java 25
 - Docker (for PostgreSQL profile only)
 
 ### Frontend E2E Tests
@@ -671,7 +677,7 @@ docker-compose up -d
 
 ## 🤝 Contributing
 
-Please read [CONTRIBUTING.md](./docs/CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+Les conventions de travail (branches, tests, documentation) sont dans [AGENTS.md](./AGENTS.md), [CLAUDE.md](./CLAUDE.md) et l'[index de la documentation](./docs/atlas-immobilier/README.md).
 
 ## 📝 License
 
