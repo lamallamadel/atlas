@@ -4,7 +4,7 @@
 
 - **Priorités** : le MoSCoW de `02_fonctionnel/01_exigences.md` est validé.
 - **Marque blanche** : complète au lancement (logo, couleurs, domaine propre) ; SF-13 et le backlog mis à jour, ce qui reste à construire listé.
-- **Messages WhatsApp et SMS** : inclus dans l'abonnement jusqu'à un quota. Quotas par palier **proposés** dans SF-08 (300, 800 et 2 000 messages payants par mois, pack de surplus), avec hypothèses de coût et sources ; nouvelle exigence EX-MSG-014 (compteur mensuel). Écart relevé : aujourd'hui Meta et Twilio facturent chaque agence directement.
+- **Messages WhatsApp et SMS** : deux façons d'envoyer, au choix de l'agence : ses propres comptes Meta et Twilio (elle paie, hors quota) ou le compte Atlas, avec les messages inclus jusqu'à un quota. Quotas par palier **proposés** dans SF-08 (300, 800 et 2 000 messages payants par mois, pack de surplus), avec hypothèses de coût et sources ; nouvelle exigence EX-MSG-014 (compteur mensuel). Écart relevé : seul le compte de l'agence existe dans le code.
 
 # Changelog — v0.68-documentation-vague-3-2026-12-14
 

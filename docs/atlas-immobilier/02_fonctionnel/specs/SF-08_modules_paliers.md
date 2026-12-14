@@ -87,7 +87,12 @@ Une remise de lancement a été décidée ; ses paramètres (taux, durée, nombr
 
 ### Messages WhatsApp et SMS inclus (principe décidé le 2026-12-14, quota proposé)
 
-**Décision produit (2026-12-14)** : les messages envoyés aux clients et aux propriétaires sont inclus dans l'abonnement jusqu'à un quota mensuel. **Les quotas ci-dessous sont une proposition, pas encore validée.**
+**Décisions produit (2026-12-14)** : les messages envoyés aux clients et aux propriétaires sont inclus dans l'abonnement jusqu'à un quota mensuel, et deux façons d'envoyer coexistent (« Garder les deux ») :
+
+1. **Compte de l'agence** : elle branche ses propres comptes Meta et Twilio, comme aujourd'hui ; Meta et Twilio la facturent directement, **hors quota**.
+2. **Compte Atlas** : l'agence sans compte envoie par celui d'Atlas ; ses messages sont **inclus jusqu'au quota** de son palier.
+
+**Les quotas ci-dessous sont une proposition, pas encore validée.** Ils ne s'appliquent qu'au compte Atlas.
 
 | Palier | Messages payants inclus par mois (proposé) | Soit par utilisateur inclus | Coût estimé pour Atlas | Part du prix HT |
 |---|---|---|---|---|
@@ -99,7 +104,7 @@ Une remise de lancement a été décidée ; ses paramètres (taux, durée, nombr
 - **Hors quota** : les réponses de l'agent dans la fenêtre de 24 h (Meta en offre 1 000 par numéro et par mois, au-delà au tarif utilitaire) ; les codes de signature du propriétaire, envoyés et payés par la plateforme.
 - **Au-delà du quota (proposé)** : pack de 500 messages à 250 MAD HT (0,50 MAD le message), ou blocage des envois à modèle jusqu'au mois suivant si l'agence n'achète pas de pack. Les réponses dans la fenêtre de 24 h ne sont jamais bloquées.
 - **Hypothèses de coût** : tarifs Meta pour le Maroc au 2026-10-01 (marketing 0,0414 USD, utilitaire et authentification 0,0230 USD par message délivré), SMS Twilio vers le Maroc 0,2244 USD ; 1 USD ≈ 9,3 MAD (à ajuster) ; mélange 80 % utilitaire, 20 % marketing ; « au pire » = 100 % marketing. Usage estimé : environ 75 messages payants par agent actif et par mois (30 accusés de réception, 30 confirmations et rappels de visite, 10 pitchs hors fenêtre, 5 invitations).
-- **Écart avec le code** : aujourd'hui chaque agence branche son propre compte Meta et son propre compte Twilio (`whatsapp_provider_config`, `sms_provider_config` par organisation) : Meta et Twilio facturent l'agence directement, pas Atlas. Inclure les messages suppose qu'Atlas porte la facturation (Atlas fournisseur technique Meta avec sa ligne de crédit sur les comptes WhatsApp des agences, sous-comptes Twilio d'Atlas), et un compteur mensuel par agence et par catégorie. Le compteur existant (`whatsapp_rate_limit`) limite le débit sur 24 h, il ne compte pas le mois. Voir SF-09, EX-MSG-012 et EX-MSG-014.
+- **Écart avec le code** : le compte de l'agence existe déjà (`whatsapp_provider_config`, `sms_provider_config` par organisation). Le compte Atlas pour une agence reste à construire : choix du compte à l'installation, envoi par les comptes d'Atlas (Atlas fournisseur technique Meta avec sa ligne de crédit, ou numéro partagé ; sous-comptes Twilio d'Atlas), et compteur mensuel par agence et par catégorie. Le compteur existant (`whatsapp_rate_limit`) limite le débit sur 24 h, il ne compte pas le mois. Voir SF-09, EX-MSG-012 et EX-MSG-014.
 
 ### Visibilité des modules au lancement (décision du 2026-12-14)
 

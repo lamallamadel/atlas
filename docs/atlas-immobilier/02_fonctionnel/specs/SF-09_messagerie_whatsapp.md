@@ -40,8 +40,8 @@ Chaque agence branche son propre numéro WhatsApp Business (API officielle de Me
 | EX-MSG-009 | Les codes à usage unique et les alertes partent sur WhatsApp, puis par SMS en secours. | Livré |
 | EX-MSG-010 | Un accusé de réception automatique part à un nouveau prospect si l'agence a activé `module.lead_auto_ack`. | Livré |
 | EX-MSG-011 | L'équipe Atlas voit les files de reprise, les quotas et les erreurs fréquentes, et peut simuler un envoi. | Livré |
-| EX-MSG-012 | Les messages sont inclus dans l'abonnement jusqu'à un quota mensuel par palier (décision du 2026-12-14 ; quotas proposés dans SF-08) : Atlas porte les coûts Meta et Twilio. | À faire : aujourd'hui chaque agence a ses propres comptes Meta et Twilio, facturés directement |
-| EX-MSG-014 | Un compteur mensuel par agence et par catégorie (utilitaire, marketing, SMS) décompte le quota, prévient l'agence à 80 % et à 100 %, puis bloque les envois à modèle ou décompte un pack acheté. | À faire (le compteur `whatsapp_rate_limit` existant limite le débit sur 24 h, pas le mois) |
+| EX-MSG-012 | L'agence choisit à l'installation : brancher ses propres comptes Meta et Twilio (elle paie, hors quota), ou envoyer par le compte Atlas, avec les messages inclus jusqu'au quota de son palier (décisions du 2026-12-14 ; quotas proposés dans SF-08). | Partiel : le compte de l'agence est livré ; le compte Atlas pour une agence est à faire |
+| EX-MSG-014 | Pour une agence sur le compte Atlas, un compteur mensuel par catégorie (utilitaire, marketing, SMS) décompte le quota, prévient l'agence à 80 % et à 100 %, puis bloque les envois à modèle ou décompte un pack acheté. | À faire (le compteur `whatsapp_rate_limit` existant limite le débit sur 24 h, pas le mois) |
 | EX-MSG-013 | L'installation du numéro et des modèles est accompagnée pour chaque nouvelle agence. | À faire (procédure à écrire) |
 
 ## 4. Règles
@@ -72,4 +72,4 @@ Chaque agence branche son propre numéro WhatsApp Business (API officielle de Me
 ## 7. Questions ouvertes
 
 - Autoriser un pitch dans la fenêtre de 24 h d'un message client ? Accepter un « OUI » dans la conversation comme opt-in ? (règles métier §2)
-- Décidé le 2026-12-14 : messages inclus jusqu'à un quota. Reste à valider les quotas proposés (SF-08) et à choisir le montage : Atlas fournisseur technique Meta (les agences gardent leur numéro, Meta facture Atlas) ou numéro partagé Atlas (les 1 000 réponses gratuites par mois seraient alors partagées entre toutes les agences).
+- Décidé le 2026-12-14 : messages inclus jusqu'à un quota sur le compte Atlas, et l'agence garde le choix de brancher ses propres comptes (hors quota). Reste à valider les quotas proposés (SF-08) et à choisir le montage du compte Atlas : fournisseur technique Meta (chaque agence garde son numéro, Meta facture Atlas) ou numéro partagé Atlas (les 1 000 réponses gratuites par mois seraient alors partagées entre toutes les agences).

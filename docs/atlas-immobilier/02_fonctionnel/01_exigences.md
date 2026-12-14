@@ -26,7 +26,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Publication des annonces | ANN | SF-05 | Must | EX-ANN-001 à 009 | — |
 | Propriétaire et bourse aux mandats | — | SF-06 (UC-P1 à UC-P9) | Must | parcours UC-P1 à UC-P9 | Numéroter en EX-PRO |
 | Document et signature du mandat | MAN | SF-07 | Must | EX-MAN-001 à 011 | Juriste (blocage en production), EX-MAN-011 |
-| Messagerie WhatsApp et SMS | MSG | SF-09 | Must | EX-MSG-001 à 014 | EX-MSG-012 à 014 (messages inclus jusqu'à un quota) |
+| Messagerie WhatsApp et SMS | MSG | SF-09 | Must | EX-MSG-001 à 014 | EX-MSG-012 à 014 (compte de l'agence ou compte Atlas avec quota) |
 | Modules et paliers | — | SF-08 | Must | — | Prix fondateur à coder |
 | Espace client | ECL | SF-12 | Should | EX-ECL-001 à 008 | — |
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
@@ -46,7 +46,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | EX-VIT-006 | Afficher le prix fondateur sur la page Tarifs, une fois codé dans `Plan` | Must | Produit, puis développement |
 | SF-08 | Coder le prix fondateur (taux, durée, conditions) | Must | Développement |
 | EX-MSG-013 | Écrire la procédure d'installation WhatsApp d'une nouvelle agence | Must | Produit |
-| EX-MSG-012, 014 | Messages inclus jusqu'à un quota (décidé le 2026-12-14) : valider les quotas proposés (SF-08), choisir le montage de facturation Meta et Twilio par Atlas, coder le compteur mensuel | Must | Produit, puis développement |
+| EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Valider les quotas proposés (SF-08), choisir le montage du compte Atlas, construire le compte Atlas et le compteur mensuel | Must | Produit, puis développement |
 | EX-MB-004 à 007 | Construire couleurs, domaine propre et écran d'administration de la marque (décidé le 2026-12-14 : tout, avec domaine) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
