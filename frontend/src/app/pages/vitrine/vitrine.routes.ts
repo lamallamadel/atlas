@@ -11,6 +11,8 @@ import { FonctionsComponent } from './fonctions/fonctions.component';
 import { RolePageComponent } from './roles/role-page.component';
 import { ChangerOutilComponent } from './changer-outil/changer-outil.component';
 import { SecuriteComponent } from './securite/securite.component';
+import { NouveautesComponent } from './nouveautes/nouveautes.component';
+import { IntegrationsComponent } from './integrations/integrations.component';
 
 export const VITRINE_ROUTES: Routes = [
   { path: '',           component: VitrineHomeComponent },
@@ -26,6 +28,9 @@ export const VITRINE_ROUTES: Routes = [
   { path: 'pour/promoteur',  redirectTo: 'promoteurs', pathMatch: 'full' },
   { path: 'changer-d-outil', component: ChangerOutilComponent },
   { path: 'securite',        component: SecuriteComponent },
+  // Vague 3 : journal daté des nouveautés et liste des intégrations réelles.
+  { path: 'nouveautes',      component: NouveautesComponent },
+  { path: 'integrations',    component: IntegrationsComponent },
   // Ressources du pied de page : centre d'aide, formation à l'outil, cours CRM.
   { path: 'aide',              component: RessourceHubComponent,     data: { collection: 'aide' } },
   { path: 'aide/:slug',        component: RessourceArticleComponent, data: { collection: 'aide' } },

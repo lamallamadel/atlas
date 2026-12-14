@@ -8,12 +8,14 @@ import { CaptureKey } from '../shared/captures';
 import { ProductVideosComponent } from '../shared/product-videos.component';
 import { VideoKey } from '../shared/videos';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 
 @Component({
     selector: 'app-vitrine-home',
     templateUrl: './vitrine-home.component.html',
     styleUrls: ['./vitrine-home.component.scss'],
-    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent, ProductVideosComponent]
+    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent, ProductVideosComponent, TranslatePipe]
 })
 export class VitrineHomeComponent implements OnInit, AfterViewInit {
   /**
@@ -21,7 +23,7 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
    * anciens « 150+ », « 1 200+ », « 98 % de satisfaction » et « 40 % de gain de temps » étaient
    * inventés : rien ne mesure ni la satisfaction ni le temps gagné.
    */
-  stats: { value: string; label: string }[] = [];
+  stats: { value: number; label: string }[] = [];
 
   /** Cartes écrites en bénéfices ; chaque phrase repose sur une fonction présente dans le code. */
   readonly features = [
@@ -51,14 +53,15 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
   readonly demoRoute = DEMO_ROUTE;
 
   private readonly portail = inject(PortailService);
+  /** Textes en arabe quand cette langue est choisie (page traduite, voir `vitrine-messages.ar.ts`). */
+  readonly i18n = inject(PortalI18nService);
 
   ngOnInit(): void {
     this.portail.getOverview().subscribe({
       next: o => {
-        const nf = new Intl.NumberFormat('fr-FR');
         this.stats = [
-          ...(o.listings >= MIN_LISTINGS_SHOWN ? [{ value: nf.format(o.listings), label: 'Annonces publiées' }] : []),
-          ...(o.verifiedAgencies >= MIN_AGENCIES_SHOWN ? [{ value: nf.format(o.verifiedAgencies), label: 'Agences vérifiées' }] : []),
+          ...(o.listings >= MIN_LISTINGS_SHOWN ? [{ value: o.listings, label: 'Annonces publiées' }] : []),
+          ...(o.verifiedAgencies >= MIN_AGENCIES_SHOWN ? [{ value: o.verifiedAgencies, label: 'Agences vérifiées' }] : []),
         ];
       },
       error: () => { this.stats = []; },

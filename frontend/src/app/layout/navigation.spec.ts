@@ -37,7 +37,7 @@ describe('navigation', () => {
 
   it('montre la plateforme au super administrateur seulement', () => {
     expect(ids({ ...base, superAdmin: true, admin: true, manager: true })).toEqual(
-      expect.arrayContaining(['moderation', 'zones', 'abonnements']),
+      expect.arrayContaining(['moderation', 'zones', 'abonnements', 'usage-agences']),
     );
     expect(groups(base)).not.toContain('plateforme');
   });

@@ -18,6 +18,9 @@ import org.springframework.stereotype.Repository;
 public interface DossierRepository
         extends JpaRepository<Dossier, Long>, JpaSpecificationExecutor<Dossier> {
 
+    /** Nombre de dossiers de l'agence, quel que soit leur statut (liste de démarrage). */
+    long countByOrgId(String orgId);
+
     /**
      * Leads entrants du web (portail, portails tiers, vitrine) depuis une date, hors dossiers nés
      * de la bourse aux mandats : id et date de création.

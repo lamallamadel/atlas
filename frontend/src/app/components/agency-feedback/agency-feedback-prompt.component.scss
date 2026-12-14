@@ -1,0 +1,101 @@
+.afb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  margin-block-end: var(--ds-space-4);
+}
+
+.afb__title {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-lg);
+  color: var(--ds-text);
+}
+
+.afb__lead,
+.afb__note {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-muted);
+}
+
+.afb__note {
+  color: var(--ds-text-faint);
+}
+
+.afb__label {
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text);
+}
+
+.afb__stars {
+  display: flex;
+  gap: var(--ds-space-1);
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.afb__stars legend {
+  margin-block-end: var(--ds-space-1);
+}
+
+.afb__star {
+  position: relative;
+  cursor: pointer;
+  font-size: var(--ds-text-xl);
+  color: var(--ds-text-faint);
+}
+
+.afb__star input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.afb__star:focus-within {
+  outline: 2px solid var(--ds-primary);
+  outline-offset: 2px;
+  border-radius: var(--ds-radius-sm);
+}
+
+.afb__star--on {
+  color: var(--ds-warning);
+}
+
+.afb__comment {
+  width: 100%;
+  padding: var(--ds-space-2);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius-sm);
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text);
+  background: var(--ds-surface);
+  resize: vertical;
+}
+
+.afb__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text);
+}
+
+.afb__error {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-error);
+}
+
+.afb__actions {
+  display: flex;
+  gap: var(--ds-space-2);
+  flex-wrap: wrap;
+}
