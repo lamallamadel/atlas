@@ -201,10 +201,10 @@ public class MessageQuotaService {
     public Status setModes(String orgId, MessageBillingMode whatsapp, MessageBillingMode sms) {
         int changed = 0;
         if (whatsapp != null) {
-            changed += whatsappConfigs.updateBillingMode(orgId, whatsapp);
+            changed += whatsappConfigs.updateBillingMode(orgId, whatsapp.name());
         }
         if (sms != null) {
-            changed += smsConfigs.updateBillingMode(orgId, sms);
+            changed += smsConfigs.updateBillingMode(orgId, sms.name());
         }
         if (changed == 0 && (whatsapp != null || sms != null)) {
             throw new ResponseStatusException(

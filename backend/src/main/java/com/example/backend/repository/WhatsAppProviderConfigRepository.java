@@ -15,14 +15,17 @@ public interface WhatsAppProviderConfigRepository
 
     java.util.List<WhatsAppProviderConfig> findByPhoneNumberId(String phoneNumberId);
 
-    /** Mode de facturation posé par l'équipe Atlas (hors filtre d'organisation). */
+    /**
+     * Mode de facturation posé par l'équipe Atlas pour une autre agence. Requête native : Hibernate
+     * applique le filtre d'organisation aux mises à jour JPQL, qui ne toucheraient alors rien.
+     */
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
     @org.springframework.data.jpa.repository.Query(
-            "update WhatsAppProviderConfig c set c.billingMode = :mode where c.orgId = :orgId")
+            value = "update whatsapp_provider_config set billing_mode = :mode where org_id = :orgId",
+            nativeQuery = true)
     int updateBillingMode(
             @org.springframework.data.repository.query.Param("orgId") String orgId,
-            @org.springframework.data.repository.query.Param("mode")
-                    com.example.backend.messagequota.MessageBillingMode mode);
+            @org.springframework.data.repository.query.Param("mode") String mode);
 
     /** Mode de facturation de l'agence, lisible par l'équipe Atlas (requête native, sans filtre). */
     @org.springframework.data.jpa.repository.Query(
