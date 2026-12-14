@@ -36,6 +36,13 @@ public class AnnonceMapper {
         annonce.setLandSurface(request.getLandSurface());
         annonce.setFeatures(cleanFeatures(request.getFeatures()));
         checkCondition(annonce.getPropertyCondition());
+        annonce.setDistrict(request.getDistrict());
+        applyLocation(
+                annonce,
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getLocationPrecision(),
+                false);
         annonce.setStatus(request.getStatus() != null ? request.getStatus() : AnnonceStatus.DRAFT);
         return annonce;
     }
@@ -108,6 +115,15 @@ public class AnnonceMapper {
             annonce.setFeatures(cleanFeatures(request.getFeatures()));
         }
         checkCondition(annonce.getPropertyCondition());
+        if (request.getDistrict() != null) {
+            annonce.setDistrict(request.getDistrict().isBlank() ? null : request.getDistrict());
+        }
+        applyLocation(
+                annonce,
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getLocationPrecision(),
+                Boolean.TRUE.equals(request.getClearLocation()));
         if (request.getStatus() != null) {
             annonce.setStatus(request.getStatus());
         }
@@ -140,6 +156,10 @@ public class AnnonceMapper {
         response.setPropertyCondition(annonce.getPropertyCondition());
         response.setLandSurface(annonce.getLandSurface());
         response.setFeatures(annonce.getFeatures());
+        response.setLatitude(annonce.getLatitude());
+        response.setLongitude(annonce.getLongitude());
+        response.setLocationPrecision(annonce.getLocationPrecision());
+        response.setDistrict(annonce.getDistrict());
         response.setAiScore(annonce.getAiScore());
         response.setAiScoreDetails(annonce.getAiScoreDetails());
         response.setFraudScore(annonce.getFraudScore());
@@ -180,6 +200,37 @@ public class AnnonceMapper {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "CONDITION_UNKNOWN: état inconnu « " + condition + " »");
+        }
+    }
+
+    /**
+     * Point de la carte : latitude et longitude vont ensemble (400 sinon). Sans précision indiquée,
+     * un nouveau point est « approximatif » : le portail ne montre alors qu'une zone.
+     */
+    static void applyLocation(
+            Annonce annonce, Double lat, Double lng, String precision, boolean clear) {
+        if (clear) {
+            annonce.setLatitude(null);
+            annonce.setLongitude(null);
+            annonce.setLocationPrecision(null);
+            return;
+        }
+        if ((lat == null) != (lng == null)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "LOCATION_INCOMPLETE: la latitude et la longitude vont ensemble");
+        }
+        if (lat != null) {
+            annonce.setLatitude(lat);
+            annonce.setLongitude(lng);
+            annonce.setLocationPrecision(
+                    precision != null
+                            ? precision
+                            : annonce.getLocationPrecision() != null
+                                    ? annonce.getLocationPrecision()
+                                    : "APPROXIMATE");
+        } else if (precision != null && annonce.getLatitude() != null) {
+            annonce.setLocationPrecision(precision);
         }
     }
 }

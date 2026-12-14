@@ -119,6 +119,47 @@
                 [error]="getFieldError(step2FormGroup, 'address')">
               </ds-input>
 
+              <ds-input
+                label="Quartier"
+                formControlName="district"
+                placeholder="ex : Maârif"
+                [error]="getFieldError(step2FormGroup, 'district')">
+              </ds-input>
+
+              <fieldset class="map-fieldset" style="border: 0; padding: 0; margin: 8px 0 0;">
+                <legend style="font-weight: 600; margin-bottom: 4px;">Position sur la carte</legend>
+                <p style="margin: 0 0 12px; font-size: 14px; color: var(--ds-text-muted);">Facultatif. Cliquez sur la carte ou déplacez le repère ; sans position, aucune carte n'est affichée.</p>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                  <ds-button variant="ghost" size="sm" [loading]="geocoding" (dsClick)="locateAddress()">Situer l'adresse</ds-button>
+                  @if (hasPoint) {
+                    <ds-button variant="ghost" size="sm" (dsClick)="removePoint()">Retirer la position</ds-button>
+                  }
+                </div>
+                @if (geocodeError) {
+                  <p class="ds-field__error" role="status">{{ geocodeError }}</p>
+                }
+                @if (candidates.length > 0) {
+                  <ul class="geo-candidates" aria-label="Adresses trouvées" style="list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px;">
+                    @for (c of candidates; track c.label) {
+                      <li><button type="button" class="ds-link-button" (click)="chooseCandidate(c)">{{ c.label }}</button></li>
+                    }
+                  </ul>
+                }
+                <app-listing-map
+                  [editable]="true"
+                  [latitude]="step2FormGroup.value.latitude"
+                  [longitude]="step2FormGroup.value.longitude"
+                  [label]="mapLabel"
+                  (positionChange)="setPoint($event)"></app-listing-map>
+                <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px;">
+                  <ds-input label="Latitude" type="number" formControlName="latitude" placeholder="ex : 33.5731" [error]="getFieldError(step2FormGroup, 'latitude')"></ds-input>
+                  <ds-input label="Longitude" type="number" formControlName="longitude" placeholder="ex : -7.5898" [error]="getFieldError(step2FormGroup, 'longitude')"></ds-input>
+                </div>
+                @if (hasPoint) {
+                  <ds-select label="Précision publiée sur le portail" [options]="precisionOptions" formControlName="locationPrecision"></ds-select>
+                }
+              </fieldset>
+
               <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
                 <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
                 <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>

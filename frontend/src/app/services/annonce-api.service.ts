@@ -86,6 +86,11 @@ export interface AnnonceResponse {
   landSurface?: number;
   /** Codes d'équipements (voir utils/annonce-referentials). */
   features?: string[];
+  latitude?: number;
+  longitude?: number;
+  /** EXACT : point publié tel quel ; APPROXIMATE : le portail ne montre qu'une zone. */
+  locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
+  district?: string;
   aiScore?: number;
   aiScoreDetails?: string;
   fraudScore?: number;
@@ -125,6 +130,11 @@ export interface AnnonceCreateRequest {
   landSurface?: number;
   /** Codes d'équipements (voir utils/annonce-referentials). */
   features?: string[];
+  latitude?: number;
+  longitude?: number;
+  /** EXACT : point publié tel quel ; APPROXIMATE : le portail ne montre qu'une zone. */
+  locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
+  district?: string;
 }
 
 export interface AnnonceUpdateRequest {
@@ -153,6 +163,12 @@ export interface AnnonceUpdateRequest {
   landSurface?: number;
   /** Codes d'équipements (voir utils/annonce-referentials). */
   features?: string[];
+  latitude?: number;
+  longitude?: number;
+  /** EXACT : point publié tel quel ; APPROXIMATE : le portail ne montre qu'une zone. */
+  locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
+  district?: string;
+  clearLocation?: boolean;
 }
 
 export interface Page<T> {
@@ -194,6 +210,14 @@ export interface AnnonceListParams {
   page?: number;
   size?: number;
   sort?: string;
+}
+
+export interface GeocodeCandidate {
+  label: string;
+  latitude: number;
+  longitude: number;
+  district?: string | null;
+  city?: string | null;
 }
 
 export interface AnnonceBulkUpdateRequest {
@@ -255,6 +279,13 @@ export class AnnonceApiService {
     }
 
     return this.http.get<Page<AnnonceResponse>>(this.apiUrl, { params: httpParams });
+  }
+
+  /** Points candidats pour une adresse (rien n'est enregistré). 503 si le service est indisponible. */
+  geocode(address: string, city: string): Observable<GeocodeCandidate[]> {
+    return this.http.post<GeocodeCandidate[]>(`${this.apiUrl}/geocode`, { address, city }, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   getDistinctCities(): Observable<string[]> {

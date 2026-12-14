@@ -113,6 +113,18 @@
       </ds-card>
     }
 
+    @if (hasPoint) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Localisation</h2>
+        <app-listing-map [latitude]="annonce.latitude!" [longitude]="annonce.longitude!" precision="EXACT" [label]="mapLabel"></app-listing-map>
+        <p class="ad-card-label" style="margin-top:8px">
+          {{ annonce.locationPrecision === 'EXACT'
+              ? 'Sur le portail : position exacte.'
+              : 'Sur le portail : zone approximative d’environ 300 m, le point exact n’est pas publié.' }}
+        </p>
+      </ds-card>
+    }
+
     @if (conditions.length > 0) {
       <ds-card elevation="xs" class="ad-description-card">
         <h2 class="ad-section-title">Conditions de location</h2>

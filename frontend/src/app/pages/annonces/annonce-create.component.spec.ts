@@ -130,4 +130,37 @@ describe('AnnonceCreateComponent features step', () => {
     c.createAnnonce();
     expect(create.mock.calls[1][0].rulesJson).toBeUndefined();
   });
+
+  it('sends the chosen map point with its precision, and lets the agent pick a geocoded address', async () => {
+    const create = vi.fn().mockReturnValue(of({ id: 3 } as any));
+    const geocode = vi.fn().mockReturnValue(of([{ label: 'Maârif, Casablanca', latitude: 33.5731, longitude: -7.5898, district: 'Maârif' }]));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update: vi.fn(), geocode } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    f.detectChanges();
+
+    c.step1FormGroup.patchValue({ title: 'Appartement Maârif', category: 'APARTMENT', annonceType: 'SALE' });
+    c.step2FormGroup.patchValue({ city: 'Casablanca', address: 'Maârif' });
+    c.createAnnonce();
+    expect(create.mock.calls[0][0].latitude).toBeUndefined(); // pas de point : rien d'envoyé
+
+    c.locateAddress();
+    expect(geocode).toHaveBeenCalledWith('Maârif', 'Casablanca');
+    expect(c.candidates).toHaveLength(1);
+    c.chooseCandidate(c.candidates[0]);
+    expect(c.candidates).toHaveLength(0);
+    expect(c.step2FormGroup.value.district).toBe('Maârif');
+    c.createAnnonce();
+    expect(create.mock.calls[1][0]).toMatchObject({ latitude: 33.5731, longitude: -7.5898, locationPrecision: 'APPROXIMATE' });
+
+    c.step2FormGroup.patchValue({ locationPrecision: 'EXACT' });
+    c.createAnnonce();
+    expect(create.mock.calls[2][0].locationPrecision).toBe('EXACT');
+  });
 });

@@ -6,6 +6,7 @@ import { AnnonceApiService, AnnonceResponse, AnnonceStatus } from '../../service
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { DateFormatPipe } from '../../pipes/date-format.pipe';
 import { conditionSentences, isRentType, categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
+import { ListingMapComponent } from '../../components/listing-map/listing-map.component';
 import { PriceFormatPipe } from '../../pipes/price-format.pipe';
 import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
 import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-panel.component';
@@ -37,6 +38,7 @@ import {
     AnnonceBuyerMatchesComponent,
     AnnoncePublicationPanelComponent,
     AnnonceReportsPanelComponent,
+    ListingMapComponent,
   ],
 })
 export class AnnonceDetailComponent implements OnInit, OnDestroy {
@@ -45,6 +47,16 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
   readonly typeLabel = typeLabel;
   readonly featureLabel = featureLabel;
   readonly conditionLabel = conditionLabel;
+
+  get hasPoint(): boolean {
+    const a = this.annonce;
+    return !!a && typeof a.latitude === 'number' && typeof a.longitude === 'number';
+  }
+
+  get mapLabel(): string {
+    const a = this.annonce;
+    return a ? [a.address, a.district, a.city].filter(Boolean).join(', ') || 'Position du bien' : '';
+  }
 
   /** Conditions de location renseignées (vide pour une vente). */
   get conditions(): string[] {

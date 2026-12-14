@@ -9,8 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.OrganizationEntity;
+import com.example.backend.geo.NominatimClient;
 import com.example.backend.repository.OrganizationRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +27,7 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
     private static final String ORG = "annonce-carac";
 
     @Autowired private OrganizationRepository organizations;
+    @Autowired private NominatimClient nominatim;
 
     @BeforeEach
     void setUp() {
@@ -163,5 +168,94 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
                                 "{\"title\":\"Appartement à louer\",\"type\":\"RENT\","
                                         + "\"rulesJson\":{\"depositMonths\":\"deux\"}}"),
                 400);
+    }
+
+    @Test
+    void locationIsStoredTogetherAndCanBeCleared() throws Exception {
+        JsonNode created =
+                call(
+                        post("/api/v1/annonces")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        body(
+                                                ",\"latitude\":33.5731,\"longitude\":-7.5898,\"district\":\"Maârif\"")),
+                        201);
+        long id = created.get("id").asLong();
+        assertThat(created.get("latitude").asDouble()).isEqualTo(33.5731);
+        assertThat(created.get("locationPrecision").asText()).isEqualTo("APPROXIMATE");
+        assertThat(created.get("district").asText()).isEqualTo("Maârif");
+
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(",\"latitude\":33.5")),
+                400);
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(",\"latitude\":133.5,\"longitude\":1")),
+                400);
+
+        JsonNode exact =
+                call(
+                        put("/api/v1/annonces/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"locationPrecision\":\"EXACT\"}"),
+                        200);
+        assertThat(exact.get("locationPrecision").asText()).isEqualTo("EXACT");
+        assertThat(exact.get("latitude").asDouble()).isEqualTo(33.5731);
+
+        JsonNode cleared =
+                call(
+                        put("/api/v1/annonces/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"clearLocation\":true}"),
+                        200);
+        assertThat(cleared.get("latitude").isNull()).isTrue();
+        assertThat(cleared.get("locationPrecision").isNull()).isTrue();
+    }
+
+    @Test
+    void geocodeReturnsCandidatesFromTheMapServiceAndNeverInventsOne() throws Exception {
+        HttpServer fake = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        fake.createContext(
+                "/",
+                ex -> {
+                    byte[] out =
+                            ("[{\"lat\":\"33.5731\",\"lon\":\"-7.5898\","
+                                            + "\"display_name\":\"Maârif, Casablanca, Maroc\","
+                                            + "\"address\":{\"suburb\":\"Maârif\",\"city\":\"Casablanca\"}}]")
+                                    .getBytes(StandardCharsets.UTF_8);
+                    ex.getResponseHeaders().add("Content-Type", "application/json");
+                    ex.sendResponseHeaders(200, out.length);
+                    ex.getResponseBody().write(out);
+                    ex.close();
+                });
+        fake.start();
+        try {
+            nominatim.setBaseUrl("http://127.0.0.1:" + fake.getAddress().getPort());
+            JsonNode found =
+                    call(
+                            post("/api/v1/annonces/geocode")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"address\":\"Maârif\",\"city\":\"Casablanca\"}"),
+                            200);
+            assertThat(found).hasSize(1);
+            assertThat(found.get(0).get("district").asText()).isEqualTo("Maârif");
+            assertThat(found.get(0).get("latitude").asDouble()).isEqualTo(33.5731);
+        } finally {
+            fake.stop(0);
+        }
+        call(
+                post("/api/v1/annonces/geocode")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"),
+                400);
+        nominatim.setBaseUrl("http://127.0.0.1:9");
+        call(
+                post("/api/v1/annonces/geocode")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"city\":\"Rabat\"}"),
+                503);
     }
 }

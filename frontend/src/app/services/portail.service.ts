@@ -34,6 +34,8 @@ export interface Listing {
   features?: string[];
   /** Conditions de location déjà formulées en français (locations seulement). */
   conditions?: string[];
+  /** Position publiée (point exact ou zone approximative) ; absente si l'annonce n'en a pas. */
+  location?: { latitude: number; longitude: number; precision: string; radiusMeters?: number } | null;
   /** Autres caractéristiques renseignées (chambres, étage, état…). */
   facts?: { label: string; value: string }[];
 }
@@ -310,6 +312,12 @@ export class PortailService {
     return out;
   }
 
+  static location(raw: any): Listing['location'] {
+    return raw && typeof raw.latitude === 'number' && typeof raw.longitude === 'number'
+      ? { latitude: raw.latitude, longitude: raw.longitude, precision: raw.precision, radiusMeters: raw.radiusMeters }
+      : null;
+  }
+
   // Maps Backend AnnonceResponse to Frontend Listing interface
   private mapToListing(annonce: any): Listing {
     return {
@@ -341,6 +349,7 @@ export class PortailService {
       features: Array.isArray(annonce.meta?.features) ? annonce.meta.features : [],
       conditions: conditionSentences(annonce.meta?.conditions),
       facts: PortailService.facts(annonce.meta),
+      location: PortailService.location(annonce.meta?.location),
       date: annonce.createdAt || new Date().toISOString(),
       imgs: annonce.photos && annonce.photos.length > 0 
         ? annonce.photos 

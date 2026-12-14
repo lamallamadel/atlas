@@ -7,8 +7,10 @@ import {
   AnnonceCreateRequest,
   AnnonceUpdateRequest,
   AnnonceStatus,
-  AnnonceResponse
+  AnnonceResponse,
+  GeocodeCandidate
 } from '../../services/annonce-api.service';
+import { ListingMapComponent, MapPoint, isValidPoint } from '../../components/listing-map/listing-map.component';
 import { LoadingSkeletonComponent } from '../../components/loading-skeleton.component';
 import { CommonModule } from '@angular/common';
 import {
@@ -43,7 +45,8 @@ import {
       DsButtonComponent,
       DsIconComponent,
       DsInputComponent,
-      StageStepperComponent
+      StageStepperComponent,
+      ListingMapComponent
     ]
 })
 export class AnnonceCreateComponent implements OnInit {
@@ -127,7 +130,11 @@ export class AnnonceCreateComponent implements OnInit {
       price: [null, [Validators.min(0)]],
       city: ['', Validators.maxLength(255)],
       address: ['', Validators.maxLength(500)],
-      surface: [null, [Validators.min(0)]]
+      surface: [null, [Validators.min(0)]],
+      district: ['', Validators.maxLength(255)],
+      latitude: [null, [Validators.min(-90), Validators.max(90)]],
+      longitude: [null, [Validators.min(-180), Validators.max(180)]],
+      locationPrecision: ['APPROXIMATE']
     });
 
     this.stepFeaturesGroup = this.fb.group({
@@ -154,6 +161,84 @@ export class AnnonceCreateComponent implements OnInit {
     this.step3FormGroup = this.fb.group({
       photos: this.fb.array([])
     });
+  }
+
+  readonly precisionOptions: DsSelectOption[] = [
+    { value: 'APPROXIMATE', label: 'Zone approximative (recommandé)' },
+    { value: 'EXACT', label: 'Position exacte' }
+  ];
+
+  geocoding = false;
+  geocodeError: string | null = null;
+  candidates: GeocodeCandidate[] = [];
+  private hadLocation = false;
+
+  get hasPoint(): boolean {
+    const v = this.step2FormGroup?.value;
+    return !!v && isValidPoint(this.numOrNull(v.latitude), this.numOrNull(v.longitude));
+  }
+
+  get mapLabel(): string {
+    const v = this.step2FormGroup?.value ?? {};
+    return [v.address, v.district, v.city].filter(Boolean).join(', ') || 'Position du bien';
+  }
+
+  private numOrNull(x: unknown): number | null {
+    return x === null || x === undefined || x === '' ? null : Number(x);
+  }
+
+  /** « Situer l'adresse » : propose des points, l'agent choisit (rien n'est enregistré). */
+  locateAddress(): void {
+    const v = this.step2FormGroup.value;
+    if (!v.address && !v.city) {
+      this.geocodeError = 'Saisissez d\'abord une adresse ou une ville.';
+      return;
+    }
+    this.geocoding = true;
+    this.geocodeError = null;
+    this.candidates = [];
+    this.annonceApiService.geocode(v.address || '', v.city || '').subscribe({
+      next: (found) => {
+        this.geocoding = false;
+        this.candidates = found;
+        if (found.length === 0) this.geocodeError = 'Aucun résultat : placez le repère à la main sur la carte.';
+      },
+      error: (err) => {
+        this.geocoding = false;
+        this.geocodeError = err?.status === 503
+          ? 'La recherche d\'adresse est indisponible : placez le repère à la main ou saisissez les coordonnées.'
+          : 'La recherche d\'adresse a échoué.';
+      }
+    });
+  }
+
+  chooseCandidate(c: GeocodeCandidate): void {
+    this.setPoint({ latitude: c.latitude, longitude: c.longitude });
+    if (c.district && !this.step2FormGroup.value.district) this.step2FormGroup.patchValue({ district: c.district });
+    this.candidates = [];
+  }
+
+  setPoint(p: MapPoint): void {
+    this.step2FormGroup.patchValue({ latitude: p.latitude, longitude: p.longitude });
+    this.step2FormGroup.markAsDirty();
+  }
+
+  removePoint(): void {
+    this.step2FormGroup.patchValue({ latitude: null, longitude: null, locationPrecision: 'APPROXIMATE' });
+  }
+
+  /** Point à envoyer ; en modification, un point retiré est effacé côté serveur. */
+  private locationPayload(): Partial<AnnonceUpdateRequest> {
+    const v = this.step2FormGroup.value;
+    const out: Partial<AnnonceUpdateRequest> = { district: v.district || undefined };
+    if (this.hasPoint) {
+      out.latitude = Number(v.latitude);
+      out.longitude = Number(v.longitude);
+      out.locationPrecision = v.locationPrecision || 'APPROXIMATE';
+    } else if (this.hadLocation) {
+      out.clearLocation = true;
+    }
+    return out;
   }
 
   /** Équipements cochés (codes). */
@@ -348,8 +433,13 @@ export class AnnonceCreateComponent implements OnInit {
           price: annonce.price,
           city: annonce.city || '',
           address: annonce.address || '',
-          surface: annonce.surface
+          surface: annonce.surface,
+          district: annonce.district || '',
+          latitude: annonce.latitude ?? null,
+          longitude: annonce.longitude ?? null,
+          locationPrecision: annonce.locationPrecision || 'APPROXIMATE'
         });
+        this.hadLocation = annonce.latitude != null && annonce.longitude != null;
 
         this.stepFeaturesGroup.patchValue({
           rooms: annonce.rooms ?? null,
@@ -476,6 +566,7 @@ export class AnnonceCreateComponent implements OnInit {
       currency: 'MAD', // marché marocain : dirham
       photos: this.step3FormGroup.value.photos,
       ...this.featuresPayload(),
+      ...this.locationPayload(),
       ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
       meta: { source: 'wizard' }
     };
@@ -513,6 +604,7 @@ export class AnnonceCreateComponent implements OnInit {
 
       photos: this.step3FormGroup.value.photos,
       ...this.featuresPayload(),
+      ...this.locationPayload(),
       ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
       meta: { source: 'wizard-edit' }
     };
@@ -621,6 +713,8 @@ export class AnnonceCreateComponent implements OnInit {
       city: 'Ville',
       address: 'Adresse',
       surface: 'Surface',
+      latitude: 'La latitude',
+      longitude: 'La longitude',
       rooms: 'Le nombre de pièces',
       bedrooms: 'Le nombre de chambres',
       bathrooms: 'Le nombre de salles de bain',

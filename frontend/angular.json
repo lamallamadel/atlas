@@ -55,6 +55,7 @@
               "src/browserconfig.xml"
             ],
             "styles": [
+              "node_modules/leaflet/dist/leaflet.css",
               "src/styles/variables.scss",
               "src/styles/theme.scss",
               "src/styles/theme-dark.scss",
@@ -66,6 +67,7 @@
             "scripts": [],
             "allowedCommonJsDependencies": [
               "ical.js",
+              "leaflet",
               "@fullcalendar/icalendar",
               "jspdf",
               "jspdf-autotable",

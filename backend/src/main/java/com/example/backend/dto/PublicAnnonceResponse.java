@@ -194,6 +194,15 @@ public record PublicAnnonceResponse(
         if (a.getFeatures() != null && !a.getFeatures().isEmpty()) {
             publicMeta.put("features", List.copyOf(a.getFeatures()));
         }
+        Map<String, Object> location =
+                com.example.backend.geo.PublicLocation.of(
+                        a.getId(), a.getLatitude(), a.getLongitude(), a.getLocationPrecision());
+        if (location != null) {
+            publicMeta.put("location", location);
+        }
+        if (a.getDistrict() != null && !a.getDistrict().isBlank()) {
+            publicMeta.put("district", a.getDistrict());
+        }
         Map<String, Object> conditions =
                 AnnonceConditions.displayable(a.getType(), a.getRulesJson());
         if (!conditions.isEmpty()) {

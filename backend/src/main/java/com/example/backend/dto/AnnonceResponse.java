@@ -57,6 +57,14 @@ public class AnnonceResponse {
 
     private List<String> features;
 
+    private Double latitude;
+
+    private Double longitude;
+
+    private String locationPrecision;
+
+    private String district;
+
     public AnnonceResponse() {}
 
     public Long getId() {
@@ -353,5 +361,37 @@ public class AnnonceResponse {
 
     public void setFeatures(List<String> features) {
         this.features = features;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public String getLocationPrecision() {
+        return locationPrecision;
+    }
+
+    public void setLocationPrecision(String locationPrecision) {
+        this.locationPrecision = locationPrecision;
+    }
+
+    public String getDistrict() {
+        return district;
+    }
+
+    public void setDistrict(String district) {
+        this.district = district;
     }
 }

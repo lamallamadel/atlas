@@ -165,6 +165,18 @@ public class Annonce extends BaseEntity {
     @Column(name = "features_json")
     private List<String> features;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
+    @Column(name = "location_precision")
+    private String locationPrecision;
+
+    @Column(name = "district")
+    private String district;
+
     public Long getId() {
         return id;
     }
@@ -500,5 +512,37 @@ public class Annonce extends BaseEntity {
 
     public void setFeatures(List<String> features) {
         this.features = features;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public String getLocationPrecision() {
+        return locationPrecision;
+    }
+
+    public void setLocationPrecision(String locationPrecision) {
+        this.locationPrecision = locationPrecision;
+    }
+
+    public String getDistrict() {
+        return district;
+    }
+
+    public void setDistrict(String district) {
+        this.district = district;
     }
 }

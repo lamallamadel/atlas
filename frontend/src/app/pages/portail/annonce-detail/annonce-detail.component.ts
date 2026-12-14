@@ -8,13 +8,14 @@ import { VisitBookingPanelComponent, visitDateLabel } from './visit-booking-pane
 import { VitrineService, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { ListingMapComponent } from '../../../components/listing-map/listing-map.component';
 import { featureLabel } from '../../../utils/annonce-referentials';
 
 @Component({
     selector: 'app-annonce-detail',
     templateUrl: './annonce-detail.component.html',
     styleUrls: ['./annonce-detail.component.scss'],
-    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent]
+    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent, ListingMapComponent]
 })
 export class AnnonceDetailComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);

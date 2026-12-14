@@ -54,6 +54,10 @@ public class AnnonceController {
     @Nullable
     private final com.example.backend.service.YieldManagementService yieldManagementService;
 
+    @Autowired(required = false)
+    @Nullable
+    private com.example.backend.geo.GeocodingService geocodingService;
+
     public AnnonceController(
             AnnonceService annonceService,
             CursorPaginationService cursorPaginationService,
@@ -257,6 +261,27 @@ public class AnnonceController {
                         ? annonceService.list(status, q, city, type, category, roomsMin, pageable)
                         : annonceService.list(status, q, city, type, pageable);
         return ResponseEntity.ok(response);
+    }
+
+    public record GeocodeRequest(
+            @jakarta.validation.constraints.Size(max = 500) String address,
+            @jakarta.validation.constraints.Size(max = 255) String city) {}
+
+    @PostMapping("/geocode")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Find map points for an address",
+            description =
+                    "Candidats OpenStreetMap pour une adresse (Maroc). Rien n'est enregistré :"
+                            + " l'agent choisit un point et le sauve avec l'annonce. 503 si le"
+                            + " service est indisponible")
+    public List<com.example.backend.geo.NominatimClient.Candidate> geocode(
+            @Valid @RequestBody GeocodeRequest request) {
+        if (geocodingService == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "GEOCODING_UNAVAILABLE");
+        }
+        return geocodingService.search(request.address(), request.city());
     }
 
     @GetMapping("/cities")

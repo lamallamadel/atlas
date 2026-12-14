@@ -2,9 +2,11 @@ package com.example.backend.dto;
 
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
@@ -86,6 +88,23 @@ public class AnnonceUpdateRequest {
 
     @Size(max = 30)
     private List<String> features;
+
+    @DecimalMin("-90.0")
+    @DecimalMax("90.0")
+    private Double latitude;
+
+    @DecimalMin("-180.0")
+    @DecimalMax("180.0")
+    private Double longitude;
+
+    @Pattern(regexp = "EXACT|APPROXIMATE")
+    private String locationPrecision;
+
+    @Size(max = 255)
+    private String district;
+
+    /** Efface le point (latitude, longitude, précision). */
+    private Boolean clearLocation;
 
     public AnnonceUpdateRequest() {}
 
@@ -271,5 +290,45 @@ public class AnnonceUpdateRequest {
 
     public void setFeatures(List<String> features) {
         this.features = features;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public String getLocationPrecision() {
+        return locationPrecision;
+    }
+
+    public void setLocationPrecision(String locationPrecision) {
+        this.locationPrecision = locationPrecision;
+    }
+
+    public String getDistrict() {
+        return district;
+    }
+
+    public void setDistrict(String district) {
+        this.district = district;
+    }
+
+    public Boolean getClearLocation() {
+        return clearLocation;
+    }
+
+    public void setClearLocation(Boolean clearLocation) {
+        this.clearLocation = clearLocation;
     }
 }
