@@ -89,11 +89,9 @@ jobs:
 
       - name: Start frontend server
         run: |
-          # proxy.conf.json vise http://backend:8080 (docker compose) : en CI, le backend est sur localhost.
-          echo '{ "/api": { "target": "http://localhost:8080", "secure": false, "changeOrigin": true } }' > /tmp/proxy-ci.json
-          npx ng serve --port 4200 --proxy-config /tmp/proxy-ci.json &
+          # Lighthouse mesure le build de production (minifié, compressé), pas `ng serve`.
+          node scripts/serve-dist.cjs &
           echo $! > frontend.pid
-          sleep 20
         working-directory: frontend
 
       - name: Wait for services
