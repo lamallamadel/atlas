@@ -128,7 +128,9 @@ export class AnnoncesComponent implements OnInit {
       city: this.selectedCity || undefined,
       type: this.selectedType || undefined,
       category: this.selectedCategory || undefined,
-      roomsMin: this.roomsMin && this.roomsMin > 0 ? this.roomsMin : undefined
+      roomsMin: this.roomsMin && this.roomsMin > 0 ? this.roomsMin : undefined,
+      priceMin: this.minPrice != null && `${this.minPrice}` !== '' ? Number(this.minPrice) : undefined,
+      priceMax: this.maxPrice != null && `${this.maxPrice}` !== '' ? Number(this.maxPrice) : undefined
     }).subscribe({
       next: (response) => {
         this.page = response;

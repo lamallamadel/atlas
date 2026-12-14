@@ -25,10 +25,26 @@ public class AnnonceMapperV2 {
         AnnonceResponseV2.LocationInfoV2 location = new AnnonceResponseV2.LocationInfoV2();
         location.setAddress(annonce.getAddress());
         location.setCity(annonce.getCity());
+        location.setLatitude(annonce.getLatitude());
+        location.setLongitude(annonce.getLongitude());
+        location.setLocationPrecision(annonce.getLocationPrecision());
+        location.setDistrict(annonce.getDistrict());
         response.setLocation(location);
 
         AnnonceResponseV2.PropertyDetailsV2 details = new AnnonceResponseV2.PropertyDetailsV2();
         details.setSurface(annonce.getSurface());
+        details.setRooms(annonce.getRooms());
+        details.setBedrooms(annonce.getBedrooms());
+        details.setBathrooms(annonce.getBathrooms());
+        details.setFloor(annonce.getFloor());
+        details.setTotalFloors(annonce.getTotalFloors());
+        details.setYearBuilt(annonce.getYearBuilt());
+        details.setFurnished(annonce.getFurnished());
+        details.setCondition(annonce.getPropertyCondition());
+        details.setLandSurface(annonce.getLandSurface());
+        details.setFeatures(annonce.getFeatures());
+        response.setVideoUrl(annonce.getVideoUrl());
+        response.setVirtualTourUrl(annonce.getVirtualTourUrl());
         response.setDetails(details);
 
         AnnonceResponseV2.PricingInfoV2 pricing = new AnnonceResponseV2.PricingInfoV2();

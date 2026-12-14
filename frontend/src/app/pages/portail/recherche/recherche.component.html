@@ -79,6 +79,18 @@
         }
       </div>
     </div>
+
+    <!-- Équipements : l'annonce doit les déclarer tous -->
+    <div class="sr-filter-group" role="group" aria-labelledby="sr-eq-label">
+      <p class="sr-filter-label" id="sr-eq-label">{{ 'Équipements' | t }}</p>
+      <div class="sr-chip-group">
+        @for (o of featureOptions; track o.value) {
+          <button type="button" class="sr-chip" [class.active]="hasFeature(o.value)" [attr.aria-pressed]="hasFeature(o.value)" (click)="toggleFeature(o.value)">
+            {{ o.label | t }}
+          </button>
+        }
+      </div>
+    </div>
   </aside>
 
   <!-- RESULTS -->

@@ -168,6 +168,10 @@ public class Annonce extends BaseEntity {
     @Column(name = "features_json")
     private List<String> features;
 
+    /** « ,piscine,jardin, » : recherche portail par équipement, voir V194. */
+    @Column(name = "features_index", length = 400)
+    private String featuresIndex;
+
     @Column(name = "latitude")
     private Double latitude;
 
@@ -515,6 +519,10 @@ public class Annonce extends BaseEntity {
 
     public void setFeatures(List<String> features) {
         this.features = features;
+        this.featuresIndex =
+                features == null || features.isEmpty()
+                        ? null
+                        : "," + String.join(",", features) + ",";
     }
 
     public Double getLatitude() {

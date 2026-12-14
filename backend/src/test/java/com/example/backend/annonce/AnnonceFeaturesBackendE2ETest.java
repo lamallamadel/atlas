@@ -28,6 +28,7 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private OrganizationRepository organizations;
     @Autowired private NominatimClient nominatim;
+    @Autowired private com.example.backend.repository.AnnonceRepository annonces;
 
     @BeforeEach
     void setUp() {
@@ -196,6 +197,147 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
                         200);
         assertThat(cleared.hasNonNull("videoUrl")).isFalse();
         assertThat(cleared.hasNonNull("virtualTourUrl")).isFalse();
+    }
+
+    private long publishedIn(String city, String extra) throws Exception {
+        JsonNode created =
+                call(
+                        post("/api/v1/annonces")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"title\":\"Bien "
+                                                + city
+                                                + " "
+                                                + System.nanoTime()
+                                                + "\",\"type\":\"SALE\",\"category\":\"VILLA\","
+                                                + "\"city\":\""
+                                                + city
+                                                + "\",\"price\":1000000"
+                                                + extra
+                                                + "}"),
+                        201);
+        long id = created.get("id").asLong();
+        var a = annonces.findById(id).orElseThrow();
+        a.setStatus(com.example.backend.entity.enums.AnnonceStatus.PUBLISHED);
+        annonces.saveAndFlush(a);
+        return id;
+    }
+
+    private JsonNode portal(String city, String... params) throws Exception {
+        var req = get("/api/v1/portal/annonces").param("city", city);
+        for (int i = 0; i < params.length; i += 2) {
+            req = req.param(params[i], params[i + 1]);
+        }
+        return objectMapper.readTree(
+                mockMvc.perform(req)
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString());
+    }
+
+    @Test
+    void portalFiltersByEveryRequestedFeatureAndIgnoresUnknownCodes() throws Exception {
+        String city = "Zagora-eq";
+        long both = publishedIn(city, ",\"features\":[\"piscine\",\"jardin\"]");
+        publishedIn(city, ",\"features\":[\"piscine\"]");
+        publishedIn(city, "");
+
+        assertThat(portal(city).get("content")).hasSize(3);
+        assertThat(portal(city, "features", "piscine").get("content")).hasSize(2);
+        JsonNode two = portal(city, "features", "piscine,jardin").get("content");
+        assertThat(two).hasSize(1);
+        assertThat(two.get(0).get("id").asLong()).isEqualTo(both);
+        // Un code inconnu ne filtre rien (et n'ouvre aucune porte vers le LIKE).
+        assertThat(portal(city, "features", "%,x").get("content")).hasSize(3);
+
+        // Retirer un équipement met l'index à jour.
+        call(
+                put("/api/v1/annonces/" + both)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"features\":[\"jardin\"]}"),
+                200);
+        assertThat(portal(city, "features", "piscine").get("content")).hasSize(1);
+    }
+
+    @Test
+    void mapZoneIsRoundedOutwardSoThePreciseSpotCannotBeProbed() throws Exception {
+        String city = "Zagora-geo";
+        // Point à 33.57314 / -7.58986, annonce « zone approximative » : le portail ne publie que
+        // ça.
+        publishedIn(city, ",\"latitude\":33.57314,\"longitude\":-7.58986");
+        publishedIn(city, "");
+
+        // Zone qui contient le point.
+        assertThat(
+                        portal(
+                                        city, "minLat", "33.5", "minLng", "-7.7", "maxLat", "33.6",
+                                        "maxLng", "-7.5")
+                                .get("content"))
+                .hasSize(1);
+        // Zone qui s'arrête juste avant (33.5725 < 33.57314) mais dans la même case de 0,01° :
+        // arrondie vers l'extérieur, elle contient quand même l'annonce.
+        assertThat(
+                        portal(
+                                        city, "minLat", "33.50", "minLng", "-7.7", "maxLat",
+                                        "33.5725", "maxLng", "-7.5")
+                                .get("content"))
+                .hasSize(1);
+        // Zone nettement ailleurs : rien. Une annonce sans point n'est jamais dans une zone.
+        assertThat(
+                        portal(
+                                        city, "minLat", "34.0", "minLng", "-7.7", "maxLat", "34.2",
+                                        "maxLng", "-7.5")
+                                .get("content"))
+                .isEmpty();
+        // Zone incomplète, inversée ou trop large : 400.
+        for (String[] bad :
+                new String[][] {
+                    {"minLat", "33.5", "maxLat", "33.6"},
+                    {"minLat", "33.6", "minLng", "-7.7", "maxLat", "33.5", "maxLng", "-7.5"},
+                    {"minLat", "10", "minLng", "-20", "maxLat", "40", "maxLng", "10"}
+                }) {
+            var req = get("/api/v1/portal/annonces").param("city", city);
+            for (int i = 0; i < bad.length; i += 2) {
+                req = req.param(bad[i], bad[i + 1]);
+            }
+            mockMvc.perform(req).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void listFiltersByPriceRangeAndV2ExposesTheDeclaredFields() throws Exception {
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                body(
+                                        ",\"rooms\":3,\"features\":[\"parking\"],\"videoUrl\":\"https://youtu.be/abc12345\"")),
+                201);
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"title\":\"Petit prix\",\"type\":\"SALE\",\"price\":300000,\"currency\":\"MAD\"}"),
+                201);
+        assertThat(call(get("/api/v1/annonces").param("priceMin", "500000"), 200).get("content"))
+                .hasSize(1);
+        assertThat(call(get("/api/v1/annonces").param("priceMax", "500000"), 200).get("content"))
+                .hasSize(1);
+        assertThat(
+                        call(
+                                        get("/api/v1/annonces")
+                                                .param("priceMin", "300000")
+                                                .param("priceMax", "1200000"),
+                                        200)
+                                .get("content"))
+                .hasSize(2);
+
+        JsonNode v2 =
+                call(get("/api/v2/annonces").param("q", "Appartement"), 200).get("content").get(0);
+        assertThat(v2.get("details").get("rooms").asInt()).isEqualTo(3);
+        assertThat(v2.get("details").get("features").get(0).asText()).isEqualTo("parking");
+        assertThat(v2.get("videoUrl").asText()).contains("youtu.be");
     }
 
     @Test

@@ -108,6 +108,8 @@ export interface FilterState {
   categorie?: string;
   /** Quartier, dans la ville choisie ; vide = tous. */
   quartier?: string;
+  /** Équipements exigés (codes) : l'annonce doit tous les déclarer. */
+  equipements?: string[];
 }
 
 /** Critères d'une alerte WhatsApp du portail (côté serveur). */
@@ -382,6 +384,7 @@ export class PortailService {
     if (state.surfMin != null) params = params.set('surfaceMin', String(state.surfMin));
     if (state.surfMax != null) params = params.set('surfaceMax', String(state.surfMax));
     if (state.pieces) params = params.set('rooms', String(state.pieces));
+    if (state.equipements?.length) params = params.set('features', state.equipements.join(','));
     params = params.set('sort', PortailService.SORTS[state.sort] ?? 'id,desc');
 
     return this.http.get<any>('/api/v1/portal/annonces', { params }).pipe(

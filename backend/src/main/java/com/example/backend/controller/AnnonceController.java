@@ -245,6 +245,10 @@ public class AnnonceController {
                     String category,
             @Parameter(description = "Minimum number of rooms") @RequestParam(required = false)
                     Integer roomsMin,
+            @Parameter(description = "Minimum price") @RequestParam(required = false)
+                    java.math.BigDecimal priceMin,
+            @Parameter(description = "Maximum price") @RequestParam(required = false)
+                    java.math.BigDecimal priceMax,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0")
                     int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size,
@@ -255,10 +259,16 @@ public class AnnonceController {
                     String sort) {
 
         Pageable pageable = createPageable(page, size, sort);
-        boolean refined = (category != null && !category.isBlank()) || roomsMin != null;
+        boolean refined =
+                (category != null && !category.isBlank())
+                        || roomsMin != null
+                        || priceMin != null
+                        || priceMax != null;
         Page<AnnonceResponse> response =
                 refined
-                        ? annonceService.list(status, q, city, type, category, roomsMin, pageable)
+                        ? annonceService.list(
+                                status, q, city, type, category, roomsMin, priceMin, priceMax,
+                                pageable)
                         : annonceService.list(status, q, city, type, pageable);
         return ResponseEntity.ok(response);
     }

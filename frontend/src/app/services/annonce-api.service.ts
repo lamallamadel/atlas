@@ -219,6 +219,8 @@ export interface AnnonceListParams {
   type?: string;
   category?: string;
   roomsMin?: number;
+  priceMin?: number;
+  priceMax?: number;
   page?: number;
   size?: number;
   sort?: string;
@@ -279,6 +281,12 @@ export class AnnonceApiService {
     }
     if (params.roomsMin) {
       httpParams = httpParams.set('roomsMin', params.roomsMin.toString());
+    }
+    if (params.priceMin != null) {
+      httpParams = httpParams.set('priceMin', params.priceMin.toString());
+    }
+    if (params.priceMax != null) {
+      httpParams = httpParams.set('priceMax', params.priceMax.toString());
     }
     if (params.page !== undefined) {
       httpParams = httpParams.set('page', params.page.toString());
