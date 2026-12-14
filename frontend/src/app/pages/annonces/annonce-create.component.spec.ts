@@ -105,4 +105,29 @@ describe('AnnonceCreateComponent features step', () => {
     expect(req.features).toEqual(['jardin']);
     expect(req.furnished).toBeUndefined();
   });
+
+  it('sends rental conditions as structured values only for a rental, never JSON text', async () => {
+    const create = vi.fn().mockReturnValue(of({ id: 2 } as any));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    f.detectChanges();
+
+    c.step1FormGroup.patchValue({ title: 'Appartement à louer', category: 'APARTMENT', annonceType: 'RENT' });
+    c.stepFeaturesGroup.patchValue({ petsAllowed: 'no', depositMonths: 2, availableFrom: '2027-03-01' });
+    c.createAnnonce();
+    const rent = create.mock.calls[0][0];
+    expect(rent.rulesJson).toMatchObject({ petsAllowed: false, depositMonths: 2, availableFrom: '2027-03-01' });
+    expect(rent.rulesJson.smokingAllowed).toBeNull();
+
+    c.step1FormGroup.patchValue({ annonceType: 'SALE' });
+    c.createAnnonce();
+    expect(create.mock.calls[1][0].rulesJson).toBeUndefined();
+  });
 });

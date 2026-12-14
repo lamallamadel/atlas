@@ -8,6 +8,7 @@ import { VisitBookingPanelComponent, visitDateLabel } from './visit-booking-pane
 import { VitrineService, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { featureLabel } from '../../../utils/annonce-referentials';
 
 @Component({
     selector: 'app-annonce-detail',
@@ -73,6 +74,8 @@ export class AnnonceDetailComponent implements OnInit {
       });
     });
   }
+
+  featureLabel = featureLabel;
 
   get currentImage(): string {
     if (!this.listing || !this.listing.imgs || this.listing.imgs.length === 0) 

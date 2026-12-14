@@ -23,7 +23,7 @@ import {
 } from '../../design-system';
 import {
   CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS,
-  showsBedrooms, showsFurnished, showsRooms
+  isRentType, showsBedrooms, showsFurnished, showsRooms
 } from '../../utils/annonce-referentials';
 
 @Component({
@@ -82,6 +82,11 @@ export class AnnonceCreateComponent implements OnInit {
   readonly typeOptions: DsSelectOption[] = TYPE_OPTIONS;
   readonly featureOptions = FEATURE_OPTIONS;
   readonly conditionOptions: DsSelectOption[] = [{ value: '', label: 'Non précisé' }, ...CONDITION_OPTIONS];
+  readonly triOptions: DsSelectOption[] = [
+    { value: '', label: 'Non précisé' },
+    { value: 'yes', label: 'Oui' },
+    { value: 'no', label: 'Non' }
+  ];
   readonly furnishedOptions: DsSelectOption[] = [
     { value: '', label: 'Non précisé' },
     { value: 'yes', label: 'Meublé' },
@@ -134,7 +139,16 @@ export class AnnonceCreateComponent implements OnInit {
       yearBuilt: [null, [Validators.min(1800), Validators.max(2100)]],
       landSurface: [null, [Validators.min(0)]],
       furnished: [''],
-      propertyCondition: ['']
+      propertyCondition: [''],
+      // Conditions de location (affichées pour une location seulement)
+      petsAllowed: [''],
+      smokingAllowed: [''],
+      guarantorRequired: [''],
+      chargesIncluded: [''],
+      minLeaseMonths: [null, [Validators.min(1), Validators.max(120)]],
+      depositMonths: [null, [Validators.min(0), Validators.max(12)]],
+      monthlyCharges: [null, [Validators.min(0)]],
+      availableFrom: ['']
     });
 
     this.step3FormGroup = this.fb.group({
@@ -151,6 +165,31 @@ export class AnnonceCreateComponent implements OnInit {
   get showRooms(): boolean { return showsRooms(this.category); }
   get showBedrooms(): boolean { return showsBedrooms(this.category); }
   get showFurnished(): boolean { return showsFurnished(this.category); }
+  get isRent(): boolean { return isRentType(this.step1FormGroup?.get('annonceType')?.value); }
+  /** Clés d'un ancien JSON que l'écran ne gère pas : conservées telles quelles. */
+  private legacyRules: Record<string, unknown> = {};
+  private static readonly KNOWN_RULES = ['petsAllowed', 'smokingAllowed', 'guarantorRequired', 'chargesIncluded',
+    'minLeaseMonths', 'depositMonths', 'monthlyCharges', 'availableFrom'];
+
+  /** Pour une location : les conditions renseignées ; null efface une condition vidée. */
+  private rulesPayload(): Record<string, unknown> | undefined {
+    if (!this.isRent) return undefined;
+    const v = this.stepFeaturesGroup.value;
+    const tri = (x: string): boolean | null => (x === 'yes' ? true : x === 'no' ? false : null);
+    const num = (x: unknown): number | null => (x === null || x === '' || x === undefined ? null : Number(x));
+    return {
+      ...this.legacyRules,
+      petsAllowed: tri(v.petsAllowed),
+      smokingAllowed: tri(v.smokingAllowed),
+      guarantorRequired: tri(v.guarantorRequired),
+      chargesIncluded: tri(v.chargesIncluded),
+      minLeaseMonths: num(v.minLeaseMonths),
+      depositMonths: num(v.depositMonths),
+      monthlyCharges: num(v.monthlyCharges),
+      availableFrom: v.availableFrom || null
+    };
+  }
+
   get showLand(): boolean { return ['LAND', 'HOUSE', 'VILLA', 'FARM'].includes(this.category); }
 
   isFeatureChecked(code: string): boolean { return this.selectedFeatures.has(code); }
@@ -324,6 +363,20 @@ export class AnnonceCreateComponent implements OnInit {
           propertyCondition: annonce.propertyCondition || ''
         });
         this.selectedFeatures = new Set(annonce.features ?? []);
+        const rules = (annonce.rulesJson ?? {}) as Record<string, any>;
+        const triOf = (x: unknown): string => (x === true ? 'yes' : x === false ? 'no' : '');
+        this.stepFeaturesGroup.patchValue({
+          petsAllowed: triOf(rules['petsAllowed']),
+          smokingAllowed: triOf(rules['smokingAllowed']),
+          guarantorRequired: triOf(rules['guarantorRequired']),
+          chargesIncluded: triOf(rules['chargesIncluded']),
+          minLeaseMonths: rules['minLeaseMonths'] ?? null,
+          depositMonths: rules['depositMonths'] ?? null,
+          monthlyCharges: rules['monthlyCharges'] ?? null,
+          availableFrom: rules['availableFrom'] ?? ''
+        });
+        this.legacyRules = Object.fromEntries(
+          Object.entries(rules).filter(([k]) => !AnnonceCreateComponent.KNOWN_RULES.includes(k)));
 
         if (annonce.photos && annonce.photos.length > 0) {
           const photosArray = this.step3FormGroup.get('photos') as FormArray;
@@ -423,6 +476,7 @@ export class AnnonceCreateComponent implements OnInit {
       currency: 'MAD', // marché marocain : dirham
       photos: this.step3FormGroup.value.photos,
       ...this.featuresPayload(),
+      ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
       meta: { source: 'wizard' }
     };
 
@@ -459,6 +513,7 @@ export class AnnonceCreateComponent implements OnInit {
 
       photos: this.step3FormGroup.value.photos,
       ...this.featuresPayload(),
+      ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
       meta: { source: 'wizard-edit' }
     };
 
@@ -572,7 +627,10 @@ export class AnnonceCreateComponent implements OnInit {
       floor: 'L\'étage',
       totalFloors: 'Le nombre d\'étages',
       yearBuilt: 'L\'année de construction',
-      landSurface: 'La surface du terrain'
+      landSurface: 'La surface du terrain',
+      minLeaseMonths: 'La durée minimale',
+      depositMonths: 'Le dépôt de garantie',
+      monthlyCharges: 'Les charges'
     };
     return labels[fieldName] || fieldName;
   }

@@ -23,7 +23,7 @@ public class AnnonceMapper {
         annonce.setPrice(request.getPrice());
         annonce.setCurrency(request.getCurrency());
         annonce.setPhotos(request.getPhotos());
-        annonce.setRulesJson(request.getRulesJson());
+        annonce.setRulesJson(AnnonceConditions.validate(request.getRulesJson()));
         annonce.setMeta(request.getMeta());
         annonce.setRooms(request.getRooms());
         annonce.setBedrooms(request.getBedrooms());
@@ -72,7 +72,7 @@ public class AnnonceMapper {
             annonce.setPhotos(request.getPhotos());
         }
         if (request.getRulesJson() != null) {
-            annonce.setRulesJson(request.getRulesJson());
+            annonce.setRulesJson(AnnonceConditions.validate(request.getRulesJson()));
         }
         if (request.getMeta() != null) {
             annonce.setMeta(request.getMeta());

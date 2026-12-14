@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus } from '../../services/annonce-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { DateFormatPipe } from '../../pipes/date-format.pipe';
-import { categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
+import { conditionSentences, isRentType, categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
 import { PriceFormatPipe } from '../../pipes/price-format.pipe';
 import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
 import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-panel.component';
@@ -45,6 +45,12 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
   readonly typeLabel = typeLabel;
   readonly featureLabel = featureLabel;
   readonly conditionLabel = conditionLabel;
+
+  /** Conditions de location renseignées (vide pour une vente). */
+  get conditions(): string[] {
+    const a = this.annonce;
+    return a && isRentType(a.type) ? conditionSentences(a.rulesJson) : [];
+  }
 
   /** Caractéristiques renseignées uniquement (rien n'est affiché pour une valeur absente). */
   get facts(): { label: string; value: string }[] {

@@ -142,4 +142,26 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
         JsonNode all = call(get("/api/v1/annonces").param("roomsMin", "2"), 200);
         assertThat(all.get("content")).hasSize(2);
     }
+
+    @Test
+    void rentalConditionsAreStoredAndAWrongValueIsRefused() throws Exception {
+        JsonNode created =
+                call(
+                        post("/api/v1/annonces")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"title\":\"Appartement à louer\",\"type\":\"RENT\","
+                                                + "\"rulesJson\":{\"petsAllowed\":false,"
+                                                + "\"depositMonths\":2,\"availableFrom\":\"2027-03-01\"}}"),
+                        201);
+        assertThat(created.get("rulesJson").get("petsAllowed").asBoolean()).isFalse();
+        assertThat(created.get("rulesJson").get("availableFrom").asText()).isEqualTo("2027-03-01");
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"title\":\"Appartement à louer\",\"type\":\"RENT\","
+                                        + "\"rulesJson\":{\"depositMonths\":\"deux\"}}"),
+                400);
+    }
 }

@@ -81,3 +81,39 @@ export function showsBedrooms(category: string | null | undefined): boolean {
 export function showsFurnished(category: string | null | undefined): boolean {
   return showsBedrooms(category);
 }
+
+/** Conditions de location (clés de `rules_json` lues par Atlas) → phrases françaises. */
+export interface RentalConditions {
+  petsAllowed?: boolean;
+  smokingAllowed?: boolean;
+  guarantorRequired?: boolean;
+  chargesIncluded?: boolean;
+  minLeaseMonths?: number;
+  depositMonths?: number;
+  monthlyCharges?: number;
+  availableFrom?: string;
+}
+
+export const RENT_TYPES = new Set(['RENT', 'RENTAL', 'LEASE', 'SEASONAL']);
+export const isRentType = (t: string | null | undefined): boolean => !!t && RENT_TYPES.has(t);
+
+export function conditionSentences(c: RentalConditions | null | undefined): string[] {
+  if (!c) return [];
+  const out: string[] = [];
+  if (typeof c.petsAllowed === 'boolean') out.push(c.petsAllowed ? 'Animaux acceptés' : 'Animaux non acceptés');
+  if (typeof c.smokingAllowed === 'boolean') out.push(c.smokingAllowed ? 'Fumeurs acceptés' : 'Non-fumeur');
+  if (typeof c.minLeaseMonths === 'number') out.push(`Durée minimale : ${c.minLeaseMonths} mois`);
+  if (typeof c.depositMonths === 'number') {
+    out.push(c.depositMonths === 0 ? 'Pas de dépôt de garantie' : `Dépôt de garantie : ${c.depositMonths} mois`);
+  }
+  if (typeof c.guarantorRequired === 'boolean') out.push(c.guarantorRequired ? 'Garant exigé' : 'Pas de garant exigé');
+  if (typeof c.chargesIncluded === 'boolean') out.push(c.chargesIncluded ? 'Charges comprises' : 'Charges en sus');
+  if (typeof c.monthlyCharges === 'number') {
+    out.push(`Charges mensuelles : ${new Intl.NumberFormat('fr-FR').format(c.monthlyCharges)}`);
+  }
+  if (c.availableFrom) {
+    const d = new Date(c.availableFrom + 'T00:00:00');
+    if (!isNaN(d.getTime())) out.push(`Disponible à partir du ${d.toLocaleDateString('fr-FR')}`);
+  }
+  return out;
+}

@@ -70,6 +70,25 @@
             }
             <div class="ad-spec"><div class="ad-spec-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><div><div class="ad-spec-val"><bdi>{{ listing.date | date: 'dd/MM/y' }}</bdi></div><div class="ad-spec-lbl">{{ 'Date de publication' | t }}</div></div></div>
           </div>
+          @if (listing.facts && listing.facts.length > 0) {
+            <dl class="ad-facts">
+              @for (f of listing.facts; track f.label) {
+                <div class="ad-fact"><dt>{{ f.label | t }}</dt><dd><bdi>{{ f.value | t }}</bdi></dd></div>
+              }
+            </dl>
+          }
+          @if (listing.conditions && listing.conditions.length > 0) {
+            <div class="ad-section-title">{{ 'Conditions de location' | t }}</div>
+            <ul class="ad-list">
+              @for (c of listing.conditions; track c) { <li>{{ c | t }}</li> }
+            </ul>
+          }
+          @if (listing.features && listing.features.length > 0) {
+            <div class="ad-section-title">{{ 'Équipements' | t }}</div>
+            <ul class="ad-chips">
+              @for (code of listing.features; track code) { <li>{{ featureLabel(code) | t }}</li> }
+            </ul>
+          }
           <div class="ad-section-title">{{ 'Description' | t }}</div>
           <p class="ad-desc">{{listing.desc}}</p>
           <div class="ad-section-title">{{ 'Localisation' | t }}</div>

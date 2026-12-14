@@ -184,6 +184,11 @@ public class ListingSheetService {
         if (a.getFurnished() != null) {
             row(h, "Ameublement", a.getFurnished() ? "Meublé" : "Non meublé");
         }
+        java.util.List<String> conditions =
+                com.example.backend.dto.AnnonceConditions.sentences(a.getType(), a.getRulesJson());
+        if (!conditions.isEmpty()) {
+            row(h, "Conditions", String.join(" · ", conditions));
+        }
         if (a.getFeatures() != null && !a.getFeatures().isEmpty()) {
             row(
                     h,

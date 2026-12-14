@@ -167,6 +167,23 @@
                 </div>
               </fieldset>
 
+              @if (isRent) {
+                <fieldset class="rules-fieldset" style="border: 0; padding: 0; margin: 32px 0 0;">
+                  <legend style="font-weight: 600; margin-bottom: 4px;">Conditions de location</legend>
+                  <p style="margin: 0 0 16px; font-size: 14px; color: var(--ds-text-muted);">Affichées sur l'annonce, seulement si vous les précisez.</p>
+                  <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                    <ds-select label="Animaux" [options]="triOptions" formControlName="petsAllowed"></ds-select>
+                    <ds-select label="Fumeurs" [options]="triOptions" formControlName="smokingAllowed"></ds-select>
+                    <ds-select label="Garant exigé" [options]="triOptions" formControlName="guarantorRequired"></ds-select>
+                    <ds-select label="Charges comprises" [options]="triOptions" formControlName="chargesIncluded"></ds-select>
+                    <ds-input label="Durée minimale (mois)" type="number" formControlName="minLeaseMonths" [error]="getFieldError(stepFeaturesGroup, 'minLeaseMonths')"></ds-input>
+                    <ds-input label="Dépôt de garantie (mois)" type="number" formControlName="depositMonths" [error]="getFieldError(stepFeaturesGroup, 'depositMonths')"></ds-input>
+                    <ds-input label="Charges mensuelles (MAD)" type="number" formControlName="monthlyCharges" [error]="getFieldError(stepFeaturesGroup, 'monthlyCharges')"></ds-input>
+                    <ds-input label="Disponible à partir du" type="date" formControlName="availableFrom"></ds-input>
+                  </div>
+                </fieldset>
+              }
+
               <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
                 <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
                 <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>

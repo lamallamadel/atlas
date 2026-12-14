@@ -194,6 +194,11 @@ public record PublicAnnonceResponse(
         if (a.getFeatures() != null && !a.getFeatures().isEmpty()) {
             publicMeta.put("features", List.copyOf(a.getFeatures()));
         }
+        Map<String, Object> conditions =
+                AnnonceConditions.displayable(a.getType(), a.getRulesJson());
+        if (!conditions.isEmpty()) {
+            publicMeta.put("conditions", conditions);
+        }
         return new PublicAnnonceResponse(
                 a.getId(),
                 a.getTitle(),
