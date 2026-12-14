@@ -15,6 +15,9 @@ on:
       - 'brain/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   # Le brain est un seul service (main.py) : matching, négociation, fraude, scoring, doublons,
   # documents, vision. sentence-transformers (modèle de doublons, chargé à la demande) n'est pas
