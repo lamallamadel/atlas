@@ -276,6 +276,13 @@ public class AccountService {
         if (name.length() > 255) {
             throw new IllegalArgumentException("Le nom de l'agence est trop long.");
         }
+        // Couleurs vérifiées avant toute modification : un refus ne touche à rien.
+        String brandColor =
+                com.example.backend.branding.BrandColors.normalize(
+                        update.brandColor(), "La couleur principale");
+        String accentColor =
+                com.example.backend.branding.BrandColors.normalize(
+                        update.accentColor(), "La couleur d'accent");
         org.setDisplayName(name);
         // Un seul nom partout (portail, bourse aux mandats, e-mails) : le profil suit.
         agencyProfiles
@@ -290,12 +297,8 @@ public class AccountService {
         org.setContactPhone(phone(update.phone(), "Le téléphone de l'agence"));
         org.setContactEmail(email(update.email()));
         org.setWebsite(website(update.website()));
-        org.setBrandColor(
-                com.example.backend.branding.BrandColors.normalize(
-                        update.brandColor(), "La couleur principale"));
-        org.setAccentColor(
-                com.example.backend.branding.BrandColors.normalize(
-                        update.accentColor(), "La couleur d'accent"));
+        org.setBrandColor(brandColor);
+        org.setAccentColor(accentColor);
         organizations.save(org);
         return agency();
     }
