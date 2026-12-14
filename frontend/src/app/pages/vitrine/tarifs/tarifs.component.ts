@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 @Component({
     selector: 'app-tarifs',
@@ -9,6 +10,14 @@ import { RouterLink } from '@angular/router';
 })
 export class TarifsComponent {
   annual = false;
+
+  /**
+   * « Essayer 14 jours » mène à l'inscription seulement quand l'essai libre-service est ouvert
+   * (au lancement) ; d'ici là, les cartes mènent au formulaire de démo.
+   */
+  readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);
+  readonly trialRoute = TRIAL_ROUTE;
+  readonly demoRoute = DEMO_ROUTE;
 
   /**
    * Offre par paliers (lot 5) : mêmes prix que Paramètres → Abonnement (serveur : `Plan`). Toutes
@@ -26,7 +35,6 @@ export class TarifsComponent {
       desc: 'Pour l’agence qui démarre',
       featured: false,
       features: ['3 utilisateurs inclus', ...TarifsComponent.KEY_FEATURES],
-      cta: 'Essayer 14 jours'
     },
     {
       name: 'Agence',
@@ -36,7 +44,6 @@ export class TarifsComponent {
       desc: 'Pour les agences avec une équipe',
       featured: true,
       features: ['10 utilisateurs inclus', ...TarifsComponent.KEY_FEATURES],
-      cta: 'Essayer 14 jours'
     },
     {
       name: 'Réseau',
@@ -46,7 +53,6 @@ export class TarifsComponent {
       desc: 'Pour les réseaux et grandes équipes',
       featured: false,
       features: ['30 utilisateurs inclus', ...TarifsComponent.KEY_FEATURES],
-      cta: 'Essayer 14 jours'
     },
   ];
 
@@ -79,13 +85,18 @@ export class TarifsComponent {
     { label: 'Plus de 80 utilisateurs ou plusieurs agences', price: 'Nous contacter' },
   ];
 
-  readonly faqs = [
+  readonly faqs: { q: string; a: string; link?: { label: string; route: string } }[] = [
     { q: 'Comment fonctionne la période d\'essai ?', a: 'Vous avez 14 jours d\'essai gratuit, toutes fonctions comprises, sans carte bancaire. Choisissez votre palier avant la fin de l\'essai pour continuer sans interruption.' },
     { q: 'Que se passe-t-il si je ne paie pas à temps ?', a: 'Vous gardez un accès complet pendant 7 jours après l\'échéance. Ensuite, l\'agence passe en lecture seule : vos données restent visibles, vos annonces en ligne et les demandes de vos clients continuent d\'arriver, mais rien ne peut être créé ni modifié avant le règlement.' },
     { q: 'Puis-je changer de palier en cours d\'abonnement ?', a: 'Oui, à tout moment depuis Paramètres → Abonnement. Le nouveau palier s\'applique à la prochaine échéance.' },
     { q: 'Comment payer ?', a: 'Par carte bancaire (prélèvement automatique à chaque échéance) ou par virement : une facture en dirhams, TVA comprise, vous est envoyée avant chaque échéance avec le RIB d\'Atlas.' },
     { q: 'Proposez-vous des tarifs pour les groupes et réseaux ?', a: 'Le palier Réseau couvre 30 utilisateurs, et chaque utilisateur en plus coûte 99 MAD HT par mois. Au-delà, ou pour plusieurs agences, contactez notre équipe.' },
     { q: 'Quel est le délai de mise en service ?', a: 'Votre espace est opérationnel en moins de 24h. Notre équipe vous accompagne lors de la mise en route.' },
+    // Questions d'achat (vague 1) : seulement ce que le code fait aujourd'hui.
+    { q: 'Où sont mes données, et qui peut les voir ?', a: 'Les données de votre agence n\'appartiennent qu\'à elle. Chaque utilisateur n\'y accède que selon son rôle : un agent ne voit que ses dossiers. La double authentification protège les comptes. L\'hébergement et le traitement des données sont décrits dans la politique de confidentialité.', link: { label: 'Lire la politique de confidentialité', route: '/confidentialite' } },
+    { q: 'Puis-je récupérer mes données et partir ?', a: 'Oui. Depuis Paramètres → Export des données, un administrateur télécharge toutes les données de l\'agence, et la liste des leads s\'exporte en CSV. L\'abonnement mensuel est sans engagement.', link: { label: 'Abonnement, factures et export des données', route: '/biz/aide/abonnement-et-export' } },
+    { q: 'Comment passer de mon outil actuel à Atlas Immobilier ?', a: 'Vos leads s\'importent depuis un fichier CSV, avec un modèle à télécharger et l\'historique des imports. L\'import des annonces n\'existe pas encore : écrivez-nous et nous regarderons votre cas avec vous.', link: { label: 'Nous écrire', route: '/biz/contact' } },
+    { q: 'Qui m\'aide si je bloque ?', a: 'Le centre d\'aide et la formation à l\'outil répondent aux questions courantes, pas à pas. Pour le reste, notre équipe vous répond par le formulaire de contact.', link: { label: 'Ouvrir le centre d\'aide', route: '/biz/aide' } },
   ];
 
   openFaqs = new Set<number>();

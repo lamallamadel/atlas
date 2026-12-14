@@ -29,3 +29,9 @@
 .tf-compare-table thead th:first-child, .tf-compare-table tbody th { text-align: left; font-weight: 400; }
 .tf-compare-table td { text-align: center; color: var(--ds-success); }
 .tf-compare-group th { font-weight: 700 !important; background: var(--ds-surface-2); }
+
+.tf-demo-link {
+  display: block; margin-top: var(--ds-space-3); text-align: center;
+  font-size: var(--ds-text-sm); color: var(--ds-text-muted); text-decoration: underline;
+}
+.tf-faq-link { display: inline-block; margin-top: var(--ds-space-2); color: var(--ds-primary); font-weight: 600; }

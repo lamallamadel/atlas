@@ -4,6 +4,7 @@ import { TranslatePipe } from '../../i18n/t.pipe';
 import { Router, NavigationEnd, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import { TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../../pages/vitrine/shared/vitrine-trial';
 
 @Component({
     selector: 'app-public-layout',
@@ -21,6 +22,9 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
 
   private routerSub!: Subscription;
   readonly i18n = inject(PortalI18nService);
+  /** Vitrine : bouton « Essai gratuit » seulement quand l'essai libre-service est ouvert (au lancement). */
+  readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);
+  readonly trialRoute = TRIAL_ROUTE;
 
   constructor(private router: Router) {}
 

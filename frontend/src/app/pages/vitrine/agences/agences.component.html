@@ -1,13 +1,30 @@
 <section class="at-page-hero"><div class="at-container at-page-hero-content">
   <p class="at-page-hero-eyebrow">Solution Agences</p>
   <h1 class="at-page-hero-title">Atlas Immobilier pour les agences</h1>
-  <p class="at-page-hero-lead">Centralisez vos annonces, gérez vos agents et décuplez votre productivité grâce à un CRM taillé pour l'immobilier marocain.</p>
+  <p class="at-page-hero-lead">Plus de mandats grâce à la bourse aux mandats, des leads suivis jusqu'à la signature et toute l'équipe sur WhatsApp : un CRM pensé pour les agences marocaines.</p>
+  <div class="ag-hero-actions">
+    @if (trialEnabled) {
+      <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>
+      <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">Demander une démo agences</a>
+    } @else {
+      <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander une démo agences</a>
+    }
+  </div>
 </div></section>
+<app-maroc-band />
 <section class="at-section"><div class="at-container">
   <div class="at-features-grid">
     @for (f of features; track f) {
       <div class="at-card"><div class="at-card-icon" style="font-size:1.25rem;">{{f.icon}}</div><div class="at-card-title">{{f.title}}</div><div class="at-card-body">{{f.desc}}</div></div>
     }
   </div>
-  <div style="text-align:center;margin-top:var(--ds-space-12);"><a routerLink="/biz/demo" class="at-btn at-btn-primary at-btn-lg">Demander une démo agences</a></div>
+</div></section>
+<app-product-captures [keys]="captureKeys" heading="Ce que vos agents verront chaque jour" />
+<section class="at-section"><div class="at-container" style="text-align:center;">
+  @if (trialEnabled) {
+    <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>
+    <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg" style="margin-inline-start:var(--ds-space-3);">Demander une démo agences</a>
+  } @else {
+    <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander une démo agences</a>
+  }
 </div></section>

@@ -57,7 +57,12 @@
           <div class="pub-header-actions">
             <a routerLink="/"            class="at-btn at-btn-secondary at-btn-sm">Portail annonces</a>
             <a routerLink="/pro"         class="at-btn at-btn-secondary at-btn-sm">Espace Pro</a>
-            <a routerLink="/biz/demo"    class="at-btn at-btn-primary at-btn-sm">Demander une démo</a>
+            @if (trialEnabled) {
+              <a routerLink="/biz/demo"  class="at-btn at-btn-secondary at-btn-sm">Demander une démo</a>
+              <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-sm">Essai gratuit</a>
+            } @else {
+              <a routerLink="/biz/demo"  class="at-btn at-btn-primary at-btn-sm">Demander une démo</a>
+            }
             <button class="pub-theme-btn" (click)="toggleTheme()" [attr.aria-label]="isDark ? 'Mode clair' : 'Mode sombre'">
               @if (!isDark) {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -96,7 +101,12 @@
       <a routerLink="/biz/tarifs" (click)="closeMobileMenu()">Tarifs</a>
       <a routerLink="/biz/contact" (click)="closeMobileMenu()">Contact</a>
       <a routerLink="/" (click)="closeMobileMenu()">Portail annonces →</a>
-      <a routerLink="/biz/demo" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">Demander une démo</a>
+      @if (trialEnabled) {
+        <a [routerLink]="trialRoute" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">Essai gratuit 14 jours</a>
+        <a routerLink="/biz/demo" (click)="closeMobileMenu()">Demander une démo</a>
+      } @else {
+        <a routerLink="/biz/demo" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">Demander une démo</a>
+      }
     }
   </nav>
 </header>
