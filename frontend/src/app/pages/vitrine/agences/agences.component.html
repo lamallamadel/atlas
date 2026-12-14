@@ -20,6 +20,13 @@
   </div>
 </div></section>
 <app-product-captures [keys]="captureKeys" heading="Ce que vos agents verront chaque jour" />
+<app-product-videos [keys]="videoKeys" heading="Une journée d’agence dans Atlas Immobilier" />
+<section class="at-section"><div class="at-container ag-roles">
+  <p>Une page pour chaque rôle :</p>
+  <a routerLink="/biz/pour/directeur-agence">Directeur d’agence →</a>
+  <a routerLink="/biz/pour/agent">Agent →</a>
+  <a routerLink="/biz/changer-d-outil">Venir d’Excel ou d’un autre outil →</a>
+</div></section>
 <section class="at-section"><div class="at-container" style="text-align:center;">
   @if (trialEnabled) {
     <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>

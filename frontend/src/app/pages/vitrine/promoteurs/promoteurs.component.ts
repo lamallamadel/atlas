@@ -2,15 +2,18 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProductCapturesComponent } from '../shared/product-captures.component';
 import { CaptureKey } from '../shared/captures';
+import { ProductVideosComponent } from '../shared/product-videos.component';
+import { VideoKey } from '../shared/videos';
 
 @Component({
     selector: 'app-promoteurs',
     templateUrl: './promoteurs.component.html',
     styleUrls: ['./promoteurs.component.scss'],
-    imports: [RouterLink, ProductCapturesComponent]
+    imports: [RouterLink, ProductCapturesComponent, ProductVideosComponent]
 })
 export class PromoTeursComponent {
   readonly captureKeys: CaptureKey[] = ['programme'];
+  readonly videoKeys: VideoKey[] = ['demo-promoteur'];
 
   /** Uniquement ce que l'application fait (Programmes neufs côté Pro, page publique d'un programme). */
   readonly features = [

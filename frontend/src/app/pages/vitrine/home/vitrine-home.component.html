@@ -41,6 +41,9 @@
   </div>
 </section>
 
+<!-- ─── VIDÉO ─── -->
+<app-product-videos [keys]="videoKeys" heading="Atlas Immobilier en 3 minutes" />
+
 <!-- ─── POUR QUI ─── -->
 <section class="at-section" style="background:var(--ds-surface-2);">
   <div class="at-container">
@@ -69,6 +72,11 @@
         <span class="vz-profile-link" style="color:var(--ds-text-faint)">Bientôt →</span>
       </div>
     </div>
+    <nav class="vz-roles at-reveal" aria-label="Pages par rôle">
+      <span>Vous êtes :</span>
+      @for (r of roles; track r.route) { <a [routerLink]="r.route">{{ r.label }}</a> }
+      <a routerLink="/biz/fonctions">Voir toutes les fonctions</a>
+    </nav>
   </div>
 </section>
 
