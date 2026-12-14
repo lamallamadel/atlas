@@ -128,6 +128,10 @@ atlas:
   # factice démarré par le test). La tâche quotidienne est appelée directement.
   billing:
     cron: "-"
+    # Prix fondateur fermé par défaut dans les tests (les montants attendus sont les prix publics) ;
+    # BillingBackendE2ETest l'ouvre pour son propre test.
+    founder-offer:
+      enabled: false
     seller:
       name: "Atlas Test SARL"
       ice: "000000000000000"

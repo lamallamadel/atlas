@@ -58,6 +58,11 @@ export interface SubscriptionView {
   annualDiscountPercent: number;
   tvaPercent: number;
   graceDays: number;
+  /** Offre fondateur ouverte : choisir maintenant donne −50 % sur les 12 premiers mois. */
+  founderOfferOpen?: boolean;
+  /** Fin du prix fondateur de l'agence (absent si elle n'y a pas droit). */
+  founderUntil?: string | null;
+  founderDiscountPercent?: number;
 }
 
 export interface BillingStatus {
@@ -178,12 +183,22 @@ export function quote(
   extraMonthlyCents: number,
   discountPercent: number,
   tvaPercent: number,
-): { ht: number; tva: number; ttc: number; monthlyHt: number } {
+  founderPercent = 0,
+): { ht: number; tva: number; ttc: number; monthlyHt: number; founderDiscount: number } {
   const months = period === 'ANNUAL' ? 12 : 1;
   const discount = (c: number) => (period === 'ANNUAL' ? Math.round((c * (100 - discountPercent)) / 100) : c);
-  const ht = discount(offer.monthlyHtCents * months) + discount(extraMonthlyCents * months) * extraUsers;
+  const subtotal = discount(offer.monthlyHtCents * months) + discount(extraMonthlyCents * months) * extraUsers;
+  // Prix fondateur : même calcul que le serveur (`Pricing`), une remise sur le hors taxes.
+  const founderDiscount = Math.round((subtotal * founderPercent) / 100);
+  const ht = subtotal - founderDiscount;
   const tva = Math.round((ht * tvaPercent) / 100);
-  return { ht, tva, ttc: ht + tva, monthlyHt: Math.round(ht / months) };
+  return { ht, tva, ttc: ht + tva, monthlyHt: Math.round(ht / months), founderDiscount };
+}
+
+/** Le prix fondateur s'appliquera à la prochaine période choisie. */
+export function founderApplies(v: SubscriptionView, now = new Date()): boolean {
+  if (v.founderUntil) return new Date(v.founderUntil) > now;
+  return !!v.founderOfferOpen && !v.plan;
 }
 
 /** « 17 décembre 2026 » */

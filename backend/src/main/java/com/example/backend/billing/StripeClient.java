@@ -64,6 +64,23 @@ public class StripeClient {
         return new CheckoutSession(r.path("id").asText(), r.path("url").asText());
     }
 
+    /**
+     * Coupon du prix fondateur : {@code percentOff} % sur les {@code months} premiers prélèvements
+     * mensuels, ou sur le premier prélèvement annuel ({@code months} nul).
+     */
+    public String createFounderCoupon(int percentOff, Integer months) {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("percent_off", String.valueOf(percentOff));
+        p.put("name", "Prix fondateur Atlas");
+        if (months == null) {
+            p.put("duration", "once");
+        } else {
+            p.put("duration", "repeating");
+            p.put("duration_in_months", String.valueOf(months));
+        }
+        return post("/v1/coupons", p).path("id").asText();
+    }
+
     public void setCancelAtPeriodEnd(String subscriptionId, boolean cancel) {
         post(
                 "/v1/subscriptions/" + encode(subscriptionId),
