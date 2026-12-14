@@ -1,8 +1,11 @@
 package com.example.backend.controller;
 
+import com.example.backend.adoption.TrialChecklistService;
 import com.example.backend.dto.UserInviteRequest;
 import com.example.backend.dto.UserInviteResponse;
 import com.example.backend.service.UserService;
+import com.example.backend.util.CurrentUser;
+import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserInvitationController {
 
     private final UserService userService;
+    private final TrialChecklistService checklist;
 
-    public UserInvitationController(UserService userService) {
+    public UserInvitationController(UserService userService, TrialChecklistService checklist) {
         this.userService = userService;
+        this.checklist = checklist;
     }
 
     @PostMapping("/invite")
@@ -34,6 +39,8 @@ public class UserInvitationController {
     public ResponseEntity<UserInviteResponse> inviteUser(
             @Valid @RequestBody UserInviteRequest request) {
         UserInviteResponse response = userService.inviteUser(request);
+        // Étape « équipe » de la liste de démarrage de l'essai.
+        checklist.recordInvite(TenantContext.getOrgId(), CurrentUser.id().orElse(null));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

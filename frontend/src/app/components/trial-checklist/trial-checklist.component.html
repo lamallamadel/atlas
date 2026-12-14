@@ -1,0 +1,45 @@
+@if (visible()) {
+  <section class="tcl" [class.tcl--page]="variant() === 'page'" aria-labelledby="tcl-title">
+    <header class="tcl__head">
+      <div>
+        <h2 id="tcl-title" class="tcl__title">Bien démarrer votre essai</h2>
+        <p class="tcl__lead">
+          {{ data()!.doneCount }} étape{{ data()!.doneCount > 1 ? 's' : '' }} sur {{ data()!.totalCount }} faite{{ data()!.doneCount > 1 ? 's' : '' }}.
+          @if (daysLeft(); as days) {
+            Il vous reste {{ days }} jour{{ days > 1 ? 's' : '' }} d’essai.
+          }
+        </p>
+      </div>
+      @if (variant() === 'card') {
+        <a class="tcl__more" routerLink="/pro/bienvenue">Page de bienvenue</a>
+      }
+    </header>
+
+    <div class="tcl__bar" role="progressbar" aria-label="Étapes faites"
+         [attr.aria-valuenow]="data()!.doneCount" aria-valuemin="0" [attr.aria-valuemax]="data()!.totalCount">
+      <span class="tcl__bar-fill" [style.width.%]="(data()!.doneCount / data()!.totalCount) * 100"></span>
+    </div>
+
+    <ol class="tcl__steps">
+      @for (s of steps(); track s.key) {
+        <li class="tcl__step" [class.tcl__step--done]="s.done" [attr.data-step]="s.key">
+          <span class="tcl__check" aria-hidden="true">{{ s.done ? '✓' : '' }}</span>
+          <div class="tcl__body">
+            <p class="tcl__step-title">
+              {{ s.title }}
+              @if (s.done) { <span class="sr-only">(fait)</span> }
+            </p>
+            <p class="tcl__step-text">{{ s.text }}</p>
+          </div>
+          @if (!s.done) {
+            @if (s.link) {
+              <a class="tcl__action" [routerLink]="s.link" [queryParams]="s.query">{{ s.action }}</a>
+            } @else {
+              <span class="tcl__other">{{ s.otherRole }}</span>
+            }
+          }
+        </li>
+      }
+    </ol>
+  </section>
+}

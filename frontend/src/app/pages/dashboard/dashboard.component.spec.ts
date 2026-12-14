@@ -10,6 +10,8 @@ import {
   TrendsResponse} from '../../services/dashboard-kpi.service';
 import { DossierResponse } from '../../services/dossier-api.service';
 import { AnnonceApiService } from '../../services/annonce-api.service';
+import { TrialChecklistApiService } from '../../services/trial-checklist-api.service';
+import { AuthService } from '../../services/auth.service';
 import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
@@ -60,6 +62,9 @@ describe('DashboardComponent', () => {
         provideRouter([]),
         { provide: DashboardKpiService, useValue: mockDashboardKpiService },
         { provide: AnnonceApiService, useValue: mockAnnonceApi },
+        // Liste de démarrage de l'essai : agence payante, la carte reste cachée.
+        { provide: TrialChecklistApiService, useValue: { get: () => of({ subscriptionState: 'ACTIVE', trialEndsAt: null, steps: [], doneCount: 0, totalCount: 4 }) } },
+        { provide: AuthService, useValue: { hasRole: () => true } },
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting()]}).compileComponents();
 
@@ -155,5 +160,14 @@ describe('DashboardComponent', () => {
     expect(recentFilters[0]).toBe('A_TRAITER');
     component.onDossierFilterChange('ASSIGNES');
     expect(recentFilters.at(-1)).toBe('ASSIGNES');
+  });
+
+  it('opens the lead import from the empty state, not the new dossier form', () => {
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const action = component.getEmptyStateSecondaryAction();
+    expect(action.label).toBe('Importer des leads');
+    action.handler();
+    expect(nav).toHaveBeenCalledWith(['/pro/dossiers'], { queryParams: { import: '1' } });
   });
 });

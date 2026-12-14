@@ -1,0 +1,34 @@
+<div class="pro-page bvn">
+  <ds-page-header
+    eyebrow="Espace Pro"
+    titleAccent="Bienvenue"
+    description="Quatre étapes pour essayer Atlas Immobilier avec les données de votre agence.">
+  </ds-page-header>
+
+  <app-trial-checklist variant="page" />
+
+  <section class="bvn__section" aria-labelledby="bvn-res">
+    <h2 id="bvn-res" class="bvn__h2">Pour aller plus loin</h2>
+    <ul class="bvn__res">
+      @for (r of resources; track r.href) {
+        <li>
+          <a class="bvn__res-link" [routerLink]="r.href">{{ r.title }}</a>
+          <p class="bvn__res-text">{{ r.text }}</p>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="bvn__section" aria-labelledby="bvn-plan">
+    <h2 id="bvn-plan" class="bvn__h2">Après l’essai</h2>
+    <p class="bvn__text">
+      Toutes les fonctions sont dans chaque palier : Essentiel, Agence ou Réseau. Seul le nombre
+      d’utilisateurs change.
+    </p>
+    @if (canChoosePlan()) {
+      <a class="bvn__res-link" routerLink="/pro/parametres/abonnement">Choisir un palier</a>
+    } @else {
+      <p class="bvn__text bvn__text--muted">L’administrateur de l’agence choisit le palier.</p>
+    }
+  </section>
+</div>
