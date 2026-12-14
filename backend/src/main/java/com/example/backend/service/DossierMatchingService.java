@@ -9,6 +9,7 @@ import com.example.backend.dto.DossierSearchCriteria;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MessageEntity;
+import com.example.backend.entity.enums.AnnonceFeature;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.MessageDirection;
 import com.example.backend.repository.AnnonceRepository;
@@ -339,7 +340,14 @@ public class DossierMatchingService {
                 c.surfaceMax(),
                 c.furnished(),
                 clean(c.equipments(), false),
-                clean(c.acceptedConditions(), false));
+                clean(c.acceptedConditions(), false),
+                c.roomsMin(),
+                c.bedroomsMin(),
+                c.petsRequired(),
+                clean(c.districts(), false),
+                c.hasCenter() ? c.centerLat() : null,
+                c.hasCenter() ? c.centerLng() : null,
+                c.hasCenter() ? c.maxDistanceKm() : null);
     }
 
     private static List<String> clean(List<String> values, boolean upper) {
@@ -372,6 +380,13 @@ public class DossierMatchingService {
         m.put("furnished", c.furnished());
         m.put("equipments", nullToEmpty(c.equipments()));
         m.put("accepted_conditions", nullToEmpty(c.acceptedConditions()));
+        m.put("rooms_min", c.roomsMin());
+        m.put("bedrooms_min", c.bedroomsMin());
+        m.put("pets_required", c.petsRequired());
+        m.put("districts", nullToEmpty(c.districts()));
+        m.put("center_lat", c.centerLat());
+        m.put("center_lng", c.centerLng());
+        m.put("max_distance_km", c.maxDistanceKm());
         return m;
     }
 
@@ -388,6 +403,18 @@ public class DossierMatchingService {
         b.put("currency", a.getCurrency());
         b.put("fraud_statut", a.getFraudStatut());
         b.put("duplicate_statut", a.getDuplicateStatut());
+        // Ce que l'agence a déclaré (colonnes) ; absent = non renseigné, jamais une valeur par
+        // défaut.
+        b.put("rooms", a.getRooms());
+        b.put("bedrooms", a.getBedrooms());
+        b.put("bathrooms", a.getBathrooms());
+        b.put("declared_meuble", a.getFurnished());
+        b.put("declared_etat", a.getPropertyCondition());
+        b.put("declared_equipements", AnnonceFeature.brainLabels(a.getFeatures()));
+        b.put("district", a.getDistrict());
+        b.put("latitude", a.getLatitude());
+        b.put("longitude", a.getLongitude());
+        b.put("pets_allowed", petsAllowed(a));
 
         Map<String, Object> profile = visionProfile(a);
         if (profile != null) {
@@ -398,6 +425,11 @@ public class DossierMatchingService {
             b.put("vision_pieces", labels(profile.get("pieces"), "room_type"));
         }
         return b;
+    }
+
+    static Boolean petsAllowed(Annonce a) {
+        Object v = a.getRulesJson() == null ? null : a.getRulesJson().get("petsAllowed");
+        return v instanceof Boolean bool ? bool : null;
     }
 
     @SuppressWarnings("unchecked")

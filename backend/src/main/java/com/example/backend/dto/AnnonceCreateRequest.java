@@ -2,8 +2,12 @@ package com.example.backend.dto;
 
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
@@ -51,6 +55,61 @@ public class AnnonceCreateRequest {
     private Map<String, Object> rulesJson;
 
     private Map<String, Object> meta;
+
+    @Min(0)
+    @Max(100)
+    private Integer rooms;
+
+    @Min(0)
+    @Max(100)
+    private Integer bedrooms;
+
+    @Min(0)
+    @Max(100)
+    private Integer bathrooms;
+
+    @Min(-5)
+    @Max(200)
+    private Integer floor;
+
+    @Min(0)
+    @Max(200)
+    private Integer totalFloors;
+
+    @Min(1800)
+    @Max(2100)
+    private Integer yearBuilt;
+
+    private Boolean furnished;
+
+    @Size(max = 1000)
+    private String videoUrl;
+
+    @Size(max = 1000)
+    private String virtualTourUrl;
+
+    @Size(max = 20)
+    private String propertyCondition;
+
+    @DecimalMin("0.0")
+    private Double landSurface;
+
+    @Size(max = 30)
+    private List<String> features;
+
+    @DecimalMin("-90.0")
+    @DecimalMax("90.0")
+    private Double latitude;
+
+    @DecimalMin("-180.0")
+    @DecimalMax("180.0")
+    private Double longitude;
+
+    @Pattern(regexp = "EXACT|APPROXIMATE")
+    private String locationPrecision;
+
+    @Size(max = 255)
+    private String district;
 
     public AnnonceCreateRequest() {}
 
@@ -156,5 +215,133 @@ public class AnnonceCreateRequest {
 
     public void setStatus(AnnonceStatus status) {
         this.status = status;
+    }
+
+    public Integer getRooms() {
+        return rooms;
+    }
+
+    public void setRooms(Integer rooms) {
+        this.rooms = rooms;
+    }
+
+    public Integer getBedrooms() {
+        return bedrooms;
+    }
+
+    public void setBedrooms(Integer bedrooms) {
+        this.bedrooms = bedrooms;
+    }
+
+    public Integer getBathrooms() {
+        return bathrooms;
+    }
+
+    public void setBathrooms(Integer bathrooms) {
+        this.bathrooms = bathrooms;
+    }
+
+    public Integer getFloor() {
+        return floor;
+    }
+
+    public void setFloor(Integer floor) {
+        this.floor = floor;
+    }
+
+    public Integer getTotalFloors() {
+        return totalFloors;
+    }
+
+    public void setTotalFloors(Integer totalFloors) {
+        this.totalFloors = totalFloors;
+    }
+
+    public Integer getYearBuilt() {
+        return yearBuilt;
+    }
+
+    public void setYearBuilt(Integer yearBuilt) {
+        this.yearBuilt = yearBuilt;
+    }
+
+    public Boolean getFurnished() {
+        return furnished;
+    }
+
+    public void setFurnished(Boolean furnished) {
+        this.furnished = furnished;
+    }
+
+    public String getPropertyCondition() {
+        return propertyCondition;
+    }
+
+    public void setPropertyCondition(String propertyCondition) {
+        this.propertyCondition = propertyCondition;
+    }
+
+    public Double getLandSurface() {
+        return landSurface;
+    }
+
+    public void setLandSurface(Double landSurface) {
+        this.landSurface = landSurface;
+    }
+
+    public List<String> getFeatures() {
+        return features;
+    }
+
+    public void setFeatures(List<String> features) {
+        this.features = features;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public String getLocationPrecision() {
+        return locationPrecision;
+    }
+
+    public void setLocationPrecision(String locationPrecision) {
+        this.locationPrecision = locationPrecision;
+    }
+
+    public String getDistrict() {
+        return district;
+    }
+
+    public void setDistrict(String district) {
+        this.district = district;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public String getVirtualTourUrl() {
+        return virtualTourUrl;
+    }
+
+    public void setVirtualTourUrl(String virtualTourUrl) {
+        this.virtualTourUrl = virtualTourUrl;
     }
 }

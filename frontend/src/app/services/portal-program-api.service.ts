@@ -52,26 +52,7 @@ export class PortalProgramApiService {
   }
 }
 
-/** Hôtes de visite 3D acceptés (même liste que le serveur, `VirtualTours`). */
-const TOUR_HOSTS = ['matterport.com', 'kuula.co', 'momento360.com', 'cloudpano.com', 'youtube.com', 'youtube-nocookie.com', 'vimeo.com'];
-
-/**
- * Adresse intégrable d'une visite 3D, ou null si elle n'est pas en https sur un hôte accepté.
- * Un lien YouTube « watch?v= » devient son adresse d'intégration.
- */
-export function embeddableTour(url: string | null | undefined): string | null {
-  if (!url) return null;
-  let u: URL;
-  try { u = new URL(url); } catch { return null; }
-  if (u.protocol !== 'https:') return null;
-  const host = u.hostname.toLowerCase();
-  if (!TOUR_HOSTS.some((h) => host === h || host.endsWith('.' + h))) return null;
-  if (/(^|\.)youtube\.com$/.test(host) && u.pathname === '/watch' && u.searchParams.get('v')) {
-    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(u.searchParams.get('v')!)}`;
-  }
-  if (host === 'vimeo.com' && /^\/\d+$/.test(u.pathname)) return `https://player.vimeo.com/video${u.pathname}`;
-  return u.toString();
-}
+export { embeddableTour } from '../utils/embeds';
 
 /**
  * Mensualité d'un prêt amortissable à taux fixe (hors assurance et frais).

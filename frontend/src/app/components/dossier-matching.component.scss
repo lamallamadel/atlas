@@ -76,3 +76,5 @@
 }
 .dm__quote { font-size: 13px; font-style: italic; color: var(--ds-text-muted); }
 .dm__suggestion-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+
+.dm__hint { margin: 0 0 var(--ds-space-2); color: var(--ds-text-muted); font-size: var(--ds-text-sm, 0.875rem); }

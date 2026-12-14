@@ -54,6 +54,13 @@ public class AgencySubscriptionEntity {
     @Column(name = "last_notice")
     private String lastNotice;
 
+    /**
+     * Fin du prix fondateur : les périodes qui commencent avant cette date sont à moitié prix. Posée
+     * au premier choix d'offre tant que l'offre fondateur est ouverte, jamais reposée ensuite.
+     */
+    @Column(name = "founder_until")
+    private LocalDateTime founderUntil;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -185,5 +192,13 @@ public class AgencySubscriptionEntity {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public LocalDateTime getFounderUntil() {
+        return founderUntil;
+    }
+
+    public void setFounderUntil(LocalDateTime founderUntil) {
+        this.founderUntil = founderUntil;
     }
 }

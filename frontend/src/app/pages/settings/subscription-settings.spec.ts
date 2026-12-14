@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { SubscriptionSettingsComponent } from './subscription-settings.component';
-import { BillingStatus, MessageQuotaStatus, SubscriptionView, mad, quote } from '../../services/billing-api.service';
+import { BillingStatus, MessageQuotaStatus, SubscriptionView, founderApplies, mad, quote } from '../../services/billing-api.service';
 import { bannerMessage } from '../../components/subscription-banner.component';
 
 const PLANS = [
@@ -146,7 +146,17 @@ describe('Abonnement : calculs et bandeau', () => {
   it('formate les montants en dirhams', () => {
     expect(mad(129000)).toBe('1\u00a0290\u00a0MAD');
     expect(mad(178560)).toBe('1\u00a0785,60\u00a0MAD');
-    expect(quote(PLANS[0], 'MONTHLY', 0, 9900, 20, 20)).toEqual({ ht: 69000, tva: 13800, ttc: 82800, monthlyHt: 69000 });
+    expect(quote(PLANS[0], 'MONTHLY', 0, 9900, 20, 20)).toEqual({ ht: 69000, tva: 13800, ttc: 82800, monthlyHt: 69000, founderDiscount: 0 });
+  });
+
+  it('applique le prix fondateur comme le serveur : moitié du hors taxes, TVA sur le reste', () => {
+    expect(quote(PLANS[1], 'MONTHLY', 2, 9900, 20, 20, 50)).toEqual({ ht: 74400, tva: 14880, ttc: 89280, monthlyHt: 74400, founderDiscount: 74400 });
+    const now = new Date('2026-12-10T09:00:00');
+    const v = { ...TRIAL, founderOfferOpen: true, founderDiscountPercent: 50 } as SubscriptionView;
+    expect(founderApplies(v, now)).toBe(true);
+    expect(founderApplies({ ...v, founderOfferOpen: false }, now)).toBe(false);
+    expect(founderApplies({ ...v, founderOfferOpen: false, founderUntil: '2027-12-01T00:00:00' }, now)).toBe(true);
+    expect(founderApplies({ ...v, founderOfferOpen: false, founderUntil: '2026-12-01T00:00:00' }, now)).toBe(false);
   });
 
   it('ne montre le bandeau que lorsqu’il y a quelque chose à faire', () => {

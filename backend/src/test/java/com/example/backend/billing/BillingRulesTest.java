@@ -31,6 +31,39 @@ class BillingRulesTest {
     }
 
     @Test
+    void theFounderPriceHalvesThePeriodAndItsVat() {
+        Pricing.Quote m = Pricing.quote(Plan.AGENCE, BillingPeriod.MONTHLY, 2, true);
+        assertThat(m.founder()).isTrue();
+        assertThat(m.lines()).hasSize(3);
+        Pricing.Line discount = m.lines().get(2);
+        assertThat(discount.label()).startsWith("Prix fondateur −50 %");
+        assertThat(discount.totalCents()).isEqualTo(-(129_000 + 19_800) / 2);
+        assertThat(m.htCents()).isEqualTo(74_400);
+        assertThat(m.tvaCents()).isEqualTo(14_880);
+        assertThat(m.ttcCents()).isEqualTo(89_280);
+
+        Pricing.Quote a = Pricing.quote(Plan.ESSENTIEL, BillingPeriod.ANNUAL, 0, true);
+        assertThat(a.htCents()).isEqualTo(331_200); // 690 × 12 × 0,8 ÷ 2
+        assertThat(a.monthlyHtCents()).isEqualTo(27_600);
+
+        assertThat(Pricing.quote(Plan.RESEAU, BillingPeriod.MONTHLY, 0).founder()).isFalse();
+    }
+
+    @Test
+    void theFounderPriceCoversPeriodsStartingBeforeItsEnd() {
+        AgencySubscriptionEntity s = new AgencySubscriptionEntity();
+        assertThat(SubscriptionService.founderAt(s, NOW)).isFalse();
+        s.setFounderUntil(NOW.plusMonths(12));
+        assertThat(SubscriptionService.founderAt(s, NOW)).isTrue();
+        assertThat(SubscriptionService.founderAt(s, NOW.plusMonths(11))).isTrue();
+        assertThat(SubscriptionService.founderAt(s, NOW.plusMonths(12))).isFalse();
+        assertThat(SubscriptionService.founderMonthsLeft(s, NOW)).isEqualTo(12);
+        assertThat(SubscriptionService.founderMonthsLeft(s, NOW.plusMonths(7).plusDays(3)))
+                .isEqualTo(5);
+        assertThat(SubscriptionService.founderMonthsLeft(s, NOW.plusMonths(12))).isZero();
+    }
+
+    @Test
     void accessGoesFromTrialToGraceToReadOnly() {
         LocalDateTime trialEnd = NOW.plusDays(2);
         assertThat(state(SubscriptionStatus.TRIAL, trialEnd, null, NOW))

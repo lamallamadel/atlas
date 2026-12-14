@@ -36,3 +36,11 @@
   font-size: var(--ds-text-sm); color: var(--ds-text-muted); text-decoration: underline;
 }
 .tf-faq-link { display: inline-block; margin-top: var(--ds-space-2); color: var(--ds-primary); font-weight: 600; }
+
+/* Prix fondateur */
+.tf-founder-banner {
+  margin: var(--ds-space-6) auto 0; max-width: 640px; text-align: center;
+  padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-pill);
+  background: var(--ds-success-hl); color: var(--ds-success); font-size: var(--ds-text-sm);
+}
+.tf-founder-note { margin-top: var(--ds-space-1); font-size: var(--ds-text-sm); color: var(--ds-text-muted); }

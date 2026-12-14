@@ -279,6 +279,23 @@ insert("property", [dict(org_id=q(p["own"]["org"]), title=q(p["title"]), propert
 
 # ------------------------------------------------------------------ annonces de particuliers
 
+# Centres de villes (points de démonstration) ; un quartier est décalé de façon stable (≈ ±1 km).
+CITY_CENTERS = {"Casablanca": (33.5731, -7.5898), "Rabat": (34.0209, -6.8416), "Tanger": (35.7595, -5.8340),
+                "Marrakech": (31.6295, -7.9811), "Tétouan": (35.5785, -5.3684), "Mohammedia": (33.6866, -7.3830)}
+
+
+def geo(city, district):
+    """latitude, longitude, précision, quartier : position approximative de démonstration."""
+    lat, lng = CITY_CENTERS.get(city, (None, None))
+    if lat is None:
+        return dict(latitude="NULL", longitude="NULL", location_precision="NULL", district=q(district))
+    h = sum(ord(c) * (i + 3) for i, c in enumerate(f"{city}|{district}"))
+    dlat = ((h % 241) - 120) / 10000.0
+    dlng = (((h // 241) % 241) - 120) / 10000.0
+    return dict(latitude=q(round(lat + dlat, 5)), longitude=q(round(lng + dlng, 5)),
+                location_precision=q("APPROXIMATE"), district=q(district))
+
+
 def annonce_row(org, p, status, publisher, created_by, created_days, moderation=None, mandate=None, title=None, price=None):
     return dict(org_id=q(org), title=q(title or p["title"]), description=q(p["desc"]), category=q(p["type"]),
                 type=q(p["tx"]), address=q(p["district"]), surface=q(float(p["surface"])), city=q(p["city"]),
@@ -288,7 +305,8 @@ def annonce_row(org, p, status, publisher, created_by, created_days, moderation=
                 moderated_by=q("auto" if moderation == "MOD_APPROVED" else None),
                 moderated_at=ago(created_days - 1) if moderation == "MOD_APPROVED" else "NULL",
                 mandate_id=mandate or "NULL",
-                created_at=ago(created_days), updated_at=ago(max(created_days - 1, 0)), created_by=q(created_by), updated_by=q(created_by))
+                created_at=ago(created_days), updated_at=ago(max(created_days - 1, 0)), created_by=q(created_by), updated_by=q(created_by),
+                **geo(p["city"], p["district"]))
 
 w("-- Annonces publiées par les propriétaires (particuliers) ; P12 attend la modération, P10 est un brouillon")
 OWNER_ANN = [("P02", "PUBLISHED", "MOD_APPROVED", 30), ("P08", "PUBLISHED", "MOD_APPROVED", 12), ("P16", "PUBLISHED", "MOD_APPROVED", 25),
@@ -548,7 +566,7 @@ for ag, city, district, typ, tx, per_m2, units in STOCK:
                          property_id="NULL", publisher_kind=q("AGENCY"), moderation_status=q(None),
                          moderated_by=q(None), moderated_at="NULL", mandate_id="NULL",
                          created_at=ago(60 - 2 * (n + j) % 55), updated_at=ago(1),
-                         created_by=q(agent["sub"]), updated_by=q(agent["sub"])))
+                         created_by=q(agent["sub"]), updated_by=q(agent["sub"]), **geo(city, district)))
     n += len(units)
 insert("annonce", rows)
 

@@ -96,7 +96,7 @@ public class ListingSheetService {
     static String html(
             Annonce a, Integer rooms, List<String> photos, String letterhead, LocalDate today) {
         String ref = "ATL-" + String.format("%06d", a.getId());
-        boolean rent = a.getType() == AnnonceType.RENT;
+        boolean rent = a.getType() == AnnonceType.RENT || a.getType() == AnnonceType.SEASONAL;
         StringBuilder h = new StringBuilder();
         h.append("<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>")
                 .append(esc(a.getTitle()))
@@ -160,6 +160,43 @@ public class ListingSheetService {
         }
         if (rooms != null && rooms > 0) {
             row(h, "Pièces", String.valueOf(rooms));
+        }
+        if (a.getBedrooms() != null) {
+            row(h, "Chambres", String.valueOf(a.getBedrooms()));
+        }
+        if (a.getBathrooms() != null) {
+            row(h, "Salles de bain", String.valueOf(a.getBathrooms()));
+        }
+        if (a.getFloor() != null) {
+            row(
+                    h,
+                    "Étage",
+                    a.getFloor() == 0
+                            ? "Rez-de-chaussée"
+                            : a.getFloor()
+                                    + (a.getTotalFloors() != null
+                                            ? " sur " + a.getTotalFloors()
+                                            : ""));
+        }
+        if (a.getYearBuilt() != null) {
+            row(h, "Construit en", String.valueOf(a.getYearBuilt()));
+        }
+        if (a.getFurnished() != null) {
+            row(h, "Ameublement", a.getFurnished() ? "Meublé" : "Non meublé");
+        }
+        java.util.List<String> conditions =
+                com.example.backend.dto.AnnonceConditions.sentences(a.getType(), a.getRulesJson());
+        if (!conditions.isEmpty()) {
+            row(h, "Conditions", String.join(" · ", conditions));
+        }
+        if (a.getFeatures() != null && !a.getFeatures().isEmpty()) {
+            row(
+                    h,
+                    "Équipements",
+                    String.join(
+                            ", ",
+                            com.example.backend.entity.enums.AnnonceFeature.brainLabels(
+                                    a.getFeatures())));
         }
         if (!rent && a.getPrice() != null && a.getSurface() != null && a.getSurface() > 0) {
             BigDecimal perM2 =

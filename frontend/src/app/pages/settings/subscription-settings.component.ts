@@ -15,6 +15,7 @@ import {
   SubscriptionView,
   daysUntil,
   longDate,
+  founderApplies,
   mad,
   quote,
   MessageQuotaStatus,
@@ -138,6 +139,11 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
               Toutes les fonctions sont comprises dans chaque palier ; seul le nombre d’utilisateurs change. Prix hors taxes, TVA de {{ v.tvaPercent }} % en plus.
               @if (v.plan) { Un changement s’applique à la prochaine échéance. }
             </p>
+            @if (founder()) {
+              <p class="sb-founder">
+                <strong>Prix fondateur</strong> : −{{ v.founderDiscountPercent }} % sur vos 12 premiers mois payés{{ v.founderUntil ? ', jusqu’au ' + date(v.founderUntil) : '' }}.
+              </p>
+            }
 
             <fieldset class="sb-period">
               <legend class="sr-only">Durée de l’abonnement</legend>
@@ -194,6 +200,9 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
 
             @if (total(); as t) {
               <dl class="sb-total" aria-live="polite">
+                @if (t.founderDiscount) {
+                  <div><dt>Prix fondateur −{{ v.founderDiscountPercent }} %</dt><dd>−{{ money(t.founderDiscount) }}</dd></div>
+                }
                 <div><dt>Total HT</dt><dd>{{ money(t.ht) }}</dd></div>
                 <div><dt>TVA {{ v.tvaPercent }} %</dt><dd>{{ money(t.tva) }}</dd></div>
                 <div class="sb-total__ttc"><dt>À payer {{ period() === 'ANNUAL' ? 'par an' : 'par mois' }}</dt><dd>{{ money(t.ttc) }} TTC</dd></div>
@@ -282,6 +291,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
     .sb-seg:focus-within { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
     .sb-seg--on { background: var(--ds-surface); color: var(--ds-text); box-shadow: var(--ds-shadow-sm); }
     .sb-save { font-size: var(--ds-text-xs); color: var(--ds-success); }
+    .sb-founder { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-success-hl); color: var(--ds-success); font-size: var(--ds-text-sm); }
     .sb-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); }
     .sb-plan { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-5) var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); cursor: pointer; }
     .sb-plan:hover { border-color: var(--ds-text-muted); }
@@ -352,7 +362,13 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     const v = this.view();
     const o = this.offer();
     if (!v || !o) return null;
-    return quote(o, this.period(), this.extra(), v.extraUserMonthlyHtCents, v.annualDiscountPercent, v.tvaPercent);
+    const founderPercent = founderApplies(v) ? (v.founderDiscountPercent ?? 0) : 0;
+    return quote(o, this.period(), this.extra(), v.extraUserMonthlyHtCents, v.annualDiscountPercent, v.tvaPercent, founderPercent);
+  });
+
+  readonly founder = computed(() => {
+    const v = this.view();
+    return !!v && founderApplies(v);
   });
 
   /** Membres actifs au-delà des utilisateurs choisis (null si assez de place ou inconnu). */

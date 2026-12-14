@@ -39,7 +39,7 @@ La vitrine présente Atlas Immobilier aux agences et aux promoteurs, affiche les
 | EX-VIT-003 | La page Tarifs doit afficher les mêmes prix que Paramètres, Abonnement (source : `Plan`, SF-08) | Livré |
 | EX-VIT-004 | La vitrine ne doit annoncer que des fonctions disponibles au lancement | **Écart** : « Accès API » est encore listé alors que l'API publique est coupée par défaut |
 | EX-VIT-005 | Accueil, tarifs, démo et contact doivent exister en arabe, prix groupés par un point | Livré |
-| EX-VIT-006 | Le prix fondateur décidé le 2026-12-14 doit apparaître sur la page Tarifs | À faire |
+| EX-VIT-006 | Le prix fondateur décidé le 2026-12-14 doit apparaître sur la page Tarifs | Livré (bandeau, prix barré, FAQ ; voir SF-08) |
 
 ## 5. Règles métier
 

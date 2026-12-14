@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { FEATURE_OPTIONS } from '../../../utils/annonce-referentials';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -114,6 +115,14 @@ export class RechercheComponent implements OnInit {
   }
 
   setTxFilter(tx: string): void { this.filters.tx = tx; this.filters.page = 1; this.applyFilters(); }
+  readonly featureOptions = FEATURE_OPTIONS;
+  hasFeature(code: string): boolean { return !!this.filters.equipements?.includes(code); }
+  toggleFeature(code: string): void {
+    const cur = this.filters.equipements ?? [];
+    this.filters.equipements = cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code];
+    this.filters.page = 1;
+    this.applyFilters();
+  }
   setPiecesFilter(n: number): void { this.filters.pieces = n; this.filters.page = 1; this.applyFilters(); }
   
   onSortChange(sort: any): void {
@@ -123,7 +132,7 @@ export class RechercheComponent implements OnInit {
   }
 
   resetFilters(): void {
-    this.filters = { tx: '', ville: '', prixMin: null, prixMax: null, surfMin: null, surfMax: null, pieces: 0, sort: 'recent', page: 1, categorie: '', quartier: '' };
+    this.filters = { tx: '', ville: '', prixMin: null, prixMax: null, surfMin: null, surfMax: null, pieces: 0, sort: 'recent', page: 1, categorie: '', quartier: '', equipements: [] };
     this.loadFacets();
     this.applyFilters();
   }
