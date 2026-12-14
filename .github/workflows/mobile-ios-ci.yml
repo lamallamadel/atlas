@@ -1,18 +1,8 @@
 name: iOS Mobile CI/CD
 
+# Application mobile masquée au lancement (décision du 14/12/2026) : ce workflow, qui publie aussi
+# dans les stores, ne part plus sur les PR ni sur master. Lancement manuel seulement.
 on:
-  pull_request:
-    branches:
-      - master
-      - develop
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/mobile-ios-ci.yml'
-  push:
-    branches:
-      - master
-    paths:
-      - 'frontend/**'
   workflow_dispatch:
 
 env:

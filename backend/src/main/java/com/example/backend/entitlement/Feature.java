@@ -5,9 +5,11 @@ import java.util.Optional;
 
 /**
  * Catalogue des modules d'une agence (spec {@code 05_feature_flags_plans.md}). Les clés {@code
- * core.*} sont le socle : toujours actives. Les autres sont activées par défaut ; le super-admin
- * peut les désactiver agence par agence (table {@code feature_flag}). Celles marquées {@code
- * enforced} sont bloquées côté API ({@link RequiresFeature}) quand elles sont désactivées.
+ * core.*} sont le socle : toujours actives. Les autres sont activées par défaut, sauf celles que
+ * liste {@code atlas.features.off-by-default} (Coop habitat et API publique au lancement) ; le
+ * super-admin les active ou les désactive agence par agence (table {@code feature_flag}). Celles
+ * marquées {@code enforced} sont bloquées côté API ({@link RequiresFeature}) quand elles sont
+ * désactivées.
  */
 public enum Feature {
     CORE_IDENTITY("core.identity", "Identité et rôles", false),
@@ -36,6 +38,11 @@ public enum Feature {
 
     ADDON_EXPORT("addon.export", "Export des leads", true),
     ADDON_ESIGN("addon.esign", "Signature électronique", true),
+    /**
+     * Lecture des dossiers par clé d'API et webhooks sortants. Les flux Mubawab et Avito, qui
+     * passent aussi par une clé, n'en dépendent pas.
+     */
+    ADDON_PUBLIC_API("addon.public_api", "API publique : dossiers et webhooks", true),
     ADDON_REPORTING_PLUS("addon.reporting_plus", "Reporting avancé", false),
     ADDON_INTEGRATIONS("addon.integrations", "Intégrations", false);
 

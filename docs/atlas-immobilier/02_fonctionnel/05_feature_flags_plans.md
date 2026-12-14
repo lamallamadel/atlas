@@ -110,9 +110,11 @@ Recommandation : table `org_feature` (ou équivalent) :
 
 ## Implémentation (étape 7, décidée le 2026-11-24)
 
-- **Catalogue :** `entitlement/Feature`, qui reprend les clés ci-dessus plus `addon.esign` (signature électronique).
+- **Catalogue :** `entitlement/Feature`, qui reprend les clés ci-dessus plus `addon.esign` (signature électronique) et `addon.public_api` (API publique : lecture des dossiers par clé d'API et webhooks sortants, ajouté le 2026-12-14).
 - **Stockage :** table `feature_flag` (`org_id`, `feature_key`, `enabled`), sans nouvelle migration.
-  - Sans ligne, un module est **actif** : les agences existantes ne perdent rien.
+  - Sans ligne, un module est **actif**, sauf ceux que liste `atlas.features.off-by-default` (variable `ATLAS_FEATURES_OFF_BY_DEFAULT`).
+  - **Coupés par défaut au lancement (décision du 2026-12-14) :** `module.coop_habitat` et `addon.public_api`. Le super-admin les active agence par agence. Marque blanche et IA restent actives.
+  - Les tests d'intégration tournent avec la liste vide (tous les modules actifs) ; `EntitlementDefaultsTest` garde l'état par défaut de la production.
   - Le socle `core.*` est toujours actif et ne peut pas être désactivé.
 - **Contrôle :** `EntitlementService.require(feature)`, appelé par `@RequiresFeature` sur un contrôleur ou une méthode.
   - Un module désactivé répond 403 `FEATURE_DISABLED` avec sa clé.
@@ -122,10 +124,11 @@ Recommandation : table `org_feature` (ou équivalent) :
   - `module.coop_habitat` : les 5 contrôleurs Coop ;
   - `module.neuf` : programmes, lots, réservations de lots ;
   - `addon.export` : export des leads ;
-  - `addon.esign` : signature électronique, sauf le webhook.
+  - `addon.esign` : signature électronique, sauf le webhook ;
+  - `addon.public_api` : `/api/public/v1/dossiers`, `/api/public/v1/webhooks/test` et la gestion des webhooks (`/api/v1/developer/webhooks`). Les clés d'API et les flux Mubawab et Avito (`/api/public/v1/syndication/*`) n'en dépendent pas.
 
   L'export RGPD (`/data-export`) n'est jamais bloqué.
-- **Gestion :** super-admin seulement, via `PUT /api/v1/admin/white-label/{orgId}/features/{key}?enabled=`, qui crée la ligne au besoin. `GET /api/v1/features` donne à l'écran l'état des modules de l'agence ; le bouton « Exporter » est masqué sans `addon.export`.
+- **Gestion :** super-admin seulement, via `PUT /api/v1/admin/white-label/{orgId}/features/{key}?enabled=`, qui crée la ligne au besoin. `GET /api/v1/features` donne à l'écran l'état des modules de l'agence ; le bouton « Exporter » est masqué sans `addon.export`, le menu Coop sans `module.coop_habitat`, et la partie dossiers et webhooks de *Paramètres → Accès API* sans `addon.public_api`.
 - **Pas encore :**
   - plans → modules (les plans du provisioning restent `starter` / `professional` / `enterprise`, avec leurs anciennes clés `whatsapp_integration`… non appliquées) ;
   - quotas (`maxDossiers` reste informatif ; seul le quota d'annonces est appliqué) ;

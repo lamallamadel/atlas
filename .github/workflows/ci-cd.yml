@@ -104,7 +104,8 @@ jobs:
     name: Deploy Backend
     runs-on: ubuntu-latest
     needs: backend-test
-    if: needs.backend-test.result == 'success'
+    # Déploiement depuis master seulement (push ou lancement manuel), jamais depuis une PR.
+    if: needs.backend-test.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     timeout-minutes: 20
     steps:
       - name: Checkout code
@@ -124,6 +125,9 @@ jobs:
             set -e
             cd /opt/atlas
             git pull origin master --quiet
+            # ADR 0007 : les migrations se lancent à la main. S'il en reste une en attente, on
+            # s'arrête ici, avant de toucher au backend en service.
+            bash infra/scripts/migrate-postgres.sh check
             cd infra
             docker compose build backend
             docker compose up -d backend
@@ -191,7 +195,8 @@ jobs:
     name: Deploy Frontend
     runs-on: ubuntu-latest
     needs: frontend-test
-    if: needs.frontend-test.result == 'success'
+    # Déploiement depuis master seulement (push ou lancement manuel), jamais depuis une PR.
+    if: needs.frontend-test.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     timeout-minutes: 15
     steps:
       - name: Checkout code

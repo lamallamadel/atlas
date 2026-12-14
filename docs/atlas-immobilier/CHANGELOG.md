@@ -1,3 +1,11 @@
+# Changelog — v0.66-decisions-pilotage-2026-12-14
+
+**Décisions du pilotage du 2026-12-14 appliquées au dépôt.**
+
+- **Migrations à la main en production (ADR 0007 accepté, option C).** Nouveau `infra/scripts/migrate-postgres.sh` (`info`, `check`, `migrate` : confirmation, sauvegarde avant, puis Flyway en conteneur avec le réglage de `application.yml`). Le job Deploy Backend lance `check` après le `git pull` et s'arrête avant de toucher au backend s'il reste une migration en attente. Constat : le jar n'embarque pas `spring-boot-flyway` (Spring Boot 4), le backend ne migrait donc déjà plus la base à son démarrage. Procédure : `docs/ops/deploiement.md`.
+- **GitHub Actions seul.** `.gitlab-ci.yml` et le workflow de copie vers GitLab retirés. Les jobs Deploy Backend et Deploy Frontend ne partent plus que de `master` (push ou lancement manuel), jamais d'une pull request.
+- **Modules masqués au lancement.** `atlas.features.off-by-default` (défaut : `module.coop_habitat,addon.public_api`) : Coop habitat et le nouveau module `addon.public_api` (lecture des dossiers par clé et webhooks) sont coupés tant que le super-admin ne les active pas pour une agence. Les clés d'API et les flux Mubawab et Avito restent disponibles. Menu Coop et partie dossiers et webhooks de *Accès API* masqués en conséquence. Les workflows mobiles (Android, iOS) ne partent plus qu'à la main.
+
 # Changelog — v0.65-documentation-vague-1-2026-12-14
 
 **Documentation : remise à niveau (vague 1 du plan de documentation).** Aucun changement de code.
