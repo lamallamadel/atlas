@@ -28,7 +28,8 @@ concurrency:
 jobs:
   parcours:
     name: Parcours (${{ matrix.browser }})
-    runs-on: ubuntu-latest
+    # Playwright ne prend pas encore en charge Ubuntu 26.04 (ubuntu-latest depuis décembre 2026).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false

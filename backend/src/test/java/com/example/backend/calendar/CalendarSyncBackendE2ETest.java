@@ -22,6 +22,8 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
@@ -261,8 +263,16 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                                 AGENT))
                 .isNotBlank()
                 .doesNotContain("at-secret-123");
-        // 13 h – 14 h UTC → 14 h – 15 h à Casablanca (UTC+1).
+        // 13 h – 14 h UTC, rangé à l'heure de Casablanca. Le décalage vient des règles du fuseau
+        // (UTC+1, puis UTC+0 depuis fin 2026 selon la tzdb 2026e) : il n'est pas écrit en dur.
         // (lu par Hibernate : le JDBC brut compte en UTC, cf. hibernate.jdbc.time_zone)
+        int expectedHour =
+                LocalDate.now()
+                        .plusDays(1)
+                        .atTime(13, 0)
+                        .atOffset(ZoneOffset.UTC)
+                        .atZoneSameInstant(ZoneId.of("Africa/Casablanca"))
+                        .getHour();
         assertThat(
                         orgScope.as(
                                 ORG,
@@ -273,7 +283,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                                                 LocalDateTime.now(),
                                                 LocalDateTime.now().plusDays(3))))
                 .singleElement()
-                .satisfies(b -> assertThat(b.getStartAt().getHour()).isEqualTo(14));
+                .satisfies(b -> assertThat(b.getStartAt().getHour()).isEqualTo(expectedHour));
 
         // Rendez-vous déplacé → modifié ; annulé → retiré.
         orgScope.run(

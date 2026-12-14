@@ -48,7 +48,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
@@ -199,7 +199,8 @@ jobs:
         run: exit 1
 
   axe-e2e-tests:
-    runs-on: ubuntu-latest
+    # Playwright ne prend pas encore en charge Ubuntu 26.04 (ubuntu-latest depuis décembre 2026).
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
@@ -230,7 +231,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
