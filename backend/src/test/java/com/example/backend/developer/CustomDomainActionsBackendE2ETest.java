@@ -84,11 +84,11 @@ class CustomDomainActionsBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void theDomainShowsTheAgencyPageOnlyOnceItsDnsIsVerified() throws Exception {
-        OrganizationEntity org = new OrganizationEntity();
-        org.setOrgId(A);
-        org.setOrgType(OrganizationEntity.TYPE_AGENCY);
-        org.setDisplayName("Immo A");
-        organizations.save(org);
+        OrganizationEntity agency = new OrganizationEntity();
+        agency.setOrgId(A);
+        agency.setOrgType(OrganizationEntity.TYPE_AGENCY);
+        agency.setDisplayName("Immo A");
+        organizations.save(agency);
         add(A, DOMAIN);
         mockMvc.perform(as(get(BASE + "/" + DOMAIN), A, "ADMIN"))
                 .andExpect(jsonPath("$.cnameTarget").value("app.atlas-crm.com"));
