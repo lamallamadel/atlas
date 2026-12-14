@@ -531,7 +531,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
-                            <argLine>@{argLine} -Xmx1536m</argLine>
+                            <argLine>@{argLine} -Xmx3g</argLine>
                             <includes>
                                 <include>**/*BackendE2ETest.java</include>
                                 <include>**/*E2ETest.java</include>
@@ -581,7 +581,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
-                            <argLine>@{argLine} -Xmx1536m -XX:+HeapDumpOnOutOfMemoryError</argLine>
+                            <argLine>@{argLine} -Xmx3g -XX:+HeapDumpOnOutOfMemoryError</argLine>
                             <includes>
                                 <include>**/*BackendE2ETest.java</include>
                                 <include>**/*E2ETest.java</include>
