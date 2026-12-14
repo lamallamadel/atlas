@@ -76,7 +76,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'annonces', label: 'Annonces', route: '/pro/annonces', icon: 'megaphone', hint: 'Vos annonces, leur publication et les acheteurs compatibles', keywords: ['biens', 'propriétés'], shortcut: 'g+a' },
       { id: 'bourse', label: 'Bourse aux mandats', route: '/pro/mandats', icon: 'target', hint: 'Les propriétaires qui cherchent une agence et vos propositions', keywords: ['mandats', 'propriétaires', 'propositions'], visible: member },
       { id: 'programmes', label: 'Programmes neufs', route: '/pro/programmes', icon: 'area', hint: 'Programmes, lots et réservations', keywords: ['neuf', 'promoteur', 'lots', 'réservation'], visible: (c) => c.feature('module.neuf') },
-      { id: 'coop', label: 'Coop habitat', route: '/pro/coop', icon: 'building', hint: 'Les groupements d’habitat coopératif', keywords: ['coopérative', 'groupement'], visible: (c) => c.hasCoop },
+      { id: 'coop', label: 'Coop habitat', route: '/pro/coop', icon: 'building', hint: 'Les groupements d’habitat coopératif', keywords: ['coopérative', 'groupement'], visible: (c) => c.hasCoop && c.feature('module.coop_habitat') },
     ],
   },
   {
@@ -102,6 +102,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'moderation', label: 'Annonces à vérifier', route: '/pro/moderation', icon: 'check', hint: 'Annonces de particuliers et vérifications de comptes', keywords: ['modération'], visible: platform },
       { id: 'zones', label: 'Zones de la bourse', route: '/pro/zones', icon: 'map', hint: 'Villes ouvertes à la bourse aux mandats', keywords: ['villes'], visible: platform },
+      { id: 'usage-agences', label: 'Usage des agences', route: '/pro/usage-agences', icon: 'trending-up', hint: 'Activité de chaque agence sur 30 jours et avis reçus', keywords: ['avis', 'adoption', 'activité'], visible: platform },
       { id: 'abonnements', label: 'Abonnements', route: '/pro/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
     ],
   },

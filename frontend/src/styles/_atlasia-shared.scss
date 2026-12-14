@@ -199,7 +199,7 @@
   font-weight: 600;
   color: var(--ds-text);
 }
-.at-form-label .at-req { color: var(--ds-error); margin-left: 2px; }
+.at-form-label .at-req { color: var(--ds-error); margin-inline-start: 2px; }
 
 .at-form-input,
 .at-form-select,
@@ -551,7 +551,7 @@
   background: none;
   border: none;
   width: 100%;
-  text-align: left;
+  text-align: start;
   font-family: var(--ds-font-body);
   transition: color var(--ds-transition-fast);
 }
@@ -633,7 +633,7 @@
 }
 .at-addon-icon { color: var(--ds-primary); flex-shrink: 0; }
 .at-addon-badge {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: var(--ds-text-xs);
   font-weight: 700;
   padding: var(--ds-space-1) var(--ds-space-3);

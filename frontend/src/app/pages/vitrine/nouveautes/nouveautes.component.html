@@ -1,0 +1,28 @@
+<section class="at-page-hero"><div class="at-container at-page-hero-content">
+  <p class="at-page-hero-eyebrow">Nouveautés</p>
+  <h1 class="at-page-hero-title">Ce qui change dans Atlas Immobilier</h1>
+  <p class="at-page-hero-lead">Chaque changement visible par votre agence, daté du jour où il est arrivé dans l’application.</p>
+</div></section>
+
+<section class="at-section"><div class="at-container nv-narrow">
+  <ol class="nv-list" role="list">
+    @for (e of entries; track e.date + e.title) {
+      <li class="nv-entry">
+        <p class="nv-meta"><time [attr.datetime]="e.date">{{ date(e.date) }}</time> · <span class="nv-area">{{ e.area }}</span></p>
+        <h2 class="nv-title">{{ e.title }}</h2>
+        <ul class="nv-points" role="list">
+          @for (p of e.points; track p) { <li>{{ p }}</li> }
+        </ul>
+        @if (e.link) { <a class="nv-link" [routerLink]="e.link.route">{{ e.link.label }} →</a> }
+      </li>
+    }
+  </ol>
+</div></section>
+
+<section class="at-section" style="background:var(--ds-surface-2);"><div class="at-container" style="text-align:center;">
+  <h2 class="at-section-title">Voir l’outil tel qu’il est aujourd’hui</h2>
+  <div class="nv-actions">
+    <a routerLink="/biz/fonctions" class="at-btn at-btn-secondary at-btn-lg">Toutes les fonctions</a>
+    <a routerLink="/biz/demo" class="at-btn at-btn-primary at-btn-lg">Demander une démo</a>
+  </div>
+</div></section>

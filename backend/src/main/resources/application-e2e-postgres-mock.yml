@@ -86,6 +86,10 @@ rate-limit:
 
 # Parcours Playwright (lot T3) : coordonnées fictives pour proposer le virement.
 atlas:
+  # Parcours Playwright : tous les modules actifs (le parcours 11 exerce l'API publique et les
+  # webhooks, coupés par défaut en production).
+  features:
+    off-by-default: ""
   billing:
     seller:
       name: Atlas Immobilier (test)

@@ -229,6 +229,11 @@ export class DossiersComponent implements OnInit {
       if (params['source']) this.sourceFilter = leadSourceLabel(params['source']);
       this.refreshAppliedFilters();
       this.loadDossiers();
+      // Lien « Importer des leads » de l'accueil et de la liste de démarrage de l'essai.
+      if (params['import'] === '1') {
+        this.router.navigate([], { relativeTo: this.route, queryParams: { import: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        this.openImportDialog();
+      }
     });
   }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../design-system';
 import type { DsBadgeStatus } from '../../design-system';
 import { DeveloperPortalApiService } from '../../services/developer-portal-api.service';
+import { FeatureService } from '../../services/feature.service';
 import {
   ApiKey,
   ApiKeyStatus,
@@ -78,8 +79,10 @@ export function webhookUrlError(url: string): string | null {
       <h2 class="api-title">Utiliser l’API</h2>
       <p class="api-muted">Chaque appel porte la clé dans l’en-tête <code>X-API-Key</code> et ne voit que les données de l’agence.</p>
       <ul class="api-endpoints">
-        <li><code>GET /api/public/v1/dossiers</code> — liste paginée des dossiers (<code>?page=0&amp;size=20</code>)</li>
-        <li><code>GET /api/public/v1/dossiers/&#123;id&#125;</code> — un dossier</li>
+        @if (publicApi()) {
+          <li><code>GET /api/public/v1/dossiers</code> — liste paginée des dossiers (<code>?page=0&amp;size=20</code>)</li>
+          <li><code>GET /api/public/v1/dossiers/&#123;id&#125;</code> — un dossier</li>
+        }
         <li><code>GET /api/public/v1/syndication/mubawab</code> et <code>/avito</code> — flux XML des annonces publiées</li>
       </ul>
     </ds-card>
@@ -166,6 +169,7 @@ export function webhookUrlError(url: string): string | null {
 
     <app-utilisation-api class="api-block"></app-utilisation-api>
 
+    @if (publicApi()) {
     <section class="api-block" aria-labelledby="api-hooks-title">
       <div class="api-head">
         <h2 id="api-hooks-title" class="api-title">Webhooks</h2>
@@ -261,6 +265,7 @@ export function webhookUrlError(url: string): string | null {
         }
       </ul>
     </section>
+    }
   `,
   styles: [`
     :host { display: flex; flex-direction: column; gap: var(--ds-space-6); }
@@ -286,6 +291,11 @@ export function webhookUrlError(url: string): string | null {
 export class ApiAccessSettingsComponent {
   private readonly api = inject(DeveloperPortalApiService);
   private readonly toasts = inject(DsToastService);
+  private readonly features = inject(FeatureService);
+
+  /** Lecture des dossiers et webhooks : module API publique, coupé par défaut au lancement. */
+  readonly publicApi = computed(() => this.features.isEnabled('addon.public_api'));
+  private hooksRequested = false;
 
   readonly events = WEBHOOK_EVENTS;
   readonly keys = signal<ApiKey[]>([]);
@@ -313,8 +323,14 @@ export class ApiAccessSettingsComponent {
   hookEvent = WEBHOOK_EVENTS[0].value;
 
   constructor() {
+    // Les clés servent aussi aux flux Mubawab et Avito : elles restent visibles sans le module.
     this.loadKeys();
-    this.loadHooks();
+    effect(() => {
+      if (this.publicApi() && !this.hooksRequested) {
+        this.hooksRequested = true;
+        untracked(() => this.loadHooks());
+      }
+    });
   }
 
   keyStatus(k: ApiKey) { return KEY_STATUS[k.status] ?? { label: k.status, status: 'neutral' as DsBadgeStatus }; }

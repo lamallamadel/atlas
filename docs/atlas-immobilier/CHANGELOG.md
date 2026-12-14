@@ -1,3 +1,145 @@
+# Changelog — v0.69-decisions-produit-messages-marque-2026-12-14
+
+**Documentation : décisions produit du 2026-12-14 après la vague 3.** Aucun changement de code.
+
+- **Priorités** : le MoSCoW de `02_fonctionnel/01_exigences.md` est validé.
+- **Marque blanche** : complète au lancement (logo, couleurs, domaine propre) ; SF-13 et le backlog mis à jour, ce qui reste à construire listé.
+- **Messages WhatsApp et SMS** : deux façons d'envoyer, au choix de l'agence : ses propres comptes Meta et Twilio (elle paie, hors quota) ou le compte Atlas, avec les messages inclus jusqu'à un quota. Quotas par palier **validés** dans SF-08 (300, 800 et 2 000 messages payants par mois, pack de surplus), avec hypothèses de coût et sources ; nouvelle exigence EX-MSG-014 (compteur mensuel). Écart relevé : seul le compte de l'agence existe dans le code.
+
+# Changelog — v0.68-documentation-vague-3-2026-12-14
+
+**Documentation : spécifications fonctionnelles (vague 3 du plan de documentation).** Aucun changement de code.
+
+- **Nouveau dossier `02_fonctionnel/specs/`** : une spec par domaine sur le gabarit, avec exigences numérotées (`EX-`), règles (`R-`), API et tests. Écrites depuis le code : SF-01 portail public, SF-02 vitrine B2B, SF-05 publication des annonces, SF-07 document et signature du mandat, SF-09 messagerie WhatsApp et SMS, SF-10 assistants IA, SF-12 API publique et espace client, SF-13 marque blanche. Renommées et remises à jour : SF-06 propriétaire et bourse aux mandats (ex-13), SF-08 modules et paliers (ex-05, avec la grille de prix du code et le prix fondateur décidé, paramètres hors dépôt), SF-11 Coop Habitat (ex-04, masqué au lancement). Index : `specs/README.md`.
+- **`02_fonctionnel/01_exigences.md`** : backlog par domaine avec une priorité MoSCoW proposée pour le lancement de mars 2027 et la liste de ce qui reste à faire (à valider par le produit).
+- **Nomenclature** : absorbe `12_referential_freeze_mvp.md` (transitions des annonces et du pipeline démo B2B, motifs de suspension) ; statuts d'annonce, signalements et paliers alignés sur le code.
+- **Règles métier** : index des règles propres à chaque domaine (§9). **Glossaire** : termes ajoutés (espace client, marque blanche, palier, prix fondateur, fenêtre de 24 h, mode observation, Vérifié Atlas, etc.).
+- **Archivage** : `01_user_stories_advanced_crm.md`, `06_portail_annonces_mvp.md`, `07_site_vitrine_biz_mvp.md`, `10_ui_pro_listings_publication.md` et `12_referential_freeze_mvp.md` déplacés dans `docs/archive/02_fonctionnel/`, liens mis à jour dans la documentation.
+
+# Changelog — v0.67-documentation-vague-2-2026-12-14
+
+**Documentation : architecture et exploitation (vague 2 du plan de documentation).** Aucun changement de code ; deux scripts de génération de documentation ajoutés.
+
+- **Nouveau dossier `03_architecture/` (arc42, C4)** : contexte et conteneurs, stratégie de solution, déploiement, sécurité et isolation des agences, référence API, modèle de données, avec un index généré des contrôleurs et un dictionnaire des tables rejoué depuis les migrations (`scripts/docs/`).
+- **ADR** : six décisions déjà en place consignées après coup (0008 à 0013 : Keycloak et mode simulé, brain et ml-service en Python, serveur unique, GitHub Actions seul, signature électronique simple, WhatsApp et Twilio) et index `docs/adr/README.md`.
+- **Exploitation** : `docs/ops/runbook.md`, `docs/ops/supervision.md` (constat : les alertes ne préviennent personne, Alertmanager n'est pas branché), objectifs de reprise dans `sauvegardes-postgres.md`. Les valeurs à décider sont marquées [à compléter].
+- **Archivage** : dix documents cibles de `03_technique/` (02, 03, 04, 11 à 17) déplacés dans `docs/archive/03_technique/`, liens mis à jour.
+
+# Changelog — v0.66-decisions-pilotage-2026-12-14
+
+**Décisions du pilotage du 2026-12-14 appliquées au dépôt.**
+
+- **Migrations à la main en production (ADR 0007 accepté, option C).** Nouveau `infra/scripts/migrate-postgres.sh` (`info`, `check`, `migrate` : confirmation, sauvegarde avant, puis Flyway en conteneur avec le réglage de `application.yml`). Le job Deploy Backend lance `check` après le `git pull` et s'arrête avant de toucher au backend s'il reste une migration en attente. Constat : le jar n'embarque pas `spring-boot-flyway` (Spring Boot 4), le backend ne migrait donc déjà plus la base à son démarrage. Procédure : `docs/ops/deploiement.md`.
+- **GitHub Actions seul.** `.gitlab-ci.yml` et le workflow de copie vers GitLab retirés. Les jobs Deploy Backend et Deploy Frontend ne partent plus que de `master` (push ou lancement manuel), jamais d'une pull request.
+- **Modules masqués au lancement.** `atlas.features.off-by-default` (défaut : `module.coop_habitat,addon.public_api`) : Coop habitat et le nouveau module `addon.public_api` (lecture des dossiers par clé et webhooks) sont coupés tant que le super-admin ne les active pas pour une agence. Les clés d'API et les flux Mubawab et Avito restent disponibles. Menu Coop et partie dossiers et webhooks de *Accès API* masqués en conséquence. Les workflows mobiles (Android, iOS) ne partent plus qu'à la main.
+
+# Changelog — v0.65-documentation-vague-1-2026-12-14
+
+**Documentation : remise à niveau (vague 1 du plan de documentation).** Aucun changement de code.
+
+- `README.md` du dossier réécrit en index : par où commencer, stack réelle, organisation, sites et domaines, conventions.
+- `_gabarits/` : en-tête standard, gabarits de spécification fonctionnelle, d'ADR et de fiche d'incident, convention des identifiants (`EX-`, `CA-`, `R-`, `UC-`).
+- `05_roadmap/00_etat_avancement_mvp.md` mis à jour jusqu'à la v0.64 (V191, ml-service, sécurité de production, document de mandat et signature, vitrine, import Excel, essai, avis des agences).
+- Entrées v0.53 à v0.64 ajoutées ci-dessous ; `VERSION.txt` réaligné (il indiquait encore v0.36).
+- Archivés dans `docs/archive/` : l'ancien `CHANGELOG.md` de la racine, `QUICK_START.md`, `README_MULTI_REGION.md`, les maquettes `AtlasiaPortail/` et `AtlasiaVitrine/`, `04_qa_prod/02_frontend_test_fixes.md`.
+- `README.md` de la racine : huit liens morts remplacés par les documents existants, stack corrigée (Spring Boot 4.0.3, Java 25, Angular 21).
+
+# Changelog — v0.64-avis-agences-usage-2026-12-14
+
+**Avis des agences à 30 jours et usage par agence (PR #134).**
+
+- 30 jours après sa création, l'administrateur de l'agence voit une carte « Votre avis sur Atlas Immobilier » : note de 1 à 5, commentaire facultatif, case d'accord de publication décochée par défaut ; « Plus tard » repousse de 30 jours. Rien n'est publié automatiquement.
+- Page plateforme « Usage des agences » (`/pro/usage-agences`, super-administrateur) : membres, dossiers, activité par agence, avis reçus.
+- Routes `/api/v1/agency-feedback` (administrateur), `/api/v1/admin/adoption/usage` et `/reviews` (super-administrateur). Migration V191 (`agency_feedback`).
+
+# Changelog — v0.63-essai-demarrage-2026-12-14
+
+**Liste de démarrage de l'essai et page de bienvenue (PR #133).**
+
+- Pendant l'essai, l'accueil montre « Bien démarrer votre essai » : importer ses leads, connecter WhatsApp Business, inviter un collègue, publier une annonce, cochées d'après les données de l'agence, avec les jours d'essai restants. Page `/pro/bienvenue` avec le centre d'aide, la formation et les cours CRM.
+- Route `GET /api/v1/onboarding/checklist`. Correction : « Importer des leads » ouvre l'import (il ouvrait le formulaire de nouveau dossier).
+
+# Changelog — v0.62-vitrine-arabe-2026-12-14
+
+**Vitrine en arabe (PR #132).**
+
+- Accueil, tarifs, demande de démo et contact de la vitrine en arabe standard, de droite à gauche ; les autres pages restent en français avec une note en arabe. Traduction à faire relire par une personne de langue maternelle arabe avant de l'annoncer.
+- Formulaire de démo : le plan souhaité propose Essentiel, Agence, Réseau.
+
+# Changelog — v0.61-vitrine-nouveautes-integrations-2026-12-14
+
+**Pages Nouveautés et Intégrations (PR #131).**
+
+- `/biz/nouveautes` : changements visibles par les agences, datés ; une entrée à ajouter dans la même PR que chaque fonction livrée.
+- `/biz/integrations` : liaisons réelles (WhatsApp Business, flux Mubawab et Avito, agenda, accès API, Excel et CSV) et ce qui n'existe pas encore.
+
+# Changelog — v0.60-import-annonces-excel-2026-12-14
+
+**Import d'annonces et de propriétaires depuis Excel ou CSV (PR #130).**
+
+- Annonces → « Importer depuis Excel » : fichier .xlsx ou CSV avec les colonnes de l'agence, champ proposé pour chaque colonne, import en brouillon ; un propriétaire avec téléphone devient un dossier de mandat lié à l'annonce. Rien n'est envoyé aux propriétaires.
+- L'import de leads accepte aussi les CSV d'Excel en français (point-virgule, Windows-1252).
+
+# Changelog — v0.59-vitrine-vague-2-2026-12-14
+
+**Vitrine, vague 2 (PR #128).**
+
+- Nouvelles pages : `/biz/fonctions`, `/biz/pour/directeur-agence`, `/biz/pour/agent`, `/biz/changer-d-outil`, `/biz/securite`.
+- Emplacements vidéo prévus mais masqués tant qu'aucune vidéo n'existe.
+- Groupes de fonctions partagés entre les pages (`FEATURE_GROUPS`), pour qu'une fonction soit décrite une seule fois.
+
+# Changelog — v0.58-vitrine-vague-1-2026-12-14
+
+**Vitrine, vague 1 (PR #127).**
+
+- Titre d'accueil centré sur les résultats, section « Fait pour le Maroc », emplacements de captures du produit, FAQ d'achat.
+- Parcours d'essai libre-service prêt mais fermé : drapeau `vitrine.selfServiceTrial` à `false` jusqu'au lancement ; d'ici là, la démo est le seul accès.
+
+# Changelog — v0.57-acces-admin-2026-12-14
+
+**Accès refusé expliqué (PR #126).**
+
+- Un jeton sans agence est refusé avec le code `ORG_CLAIM_MISSING`, une agence différente avec `ORG_MISMATCH`, en `application/problem+json`, et le refus est journalisé.
+- Rôles lus de la même façon côté frontend et côté backend.
+- Page 403 refaite (boutons qui fonctionnent, raison du refus).
+- Mode simulé : le jeton des boutons de connexion simulée porte l'agence du formulaire ; le backend en mode simulé lit `org_id` et `sub` dans le jeton. Il faut se reconnecter pour obtenir un nouveau jeton.
+
+# Changelog — v0.56-vitrine-ressources-2026-12-13
+
+**Centre d'aide, formation et pages légales en brouillon (PR #125).**
+
+- `/biz/aide` (11 articles), `/biz/formation` (5 modules avec exercice), `/biz/cours-crm` (6 leçons).
+- Cinq pages légales (mentions légales, confidentialité, conditions d'utilisation, conditions d'abonnement, cookies) marquées « brouillon », champs `[à compléter]` surlignés, `noindex` tant qu'elles sont en brouillon. L'ancien faux ICE et l'hébergeur inventé sont retirés.
+- Les pages d'erreur renvoient vers le centre d'aide.
+
+# Changelog — v0.55-vitrine-marque-2026-12-13
+
+**Vitrine : passage à Atlas Immobilier (PR #122).**
+
+- Marque Atlasia remplacée par Atlas Immobilier ; mentions non vérifiées retirées.
+- « Le plus choisi » devient « Recommandé » ; la carte de l'application mobile est remplacée par la bourse aux mandats ; adresse de contact changée.
+
+# Changelog — v0.54-mandat-signature-2026-12-13
+
+**Document de mandat et signature en ligne (lot B, PR #124).**
+
+- Document de mandat généré dans le dossier de l'agence, signature électronique simple (loi 43-20) : le propriétaire signe par un code reçu par WhatsApp (SMS en secours), l'agence par consentement ; le document signé est classé dans le dossier.
+- Signature en ligne bloquée en production tant que `ATLAS_MANDATE_TEMPLATE_VALIDATED` n'est pas à `true` (relecture du modèle par un juriste) et que l'agence n'a pas le module `addon.esign`.
+- File de modération : délai compté en heures ouvrées, objectif 4 heures (proposition Q6).
+- Interface `ExternalSignatureProvider` prévue pour un prestataire externe, non branchée.
+- Migration V190 (`mandate_document`, `mandate_signature`).
+
+# Changelog — v0.53-securite-prod-2026-12-13
+
+**Durcissement de la production, recommandations 1 à 6 (PR #123).**
+
+- Le backend refuse de démarrer sans émetteur OAuth2, sauf si le mode simulé est explicitement activé (`atlas.security.mock-auth-enabled`).
+- docker-compose : seuls Nginx (80, 443) sont publiés ; les autres ports sont liés à `127.0.0.1`. Mots de passe obligatoires (PostgreSQL, Redis avec `requirepass`, Keycloak, Grafana), limites de mémoire.
+- Portail public limité par IP (300 requêtes par minute ; formulaires 5 par minute et 30 par heure ; réservation de lot 3 par heure et 10 par jour), IP lue dans `CF-Connecting-IP` ou `X-Real-IP`.
+- `/actuator` fermé sauf `health` ; Swagger désactivé en production.
+- Un jeton sans `org_id` est refusé (403), sauf super-administrateur.
+- Scripts de sauvegarde et d'essai de restauration PostgreSQL (`infra/scripts/`, voir `docs/ops/sauvegardes-postgres.md`) ; réglages d'agenda ajoutés au compose.
+
 # Changelog — v0.52-statistiques-api-2026-12-09
 
 **Statistiques d'utilisation de l'API (reconstruites, réelles).** L'ancien portail développeur montrait des « statistiques d'utilisation » sans données ; Accès API n'affichait qu'un total par clé sur 30 jours.

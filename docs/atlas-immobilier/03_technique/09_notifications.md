@@ -5,7 +5,7 @@
 > **Source of truth**: Oui (pour l’architecture outbound)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/02_fonctionnel/02_regles_metier.md`  
-- `docs/atlas-immobilier/03_technique/03_api_contracts.md`  
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`  
 - `docs/whatsapp-test-setup.md`
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
 
@@ -159,7 +159,7 @@ Points produit à intégrer dans l’implémentation :
 
 # 6) Endpoints (contrats)
 
-Voir également : `docs/atlas-immobilier/03_technique/03_api_contracts.md`
+Voir également : `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 ## 6.1 API Outbound
 - `POST /api/v1/outbound/messages`  
@@ -217,7 +217,7 @@ Voir également : `docs/atlas-immobilier/03_technique/03_api_contracts.md`
 
 ## 6) Cas d’usage — Coop Habitat (TO-BE)
 
-> Source of truth : `docs/atlas-immobilier/02_fonctionnel/04_module_coop_habitat.md`.
+> Source of truth : `docs/atlas-immobilier/02_fonctionnel/specs/SF-11_coop_habitat.md`.
 
 ### 6.1 Templates WhatsApp (exemples)
 - `EVT_COOP_CALL_FOR_FUNDS` : appel de fonds (montant, échéance, référence plan/version)

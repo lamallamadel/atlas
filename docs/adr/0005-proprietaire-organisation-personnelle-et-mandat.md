@@ -1,7 +1,7 @@
 # ADR 0005 : Le propriétaire a sa propre organisation ; le mandat relie propriétaire et agence
 
 ## Status
-Proposé (2026-11-25), à valider avec la spec `docs/atlas-immobilier/02_fonctionnel/13_uc_proprietaire_mandats.md`.
+Accepté et mis en œuvre (proposé le 2026-11-25). Constaté dans le code le 2026-12-14 : espace propriétaire réservé au rôle `OWNER` (`/api/v1/owner/**`), organisation personnelle du propriétaire, mandat entre `owner_org_id` et `agency_org_id`, bourse aux mandats. Spec : `docs/atlas-immobilier/02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md`.
 
 ## Contexte
 

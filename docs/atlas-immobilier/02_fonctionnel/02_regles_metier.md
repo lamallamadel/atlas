@@ -1,7 +1,7 @@
 # Règles métier (politiques transverses)
 
 > **Statut**: En partie implémenté (AS-IS) + politiques market-ready (TO-BE)  
-> **Dernière vérification**: 2026-11-23 (§2 réécrit)  
+> **Dernière vérification**: 2026-12-14 (§8 et §9 mis à jour, vague 3)  
 > **Source of truth**: Oui (pour les règles transverses)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/02_fonctionnel/03_referentiels_workflows_modulables.md`  
@@ -73,7 +73,7 @@ Le consentement est enregistré **par dossier, par canal et par type** (`MARKETI
 - Aucun endpoint ne doit permettre une fuite inter-tenant.
 - Le header `X-Org-Id` (ou mécanisme équivalent) est obligatoire et validé côté backend.
 
-Référence : `docs/atlas-immobilier/03_technique/04_security_multi_tenancy.md`
+Référence : `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`
 
 ## 6) Audit & historique
 
@@ -84,7 +84,7 @@ Politiques :
 ## 7) Coop Habitat (TO-BE) — règles de gouvernance & cotisation
 
 > **Périmètre** : module “Coop Habitat” (groupement).  
-> **Source of truth** : `docs/atlas-immobilier/02_fonctionnel/04_module_coop_habitat.md`.
+> **Source of truth** : `docs/atlas-immobilier/02_fonctionnel/specs/SF-11_coop_habitat.md`.
 
 ### 7.1 FIFO d’allocation (et non FIFO de livraison)
 - Le rang FIFO détermine la **priorité d’attribution** d’un lot.
@@ -114,7 +114,7 @@ Politiques :
 
 ## 8) Propriétaire et mandat (cas d'usage n°1, TO-BE)
 
-Règles détaillées et numérotées (R-PROP-01 à R-PROP-16) : `02_fonctionnel/13_uc_proprietaire_mandats.md` § 6. Principes transverses :
+Règles détaillées et numérotées (R-PROP-01 à R-PROP-16) : `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` § 6 (et §§ 18-19 pour les phases « vendeur » et « donnée »). Document et signature du mandat : `specs/SF-07_mandat_signature.md` (R-MAN-01 à 04). Principes transverses :
 - **Coordonnées du propriétaire** : jamais publiques ; transmises à une agence seulement quand il accepte sa proposition, avec un code à usage unique (preuve tracée).
 - **Délégation sans publication** : un propriétaire peut confier son bien à un agent sans jamais le publier ; le bien reste privé jusqu'à l'annonce de l'agence mandatée.
 - **Un bien, plusieurs annonces** : toute annonce d'un bien déclaré par un propriétaire porte son `property_id` ; le portail affiche une seule fiche par bien et le contrôle doublon ignore les annonces d'un même bien.
@@ -122,3 +122,18 @@ Règles détaillées et numérotées (R-PROP-01 à R-PROP-16) : `02_fonctionnel/
 - **Isolation** : les objets qui relient propriétaire et agence (demande, proposition, mandat, messagerie) ne se lisent qu'à travers un service d'accès qui vérifie l'appartenance à l'une des deux organisations (ADR 0005).
 - **Modération** : la première annonce d'un propriétaire est validée par la plateforme avant d'être visible.
 
+## 9) Règles propres à un domaine (index)
+
+Les règles numérotées propres à un domaine sont dans sa spec ; elles ne sont pas recopiées ici.
+
+| Domaine | Règles | Spec |
+|---|---|---|
+| Portail public | R-POR-01 à 07 (dont limites par adresse IP, R-POR-07) | `specs/SF-01_portail_public.md` |
+| Vitrine B2B | R-VIT-01 à 03 | `specs/SF-02_vitrine_b2b.md` |
+| Publication des annonces | R-ANN-01 à 06 | `specs/SF-05_publication_annonces.md` |
+| Propriétaire et bourse aux mandats | R-PROP-01 à 16 | `specs/SF-06_proprietaire_bourse_mandats.md` |
+| Document et signature du mandat | R-MAN-01 à 04 | `specs/SF-07_mandat_signature.md` |
+| Messagerie WhatsApp et SMS | R-MSG-01 à 05 | `specs/SF-09_messagerie_whatsapp.md` |
+| Assistants IA | R-IA-01 à 05 | `specs/SF-10_assistants_ia.md` |
+| API publique et espace client | R-API-01, 02 ; R-ECL-01, 02 | `specs/SF-12_api_publique_portail_client.md` |
+| Marque blanche | R-MB-01 à 03 | `specs/SF-13_marque_blanche.md` |

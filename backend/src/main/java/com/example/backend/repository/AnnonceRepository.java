@@ -17,6 +17,10 @@ public interface AnnonceRepository
 
     Optional<Annonce> findByTitleAndCityAndAddress(String title, String city, String address);
 
+    /** Doublon d'import : même titre, ville et adresse dans l'agence (adresse nulle = nulle). */
+    boolean existsByOrgIdAndTitleAndCityAndAddress(
+            String orgId, String title, String city, String address);
+
     List<Annonce> findTop10ByOrgIdOrderByCreatedAtDesc(String orgId);
 
     List<Annonce> findTop50ByOrgIdOrderByCreatedAtDesc(String orgId);

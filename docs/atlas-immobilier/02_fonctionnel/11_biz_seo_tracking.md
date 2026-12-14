@@ -2,7 +2,7 @@
 
 Ce document formalise les règles SEO et le plan de tracking UX pour la vitrine **`biz.atlasia.<tld>`**.
 Il complète la spécification fonctionnelle de la vitrine :  
-- `docs/atlas-immobilier/02_fonctionnel/07_site_vitrine_biz_mvp.md`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-02_vitrine_b2b.md`
 
 ---
 

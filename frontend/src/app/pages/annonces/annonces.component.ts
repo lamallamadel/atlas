@@ -9,6 +9,8 @@ import { DecimalPipe, CommonModule } from '@angular/common';
 import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
 import { CATEGORY_OPTIONS, TYPE_OPTIONS } from '../../utils/annonce-referentials';
 import { MobileFilterSheetComponent, FilterConfig } from '../../components/mobile-filter-sheet.component';
+import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { ListingImportResult } from '../../services/listing-import-api.service';
 import { 
   PageHeaderComponent, 
   FilterBarComponent, 
@@ -213,6 +215,19 @@ export class AnnoncesComponent implements OnInit {
   removeFilter(_filter: any): void { /* ... */ }
 
   createAnnonce(): void { this.router.navigate(['/pro/annonces/new']); }
+
+  /** Import depuis Excel ou CSV (vague 3) : la liste est relue si des annonces ont été créées. */
+  openImport(): void {
+    const ref = this.dsDialogService.open<ListingImportResult | null>(ListingImportDialogComponent, {
+      width: '760px'
+    });
+    ref.closed.subscribe(result => {
+      if (result && result.listingsCreated > 0) {
+        this.currentPage = 0;
+        this.loadAnnonces();
+      }
+    });
+  }
   goToAnnonce(id: number): void { this.router.navigate(['/pro/annonces', id]); }
 
   onDsTableRowClick(row: any): void { this.goToAnnonce(row.id); }

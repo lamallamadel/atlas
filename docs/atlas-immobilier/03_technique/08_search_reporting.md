@@ -4,7 +4,7 @@
 > **Dernière vérification**: 2026-01-07  
 > **Source of truth**: Non  
 > **Dépendances**:  
-- `docs/atlas-immobilier/03_technique/03_api_contracts.md`
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
 
 ## Full-text search PostgreSQL

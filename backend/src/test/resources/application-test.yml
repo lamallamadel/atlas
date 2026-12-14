@@ -113,11 +113,15 @@ rate-limit:
 elasticsearch:
   enabled: false
 
-# Relances des propositions de biens : la tâche planifiée est appelée directement par les tests.
 atlas:
+  # Les tests existants supposent tous les modules actifs ; l'état par défaut de la production
+  # (Coop habitat et API publique coupés) est couvert par EntitlementDefaultsTest.
+  features:
+    off-by-default: ""
   mandate:
     signature:
       allow-unvalidated-template: true
+  # Relances des propositions de biens : la tâche planifiée est appelée directement par les tests.
   follow-up:
     enabled: false
   # Abonnement (lot 5) : coordonnées fictives pour exercer le virement et la carte (serveur Stripe

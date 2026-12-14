@@ -12,7 +12,7 @@
 - Visibilité : seules les annonces **publiées** sont visibles.
 
 Docs :
-- `docs/atlas-immobilier/02_fonctionnel/06_portail_annonces_mvp.md`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md`
 - `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`
 
 ### 2) Vitrine corporate (B2B) — `biz.atlasia.<tld>`
@@ -21,7 +21,7 @@ Docs :
 - Formulaire Démo → création d’un dossier B2B dans le CRM Pro.
 
 Docs :
-- `docs/atlas-immobilier/02_fonctionnel/07_site_vitrine_biz_mvp.md`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-02_vitrine_b2b.md`
 - `docs/atlas-immobilier/02_fonctionnel/11_biz_seo_tracking.md`
 - `docs/atlas-immobilier/02_fonctionnel/08_workflow_b2b_demo.md`
 
@@ -33,7 +33,7 @@ Docs :
 
 Docs :
 - `docs/atlas-immobilier/02_fonctionnel/09_ui_pro_crm_b2b_demo.md`
-- `docs/atlas-immobilier/03_technique/12_api_pro_crm_b2b_demo.md`
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 #### 3.2 Publications / Listings
 - CRUD annonce (brouillon → publication → suspension/archivage).
@@ -42,8 +42,8 @@ Docs :
 - Reports visibles côté Pro + actions (clore report, suspendre annonce).
 
 Docs :
-- `docs/atlas-immobilier/02_fonctionnel/10_ui_pro_listings_publication.md`
-- `docs/atlas-immobilier/03_technique/13_api_pro_listings.md`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-05_publication_annonces.md`
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 ---
 
@@ -69,4 +69,4 @@ Docs :
   `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`
 - Les contrats API Pro/Public existent et sont cohérents avec les transitions.
 - L’arborescence & déploiement (MVP) documentés :
-  `docs/atlas-immobilier/03_technique/14_repo_layout_deploiement.md`
+  `docs/atlas-immobilier/03_architecture/07_deploiement.md`

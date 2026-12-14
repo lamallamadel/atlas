@@ -1,13 +1,20 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ProductCapturesComponent } from '../shared/product-captures.component';
+import { CaptureKey } from '../shared/captures';
+import { ProductVideosComponent } from '../shared/product-videos.component';
+import { VideoKey } from '../shared/videos';
 
 @Component({
     selector: 'app-promoteurs',
     templateUrl: './promoteurs.component.html',
     styleUrls: ['./promoteurs.component.scss'],
-    imports: [RouterLink]
+    imports: [RouterLink, ProductCapturesComponent, ProductVideosComponent]
 })
 export class PromoTeursComponent {
+  readonly captureKeys: CaptureKey[] = ['programme'];
+  readonly videoKeys: VideoKey[] = ['demo-promoteur'];
+
   /** Uniquement ce que l'application fait (Programmes neufs côté Pro, page publique d'un programme). */
   readonly features = [
     { icon: '🧭', title: 'Visite 3D', desc: 'Ajoutez la visite 3D du programme et de chaque lot (Matterport, Kuula, Momento360, CloudPano, YouTube, Vimeo) : elle s’affiche sur la page publique du programme.' },

@@ -82,4 +82,4 @@ Atlas peut évoluer vers un module de gestion de **groupements d’habitat parti
 - transparence (audit + PV) et communication WhatsApp.
 
 **Point critique** : cadrage juridique obligatoire avant commercialisation/public.
-Voir : `docs/atlas-immobilier/02_fonctionnel/04_module_coop_habitat.md`.
+Voir : `docs/atlas-immobilier/02_fonctionnel/specs/SF-11_coop_habitat.md`.

@@ -1,9 +1,11 @@
 import { Component, OnInit, OnDestroy, HostListener, ViewEncapsulation, inject } from '@angular/core';
 import { PortalI18nService } from '../../i18n/portal-i18n.service';
 import { TranslatePipe } from '../../i18n/t.pipe';
+import { isVitrineArabicPage } from '../../i18n/vitrine-messages.ar';
 import { Router, NavigationEnd, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import { TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../../pages/vitrine/shared/vitrine-trial';
 
 @Component({
     selector: 'app-public-layout',
@@ -21,6 +23,9 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
 
   private routerSub!: Subscription;
   readonly i18n = inject(PortalI18nService);
+  /** Vitrine : bouton « Essai gratuit » seulement quand l'essai libre-service est ouvert (au lancement). */
+  readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);
+  readonly trialRoute = TRIAL_ROUTE;
 
   constructor(private router: Router) {}
 
@@ -47,13 +52,13 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
 
     // Track current route for active nav
     this.currentRoute = this.router.url;
-    this.i18n.setActive(this.isPortalPage());
+    this.i18n.setActive(this.isTranslatedPage());
     this.routerSub = this.router.events.pipe(
       filter(e => e instanceof NavigationEnd)
     ).subscribe((e: any) => {
       this.currentRoute = e.urlAfterRedirects;
       this.mobileMenuOpen = false;
-      this.i18n.setActive(this.isPortalPage());
+      this.i18n.setActive(this.isTranslatedPage());
     });
   }
 
@@ -62,9 +67,22 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
     this.i18n.setActive(false);
   }
 
-  /** Pages traduites en arabe : le portail, pas l’espace propriétaire, l’espace client ni la vitrine. */
+  /** Pages du portail public : pas l’espace propriétaire, l’espace client ni la vitrine. */
   isPortalPage(): boolean {
     return !/^\/(biz|proprietaire|p\/|espace-client)/.test(this.currentRoute);
+  }
+
+  /**
+   * Pages traduites en arabe : le portail et les pages de la vitrine listées dans
+   * {@link VITRINE_AR_PAGES}. Le bouton de langue n'apparaît que sur ces pages.
+   */
+  isTranslatedPage(): boolean {
+    return this.isPortalPage() || isVitrineArabicPage(this.currentRoute);
+  }
+
+  /** Page de la vitrine pas encore traduite, alors que l'arabe est choisi : une note le dit. */
+  frenchOnlyVitrinePage(): boolean {
+    return this.isVitrine() && this.i18n.lang() === 'ar' && !isVitrineArabicPage(this.currentRoute);
   }
 
   toggleLang(): void {

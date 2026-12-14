@@ -1,10 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TarifsComponent } from './tarifs.component';
+import { VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 describe('Vitrine — tarifs', () => {
-  function render() {
-    TestBed.configureTestingModule({ imports: [TarifsComponent], providers: [provideRouter([])] });
+  function render(trial = false) {
+    TestBed.configureTestingModule({
+      imports: [TarifsComponent],
+      providers: [provideRouter([]), { provide: VITRINE_SELF_SERVICE_TRIAL, useValue: trial }],
+    });
     const fixture = TestBed.createComponent(TarifsComponent);
     fixture.detectChanges();
     return fixture;
@@ -34,5 +38,36 @@ describe('Vitrine — tarifs', () => {
     expect(table).not.toBeNull();
     expect(table!.textContent).toContain('Accès API');
     expect(table!.textContent).not.toMatch(/Mubawab|darija/);
+  });
+
+  it('avant le lancement, les cartes mènent à la démo : aucun lien vers l’inscription', () => {
+    const el = render(false).nativeElement as HTMLElement;
+    const ctas = Array.from(el.querySelectorAll('.at-pricing-card a.at-btn'));
+    expect(ctas.length).toBe(3);
+    for (const a of ctas) {
+      expect(a.getAttribute('href')).toBe('/biz/demo');
+      expect(a.textContent).toContain('Demander une démo');
+    }
+    expect(el.querySelector('a[href="/signup"]')).toBeNull();
+  });
+
+  it('au lancement, « Essayer 14 jours » mène à l’inscription, avec la démo en second', () => {
+    const el = render(true).nativeElement as HTMLElement;
+    const ctas = Array.from(el.querySelectorAll('.at-pricing-card a.at-btn'));
+    for (const a of ctas) {
+      expect(a.getAttribute('href')).toBe('/signup');
+      expect(a.textContent).toContain('Essayer 14 jours');
+    }
+    expect(el.querySelectorAll('.at-pricing-card a.tf-demo-link').length).toBe(3);
+  });
+
+  it('répond aux questions d’achat : données, départ, migration, aide', () => {
+    const text = (render().nativeElement as HTMLElement).textContent ?? '';
+    for (const q of ['Où sont mes données', 'Puis-je récupérer mes données et partir', 'Comment passer de mon outil actuel', 'Qui m\'aide si je bloque']) {
+      expect(text).toContain(q);
+    }
+    // Import des annonces (vague 3) : la FAQ le dit, et renvoie le reste à un échange.
+    expect(text).toContain('vos annonces avec leurs propriétaires depuis Excel ou CSV');
+    expect(text).not.toContain('L\'import des annonces n\'existe pas encore');
   });
 });

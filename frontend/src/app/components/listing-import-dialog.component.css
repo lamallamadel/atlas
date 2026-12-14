@@ -1,0 +1,87 @@
+.lid-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
+.lid-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.lid-intro {
+  margin: 0;
+  color: var(--ds-text);
+}
+
+.lid-strong {
+  margin: 0;
+  font-weight: 600;
+}
+
+.lid-faint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ds-text-faint);
+}
+
+.lid-drop {
+  border: 2px dashed var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  padding: var(--ds-space-6);
+  text-align: center;
+  cursor: pointer;
+}
+
+.lid-drop:focus-visible {
+  outline: 2px solid var(--ds-marine);
+  outline-offset: 2px;
+}
+
+.lid-notes {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--ds-text-muted);
+}
+
+.lid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lid-table th,
+.lid-table td {
+  padding: 8px;
+  text-align: start;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--ds-divider);
+}
+
+.lid-table th {
+  font-weight: 600;
+  background: var(--ds-surface-2);
+}
+
+.lid-error {
+  margin: 0;
+  color: var(--ds-error);
+}
+
+.lid-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.lid-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

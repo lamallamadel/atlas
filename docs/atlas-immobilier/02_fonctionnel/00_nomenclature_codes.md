@@ -1,7 +1,7 @@
 # Nomenclature des codes (référentiels & workflows)
 
-> **Statut**: TO-BE (contrat stable)  
-> **Dernière vérification**: 2026-01-08  
+> **Statut**: TO-BE (contrat stable), aligné sur le code pour les annonces, les signalements, le pipeline démo B2B et les paliers  
+> **Dernière vérification**: 2026-12-14, sur `master` au commit `7a93ba0` (vague 3 : absorbe `12_referential_freeze_mvp.md`, archivé)  
 > **Source of truth**: Oui (nomenclature des codes stockés en base)  
 > **Objectif**: garantir la cohérence des référentiels (`*_code`) et des transitions (workflows), sans enums “hardcodés”.
 
@@ -56,7 +56,20 @@ Valeurs autorisées (contrat):
 - `ANN_SUSPENDED`: suspendu (modération / fraude / litige)
 - `ANN_ARCHIVED`: archivé (fin de vie, non public)
 
-> **Écart avec le code (2026-11-23)** : l’enum `AnnonceStatus` vaut `DRAFT`, `PUBLISHED`, `ACTIVE`, `PAUSED`, `ARCHIVED`, sans `SUSPENDED`. Alignement prévu dans le backlog (publication gouvernée).
+> **Code (2026-12-14)** : l’enum `AnnonceStatus` vaut `DRAFT`, `PUBLISHED`, `SUSPENDED`, `ARCHIVED` ; `ACTIVE` et `PAUSED` restent lus comme alias dépréciés.
+
+### 4.2 bis Transitions d’annonce (`POST /api/v1/annonces/{id}/transitions`)
+
+| Code | De → vers | Condition |
+|---|---|---|
+| `ANN_T_PUBLISH` | DRAFT → PUBLISHED | Critères de qualité bloquants remplis (photos minimum, qualité, politique de confiance) ; sinon 400 |
+| `ANN_T_SUSPEND` | PUBLISHED → SUSPENDED | `reasonCode` obligatoire (`MOD_*`) |
+| `ANN_T_ARCHIVE` | DRAFT, PUBLISHED, SUSPENDED → ARCHIVED | — |
+
+Une transition interdite depuis le statut courant renvoie 409. Détail : `specs/SF-05_publication_annonces.md`.
+
+### 4.2 ter `MOD_REASON` (motif de suspension)
+  - `MOD_SUSPECT_FRAUD`, `MOD_ILLEGAL_CONTENT`, `MOD_DUPLICATE_LISTING`, `MOD_OTHER`
 
 ## 4.3 `MEDIA_TYPE` (médias annonce)
   - `MEDIA_DELETE`, `MEDIA_IMAGE`, `MEDIA_UPLOAD`
@@ -123,12 +136,26 @@ Ces statuts existent dans la documentation et restent valides. Leur usage exact 
 
   - `B2B_NEW`, `B2B_QUALIFIED`, `B2B_SCHEDULED`, `B2B_DONE`, `B2B_WON`, `B2B_LOST`
 
-- `B2B_NEW`: demande de démo reçue (site `biz.atlasia.ma`)
+- `B2B_NEW`: demande de démo reçue (vitrine `/biz`)
 - `B2B_QUALIFIED`: qualification effectuée
 - `B2B_SCHEDULED`: démo planifiée (RDV associé)
 - `B2B_DONE`: démo réalisée
 - `B2B_WON`: client signé / onboarding
 - `B2B_LOST`: prospect perdu (raison obligatoire)
+
+Transitions (`CRM_LEAD_B2B_DEMO`) :
+
+| Code | De → vers | Champ requis |
+|---|---|---|
+| `B2B_T_QUALIFY` | NEW → QUALIFIED | `qualification.notes` |
+| `B2B_T_SCHEDULE` | QUALIFIED → SCHEDULED | `appointment` |
+| `B2B_T_RESCHEDULE` | SCHEDULED → SCHEDULED | `appointment.startsAt` |
+| `B2B_T_MARK_DONE` | SCHEDULED → DONE | `appointment.status=DONE` |
+| `B2B_T_WIN` | DONE → WON | — |
+| `B2B_T_LOSE` | NEW, QUALIFIED, SCHEDULED, DONE → LOST | `lostReasonCode` (§5.9) |
+
+Les écrans prennent `GET .../transitions` comme source des actions possibles ; l’API valide strictement les champs requis.
+
 # 5.3 `ACTIVITY_TYPE` (timeline / activités)
   - `ACT_APPOINTMENT_LOG`, `ACT_DOCUMENT_LOG`, `ACT_MESSAGE_LOG`, `ACT_NOTE`
   - `ACT_STATUS_CHANGE`, `ACT_SYSTEM`, `ACT_TASK`
@@ -157,13 +184,14 @@ Ces statuts existent dans la documentation et restent valides. Leur usage exact 
   - `NEED_DEVELOPERS`, `NEED_RENTALS`, `NEED_FINANCING`
   - `NEED_PROPERTY_MGMT`, `NEED_CONCIERGE`
 
-## 5.7 `PLAN_TYPE` (plans commerciaux)
+## 5.7 `PLAN_TYPE` (paliers commerciaux)
 
-  - `PLAN_PRO_STARTER`, `PLAN_PRO_GROWTH`, `PLAN_PROMOTER`
+  - Code (enum `billing.Plan`, 2026-12-14) : `ESSENTIEL`, `AGENCE`, `RESEAU`. Prix et sièges : `specs/SF-08_modules_paliers.md`.
+  - Anciens codes `PLAN_PRO_STARTER`, `PLAN_PRO_GROWTH`, `PLAN_PROMOTER` : abandonnés, ne plus les utiliser.
 
 ## 5.8 `PUBLICATION_CHANNEL` (canal de publication)
 
-  - `PUB_PUBLIC_WEB` (portail `atlasia.ma`)
+  - `PUB_PUBLIC_WEB` (portail public ; domaine pas encore choisi)
   - `PUB_AGENCY_PAGE` (vitrine agence)
   - `PUB_PROMOTER_PAGE` (vitrine promoteur)
 
@@ -201,10 +229,11 @@ Ces statuts existent dans la documentation et restent valides. Leur usage exact 
 - `MOD_SUSPENDED`: suspendu
 
 ## 7.2 `REPORT_REASON` (raison signalement)
-  - `REPORT_DUPLICATE`, `REPORT_FRAUD`, `REPORT_OTHER`, `REPORT_WRONG_INFO`
+  - `REPORT_FRAUD`, `REPORT_INCORRECT_INFO`, `REPORT_DUPLICATE`, `REPORT_SPAM`, `REPORT_OTHER` (codes utilisés par le portail et le backend, 2026-12-14 ; `REPORT_WRONG_INFO` abandonné)
 
 ## 7.3 `REPORT_STATUS` (cycle de vie signalement)
-  - `REPORT_OPEN`, `REPORT_IN_REVIEW`, `REPORT_CLOSED`
+  - Code : `OPEN`, `CLOSED`. À la clôture, une résolution : `DISMISSED` (l’annonce reste en ligne) ou `ANNONCE_SUSPENDED`.
+  - `REPORT_IN_REVIEW` : non implémenté.
 
 ---
 
@@ -269,7 +298,7 @@ Ces statuts existent dans la documentation et restent valides. Leur usage exact 
 
 # 10 bis) Propriétaire et mandats (cas d'usage n°1, TO-BE)
 
-Spec : `02_fonctionnel/13_uc_proprietaire_mandats.md`. Codes plateforme (non tenant-scopés) : ils portent sur des objets inter-organisations.
+Spec : `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md`. Codes plateforme (non tenant-scopés) : ils portent sur des objets inter-organisations.
 
 ## 10b.1 `ORG_TYPE` (type d'organisation)
   - `AGENCY` : agence ou agent indépendant
@@ -321,6 +350,8 @@ Les clés de feature flags suivent la convention:
 - `core.*` (socle)
 - `module.*` (modules)
 - `addon.*` (options monétisées)
+
+Le catalogue réel est l’enum `entitlement/Feature` (24 clés au 2026-12-14), décrit dans `specs/SF-08_modules_paliers.md`. Les exemples ci-dessous sont en partie TO-BE (seuls `module.trust.basic` et `module.mandate_marketplace` existent dans le code).
 
 Exemples:
 - `module.trust.basic`

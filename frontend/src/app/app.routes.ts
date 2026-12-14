@@ -75,6 +75,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent),
         data: { animation: 'DashboardPage' }
       },
+      // Bienvenue de l'essai : liste de démarrage et ressources (ouverte depuis la carte de l'accueil).
+      {
+        path: 'bienvenue',
+        loadComponent: () => import('./pages/bienvenue/bienvenue.component').then(m => m.BienvenueComponent),
+        data: { animation: 'BienvenuePage' }
+      },
       // Rapports : indicateurs de l'agence, pour les managers et l'administrateur (menu « Pilotage »).
       { path: 'reports',       component: ReportsDashboardComponent, canActivate: [RoleGuard], data: { animation: 'ReportsPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] } },
       // Suivi des envois : files, délais, échecs et quotas des fournisseurs, réservé aux administrateurs.
@@ -267,6 +273,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),
         canActivate: [RoleGuard],
         data: { animation: 'ZonesPage', roles: ['SUPER_ADMIN'] }
+      },
+      {
+        path: 'usage-agences',
+        loadComponent: () => import('./pages/platform-adoption/platform-adoption.component').then(m => m.PlatformAdoptionComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'PlatformAdoptionPage', roles: ['SUPER_ADMIN'] }
       },
       {
         path: 'abonnements',

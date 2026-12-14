@@ -1,0 +1,38 @@
+@if (state() === 'asking' || state() === 'sending') {
+  <section class="afb" aria-labelledby="afb-title">
+    <h2 id="afb-title" class="afb__title">Votre avis sur Atlas Immobilier</h2>
+    <p class="afb__lead">Votre agence utilise l’outil depuis un mois. Qu’en pensez-vous ?</p>
+
+    <fieldset class="afb__stars">
+      <legend class="afb__label">Votre note</legend>
+      @for (n of stars; track n) {
+        <label class="afb__star" [class.afb__star--on]="rating !== null && n <= rating">
+          <input type="radio" name="afb-rating" [value]="n" [(ngModel)]="rating" [attr.aria-label]="starLabel(n)" />
+          <span aria-hidden="true">★</span>
+        </label>
+      }
+    </fieldset>
+
+    <label class="afb__label" for="afb-comment">Un commentaire (facultatif)</label>
+    <textarea id="afb-comment" class="afb__comment" rows="3" [maxlength]="maxComment" [(ngModel)]="comment"></textarea>
+
+    <label class="afb__consent">
+      <input type="checkbox" [(ngModel)]="consent" />
+      <span>{{ consentText() }}</span>
+    </label>
+    <p class="afb__note">Sans cette case cochée, votre avis reste interne à l’équipe Atlas Immobilier.</p>
+
+    @if (error()) {
+      <p class="afb__error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="afb__actions">
+      <ds-button variant="marine" [loading]="state() === 'sending'" (dsClick)="send()">Envoyer mon avis</ds-button>
+      <ds-button variant="ghost" [disabled]="state() === 'sending'" (dsClick)="later()">Plus tard</ds-button>
+    </div>
+  </section>
+} @else if (state() === 'thanks') {
+  <section class="afb afb--thanks" role="status">
+    <p class="afb__lead">Merci pour votre avis.</p>
+  </section>
+}

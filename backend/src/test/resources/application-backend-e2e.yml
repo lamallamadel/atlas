@@ -78,3 +78,9 @@ elasticsearch:
 # Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
 # et sans ce réglage, l'application refuse de démarrer.
 atlas.security.mock-auth-enabled: true
+
+# Les tests existants supposent tous les modules actifs ; l'état par défaut de la production est
+# couvert par EntitlementDefaultsTest.
+atlas:
+  features:
+    off-by-default: ""
