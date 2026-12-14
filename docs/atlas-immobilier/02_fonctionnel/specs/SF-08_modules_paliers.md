@@ -88,7 +88,7 @@ Un forfait mensuel par agence selon le nombre d'utilisateurs inclus, **toutes le
 - **Droit** : au premier choix d'offre, `agency_subscription.founder_until` = début de la première période payée (fin de l'essai) + 12 mois. Une agence qui a déjà une offre ou un prix fondateur n'en reçoit pas d'autre.
 - **Facturation** : une période qui commence avant `founder_until` porte une ligne « Prix fondateur −50 % (12 premiers mois) » négative sur le hors taxes ; la TVA suit (`Pricing.quote(…, founder)`). Par carte, le prix Stripe reste le prix public et un coupon Stripe de 50 % couvre les prélèvements mensuels restants, ou la première année.
 - **Affichage** : page Tarifs de la vitrine (bandeau, prix barré, FAQ) et Paramètres → Abonnement (mention et ligne de remise dans le total). La vitrine garde un interrupteur `founderOffer` à passer à `false` quand l'offre ferme.
-- **Migration** : `V192__Founder_price.sql` (colonne `founder_until`).
+- **Migration** : `V196__Founder_price.sql` (colonne `founder_until`).
 
 ### Messages WhatsApp et SMS inclus (décidé et validé le 2026-12-14)
 
