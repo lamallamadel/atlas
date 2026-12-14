@@ -6,7 +6,7 @@
 > **Dépendances**:  
 - `docs/atlas-immobilier/02_fonctionnel/02_regles_metier.md`  
 - `docs/atlas-immobilier/02_fonctionnel/03_referentiels_workflows_modulables.md`  
-- `docs/atlas-immobilier/03_technique/02_modele_donnees_advanced.md`  
+- `docs/atlas-immobilier/03_architecture/10_modele_donnees.md`  
 - `docs/atlas-immobilier/03_technique/09_notifications.md`
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
 

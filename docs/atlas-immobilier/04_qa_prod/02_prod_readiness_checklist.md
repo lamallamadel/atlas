@@ -6,7 +6,7 @@
 > **Dépendances**:  
 - `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`  
 - `docs/atlas-immobilier/03_technique/09_notifications.md`  
-- `docs/atlas-immobilier/03_technique/04_security_multi_tenancy.md`
+- `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`
 
 Cette checklist définit les critères minimaux pour déclarer le MVP “market-ready”.
 

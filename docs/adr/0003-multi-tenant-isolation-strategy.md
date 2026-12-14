@@ -1,7 +1,7 @@
 # ADR 0003: Multi-tenant Isolation Strategy
 
 ## Status
-Accepté
+Accepté (2026-02-21, date d'entrée dans le dépôt ; la date de décision n'est pas connue).
 
 ## Contexte
 Le CRM "Atlas 2026" se transforme en Software-as-a-Service (SaaS) où chaque agence immobilière est une "Organisation" complètement étanche. Les courtiers de l'Organisation A ne doivent en aucun cas accéder aux annonces ou dossiers de l'Organisation B, sous peine de fuite de données critiques. Nous devions choisir la meilleure stratégie de "Database Multi-tenancy".

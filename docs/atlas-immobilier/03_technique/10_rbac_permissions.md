@@ -4,8 +4,8 @@
 > **Dernière vérification** : 2026-11-23  
 > **Source of truth** : Oui (rôles, matrice, règles appliquées par le serveur)  
 > **Dépendances** :  
-- `docs/atlas-immobilier/03_technique/04_security_multi_tenancy.md`  
-- `docs/atlas-immobilier/03_technique/03_api_contracts.md`  
+- `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`  
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`  
 - `docs/atlas-immobilier/02_fonctionnel/05_feature_flags_plans.md`
 
 ## Rôles

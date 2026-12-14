@@ -1,7 +1,7 @@
 # ADR 0001: Outbox Pattern for Inter-Service Communication and Webhooks
 
 ## Status
-Accepté
+Accepté (2026-02-21, date d'entrée dans le dépôt ; la date de décision n'est pas connue).
 
 ## Contexte
 Le projet Atlas Immobilier gère des événements asynchrones critiques, notamment l'envoi de messages WhatsApp, les rappels de rendez-vous et les notifications de changement de statut de dossier. L'envoi de ces messages via des API tierces (ex: Twilio) ou des webhooks est sujet à des défaillances réseaux sporadiques ou des temps de réponse élevés, ce qui pourrait bloquer les transactions de la base de données principale (Spring Boot) et entraîner des données corrompues ou des messages perdus.

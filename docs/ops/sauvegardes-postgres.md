@@ -1,5 +1,13 @@
 # Sauvegardes PostgreSQL (serveur unique)
 
+| Objectif | Valeur |
+|---|---|
+| Perte de données acceptable | [à compléter] (avec une sauvegarde par jour : jusqu'à 24 heures) |
+| Délai de remise en service | [à compléter] |
+| Copie hors du serveur | Obligatoire avant la première vraie agence (`BACKUP_RCLONE_REMOTE`) |
+
+Ces objectifs sont à fixer au pilotage ; le [runbook](runbook.md) les reprend.
+
 Les données des agences ne doivent pas dépendre d'un seul disque. Deux scripts, à lancer sur le
 serveur depuis la racine du dépôt :
 

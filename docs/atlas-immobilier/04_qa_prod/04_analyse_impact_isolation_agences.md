@@ -125,7 +125,7 @@ flowchart TD
 
 | Document | Écart |
 |----------|-------|
-| `03_technique/15_api_public_portal_biz.md` | Affirme « pas de `X-Org-Id` requis » pour `/api/public/v1`, alors que `TenantFilter` le rend obligatoire (400 sinon). L'écart existait avant ce changement. Avec C3, la règle devient « **obligatoire et égal à l'agence de la clé** ». À corriger, ou à rendre l'en-tête facultatif sur ce chemin (voir § 5). |
+| `docs/archive/03_technique/15_api_public_portal_biz.md` | Affirme « pas de `X-Org-Id` requis » pour `/api/public/v1`, alors que `TenantFilter` le rend obligatoire (400 sinon). L'écart existait avant ce changement. Avec C3, la règle devient « **obligatoire et égal à l'agence de la clé** ». À corriger, ou à rendre l'en-tête facultatif sur ce chemin (voir § 5). |
 
 ## 3. Risques
 
