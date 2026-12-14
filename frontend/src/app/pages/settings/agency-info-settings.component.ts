@@ -168,7 +168,7 @@ function formOf(i: AgencyIdentity): IdentityForm {
               <div class="ai-field"><dt>Téléphone</dt><dd>@if (id.phone) { <bdi dir="ltr">{{ id.phone }}</bdi> } @else { — }</dd></div>
               <div class="ai-field"><dt>E-mail</dt><dd>{{ id.email || '—' }}</dd></div>
               <div class="ai-field"><dt>Site web</dt><dd>{{ id.website || '—' }}</dd></div>
-              <div class="ai-field"><dt>Couleurs</dt><dd>{{ id.brandColor || id.accentColor ? [id.brandColor, id.accentColor].filter(Boolean).join(', ') : 'Celles d’Atlas' }}</dd></div>
+              <div class="ai-field"><dt>Couleurs</dt><dd>{{ colors(id) || 'Celles d’Atlas' }}</dd></div>
             </dl>
             <p class="ai-muted">Seuls l'administrateur et les managers modifient ces informations.</p>
           }
@@ -333,6 +333,11 @@ export class AgencyInfoSettingsComponent {
 
   address(i: AgencyIdentity): string {
     return [i.addressLine, i.city].filter(Boolean).join(', ');
+  }
+
+  /** Couleurs choisies par l'agence ; vide si elle garde celles d'Atlas. */
+  colors(i: AgencyIdentity): string {
+    return [i.brandColor, i.accentColor].filter(Boolean).join(', ');
   }
 
   save(): void {
