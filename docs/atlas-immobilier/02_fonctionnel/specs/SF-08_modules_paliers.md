@@ -1,12 +1,16 @@
-# Feature flags & Plans (modules activables)
+# SF-08 Modules et paliers : ce que chaque agence peut utiliser, et à quel prix
 
-> **Statut**: implémenté pour les modules bloquants (étape 7) ; plans et quotas encore à faire  
-> **Dernière vérification**: 2026-11-24  
-> **Source of truth**: Oui (nomenclature des clés de modules + entitlements)  
-> **Dépendances**:  
-- `docs/atlas-immobilier/03_technique/01_architecture_decisions.md`  
+> **Type** : AS-IS  
+> **Statut** : Validé (décrit le code) ; prix fondateur et quotas par palier encore à faire  
+> **Source de vérité** : Oui (clés de modules, état par défaut, paliers commerciaux)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
+> **Dépendances** :  
 - `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`  
-- `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
+- `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-02_vitrine_b2b.md` (page Tarifs)
+
+Ancien nom : `05_feature_flags_plans.md`, renommé le 2026-12-14.
 
 ## Objectif
 Permettre une **plateforme unique** avec des **modules activables** par organisation (`org_id`), sans dupliquer les produits.
@@ -21,7 +25,9 @@ Le backend reste la **source de vérité** :
 - `addon.*` : add-ons monétisables
 - `exp.*` : expérimentations
 
-## Catalogue (v0)
+## Catalogue
+
+Le catalogue réel est l'énumération `entitlement/Feature` (24 clés). Les clés suivantes, écrites ici en 2026, **n'existent pas dans le code** et restent des idées : `module.trust.kyc`, `module.location`, `module.financement`, `module.invest`, `module.quartier`, `module.gestion_locative`, `module.conciergerie`, `addon.boost`, `addon.verified`. Le code a en plus `addon.esign` (signature électronique, SF-07) et `addon.public_api` (API publique, SF-12).
 
 ### Core (socle)
 - `core.identity` : Auth, users, RBAC
@@ -60,48 +66,36 @@ Le backend reste la **source de vérité** :
 - `addon.reporting_plus` : reporting avancé
 - `addon.integrations` : connecteurs (WhatsApp Business API, webhooks, partenaires)
 
-## Modèle d’entitlements (par org)
-Recommandation : table `org_feature` (ou équivalent) :
-- `org_id`
-- `feature_key`
-- `enabled`
-- `limits_json`
+## Paliers commerciaux (AS-IS)
 
-### Schéma de limites (standard)
-- `limits.users.seats_max`
-- `limits.annonces.published_max`
-- `limits.dossiers.monthly_max`
-- `limits.exports.monthly_max`
-- `limits.boosts.monthly_max`
-- `limits.trust.duplicate_threshold` (0..100)
+Un forfait mensuel par agence selon le nombre d'utilisateurs inclus, **toutes les fonctions comprises** : le palier ne change pas les modules. Montants hors taxes ; source : `billing/Plan.java`, affichés à l'identique sur `/biz/tarifs` et dans Paramètres, Abonnement.
 
-## Plans (packaging initial)
+| Palier | Prix mensuel HT | Utilisateurs inclus |
+|---|---|---|
+| Essentiel | 690 MAD | 3 |
+| Agence | 1 290 MAD | 10 |
+| Réseau | 2 490 MAD | 30 |
 
-### `plan.free` (B2C)
-- core.search ✅
-- core.annonce ⚠️ (option “owner publishing” limité)
-- core.dossier ❌
-- modules ❌
+- Utilisateur en plus : 99 MAD HT par mois, 50 au plus quel que soit le palier.
+- Abonnement annuel : remise de 20 %. TVA : 20 %.
+- Essai : 14 jours (`atlas.billing.trial-days`), à l'inscription en libre-service.
+- Paiement par carte (Stripe) ou par virement sur facture.
 
-### `plan.pro_starter` (agence)
-- core.* ✅ (identity, annonce, search, dossier, rdv, timeline, audit, consent)
-- module.trust.basic ✅
-- add-ons : boost/export (option)
-- limites typiques : seats=3, annonces=50, dossiers/mois=300
+### Prix fondateur (décidé le 2026-12-14, pas encore codé)
 
-### `plan.pro_growth` (agence)
-- pro_starter + export + reporting_plus
-- module.trust.kyc (option)
-- limites supérieures : seats=10, annonces=200, dossiers/mois=1500
+Une remise de lancement a été décidée ; ses paramètres (taux, durée, nombre d'agences) sont dans le journal des décisions du pilotage (hors dépôt). Rien n'est encore construit : ni le code de remise dans `Pricing`, ni la mention sur la page Tarifs, ni sa fin automatique. À spécifier avec la page Tarifs avant le lancement.
 
-### `plan.promoteur`
-- core.* ✅
-- module.neuf ✅
-- module.trust.basic ✅
-- limites adaptées (programmes/lots)
+### Visibilité des modules au lancement (décision du 2026-12-14)
 
-### `plan.enterprise`
-- modules (sauf coop si non validé) + intégrations + limites custom
+| Module | Au lancement |
+|---|---|
+| Marque blanche (SF-13) | Visible |
+| Assistants IA (SF-10) | Visibles |
+| Coop habitat (SF-11), `module.coop_habitat` | Masqué, coupé par défaut |
+| API publique (SF-12), `addon.public_api` | Masquée, coupée par défaut |
+| Application mobile | Masquée : workflows de build lancés à la main seulement |
+
+L'ancien découpage en plans (`plan.free`, `plan.pro_starter`, `plan.pro_growth`, `plan.promoteur`, `plan.enterprise`) et la table `org_feature` avec limites n'ont jamais été construits ; ils sont retirés de cette spec.
 
 ## Notes d’implémentation (contrat)
 - Un check unique : `Entitlements.check(orgId, featureKey)`

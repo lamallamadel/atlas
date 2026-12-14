@@ -1,14 +1,18 @@
-# Module “Coop Habitat” (groupement d’habitat participatif) — MVP v1
+# SF-11 Coop Habitat : gérer un groupement d'habitat participatif
 
-> **Statut**: partiel — backend CRUD et écrans Pro (étape 7) ; gouvernance, FIFO, allocation et WhatsApp à faire  
-> **Dernière vérification**: 2026-11-24  
-> **Source of truth**: Oui (pour le concept Coop Habitat)  
-> **Dépendances**:  
+> **Type** : AS-IS partiel + TO-BE  
+> **Statut** : Partiel (CRUD et écrans Pro livrés ; gouvernance, FIFO, allocation et WhatsApp à faire). **Masqué au lancement** : `module.coop_habitat` est coupé par défaut depuis la PR #135 (décision produit du 2026-12-14).  
+> **Source de vérité** : Oui (pour le concept Coop Habitat)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
+> **Dépendances** :  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (activation du module)  
 - `docs/atlas-immobilier/02_fonctionnel/02_regles_metier.md`  
 - `docs/atlas-immobilier/02_fonctionnel/03_referentiels_workflows_modulables.md`  
 - `docs/atlas-immobilier/03_architecture/10_modele_donnees.md`  
-- `docs/atlas-immobilier/03_technique/09_notifications.md`
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
+
+> Renommé depuis `04_module_coop_habitat.md` (vague 3). Une agence qui utilisait déjà Coop doit se le faire réactiver (`module.coop_habitat`) par le super-admin.
 
 ## Objectif
 

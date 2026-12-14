@@ -1,3 +1,13 @@
+# Changelog — v0.68-documentation-vague-3-2026-12-14
+
+**Documentation : spécifications fonctionnelles (vague 3 du plan de documentation).** Aucun changement de code.
+
+- **Nouveau dossier `02_fonctionnel/specs/`** : une spec par domaine sur le gabarit, avec exigences numérotées (`EX-`), règles (`R-`), API et tests. Écrites depuis le code : SF-01 portail public, SF-02 vitrine B2B, SF-05 publication des annonces, SF-07 document et signature du mandat, SF-09 messagerie WhatsApp et SMS, SF-10 assistants IA, SF-12 API publique et espace client, SF-13 marque blanche. Renommées et remises à jour : SF-06 propriétaire et bourse aux mandats (ex-13), SF-08 modules et paliers (ex-05, avec la grille de prix du code et le prix fondateur décidé, paramètres hors dépôt), SF-11 Coop Habitat (ex-04, masqué au lancement). Index : `specs/README.md`.
+- **`02_fonctionnel/01_exigences.md`** : backlog par domaine avec une priorité MoSCoW proposée pour le lancement de mars 2027 et la liste de ce qui reste à faire (à valider par le produit).
+- **Nomenclature** : absorbe `12_referential_freeze_mvp.md` (transitions des annonces et du pipeline démo B2B, motifs de suspension) ; statuts d'annonce, signalements et paliers alignés sur le code.
+- **Règles métier** : index des règles propres à chaque domaine (§9). **Glossaire** : termes ajoutés (espace client, marque blanche, palier, prix fondateur, fenêtre de 24 h, mode observation, Vérifié Atlas, etc.).
+- **Archivage** : `01_user_stories_advanced_crm.md`, `06_portail_annonces_mvp.md`, `07_site_vitrine_biz_mvp.md`, `10_ui_pro_listings_publication.md` et `12_referential_freeze_mvp.md` déplacés dans `docs/archive/02_fonctionnel/`, liens mis à jour dans la documentation.
+
 # Changelog — v0.67-documentation-vague-2-2026-12-14
 
 **Documentation : architecture et exploitation (vague 2 du plan de documentation).** Aucun changement de code ; deux scripts de génération de documentation ajoutés.

@@ -52,7 +52,7 @@ est ce qui les sépare.
 Un module coupé répond 403 `FEATURE_DISABLED` (`@RequiresFeature`). Au lancement, **Coop habitat** et
 **l'API publique** (lecture des dossiers, webhooks) sont coupés par défaut ; le super-admin les active
 agence par agence. Les clés d'API restent disponibles pour les flux Mubawab et Avito. Détail :
-`02_fonctionnel/05_feature_flags_plans.md`.
+`02_fonctionnel/specs/SF-08_modules_paliers.md`.
 
 ## 5. Protections transverses
 
