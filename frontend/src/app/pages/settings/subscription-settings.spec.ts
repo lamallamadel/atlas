@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { SubscriptionSettingsComponent } from './subscription-settings.component';
-import { BillingStatus, SubscriptionView, mad, quote } from '../../services/billing-api.service';
+import { BillingStatus, MessageQuotaStatus, SubscriptionView, mad, quote } from '../../services/billing-api.service';
 import { bannerMessage } from '../../components/subscription-banner.component';
 
 const PLANS = [
@@ -25,7 +25,12 @@ describe('SubscriptionSettingsComponent', () => {
   let http: HttpTestingController;
   const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
 
-  function create(view: SubscriptionView, query: Record<string, string> = {}) {
+  const AGENCY_QUOTA: MessageQuotaStatus = {
+    period: '2027-03', whatsappMode: 'AGENCY', smsMode: null, counted: false, plan: 'AGENCE',
+    includedUnits: 800, packUnits: 0, usedUnits: 0, remainingUnits: 800, smsUnits: 10, packSize: 500, packPriceHtCents: 25000,
+  };
+
+  function create(view: SubscriptionView, query: Record<string, string> = {}, quota: MessageQuotaStatus = AGENCY_QUOTA) {
     TestBed.configureTestingModule({
       imports: [SubscriptionSettingsComponent],
       providers: [
@@ -37,6 +42,7 @@ describe('SubscriptionSettingsComponent', () => {
     const fixture = TestBed.createComponent(SubscriptionSettingsComponent);
     http.expectOne('/api/v1/billing/subscription').flush(view);
     http.expectOne('/api/v1/billing/invoices').flush([]);
+    http.expectOne('/api/v1/message-quota').flush(quota);
     fixture.detectChanges();
     return fixture;
   }
@@ -115,6 +121,24 @@ describe('SubscriptionSettingsComponent', () => {
     const fixture = create({ ...TRIAL, state: 'READ_ONLY', coveredUntil: inDays(-10), readOnlyFrom: inDays(-3) });
     expect(text(fixture.nativeElement)).toContain('Agence en lecture seule depuis le');
     expect(text(fixture.nativeElement)).toContain('vos annonces en ligne');
+  });
+
+  it('montre les messages inclus du mois pour une agence sur le compte Atlas', () => {
+    const fixture = create(TRIAL, {}, {
+      ...AGENCY_QUOTA, whatsappMode: 'ATLAS', smsMode: 'ATLAS', counted: true,
+      packUnits: 500, usedUnits: 1240, remainingUnits: 60,
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).toContain('1240 sur 1300 messages utilisés ce mois, 60 restants.');
+    expect(text(el)).toContain('Un SMS compte pour 10 messages.');
+    expect(text(el)).toContain('pack de 500 messages');
+  });
+
+  it('dit qu’une agence sur ses propres comptes n’est pas comptée', () => {
+    const fixture = create(TRIAL);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).toContain('Vos messages passent par vos propres comptes WhatsApp et SMS');
+    expect(text(el)).not.toContain('messages utilisés ce mois');
   });
 });
 
