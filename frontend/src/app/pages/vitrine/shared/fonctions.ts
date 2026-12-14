@@ -97,6 +97,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     help: [
       { label: 'Abonnement, factures et export des données', route: '/biz/aide/abonnement-et-export' },
       { label: 'Sécurité et données', route: '/biz/securite' },
+      { label: 'Intégrations', route: '/biz/integrations' },
     ],
   },
 ];
