@@ -273,6 +273,23 @@
                 }
               </section>
 
+              <section class="ds-card media-links" aria-labelledby="links-title" style="margin-bottom: 24px; padding: 16px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md);" [formGroup]="step3FormGroup">
+                <h3 id="links-title" style="margin: 0 0 8px; font-size: 16px; font-weight: 700;">Vidéo et visite 3D</h3>
+                <p style="margin: 0 0 16px; color: var(--ds-text-muted); font-size: 13px;">Collez un lien YouTube ou Vimeo, et un lien de visite 3D (Matterport, Kuula, Momento360, CloudPano). Les fichiers vidéo ne sont pas importés dans Atlas.</p>
+                <div class="ds-form-stack">
+                  <ds-input label="Lien de la vidéo" formControlName="videoUrl" placeholder="https://www.youtube.com/watch?v=…" prefixIcon="globe"
+                    [error]="step3FormGroup.get('videoUrl')?.invalid && step3FormGroup.get('videoUrl')?.dirty ? 'Lien YouTube ou Vimeo en https attendu.' : ''"></ds-input>
+                  @if (videoLink && !step3FormGroup.get('videoUrl')?.invalid) {
+                    <app-media-embed [url]="videoLink" kind="video" title="Aperçu de la vidéo de l’annonce"></app-media-embed>
+                  }
+                  <ds-input label="Lien de la visite 3D" formControlName="virtualTourUrl" placeholder="https://my.matterport.com/show/?m=…" prefixIcon="globe"
+                    [error]="step3FormGroup.get('virtualTourUrl')?.invalid && step3FormGroup.get('virtualTourUrl')?.dirty ? 'Lien d’un hébergeur de visites 3D en https attendu.' : ''"></ds-input>
+                  @if (tourLink && !step3FormGroup.get('virtualTourUrl')?.invalid) {
+                    <app-media-embed [url]="tourLink" kind="tour" title="Aperçu de la visite 3D de l’annonce"></app-media-embed>
+                  }
+                </div>
+              </section>
+
               <div class="photos-section ds-form-stack">
                 <!-- Drag and Drop Zone -->
                 <div class="drag-drop-zone"

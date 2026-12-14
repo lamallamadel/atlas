@@ -191,6 +191,8 @@ public record PublicAnnonceResponse(
         putIfPresent(publicMeta, "furnished", a.getFurnished());
         putIfPresent(publicMeta, "condition", a.getPropertyCondition());
         putIfPresent(publicMeta, "landSurface", a.getLandSurface());
+        putIfPresent(publicMeta, "videoUrl", a.getVideoUrl());
+        putIfPresent(publicMeta, "virtualTourUrl", a.getVirtualTourUrl());
         if (a.getFeatures() != null && !a.getFeatures().isEmpty()) {
             publicMeta.put("features", List.copyOf(a.getFeatures()));
         }

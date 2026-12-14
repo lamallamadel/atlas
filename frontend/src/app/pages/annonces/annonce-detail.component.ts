@@ -1,3 +1,4 @@
+import { MediaEmbedComponent } from '../../components/media-embed/media-embed.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DsToastService } from '../../design-system/index';
 import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
@@ -26,6 +27,7 @@ import {
   templateUrl: './annonce-detail.component.html',
   styleUrls: ['./annonce-detail.component.css'],
   imports: [
+    MediaEmbedComponent,
     DateFormatPipe,
     PriceFormatPipe,
     DsButtonComponent,

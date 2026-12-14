@@ -113,6 +113,19 @@
       </ds-card>
     }
 
+    @if (annonce.videoUrl) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Vidéo</h2>
+        <app-media-embed [url]="annonce.videoUrl" kind="video" title="Vidéo de l’annonce"></app-media-embed>
+      </ds-card>
+    }
+    @if (annonce.virtualTourUrl) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Visite 3D</h2>
+        <app-media-embed [url]="annonce.virtualTourUrl" kind="tour" title="Visite 3D de l’annonce"></app-media-embed>
+      </ds-card>
+    }
+
     @if (hasPoint) {
       <ds-card elevation="xs" class="ad-description-card">
         <h2 class="ad-section-title">Localisation</h2>

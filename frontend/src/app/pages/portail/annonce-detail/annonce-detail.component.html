@@ -89,6 +89,14 @@
               @for (code of listing.features; track code) { <li>{{ featureLabel(code) | t }}</li> }
             </ul>
           }
+          @if (listing.videoUrl) {
+            <div class="ad-section-title">{{ 'Vidéo' | t }}</div>
+            <app-media-embed [url]="listing.videoUrl" kind="video" [title]="'Vidéo de l’annonce' | t"></app-media-embed>
+          }
+          @if (listing.virtualTourUrl) {
+            <div class="ad-section-title">{{ 'Visite 3D' | t }}</div>
+            <app-media-embed [url]="listing.virtualTourUrl" kind="tour" [title]="'Visite 3D de l’annonce' | t"></app-media-embed>
+          }
           <div class="ad-section-title">{{ 'Description' | t }}</div>
           <p class="ad-desc">{{listing.desc}}</p>
           <div class="ad-section-title">{{ 'Localisation' | t }}</div>

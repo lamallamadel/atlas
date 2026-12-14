@@ -81,6 +81,10 @@ export interface AnnonceResponse {
   totalFloors?: number;
   yearBuilt?: number;
   furnished?: boolean;
+  /** Lien YouTube/Vimeo ; vide à la modification = effacer. */
+  videoUrl?: string | null;
+  /** Lien de visite 3D (hôtes acceptés par le serveur) ; vide = effacer. */
+  virtualTourUrl?: string | null;
   /** neuf | bon_etat | a_rafraichir | a_renover */
   propertyCondition?: string;
   landSurface?: number;
@@ -125,6 +129,10 @@ export interface AnnonceCreateRequest {
   totalFloors?: number;
   yearBuilt?: number;
   furnished?: boolean;
+  /** Lien YouTube/Vimeo ; vide à la modification = effacer. */
+  videoUrl?: string | null;
+  /** Lien de visite 3D (hôtes acceptés par le serveur) ; vide = effacer. */
+  virtualTourUrl?: string | null;
   /** neuf | bon_etat | a_rafraichir | a_renover */
   propertyCondition?: string;
   landSurface?: number;
@@ -158,6 +166,10 @@ export interface AnnonceUpdateRequest {
   totalFloors?: number;
   yearBuilt?: number;
   furnished?: boolean;
+  /** Lien YouTube/Vimeo ; vide à la modification = effacer. */
+  videoUrl?: string | null;
+  /** Lien de visite 3D (hôtes acceptés par le serveur) ; vide = effacer. */
+  virtualTourUrl?: string | null;
   /** neuf | bon_etat | a_rafraichir | a_renover */
   propertyCondition?: string;
   landSurface?: number;

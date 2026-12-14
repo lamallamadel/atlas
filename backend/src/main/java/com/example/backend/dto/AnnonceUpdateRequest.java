@@ -80,6 +80,12 @@ public class AnnonceUpdateRequest {
 
     private Boolean furnished;
 
+    @Size(max = 1000)
+    private String videoUrl;
+
+    @Size(max = 1000)
+    private String virtualTourUrl;
+
     @Size(max = 20)
     private String propertyCondition;
 
@@ -330,5 +336,21 @@ public class AnnonceUpdateRequest {
 
     public void setClearLocation(Boolean clearLocation) {
         this.clearLocation = clearLocation;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public String getVirtualTourUrl() {
+        return virtualTourUrl;
+    }
+
+    public void setVirtualTourUrl(String virtualTourUrl) {
+        this.virtualTourUrl = virtualTourUrl;
     }
 }

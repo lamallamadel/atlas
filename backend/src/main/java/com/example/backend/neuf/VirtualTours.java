@@ -22,6 +22,7 @@ public final class VirtualTours {
                     "cloudpano.com",
                     "youtube.com",
                     "youtube-nocookie.com",
+                    "youtu.be",
                     "vimeo.com");
 
     private VirtualTours() {}
@@ -42,6 +43,27 @@ public final class VirtualTours {
         boolean allowed = HOSTS.stream().anyMatch(h -> host.equals(h) || host.endsWith("." + h));
         if (!"https".equalsIgnoreCase(uri.getScheme()) || !allowed || v.length() > 1000) {
             throw refused();
+        }
+        return v;
+    }
+
+    /** Hébergeurs vidéo acceptés pour la vidéo de l'annonce (pas les visites 3D). */
+    private static final Set<String> VIDEO_HOSTS =
+            Set.of("youtube.com", "youtube-nocookie.com", "youtu.be", "vimeo.com");
+
+    /** Lien vidéo nettoyé (YouTube ou Vimeo), {@code null} pour effacer ; 400 sinon. */
+    public static String checkVideo(String url) {
+        String v = check(url);
+        if (v == null) {
+            return null;
+        }
+        String host = URI.create(v).getHost().toLowerCase(Locale.ROOT);
+        boolean video =
+                VIDEO_HOSTS.stream().anyMatch(h -> host.equals(h) || host.endsWith("." + h));
+        if (!video) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "VIRTUAL_TOUR_REFUSED: lien vidéo YouTube ou Vimeo attendu.");
         }
         return v;
     }

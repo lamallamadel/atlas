@@ -3,6 +3,7 @@ package com.example.backend.dto;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.enums.AnnonceFeature;
 import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.neuf.VirtualTours;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -32,6 +33,8 @@ public class AnnonceMapper {
         annonce.setTotalFloors(request.getTotalFloors());
         annonce.setYearBuilt(request.getYearBuilt());
         annonce.setFurnished(request.getFurnished());
+        annonce.setVideoUrl(VirtualTours.checkVideo(request.getVideoUrl()));
+        annonce.setVirtualTourUrl(VirtualTours.check(request.getVirtualTourUrl()));
         annonce.setPropertyCondition(request.getPropertyCondition());
         annonce.setLandSurface(request.getLandSurface());
         annonce.setFeatures(cleanFeatures(request.getFeatures()));
@@ -105,6 +108,13 @@ public class AnnonceMapper {
         if (request.getFurnished() != null) {
             annonce.setFurnished(request.getFurnished());
         }
+        // Vide = effacer, absent = inchangé.
+        if (request.getVideoUrl() != null) {
+            annonce.setVideoUrl(VirtualTours.checkVideo(request.getVideoUrl()));
+        }
+        if (request.getVirtualTourUrl() != null) {
+            annonce.setVirtualTourUrl(VirtualTours.check(request.getVirtualTourUrl()));
+        }
         if (request.getPropertyCondition() != null) {
             annonce.setPropertyCondition(request.getPropertyCondition());
         }
@@ -153,6 +163,8 @@ public class AnnonceMapper {
         response.setTotalFloors(annonce.getTotalFloors());
         response.setYearBuilt(annonce.getYearBuilt());
         response.setFurnished(annonce.getFurnished());
+        response.setVideoUrl(annonce.getVideoUrl());
+        response.setVirtualTourUrl(annonce.getVirtualTourUrl());
         response.setPropertyCondition(annonce.getPropertyCondition());
         response.setLandSurface(annonce.getLandSurface());
         response.setFeatures(annonce.getFeatures());

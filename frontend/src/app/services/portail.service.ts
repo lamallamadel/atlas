@@ -32,6 +32,9 @@ export interface Listing {
   imgs: string[];
   /** Équipements déclarés (codes, voir utils/annonce-referentials). */
   features?: string[];
+  /** Liens de la vidéo (YouTube/Vimeo) et de la visite 3D, déjà vérifiés par le serveur. */
+  videoUrl?: string | null;
+  virtualTourUrl?: string | null;
   /** Conditions de location déjà formulées en français (locations seulement). */
   conditions?: string[];
   /** Position publiée (point exact ou zone approximative) ; absente si l'annonce n'en a pas. */
@@ -349,6 +352,8 @@ export class PortailService {
       features: Array.isArray(annonce.meta?.features) ? annonce.meta.features : [],
       conditions: conditionSentences(annonce.meta?.conditions),
       facts: PortailService.facts(annonce.meta),
+      videoUrl: typeof annonce.meta?.videoUrl === 'string' ? annonce.meta.videoUrl : null,
+      virtualTourUrl: typeof annonce.meta?.virtualTourUrl === 'string' ? annonce.meta.virtualTourUrl : null,
       location: PortailService.location(annonce.meta?.location),
       date: annonce.createdAt || new Date().toISOString(),
       imgs: annonce.photos && annonce.photos.length > 0 

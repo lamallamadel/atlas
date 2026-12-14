@@ -149,6 +149,56 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void videoAndVirtualTourLinksAreCheckedStoredAndCanBeCleared() throws Exception {
+        JsonNode created =
+                call(
+                        post("/api/v1/annonces")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        body(
+                                                ",\"videoUrl\":\"https://www.youtube.com/watch?v=abc123\","
+                                                        + "\"virtualTourUrl\":\"https://my.matterport.com/show/?m=xyz\"")),
+                        201);
+        long id = created.get("id").asLong();
+        assertThat(created.get("videoUrl").asText()).contains("youtube.com");
+        assertThat(created.get("virtualTourUrl").asText()).contains("matterport.com");
+
+        // Hôte hors liste, http, ou visite 3D donnée comme vidéo : refusé.
+        for (String bad :
+                new String[] {
+                    "\"videoUrl\":\"https://evil.example.com/v.mp4\"",
+                    "\"videoUrl\":\"http://www.youtube.com/watch?v=abc\"",
+                    "\"videoUrl\":\"https://my.matterport.com/show/?m=xyz\"",
+                    "\"virtualTourUrl\":\"https://evil.example.com/tour\""
+                }) {
+            JsonNode err =
+                    call(
+                            post("/api/v1/annonces")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(body("," + bad)),
+                            400);
+            assertThat(err.toString()).contains("VIRTUAL_TOUR_REFUSED");
+        }
+
+        // Absent = inchangé ; vide = effacé.
+        JsonNode kept =
+                call(
+                        put("/api/v1/annonces/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"Nouveau titre\"}"),
+                        200);
+        assertThat(kept.get("videoUrl").asText()).contains("youtube.com");
+        JsonNode cleared =
+                call(
+                        put("/api/v1/annonces/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"videoUrl\":\"\",\"virtualTourUrl\":\"\"}"),
+                        200);
+        assertThat(cleared.hasNonNull("videoUrl")).isFalse();
+        assertThat(cleared.hasNonNull("virtualTourUrl")).isFalse();
+    }
+
+    @Test
     void rentalConditionsAreStoredAndAWrongValueIsRefused() throws Exception {
         JsonNode created =
                 call(

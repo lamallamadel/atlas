@@ -155,6 +155,9 @@ public class Annonce extends BaseEntity {
     @Column(name = "furnished")
     private Boolean furnished;
 
+    @Column(name = "video_url", length = 1000)
+    private String videoUrl;
+
     @Column(name = "property_condition")
     private String propertyCondition;
 
@@ -544,5 +547,13 @@ public class Annonce extends BaseEntity {
 
     public void setDistrict(String district) {
         this.district = district;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
     }
 }

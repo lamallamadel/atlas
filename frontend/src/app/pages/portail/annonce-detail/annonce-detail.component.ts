@@ -1,3 +1,4 @@
+import { MediaEmbedComponent } from '../../../components/media-embed/media-embed.component';
 import { DsBadgeComponent } from '../../../design-system';
 import { Component, OnInit, inject } from '@angular/core';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
@@ -15,7 +16,7 @@ import { featureLabel } from '../../../utils/annonce-referentials';
     selector: 'app-annonce-detail',
     templateUrl: './annonce-detail.component.html',
     styleUrls: ['./annonce-detail.component.scss'],
-    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent, ListingMapComponent]
+    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent, ListingMapComponent, MediaEmbedComponent]
 })
 export class AnnonceDetailComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);

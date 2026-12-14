@@ -131,6 +131,37 @@ describe('AnnonceCreateComponent features step', () => {
     expect(create.mock.calls[1][0].rulesJson).toBeUndefined();
   });
 
+  it('sends video and 3D tour links, refuses a link that cannot be embedded, and sends nothing when empty', async () => {
+    const create = vi.fn().mockReturnValue(of({ id: 3 } as any));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    f.detectChanges();
+    c.step1FormGroup.patchValue({ title: 'Villa', category: 'VILLA', annonceType: 'SALE' });
+
+    c.createAnnonce();
+    expect(create.mock.calls[0][0].videoUrl).toBeUndefined();
+    expect(create.mock.calls[0][0].virtualTourUrl).toBeUndefined();
+
+    c.step3FormGroup.patchValue({ videoUrl: 'https://evil.example.com/v', virtualTourUrl: 'https://my.matterport.com/show/?m=x' });
+    expect(c.step3FormGroup.get('videoUrl')!.invalid).toBe(true);
+    expect(c.step3FormGroup.get('virtualTourUrl')!.invalid).toBe(false);
+
+    c.step3FormGroup.patchValue({ videoUrl: 'https://www.youtube.com/watch?v=abc12345' });
+    expect(c.step3FormGroup.get('videoUrl')!.invalid).toBe(false);
+    c.createAnnonce();
+    expect(create.mock.calls[1][0]).toMatchObject({
+      videoUrl: 'https://www.youtube.com/watch?v=abc12345',
+      virtualTourUrl: 'https://my.matterport.com/show/?m=x',
+    });
+  });
+
   it('sends the chosen map point with its precision, and lets the agent pick a geocoded address', async () => {
     const create = vi.fn().mockReturnValue(of({ id: 3 } as any));
     const geocode = vi.fn().mockReturnValue(of([{ label: 'Maârif, Casablanca', latitude: 33.5731, longitude: -7.5898, district: 'Maârif' }]));

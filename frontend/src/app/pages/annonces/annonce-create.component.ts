@@ -14,6 +14,7 @@ import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-pan
 import { VisionProfile } from '../../services/annonce-media-api.service';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ListingMapComponent, MapPoint, isValidPoint } from '../../components/listing-map/listing-map.component';
+import { MediaEmbedComponent, mediaLinkValidator } from '../../components/media-embed/media-embed.component';
 import { LoadingSkeletonComponent } from '../../components/loading-skeleton.component';
 import { CommonModule } from '@angular/common';
 import {
@@ -50,6 +51,7 @@ import {
       DsInputComponent,
       StageStepperComponent,
       ListingMapComponent,
+      MediaEmbedComponent,
       AnnonceVisionPanelComponent,
       WriteActionDirective
     ]
@@ -166,7 +168,9 @@ export class AnnonceCreateComponent implements OnInit {
     });
 
     this.step3FormGroup = this.fb.group({
-      photos: this.fb.array([])
+      photos: this.fb.array([]),
+      videoUrl: ['', [mediaLinkValidator('video')]],
+      virtualTourUrl: ['', [mediaLinkValidator('tour')]]
     });
   }
 
@@ -310,6 +314,19 @@ export class AnnonceCreateComponent implements OnInit {
     if (this.showFurnished && v.furnished) out.furnished = v.furnished === 'yes';
     return out;
   }
+
+  /** Liens vidéo et visite 3D. À la modification, un champ vide est envoyé tel quel (= effacer). */
+  private mediaLinksPayload(editing: boolean): Partial<AnnonceCreateRequest> {
+    const v = this.step3FormGroup.value;
+    const link = (x: unknown): string | undefined => {
+      const t = typeof x === 'string' ? x.trim() : '';
+      return t || (editing ? '' : undefined);
+    };
+    return { videoUrl: link(v.videoUrl), virtualTourUrl: link(v.virtualTourUrl) };
+  }
+
+  get videoLink(): string { return this.step3FormGroup.get('videoUrl')?.value ?? ''; }
+  get tourLink(): string { return this.step3FormGroup.get('virtualTourUrl')?.value ?? ''; }
 
   newPhotoUrl = '';
   photoErrors: { [key: number]: boolean } = {};
@@ -459,6 +476,7 @@ export class AnnonceCreateComponent implements OnInit {
           furnished: annonce.furnished === true ? 'yes' : annonce.furnished === false ? 'no' : '',
           propertyCondition: annonce.propertyCondition || ''
         });
+        this.step3FormGroup.patchValue({ videoUrl: annonce.videoUrl ?? '', virtualTourUrl: annonce.virtualTourUrl ?? '' });
         this.selectedFeatures = new Set(annonce.features ?? []);
         const rules = (annonce.rulesJson ?? {}) as Record<string, any>;
         const triOf = (x: unknown): string => (x === true ? 'yes' : x === false ? 'no' : '');
@@ -631,6 +649,7 @@ export class AnnonceCreateComponent implements OnInit {
 
       currency: 'MAD', // marché marocain : dirham
       photos: this.step3FormGroup.value.photos,
+      ...this.mediaLinksPayload(false),
       ...this.featuresPayload(),
       ...this.locationPayload(),
       ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
@@ -677,6 +696,7 @@ export class AnnonceCreateComponent implements OnInit {
       price: step2Value.price !== null && step2Value.price !== '' ? step2Value.price : undefined,
 
       photos: this.step3FormGroup.value.photos,
+      ...this.mediaLinksPayload(true),
       ...this.featuresPayload(),
       ...this.locationPayload(),
       ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),

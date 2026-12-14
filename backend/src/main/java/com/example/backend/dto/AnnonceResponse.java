@@ -51,6 +51,9 @@ public class AnnonceResponse {
 
     private Boolean furnished;
 
+    private String videoUrl;
+    private String virtualTourUrl;
+
     private String propertyCondition;
 
     private Double landSurface;
@@ -393,5 +396,21 @@ public class AnnonceResponse {
 
     public void setDistrict(String district) {
         this.district = district;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public String getVirtualTourUrl() {
+        return virtualTourUrl;
+    }
+
+    public void setVirtualTourUrl(String virtualTourUrl) {
+        this.virtualTourUrl = virtualTourUrl;
     }
 }
