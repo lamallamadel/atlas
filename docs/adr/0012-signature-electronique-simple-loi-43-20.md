@@ -18,4 +18,4 @@ Le mandat entre un propriétaire et une agence doit être signé par les deux. U
 - Passer plus tard à une signature avancée ou qualifiée ne change pas le modèle de données.
 
 ## Références
-PR #124, `backend/.../mandate`, `backend/.../esign`, `02_fonctionnel/13_uc_proprietaire_mandats.md`
+PR #124, `backend/.../mandate`, `backend/.../esign`, `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md`

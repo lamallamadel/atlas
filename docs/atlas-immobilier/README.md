@@ -19,9 +19,11 @@ Atlas Immobilier est une plateforme CRM immobilière pour le marché marocain : 
 | Ce qui existe aujourd’hui dans le code | `05_roadmap/00_etat_avancement_mvp.md` (seul document AS-IS d’ensemble) |
 | Ce qui reste à faire, dans l’ordre | `05_roadmap/02_backlog_mvp_execution.md` |
 | Ce qui a changé, version par version | `CHANGELOG.md` |
-| Les codes, statuts et référentiels | `02_fonctionnel/00_nomenclature_codes.md` (fait foi ; `12_referential_freeze_mvp.md` en est le sous-ensemble MVP) |
+| Les codes, statuts et référentiels | `02_fonctionnel/00_nomenclature_codes.md` (fait foi) |
+| Les exigences et leur priorité pour le lancement | `02_fonctionnel/01_exigences.md` |
+| Les spécifications par domaine (portail, annonces, mandat, WhatsApp, IA…) | `02_fonctionnel/specs/README.md` |
 | Les règles métier | `02_fonctionnel/02_regles_metier.md` |
-| Le cas d’usage propriétaire et la bourse aux mandats | `02_fonctionnel/13_uc_proprietaire_mandats.md` |
+| Le cas d’usage propriétaire et la bourse aux mandats | `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` |
 | L’architecture telle qu’elle est construite (arc42, C4) | `03_architecture/README.md` |
 | Les décisions d’architecture | `docs/adr/README.md` |
 | Déployer, migrer la base, réagir à un incident | `docs/ops/deploiement.md`, `docs/ops/runbook.md`, `docs/ops/supervision.md` |

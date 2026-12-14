@@ -1,7 +1,7 @@
 # Glossaire (métier & produit)
 
 > **Statut**: Stable (référence)  
-> **Dernière vérification**: 2026-11-25  
+> **Dernière vérification**: 2026-12-14 (termes ajoutés, vague 3)  
 > **Source of truth**: Oui (terminologie — alignement docs + UI + API)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`  
@@ -11,10 +11,12 @@
 **Annonce (Annonce)** : bien publié (vente/location) avec médias, prix, géolocalisation, attributs, et règles de qualité.  
 **Agent / Conseiller** : utilisateur opérationnel qui qualifie les Dossiers, planifie RDV et convertit.  
 **AuditEvent** : événement immuable retraçant une action sensible (qui/quoi/quand + diff optionnel).  
+**API publique** : accès aux dossiers de l'agence par clé d'API et webhooks (`/api/public/v1`), réservé à l'option `addon.public_api`, masqué au lancement (SF-12).  
 
 ## B
 **Bien (`property`)** : le logement ou terrain d'un propriétaire, décrit une fois dans son espace. Une ou plusieurs annonces le diffusent (la sienne, celles des agences mandatées).  
 **Bourse aux mandats** : écran Pro listant, de façon anonymisée, les demandes d'accompagnement des propriétaires de la zone de l'agence.  
+**Boîte d'envoi (outbox)** : file où s'écrit tout message sortant avant d'être envoyé, avec reprise et journal (ADR 0001).  
 
 ## C
 **Case / Dossier** : unité centrale de suivi (prospect + intention + pipeline + timeline). Un Dossier porte un `case_type_code` et un `status_code`.  
@@ -24,13 +26,16 @@
 
 ## D
 **Demande d'accompagnement** : demande ouverte par un propriétaire pour trouver un agent (objectif, prix, délai, services, commission envisagée) ; reçoit des propositions d'agences.  
+**Diffusion (flux)** : flux XML des annonces publiées lus par Mubawab et Avito.  
 **Déduplication** : détection de doublons (annonce ou dossier) via règles/empreintes (téléphone, zone, contenu, médias).  
 **Dictionnaire de données** : définition des champs et contraintes du modèle (voir doc technique dédiée).  
 
 ## E
 **Espace propriétaire** : partie de l'application réservée aux comptes `OWNER` : biens, annonce, contacts, visites, propositions, mandats.  
+**Espace client** : pages que le client final ouvre depuis un lien personnel (90 jours) pour suivre son dossier, sans compte (SF-12).  
 
 ## F
+**Fenêtre de 24 h** : délai après le dernier message du client pendant lequel l'agent peut lui répondre librement sur WhatsApp ; au-delà, seul un modèle approuvé par Meta peut partir (SF-09).  
 **Feature flag / Entitlement** : activation/désactivation d’un module pour une organisation + quotas/limites.  
 **Financement** : parcours de pré‑qualification et routage vers partenaires (courtiers/banques).
 
@@ -44,8 +49,10 @@
 
 ## M
 **Machine à états** : validation contrôlée des transitions de statut (voir doc workflow).  
+**Marque blanche** : présentation de l'agence à son nom devant ses clients (logo, en-têtes ; couleurs et domaine propre côté serveur) (SF-13).  
 **Mandat** : accord par lequel un propriétaire confie la vente ou la location de son bien à une agence. **Simple** : plusieurs agences possibles et le propriétaire garde le droit de vendre ; **exclusif** : une seule agence pendant sa durée. Ce n'est pas une procuration.  
 **Modération** : processus de revue/suspension/retrait d’annonces en cas de fraude, doublon, non‑conformité.  
+**Mode observation** : un module IA calcule et journalise sans rien pousser à l'agent, tant que l'agence ne le passe pas en mode actif (SF-10).  
 **Multi‑tenancy (`org_id`)** : isolation stricte des données par organisation.
 
 ## N
@@ -56,15 +63,23 @@
 
 ## P
 **Pipeline** : enchaînement de statuts d’un Dossier (ex: `CRM_NEW` → … → `CRM_CLOSED_WON/LOST`), défini par workflow.  
+**Palier** : formule commerciale (Essentiel, Agence, Réseau) qui fixe le prix et le nombre d'utilisateurs (SF-08).  
+**Prix fondateur** : remise de lancement décidée le 2026-12-14 pour les premières agences clientes ; paramètres dans le journal des décisions, hors dépôt (SF-08).  
 **Proposition** : réponse d'une agence à une demande d'accompagnement (type et durée de mandat, commission, services, estimation, message).  
 
 ## R
 **RDV (Appointment)** : visite/appel planifié, lié à un Dossier et potentiellement à une Annonce.  
-**Référentiel** : liste de codes stables tenant‑scopés (statuts, raisons, types) stockée en base.
+**Référentiel** : liste de codes stables tenant‑scopés (statuts, raisons, types) stockée en base.  
+
+## S
+**Signature électronique simple** : signature d'un document en ligne au sens de la loi 43-20 : code à usage unique pour le propriétaire, consentement coché pour l'agent, preuves en annexe (SF-07, ADR 0012).  
 
 ## T
 **Timeline** : historique consolidé d’un Dossier (messages, événements, tâches, RDV, décisions).  
 **Trust layer** : ensemble des mécanismes de confiance (qualité, dédup, modération, badges, KYC).  
 
+## V
+**Vérifié Atlas** : mention de confiance d'une annonce ; la page `/verifie/<id>` dit ce qu'Atlas a contrôlé et si l'annonce est encore en ligne (SF-01, SF-05).  
+
 ## W
-**WhatsApp-first** : UX orientée WhatsApp (capture, tracking, intégration API future).
+**WhatsApp-first** : UX orientée WhatsApp (capture, suivi, messagerie par l'API officielle de Meta, SF-09).

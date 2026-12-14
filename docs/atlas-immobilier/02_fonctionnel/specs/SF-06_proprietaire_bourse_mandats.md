@@ -1,16 +1,21 @@
-# Cas d'usage n°1 — Le propriétaire publie seul ou confie son bien à un agent
+# SF-06 Propriétaire et bourse aux mandats : publier seul ou confier son bien à une agence
 
-> **Statut**: Lots A, B et C livrés (UC-P1 à UC-P9)  
-> **Dernière vérification**: 2026-11-26  
-> **Source of truth**: Oui (espace propriétaire, bourse aux mandats, mandat)  
-> **Dépendances**:  
+> **Type** : AS-IS  
+> **Statut** : Validé ; lots A, B et C livrés (UC-P1 à UC-P9)  
+> **Source de vérité** : Oui (espace propriétaire, bourse aux mandats, cycle du mandat)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0` (en-tête et liens ; le corps date du 2026-12-13)  
+> **Dépendances** :  
 - `docs/adr/0005-proprietaire-organisation-personnelle-et-mandat.md` (choix de modèle)  
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md` (§ 10 bis, codes de ce cas d'usage)  
 - `docs/atlas-immobilier/02_fonctionnel/02_regles_metier.md` (§ 8, règles « propriétaire et mandat »)  
-- `docs/atlas-immobilier/02_fonctionnel/06_portail_annonces_mvp.md` (portail public)  
-- `docs/atlas-immobilier/02_fonctionnel/10_ui_pro_listings_publication.md` (règles de publication)  
-- `docs/atlas-immobilier/03_technique/10_rbac_permissions.md` (rôle `OWNER`, droits de la bourse)  
-- `docs/atlas-immobilier/02_fonctionnel/05_feature_flags_plans.md` (module `module.mandate_marketplace`)
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md` (portail public)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-05_publication_annonces.md` (règles de publication)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-07_mandat_signature.md` (document et signature du mandat)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (module `module.mandate_marketplace`)  
+- `docs/atlas-immobilier/03_technique/10_rbac_permissions.md` (rôle `OWNER`, droits de la bourse)
+
+Ancien nom : `13_uc_proprietaire_mandats.md` (« cas d'usage n°1 »), renommé le 2026-12-14. Le document et la signature du mandat (UC-P7, étape 4) sont détaillés dans SF-07 ; les paragraphes « Livré » ci-dessous restent comme historique de livraison.
 
 ## 1. En bref
 
@@ -165,7 +170,7 @@ Garde-fous :
 1. Le propriétaire voit les propositions côte à côte : agence, note et historique sur la plateforme, commission, type et durée de mandat, services, estimation.
 2. Il peut échanger avec chaque agent dans un fil de messagerie. **Avant acceptation, les numéros et e-mails écrits dans les messages sont masqués** (R-PROP-08).
 3. Il accepte une proposition (exclusif) ou plusieurs (simple). L'acceptation est confirmée par un code à usage unique (preuve du consentement).
-4. La plateforme crée le **mandat** (`MANDATE_PENDING_SIGNATURE`) et génère le document de mandat à partir du modèle. Signature en ligne si le module signature est actif, sinon signature papier déclarée par l'agence.
+4. La plateforme crée le **mandat** (`MANDATE_PENDING_SIGNATURE`) et génère le document de mandat à partir du modèle. Signature en ligne si le module signature est actif, sinon signature papier déclarée par l'agence. Détail : SF-07.
 5. Dès l'acceptation, l'agence reçoit les coordonnées du propriétaire et l'adresse du bien. Un **dossier `CRM_MANDATE_SALE` ou `CRM_MANDATE_RENT`** est créé dans son CRM, avec le propriétaire en partie prenante `OWNER`.
 6. Les autres propositions passent en « Non retenue » ; leurs agents sont prévenus.
 
@@ -489,7 +494,7 @@ Décidé le 2026-11-25 :
 | Q3 | Échanges prospect ↔ propriétaire | Messagerie de la plateforme + alerte WhatsApp ; numéro du propriétaire caché sauf s'il choisit de l'afficher |
 | Q4 | Agents indépendants | Admis comme agence d'une personne, avec la même vérification |
 
-Réponses proposées le 2026-12-13 (appliquées, à confirmer ou à changer par le produit) :
+Réponses proposées le 2026-12-13, **confirmées par le produit le 2026-12-14** (journal des décisions, hors dépôt) :
 
 | # | Question | Réponse | Pourquoi |
 |---|---|---|---|

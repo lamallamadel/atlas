@@ -15,3 +15,8 @@ Documents conservés pour l’historique. **Ils ne sont pas des spécifications*
 | `03_technique/04_security_multi_tenancy.md` | Sécurité et isolation des agences, version cible | 2026-12-14 | Remplacé par `03_architecture/08_securite_multi_agence.md` |
 | `03_technique/14_repo_layout_deploiement.md` | Arborescence `com.atlasia` et déploiement cible, jamais construits | 2026-12-14 | Remplacé par `03_architecture/07_deploiement.md` et `docs/ops/deploiement.md` |
 | `03_technique/17_runbook_dev_deploy_mvp.md` | Runbook de développement et de déploiement MVP | 2026-12-14 | Remplacé par `docs/ops/runbook.md` (exploitation) et `CLAUDE.md` (développement local) |
+| `02_fonctionnel/01_user_stories_advanced_crm.md` | User stories du CRM avancé (janvier 2026) | 2026-12-14 | Remplacées par le backlog numéroté `02_fonctionnel/01_exigences.md` |
+| `02_fonctionnel/06_portail_annonces_mvp.md` | Portail d'annonces, cible MVP sur `atlasia.ma` | 2026-12-14 | Remplacé par `02_fonctionnel/specs/SF-01_portail_public.md` (décrit le code) |
+| `02_fonctionnel/07_site_vitrine_biz_mvp.md` | Site vitrine B2B, cible MVP sur `biz.atlasia.ma` | 2026-12-14 | Remplacé par `02_fonctionnel/specs/SF-02_vitrine_b2b.md` |
+| `02_fonctionnel/10_ui_pro_listings_publication.md` | Écrans Pro de publication des annonces, cible MVP | 2026-12-14 | Remplacé par `02_fonctionnel/specs/SF-05_publication_annonces.md` |
+| `02_fonctionnel/12_referential_freeze_mvp.md` | Gel des codes et transitions du MVP | 2026-12-14 | Absorbé par `02_fonctionnel/00_nomenclature_codes.md` (aligné sur le code) |

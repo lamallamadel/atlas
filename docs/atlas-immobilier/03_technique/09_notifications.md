@@ -217,7 +217,7 @@ Voir également : `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 ## 6) Cas d’usage — Coop Habitat (TO-BE)
 
-> Source of truth : `docs/atlas-immobilier/02_fonctionnel/04_module_coop_habitat.md`.
+> Source of truth : `docs/atlas-immobilier/02_fonctionnel/specs/SF-11_coop_habitat.md`.
 
 ### 6.1 Templates WhatsApp (exemples)
 - `EVT_COOP_CALL_FOR_FUNDS` : appel de fonds (montant, échéance, référence plan/version)

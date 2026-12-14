@@ -1,0 +1,56 @@
+# SF-13 Marque blanche : l'agence à son nom devant ses clients
+
+> **Type** : AS-IS partiel + TO-BE  
+> **Statut** : Partiel. Le logo et la présentation de l'agence sont livrés (lot 4) ; couleurs, feuille de style, domaine propre et expéditeur d'e-mail existent côté serveur sans écran. **Visible au lancement** (décision produit du 2026-12-14) ; périmètre exact à décider.  
+> **Source de vérité** : Oui (ce que l'agence peut personnaliser)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
+> **Dépendances** :  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md` (page agence du portail)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (paliers)
+
+## 1. En bref
+
+Aujourd'hui, une agence met son logo et ses coordonnées : ils apparaissent sur sa page du portail (`/agences/<nom>-<clé>`), sur la fiche imprimable d'un bien, sur ses courriers et dans l'en-tête de ses e-mails. Les couleurs restent celles d'Atlas. Le serveur sait aussi stocker des couleurs, une feuille de style, un domaine propre avec certificat et un expéditeur d'e-mail, mais seul le super-admin y accède par l'API, et aucun écran de l'application ne s'en sert.
+
+## 2. Acteurs
+
+| Acteur | Rôle technique | Ce qu'il fait ici |
+|---|---|---|
+| Administrateur d'agence | `ADMIN` | Charge le logo, renseigne l'identité de l'agence, déclare un domaine |
+| Équipe Atlas | `SUPER_ADMIN` | Règle couleurs, feuille de style, certificat |
+| Client final | aucun | Voit l'agence, pas Atlas, sur les documents et la page agence |
+
+## 3. Exigences
+
+| ID | Exigence | État |
+|---|---|---|
+| EX-MB-001 | L'agence charge son logo et son identité ; le logo apparaît sur sa page du portail. | Livré |
+| EX-MB-002 | La fiche imprimable d'un bien et les courriers portent l'en-tête de l'agence. | Livré |
+| EX-MB-003 | Les e-mails envoyés au nom de l'agence utilisent sa mise en page (logo, coordonnées). | Livré |
+| EX-MB-004 | L'application et le portail prennent les couleurs de l'agence. | Serveur seulement (`/api/v1/admin/white-label/{orgId}/theme`), écran à faire |
+| EX-MB-005 | L'agence sert son espace sur son propre domaine, avec certificat. | Serveur seulement (`/api/v1/custom-domains`, `/ssl`), écran et procédure à faire |
+| EX-MB-006 | Les e-mails partent d'une adresse de l'agence. | Champ stocké (`email_from_*`), envoi à vérifier |
+| EX-MB-007 | L'administrateur d'agence règle lui-même sa marque blanche depuis l'application. | À faire (`white-label.service.ts` n'est utilisé par aucun écran) |
+
+## 4. Règles
+
+| ID | Règle |
+|---|---|
+| R-MB-01 | Un domaine propre n'appartient qu'à une agence (contrainte d'unicité `uk_white_label_custom_domain`). |
+| R-MB-02 | Un domaine n'est servi qu'après vérification (`POST /api/v1/custom-domains/{domain}/verify`). |
+| R-MB-03 | Les mentions légales d'Atlas restent visibles là où la loi les exige, même en marque blanche. *(à confirmer avec le juriste)* |
+
+## 5. API
+
+| Méthode et chemin | Rôle | Usage |
+|---|---|---|
+| `/api/v1/organization-settings/{orgId}/branding` | ADMIN (écriture), SUPER_ADMIN | Identité et logo de l'agence |
+| `/api/v1/agency/branding`, `/identity/logo` | ADMIN, PRO, MANAGER, SUPER_ADMIN | Lecture de la marque |
+| `/api/v1/admin/white-label/{orgId}/**` | SUPER_ADMIN | Couleurs, feuille de style, fonctions, certificat |
+| `/api/v1/custom-domains/{domain}` (+ `/verify`) | ADMIN | Domaine propre |
+
+## 6. À décider pour le lancement
+
+- La marque blanche visible au lancement, c'est le logo seul (déjà livré), ou aussi les couleurs et le domaine ?
+- Dans quel palier, ou en option payante ?

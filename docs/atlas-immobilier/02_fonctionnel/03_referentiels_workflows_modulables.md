@@ -243,7 +243,7 @@ Approche recommandée :
 
 ### Templates de workflows (TO-BE)
 Les templates détaillés sont décrits dans :
-- `docs/atlas-immobilier/02_fonctionnel/04_module_coop_habitat.md`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-11_coop_habitat.md`
 
 ## Workflow spécifique — B2B Demo (biz → pro)
 

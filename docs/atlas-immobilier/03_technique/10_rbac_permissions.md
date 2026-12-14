@@ -6,7 +6,7 @@
 > **Dépendances** :  
 - `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`  
 - `docs/atlas-immobilier/03_architecture/09_reference_api.md`  
-- `docs/atlas-immobilier/02_fonctionnel/05_feature_flags_plans.md`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md`
 
 ## Rôles
 
@@ -121,7 +121,7 @@ Garde-fous :
 
 ## Propriétaire et bourse aux mandats (cas d'usage n°1)
 
-Spec : `02_fonctionnel/13_uc_proprietaire_mandats.md` § 10 ; modèle : ADR 0005.
+Spec : `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` § 10 ; modèle : ADR 0005.
 
 Livré (lot A) : `/api/v1/owner/**` exige `ROLE_OWNER` ; toute autre route `/api/**` authentifiée refuse un jeton `OWNER` (403) ; `OwnerContext` vérifie que le claim `org_id` du jeton égale `X-Org-Id` et que l'organisation est de type `OWNER`. La modération des annonces de particuliers (`/api/v1/admin/moderation/owner-annonces`) est réservée à `SUPER_ADMIN`. Bourse aux mandats (lot B, livré) : `/api/v1/marketplace/**` et `/api/v1/agency/marketplace-profile` exigent un membre d'agence (`ADMIN` ou `PRO`) et le module `module.mandate_marketplace` ; la bourse refuse une agence non vérifiée (403 `AGENCY_NOT_VERIFIED`). Un agent ne voit que ses propositions ; un manager ou un administrateur voit celles de l'agence et règle le profil et les zones. Un agent restreint à « mes dossiers » ne voit que les mandats qui lui sont confiés. La vérification d'une agence est réservée à `SUPER_ADMIN`. Lot C (livré) : suivi, fin de mandat et avis (`/api/v1/owner/mandates/{id}`, `/end`, `/review`) limités au propriétaire du mandat (404 sinon) ; fin de mandat par l'agence (`/api/v1/marketplace/mandates/{id}/end`) limitée à l'agence mandatée, et à l'agent assigné quand « mes dossiers » est actif ; offres : transmission et retrait par l'agence mandatée (`/api/v1/marketplace/mandates/{id}/offers`, mêmes règles que la fin de mandat), décision par le seul propriétaire du mandat (`/api/v1/owner/mandates/{id}/offers/{offerId}/decision`) ; vérification des propriétaires et des titres fonciers (`/api/v1/admin/owners/**`, `/api/v1/admin/properties/**`, `/api/v1/admin/verifications/**`) réservée à `SUPER_ADMIN`.
 
