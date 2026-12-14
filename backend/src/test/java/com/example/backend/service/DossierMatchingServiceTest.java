@@ -130,6 +130,94 @@ class DossierMatchingServiceTest {
     }
 
     @Test
+    void les_criteres_de_pieces_animaux_et_secteur_sont_persistes_et_envoyes_au_brain() {
+        DossierSearchCriteria wanted =
+                new DossierSearchCriteria(
+                        List.of("rent"),
+                        List.of(),
+                        List.of("Tanger"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        List.of(),
+                        3,
+                        2,
+                        true,
+                        List.of(" Malabata ", ""),
+                        35.76,
+                        -5.83,
+                        4.0);
+        DossierSearchCriteria saved = service.saveCriteria(dossierId, wanted);
+        assertThat(saved.roomsMin()).isEqualTo(3);
+        assertThat(saved.districts()).containsExactly("Malabata");
+        // Relu depuis la base (JSON) : les nouveaux champs survivent.
+        assertThat(service.getCriteria(dossierId)).contains(saved);
+
+        Map<String, Object> brain = DossierMatchingService.toBrainCriteria(saved);
+        assertThat(brain)
+                .containsEntry("rooms_min", 3)
+                .containsEntry("bedrooms_min", 2)
+                .containsEntry("pets_required", true)
+                .containsEntry("districts", List.of("Malabata"))
+                .containsEntry("center_lat", 35.76)
+                .containsEntry("max_distance_km", 4.0);
+
+        // Un secteur incomplet (sans rayon) n'est pas envoyé.
+        DossierSearchCriteria partial =
+                DossierMatchingService.normalize(
+                        new DossierSearchCriteria(
+                                List.of("SALE"),
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                35.76,
+                                -5.83,
+                                null));
+        assertThat(partial.centerLat()).isNull();
+    }
+
+    @Test
+    void le_bien_envoye_au_brain_porte_ce_que_l_agence_a_declare_et_rien_d_autre() {
+        Annonce declared = annonce("Déclarée", AnnonceStatus.PUBLISHED, "ORG-A");
+        declared.setRooms(4);
+        declared.setBedrooms(2);
+        declared.setFurnished(true);
+        declared.setPropertyCondition("bon_etat");
+        declared.setFeatures(List.of("piscine", "cuisine_equipee"));
+        declared.setDistrict("Malabata");
+        declared.setLatitude(35.77);
+        declared.setLongitude(-5.83);
+        declared.setRulesJson(Map.of("petsAllowed", false));
+        Map<String, Object> b = DossierMatchingService.toBien(declared);
+        assertThat(b)
+                .containsEntry("rooms", 4)
+                .containsEntry("declared_meuble", true)
+                .containsEntry("declared_etat", "bon_etat")
+                .containsEntry("district", "Malabata")
+                .containsEntry("pets_allowed", false);
+        assertThat(b.get("declared_equipements")).isEqualTo(List.of("piscine", "cuisine équipée"));
+
+        Annonce silent = annonce("Muette", AnnonceStatus.PUBLISHED, "ORG-A");
+        Map<String, Object> s = DossierMatchingService.toBien(silent);
+        assertThat(s.get("pets_allowed")).isNull();
+        assertThat(s.get("rooms")).isNull();
+        assertThat((List<?>) s.get("declared_equipements")).isEmpty();
+    }
+
+    @Test
     void criteres_invalides_refuses() {
         assertThatThrownBy(
                         () ->

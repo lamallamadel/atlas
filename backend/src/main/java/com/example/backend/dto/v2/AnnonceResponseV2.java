@@ -97,6 +97,46 @@ public class AnnonceResponseV2 {
         public void setCountryCode(String countryCode) {
             this.countryCode = countryCode;
         }
+
+        private Double latitude;
+
+        private Double longitude;
+
+        private String locationPrecision;
+
+        private String district;
+
+        public Double getLatitude() {
+            return latitude;
+        }
+
+        public void setLatitude(Double latitude) {
+            this.latitude = latitude;
+        }
+
+        public Double getLongitude() {
+            return longitude;
+        }
+
+        public void setLongitude(Double longitude) {
+            this.longitude = longitude;
+        }
+
+        public String getLocationPrecision() {
+            return locationPrecision;
+        }
+
+        public void setLocationPrecision(String locationPrecision) {
+            this.locationPrecision = locationPrecision;
+        }
+
+        public String getDistrict() {
+            return district;
+        }
+
+        public void setDistrict(String district) {
+            this.district = district;
+        }
     }
 
     public static class PropertyDetailsV2 {
@@ -142,6 +182,76 @@ public class AnnonceResponseV2 {
 
         public void setBathrooms(Integer bathrooms) {
             this.bathrooms = bathrooms;
+        }
+
+        private Integer floor;
+
+        private Integer totalFloors;
+
+        private Integer yearBuilt;
+
+        private Boolean furnished;
+
+        private String condition;
+
+        private Double landSurface;
+
+        private List<String> features;
+
+        public Integer getFloor() {
+            return floor;
+        }
+
+        public void setFloor(Integer floor) {
+            this.floor = floor;
+        }
+
+        public Integer getTotalFloors() {
+            return totalFloors;
+        }
+
+        public void setTotalFloors(Integer totalFloors) {
+            this.totalFloors = totalFloors;
+        }
+
+        public Integer getYearBuilt() {
+            return yearBuilt;
+        }
+
+        public void setYearBuilt(Integer yearBuilt) {
+            this.yearBuilt = yearBuilt;
+        }
+
+        public Boolean getFurnished() {
+            return furnished;
+        }
+
+        public void setFurnished(Boolean furnished) {
+            this.furnished = furnished;
+        }
+
+        public String getCondition() {
+            return condition;
+        }
+
+        public void setCondition(String condition) {
+            this.condition = condition;
+        }
+
+        public Double getLandSurface() {
+            return landSurface;
+        }
+
+        public void setLandSurface(Double landSurface) {
+            this.landSurface = landSurface;
+        }
+
+        public List<String> getFeatures() {
+            return features;
+        }
+
+        public void setFeatures(List<String> features) {
+            this.features = features;
         }
     }
 
@@ -338,5 +448,27 @@ public class AnnonceResponseV2 {
 
     public void setAudit(AuditInfoV2 audit) {
         this.audit = audit;
+    }
+
+    @Schema(description = "Video link (YouTube or Vimeo)")
+    private String videoUrl;
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    @Schema(description = "3D tour link")
+    private String virtualTourUrl;
+
+    public String getVirtualTourUrl() {
+        return virtualTourUrl;
+    }
+
+    public void setVirtualTourUrl(String virtualTourUrl) {
+        this.virtualTourUrl = virtualTourUrl;
     }
 }

@@ -46,6 +46,17 @@ describe('PortailService', () => {
     expect(result?.totalElements).toBe(12);
   });
 
+  it('sends the required equipment as one comma-separated parameter, and nothing when none', () => {
+    service.searchAnnonces({ ...base, equipements: ['piscine', 'jardin'] }).subscribe();
+    const req = http.expectOne(r => r.url === '/api/v1/portal/annonces');
+    expect(req.request.params.get('features')).toBe('piscine,jardin');
+    req.flush({ content: [], totalElements: 0 });
+    service.searchAnnonces({ ...base, equipements: [] }).subscribe();
+    const none = http.expectOne(r => r.url === '/api/v1/portal/annonces');
+    expect(none.request.params.has('features')).toBe(false);
+    none.flush({ content: [], totalElements: 0 });
+  });
+
   it('ignores a district without a city', () => {
     service.searchAnnonces({ ...base, quartier: 'Malabata' }).subscribe();
     const req = http.expectOne(r => r.url === '/api/v1/portal/annonces');

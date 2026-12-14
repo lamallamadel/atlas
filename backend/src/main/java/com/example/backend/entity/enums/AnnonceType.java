@@ -5,7 +5,8 @@ public enum AnnonceType {
     RENT("rent"),
     RENTAL("rental"),
     LEASE("lease"),
-    EXCHANGE("exchange");
+    EXCHANGE("exchange"),
+    SEASONAL("seasonal");
 
     private final String value;
 

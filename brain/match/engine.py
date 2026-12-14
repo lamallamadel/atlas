@@ -9,6 +9,7 @@
 Les caractéristiques « vues sur les photos » viennent du module vision (profil agrégé).
 """
 
+import math
 import unicodedata
 
 from pydantic import BaseModel, Field
@@ -22,10 +23,21 @@ WEIGHTS = {
     "equipements": 15,
     "etat": 10,
     "meuble": 10,
+    "pieces": 15,
+    "localisation": 10,
+}
+
+# Confiance accordée à la provenance d'un équipement : vu sur les photos > déclaré par l'agence
+# > simplement mentionné dans le texte.
+SOURCE_SCORE = {"photos": 1.0, "declare": 0.9, "annonce": 0.8}
+SOURCE_LABEL = {
+    "photos": "vu sur les photos",
+    "declare": "déclaré dans l'annonce",
+    "annonce": "mentionné dans l'annonce",
 }
 
 # Variantes d'un même type de transaction
-TRANSACTION_GROUPS = {"SALE": "SALE", "RENT": "RENT", "RENTAL": "RENT", "LEASE": "RENT", "EXCHANGE": "EXCHANGE"}
+TRANSACTION_GROUPS = {"SALE": "SALE", "RENT": "RENT", "RENTAL": "RENT", "LEASE": "RENT", "EXCHANGE": "EXCHANGE", "SEASONAL": "RENT"}
 CATEGORY_LABELS = {"APARTMENT": "appartement", "HOUSE": "maison", "STUDIO": "studio", "COMMERCIAL": "local commercial"}
 CONDITION_LABELS = {"neuf": "neuf", "bon_etat": "bon état", "a_rafraichir": "à rafraîchir", "a_renover": "à rénover"}
 
@@ -78,12 +90,25 @@ class Criteria(BaseModel):
     furnished: bool | None = None
     equipments: list[str] = []
     accepted_conditions: list[str] = []
+    rooms_min: int | None = Field(default=None, ge=1)
+    bedrooms_min: int | None = Field(default=None, ge=0)
+    # True : le client a un animal. None : indifférent (False n'exclut rien non plus).
+    pets_required: bool | None = None
+    districts: list[str] = []
+    center_lat: float | None = Field(default=None, ge=-90, le=90)
+    center_lng: float | None = Field(default=None, ge=-180, le=180)
+    max_distance_km: float | None = Field(default=None, gt=0)
+
+    @property
+    def has_center(self) -> bool:
+        return None not in (self.center_lat, self.center_lng, self.max_distance_km)
 
     def is_empty(self) -> bool:
         return not any([
             self.transaction_types, self.categories, self.cities, self.budget_min, self.budget_max,
             self.surface_min, self.surface_max, self.furnished is not None, self.equipments,
-            self.accepted_conditions,
+            self.accepted_conditions, self.rooms_min, self.bedrooms_min, self.pets_required,
+            self.districts, self.has_center,
         ])
 
 
@@ -103,6 +128,17 @@ class Bien(BaseModel):
     vision_equipements: list[str] = []
     vision_vues: list[str] = []
     vision_pieces: list[str] = []
+    # Déclaré par l'agence (colonnes de l'annonce) — absent si non renseigné
+    rooms: int | None = None
+    bedrooms: int | None = None
+    bathrooms: int | None = None
+    declared_meuble: bool | None = None
+    declared_etat: str | None = None
+    declared_equipements: list[str] = []
+    district: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    pets_allowed: bool | None = None
     fraud_statut: str | None = None
     duplicate_statut: str | None = None
 
@@ -119,6 +155,24 @@ def _fmt_price(v: float, currency: str | None) -> str:
     return f"{v:,.0f}".replace(",", " ") + f" {currency or 'MAD'}"
 
 
+def distance_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Distance à vol d'oiseau (haversine), en km."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 6371.0 * 2 * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _distance(c: Criteria, b: Bien) -> float | None:
+    if not c.has_center or b.latitude is None or b.longitude is None:
+        return None
+    return distance_km(c.center_lat, c.center_lng, b.latitude, b.longitude)
+
+
+def _fmt_km(d: float) -> str:
+    return f"{d * 1000:.0f} m" if d < 1 else f"{d:.1f} km".replace(".", ",")
+
+
 def exclusion_reason(c: Criteria, b: Bien) -> str | None:
     """Raison d'exclusion, ou None si le bien reste candidat."""
     if c.transaction_types:
@@ -131,6 +185,14 @@ def exclusion_reason(c: Criteria, b: Bien) -> str | None:
         return "ville"
     if c.budget_max and b.price and b.price > c.budget_max * (1 + BUDGET_TOLERANCE):
         return "budget"
+    # Un animal refusé par l'annonce élimine ; une annonce muette sur le sujet reste candidate
+    # (alerte au score).
+    if c.pets_required and b.pets_allowed is False:
+        return "animaux refusés"
+    # Au-delà du double du rayon, le bien n'est plus « dans le secteur ».
+    d = _distance(c, b)
+    if d is not None and d > c.max_distance_km * 2:
+        return "distance"
     return None
 
 
@@ -140,14 +202,16 @@ def _equipment_sources(b: Bien) -> tuple[str, str]:
     return seen, text
 
 
-def _find_equipment(wanted: str, seen: str, text: str) -> str | None:
-    """Renvoie « photos », « annonce » ou None."""
+def _find_equipment(wanted: str, seen: str, text: str, declared: str = "") -> str | None:
+    """Renvoie « photos », « declare », « annonce » ou None."""
     key = norm(wanted)
     variants = [norm(v) for v in EQUIPMENT_SYNONYMS.get(wanted, EQUIPMENT_SYNONYMS.get(key, [wanted]))]
     if key not in variants:
         variants.append(key)
     if any(v in seen for v in variants):
         return "photos"
+    if any(v in declared for v in variants):
+        return "declare"
     if any(v in text for v in variants):
         return "annonce"
     return None
@@ -205,42 +269,101 @@ def score_bien(c: Criteria, b: Bien) -> MatchResult:
     # Équipements souhaités
     if c.equipments:
         seen, text = _equipment_sources(b)
+        declared = norm(" | ".join(b.declared_equipements))
         found = 0.0
         for wanted in c.equipments:
-            where = _find_equipment(wanted, seen, text)
-            if where == "photos":
-                found += 1
-                raisons.append(f"{wanted.capitalize()} (vu sur les photos)")
-            elif where == "annonce":
-                found += 0.8  # déclaré mais pas vérifié visuellement
-                raisons.append(f"{wanted.capitalize()} (mentionné dans l'annonce)")
+            where = _find_equipment(wanted, seen, text, declared)
+            if where:
+                found += SOURCE_SCORE[where]
+                raisons.append(f"{wanted.capitalize()} ({SOURCE_LABEL[where]})")
             else:
                 alertes.append(f"{wanted.capitalize()} : non trouvé")
         parts["equipements"] = found / len(c.equipments)
 
     # État
     if c.accepted_conditions:
-        if not b.vision_etat:
+        etat = b.vision_etat or b.declared_etat
+        label = CONDITION_LABELS.get(etat, etat) if etat else None
+        if not etat:
             parts["etat"] = 0.5
             alertes.append("État non vérifié (photos non analysées)")
-        elif b.vision_etat in c.accepted_conditions:
-            parts["etat"] = 1.0
-            raisons.append(f"État : {CONDITION_LABELS.get(b.vision_etat, b.vision_etat)}")
+        elif etat in c.accepted_conditions:
+            parts["etat"] = 1.0 if b.vision_etat else 0.9
+            raisons.append(f"État : {label}" + ("" if b.vision_etat else " (déclaré dans l'annonce)"))
         else:
             parts["etat"] = 0.0
-            alertes.append(f"État apparent « {CONDITION_LABELS.get(b.vision_etat, b.vision_etat)} » non souhaité")
+            alertes.append(f"État {'apparent ' if b.vision_etat else 'déclaré '}« {label} » non souhaité")
+        if b.vision_etat and b.declared_etat and b.vision_etat != b.declared_etat:
+            alertes.append(
+                f"Les photos montrent un état « {CONDITION_LABELS.get(b.vision_etat, b.vision_etat)} » "
+                f"alors que l'annonce déclare « {CONDITION_LABELS.get(b.declared_etat, b.declared_etat)} »"
+            )
 
     # Meublé
     if c.furnished is not None:
-        if b.vision_meuble is None:
+        meuble = b.vision_meuble if b.vision_meuble is not None else b.declared_meuble
+        if meuble is None:
             parts["meuble"] = 0.5
             alertes.append("Meublé : non vérifié")
-        elif b.vision_meuble == c.furnished:
-            parts["meuble"] = 1.0
-            raisons.append("Meublé" if c.furnished else "Non meublé")
+        elif meuble == c.furnished:
+            parts["meuble"] = 1.0 if b.vision_meuble is not None else 0.9
+            raisons.append(("Meublé" if c.furnished else "Non meublé") + ("" if b.vision_meuble is not None else " (déclaré dans l'annonce)"))
         else:
             parts["meuble"] = 0.0
-            alertes.append("Meublé alors que non souhaité" if b.vision_meuble else "Non meublé")
+            alertes.append("Meublé alors que non souhaité" if meuble else "Non meublé")
+        if b.vision_meuble is not None and b.declared_meuble is not None and b.vision_meuble != b.declared_meuble:
+            alertes.append("Les photos et l'annonce ne s'accordent pas sur le meublé")
+
+    # Pièces et chambres : moyenne des critères renseignés
+    if c.rooms_min or c.bedrooms_min:
+        subs: list[float] = []
+        for wanted, have, name in ((c.rooms_min, b.rooms, "pièces"), (c.bedrooms_min, b.bedrooms, "chambres")):
+            if not wanted:
+                continue
+            if have is None:
+                subs.append(0.5)
+                alertes.append(f"Nombre de {name} non renseigné")
+            elif have >= wanted:
+                subs.append(1.0)
+                raisons.append(f"{have} {name} (minimum {wanted})")
+            else:
+                subs.append((have / wanted) ** 2)
+                alertes.append(f"Seulement {have} {name} pour {wanted} souhaitées")
+        parts["pieces"] = sum(subs) / len(subs)
+
+    # Localisation : quartier et/ou distance au secteur
+    loc: list[float] = []
+    if c.districts:
+        wanted_d = {norm(x) for x in c.districts}
+        if not b.district:
+            loc.append(0.5)
+            alertes.append("Quartier non renseigné")
+        elif norm(b.district) in wanted_d:
+            loc.append(1.0)
+            raisons.append(f"Quartier recherché ({b.district})")
+        else:
+            loc.append(0.3)
+            alertes.append(f"Quartier « {b.district} » hors de ceux recherchés")
+    if c.has_center:
+        d = _distance(c, b)
+        if d is None:
+            loc.append(0.5)
+            alertes.append("Position non renseignée : distance au secteur inconnue")
+        elif d <= c.max_distance_km:
+            loc.append(1.0 - 0.3 * d / c.max_distance_km)
+            raisons.append(f"À {_fmt_km(d)} du secteur recherché")
+        else:
+            loc.append(max(0.0, 0.7 * (2 - d / c.max_distance_km)))
+            alertes.append(f"À {_fmt_km(d)} du secteur, au-delà des {c.max_distance_km:g} km souhaités")
+    if loc:
+        parts["localisation"] = sum(loc) / len(loc)
+
+    # Animaux : seule une annonce qui ne dit rien mérite une alerte (celles qui refusent sont exclues)
+    if c.pets_required:
+        if b.pets_allowed is None:
+            alertes.append("Animaux : non précisé par l'annonce")
+        else:
+            raisons.append("Animaux acceptés")
 
     total_weight = sum(WEIGHTS[k] for k in parts)
     score = round(100 * sum(WEIGHTS[k] * v for k, v in parts.items()) / total_weight) if total_weight else 0

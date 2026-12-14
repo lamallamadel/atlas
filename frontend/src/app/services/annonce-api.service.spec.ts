@@ -92,6 +92,14 @@ describe('AnnonceApiService', () => {
     req.flush(mockPage);
   });
 
+  it('sends the price range of the agency list, a zero minimum included', () => {
+    service.list({ priceMin: 0, priceMax: 900000, category: 'VILLA' }).subscribe();
+    const req = httpMock.expectOne(r => r.url.includes('/annonces'));
+    expect(req.request.params.get('priceMin')).toBe('0');
+    expect(req.request.params.get('priceMax')).toBe('900000');
+    req.flush({ content: [], totalElements: 0, totalPages: 0, size: 20, number: 0 });
+  });
+
   it('should call GET for getById endpoint', () => {
     const mockAnnonce = {
       id: 1,

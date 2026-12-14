@@ -406,3 +406,39 @@
 .ad-publishers-list { display: flex; flex-direction: column; gap: var(--ds-space-1); margin: 0; padding: 0; list-style: none; font-size: var(--ds-text-sm); }
 .ad-publisher-current { font-weight: 600; color: var(--ds-marine); }
 .ad-publisher-link { display: inline; padding: 0; color: var(--ds-text); text-decoration: underline; }
+
+.ad-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px 20px;
+  margin: 16px 0 0;
+
+  dt { font-size: 0.8rem; color: var(--ds-text-muted); }
+  dd { margin: 0; font-weight: 600; }
+}
+
+.ad-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.ad-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    padding: 4px 12px;
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-bg-subtle);
+    font-size: 0.875rem;
+  }
+}
+
+.ad-map-note { margin: 8px 0 0; font-size: 0.8rem; color: var(--ds-text-muted); }
+.ad-location-text { margin: 0; }
