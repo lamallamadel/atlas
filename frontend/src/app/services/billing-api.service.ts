@@ -114,6 +114,22 @@ export interface PlatformRow {
   openInvoice: OpenInvoice | null;
 }
 
+/** Messages inclus du mois (compte Atlas) : SF-08, EX-MSG-014. */
+export interface MessageQuotaStatus {
+  period: string;
+  whatsappMode: 'AGENCY' | 'ATLAS' | null;
+  smsMode: 'AGENCY' | 'ATLAS' | null;
+  counted: boolean;
+  plan: PlanCode | null;
+  includedUnits: number;
+  packUnits: number;
+  usedUnits: number;
+  remainingUnits: number;
+  smsUnits: number;
+  packSize: number;
+  packPriceHtCents: number;
+}
+
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 
 /** Abonnement de l'agence (lot 5) et suivi des abonnements par la plateforme. */
@@ -124,6 +140,10 @@ export class BillingApiService {
 
   status(): Observable<BillingStatus> {
     return this.http.get<BillingStatus>(`${this.base}/status`, silent());
+  }
+
+  messageQuota(): Observable<MessageQuotaStatus> {
+    return this.http.get<MessageQuotaStatus>('/api/v1/message-quota', silent());
   }
 
   subscription(): Observable<SubscriptionView> {

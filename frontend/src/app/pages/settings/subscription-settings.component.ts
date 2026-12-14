@@ -18,6 +18,7 @@ import {
   founderApplies,
   mad,
   quote,
+  MessageQuotaStatus,
 } from '../../services/billing-api.service';
 
 interface Badge { status: DsBadgeStatus; label: string }
@@ -218,6 +219,20 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
         </ds-card>
       }
 
+      @if (quota(); as q) {
+        <ds-card [pad]="true" elevation="xs">
+          <div class="sb-card">
+            <h3 class="sb-title">Messages WhatsApp et SMS</h3>
+            @if (q.counted) {
+              <p class="sb-quota" data-testid="message-quota">{{ q.usedUnits }} sur {{ q.includedUnits + q.packUnits }} messages utilisés ce mois, {{ q.remainingUnits }} restants.</p>
+              <p class="sb-muted">Un SMS compte pour {{ q.smsUnits }} messages. Les réponses dans les 24 h qui suivent le message d’un client ne sont pas comptées. Au-delà, l’équipe Atlas peut ajouter un pack de {{ q.packSize }} messages à {{ money(q.packPriceHtCents) }} HT.</p>
+            } @else {
+              <p class="sb-muted" data-testid="message-quota">Vos messages passent par vos propres comptes WhatsApp et SMS : ils vous sont facturés directement et ne sont pas comptés.</p>
+            }
+          </div>
+        </ds-card>
+      }
+
       <ds-card [pad]="true" elevation="xs">
         <div class="sb-card">
           <h3 class="sb-title">Factures</h3>
@@ -254,6 +269,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
     .sb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
     .sb-title { margin: 0; font-size: var(--ds-text-lg); font-weight: 600; color: var(--ds-text); }
     .sb-lead { margin: 0; font-size: var(--ds-text-base); color: var(--ds-text); }
+    .sb-quota { margin: 0; font-weight: 600; }
     .sb-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
     .sb-error { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-error); }
     .sb-label { font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
@@ -321,6 +337,7 @@ export class SubscriptionSettingsComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
+  readonly quota = signal<MessageQuotaStatus | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly view = signal<SubscriptionView | null>(null);
   readonly invoices = signal<InvoiceRow[]>([]);
@@ -425,6 +442,8 @@ export class SubscriptionSettingsComponent implements OnDestroy {
 
   constructor() {
     this.load();
+    // Lu une fois : une page sans compteur reste utilisable.
+    this.api.messageQuota().subscribe({ next: (q) => this.quota.set(q), error: () => this.quota.set(null) });
   }
 
   ngOnDestroy(): void {

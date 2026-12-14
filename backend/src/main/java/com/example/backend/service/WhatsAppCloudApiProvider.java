@@ -70,6 +70,14 @@ public class WhatsAppCloudApiProvider implements OutboundMessageProvider {
         this.mediaResolver = mediaResolver;
     }
 
+    /** Messages inclus (compte Atlas) ; absent dans certains tests unitaires. */
+    private com.example.backend.messagequota.MessageQuotaService messageQuota;
+
+    @Autowired(required = false)
+    public void setMessageQuota(com.example.backend.messagequota.MessageQuotaService messageQuota) {
+        this.messageQuota = messageQuota;
+    }
+
     public WhatsAppCloudApiProvider(
             WhatsAppProviderConfigRepository providerConfigRepository,
             WhatsAppSessionWindowService sessionWindowService,
@@ -191,6 +199,26 @@ public class WhatsAppCloudApiProvider implements OutboundMessageProvider {
                         null);
             }
 
+            // Compte Atlas : un message à modèle compte dans le quota du mois ; une réponse libre
+            // dans la fenêtre de 24 h ne compte pas.
+            boolean counted =
+                    messageQuota != null
+                            && hasTemplate
+                            && config.getBillingMode()
+                                    == com.example.backend.messagequota.MessageBillingMode.ATLAS;
+            if (counted
+                    && !messageQuota.allows(
+                            message.getOrgId(),
+                            com.example.backend.messagequota.MessageQuotaService
+                                    .WHATSAPP_TEMPLATE_UNITS)) {
+                return ProviderSendResult.failure(
+                        "MESSAGE_QUOTA_EXCEEDED",
+                        "Messages inclus épuisés ce mois : les messages à modèle reprendront le mois"
+                                + " prochain ou après l'ajout d'un pack.",
+                        false,
+                        null);
+            }
+
             String url = String.format("%s/%s/messages", baseUrl, config.getPhoneNumberId());
 
             HttpHeaders headers = new HttpHeaders();
@@ -232,6 +260,12 @@ public class WhatsAppCloudApiProvider implements OutboundMessageProvider {
                 String providerMessageId = extractProviderMessageId(responseBody);
 
                 sessionWindowService.recordOutboundMessage(message.getOrgId(), message.getTo());
+                if (counted) {
+                    messageQuota.record(
+                            message.getOrgId(),
+                            com.example.backend.messagequota.MessageQuotaService
+                                    .WHATSAPP_TEMPLATE_UNITS);
+                }
 
                 logger.info(
                         "WhatsApp message sent successfully: messageId={}, providerMessageId={}",

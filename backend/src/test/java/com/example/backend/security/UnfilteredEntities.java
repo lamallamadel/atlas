@@ -110,6 +110,10 @@ final class UnfilteredEntities {
         add("AgencyInvoiceEntity", Kind.PLATFORM, "factures (lot 5)");
         add("AgencyInvoiceCounterEntity", Kind.PLATFORM, "numérotation des factures");
         add("FeatureFlagEntity", Kind.PLATFORM, "modules par agence");
+        add(
+                "MessageQuotaUsageEntity",
+                Kind.PLATFORM,
+                "messages inclus (compte Atlas) : MessageQuotaService par agence, routes SUPER_ADMIN");
         add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
         add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");

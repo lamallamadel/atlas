@@ -34,6 +34,14 @@ public class AwsSnsSmsProvider implements OutboundMessageProvider {
         this.errorMapper = errorMapper;
     }
 
+    /** Messages inclus (compte Atlas) ; absent dans certains tests unitaires. */
+    private com.example.backend.messagequota.MessageQuotaService messageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMessageQuota(com.example.backend.messagequota.MessageQuotaService messageQuota) {
+        this.messageQuota = messageQuota;
+    }
+
     @Override
     public ProviderSendResult send(OutboundMessageEntity message) {
         SnsClient snsClient = null;
@@ -67,6 +75,23 @@ public class AwsSnsSmsProvider implements OutboundMessageProvider {
 
             validateSmsMessage(message);
 
+            // Compte Atlas : un SMS compte 10 unités du quota du mois.
+            boolean counted =
+                    messageQuota != null
+                            && config.getBillingMode()
+                                    == com.example.backend.messagequota.MessageBillingMode.ATLAS;
+            if (counted
+                    && !messageQuota.allows(
+                            message.getOrgId(),
+                            com.example.backend.messagequota.MessageQuotaService.SMS_UNITS)) {
+                return ProviderSendResult.failure(
+                        "MESSAGE_QUOTA_EXCEEDED",
+                        "Messages inclus épuisés ce mois : les SMS reprendront le mois prochain ou"
+                                + " après l'ajout d'un pack.",
+                        false,
+                        null);
+            }
+
             snsClient = createSnsClient(config);
 
             PublishRequest publishRequest = buildPublishRequest(message, config);
@@ -90,6 +115,11 @@ public class AwsSnsSmsProvider implements OutboundMessageProvider {
             responseData.put("messageId", providerMessageId);
             responseData.put("sequenceNumber", response.sequenceNumber());
 
+            if (counted) {
+                messageQuota.record(
+                        message.getOrgId(),
+                        com.example.backend.messagequota.MessageQuotaService.SMS_UNITS);
+            }
             return ProviderSendResult.success(providerMessageId, responseData);
 
         } catch (InvalidParameterException e) {

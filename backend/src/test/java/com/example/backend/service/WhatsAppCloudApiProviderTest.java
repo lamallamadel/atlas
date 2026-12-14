@@ -169,6 +169,75 @@ class WhatsAppCloudApiProviderTest {
     }
 
     @Test
+    void send_AtlasAccount_TemplateCountsInTheMonthlyQuota() {
+        com.example.backend.messagequota.MessageQuotaService quota =
+                mock(com.example.backend.messagequota.MessageQuotaService.class);
+        provider.setMessageQuota(quota);
+        config.setBillingMode(com.example.backend.messagequota.MessageBillingMode.ATLAS);
+        message.setTemplateCode("hello_world");
+        message.setPayloadJson(Map.of("language", "en"));
+        when(providerConfigRepository.findByOrgId("test-org")).thenReturn(Optional.of(config));
+        when(rateLimitService.checkAndConsumeQuota("test-org")).thenReturn(true);
+        when(sessionWindowService.isWithinSessionWindow("test-org", "+1234567890"))
+                .thenReturn(false);
+        when(quota.allows("test-org", 1)).thenReturn(true);
+        when(restTemplate.exchange(
+                        anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(
+                        ResponseEntity.ok(
+                                Map.of("messages", List.of(Map.of("id", "whatsapp-msg-789")))));
+
+        ProviderSendResult result = provider.send(message);
+
+        assertTrue(result.isSuccess());
+        verify(quota).record("test-org", 1);
+    }
+
+    @Test
+    void send_AtlasAccount_QuotaUsedUp_BlocksTheTemplateWithoutCallingMeta() {
+        com.example.backend.messagequota.MessageQuotaService quota =
+                mock(com.example.backend.messagequota.MessageQuotaService.class);
+        provider.setMessageQuota(quota);
+        config.setBillingMode(com.example.backend.messagequota.MessageBillingMode.ATLAS);
+        message.setTemplateCode("hello_world");
+        when(providerConfigRepository.findByOrgId("test-org")).thenReturn(Optional.of(config));
+        when(rateLimitService.checkAndConsumeQuota("test-org")).thenReturn(true);
+        when(sessionWindowService.isWithinSessionWindow("test-org", "+1234567890"))
+                .thenReturn(false);
+        when(quota.allows("test-org", 1)).thenReturn(false);
+
+        ProviderSendResult result = provider.send(message);
+
+        assertFalse(result.isSuccess());
+        assertEquals("MESSAGE_QUOTA_EXCEEDED", result.getErrorCode());
+        assertFalse(result.isRetryable());
+        verify(restTemplate, never())
+                .exchange(anyString(), any(HttpMethod.class), any(HttpEntity.class), eq(Map.class));
+        verify(quota, never()).record(anyString(), anyInt());
+    }
+
+    @Test
+    void send_AtlasAccount_FreeReplyInThe24hWindowIsNotCounted() {
+        com.example.backend.messagequota.MessageQuotaService quota =
+                mock(com.example.backend.messagequota.MessageQuotaService.class);
+        provider.setMessageQuota(quota);
+        config.setBillingMode(com.example.backend.messagequota.MessageBillingMode.ATLAS);
+        when(providerConfigRepository.findByOrgId("test-org")).thenReturn(Optional.of(config));
+        when(rateLimitService.checkAndConsumeQuota("test-org")).thenReturn(true);
+        when(sessionWindowService.isWithinSessionWindow("test-org", "+1234567890"))
+                .thenReturn(true);
+        when(restTemplate.exchange(
+                        anyString(), eq(HttpMethod.POST), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(
+                        ResponseEntity.ok(Map.of("messages", List.of(Map.of("id", "wa-free")))));
+
+        ProviderSendResult result = provider.send(message);
+
+        assertTrue(result.isSuccess());
+        verifyNoInteractions(quota);
+    }
+
+    @Test
     void send_QuotaExceeded_ReturnsFailure() {
         when(providerConfigRepository.findByOrgId("test-org")).thenReturn(Optional.of(config));
         when(rateLimitService.checkAndConsumeQuota("test-org")).thenReturn(false);
