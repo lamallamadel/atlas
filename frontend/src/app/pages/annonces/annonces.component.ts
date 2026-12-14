@@ -7,6 +7,7 @@ import { listStaggerAnimation, itemAnimation } from '../../animations/list-anima
 import { FormsModule } from '@angular/forms';
 import { DecimalPipe, CommonModule } from '@angular/common';
 import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
+import { CATEGORY_OPTIONS, TYPE_OPTIONS } from '../../utils/annonce-referentials';
 import { MobileFilterSheetComponent, FilterConfig } from '../../components/mobile-filter-sheet.component';
 import { 
   PageHeaderComponent, 
@@ -67,6 +68,8 @@ export class AnnoncesComponent implements OnInit {
   
   selectedCity = '';
   selectedType = '';
+  selectedCategory = '';
+  roomsMin: number | null = null;
   minPrice: number | null = null;
   maxPrice: number | null = null;
   appliedFilters: any[] = [];
@@ -89,11 +92,9 @@ export class AnnoncesComponent implements OnInit {
     { value: 'Agadir', label: 'Agadir' }
   ];
 
-  readonly typeOptions: DsSelectOption[] = [
-    { value: '', label: 'Tous les types' },
-    { value: 'SALE', label: 'Vente' },
-    { value: 'RENT', label: 'Location' }
-  ];
+  readonly typeOptions: DsSelectOption[] = [{ value: '', label: 'Tous les types' }, ...TYPE_OPTIONS];
+
+  readonly categoryOptions: DsSelectOption[] = [{ value: '', label: 'Toutes les catégories' }, ...CATEGORY_OPTIONS];
 
   dsTableColumns: DsColumn<any>[] = [
     { key: 'id', header: 'ID', width: '80px' },
@@ -123,7 +124,11 @@ export class AnnoncesComponent implements OnInit {
       page: this.currentPage,
       size: this.pageSize,
       q: this.searchQuery || undefined,
-      status: this.selectedStatus || undefined
+      status: this.selectedStatus || undefined,
+      city: this.selectedCity || undefined,
+      type: this.selectedType || undefined,
+      category: this.selectedCategory || undefined,
+      roomsMin: this.roomsMin && this.roomsMin > 0 ? this.roomsMin : undefined
     }).subscribe({
       next: (response) => {
         this.page = response;
@@ -149,6 +154,7 @@ export class AnnoncesComponent implements OnInit {
   }
 
   applyFilters(): void {
+    this.currentPage = 0;
     this.loadAnnonces();
   }
 
@@ -195,6 +201,8 @@ export class AnnoncesComponent implements OnInit {
   resetFilters(): void {
     this.selectedCity = '';
     this.selectedType = '';
+    this.selectedCategory = '';
+    this.roomsMin = null;
     this.minPrice = null;
     this.maxPrice = null;
     this.applyFilters();

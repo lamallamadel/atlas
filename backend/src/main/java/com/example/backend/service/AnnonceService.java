@@ -209,6 +209,19 @@ public class AnnonceService {
     @Transactional(readOnly = true)
     public Page<AnnonceResponse> list(
             AnnonceStatus requestedStatus, String q, String city, String type, Pageable pageable) {
+        return list(requestedStatus, q, city, type, null, null, pageable);
+    }
+
+    /** Liste de l'agence avec filtres de catégorie et de pièces minimum (facultatifs). */
+    @Transactional(readOnly = true)
+    public Page<AnnonceResponse> list(
+            AnnonceStatus requestedStatus,
+            String q,
+            String city,
+            String type,
+            String category,
+            Integer roomsMin,
+            Pageable pageable) {
         // ?status=ACTIVE des anciens clients
         final AnnonceStatus status = AnnonceStatus.normalize(requestedStatus);
 
@@ -263,6 +276,23 @@ public class AnnonceService {
                                         criteriaBuilder.equal(root.get("type"), annonceType));
             } catch (IllegalArgumentException e) {
             }
+        }
+
+        if (category != null && !category.trim().isEmpty()) {
+            String wanted = category.trim().toLowerCase();
+            spec =
+                    spec.and(
+                            (root, query, criteriaBuilder) ->
+                                    criteriaBuilder.equal(
+                                            criteriaBuilder.lower(root.get("category")), wanted));
+        }
+
+        if (roomsMin != null && roomsMin > 0) {
+            spec =
+                    spec.and(
+                            (root, query, criteriaBuilder) ->
+                                    criteriaBuilder.greaterThanOrEqualTo(
+                                            root.<Integer>get("rooms"), roomsMin));
         }
 
         Page<Annonce> annonces = annonceRepository.findAll(spec, pageable);
@@ -672,7 +702,12 @@ public class AnnonceService {
                                 : cb.equal(p.get("rooms"), f.rooms());
                 sub.select(p.<Long>get("id"))
                         .where(cb.equal(p.get("id"), root.get("propertyId")), roomsMatch);
-                all.add(cb.exists(sub));
+                // Pièces déclarées sur l'annonce elle-même, ou sur le bien rattaché.
+                jakarta.persistence.criteria.Predicate ownRooms =
+                        f.rooms() >= PortalFilters.ROOMS_OR_MORE
+                                ? cb.greaterThanOrEqualTo(root.<Integer>get("rooms"), f.rooms())
+                                : cb.equal(root.get("rooms"), f.rooms());
+                all.add(cb.or(cb.exists(sub), ownRooms));
             }
             return cb.and(all.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };

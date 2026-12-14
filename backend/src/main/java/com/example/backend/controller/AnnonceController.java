@@ -236,6 +236,11 @@ public class AnnonceController {
                     String q,
             @Parameter(description = "Filter by city") @RequestParam(required = false) String city,
             @Parameter(description = "Filter by type") @RequestParam(required = false) String type,
+            @Parameter(description = "Filter by category (APARTMENT, VILLA…)")
+                    @RequestParam(required = false)
+                    String category,
+            @Parameter(description = "Minimum number of rooms") @RequestParam(required = false)
+                    Integer roomsMin,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0")
                     int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size,
@@ -246,7 +251,11 @@ public class AnnonceController {
                     String sort) {
 
         Pageable pageable = createPageable(page, size, sort);
-        Page<AnnonceResponse> response = annonceService.list(status, q, city, type, pageable);
+        boolean refined = (category != null && !category.isBlank()) || roomsMin != null;
+        Page<AnnonceResponse> response =
+                refined
+                        ? annonceService.list(status, q, city, type, category, roomsMin, pageable)
+                        : annonceService.list(status, q, city, type, pageable);
         return ResponseEntity.ok(response);
     }
 

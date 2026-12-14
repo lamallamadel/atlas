@@ -117,4 +117,29 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
         JsonNode read = call(get("/api/v1/annonces/" + id), 200);
         assertThat(read.get("furnished").isNull()).isTrue();
     }
+
+    @Test
+    void listFiltersByCategoryAndMinimumRoomsAndSeasonalTypeIsAccepted() throws Exception {
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(",\"rooms\":2")),
+                201);
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"title\":\"Villa avec piscine\",\"type\":\"SEASONAL\","
+                                        + "\"category\":\"VILLA\",\"city\":\"Agadir\",\"rooms\":6}"),
+                201);
+
+        JsonNode villas = call(get("/api/v1/annonces").param("category", "villa"), 200);
+        assertThat(villas.get("content")).hasSize(1);
+        assertThat(villas.get("content").get(0).get("type").asText()).isEqualTo("SEASONAL");
+
+        JsonNode big = call(get("/api/v1/annonces").param("roomsMin", "5"), 200);
+        assertThat(big.get("content")).hasSize(1);
+        JsonNode all = call(get("/api/v1/annonces").param("roomsMin", "2"), 200);
+        assertThat(all.get("content")).hasSize(2);
+    }
 }

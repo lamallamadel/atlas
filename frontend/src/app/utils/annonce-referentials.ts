@@ -23,11 +23,12 @@ export const CATEGORY_OPTIONS: RefOption[] = [
 export const TYPE_OPTIONS: RefOption[] = [
   { value: 'SALE', label: 'Vente' },
   { value: 'RENT', label: 'Location' },
+  { value: 'SEASONAL', label: 'Location saisonnière' },
   { value: 'EXCHANGE', label: 'Échange' },
 ];
 
 const TYPE_LABELS: Record<string, string> = {
-  SALE: 'Vente', RENT: 'Location', RENTAL: 'Location', LEASE: 'Location (bail)', EXCHANGE: 'Échange',
+  SALE: 'Vente', RENT: 'Location', SEASONAL: 'Location saisonnière', RENTAL: 'Location', LEASE: 'Location (bail)', EXCHANGE: 'Échange',
 };
 
 export const FEATURE_OPTIONS: RefOption[] = [

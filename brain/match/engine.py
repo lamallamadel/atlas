@@ -25,7 +25,7 @@ WEIGHTS = {
 }
 
 # Variantes d'un même type de transaction
-TRANSACTION_GROUPS = {"SALE": "SALE", "RENT": "RENT", "RENTAL": "RENT", "LEASE": "RENT", "EXCHANGE": "EXCHANGE"}
+TRANSACTION_GROUPS = {"SALE": "SALE", "RENT": "RENT", "RENTAL": "RENT", "LEASE": "RENT", "EXCHANGE": "EXCHANGE", "SEASONAL": "RENT"}
 CATEGORY_LABELS = {"APARTMENT": "appartement", "HOUSE": "maison", "STUDIO": "studio", "COMMERCIAL": "local commercial"}
 CONDITION_LABELS = {"neuf": "neuf", "bon_etat": "bon état", "a_rafraichir": "à rafraîchir", "a_renover": "à rénover"}
 

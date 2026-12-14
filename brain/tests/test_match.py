@@ -167,3 +167,7 @@ def test_acheteurs_pour_un_bien():
     assert data["exclus"] == 1
     assert data["sous_seuil"] == 1
     assert "Ville recherchée (Tanger)" in data["resultats"][0]["raisons"]
+
+
+def test_seasonal_rental_counts_as_rent():
+    assert exclusion_reason(Criteria(transaction_types=["RENT"]), bien(type="SEASONAL")) is None
