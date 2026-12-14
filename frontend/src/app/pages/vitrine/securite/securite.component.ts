@@ -44,7 +44,7 @@ export class SecuriteComponent {
       points: [
         'Trois rôles : Administrateur, Manager et Agent.',
         'Un réglage réserve à chaque agent ses propres dossiers ; managers et administrateur gardent la vue d’ensemble.',
-        'Les réglages sensibles sont réservés à l’administrateur : WhatsApp Business, accès API, abonnement, export des données.',
+        'Les réglages sensibles sont réservés à l’administrateur : WhatsApp Business, abonnement, export des données.',
         'Un compte désactivé ne se connecte plus, et ses dossiers restent dans l’agence.',
       ],
       help: { label: 'Inviter l’équipe et choisir les rôles', route: '/biz/aide/inviter-equipe' },

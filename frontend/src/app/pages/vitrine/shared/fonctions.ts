@@ -93,7 +93,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'donnees',
     title: 'Données et intégrations',
     intro: 'Vos données restent les vôtres : vous les exportez quand vous voulez.',
-    rows: ['Export de vos données', 'Export des leads', 'Accès API'],
+    rows: ['Export de vos données', 'Export des leads'],
     help: [
       { label: 'Abonnement, factures et export des données', route: '/biz/aide/abonnement-et-export' },
       { label: 'Sécurité et données', route: '/biz/securite' },
