@@ -104,8 +104,9 @@ jobs:
       - name: Start brain (matching)
         run: |
           set -euo pipefail
-          # Dépendances légères : sentence-transformers est facultatif (repli lexical).
-          pip install fastapi==0.115.0 uvicorn==0.30.0 pydantic==2.8.0 pydantic-settings==2.4.0 httpx==0.27.2
+          # Dépendances légères : sentence-transformers est facultatif (repli lexical) ;
+          # scikit-learn est importé au démarrage (dupli/router.py).
+          pip install fastapi==0.115.0 uvicorn==0.30.0 pydantic==2.8.0 pydantic-settings==2.4.0 httpx==0.27.2 scikit-learn==1.5.2
           API_KEY=change-me-in-production nohup python -m uvicorn main:app --port 8000 > brain.log 2>&1 &
         working-directory: brain
 
