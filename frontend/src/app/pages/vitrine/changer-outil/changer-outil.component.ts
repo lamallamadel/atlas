@@ -4,10 +4,13 @@ import { Meta, Title } from '@angular/platform-browser';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 /**
- * Page « Changer d'outil » (vague 2 du plan « 5 CRM »). Ne décrit que l'import qui existe :
- * leads en CSV (backend `LeadImportService` : en-tête name,phone,email,source,lead_source,notes,
- * score ; name, phone et source obligatoires ; doublons repérés par le téléphone). Les annonces,
- * l'historique des échanges et les documents ne s'importent pas encore.
+ * Page « Changer d'outil » (vague 2 du plan « 5 CRM », complétée en vague 3). Ne décrit que
+ * l'import qui existe : leads en CSV, virgule ou point-virgule (backend `LeadImportService` :
+ * en-tête name,phone,email,source,lead_source,notes,score ; name, phone et source obligatoires ;
+ * doublons repérés par le téléphone) et annonces depuis Excel ou CSV avec correspondance des
+ * colonnes (backend `ListingImportService` : ville obligatoire, brouillons, propriétaire avec
+ * téléphone en dossier de mandat, doublon = même titre, ville et adresse). L'historique des
+ * échanges, les documents et les photos ne s'importent pas encore.
  */
 @Component({
   selector: 'app-changer-outil',
@@ -46,7 +49,26 @@ export class ChangerOutilComponent {
     { label: 'Créer de nouveaux prospects', desc: 'Un nouveau dossier est créé même si le téléphone existe déjà.' },
   ];
 
-  readonly notYet = ['Les annonces', 'L’historique des échanges avec vos clients', 'Les documents et les photos'];
+  /** Champs d'annonce, avec ce que le serveur en lit (`ListingImportField`, `ListingImportValues`). */
+  readonly listingFields = [
+    { name: 'Titre', desc: 'Repris tel quel. S’il manque, Atlas écrit « Appartement à Casablanca » d’après le type de bien et la ville.' },
+    { name: 'Transaction', desc: 'Vente, location, bail ou échange, en toutes lettres (« à vendre », « à louer » aussi).' },
+    { name: 'Type de bien', desc: 'Appartement, maison (villa, riad, duplex), studio ou local commercial (bureau, magasin). Un autre type est laissé vide et signalé.' },
+    { name: 'Ville', desc: 'Obligatoire.' },
+    { name: 'Adresse', desc: 'Adresse ou quartier.' },
+    { name: 'Surface et prix', desc: 'Des nombres, avec ou sans espaces, « m² », « DH » ou « MAD » : « 1 850 000 DH » se lit 1850000.' },
+    { name: 'Devise', desc: 'MAD par défaut ; EUR et USD aussi.' },
+    { name: 'Description', desc: 'Reprise telle quelle.' },
+    { name: 'Propriétaire', desc: 'Nom, téléphone et e-mail. Avec un téléphone, il devient un dossier de mandat (vente ou location) lié à son annonce.' },
+  ];
+
+  readonly listingRules = [
+    { label: 'En brouillon', desc: 'aucune annonce n’est publiée par l’import ; vous les relisez, ajoutez les photos et publiez.' },
+    { label: 'Rien n’est envoyé', desc: 'les propriétaires importés ne reçoivent aucun message.' },
+    { label: 'Fichier corrigé', desc: 'réimportez-le : une annonce de même titre, ville et adresse déjà présente est ignorée.' },
+  ];
+
+  readonly notYet = ['L’historique des échanges avec vos clients', 'Les documents et les photos'];
 
   readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);
   readonly trialRoute = TRIAL_ROUTE;
@@ -56,7 +78,7 @@ export class ChangerOutilComponent {
     inject(Title).setTitle('Changer d’outil — Atlas Immobilier');
     inject(Meta).updateTag({
       name: 'description',
-      content: 'Passer d’Excel ou d’un autre CRM à Atlas Immobilier : importez vos leads depuis un fichier CSV, avec le modèle et la marche à suivre.',
+      content: 'Passer d’Excel ou d’un autre CRM à Atlas Immobilier : importez vos leads en CSV et vos annonces depuis Excel, avec la marche à suivre.',
     });
   }
 }
