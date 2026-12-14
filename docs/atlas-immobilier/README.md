@@ -1,61 +1,65 @@
-# Atlas Immobilier — Documentation Produit & Spécifications
+# Atlas Immobilier — Documentation produit et technique
 
-> **Version**: voir `VERSION.txt` (v0.7, réalignée sur le code le 2026-11-23)  
-> **Statut**: Stable  
-> **Source of truth**: Non (index)  
-> **Dépendances**:  
-- `docs/atlas-immobilier/05_roadmap/00_etat_avancement_mvp.md`
+> **Type** : Référence (index)  
+> **Statut** : Validé  
+> **Source de vérité** : Non (index)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `6c83f9e`  
+> **Version documentée** : voir `VERSION.txt`  
+> **Dépendances** :  
+- `05_roadmap/00_etat_avancement_mvp.md` (ce qui existe)  
+- `_gabarits/` (modèles et conventions)
 
-Ce dossier regroupe le **cahier des charges**, les **spécifications fonctionnelles**, les **spécifications techniques** et la **roadmap** d’Atlas Immobilier (CRM immobilier, marché marocain).
+Atlas Immobilier est une plateforme CRM immobilière pour le marché marocain : portail d’annonces, vitrine commerciale, espace Pro des agences, espace propriétaire et bourse aux mandats, dans une seule application.
 
-## Comment lire cette documentation
-- **Ce qui existe** : `05_roadmap/00_etat_avancement_mvp.md` (seul document AS-IS, réécrit depuis le code).
-- **Ce qui reste à faire, dans l’ordre** : `05_roadmap/02_backlog_mvp_execution.md`.
-- **Codes et statuts** : `02_fonctionnel/00_nomenclature_codes.md` fait foi ; `12_referential_freeze_mvp.md` en est le sous-ensemble MVP.
-- **Décisions d’architecture** : `docs/adr/`.
-- Les documents marqués **TO-BE** décrivent une cible, pas l’existant.
-- `docs/archive/` contient l’historique ; ce n’est pas une spec.
+## Par où commencer
 
-## Stack réelle (2026-11)
-Spring Boot 4.0.3 / Java 25 · Angular 21 · services IA Python (`brain/`) · PostgreSQL 16 (H2 en local) · Keycloak · API WhatsApp Cloud de Meta · prod sur `afroware.app`.
+| Vous voulez savoir… | Lisez |
+|---|---|
+| Ce qui existe aujourd’hui dans le code | `05_roadmap/00_etat_avancement_mvp.md` (seul document AS-IS d’ensemble) |
+| Ce qui reste à faire, dans l’ordre | `05_roadmap/02_backlog_mvp_execution.md` |
+| Ce qui a changé, version par version | `CHANGELOG.md` |
+| Les codes, statuts et référentiels | `02_fonctionnel/00_nomenclature_codes.md` (fait foi ; `12_referential_freeze_mvp.md` en est le sous-ensemble MVP) |
+| Les règles métier | `02_fonctionnel/02_regles_metier.md` |
+| Le cas d’usage propriétaire et la bourse aux mandats | `02_fonctionnel/13_uc_proprietaire_mandats.md` |
+| Les décisions d’architecture | `docs/adr/` |
+| Démarrer en local | `CLAUDE.md` à la racine, `03_technique/17_runbook_dev_deploy_mvp.md`, données de démo : `03_technique/18_donnees_demo.md` |
+| Sauvegarder et restaurer la base | `docs/ops/sauvegardes-postgres.md` |
+| Écrire un nouveau document | `_gabarits/` |
 
-## Organisation
-- `01_cadrage/` : vision, objectifs, scope, personas
-- `02_fonctionnel/` : user stories, règles métier, écrans
-- `03_technique/` : architecture, API, données, sécurité
-- `04_qa_prod/` : tests, CI, exploitation, checklists
-- `05_roadmap/` : planification par sprints, dépendances
-- `CHANGELOG.md` : évolutions et correctifs clés (dont corrections de tests FE)
+`docs/archive/` contient l’historique : ce ne sont pas des spécifications.
 
-## Démarrage local
-Voir le `CLAUDE.md` à la racine du dépôt et `03_technique/17_runbook_dev_deploy_mvp.md`. Données et comptes de démonstration : `03_technique/18_donnees_demo.md`.
+## Stack réelle (décembre 2026)
 
-Les détails (headers, rôles, obtention du token, isolation tenant) sont décrits dans `03_technique/04_security_multi_tenancy.md`.
+Spring Boot 4.0.3 / Java 25 · Angular 21 · services Python `brain/` (FastAPI) et `ml-service/` (Flask) · PostgreSQL 16 (H2 en local et en test), migrations Flyway · Keycloak (mode simulé en local) · API WhatsApp Cloud de Meta, Twilio pour les SMS et la téléphonie · un serveur en docker-compose derrière Nginx et Cloudflare.
 
-## Coop Habitat
-Backend en place (groupes, membres, projets, lots, cotisations), aucun écran. Spec : `02_fonctionnel/04_module_coop_habitat.md`.
+## Organisation du dossier
 
+| Dossier | Contenu |
+|---|---|
+| `01_cadrage/` | Vision, personas et périmètre, glossaire, marque et domaines, gel du périmètre MVP |
+| `02_fonctionnel/` | Spécifications fonctionnelles, règles métier, nomenclature, écrans |
+| `03_technique/` | Architecture, modèle de données, API, sécurité et multi-agences, exploitation en développement |
+| `04_qa_prod/` | Stratégie de test, scénarios d’acceptation, checklist de mise en production, analyses d’impact |
+| `05_roadmap/` | État d’avancement (AS-IS), roadmap, backlog |
+| `_gabarits/` | Modèles de documents, en-tête standard, identifiants |
+| `CHANGELOG.md`, `VERSION.txt` | Journal des versions, version courante |
 
-## Modularité (plateforme unique)
+Les documents de pilotage du projet (charte, hypothèses et contraintes, journal des décisions, registre des risques) sont tenus en privé, hors de ce dépôt public.
 
-- Modules activables (plans/entitlements) : `02_fonctionnel/05_feature_flags_plans.md`
-- RBAC (rôles/permissions) : `03_technique/10_rbac_permissions.md`
-- Dictionnaire de données (Core) : `03_technique/11_data_dictionary_core.md`
-- Glossaire : `01_cadrage/03_glossaire.md`
+## Sites et domaines
 
+Une seule application Angular sert trois zones : le portail sur `/`, la vitrine sur `/biz`, l’espace Pro sur `/pro`, plus l’espace propriétaire sur `/proprietaire`. Elle est servie aujourd’hui sur `afroware.app`. Le domaine définitif n’est pas choisi ; les domaines `atlasia.*` cités dans les anciennes specs viennent de l’ancienne marque et ne sont pas en service (voir `01_cadrage/04_branding_domains.md`).
 
-## MVP — 3 sites (Portail + Biz + Pro)
+## Conventions
 
-En pratique, une seule application Angular sur `afroware.app` : portail sur `/`, vitrine sur `/biz`, espace Pro sur `/pro`. Les domaines `atlasia.*` ci-dessous sont la cible de marque, pas l’existant (voir `01_cadrage/04_branding_domains.md`).
+- **En-tête standard** (`_gabarits/00_en-tete.md`) : type (AS-IS, TO-BE, référence, guide), statut, source de vérité, responsable, date de dernière vérification face au code.
+- **Le code fait foi** (ADR 0004) : quand un document contredit le code, on corrige le document ou on le marque « Périmé ».
+- **Un document TO-BE** le dit en tête et indique ce qui est déjà livré.
+- **Identifiants** : `EX-` exigences, `CA-` critères d’acceptation, `R-` règles métier, `UC-` cas d’usage, `ADR NNNN` décisions (détail dans `_gabarits/README.md`).
+- **Versions** : une entrée de `CHANGELOG.md` par livraison, en tête de fichier ; `VERSION.txt` reprend le titre de la dernière entrée.
+- **Rien de confidentiel** : pas de secret, de montant, de donnée client ni de risque juridique dans `docs/`, le dépôt est public.
 
+## Modules livrés hors spécification
 
-- **Portail public** (`atlasia.ma`) : `docs/atlas-immobilier/02_fonctionnel/06_portail_annonces_mvp.md`
-- **Site vitrine B2B** (`biz.atlasia.ma`) : `docs/atlas-immobilier/02_fonctionnel/07_site_vitrine_biz_mvp.md`
-- **Cas d'usage n°1 — propriétaire et bourse aux mandats** (TO-BE) : `docs/atlas-immobilier/02_fonctionnel/13_uc_proprietaire_mandats.md` (modèle : `docs/adr/0005-proprietaire-organisation-personnelle-et-mandat.md`)
-- **Espace Pro** (`pro.atlasia.ma`) :
-  - Pipeline B2B Demo : `docs/atlas-immobilier/02_fonctionnel/09_ui_pro_crm_b2b_demo.md`
-  - Publications / Listings : `docs/atlas-immobilier/02_fonctionnel/10_ui_pro_listings_publication.md`
-
-> Convention domaines: `www.atlasia.ma` redirige en 301 vers `atlasia.ma`.
-- Arborescence du projet & déploiement (MVP) : `docs/atlas-immobilier/03_technique/14_repo_layout_deploiement.md`
-
+Plusieurs modules existent dans le code sans spécification à jour (Coop Habitat sans écrans complets, assistants IA, white label, API publique, portail client, applications mobiles). La liste et leur état sont dans `05_roadmap/00_etat_avancement_mvp.md`, section « Livré hors spec ».

@@ -1,1 +1,1 @@
-v0.36-espace-client-2026-12-05
+v0.60-documentation-vague-1-2026-12-14
