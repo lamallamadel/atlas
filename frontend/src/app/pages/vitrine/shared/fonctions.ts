@@ -40,7 +40,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'dossiers',
     title: 'Contacts et dossiers',
     intro: 'Chaque demande devient un dossier qui avance d’étape en étape, avec ses relances et ses visites.',
-    rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads', 'Suggestions d’action sur les dossiers'],
+    rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads et des annonces depuis Excel ou CSV', 'Suggestions d’action sur les dossiers'],
     capture: 'pipeline',
     help: [
       { label: 'Suivre un dossier, du premier contact à la signature', route: '/biz/aide/suivre-un-dossier' },

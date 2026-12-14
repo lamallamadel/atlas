@@ -22,7 +22,6 @@ export class FonctionsComponent {
 
   /** Ce que l'application ne fait pas encore, dit tel quel. */
   readonly notYet = [
-    'Import des annonces depuis un fichier : seuls les leads s’importent aujourd’hui, en CSV.',
     'Vitrine en arabe : la bascule existe, les pages de la vitrine sont encore en français.',
     'Application mobile publiée dans les stores.',
   ];

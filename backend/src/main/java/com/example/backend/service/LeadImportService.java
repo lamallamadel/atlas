@@ -8,14 +8,13 @@ import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.enums.ImportJobStatus;
 import com.example.backend.entity.enums.MergeStrategy;
+import com.example.backend.listingimport.ImportFileReader;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.ImportJobRepository;
 import com.example.backend.util.TenantContext;
 import com.opencsv.bean.CsvToBean;
 import com.opencsv.bean.CsvToBeanBuilder;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.io.StringReader;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -49,12 +48,13 @@ public class LeadImportService {
         // Fichier lu avant d'ouvrir la tâche : illisible → 400, rien n'est écrit (lot T4).
         List<LeadImportRow> rows;
         try {
-            BufferedReader reader =
-                    new BufferedReader(
-                            new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
+            // CSV d'Excel en français : point-virgule et souvent Windows-1252 (vague 3).
+            String text = ImportFileReader.decode(file.getBytes());
+            char separator = ImportFileReader.separatorOf(ImportFileReader.firstLine(text));
             CsvToBean<LeadImportRow> csvToBean =
-                    new CsvToBeanBuilder<LeadImportRow>(reader)
+                    new CsvToBeanBuilder<LeadImportRow>(new StringReader(text))
                             .withType(LeadImportRow.class)
+                            .withSeparator(separator)
                             .withIgnoreLeadingWhiteSpace(true)
                             .withIgnoreEmptyLine(true)
                             .build();

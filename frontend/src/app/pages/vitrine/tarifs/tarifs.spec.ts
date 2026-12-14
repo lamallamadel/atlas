@@ -66,7 +66,8 @@ describe('Vitrine — tarifs', () => {
     for (const q of ['Où sont mes données', 'Puis-je récupérer mes données et partir', 'Comment passer de mon outil actuel', 'Qui m\'aide si je bloque']) {
       expect(text).toContain(q);
     }
-    // L'import des annonces n'existe pas : la FAQ le dit.
-    expect(text).toContain('L\'import des annonces n\'existe pas encore');
+    // Import des annonces (vague 3) : la FAQ le dit, et renvoie le reste à un échange.
+    expect(text).toContain('vos annonces avec leurs propriétaires depuis Excel ou CSV');
+    expect(text).not.toContain('L\'import des annonces n\'existe pas encore');
   });
 });
