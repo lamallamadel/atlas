@@ -52,7 +52,8 @@ describe('Vitrine — tarifs', () => {
     fixture.detectChanges();
     const table = el.querySelector('.tf-compare-table');
     expect(table).not.toBeNull();
-    expect(table!.textContent).toContain('Accès API');
+    expect(table!.textContent).toContain('Export des leads');
+    expect(table!.textContent).not.toContain('Accès API');
     expect(table!.textContent).not.toMatch(/Mubawab|darija/);
   });
 

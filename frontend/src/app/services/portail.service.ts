@@ -1,3 +1,4 @@
+import { conditionLabel, conditionSentences } from '../utils/annonce-referentials';
 import { Injectable, inject } from '@angular/core';
 import { PortalI18nService } from '../i18n/portal-i18n.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -29,6 +30,17 @@ export interface Listing {
   propertyVerified: boolean;
   date: string;
   imgs: string[];
+  /** Équipements déclarés (codes, voir utils/annonce-referentials). */
+  features?: string[];
+  /** Liens de la vidéo (YouTube/Vimeo) et de la visite 3D, déjà vérifiés par le serveur. */
+  videoUrl?: string | null;
+  virtualTourUrl?: string | null;
+  /** Conditions de location déjà formulées en français (locations seulement). */
+  conditions?: string[];
+  /** Position publiée (point exact ou zone approximative) ; absente si l'annonce n'en a pas. */
+  location?: { latitude: number; longitude: number; precision: string; radiusMeters?: number } | null;
+  /** Autres caractéristiques renseignées (chambres, étage, état…). */
+  facts?: { label: string; value: string }[];
 }
 
 /** Agence vue du portail : ce qu'elle publie dans Paramètres → Informations. */
@@ -96,6 +108,8 @@ export interface FilterState {
   categorie?: string;
   /** Quartier, dans la ville choisie ; vide = tous. */
   quartier?: string;
+  /** Équipements exigés (codes) : l'annonce doit tous les déclarer. */
+  equipements?: string[];
 }
 
 /** Critères d'une alerte WhatsApp du portail (côté serveur). */
@@ -284,6 +298,31 @@ export class PortailService {
     this.filterState$.next({ ...this.filterState$.value, page });
   }
 
+  /** Caractéristiques déclarées, dans l'ordre d'affichage ; rien pour une valeur absente. */
+  static facts(meta: any): { label: string; value: string }[] {
+    if (!meta) return [];
+    const out: { label: string; value: string }[] = [];
+    const add = (label: string, v: unknown, suffix = '') => {
+      if (v !== null && v !== undefined && v !== '') out.push({ label, value: `${v}${suffix}` });
+    };
+    add('Chambres', meta.bedrooms);
+    add('Salles de bain', meta.bathrooms);
+    if (typeof meta.floor === 'number') {
+      add('Étage', meta.floor === 0 ? 'Rez-de-chaussée' : meta.floor, meta.totalFloors ? ` sur ${meta.totalFloors}` : '');
+    }
+    add('Construit en', meta.yearBuilt);
+    add('Terrain', meta.landSurface, ' m²');
+    if (typeof meta.furnished === 'boolean') add('Ameublement', meta.furnished ? 'Meublé' : 'Non meublé');
+    add('État', conditionLabel(meta.condition));
+    return out;
+  }
+
+  static location(raw: any): Listing['location'] {
+    return raw && typeof raw.latitude === 'number' && typeof raw.longitude === 'number'
+      ? { latitude: raw.latitude, longitude: raw.longitude, precision: raw.precision, radiusMeters: raw.radiusMeters }
+      : null;
+  }
+
   // Maps Backend AnnonceResponse to Frontend Listing interface
   private mapToListing(annonce: any): Listing {
     return {
@@ -312,6 +351,12 @@ export class PortailService {
       })),
       propertyVerified: annonce.propertyVerified === true,
       pieces: annonce.rooms ?? (Number(annonce.meta?.pieces || annonce.meta?.rooms) || null),
+      features: Array.isArray(annonce.meta?.features) ? annonce.meta.features : [],
+      conditions: conditionSentences(annonce.meta?.conditions),
+      facts: PortailService.facts(annonce.meta),
+      videoUrl: typeof annonce.meta?.videoUrl === 'string' ? annonce.meta.videoUrl : null,
+      virtualTourUrl: typeof annonce.meta?.virtualTourUrl === 'string' ? annonce.meta.virtualTourUrl : null,
+      location: PortailService.location(annonce.meta?.location),
       date: annonce.createdAt || new Date().toISOString(),
       imgs: annonce.photos && annonce.photos.length > 0 
         ? annonce.photos 
@@ -339,6 +384,7 @@ export class PortailService {
     if (state.surfMin != null) params = params.set('surfaceMin', String(state.surfMin));
     if (state.surfMax != null) params = params.set('surfaceMax', String(state.surfMax));
     if (state.pieces) params = params.set('rooms', String(state.pieces));
+    if (state.equipements?.length) params = params.set('features', state.equipements.join(','));
     params = params.set('sort', PortailService.SORTS[state.sort] ?? 'id,desc');
 
     return this.http.get<any>('/api/v1/portal/annonces', { params }).pipe(

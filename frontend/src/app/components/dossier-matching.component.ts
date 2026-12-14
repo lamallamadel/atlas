@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ListingMapComponent, MapPoint } from './listing-map/listing-map.component';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -69,12 +70,20 @@ export interface CriteriaForm {
   furnished: 'any' | 'yes' | 'no';
   equipments: string[];
   acceptedConditions: string[];
+  roomsMin: string;
+  bedroomsMin: string;
+  pets: 'any' | 'yes';
+  districts: string;
+  centerLat: string;
+  centerLng: string;
+  maxDistanceKm: string;
 }
 
 export function emptyForm(): CriteriaForm {
   return {
     transactionTypes: [], categories: [], cities: '', budgetMin: '', budgetMax: '',
     surfaceMin: '', surfaceMax: '', furnished: 'any', equipments: [], acceptedConditions: [],
+    roomsMin: '', bedroomsMin: '', pets: 'any', districts: '', centerLat: '', centerLng: '', maxDistanceKm: '',
   };
 }
 
@@ -96,7 +105,20 @@ export function formToCriteria(f: CriteriaForm): DossierSearchCriteria {
     furnished: f.furnished === 'any' ? null : f.furnished === 'yes',
     equipments: f.equipments,
     acceptedConditions: f.acceptedConditions,
+    roomsMin: toNumber(f.roomsMin),
+    bedroomsMin: toNumber(f.bedroomsMin),
+    petsRequired: f.pets === 'yes' ? true : null,
+    districts: f.districts.split(',').map((d) => d.trim()).filter(Boolean),
+    // Un secteur n'existe qu'avec son point ET son rayon.
+    ...sector(f),
   };
+}
+
+function sector(f: CriteriaForm): Pick<DossierSearchCriteria, 'centerLat' | 'centerLng' | 'maxDistanceKm'> {
+  const lat = toNumber(f.centerLat), lng = toNumber(f.centerLng), km = toNumber(f.maxDistanceKm);
+  return lat !== null && lng !== null && km !== null
+    ? { centerLat: lat, centerLng: lng, maxDistanceKm: km }
+    : { centerLat: null, centerLng: null, maxDistanceKm: null };
 }
 
 export function criteriaToForm(c: DossierSearchCriteria): CriteriaForm {
@@ -112,6 +134,13 @@ export function criteriaToForm(c: DossierSearchCriteria): CriteriaForm {
     furnished: c.furnished === null || c.furnished === undefined ? 'any' : c.furnished ? 'yes' : 'no',
     equipments: c.equipments ?? [],
     acceptedConditions: c.acceptedConditions ?? [],
+    roomsMin: str(c.roomsMin),
+    bedroomsMin: str(c.bedroomsMin),
+    pets: c.petsRequired ? 'yes' : 'any',
+    districts: (c.districts ?? []).join(', '),
+    centerLat: str(c.centerLat),
+    centerLng: str(c.centerLng),
+    maxDistanceKm: str(c.maxDistanceKm),
   };
 }
 
@@ -120,7 +149,8 @@ export function validateCriteria(c: DossierSearchCriteria): string | null {
   const empty =
     !c.transactionTypes.length && !c.categories.length && !c.cities.length && c.budgetMin === null &&
     c.budgetMax === null && c.surfaceMin === null && c.surfaceMax === null && c.furnished === null &&
-    !c.equipments.length && !c.acceptedConditions.length;
+    !c.equipments.length && !c.acceptedConditions.length && c.roomsMin === null && c.bedroomsMin === null &&
+    c.petsRequired === null && !c.districts.length && c.centerLat === null;
   if (empty) return 'Renseignez au moins un critère.';
   for (const v of [c.budgetMin, c.budgetMax, c.surfaceMin, c.surfaceMax]) {
     if (v !== null && v < 0) return 'Les montants et surfaces doivent être positifs.';
@@ -131,6 +161,10 @@ export function validateCriteria(c: DossierSearchCriteria): string | null {
   if (c.surfaceMin !== null && c.surfaceMax !== null && c.surfaceMin > c.surfaceMax) {
     return 'La surface minimum dépasse la surface maximum.';
   }
+  for (const v of [c.roomsMin, c.bedroomsMin]) {
+    if (v !== null && (v < 0 || !Number.isInteger(v))) return 'Les pièces et chambres sont des nombres entiers positifs.';
+  }
+  if (c.maxDistanceKm !== null && c.maxDistanceKm <= 0) return 'Le rayon doit être positif.';
   return null;
 }
 
@@ -138,6 +172,7 @@ const FIELD_LABELS: Record<string, string> = {
   transactionTypes: 'Projet', categories: 'Type de bien', cities: 'Villes', budgetMin: 'Budget minimum',
   budgetMax: 'Budget maximum', surfaceMin: 'Surface minimum', surfaceMax: 'Surface maximum',
   furnished: 'Mobilier', equipments: 'Équipements', acceptedConditions: 'États acceptés',
+  roomsMin: 'Pièces minimum', bedroomsMin: 'Chambres minimum', petsRequired: 'Animal de compagnie', districts: 'Quartiers',
 };
 
 function optionLabel(options: ChoiceOption[], value: string): string {
@@ -169,6 +204,10 @@ export function suggestionLines(s: CriteriaSuggestion): SuggestionLine[] {
   push('furnished', c.furnished === true ? 'Meublé' : c.furnished === false ? 'Non meublé' : null);
   push('equipments', c.equipments?.map((v) => optionLabel(EQUIPMENT_OPTIONS, v)).join(', ') || null);
   push('acceptedConditions', c.acceptedConditions?.map((v) => optionLabel(CONDITION_OPTIONS, v)).join(', ') || null);
+  push('roomsMin', c.roomsMin != null ? String(c.roomsMin) : null);
+  push('bedroomsMin', c.bedroomsMin != null ? String(c.bedroomsMin) : null);
+  push('petsRequired', c.petsRequired ? 'Oui' : null);
+  push('districts', c.districts?.join(', ') || null);
   return out;
 }
 
@@ -194,6 +233,11 @@ export function mergeSuggestion(form: CriteriaForm, s: Partial<DossierSearchCrit
     furnished: s.furnished === true ? 'yes' : s.furnished === false ? 'no' : form.furnished,
     equipments: union(form.equipments, s.equipments),
     acceptedConditions: union(form.acceptedConditions, s.acceptedConditions),
+    roomsMin: num(form.roomsMin, s.roomsMin),
+    bedroomsMin: num(form.bedroomsMin, s.bedroomsMin),
+    pets: s.petsRequired ? 'yes' : form.pets,
+    districts: union(form.districts.split(',').map((d) => d.trim()).filter(Boolean), s.districts).join(', '),
+    centerLat: form.centerLat, centerLng: form.centerLng, maxDistanceKm: form.maxDistanceKm,
   };
 }
 
@@ -231,6 +275,7 @@ export function exclusionSummary(excluded: Record<string, number>): string | nul
     DsInputComponent,
     DsRadioGroupComponent,
     DsSkeletonComponent,
+    ListingMapComponent,
   ],
   templateUrl: './dossier-matching.component.html',
   styleUrls: ['./dossier-matching.component.scss'],
@@ -245,6 +290,10 @@ export class DossierMatchingComponent implements OnInit {
   readonly categoryOptions = CATEGORY_OPTIONS;
   readonly equipmentOptions = EQUIPMENT_OPTIONS;
   readonly conditionOptions = CONDITION_OPTIONS;
+  readonly petsOptions: DsRadioOption[] = [
+    { value: 'any', label: 'Indifférent' },
+    { value: 'yes', label: 'Oui, le client a un animal' },
+  ];
   readonly furnishedOptions: DsRadioOption[] = [
     { value: 'any', label: 'Indifférent' },
     { value: 'yes', label: 'Meublé' },
@@ -252,6 +301,16 @@ export class DossierMatchingComponent implements OnInit {
   ];
 
   form: CriteriaForm = emptyForm();
+  showSectorMap = false;
+
+  /** Point choisi sur la carte : devient le centre du secteur recherché. */
+  setSector(p: MapPoint): void {
+    this.form.centerLat = String(p.latitude);
+    this.form.centerLng = String(p.longitude);
+  }
+  get sectorLat(): number | null { const n = Number(this.form.centerLat); return this.form.centerLat !== '' && Number.isFinite(n) ? n : null; }
+  get sectorLng(): number | null { const n = Number(this.form.centerLng); return this.form.centerLng !== '' && Number.isFinite(n) ? n : null; }
+  clearSector(): void { this.form.centerLat = ''; this.form.centerLng = ''; this.form.maxDistanceKm = ''; this.showSectorMap = false; }
   readonly hasCriteria = signal(false);
   readonly loadingCriteria = signal(true);
   readonly saving = signal(false);

@@ -241,7 +241,6 @@ export const VITRINE_AR: Record<string, string> = {
   'Compromis et conditions suspensives': 'الوعد بالبيع والشروط الواقفة',
   'Export de vos données': 'تصدير بياناتكم',
   'Export des leads': 'تصدير العملاء المحتملين',
-  'Accès API': 'الولوج إلى الواجهة البرمجية (API)',
   'Demande de démonstration': 'طلب عرض توضيحي',
   'Découvrez Atlas Immobilier en action': 'اكتشفوا Atlas Immobilier أثناء العمل',
   'Remplissez le formulaire ci-dessous. Notre équipe vous contactera sous 24h pour organiser une démo personnalisée, gratuite et sans engagement.':

@@ -209,6 +209,34 @@ public class AnnonceService {
     @Transactional(readOnly = true)
     public Page<AnnonceResponse> list(
             AnnonceStatus requestedStatus, String q, String city, String type, Pageable pageable) {
+        return list(requestedStatus, q, city, type, null, null, pageable);
+    }
+
+    /** Liste de l'agence avec filtres de catégorie et de pièces minimum (facultatifs). */
+    @Transactional(readOnly = true)
+    public Page<AnnonceResponse> list(
+            AnnonceStatus requestedStatus,
+            String q,
+            String city,
+            String type,
+            String category,
+            Integer roomsMin,
+            Pageable pageable) {
+        return list(requestedStatus, q, city, type, category, roomsMin, null, null, pageable);
+    }
+
+    /** Liste de l'agence avec, en plus, une fourchette de prix. */
+    @Transactional(readOnly = true)
+    public Page<AnnonceResponse> list(
+            AnnonceStatus requestedStatus,
+            String q,
+            String city,
+            String type,
+            String category,
+            Integer roomsMin,
+            java.math.BigDecimal priceMin,
+            java.math.BigDecimal priceMax,
+            Pageable pageable) {
         // ?status=ACTIVE des anciens clients
         final AnnonceStatus status = AnnonceStatus.normalize(requestedStatus);
 
@@ -263,6 +291,39 @@ public class AnnonceService {
                                         criteriaBuilder.equal(root.get("type"), annonceType));
             } catch (IllegalArgumentException e) {
             }
+        }
+
+        if (category != null && !category.trim().isEmpty()) {
+            // Code (APARTMENT) ou libellé d'anciennes données (« Appartement ») : même catégorie.
+            java.util.Set<String> wanted =
+                    com.example.backend.entity.enums.PropertyCategory.spellings(category);
+            spec =
+                    spec.and(
+                            (root, query, criteriaBuilder) ->
+                                    criteriaBuilder.lower(root.get("category")).in(wanted));
+        }
+
+        if (roomsMin != null && roomsMin > 0) {
+            spec =
+                    spec.and(
+                            (root, query, criteriaBuilder) ->
+                                    criteriaBuilder.greaterThanOrEqualTo(
+                                            root.<Integer>get("rooms"), roomsMin));
+        }
+
+        if (priceMin != null) {
+            spec =
+                    spec.and(
+                            (root, query, criteriaBuilder) ->
+                                    criteriaBuilder.greaterThanOrEqualTo(
+                                            root.<java.math.BigDecimal>get("price"), priceMin));
+        }
+        if (priceMax != null) {
+            spec =
+                    spec.and(
+                            (root, query, criteriaBuilder) ->
+                                    criteriaBuilder.lessThanOrEqualTo(
+                                            root.<java.math.BigDecimal>get("price"), priceMax));
         }
 
         Page<Annonce> annonces = annonceRepository.findAll(spec, pageable);
@@ -500,7 +561,31 @@ public class AnnonceService {
             Integer rooms,
             String category,
             String district,
-            String agencyOrgId) {
+            String agencyOrgId,
+            java.util.List<String> features,
+            MapBounds bounds) {
+
+        public PortalFilters(
+                java.math.BigDecimal priceMin,
+                java.math.BigDecimal priceMax,
+                Double surfaceMin,
+                Double surfaceMax,
+                Integer rooms,
+                String category,
+                String district,
+                String agencyOrgId) {
+            this(
+                    priceMin,
+                    priceMax,
+                    surfaceMin,
+                    surfaceMax,
+                    rooms,
+                    category,
+                    district,
+                    agencyOrgId,
+                    null,
+                    null);
+        }
 
         public PortalFilters(
                 java.math.BigDecimal priceMin,
@@ -515,6 +600,46 @@ public class AnnonceService {
 
         /** {@code rooms} à partir duquel le critère devient « au moins » (4 = « 4 et plus »). */
         public static final int ROOMS_OR_MORE = 4;
+    }
+
+    /**
+     * Zone de carte demandée par le portail. Les bords sont arrondis vers l'extérieur à la grille
+     * des positions publiées ({@link com.example.backend.geo.PublicLocation#CELL}) : une annonce
+     * est dans la zone si et seulement si sa case l'est, donc une suite de recherches n'apprend
+     * rien de plus que la case déjà publiée.
+     */
+    public record MapBounds(double minLat, double minLng, double maxLat, double maxLng) {
+        public static final double GRID = com.example.backend.geo.PublicLocation.CELL;
+        public static final double MAX_SPAN = 5.0;
+
+        /** Zone arrondie ; {@code null} si aucune zone n'est demandée, 400 si elle est invalide. */
+        public static MapBounds of(Double minLat, Double minLng, Double maxLat, Double maxLng) {
+            if (minLat == null && minLng == null && maxLat == null && maxLng == null) {
+                return null;
+            }
+            if (minLat == null || minLng == null || maxLat == null || maxLng == null) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "BOUNDS_INCOMPLETE: minLat, minLng, maxLat et maxLng vont ensemble.");
+            }
+            if (minLat < -90
+                    || maxLat > 90
+                    || minLng < -180
+                    || maxLng > 180
+                    || minLat >= maxLat
+                    || minLng >= maxLng
+                    || maxLat - minLat > MAX_SPAN
+                    || maxLng - minLng > MAX_SPAN) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "BOUNDS_INVALID: zone de carte invalide ou trop large.");
+            }
+            return new MapBounds(
+                    Math.floor(minLat / GRID) * GRID,
+                    Math.floor(minLng / GRID) * GRID,
+                    Math.ceil(maxLat / GRID) * GRID,
+                    Math.ceil(maxLng / GRID) * GRID);
+        }
     }
 
     public Page<Annonce> findAll(
@@ -663,6 +788,31 @@ public class AnnonceService {
                                 cb.isNull(root.get("publisherKind")),
                                 cb.notEqual(root.get("publisherKind"), "OWNER")));
             }
+            if (f.features() != null) {
+                // Tous les équipements demandés (codes connus seulement), index « ,code, ».
+                for (String code : f.features()) {
+                    if (com.example.backend.entity.enums.AnnonceFeature.fromCode(code)
+                            .isPresent()) {
+                        all.add(
+                                cb.like(
+                                        root.<String>get("featuresIndex"),
+                                        "%," + code.trim().toLowerCase() + ",%"));
+                    }
+                }
+            }
+            if (f.bounds() != null) {
+                // Annonces sans point : jamais dans une zone de carte.
+                all.add(
+                        cb.between(
+                                root.<Double>get("latitude"),
+                                f.bounds().minLat(),
+                                f.bounds().maxLat()));
+                all.add(
+                        cb.between(
+                                root.<Double>get("longitude"),
+                                f.bounds().minLng(),
+                                f.bounds().maxLng()));
+            }
             if (f.rooms() != null && f.rooms() > 0) {
                 var sub = query.subquery(Long.class);
                 var p = sub.from(com.example.backend.entity.PropertyEntity.class);
@@ -672,7 +822,12 @@ public class AnnonceService {
                                 : cb.equal(p.get("rooms"), f.rooms());
                 sub.select(p.<Long>get("id"))
                         .where(cb.equal(p.get("id"), root.get("propertyId")), roomsMatch);
-                all.add(cb.exists(sub));
+                // Pièces déclarées sur l'annonce elle-même, ou sur le bien rattaché.
+                jakarta.persistence.criteria.Predicate ownRooms =
+                        f.rooms() >= PortalFilters.ROOMS_OR_MORE
+                                ? cb.greaterThanOrEqualTo(root.<Integer>get("rooms"), f.rooms())
+                                : cb.equal(root.get("rooms"), f.rooms());
+                all.add(cb.or(cb.exists(sub), ownRooms));
             }
             return cb.and(all.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };

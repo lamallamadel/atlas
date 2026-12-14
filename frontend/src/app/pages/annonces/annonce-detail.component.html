@@ -55,7 +55,7 @@
         <p class="ad-detail-meta">
           @if (annonce.city) { <span>{{ annonce.city }}</span> }
           @if (annonce.city && annonce.category) { <span class="ad-sep">·</span> }
-          @if (annonce.category) { <span>{{ annonce.category }}</span> }
+          @if (annonce.category) { <span>{{ categoryLabel(annonce.category) }}</span> }
         </p>
       </div>
       <ds-badge status="neutral">{{ statusLabel(annonce.status) }}</ds-badge>
@@ -75,8 +75,6 @@
       <ds-card elevation="xs" class="ad-info-card">
         <div class="ad-card-label">Référence</div>
         <div class="ad-card-value">#{{ annonce.id }}</div>
-        <div class="ad-card-label" style="margin-top:12px">Organisation</div>
-        <div class="ad-card-value">{{ annonce.orgId }}</div>
       </ds-card>
 
       <ds-card elevation="xs" class="ad-info-card">
@@ -94,6 +92,60 @@
       </ds-card>
 
     </div>
+
+    <!-- Caractéristiques déclarées -->
+    @if (facts.length > 0 || (annonce.features && annonce.features.length > 0)) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Caractéristiques</h2>
+        <dl class="ad-facts" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 24px;margin:0">
+          @for (f of facts; track f.label) {
+            <div><dt class="ad-card-label">{{ f.label }}</dt><dd class="ad-card-value" style="margin:0">{{ f.value }}</dd></div>
+          }
+        </dl>
+        @if (annonce.features && annonce.features.length > 0) {
+          <h3 class="ad-card-label" style="margin:20px 0 8px">Équipements</h3>
+          <ul style="display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0">
+            @for (code of annonce.features; track code) {
+              <li><ds-badge status="neutral">{{ featureLabel(code) }}</ds-badge></li>
+            }
+          </ul>
+        }
+      </ds-card>
+    }
+
+    @if (annonce.videoUrl) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Vidéo</h2>
+        <app-media-embed [url]="annonce.videoUrl" kind="video" title="Vidéo de l’annonce"></app-media-embed>
+      </ds-card>
+    }
+    @if (annonce.virtualTourUrl) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Visite 3D</h2>
+        <app-media-embed [url]="annonce.virtualTourUrl" kind="tour" title="Visite 3D de l’annonce"></app-media-embed>
+      </ds-card>
+    }
+
+    @if (hasPoint) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Localisation</h2>
+        <app-listing-map [latitude]="annonce.latitude!" [longitude]="annonce.longitude!" precision="EXACT" [label]="mapLabel"></app-listing-map>
+        <p class="ad-card-label" style="margin-top:8px">
+          {{ annonce.locationPrecision === 'EXACT'
+              ? 'Sur le portail : position exacte.'
+              : 'Sur le portail : zone approximative d’environ 300 m, le point exact n’est pas publié.' }}
+        </p>
+      </ds-card>
+    }
+
+    @if (conditions.length > 0) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Conditions de location</h2>
+        <ul style="margin:0;padding-left:20px;display:grid;gap:4px">
+          @for (c of conditions; track c) { <li>{{ c }}</li> }
+        </ul>
+      </ds-card>
+    }
 
     <!-- Publication : qualité, doublon/fraude, publier · suspendre · archiver -->
     <app-annonce-publication-panel #publication [annonceId]="annonce.id" (changed)="loadAnnonce()"></app-annonce-publication-panel>

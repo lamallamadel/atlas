@@ -47,6 +47,11 @@ public class AnnonceQualityService {
     static final Criterion ADDRESS = new Criterion("ADDRESS", "Quartier ou adresse", 5, false);
     static final Criterion CATEGORY =
             new Criterion("CATEGORY", "Catégorie (appartement, villa…)", 5, false);
+    // Recommandés pour un logement : listés comme manquants mais sans poids ni blocage.
+    static final Criterion ROOMS =
+            new Criterion("ROOMS", "Nombre de pièces (recommandé)", 0, false);
+    static final Criterion BEDROOMS =
+            new Criterion("BEDROOMS", "Nombre de chambres (recommandé)", 0, false);
     // Libellé complété avec le minimum réglé ; poids 20.
     static final String PHOTOS_CODE = "PHOTOS";
 
@@ -99,6 +104,20 @@ public class AnnonceQualityService {
         }
         if (length(a.getCategory()) == 0) {
             missing.add(CATEGORY);
+        }
+        boolean residential =
+                com.example.backend.entity.enums.PropertyCategory.from(a.getCategory())
+                        .map(com.example.backend.entity.enums.PropertyCategory::isResidential)
+                        .orElse(false);
+        if (residential) {
+            if (a.getRooms() == null || a.getRooms() <= 0) {
+                missing.add(ROOMS);
+            }
+            if (a.getBedrooms() == null
+                    && a.getCategory() != null
+                    && !"STUDIO".equalsIgnoreCase(a.getCategory().trim())) {
+                missing.add(BEDROOMS);
+            }
         }
         for (Criterion c : missing) {
             score -= c.weight();

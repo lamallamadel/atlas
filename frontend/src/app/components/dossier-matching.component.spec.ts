@@ -26,6 +26,8 @@ const CRITERIA: DossierSearchCriteria = {
   transactionTypes: ['SALE'], categories: ['APARTMENT'], cities: ['Tanger', 'Tétouan'],
   budgetMin: 800000, budgetMax: 1200000, surfaceMin: 80, surfaceMax: null,
   furnished: true, equipments: ['piscine'], acceptedConditions: ['neuf'],
+  roomsMin: null, bedroomsMin: null, petsRequired: null, districts: [],
+  centerLat: null, centerLng: null, maxDistanceKm: null,
 };
 
 const RESULT: DossierMatchesResponse = {
@@ -50,8 +52,26 @@ describe('conversion des critères', () => {
     expect(formToCriteria(f)).toEqual({
       transactionTypes: [], categories: [], cities: ['Tanger', 'Tétouan'], budgetMin: null,
       budgetMax: 1200000, surfaceMin: 80.5, surfaceMax: null, furnished: false, equipments: [],
-      acceptedConditions: [],
+      acceptedConditions: [], roomsMin: null, bedroomsMin: null, petsRequired: null, districts: [],
+      centerLat: null, centerLng: null, maxDistanceKm: null,
     });
+  });
+
+  it('pièces, animal, quartiers et secteur', () => {
+    const f = emptyForm();
+    f.roomsMin = '3'; f.bedroomsMin = '2'; f.pets = 'yes'; f.districts = ' Malabata, ,Marshan ';
+    f.centerLat = '35.76'; f.centerLng = '-5.83'; f.maxDistanceKm = '4';
+    const c = formToCriteria(f);
+    expect(c).toMatchObject({ roomsMin: 3, bedroomsMin: 2, petsRequired: true, districts: ['Malabata', 'Marshan'],
+      centerLat: 35.76, centerLng: -5.83, maxDistanceKm: 4 });
+    expect(formToCriteria(criteriaToForm(c))).toEqual(c);
+    // Un point sans rayon n'est pas un secteur : rien n'est envoyé.
+    f.maxDistanceKm = '';
+    expect(formToCriteria(f)).toMatchObject({ centerLat: null, centerLng: null, maxDistanceKm: null });
+    // Seuls pièces / animal / quartiers comptent comme critère.
+    const only = emptyForm(); only.pets = 'yes';
+    expect(validateCriteria(formToCriteria(only))).toBeNull();
+    expect(validateCriteria({ ...c, roomsMin: 2.5 })).toContain('entiers');
   });
 
   it('aller-retour', () => {

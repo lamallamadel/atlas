@@ -37,8 +37,16 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   await lieu.getByRole('textbox', { name: 'Adresse' }).fill('Route de Malabata, Tanger');
   await lieu.getByRole('button', { name: 'Suivant' }).click();
 
-  // 3. Photos par lien : rien ici, les photos s'importent sur la fiche ; l'annonce se crée depuis cette étape.
-  await page.getByRole('form', { name: '3. Photos' }).getByRole('button', { name: "Créer l'annonce" }).click();
+  // 3. Caractéristiques déclarées : pièces et équipements.
+  const carac = page.getByRole('form', { name: '3. Caractéristiques' });
+  await carac.getByRole('spinbutton', { name: 'Pièces' }).fill('3');
+  await carac.getByRole('checkbox', { name: 'Ascenseur' }).check();
+  await carac.getByRole('checkbox', { name: 'Parking' }).check();
+  await carac.getByRole('button', { name: 'Suivant' }).click();
+
+  // 4. Photos et médias : les fichiers s'importent sur la fiche (ou depuis le brouillon enregistré) ;
+  // l'annonce se crée depuis cette étape.
+  await page.getByRole('form', { name: '4. Photos et médias' }).getByRole('button', { name: "Créer l'annonce" }).click();
 
   // La fiche s'ouvre, en brouillon : publication impossible sans les 3 photos.
   await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();
@@ -59,6 +67,8 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   await expect(page.getByRole('main')).toContainText('En ligne');
   const annonce = await api.get(`/api/v1/annonces/${id}`);
   expect(annonce.status).toBe('PUBLISHED');
+  expect(annonce.rooms).toBe(3);
+  expect(annonce.features).toEqual(expect.arrayContaining(['ascenseur', 'parking']));
 
   // Acheteurs compatibles : le lead créé plus haut.
   await page.getByRole('button', { name: 'Actualiser' }).click();

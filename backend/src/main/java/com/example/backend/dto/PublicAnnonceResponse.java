@@ -140,7 +140,20 @@ public record PublicAnnonceResponse(
 
     /** Clés de {@code meta} affichables publiquement. */
     static final Set<String> PUBLIC_META_KEYS =
-            Set.of("slug", "pieces", "rooms", "bedrooms", "bathrooms", "verified");
+            Set.of(
+                    "slug",
+                    "pieces",
+                    "rooms",
+                    "bedrooms",
+                    "bathrooms",
+                    "verified",
+                    "floor",
+                    "totalFloors",
+                    "yearBuilt",
+                    "furnished",
+                    "condition",
+                    "landSurface",
+                    "features");
 
     public static PublicAnnonceResponse from(Annonce a) {
         return from(a, List.of());
@@ -168,6 +181,35 @@ public record PublicAnnonceResponse(
                                 }
                             });
         }
+        // Caractéristiques déclarées : les colonnes priment sur l'ancienne méta libre.
+        putIfPresent(publicMeta, "rooms", a.getRooms());
+        putIfPresent(publicMeta, "bedrooms", a.getBedrooms());
+        putIfPresent(publicMeta, "bathrooms", a.getBathrooms());
+        putIfPresent(publicMeta, "floor", a.getFloor());
+        putIfPresent(publicMeta, "totalFloors", a.getTotalFloors());
+        putIfPresent(publicMeta, "yearBuilt", a.getYearBuilt());
+        putIfPresent(publicMeta, "furnished", a.getFurnished());
+        putIfPresent(publicMeta, "condition", a.getPropertyCondition());
+        putIfPresent(publicMeta, "landSurface", a.getLandSurface());
+        putIfPresent(publicMeta, "videoUrl", a.getVideoUrl());
+        putIfPresent(publicMeta, "virtualTourUrl", a.getVirtualTourUrl());
+        if (a.getFeatures() != null && !a.getFeatures().isEmpty()) {
+            publicMeta.put("features", List.copyOf(a.getFeatures()));
+        }
+        Map<String, Object> location =
+                com.example.backend.geo.PublicLocation.of(
+                        a.getId(), a.getLatitude(), a.getLongitude(), a.getLocationPrecision());
+        if (location != null) {
+            publicMeta.put("location", location);
+        }
+        if (a.getDistrict() != null && !a.getDistrict().isBlank()) {
+            publicMeta.put("district", a.getDistrict());
+        }
+        Map<String, Object> conditions =
+                AnnonceConditions.displayable(a.getType(), a.getRulesJson());
+        if (!conditions.isEmpty()) {
+            publicMeta.put("conditions", conditions);
+        }
         return new PublicAnnonceResponse(
                 a.getId(),
                 a.getTitle(),
@@ -186,8 +228,16 @@ public record PublicAnnonceResponse(
                 List.of(),
                 false,
                 null,
-                roomsFromMeta(a.getMeta()),
+                a.getRooms() != null && a.getRooms() > 0
+                        ? a.getRooms()
+                        : roomsFromMeta(a.getMeta()),
                 null);
+    }
+
+    private static void putIfPresent(Map<String, Object> target, String key, Object value) {
+        if (value != null) {
+            target.put(key, value);
+        }
     }
 
     /** Nombre de pièces porté par la méta (« rooms » ou « pieces »), null si absent ou nul. */
