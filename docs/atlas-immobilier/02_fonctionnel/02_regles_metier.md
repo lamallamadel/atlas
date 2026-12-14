@@ -73,7 +73,7 @@ Le consentement est enregistré **par dossier, par canal et par type** (`MARKETI
 - Aucun endpoint ne doit permettre une fuite inter-tenant.
 - Le header `X-Org-Id` (ou mécanisme équivalent) est obligatoire et validé côté backend.
 
-Référence : `docs/atlas-immobilier/03_technique/04_security_multi_tenancy.md`
+Référence : `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`
 
 ## 6) Audit & historique
 

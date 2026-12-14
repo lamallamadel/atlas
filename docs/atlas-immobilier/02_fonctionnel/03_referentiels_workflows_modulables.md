@@ -5,7 +5,7 @@
 > **Source of truth**: Oui (pour la taxonomie et les templates de workflows)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/03_technique/06_workflow_dossier_state_machine.md`  
-- `docs/atlas-immobilier/03_technique/02_modele_donnees_advanced.md`
+- `docs/atlas-immobilier/03_architecture/10_modele_donnees.md`
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
 
 ## Objectif

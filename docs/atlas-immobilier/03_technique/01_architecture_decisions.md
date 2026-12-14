@@ -4,7 +4,7 @@
 > **Dernière vérification**: 2026-01-07  
 > **Source of truth**: Non  
 > **Dépendances**:  
-- `docs/atlas-immobilier/03_technique/04_security_multi_tenancy.md`
+- `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`
 
 ## Décision A — Audit automatique via listeners JPA
 **Choix** : `@EntityListeners` + callbacks JPA pour capturer CREATE/UPDATE/DELETE.

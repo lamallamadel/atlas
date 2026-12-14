@@ -5,7 +5,7 @@
 > **Source of truth**: Oui (nomenclature des clés de modules + entitlements)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/03_technique/01_architecture_decisions.md`  
-- `docs/atlas-immobilier/03_technique/04_security_multi_tenancy.md`  
+- `docs/atlas-immobilier/03_architecture/08_securite_multi_agence.md`  
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`
 
 ## Objectif

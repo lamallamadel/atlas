@@ -33,7 +33,7 @@ Docs :
 
 Docs :
 - `docs/atlas-immobilier/02_fonctionnel/09_ui_pro_crm_b2b_demo.md`
-- `docs/atlas-immobilier/03_technique/12_api_pro_crm_b2b_demo.md`
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 #### 3.2 Publications / Listings
 - CRUD annonce (brouillon → publication → suspension/archivage).
@@ -43,7 +43,7 @@ Docs :
 
 Docs :
 - `docs/atlas-immobilier/02_fonctionnel/10_ui_pro_listings_publication.md`
-- `docs/atlas-immobilier/03_technique/13_api_pro_listings.md`
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 ---
 
@@ -69,4 +69,4 @@ Docs :
   `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`
 - Les contrats API Pro/Public existent et sont cohérents avec les transitions.
 - L’arborescence & déploiement (MVP) documentés :
-  `docs/atlas-immobilier/03_technique/14_repo_layout_deploiement.md`
+  `docs/atlas-immobilier/03_architecture/07_deploiement.md`

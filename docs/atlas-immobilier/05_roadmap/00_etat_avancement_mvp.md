@@ -5,7 +5,7 @@
 > **Source of truth**: Oui — décrit uniquement ce qui existe dans le code. Le « à faire » vit dans `02_backlog_mvp_execution.md`.  
 > **Dépendances**:  
 - `docs/atlas-immobilier/05_roadmap/02_backlog_mvp_execution.md`  
-- `docs/atlas-immobilier/03_technique/03_api_contracts.md`  
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md`  
 - `docs/adr/`
 
 Ce document a été réécrit le 2026-11-23 à partir du code, puis mis à jour le 2026-11-24 après les étapes 3 à 7 (leads multi-agences, publication gouvernée, signalements, rôles d'agence, pipeline B2B, modules, écrans Coop), et le 2026-12-14 pour la stack, la sécurité de production, le document de mandat la vitrine, l'import Excel, l'essai et les avis des agences (v0.53 à v0.64). Les livraisons v0.14 à v0.52 sont résumées dans la section « Livré depuis le 2026-11-24 » ; leur détail est dans `CHANGELOG.md`, et le tableau par domaine sera relu en entier face au code dans une prochaine vague de documentation.

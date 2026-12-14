@@ -1,3 +1,12 @@
+# Changelog — v0.67-documentation-vague-2-2026-12-14
+
+**Documentation : architecture et exploitation (vague 2 du plan de documentation).** Aucun changement de code ; deux scripts de génération de documentation ajoutés.
+
+- **Nouveau dossier `03_architecture/` (arc42, C4)** : contexte et conteneurs, stratégie de solution, déploiement, sécurité et isolation des agences, référence API, modèle de données, avec un index généré des contrôleurs et un dictionnaire des tables rejoué depuis les migrations (`scripts/docs/`).
+- **ADR** : six décisions déjà en place consignées après coup (0008 à 0013 : Keycloak et mode simulé, brain et ml-service en Python, serveur unique, GitHub Actions seul, signature électronique simple, WhatsApp et Twilio) et index `docs/adr/README.md`.
+- **Exploitation** : `docs/ops/runbook.md`, `docs/ops/supervision.md` (constat : les alertes ne préviennent personne, Alertmanager n'est pas branché), objectifs de reprise dans `sauvegardes-postgres.md`. Les valeurs à décider sont marquées [à compléter].
+- **Archivage** : dix documents cibles de `03_technique/` (02, 03, 04, 11 à 17) déplacés dans `docs/archive/03_technique/`, liens mis à jour.
+
 # Changelog — v0.66-decisions-pilotage-2026-12-14
 
 **Décisions du pilotage du 2026-12-14 appliquées au dépôt.**

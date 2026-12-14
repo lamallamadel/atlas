@@ -61,7 +61,7 @@ Référence : `docs/atlas-immobilier/02_fonctionnel/03_referentiels_workflows_mo
 - Patch statut : endpoint de modification de statut (AS-IS)
 - En cible : endpoint “list transitions” (TO-BE) pour alimenter l’UI (transitions possibles depuis l’état courant)
 
-Référence : `docs/atlas-immobilier/03_technique/03_api_contracts.md`
+Référence : `docs/atlas-immobilier/03_architecture/09_reference_api.md`
 
 ## Tests attendus
 

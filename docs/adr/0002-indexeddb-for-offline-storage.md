@@ -1,7 +1,7 @@
 # ADR 0002: Service Worker and IndexedDB for Offline-First CRM
 
 ## Status
-Accepté
+Accepté (2026-02-21, date d'entrée dans le dépôt ; la date de décision n'est pas connue).
 
 ## Contexte
 Les agents immobiliers utilisant Atlas sont fréquemment sur le terrain (visites d'appartements, réunions dans des zones mal desservies en réseau 4G/5G). Il est impératif qu'ils puissent consulter la fiche d'un prospect (`Dossier`) ou ajouter une note de visite même en perdant temporairement leur connexion Internet.

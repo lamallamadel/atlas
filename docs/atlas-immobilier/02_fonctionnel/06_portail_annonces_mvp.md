@@ -5,7 +5,7 @@
 > **Source of truth**: Oui (pour le portail public)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md` (codes TX/ANN/REPORT/CHAN…)  
-- `docs/atlas-immobilier/03_technique/03_api_contracts.md` (contrats génériques)  
+- `docs/atlas-immobilier/03_architecture/09_reference_api.md` (contrats génériques)  
 
 ## Objectifs MVP
 

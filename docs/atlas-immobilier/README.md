@@ -22,8 +22,10 @@ Atlas Immobilier est une plateforme CRM immobilière pour le marché marocain : 
 | Les codes, statuts et référentiels | `02_fonctionnel/00_nomenclature_codes.md` (fait foi ; `12_referential_freeze_mvp.md` en est le sous-ensemble MVP) |
 | Les règles métier | `02_fonctionnel/02_regles_metier.md` |
 | Le cas d’usage propriétaire et la bourse aux mandats | `02_fonctionnel/13_uc_proprietaire_mandats.md` |
-| Les décisions d’architecture | `docs/adr/` |
-| Démarrer en local | `CLAUDE.md` à la racine, `03_technique/17_runbook_dev_deploy_mvp.md`, données de démo : `03_technique/18_donnees_demo.md` |
+| L’architecture telle qu’elle est construite (arc42, C4) | `03_architecture/README.md` |
+| Les décisions d’architecture | `docs/adr/README.md` |
+| Déployer, migrer la base, réagir à un incident | `docs/ops/deploiement.md`, `docs/ops/runbook.md`, `docs/ops/supervision.md` |
+| Démarrer en local | `CLAUDE.md` à la racine, données de démo : `03_technique/18_donnees_demo.md` |
 | Sauvegarder et restaurer la base | `docs/ops/sauvegardes-postgres.md` |
 | Écrire un nouveau document | `_gabarits/` |
 
@@ -39,11 +41,14 @@ Spring Boot 4.0.3 / Java 25 · Angular 21 · services Python `brain/` (FastAPI) 
 |---|---|
 | `01_cadrage/` | Vision, personas et périmètre, glossaire, marque et domaines, gel du périmètre MVP |
 | `02_fonctionnel/` | Spécifications fonctionnelles, règles métier, nomenclature, écrans |
-| `03_technique/` | Architecture, modèle de données, API, sécurité et multi-agences, exploitation en développement |
+| `03_architecture/` | Architecture telle que construite (arc42, C4) : contexte et conteneurs, déploiement, sécurité et isolation des agences, référence API, modèle de données |
+| `03_technique/` | Conceptions détaillées encore valables : machine à états des dossiers, notifications, recherche, droits, audit, données de démo, écrans |
 | `04_qa_prod/` | Stratégie de test, scénarios d’acceptation, checklist de mise en production, analyses d’impact |
 | `05_roadmap/` | État d’avancement (AS-IS), roadmap, backlog |
 | `_gabarits/` | Modèles de documents, en-tête standard, identifiants |
 | `CHANGELOG.md`, `VERSION.txt` | Journal des versions, version courante |
+| `docs/adr/` (hors de ce dossier) | Décisions d’architecture, index dans `README.md` |
+| `docs/ops/` (hors de ce dossier) | Déploiement, runbook, supervision, sauvegardes |
 
 Les documents de pilotage du projet (charte, hypothèses et contraintes, journal des décisions, registre des risques) sont tenus en privé, hors de ce dépôt public.
 
