@@ -37,7 +37,7 @@ La vitrine présente Atlas Immobilier aux agences et aux promoteurs, affiche les
 | EX-VIT-001 | Chaque page doit mener à « Demander une démo » ; avec l'essai activé, « Essayer 14 jours » mène à `/signup` | Livré (essai masqué) |
 | EX-VIT-002 | La demande de démo exige la case de consentement et crée un dossier `CRM_LEAD_B2B_DEMO` dans l'organisation de la plateforme (`atlas.portal.platform-org-id`) | Livré |
 | EX-VIT-003 | La page Tarifs doit afficher les mêmes prix que Paramètres, Abonnement (source : `Plan`, SF-08) | Livré |
-| EX-VIT-004 | La vitrine ne doit annoncer que des fonctions disponibles au lancement | **Écart** : « Accès API » est encore listé alors que l'API publique est coupée par défaut |
+| EX-VIT-004 | La vitrine ne doit annoncer que des fonctions disponibles au lancement | Livré : « Accès API » retiré de la vitrine (PR #139, 2026-12-14) |
 | EX-VIT-005 | Accueil, tarifs, démo et contact doivent exister en arabe, prix groupés par un point | Livré |
 | EX-VIT-006 | Le prix fondateur décidé le 2026-12-14 doit apparaître sur la page Tarifs | Livré (bandeau, prix barré, FAQ ; voir SF-08) |
 
@@ -59,5 +59,4 @@ Routes sous `/biz` : `''`, `agences`, `promoteurs`, `tarifs`, `demo`, `contact`,
 
 ## 8. Questions ouvertes
 
-- Retirer « Accès API » de la vitrine au lancement, ou le garder avec la mention « sur demande » (API publique coupée par défaut).
 - Date d'activation de l'essai en libre-service.

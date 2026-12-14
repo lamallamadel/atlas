@@ -20,8 +20,8 @@ This project includes a comprehensive test validation suite with multiple databa
 ```
 
 **Documentation:**
-- 📖 [Stratégie de test](docs/atlas-immobilier/04_qa_prod/01_testing_strategy.md)
-- ✅ [Scénarios d'acceptation de bout en bout](docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md)
+- 📖 [Plan qualité et tests](docs/atlas-immobilier/04_qa_prod/01_plan_qualite_tests.md)
+- ✅ [Critères d'acceptation et tests qui les prouvent](docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md)
 
 **Features:**
 - ✅ Backend E2E tests (H2 + PostgreSQL with Testcontainers)
@@ -36,7 +36,7 @@ This project includes a comprehensive test validation suite with multiple databa
 - **Index de la documentation** : [docs/atlas-immobilier/README.md](./docs/atlas-immobilier/README.md)
 - **État d'avancement (ce qui existe)** : [00_etat_avancement_mvp.md](./docs/atlas-immobilier/05_roadmap/00_etat_avancement_mvp.md)
 - **Backlog (ce qui reste, dans l'ordre)** : [02_backlog_mvp_execution.md](./docs/atlas-immobilier/05_roadmap/02_backlog_mvp_execution.md)
-- **Scénarios d'acceptation** : [03_e2e_acceptance_mvp.md](./docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md)
+- **Critères d'acceptation** : [02_criteres_acceptation.md](./docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md)
 - **Décisions d'architecture** : [docs/adr/](./docs/adr/)
 - **Limitation de débit de l'API** : [backend/docs/RATE_LIMITING.md](./backend/docs/RATE_LIMITING.md) | [Démarrage rapide](./backend/docs/RATE_LIMITING_QUICKSTART.md)
 

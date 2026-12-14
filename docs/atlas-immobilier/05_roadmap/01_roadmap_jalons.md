@@ -1,0 +1,37 @@
+# Roadmap par jalons, jusqu'au lancement et la première année
+
+> **Type** : TO-BE  
+> **Statut** : Proposé : les dates intermédiaires sont des propositions à valider  
+> **Source de vérité** : Oui, pour les jalons ; l'ordre détaillé du travail est dans `02_backlog_mvp_execution.md`  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `1ceacaea`  
+> **Dépendances** :  
+- `00_etat_avancement_mvp.md` (ce qui existe), `02_backlog_mvp_execution.md` (ordre du travail)  
+- `02_fonctionnel/01_exigences.md` (priorités MoSCoW validées le 2026-12-14)  
+- `04_qa_prod/04_checklist_mise_en_production.md` (conditions du lancement)
+
+Cette roadmap remplace celle par sprints de janvier 2026, dont les sprints A à H sont tous livrés (sécurité et isolation, workflow des dossiers, consentements, messagerie, audit, reporting, assistants IA et WhatsApp). Elle part de deux décisions du 2026-12-14 : **lancement commercial en mars 2027**, et **50 agences clientes 12 mois après**.
+
+## 1. Jalons
+
+| Jalon | Date | Ce qui doit être vrai | État au 2026-12-14 |
+|---|---|---|---|
+| J0 : fonctions du lancement livrées | Décembre 2026 | Les exigences « Must » de `02_fonctionnel/01_exigences.md` livrées : CRM, portail, annonces, espace propriétaire, mandat, WhatsApp, vitrine | Atteint, sauf la signature en ligne (attend l'avocat) et l'installation des comptes Atlas pour les messages |
+| J1 : production prête | Mi-janvier 2027 (proposé) | Déploiement automatique qui fonctionne, sauvegarde hors serveur testée, alertes reçues par quelqu'un, dépôt privé, domaine choisi | En cours : secret de déploiement, dépôt privé et domaine à faire |
+| J2 : conformité | Fin janvier 2027 (proposé) | Avocat et juriste trouvés, modèle de mandat relu, pages légales publiées, déclaration CNDP faite | À faire : avocat et juriste à trouver |
+| J3 : pilote | Février 2027 (proposé) | 2 ou 3 agences utilisent la plateforme en conditions réelles ; leurs retours sont traités ; parcours Playwright verts | À faire |
+| J4 : lancement commercial | Mars 2027 | Checklist de lancement cochée, offre fondateur ouverte, vitrine publique | Date décidée le 2026-12-14 |
+| J5 : bilan à 6 mois | Septembre 2027 | Nombre d'agences et usage comparés à l'objectif | Objectif intermédiaire [à compléter] |
+| J6 : objectif à 12 mois | Mars 2028 | 50 agences clientes | Décidé le 2026-12-14 |
+
+## 2. Après le lancement
+
+À ordonner après le pilote, selon les retours des agences :
+- espace client, assistants IA en mode actif ;
+- API publique (coupée au lancement), Coop Habitat (coupée au lancement), applications mobiles (masquées au lancement) ;
+- statistique d'acquéreurs entre agences (refusée au lancement, à proposer en option avec l'accord des agences).
+
+## 3. Suivi
+
+- Rythme de revue de cette roadmap : [à compléter] (proposition : un point par semaine jusqu'au lancement, puis un par mois).
+- Un jalon atteint ou décalé est noté ici avec la date, et la raison dans le registre des changements (`03_registre_changements.md`).

@@ -1,3 +1,28 @@
+# Changelog — v0.71-documentation-vague-4-2026-12-14
+
+**Documentation : qualité, traçabilité et suivi (vague 4 du plan de documentation).** Aucun changement de code applicatif.
+
+- **`04_qa_prod/`** réécrit :
+  - `01_plan_qualite_tests.md` (remplace `01_testing_strategy.md`, resté sur Karma) : objectifs qualité, niveaux de test, règles propres au projet, ce que la CI bloque, écarts connus (tests frontend jamais lancés en CI à cause de Node 18, aucun seuil JaCoCo) ;
+  - `02_criteres_acceptation.md` (remplace `03_e2e_acceptance_mvp.md`) : critères `CA-<domaine>-NNN` reliés au test qui les prouve ; trois critères sans test (CA-ANN-002, CA-POR-002, CA-POR-005) ;
+  - `03_matrice_tracabilite.md`, générée par le nouveau script `scripts/docs/generer_matrice_tracabilite.py` (option `--check`) : exigences et tests par domaine ;
+  - `04_checklist_mise_en_production.md` (remplace `02_prod_readiness_checklist.md`) : avant chaque déploiement, et une fois avant le lancement ;
+  - `05_securite_conformite.md` (nouveau) : obligations (loi 09-08, loi 43-20, engagements envers les agences), contrôles en place et leurs tests, ce qui reste à faire avec le juriste ;
+  - `04_analyse_impact_isolation_agences.md` renommé `06_…`.
+- **`05_roadmap/`** : `01_roadmap_jalons.md` (remplace la roadmap par sprints : jalons J0 à J6 jusqu'au lancement de mars 2027 et aux 50 agences à 12 mois, dates intermédiaires proposées) ; backlog complété par les étapes 11 à 19 vers le lancement ; nouveaux `03_registre_changements.md`, `04_plan_communication.md`, `05_lecons_apprises.md` ; état d'avancement mis à jour (Flyway jusqu'à V198, prix fondateur, quota de messages, marque blanche).
+- **Exigences** : « ce qui reste à faire » mis à jour après les PR #139 à #143 ; EX-VIT-004 livré dans SF-02 ; statut de SF-08 à jour.
+- **Guides** : 139 notes de travail de `frontend/docs` et `backend/docs` archivées dans `docs/archive/guides/` ; 17 notes encore utiles restent en place.
+
+# Changelog — v0.70-prix-fondateur-quota-marque-2026-12-14
+
+**Code : décisions produit du 2026-12-14** (PR #139, #140, #142, #143), et module Annonces enrichi (PR #141). Migrations à lancer à la main en production (ADR 0007) : V192 à V195 (annonces), V196 (prix fondateur), V197 (quota de messages), V198 (couleurs de l'agence).
+
+- **Vitrine** : « Accès API » retiré, l'API publique étant coupée au lancement (PR #139).
+- **Prix fondateur** : −50 % sur les 12 premiers mois payés, par virement et par carte ; bandeau et prix barré sur la page Tarifs (PR #140, V196).
+- **Quota de messages** : compteur mensuel pour les agences qui envoient par le compte Atlas, alerte à 80 %, blocage au quota, pack de surplus ajouté par le super-admin ; les comptes propres de l'agence ne sont pas comptés. Paiement du pack pas encore branché (PR #142, V197).
+- **Marque blanche** : couleur principale et couleur d'accent de l'agence sur l'application et le portail, domaine propre avec vérification DNS, réglés par l'administrateur ; certificat à la demande et envoi des e-mails depuis l'adresse de l'agence restent à faire (PR #143, V198).
+- **Annonces** : catégories et caractéristiques, conditions de location, carte et géocodage, vidéo et visite 3D par liens, matching enrichi (PR #141, V192 à V195).
+
 # Changelog — v0.69-decisions-produit-messages-marque-2026-12-14
 
 **Documentation : décisions produit du 2026-12-14 après la vague 3.** Aucun changement de code.

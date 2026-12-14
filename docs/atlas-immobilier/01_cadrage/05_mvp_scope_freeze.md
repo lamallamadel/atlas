@@ -13,7 +13,7 @@
 
 Docs :
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md`
-- `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`
+- `docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md`
 
 ### 2) Vitrine corporate (B2B) — `biz.atlasia.<tld>`
 - Landing, pages verticales (Agences / Promoteurs), Tarifs, Démo.
@@ -66,7 +66,7 @@ Docs :
 
 ## Definition of Done (MVP)
 - Les scénarios “E2E Acceptance Criteria” sont réalisables fonctionnellement :
-  `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`
+  `docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md`
 - Les contrats API Pro/Public existent et sont cohérents avec les transitions.
 - L’arborescence & déploiement (MVP) documentés :
   `docs/atlas-immobilier/03_architecture/07_deploiement.md`

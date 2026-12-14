@@ -1,7 +1,7 @@
 # SF-08 Modules et paliers : ce que chaque agence peut utiliser, et à quel prix
 
 > **Type** : AS-IS  
-> **Statut** : Validé (décrit le code) ; prix fondateur et quotas par palier encore à faire  
+> **Statut** : Validé (décrit le code, prix fondateur et quotas par palier compris, livrés le 2026-12-14)  
 > **Source de vérité** : Oui (clés de modules, état par défaut, paliers commerciaux)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  

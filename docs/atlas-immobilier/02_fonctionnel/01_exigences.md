@@ -30,10 +30,10 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Modules et paliers | — | SF-08 | Must | — | Prix fondateur à coder |
 | Espace client | ECL | SF-12 | Should | EX-ECL-001 à 008 | — |
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
-| Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-004 à 007 |
+| Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-005 (certificat à la demande), EX-MB-006 (envoi depuis l'adresse de l'agence) |
 | Neuf, closing, score de conversion, prochaines actions | — | SF-08, SF-10 | Could (module à activer) | EX-IA-008 à 010 | — |
 | Coop Habitat | — | SF-11 | Won't (masqué) | — | Gouvernance, FIFO, allocation |
-| API publique | API | SF-12 | Won't (masquée) | EX-API-001 à 006 | EX-API-006 ; « Accès API » sur la vitrine |
+| API publique | API | SF-12 | Won't (masquée) | EX-API-001 à 006 | EX-API-006 |
 | Application mobile | — | — | Won't (masquée) | — | — |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
@@ -42,15 +42,14 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Exigence | Ce qui manque | Priorité | Qui |
 |---|---|---|---|
 | EX-MAN-007 | Faire valider le modèle de mandat par un juriste, puis passer `ATLAS_MANDATE_TEMPLATE_VALIDATED=true` | Must | Produit (juriste à trouver) |
-| EX-VIT-004 | Retirer « Accès API » de la vitrine, ou le présenter comme une option à venir | Must | Produit, puis développement |
-| EX-VIT-006 | Afficher le prix fondateur sur la page Tarifs, une fois codé dans `Plan` | Must | Produit, puis développement |
-| SF-08 | Coder le prix fondateur (taux, durée, conditions) | Must | Développement |
 | EX-MSG-013 | Écrire la procédure d'installation WhatsApp d'une nouvelle agence | Must | Produit |
-| EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Quotas validés (SF-08) ; compteur mensuel et mode « compte Atlas » livrés (V197) ; reste à ouvrir les comptes Meta et Twilio d'Atlas et à brancher le paiement du pack | Must | Produit, puis développement |
-| EX-MB-004 à 007 | Construire couleurs, domaine propre et écran d'administration de la marque (décidé le 2026-12-14 : tout, avec domaine) | Should | Développement |
+| EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Quotas validés (SF-08) ; compteur mensuel et mode « compte Atlas » livrés (PR #142, migration V197) ; reste à ouvrir les comptes Meta et Twilio d'Atlas et à brancher le paiement du pack | Must | Produit, puis développement |
+| EX-MB-005, 006 | Délivrer le certificat du domaine propre à la demande sur le serveur web, et envoyer les e-mails depuis l'adresse de l'agence ; couleurs, domaine et écran d'administration livrés (PR #143) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
 
 ## 4. Traçabilité
 
 Chaque spec relie ses exigences aux tests qui les vérifient (section « Critères et tests »). Une exigence sans test le dit dans sa colonne État.
+
+Vue d'ensemble : `04_qa_prod/03_matrice_tracabilite.md` (tests par domaine, générée par `scripts/docs/generer_matrice_tracabilite.py`) et `04_qa_prod/02_criteres_acceptation.md` (critères `CA-` reliés à un test nommé).

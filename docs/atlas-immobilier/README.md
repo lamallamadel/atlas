@@ -18,11 +18,16 @@ Atlas Immobilier est une plateforme CRM immobilière pour le marché marocain : 
 |---|---|
 | Ce qui existe aujourd’hui dans le code | `05_roadmap/00_etat_avancement_mvp.md` (seul document AS-IS d’ensemble) |
 | Ce qui reste à faire, dans l’ordre | `05_roadmap/02_backlog_mvp_execution.md` |
+| Les jalons jusqu’au lancement de mars 2027 | `05_roadmap/01_roadmap_jalons.md` |
+| Les changements de périmètre décidés, les leçons apprises | `05_roadmap/03_registre_changements.md`, `05_roadmap/05_lecons_apprises.md` |
 | Ce qui a changé, version par version | `CHANGELOG.md` |
 | Les codes, statuts et référentiels | `02_fonctionnel/00_nomenclature_codes.md` (fait foi) |
 | Les exigences et leur priorité pour le lancement | `02_fonctionnel/01_exigences.md` |
 | Les spécifications par domaine (portail, annonces, mandat, WhatsApp, IA…) | `02_fonctionnel/specs/README.md` |
 | Les règles métier | `02_fonctionnel/02_regles_metier.md` |
+| Comment c’est testé, et quel test prouve quel critère | `04_qa_prod/01_plan_qualite_tests.md`, `04_qa_prod/02_criteres_acceptation.md`, `04_qa_prod/03_matrice_tracabilite.md` |
+| Ce qui doit être vrai avant de mettre en production | `04_qa_prod/04_checklist_mise_en_production.md` |
+| Les obligations légales (loi 09-08, loi 43-20) et les contrôles qui y répondent | `04_qa_prod/05_securite_conformite.md` |
 | Le cas d’usage propriétaire et la bourse aux mandats | `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` |
 | L’architecture telle qu’elle est construite (arc42, C4) | `03_architecture/README.md` |
 | Les décisions d’architecture | `docs/adr/README.md` |
@@ -45,8 +50,8 @@ Spring Boot 4.0.3 / Java 25 · Angular 21 · services Python `brain/` (FastAPI) 
 | `02_fonctionnel/` | Spécifications fonctionnelles, règles métier, nomenclature, écrans |
 | `03_architecture/` | Architecture telle que construite (arc42, C4) : contexte et conteneurs, déploiement, sécurité et isolation des agences, référence API, modèle de données |
 | `03_technique/` | Conceptions détaillées encore valables : machine à états des dossiers, notifications, recherche, droits, audit, données de démo, écrans |
-| `04_qa_prod/` | Stratégie de test, scénarios d’acceptation, checklist de mise en production, analyses d’impact |
-| `05_roadmap/` | État d’avancement (AS-IS), roadmap, backlog |
+| `04_qa_prod/` | Plan qualité et tests, critères d’acceptation, matrice de traçabilité (générée), checklist de mise en production, sécurité et conformité, analyse d’impact de l’isolation des agences |
+| `05_roadmap/` | État d’avancement (AS-IS), roadmap par jalons, backlog, registre des changements, plan de communication, leçons apprises |
 | `_gabarits/` | Modèles de documents, en-tête standard, identifiants |
 | `CHANGELOG.md`, `VERSION.txt` | Journal des versions, version courante |
 | `docs/adr/` (hors de ce dossier) | Décisions d’architecture, index dans `README.md` |
