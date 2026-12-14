@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { VitrineService, ContactFormData, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,11 +7,13 @@ import {
   DsButtonComponent, 
   DsIconComponent, 
   DsSelectComponent, 
-  DsSelectOption,
   DsInputComponent,
   DsSkeletonComponent,
   DsCardComponent
 } from '../../../design-system';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { translatedOptions } from '../../../i18n/translated-options';
 
 @Component({
     selector: 'app-contact',
@@ -27,7 +29,8 @@ import {
       DsSelectComponent,
       DsInputComponent,
       DsSkeletonComponent,
-      DsCardComponent
+      DsCardComponent,
+      TranslatePipe
     ]
 })
 export class ContactComponent {
@@ -35,17 +38,18 @@ export class ContactComponent {
   submitted = false;
   errorMessage = '';
   readonly consentText = PUBLIC_CONTACT_CONSENT_TEXT;
+  private readonly i18n = inject(PortalI18nService);
 
   form: ContactFormData = { nom: '', email: '', tel: '', sujet: '', message: '', consent: false };
 
-  readonly sujetOptions: DsSelectOption[] = [
+  readonly sujetOptions = translatedOptions(this.i18n, [
     { value: '', label: 'Sélectionner un sujet…' },
     { value: 'demande_demo', label: 'Demande de démonstration' },
     { value: 'info_prix', label: 'Informations sur les tarifs' },
     { value: 'support_technique', label: 'Support technique' },
     { value: 'partenariat', label: 'Partenariat' },
-    { value: 'autre', label: 'Autre' }
-  ];
+    { value: 'autre', label: 'Autre sujet' }
+  ]);
 
   constructor(private vitrineService: VitrineService) {}
 

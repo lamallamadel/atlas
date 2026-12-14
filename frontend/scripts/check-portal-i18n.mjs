@@ -4,8 +4,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ROOTS = ['src/app/pages/portail', 'src/app/layout/public-layout', 'src/app/services/portail.service.ts'];
-const dict = readFileSync('src/app/i18n/portal-messages.ar.ts', 'utf8');
+const ROOTS = [
+  'src/app/pages/portail', 'src/app/layout/public-layout', 'src/app/services/portail.service.ts',
+  // Pages de la vitrine traduites (voir VITRINE_AR_PAGES).
+  'src/app/pages/vitrine/home', 'src/app/pages/vitrine/tarifs', 'src/app/pages/vitrine/demo',
+  'src/app/pages/vitrine/contact', 'src/app/pages/vitrine/shared/maroc-band.component.ts',
+];
+const dict = readFileSync('src/app/i18n/portal-messages.ar.ts', 'utf8')
+  + readFileSync('src/app/i18n/vitrine-messages.ar.ts', 'utf8');
 const keys = new Set();
 for (const m of dict.matchAll(/^\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*:/gm)) {
   keys.add((m[1] ?? m[2]).replace(/\\(['"\\])/g, '$1'));
