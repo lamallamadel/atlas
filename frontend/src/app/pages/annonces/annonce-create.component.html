@@ -126,10 +126,58 @@
             </form>
           }
 
-          <!-- Step 3: Photos -->
+          <!-- Step 3: Caractéristiques -->
           @if (activeStepIndex() === 2) {
+            <form [formGroup]="stepFeaturesGroup" class="step-form ds-form-stack" aria-labelledby="stepf-title">
+              <h2 id="stepf-title" class="step-title" style="margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">3. Caractéristiques</h2>
+              <p style="margin: 0 0 24px; font-size: 14px; color: var(--ds-text-muted);">Tout est facultatif : ce que vous ne renseignez pas n'est pas affiché.</p>
+
+              <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                @if (showRooms) {
+                  <ds-input label="Pièces" type="number" formControlName="rooms" placeholder="ex : 4" [error]="getFieldError(stepFeaturesGroup, 'rooms')"></ds-input>
+                }
+                @if (showBedrooms) {
+                  <ds-input label="Chambres" type="number" formControlName="bedrooms" placeholder="ex : 2" [error]="getFieldError(stepFeaturesGroup, 'bedrooms')"></ds-input>
+                  <ds-input label="Salles de bain" type="number" formControlName="bathrooms" placeholder="ex : 1" [error]="getFieldError(stepFeaturesGroup, 'bathrooms')"></ds-input>
+                }
+                @if (showRooms) {
+                  <ds-input label="Étage" type="number" formControlName="floor" placeholder="0 = rez-de-chaussée" [error]="getFieldError(stepFeaturesGroup, 'floor')"></ds-input>
+                  <ds-input label="Étages de l'immeuble" type="number" formControlName="totalFloors" [error]="getFieldError(stepFeaturesGroup, 'totalFloors')"></ds-input>
+                  <ds-input label="Année de construction" type="number" formControlName="yearBuilt" placeholder="ex : 2015" [error]="getFieldError(stepFeaturesGroup, 'yearBuilt')"></ds-input>
+                }
+                @if (showLand) {
+                  <ds-input label="Surface du terrain (m²)" type="number" formControlName="landSurface" [error]="getFieldError(stepFeaturesGroup, 'landSurface')"></ds-input>
+                }
+                @if (showFurnished) {
+                  <ds-select label="Ameublement" [options]="furnishedOptions" formControlName="furnished"></ds-select>
+                }
+                <ds-select label="État du bien" [options]="conditionOptions" formControlName="propertyCondition"></ds-select>
+              </div>
+
+              <fieldset class="features-fieldset" style="border: 0; padding: 0; margin: 24px 0 0;">
+                <legend style="font-weight: 600; margin-bottom: 12px;">Équipements</legend>
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
+                  @for (f of featureOptions; track f.value) {
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                      <input type="checkbox" [checked]="isFeatureChecked(f.value)"
+                        (change)="toggleFeature(f.value, $any($event.target).checked)" />
+                      {{ f.label }}
+                    </label>
+                  }
+                </div>
+              </fieldset>
+
+              <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
+                <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
+                <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>
+              </div>
+            </form>
+          }
+
+          <!-- Step 4: Photos -->
+          @if (activeStepIndex() === 3) {
             <form [formGroup]="step3FormGroup" class="step-form ds-form-stack" aria-labelledby="step3-title">
-              <h2 id="step3-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">3. Photos</h2>
+              <h2 id="step3-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">4. Photos</h2>
               
               <div class="photos-section ds-form-stack">
                 <!-- Drag and Drop Zone -->

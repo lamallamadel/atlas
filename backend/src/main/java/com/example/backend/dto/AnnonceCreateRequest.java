@@ -3,6 +3,8 @@ package com.example.backend.dto;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -51,6 +53,41 @@ public class AnnonceCreateRequest {
     private Map<String, Object> rulesJson;
 
     private Map<String, Object> meta;
+
+    @Min(0)
+    @Max(100)
+    private Integer rooms;
+
+    @Min(0)
+    @Max(100)
+    private Integer bedrooms;
+
+    @Min(0)
+    @Max(100)
+    private Integer bathrooms;
+
+    @Min(-5)
+    @Max(200)
+    private Integer floor;
+
+    @Min(0)
+    @Max(200)
+    private Integer totalFloors;
+
+    @Min(1800)
+    @Max(2100)
+    private Integer yearBuilt;
+
+    private Boolean furnished;
+
+    @Size(max = 20)
+    private String propertyCondition;
+
+    @DecimalMin("0.0")
+    private Double landSurface;
+
+    @Size(max = 30)
+    private List<String> features;
 
     public AnnonceCreateRequest() {}
 
@@ -156,5 +193,85 @@ public class AnnonceCreateRequest {
 
     public void setStatus(AnnonceStatus status) {
         this.status = status;
+    }
+
+    public Integer getRooms() {
+        return rooms;
+    }
+
+    public void setRooms(Integer rooms) {
+        this.rooms = rooms;
+    }
+
+    public Integer getBedrooms() {
+        return bedrooms;
+    }
+
+    public void setBedrooms(Integer bedrooms) {
+        this.bedrooms = bedrooms;
+    }
+
+    public Integer getBathrooms() {
+        return bathrooms;
+    }
+
+    public void setBathrooms(Integer bathrooms) {
+        this.bathrooms = bathrooms;
+    }
+
+    public Integer getFloor() {
+        return floor;
+    }
+
+    public void setFloor(Integer floor) {
+        this.floor = floor;
+    }
+
+    public Integer getTotalFloors() {
+        return totalFloors;
+    }
+
+    public void setTotalFloors(Integer totalFloors) {
+        this.totalFloors = totalFloors;
+    }
+
+    public Integer getYearBuilt() {
+        return yearBuilt;
+    }
+
+    public void setYearBuilt(Integer yearBuilt) {
+        this.yearBuilt = yearBuilt;
+    }
+
+    public Boolean getFurnished() {
+        return furnished;
+    }
+
+    public void setFurnished(Boolean furnished) {
+        this.furnished = furnished;
+    }
+
+    public String getPropertyCondition() {
+        return propertyCondition;
+    }
+
+    public void setPropertyCondition(String propertyCondition) {
+        this.propertyCondition = propertyCondition;
+    }
+
+    public Double getLandSurface() {
+        return landSurface;
+    }
+
+    public void setLandSurface(Double landSurface) {
+        this.landSurface = landSurface;
+    }
+
+    public List<String> getFeatures() {
+        return features;
+    }
+
+    public void setFeatures(List<String> features) {
+        this.features = features;
     }
 }

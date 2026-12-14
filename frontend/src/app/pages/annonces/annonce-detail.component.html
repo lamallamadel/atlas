@@ -55,7 +55,7 @@
         <p class="ad-detail-meta">
           @if (annonce.city) { <span>{{ annonce.city }}</span> }
           @if (annonce.city && annonce.category) { <span class="ad-sep">·</span> }
-          @if (annonce.category) { <span>{{ annonce.category }}</span> }
+          @if (annonce.category) { <span>{{ categoryLabel(annonce.category) }}</span> }
         </p>
       </div>
       <ds-badge status="neutral">{{ statusLabel(annonce.status) }}</ds-badge>
@@ -75,8 +75,6 @@
       <ds-card elevation="xs" class="ad-info-card">
         <div class="ad-card-label">Référence</div>
         <div class="ad-card-value">#{{ annonce.id }}</div>
-        <div class="ad-card-label" style="margin-top:12px">Organisation</div>
-        <div class="ad-card-value">{{ annonce.orgId }}</div>
       </ds-card>
 
       <ds-card elevation="xs" class="ad-info-card">
@@ -94,6 +92,26 @@
       </ds-card>
 
     </div>
+
+    <!-- Caractéristiques déclarées -->
+    @if (facts.length > 0 || (annonce.features && annonce.features.length > 0)) {
+      <ds-card elevation="xs" class="ad-description-card">
+        <h2 class="ad-section-title">Caractéristiques</h2>
+        <dl class="ad-facts" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 24px;margin:0">
+          @for (f of facts; track f.label) {
+            <div><dt class="ad-card-label">{{ f.label }}</dt><dd class="ad-card-value" style="margin:0">{{ f.value }}</dd></div>
+          }
+        </dl>
+        @if (annonce.features && annonce.features.length > 0) {
+          <h3 class="ad-card-label" style="margin:20px 0 8px">Équipements</h3>
+          <ul style="display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0">
+            @for (code of annonce.features; track code) {
+              <li><ds-badge status="neutral">{{ featureLabel(code) }}</ds-badge></li>
+            }
+          </ul>
+        }
+      </ds-card>
+    }
 
     <!-- Publication : qualité, doublon/fraude, publier · suspendre · archiver -->
     <app-annonce-publication-panel #publication [annonceId]="annonce.id" (changed)="loadAnnonce()"></app-annonce-publication-panel>

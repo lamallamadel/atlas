@@ -63,8 +63,8 @@ export interface AnnonceResponse {
   orgId: string;
   title: string;
   description?: string;
-  category?: string; // APARTMENT/HOUSE/STUDIO/COMMERCIAL
-  type?: string;     // SALE/RENT/LEASE/EXCHANGE
+  category?: string; // voir CATEGORY_OPTIONS (utils/annonce-referentials)
+  type?: string;     // SALE/RENT/EXCHANGE (RENTAL/LEASE : anciennes annonces)
   address?: string;
   surface?: number;
   city?: string;
@@ -74,6 +74,18 @@ export interface AnnonceResponse {
   photos?: string[];
   rulesJson?: any;
   meta?: any;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: number;
+  totalFloors?: number;
+  yearBuilt?: number;
+  furnished?: boolean;
+  /** neuf | bon_etat | a_rafraichir | a_renover */
+  propertyCondition?: string;
+  landSurface?: number;
+  /** Codes d'équipements (voir utils/annonce-referentials). */
+  features?: string[];
   aiScore?: number;
   aiScoreDetails?: string;
   fraudScore?: number;
@@ -101,6 +113,18 @@ export interface AnnonceCreateRequest {
   photos?: string[];
   rulesJson?: any;
   meta?: any;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: number;
+  totalFloors?: number;
+  yearBuilt?: number;
+  furnished?: boolean;
+  /** neuf | bon_etat | a_rafraichir | a_renover */
+  propertyCondition?: string;
+  landSurface?: number;
+  /** Codes d'équipements (voir utils/annonce-referentials). */
+  features?: string[];
 }
 
 export interface AnnonceUpdateRequest {
@@ -117,6 +141,18 @@ export interface AnnonceUpdateRequest {
   photos?: string[];
   rulesJson?: any;
   meta?: any;
+  rooms?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  floor?: number;
+  totalFloors?: number;
+  yearBuilt?: number;
+  furnished?: boolean;
+  /** neuf | bon_etat | a_rafraichir | a_renover */
+  propertyCondition?: string;
+  landSurface?: number;
+  /** Codes d'équipements (voir utils/annonce-referentials). */
+  features?: string[];
 }
 
 export interface Page<T> {

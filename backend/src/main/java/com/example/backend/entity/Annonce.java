@@ -134,6 +134,37 @@ public class Annonce extends BaseEntity {
     @Column(name = "moderated_at")
     private LocalDateTime moderatedAt;
 
+    @Column(name = "rooms")
+    private Integer rooms;
+
+    @Column(name = "bedrooms")
+    private Integer bedrooms;
+
+    @Column(name = "bathrooms")
+    private Integer bathrooms;
+
+    @Column(name = "floor")
+    private Integer floor;
+
+    @Column(name = "total_floors")
+    private Integer totalFloors;
+
+    @Column(name = "year_built")
+    private Integer yearBuilt;
+
+    @Column(name = "furnished")
+    private Boolean furnished;
+
+    @Column(name = "property_condition")
+    private String propertyCondition;
+
+    @Column(name = "land_surface")
+    private Double landSurface;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "features_json")
+    private List<String> features;
+
     public Long getId() {
         return id;
     }
@@ -389,5 +420,85 @@ public class Annonce extends BaseEntity {
 
     public void setMandateId(Long mandateId) {
         this.mandateId = mandateId;
+    }
+
+    public Integer getRooms() {
+        return rooms;
+    }
+
+    public void setRooms(Integer rooms) {
+        this.rooms = rooms;
+    }
+
+    public Integer getBedrooms() {
+        return bedrooms;
+    }
+
+    public void setBedrooms(Integer bedrooms) {
+        this.bedrooms = bedrooms;
+    }
+
+    public Integer getBathrooms() {
+        return bathrooms;
+    }
+
+    public void setBathrooms(Integer bathrooms) {
+        this.bathrooms = bathrooms;
+    }
+
+    public Integer getFloor() {
+        return floor;
+    }
+
+    public void setFloor(Integer floor) {
+        this.floor = floor;
+    }
+
+    public Integer getTotalFloors() {
+        return totalFloors;
+    }
+
+    public void setTotalFloors(Integer totalFloors) {
+        this.totalFloors = totalFloors;
+    }
+
+    public Integer getYearBuilt() {
+        return yearBuilt;
+    }
+
+    public void setYearBuilt(Integer yearBuilt) {
+        this.yearBuilt = yearBuilt;
+    }
+
+    public Boolean getFurnished() {
+        return furnished;
+    }
+
+    public void setFurnished(Boolean furnished) {
+        this.furnished = furnished;
+    }
+
+    public String getPropertyCondition() {
+        return propertyCondition;
+    }
+
+    public void setPropertyCondition(String propertyCondition) {
+        this.propertyCondition = propertyCondition;
+    }
+
+    public Double getLandSurface() {
+        return landSurface;
+    }
+
+    public void setLandSurface(Double landSurface) {
+        this.landSurface = landSurface;
+    }
+
+    public List<String> getFeatures() {
+        return features;
+    }
+
+    public void setFeatures(List<String> features) {
+        this.features = features;
     }
 }

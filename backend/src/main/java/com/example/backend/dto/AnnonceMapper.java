@@ -1,8 +1,12 @@
 package com.example.backend.dto;
 
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.enums.AnnonceFeature;
 import com.example.backend.entity.enums.AnnonceStatus;
+import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class AnnonceMapper {
@@ -21,6 +25,17 @@ public class AnnonceMapper {
         annonce.setPhotos(request.getPhotos());
         annonce.setRulesJson(request.getRulesJson());
         annonce.setMeta(request.getMeta());
+        annonce.setRooms(request.getRooms());
+        annonce.setBedrooms(request.getBedrooms());
+        annonce.setBathrooms(request.getBathrooms());
+        annonce.setFloor(request.getFloor());
+        annonce.setTotalFloors(request.getTotalFloors());
+        annonce.setYearBuilt(request.getYearBuilt());
+        annonce.setFurnished(request.getFurnished());
+        annonce.setPropertyCondition(request.getPropertyCondition());
+        annonce.setLandSurface(request.getLandSurface());
+        annonce.setFeatures(cleanFeatures(request.getFeatures()));
+        checkCondition(annonce.getPropertyCondition());
         annonce.setStatus(request.getStatus() != null ? request.getStatus() : AnnonceStatus.DRAFT);
         return annonce;
     }
@@ -62,6 +77,37 @@ public class AnnonceMapper {
         if (request.getMeta() != null) {
             annonce.setMeta(request.getMeta());
         }
+        if (request.getRooms() != null) {
+            annonce.setRooms(request.getRooms());
+        }
+        if (request.getBedrooms() != null) {
+            annonce.setBedrooms(request.getBedrooms());
+        }
+        if (request.getBathrooms() != null) {
+            annonce.setBathrooms(request.getBathrooms());
+        }
+        if (request.getFloor() != null) {
+            annonce.setFloor(request.getFloor());
+        }
+        if (request.getTotalFloors() != null) {
+            annonce.setTotalFloors(request.getTotalFloors());
+        }
+        if (request.getYearBuilt() != null) {
+            annonce.setYearBuilt(request.getYearBuilt());
+        }
+        if (request.getFurnished() != null) {
+            annonce.setFurnished(request.getFurnished());
+        }
+        if (request.getPropertyCondition() != null) {
+            annonce.setPropertyCondition(request.getPropertyCondition());
+        }
+        if (request.getLandSurface() != null) {
+            annonce.setLandSurface(request.getLandSurface());
+        }
+        if (request.getFeatures() != null) {
+            annonce.setFeatures(cleanFeatures(request.getFeatures()));
+        }
+        checkCondition(annonce.getPropertyCondition());
         if (request.getStatus() != null) {
             annonce.setStatus(request.getStatus());
         }
@@ -84,6 +130,16 @@ public class AnnonceMapper {
         response.setPhotos(annonce.getPhotos());
         response.setRulesJson(annonce.getRulesJson());
         response.setMeta(annonce.getMeta());
+        response.setRooms(annonce.getRooms());
+        response.setBedrooms(annonce.getBedrooms());
+        response.setBathrooms(annonce.getBathrooms());
+        response.setFloor(annonce.getFloor());
+        response.setTotalFloors(annonce.getTotalFloors());
+        response.setYearBuilt(annonce.getYearBuilt());
+        response.setFurnished(annonce.getFurnished());
+        response.setPropertyCondition(annonce.getPropertyCondition());
+        response.setLandSurface(annonce.getLandSurface());
+        response.setFeatures(annonce.getFeatures());
         response.setAiScore(annonce.getAiScore());
         response.setAiScoreDetails(annonce.getAiScoreDetails());
         response.setFraudScore(annonce.getFraudScore());
@@ -97,5 +153,33 @@ public class AnnonceMapper {
         response.setCreatedBy(annonce.getCreatedBy());
         response.setUpdatedBy(annonce.getUpdatedBy());
         return response;
+    }
+
+    /** Codes connus uniquement, sans doublon ; un code inconnu est refusé (400). */
+    static List<String> cleanFeatures(List<String> codes) {
+        if (codes == null) {
+            return null;
+        }
+        List<String> clean = new java.util.ArrayList<>();
+        for (String c : codes) {
+            String code = c == null ? "" : c.trim();
+            if (!AnnonceFeature.isKnown(code)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "FEATURE_UNKNOWN: équipement inconnu « " + c + " »");
+            }
+            if (!clean.contains(code)) {
+                clean.add(code);
+            }
+        }
+        return clean;
+    }
+
+    static void checkCondition(String condition) {
+        if (condition != null && !AnnonceFeature.CONDITIONS.contains(condition)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "CONDITION_UNKNOWN: état inconnu « " + condition + " »");
+        }
     }
 }

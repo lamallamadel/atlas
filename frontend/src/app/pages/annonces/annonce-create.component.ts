@@ -21,6 +21,10 @@ import {
   StageStepperComponent,
   DsStage
 } from '../../design-system';
+import {
+  CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS,
+  showsBedrooms, showsFurnished, showsRooms
+} from '../../utils/annonce-referentials';
 
 @Component({
     selector: 'app-annonce-create',
@@ -54,6 +58,7 @@ export class AnnonceCreateComponent implements OnInit {
   step1FormGroup!: FormGroup;
   step2FormGroup!: FormGroup;
   step3FormGroup!: FormGroup;
+  stepFeaturesGroup!: FormGroup;
 
   isEditMode = false;
   annonceId: number | null = null;
@@ -73,18 +78,14 @@ export class AnnonceCreateComponent implements OnInit {
     { value: AnnonceStatus.ARCHIVED, label: 'Archivée' }
   ];
 
-  readonly categoryOptions: DsSelectOption[] = [
-    { value: 'APARTMENT', label: 'Appartement' },
-    { value: 'HOUSE', label: 'Maison' },
-    { value: 'STUDIO', label: 'Studio' },
-    { value: 'COMMERCIAL', label: 'Commercial' }
-  ];
-
-  readonly typeOptions: DsSelectOption[] = [
-    { value: 'SALE', label: 'Vente' },
-    { value: 'RENT', label: 'Location' },
-    { value: 'LEASE', label: 'Bail' },
-    { value: 'EXCHANGE', label: 'Échange' }
+  readonly categoryOptions: DsSelectOption[] = CATEGORY_OPTIONS;
+  readonly typeOptions: DsSelectOption[] = TYPE_OPTIONS;
+  readonly featureOptions = FEATURE_OPTIONS;
+  readonly conditionOptions: DsSelectOption[] = [{ value: '', label: 'Non précisé' }, ...CONDITION_OPTIONS];
+  readonly furnishedOptions: DsSelectOption[] = [
+    { value: '', label: 'Non précisé' },
+    { value: 'yes', label: 'Meublé' },
+    { value: 'no', label: 'Non meublé' }
   ];
 
   dragDropActive = false;
@@ -94,7 +95,8 @@ export class AnnonceCreateComponent implements OnInit {
   readonly stages = computed<DsStage[]>(() => [
     { label: 'Infos de base', state: this.getStageState(0) },
     { label: 'Localisation', state: this.getStageState(1) },
-    { label: 'Photos', state: this.getStageState(2) }
+    { label: 'Caractéristiques', state: this.getStageState(2) },
+    { label: 'Photos', state: this.getStageState(3) }
   ]);
 
   private getStageState(index: number): 'done' | 'current' | 'upcoming' {
@@ -123,9 +125,59 @@ export class AnnonceCreateComponent implements OnInit {
       surface: [null, [Validators.min(0)]]
     });
 
+    this.stepFeaturesGroup = this.fb.group({
+      rooms: [null, [Validators.min(0), Validators.max(100)]],
+      bedrooms: [null, [Validators.min(0), Validators.max(100)]],
+      bathrooms: [null, [Validators.min(0), Validators.max(100)]],
+      floor: [null, [Validators.min(-5), Validators.max(200)]],
+      totalFloors: [null, [Validators.min(0), Validators.max(200)]],
+      yearBuilt: [null, [Validators.min(1800), Validators.max(2100)]],
+      landSurface: [null, [Validators.min(0)]],
+      furnished: [''],
+      propertyCondition: ['']
+    });
+
     this.step3FormGroup = this.fb.group({
       photos: this.fb.array([])
     });
+  }
+
+  /** Équipements cochés (codes). */
+  selectedFeatures = new Set<string>();
+
+  get category(): string {
+    return this.step1FormGroup?.get('category')?.value ?? '';
+  }
+  get showRooms(): boolean { return showsRooms(this.category); }
+  get showBedrooms(): boolean { return showsBedrooms(this.category); }
+  get showFurnished(): boolean { return showsFurnished(this.category); }
+  get showLand(): boolean { return ['LAND', 'HOUSE', 'VILLA', 'FARM'].includes(this.category); }
+
+  isFeatureChecked(code: string): boolean { return this.selectedFeatures.has(code); }
+
+  toggleFeature(code: string, checked: boolean): void {
+    if (checked) this.selectedFeatures.add(code); else this.selectedFeatures.delete(code);
+  }
+
+  /** Seuls les champs renseignés (et pertinents pour la catégorie) partent au serveur. */
+  private featuresPayload(): Partial<AnnonceCreateRequest> {
+    const v = this.stepFeaturesGroup.value;
+    const num = (x: unknown): number | undefined => (x === null || x === '' || x === undefined ? undefined : Number(x));
+    const out: Partial<AnnonceCreateRequest> = {
+      floor: num(v.floor),
+      totalFloors: num(v.totalFloors),
+      yearBuilt: num(v.yearBuilt),
+      landSurface: this.showLand ? num(v.landSurface) : undefined,
+      propertyCondition: v.propertyCondition || undefined,
+      features: [...this.selectedFeatures]
+    };
+    if (this.showRooms) out.rooms = num(v.rooms);
+    if (this.showBedrooms) {
+      out.bedrooms = num(v.bedrooms);
+      out.bathrooms = num(v.bathrooms);
+    }
+    if (this.showFurnished && v.furnished) out.furnished = v.furnished === 'yes';
+    return out;
   }
 
   newPhotoUrl = '';
@@ -260,6 +312,19 @@ export class AnnonceCreateComponent implements OnInit {
           surface: annonce.surface
         });
 
+        this.stepFeaturesGroup.patchValue({
+          rooms: annonce.rooms ?? null,
+          bedrooms: annonce.bedrooms ?? null,
+          bathrooms: annonce.bathrooms ?? null,
+          floor: annonce.floor ?? null,
+          totalFloors: annonce.totalFloors ?? null,
+          yearBuilt: annonce.yearBuilt ?? null,
+          landSurface: annonce.landSurface ?? null,
+          furnished: annonce.furnished === true ? 'yes' : annonce.furnished === false ? 'no' : '',
+          propertyCondition: annonce.propertyCondition || ''
+        });
+        this.selectedFeatures = new Set(annonce.features ?? []);
+
         if (annonce.photos && annonce.photos.length > 0) {
           const photosArray = this.step3FormGroup.get('photos') as FormArray;
           photosArray.clear();
@@ -310,7 +375,8 @@ export class AnnonceCreateComponent implements OnInit {
     switch (this.activeStepIndex()) {
       case 0: return this.step1FormGroup;
       case 1: return this.step2FormGroup;
-      case 2: return this.step3FormGroup;
+      case 2: return this.stepFeaturesGroup;
+      case 3: return this.step3FormGroup;
       default: return this.step1FormGroup;
     }
   }
@@ -321,6 +387,7 @@ export class AnnonceCreateComponent implements OnInit {
     if (
       this.step1FormGroup.invalid ||
       this.step2FormGroup.invalid ||
+      this.stepFeaturesGroup.invalid ||
       this.step3FormGroup.invalid
     ) {
       this.toastService.error('Certaines étapes contiennent des erreurs.');
@@ -355,6 +422,7 @@ export class AnnonceCreateComponent implements OnInit {
 
       currency: 'MAD', // marché marocain : dirham
       photos: this.step3FormGroup.value.photos,
+      ...this.featuresPayload(),
       meta: { source: 'wizard' }
     };
 
@@ -390,6 +458,7 @@ export class AnnonceCreateComponent implements OnInit {
       price: step2Value.price !== null && step2Value.price !== '' ? step2Value.price : undefined,
 
       photos: this.step3FormGroup.value.photos,
+      ...this.featuresPayload(),
       meta: { source: 'wizard-edit' }
     };
 
@@ -438,6 +507,7 @@ export class AnnonceCreateComponent implements OnInit {
   markAllFormGroupsTouched(): void {
     this.markFormGroupTouched(this.step1FormGroup);
     this.markFormGroupTouched(this.step2FormGroup);
+    this.markFormGroupTouched(this.stepFeaturesGroup);
     this.markFormGroupTouched(this.step3FormGroup);
   }
 
@@ -495,7 +565,14 @@ export class AnnonceCreateComponent implements OnInit {
       price: 'Prix',
       city: 'Ville',
       address: 'Adresse',
-      surface: 'Surface'
+      surface: 'Surface',
+      rooms: 'Le nombre de pièces',
+      bedrooms: 'Le nombre de chambres',
+      bathrooms: 'Le nombre de salles de bain',
+      floor: 'L\'étage',
+      totalFloors: 'Le nombre d\'étages',
+      yearBuilt: 'L\'année de construction',
+      landSurface: 'La surface du terrain'
     };
     return labels[fieldName] || fieldName;
   }
@@ -512,6 +589,8 @@ export class AnnonceCreateComponent implements OnInit {
       case 1:
         return this.step2FormGroup.valid;
       case 2:
+        return this.stepFeaturesGroup.valid;
+      case 3:
         return this.step3FormGroup.valid;
       default:
         return false;

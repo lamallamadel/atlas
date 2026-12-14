@@ -61,13 +61,13 @@ describe('AnnonceCreateComponent', () => {
     expect(component.isEditMode).toBe(false);
   });
 
-  it('has no step asking agents to type JSON: three steps, and the photos step creates the listing', () => {
-    expect(component.stages().map(st => st.label)).toEqual(['Infos de base', 'Localisation', 'Photos']);
+  it('has no step asking agents to type JSON: four steps, and the photos step creates the listing', () => {
+    expect(component.stages().map(st => st.label)).toEqual(['Infos de base', 'Localisation', 'Caractéristiques', 'Photos']);
     expect(fixture.nativeElement.textContent).not.toContain('JSON');
 
     component.step1FormGroup.patchValue({ title: 'Appartement Malabata', description: 'Trois pièces lumineux, vue mer.', category: 'APARTMENT', annonceType: 'SALE' });
     component.step2FormGroup.patchValue({ city: 'Tanger', address: 'Malabata', surface: 82, price: 1150000 });
-    component.activeStepIndex.set(2);
+    component.activeStepIndex.set(3);
     fixture.detectChanges();
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
     const create = buttons.find(b => (b.textContent ?? '').includes('Créer l\'annonce'));
@@ -77,5 +77,32 @@ describe('AnnonceCreateComponent', () => {
     expect(annonceApiService.create).toHaveBeenCalledTimes(1);
     const request = annonceApiService.create.mock.calls[0][0];
     expect(request).not.toHaveProperty('rulesJson');
+  });
+});
+
+describe('AnnonceCreateComponent features step', () => {
+  it('sends only the declared features and hides rooms for land', async () => {
+    const create = vi.fn().mockReturnValue(of({ id: 1 } as any));
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    f.detectChanges();
+
+    c.step1FormGroup.patchValue({ title: 'Terrain constructible', category: 'LAND', annonceType: 'SALE' });
+    expect(c.showRooms).toBe(false);
+    c.stepFeaturesGroup.patchValue({ rooms: 5, landSurface: 800, floor: null });
+    c.toggleFeature('jardin', true);
+    c.createAnnonce();
+
+    const req = create.mock.calls[0][0];
+    expect(req.rooms).toBeUndefined();
+    expect(req.landSurface).toBe(800);
+    expect(req.features).toEqual(['jardin']);
+    expect(req.furnished).toBeUndefined();
   });
 });
