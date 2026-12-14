@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ApiAccessSettingsComponent, webhookUrlError } from './acces-api-settings.component';
 import { DeveloperPortalApiService } from '../../services/developer-portal-api.service';
+import { FeatureService } from '../../services/feature.service';
 import { ApiKey, ApiKeyStatus, ApiTier, WebhookStatus, WebhookSubscription } from '../../models/api-marketplace.models';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -16,7 +17,7 @@ function hook(id: number, status = WebhookStatus.ACTIVE): WebhookSubscription {
   return { id, name: 'ERP', url: 'https://erp.example.ma/hooks', eventType: 'dossier.created', status, failureCount: 1, successCount: 9, createdAt: '2026-12-01T10:00:00' };
 }
 
-function setup(over: Partial<Record<keyof DeveloperPortalApiService, unknown>> = {}) {
+function setup(over: Partial<Record<keyof DeveloperPortalApiService, unknown>> = {}, publicApi = true) {
   const api = {
     listApiKeys: vi.fn(() => of([key(1), key(2, ApiKeyStatus.REVOKED)])),
     createApiKey: vi.fn(() => of({ ...key(3), plainTextKey: 'atlas_secret_value_1234567890' })),
@@ -33,7 +34,11 @@ function setup(over: Partial<Record<keyof DeveloperPortalApiService, unknown>> =
   };
   TestBed.configureTestingModule({
     imports: [ApiAccessSettingsComponent],
-    providers: [provideRouter([]), { provide: DeveloperPortalApiService, useValue: api }],
+    providers: [
+      provideRouter([]),
+      { provide: DeveloperPortalApiService, useValue: api },
+      { provide: FeatureService, useValue: { isEnabled: (k: string) => k !== 'addon.public_api' || publicApi } },
+    ],
   });
   const fixture = TestBed.createComponent(ApiAccessSettingsComponent);
   fixture.detectChanges();
@@ -47,6 +52,15 @@ function button(el: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('Paramètres → Accès API', () => {
+  it('keeps the keys (Mubawab and Avito feeds) but hides dossiers and webhooks without the public API module', () => {
+    const { el, api } = setup({}, false);
+    expect(el.querySelectorAll('[data-testid="api-key"]').length).toBe(2);
+    expect(text(el)).toContain('/syndication/mubawab');
+    expect(text(el)).not.toContain('/api/public/v1/dossiers');
+    expect(text(el)).not.toContain('Webhooks');
+    expect(api.listWebhooks).not.toHaveBeenCalled();
+  });
+
   it('lists the keys in French and explains how to call the API', () => {
     const { el } = setup();
     const keys = Array.from(el.querySelectorAll('[data-testid="api-key"]')).map((e) => text(e));

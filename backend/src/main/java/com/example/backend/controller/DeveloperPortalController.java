@@ -1,6 +1,8 @@
 package com.example.backend.controller;
 
 import com.example.backend.dto.*;
+import com.example.backend.entitlement.Feature;
+import com.example.backend.entitlement.RequiresFeature;
 import com.example.backend.entity.WebhookSubscriptionEntity;
 import com.example.backend.service.ApiKeyService;
 import com.example.backend.service.ApiUsageTrackingService;
@@ -139,6 +141,7 @@ public class DeveloperPortalController {
         return ResponseEntity.ok(usage);
     }
 
+    @RequiresFeature(Feature.ADDON_PUBLIC_API)
     @PostMapping("/webhooks")
     @Operation(summary = "Create webhook subscription", description = "Subscribe to webhook events")
     public ResponseEntity<WebhookSubscriptionResponse> createWebhookSubscription(
@@ -157,6 +160,7 @@ public class DeveloperPortalController {
         return ResponseEntity.ok(WebhookSubscriptionResponse.from(subscription, true));
     }
 
+    @RequiresFeature(Feature.ADDON_PUBLIC_API)
     @GetMapping("/webhooks")
     @Operation(
             summary = "List webhook subscriptions",
@@ -171,6 +175,7 @@ public class DeveloperPortalController {
         return ResponseEntity.ok(subscriptions);
     }
 
+    @RequiresFeature(Feature.ADDON_PUBLIC_API)
     @GetMapping("/webhooks/{id}")
     @Operation(
             summary = "Get webhook subscription",
@@ -186,6 +191,7 @@ public class DeveloperPortalController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @RequiresFeature(Feature.ADDON_PUBLIC_API)
     @PatchMapping("/webhooks/{id}/status")
     @Operation(
             summary = "Update webhook status",
@@ -207,6 +213,7 @@ public class DeveloperPortalController {
         return ResponseEntity.noContent().build();
     }
 
+    @RequiresFeature(Feature.ADDON_PUBLIC_API)
     @DeleteMapping("/webhooks/{id}")
     @Operation(
             summary = "Delete webhook subscription",
@@ -219,6 +226,7 @@ public class DeveloperPortalController {
         return ResponseEntity.noContent().build();
     }
 
+    @RequiresFeature(Feature.ADDON_PUBLIC_API)
     @GetMapping("/webhooks/{id}/deliveries")
     @Operation(
             summary = "Get webhook deliveries",

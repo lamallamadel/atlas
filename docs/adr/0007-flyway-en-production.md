@@ -1,10 +1,37 @@
 # ADR 0007 — Migrations Flyway en production
 
-- Statut : **proposé** (décision d'Adel attendue ; rien n'est changé en production par ce document)
-- Date : 2026-12-08
+- Statut : **accepté** le 2026-12-14 : option C, migrations lancées à la main (décision d'Adel)
+- Date : 2026-12-08 (proposé), 2026-12-14 (accepté)
 - Origine : point ouvert du lot de tests T3
 
-## Contexte : ce que fait le dépôt aujourd'hui
+## Décision (2026-12-14)
+
+**Option C : les migrations de production se lancent à la main**, avant le déploiement du backend
+qui en a besoin, avec `infra/scripts/migrate-postgres.sh` :
+
+1. `infra/scripts/migrate-postgres.sh info` : état de chaque migration (lecture seule).
+2. `infra/scripts/migrate-postgres.sh migrate` : montre l'état, demande de taper `OUI`, sauvegarde la
+   base (`backup-postgres.sh avant-migration`), applique les migrations en attente, remontre l'état.
+3. Le déploiement GitHub (`ci-cd.yml`, job `backend-deploy`) lance `migrate-postgres.sh check` juste
+   après le `git pull` : s'il reste une migration en attente ou en échec, il s'arrête **avant** de
+   reconstruire et de redémarrer le backend. L'ancienne version reste en service ; on lance la
+   migration, puis on relance le déploiement.
+
+Le script joue les mêmes dossiers et le même réglage que `application.yml` (`db/migration`,
+`json_type=JSONB`, `baseline-on-migrate`). Avant la première utilisation, la vérification en lecture
+seule décrite plus bas (`flyway_prod_check.py`) reste à faire : elle dit si l'historique de la base
+de production est propre.
+
+**Constat en relisant le code (déduit, non vérifié sur le serveur).** Avec Spring Boot 4, la
+configuration automatique de Flyway est dans le module `spring-boot-flyway`, que le jar n'embarque
+pas (seulement en test, voir `E2eFlywayConfig`). Les réglages `spring.flyway.*` sont donc sans effet
+en production : le backend ne migre déjà plus la base à son démarrage, et le point 1 du contexte
+ci-dessous ne vaut plus depuis ce passage. Rien n'est à couper dans le code ; en revanche, les
+migrations ajoutées depuis n'ont peut-être jamais été jouées sur le serveur. `migrate-postgres.sh info`
+le dira. Le garde-fou `ddl-auto: validate` empêche toujours le démarrage sur un schéma qui ne
+correspond pas aux entités.
+
+## Contexte : ce que fait le dépôt aujourd'hui (au 2026-12-08)
 
 1. **Le déploiement** (`.github/workflows/ci-cd.yml`, job `backend-deploy`) fait sur le serveur : `git pull`,
    `docker compose build backend`, `docker compose up -d backend`, puis attend 2 minutes l'état *healthy*.
@@ -57,7 +84,7 @@ un blocage.
 | Échec | L'ancienne version est déjà arrêtée | L'ancienne version tourne encore | Selon la discipline |
 | Risque d'oubli | Aucun | Aucun | Élevé |
 
-## Recommandation
+## Recommandation (2026-12-08, non retenue)
 
 **A tout de suite, B ensuite**, une fois l'état réel connu :
 
@@ -77,6 +104,6 @@ un blocage.
 
 ## Ce qui n'est pas fait ici
 
-Aucune modification de la configuration de production ni du workflow de déploiement : elles dépendent
-de l'état réel de la base, que seul le serveur montre. Activer `out-of-order` ou changer de profil à
+Ni `out-of-order`, ni changement de profil, ni réparation de l'historique : cela dépend de l'état
+réel de la base, que seul le serveur montre. Activer `out-of-order` ou changer de profil à
 l'aveugle peut bloquer le démarrage ou jouer des migrations sur un schéma inattendu.

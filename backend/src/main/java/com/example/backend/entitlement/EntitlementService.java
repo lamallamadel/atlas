@@ -7,19 +7,24 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Modules d'une agence ({@code Entitlements.check} de la spec). Sans ligne dans {@code
- * feature_flag}, un module est actif : les agences existantes ne perdent rien ; le super-admin
- * désactive au cas par cas. Le socle {@code core.*} est toujours actif.
+ * feature_flag}, un module est actif, sauf s'il figure dans {@code atlas.features.off-by-default}
+ * (décision du 14/12/2026 : Coop habitat et API publique masqués au lancement) ; le super-admin
+ * l'active ou le désactive au cas par cas. Le socle {@code core.*} est toujours actif.
  *
  * <p>Lu à chaque requête protégée : gardé en mémoire {@value #TTL_SECONDS} secondes par instance.
  */
@@ -36,10 +41,23 @@ public class EntitlementService {
     private record Cached(Map<String, Boolean> flags, Instant until) {}
 
     private final FeatureFlagRepository repository;
+    private final Set<String> offByDefault;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
-    public EntitlementService(FeatureFlagRepository repository) {
+    public EntitlementService(
+            FeatureFlagRepository repository,
+            @Value("${atlas.features.off-by-default:}") String offByDefault) {
         this.repository = repository;
+        this.offByDefault =
+                Arrays.stream(offByDefault.split(","))
+                        .map(String::trim)
+                        .filter(k -> !k.isEmpty())
+                        .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** État d'un module pour une agence qui n'a pas de ligne {@code feature_flag} à son nom. */
+    public boolean enabledByDefault(Feature feature) {
+        return feature.core() || !offByDefault.contains(feature.key());
     }
 
     @Transactional(readOnly = true)
@@ -47,13 +65,21 @@ public class EntitlementService {
         if (feature.core() || orgId == null || orgId.isBlank()) {
             return true;
         }
-        return flags(orgId).getOrDefault(feature.key(), true);
+        return flags(orgId).getOrDefault(feature.key(), enabledByDefault(feature));
     }
 
     /** Lève {@link FeatureDisabledException} si l'agence courante n'a pas ce module. */
     @Transactional(readOnly = true)
     public void require(Feature feature) {
-        String orgId = TenantContext.getOrgId();
+        require(TenantContext.getOrgId(), feature);
+    }
+
+    /**
+     * Comme {@link #require(Feature)}, pour une agence donnée : les appels par clé d'API portent
+     * l'agence dans un attribut de requête, pas dans le contexte.
+     */
+    @Transactional(readOnly = true)
+    public void require(String orgId, Feature feature) {
         if (!isEnabled(orgId, feature)) {
             throw new FeatureDisabledException(feature);
         }
@@ -73,14 +99,14 @@ public class EntitlementService {
 
     /**
      * Lignes {@code feature_flag} de l'agence, complétées par les modules du catalogue qui n'en ont
-     * pas (non persistées, actives) : c'est ce que voit l'écran d'administration.
+     * pas (non persistées, dans leur état par défaut) : c'est ce que voit l'écran d'administration.
      */
     @Transactional(readOnly = true)
     public List<FeatureFlagEntity> adminView(String orgId) {
         List<FeatureFlagEntity> rows = new ArrayList<>(repository.findByOrgId(orgId));
         for (Feature f : Feature.values()) {
             if (!f.core() && rows.stream().noneMatch(r -> f.key().equals(r.getFeatureKey()))) {
-                rows.add(newRow(orgId, f, true));
+                rows.add(newRow(orgId, f, enabledByDefault(f)));
             }
         }
         return rows;

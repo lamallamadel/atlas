@@ -170,6 +170,11 @@ customer-portal:
   link-validity-days: ${CUSTOMER_PORTAL_LINK_DAYS:90}
 
 atlas:
+  # Modules coupés tant que le super-admin ne les active pas pour une agence (ligne feature_flag).
+  # Décision du 14/12/2026 : Coop habitat et API publique masqués au lancement ; marque blanche
+  # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
+  features:
+    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,addon.public_api}
   # Données d'apprentissage (phase 0) : issue des dossiers clos, variables à horizon fixe.
   learning:
     horizon-hours: ${ATLAS_LEARNING_HORIZON_HOURS:72}
