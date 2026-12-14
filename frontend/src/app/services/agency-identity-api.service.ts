@@ -18,9 +18,15 @@ export interface AgencyIdentity {
   canEdit: boolean;
   /** Lot 4 : adresse de la page publique de l'agence sur le portail. */
   publicPath: string | null;
+  /** Marque blanche (SF-13) : couleurs #rrggbb de l'agence ; null : celles d'Atlas. */
+  brandColor?: string | null;
+  accentColor?: string | null;
 }
 
-export type AgencyIdentityUpdate = Pick<AgencyIdentity, 'name' | 'addressLine' | 'city' | 'phone' | 'email' | 'website'>;
+export type AgencyIdentityUpdate = Pick<
+  AgencyIdentity,
+  'name' | 'addressLine' | 'city' | 'phone' | 'email' | 'website' | 'brandColor' | 'accentColor'
+>;
 
 /** Ce que la page Équipe ajoute à l'annuaire. */
 export interface MemberSummary {

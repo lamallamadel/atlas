@@ -18,10 +18,34 @@ public class CustomDomainService {
     private final CustomDomainMappingRepository domainRepository;
     private final WhiteLabelService whiteLabelService;
 
+    private final String cnameTarget;
+
     public CustomDomainService(
-            CustomDomainMappingRepository domainRepository, WhiteLabelService whiteLabelService) {
+            CustomDomainMappingRepository domainRepository,
+            WhiteLabelService whiteLabelService,
+            @org.springframework.beans.factory.annotation.Value(
+                            "${atlas.custom-domains.cname-target:app.atlas-crm.com}")
+                    String cnameTarget) {
         this.domainRepository = domainRepository;
         this.whiteLabelService = whiteLabelService;
+        this.cnameTarget = cnameTarget;
+    }
+
+    /**
+     * Domaine servi : l'agence a publié son enregistrement TXT (la plateforme émet alors le
+     * certificat à la première visite). Vide pour un domaine inconnu, mal écrit ou non vérifié.
+     */
+    @Transactional(readOnly = true)
+    public Optional<CustomDomainMappingEntity> servedDomain(String host) {
+        String name;
+        try {
+            name = normalize(host);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return domainRepository
+                .findByDomain(name)
+                .filter(m -> Boolean.TRUE.equals(m.getDnsConfigured()));
     }
 
     /** Nom de domaine : étiquettes de lettres, chiffres et tirets, au moins un point. */
@@ -71,7 +95,7 @@ public class CustomDomainService {
         mapping.setIsPrimary(isPrimary);
         mapping.setStatus("pending_verification");
 
-        mapping.setCnameTarget("app.atlas-crm.com");
+        mapping.setCnameTarget(cnameTarget);
         mapping.setTxtVerificationCode("atlas-verify-" + UUID.randomUUID().toString());
 
         return domainRepository.save(mapping);

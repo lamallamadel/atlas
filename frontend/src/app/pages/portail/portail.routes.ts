@@ -4,10 +4,12 @@ import { RechercheComponent } from './recherche/recherche.component';
 import { AnnonceDetailComponent } from './annonce-detail/annonce-detail.component';
 import { LegalPageComponent } from '../legal/legal-page.component';
 import { ConsentementComponent } from './consentement/consentement.component';
+import { agencyDomainGuard } from './agency-domain.guard';
 import { ContactConversationComponent } from './contact-conversation/contact-conversation.component';
 
 export const PORTAIL_ROUTES: Routes = [
-  { path: '', component: PortailHomeComponent },
+  // Marque blanche (SF-13) : sur le domaine propre d'une agence, l'accueil ouvre sa page.
+  { path: '', component: PortailHomeComponent, canActivate: [agencyDomainGuard] },
   { path: 'recherche', component: RechercheComponent },
   { path: 'annonces/:id', component: AnnonceDetailComponent },
   // Lot 4 : page publique d'une agence (/agences/<nom>-<clé>).

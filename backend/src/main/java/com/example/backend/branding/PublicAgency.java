@@ -15,7 +15,9 @@ public record PublicAgency(
         String city,
         String phone,
         String email,
-        String website) {
+        String website,
+        String brandColor,
+        String accentColor) {
 
     public static PublicAgency from(AgencyBrand b) {
         return b == null
@@ -30,6 +32,8 @@ public record PublicAgency(
                         b.city(),
                         b.phone(),
                         b.email(),
-                        b.website());
+                        b.website(),
+                        b.brandColor(),
+                        b.accentColor());
     }
 }

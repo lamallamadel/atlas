@@ -21,6 +21,9 @@ export interface Account {
   orgId: string | null;
   agencyName: string | null;
   agencyVerified: boolean;
+  /** Couleurs de marque de l'agence (SF-13) ; null : celles d'Atlas. */
+  brandColor?: string | null;
+  accentColor?: string | null;
 }
 
 /** L'écran affiche lui-même l'erreur : pas de seconde notification globale. */

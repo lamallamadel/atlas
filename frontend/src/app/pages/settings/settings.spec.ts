@@ -17,6 +17,7 @@ import { Account, AccountApiService, initialsOf } from '../../services/account-a
 import { AuthService } from '../../services/auth.service';
 import { UserPreferencesService } from '../../services/user-preferences.service';
 import { ThemeService } from '../../services/theme.service';
+import { AgencyThemeService } from '../../services/agency-theme.service';
 import { NotificationService } from '../../services/notification.service';
 import { DEFAULT_PREFERENCES } from '../../models/user-preferences.model';
 
@@ -296,6 +297,43 @@ describe('Paramètres — informations de l’agence', () => {
     expect(page?.getAttribute('href')).toBe('/agences/agence-du-port-k3m9p2qa');
     expect(page?.target).toBe('_blank');
     expect(el.querySelector('app-agency-verification-panel')).toBeNull();
+    // Marque blanche : l'administrateur voit son domaine propre et les enregistrements à créer.
+    http.expectOne('/api/v1/custom-domains').flush([{
+      domain: 'immo.port.ma', isPrimary: true, dnsConfigured: false, cnameTarget: 'app.atlas-crm.com',
+      txtVerificationCode: 'atlas-verify-123', status: 'pending_verification',
+    }]);
+    fixture.detectChanges();
+    expect(text(el)).toContain('Domaine propre');
+    expect(text(el)).toContain('immo.port.ma → app.atlas-crm.com');
+    expect(text(el)).toContain('atlas-verify-123');
+    http.verify();
+  });
+
+  it('enregistre les couleurs de l’agence et refuse une couleur trop claire', () => {
+    localStorage.setItem('app-theme', 'light');
+    const { fixture, http } = create();
+    http.match(() => true).forEach((r) => r.flush({}, { status: 403, statusText: 'Forbidden' }));
+    const cmp = fixture.componentInstance;
+    cmp.form.brandColor = '#ffd54f';
+    cmp.touch();
+    expect(cmp.brandErr()).toContain('Trop claire');
+    expect(cmp.invalid()).toBe(true);
+    cmp.form.brandColor = '1B4D3E';
+    cmp.form.accentColor = '#8a2be2';
+    cmp.touch();
+    expect(cmp.invalid()).toBe(false);
+    expect(cmp.previewVars()['--ds-marine']).toBe('#1b4d3e');
+    cmp.save();
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/agency/identity');
+    expect(req.request.body.brandColor).toBe('#1b4d3e');
+    expect(req.request.body.accentColor).toBe('#8a2be2');
+    req.flush({ ...IDENTITY, brandColor: '#1b4d3e', accentColor: '#8a2be2' });
+    expect(document.documentElement.style.getPropertyValue('--ds-marine')).toBe('#1b4d3e');
+    cmp.resetColors();
+    expect(cmp.form.brandColor).toBe('');
+    TestBed.inject(AgencyThemeService).clear();
+    expect(document.documentElement.style.getPropertyValue('--ds-marine')).toBe('');
+    localStorage.removeItem('app-theme');
     http.verify();
   });
 
