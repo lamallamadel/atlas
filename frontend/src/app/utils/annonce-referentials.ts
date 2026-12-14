@@ -117,3 +117,33 @@ export function conditionSentences(c: RentalConditions | null | undefined): stri
   }
   return out;
 }
+
+const norm = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Mots que la lecture des photos peut employer pour chaque équipement (sans accent). */
+const VISION_SYNONYMS: Record<string, string[]> = {
+  parking: ['parking', 'garage', 'stationnement', 'box'],
+  ascenseur: ['ascenseur'],
+  piscine: ['piscine'],
+  jardin: ['jardin', 'pelouse'],
+  terrasse: ['terrasse'],
+  balcon: ['balcon'],
+  climatisation: ['climatisation', 'climatiseur', 'clim'],
+  chauffage: ['chauffage', 'radiateur'],
+  cuisine_equipee: ['cuisine equipee', 'cuisine amenagee'],
+  concierge: ['concierge', 'gardien'],
+  cheminee: ['cheminee'],
+  vue_mer: ['vue mer', 'vue sur la mer', 'vue sur mer', 'front de mer'],
+  cave: ['cave'],
+  double_vitrage: ['double vitrage'],
+};
+
+/** Code d'équipement correspondant à un libellé lu sur les photos ; null si aucun ne correspond. */
+export function featureCodeFromVisionLabel(label: string | null | undefined): string | null {
+  if (!label) return null;
+  const text = norm(label);
+  for (const [code, words] of Object.entries(VISION_SYNONYMS)) {
+    if (words.some(w => text === w || new RegExp(`\\b${w}s?\\b`).test(text))) return code;
+  }
+  return null;
+}

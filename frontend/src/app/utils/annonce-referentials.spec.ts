@@ -14,3 +14,20 @@ describe('annonce-referentials', () => {
     expect(isRentType(undefined)).toBe(false);
   });
 });
+
+import { featureCodeFromVisionLabel } from './annonce-referentials';
+
+describe('featureCodeFromVisionLabel', () => {
+  it('maps what the photos show to declared equipment codes', () => {
+    expect(featureCodeFromVisionLabel('Piscine extérieure')).toBe('piscine');
+    expect(featureCodeFromVisionLabel('Cuisine équipée')).toBe('cuisine_equipee');
+    expect(featureCodeFromVisionLabel('Vue sur la mer')).toBe('vue_mer');
+    expect(featureCodeFromVisionLabel('Garage')).toBe('parking');
+    expect(featureCodeFromVisionLabel('Climatiseurs')).toBe('climatisation');
+  });
+  it('returns null for anything else rather than guessing', () => {
+    expect(featureCodeFromVisionLabel('Canapé')).toBeNull();
+    expect(featureCodeFromVisionLabel('Table basse')).toBeNull();
+    expect(featureCodeFromVisionLabel(null)).toBeNull();
+  });
+});

@@ -235,8 +235,44 @@
           <!-- Step 4: Photos -->
           @if (activeStepIndex() === 3) {
             <form [formGroup]="step3FormGroup" class="step-form ds-form-stack" aria-labelledby="step3-title">
-              <h2 id="step3-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">4. Photos</h2>
-              
+              <h2 id="step3-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">4. Photos et médias</h2>
+
+              <section class="media-section" aria-labelledby="media-title" style="margin-bottom: 32px;">
+                <h3 id="media-title" style="margin: 0 0 8px; font-size: 16px; font-weight: 700;">Importer des photos et les faire analyser</h3>
+                @if (annonceId === null) {
+                  <p style="margin: 0 0 16px; font-size: 14px; color: var(--ds-text-muted);">
+                    Pour importer vos fichiers et lancer la lecture des photos par l'IA (pièces, équipements, état), l'annonce doit d'abord exister en brouillon.
+                  </p>
+                  <ds-button appWriteAction variant="marine" size="md" [disabled]="submitting" (dsClick)="saveDraftForMedia()">
+                    Enregistrer le brouillon et importer des photos
+                  </ds-button>
+                } @else {
+                  <app-annonce-vision-panel
+                    [annonceId]="annonceId"
+                    (descriptionApplied)="onDescriptionApplied($event)"
+                    (profileChange)="onVisionProfile($event)"></app-annonce-vision-panel>
+
+                  @if (hasSuggestions) {
+                    <div class="vision-suggestions ds-card" role="region" aria-label="Détecté sur les photos" style="margin-top: 16px; padding: 16px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md);">
+                      <p style="margin: 0 0 8px; font-weight: 600;">Détecté sur les photos</p>
+                      <ul style="margin: 0 0 12px; padding-left: 20px;">
+                        @if (suggestedFeatures.length > 0) {
+                          <li>Équipements : @for (code of suggestedFeatures; track code; let last = $last) { <span>{{ featureLabel(code) }}{{ last ? '' : ', ' }}</span> }</li>
+                        }
+                        @if (suggestedCondition) {
+                          <li>État : {{ conditionLabel(suggestedCondition) }}</li>
+                        }
+                        @if (suggestedFurnished) {
+                          <li>{{ suggestedFurnished === 'yes' ? 'Bien meublé' : 'Bien non meublé' }}</li>
+                        }
+                      </ul>
+                      <p style="margin: 0 0 12px; font-size: 13px; color: var(--ds-text-muted);">Lecture automatique : vérifiez avant d'ajouter. Rien n'est coché sans votre accord.</p>
+                      <ds-button variant="ghost" size="sm" (dsClick)="applySuggestions()">Ajouter à la fiche</ds-button>
+                    </div>
+                  }
+                }
+              </section>
+
               <div class="photos-section ds-form-stack">
                 <!-- Drag and Drop Zone -->
                 <div class="drag-drop-zone"
@@ -247,7 +283,7 @@
                   (drop)="onDrop($event)"
                   style="border: 2px dashed var(--ds-border); border-radius: var(--ds-radius-lg); padding: 48px; text-align: center; background: var(--ds-bg-subtle); transition: all 0.2s ease;">
                   <ds-icon name="upload" [size]="24" style="color: var(--ds-text-faint); margin-bottom: 16px; opacity: 0.5;"></ds-icon>
-                  <p style="font-weight: 600; font-size: 15px; margin-bottom: 4px;">Glissez-déposez une URL de photo ici</p>
+                  <p style="font-weight: 600; font-size: 15px; margin-bottom: 4px;">Glissez-déposez un lien de photo ici</p>
                   <p style="font-size: 13px; color: var(--ds-text-muted);">ou utilisez le champ ci-dessous</p>
                 </div>
 
@@ -256,7 +292,7 @@
                   <div style="display: flex; gap: 12px; align-items: flex-end;">
                     <ds-input
                       style="flex: 1;"
-                      label="Ajouter une nouvelle photo"
+                      label="Ou ajouter une photo par lien"
                       [(ngModel)]="newPhotoUrl"
                       [ngModelOptions]="{standalone: true}"
                       placeholder="Coller l'URL d'une image"
@@ -326,7 +362,7 @@
                   } @else {
                     <ds-icon [name]="isEditMode ? 'check' : 'plus'" [size]="20" style="margin-right: 8px;"></ds-icon>
                   }
-                  <span>{{ submitting ? (isEditMode ? 'Enregistrement...' : 'Création...') : (isEditMode ? 'Modifier l\'annonce' : 'Créer l\'annonce') }}</span>
+                  <span>{{ submitting ? (isEditMode || savedDraft ? 'Enregistrement...' : 'Création...') : (savedDraft ? 'Terminer' : isEditMode ? 'Modifier l\'annonce' : 'Créer l\'annonce') }}</span>
                 </ds-button>
               </div>
             </form>

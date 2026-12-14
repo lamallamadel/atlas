@@ -163,4 +163,66 @@ describe('AnnonceCreateComponent features step', () => {
     c.createAnnonce();
     expect(create.mock.calls[2][0].locationPrecision).toBe('EXACT');
   });
+
+  it('saves a draft without leaving the wizard so photos can be imported, then finishes on the sheet', async () => {
+    const create = vi.fn().mockReturnValue(of({ id: 11 } as any));
+    const update = vi.fn().mockReturnValue(of({ id: 11 } as any));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update, geocode: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    const navigate = vi.spyOn((c as any).router, 'navigate').mockResolvedValue(true);
+    f.detectChanges();
+
+    // étapes incomplètes : rien n'est enregistré
+    c.saveDraftForMedia();
+    expect(create).not.toHaveBeenCalled();
+
+    c.step1FormGroup.patchValue({ title: 'Villa avec piscine', category: 'VILLA', annonceType: 'SALE' });
+    c.saveDraftForMedia();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(c.annonceId).toBe(11);
+    expect(c.savedDraft).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+
+    // la suite met à jour le même brouillon et ouvre la fiche
+    c.onSubmit();
+    expect(update).toHaveBeenCalledWith(11, expect.any(Object));
+    expect(navigate).toHaveBeenCalledWith(['/pro/annonces', 11]);
+  });
+
+  it('proposes only what the photos show and is not already declared, and applies it on request', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create: vi.fn(), update: vi.fn(), geocode: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const c = TestBed.createComponent(AnnonceCreateComponent).componentInstance;
+    c.initForms();
+    c.step1FormGroup.patchValue({ category: 'APARTMENT' });
+    c.toggleFeature('balcon', true);
+    expect(c.hasSuggestions).toBe(false);
+
+    c.onVisionProfile({
+      equipements: [{ label: 'Piscine', photos: 2 }, { label: 'Balcon', photos: 1 }, { label: 'Canapé', photos: 3 }],
+      etat_general: 'bon_etat', meuble: true,
+    } as any);
+    expect(c.suggestedFeatures).toEqual(['piscine']); // balcon déjà déclaré, canapé n'est pas un équipement
+    expect(c.suggestedCondition).toBe('bon_etat');
+    expect(c.suggestedFurnished).toBe('yes');
+    expect(c.selectedFeatures.has('piscine')).toBe(false); // rien de coché d'office
+
+    c.applySuggestions();
+    expect(c.selectedFeatures.has('piscine')).toBe(true);
+    expect(c.stepFeaturesGroup.value.propertyCondition).toBe('bon_etat');
+    expect(c.stepFeaturesGroup.value.furnished).toBe('yes');
+    expect(c.hasSuggestions).toBe(false);
+  });
 });

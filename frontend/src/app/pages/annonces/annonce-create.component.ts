@@ -10,6 +10,9 @@ import {
   AnnonceResponse,
   GeocodeCandidate
 } from '../../services/annonce-api.service';
+import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-panel.component';
+import { VisionProfile } from '../../services/annonce-media-api.service';
+import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ListingMapComponent, MapPoint, isValidPoint } from '../../components/listing-map/listing-map.component';
 import { LoadingSkeletonComponent } from '../../components/loading-skeleton.component';
 import { CommonModule } from '@angular/common';
@@ -24,7 +27,7 @@ import {
   DsStage
 } from '../../design-system';
 import {
-  CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS,
+  CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS, conditionLabel, featureCodeFromVisionLabel, featureLabel,
   isRentType, showsBedrooms, showsFurnished, showsRooms
 } from '../../utils/annonce-referentials';
 
@@ -46,7 +49,9 @@ import {
       DsIconComponent,
       DsInputComponent,
       StageStepperComponent,
-      ListingMapComponent
+      ListingMapComponent,
+      AnnonceVisionPanelComponent,
+      WriteActionDirective
     ]
 })
 export class AnnonceCreateComponent implements OnInit {
@@ -64,6 +69,8 @@ export class AnnonceCreateComponent implements OnInit {
   stepFeaturesGroup!: FormGroup;
 
   isEditMode = false;
+  /** Brouillon enregistré depuis l'assistant pour pouvoir importer et analyser des photos. */
+  savedDraft = false;
   annonceId: number | null = null;
   loading = false;
   submitting = false;
@@ -487,6 +494,65 @@ export class AnnonceCreateComponent implements OnInit {
     });
   }
 
+  /** Enregistre le brouillon (étapes 1 à 3 valides) sans quitter l'assistant. */
+  saveDraftForMedia(): void {
+    this.markAllFormGroupsTouched();
+    if (this.step1FormGroup.invalid || this.step2FormGroup.invalid || this.stepFeaturesGroup.invalid) {
+      this.toastService.error('Complétez d\'abord les champs obligatoires des étapes précédentes.');
+      return;
+    }
+    this.submitting = true;
+    this.error = null;
+    this.validationErrors = {};
+    this.createAnnonce(true);
+  }
+
+  // ── Suggestions tirées de la lecture des photos (rien n'est coché sans l'accord de l'agent)
+  visionProfile: VisionProfile | null = null;
+  readonly featureLabel = featureLabel;
+  readonly conditionLabel = conditionLabel;
+
+  onVisionProfile(p: VisionProfile | null): void { this.visionProfile = p; }
+
+  onDescriptionApplied(text: string): void {
+    this.step1FormGroup.patchValue({ description: text });
+  }
+
+  /** Équipements vus sur les photos et pas encore déclarés. */
+  get suggestedFeatures(): string[] {
+    const found = new Set<string>();
+    for (const e of this.visionProfile?.equipements ?? []) {
+      const code = featureCodeFromVisionLabel(e.label);
+      if (code && !this.selectedFeatures.has(code)) found.add(code);
+    }
+    return [...found];
+  }
+
+  get suggestedCondition(): string | null {
+    const c = this.visionProfile?.etat_general ?? null;
+    return c && CONDITION_OPTIONS.some(o => o.value === c) && !this.stepFeaturesGroup.value.propertyCondition ? c : null;
+  }
+
+  get suggestedFurnished(): 'yes' | 'no' | null {
+    const m = this.visionProfile?.meuble;
+    if (typeof m !== 'boolean' || !this.showFurnished || this.stepFeaturesGroup.value.furnished) return null;
+    return m ? 'yes' : 'no';
+  }
+
+  get hasSuggestions(): boolean {
+    return this.suggestedFeatures.length > 0 || !!this.suggestedCondition || !!this.suggestedFurnished;
+  }
+
+  applySuggestions(): void {
+    this.suggestedFeatures.forEach(code => this.selectedFeatures.add(code));
+    this.selectedFeatures = new Set(this.selectedFeatures);
+    const patch: Record<string, string> = {};
+    if (this.suggestedCondition) patch['propertyCondition'] = this.suggestedCondition;
+    if (this.suggestedFurnished) patch['furnished'] = this.suggestedFurnished;
+    this.stepFeaturesGroup.patchValue(patch);
+    this.toastService.success('Suggestions ajoutées à l\'étape Caractéristiques');
+  }
+
   nextStep(): void {
     const currentGroup = this.getCurrentFormGroup();
     if (currentGroup.valid) {
@@ -541,14 +607,14 @@ export class AnnonceCreateComponent implements OnInit {
     this.error = null;
     this.validationErrors = {};
 
-    if (this.isEditMode && this.annonceId !== null) {
+    if ((this.isEditMode || this.savedDraft) && this.annonceId !== null) {
       this.updateAnnonce();
     } else {
       this.createAnnonce();
     }
   }
 
-  createAnnonce(): void {
+  createAnnonce(stay = false): void {
     const step1Value = this.step1FormGroup.value;
     const step2Value = this.step2FormGroup.value;
 
@@ -574,6 +640,14 @@ export class AnnonceCreateComponent implements OnInit {
     this.annonceApiService.create(request).subscribe({
       next: (created) => {
         this.submitting = false;
+        if (stay) {
+          // Brouillon enregistré : on reste dans l'assistant pour importer et analyser les photos.
+          this.annonceId = created.id;
+          this.savedDraft = true;
+          this.hadLocation = this.hasPoint;
+          this.toastService.success('Brouillon enregistré : vous pouvez importer vos photos');
+          return;
+        }
         // Elle naît en brouillon : la suite (photos, publication) se fait sur sa fiche.
         this.toastService.success('Annonce créée en brouillon');
         this.router.navigate(['/pro/annonces', created.id]);
@@ -612,6 +686,11 @@ export class AnnonceCreateComponent implements OnInit {
     this.annonceApiService.update(this.annonceId, request).subscribe({
       next: () => {
         this.submitting = false;
+        if (this.savedDraft) {
+          this.toastService.success('Annonce enregistrée en brouillon');
+          this.router.navigate(['/pro/annonces', this.annonceId]);
+          return;
+        }
         this.toastService.success('Annonce modifiée avec succès');
         this.router.navigate(['/pro/annonces']);
       },
