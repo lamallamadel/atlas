@@ -7,6 +7,10 @@ import { DemoComponent } from './demo/demo.component';
 import { ContactComponent } from './contact/contact.component';
 import { RessourceHubComponent } from './ressources/ressource-hub.component';
 import { RessourceArticleComponent } from './ressources/ressource-article.component';
+import { FonctionsComponent } from './fonctions/fonctions.component';
+import { RolePageComponent } from './roles/role-page.component';
+import { ChangerOutilComponent } from './changer-outil/changer-outil.component';
+import { SecuriteComponent } from './securite/securite.component';
 
 export const VITRINE_ROUTES: Routes = [
   { path: '',           component: VitrineHomeComponent },
@@ -15,6 +19,13 @@ export const VITRINE_ROUTES: Routes = [
   { path: 'tarifs',     component: TarifsComponent },
   { path: 'demo',       component: DemoComponent },
   { path: 'contact',    component: ContactComponent },
+  // Vague 2 du plan « 5 CRM » : fonctions, pages par rôle, changer d'outil, sécurité et données.
+  { path: 'fonctions',       component: FonctionsComponent },
+  { path: 'pour/directeur-agence', component: RolePageComponent, data: { role: 'directeur-agence' } },
+  { path: 'pour/agent',      component: RolePageComponent, data: { role: 'agent' } },
+  { path: 'pour/promoteur',  redirectTo: 'promoteurs', pathMatch: 'full' },
+  { path: 'changer-d-outil', component: ChangerOutilComponent },
+  { path: 'securite',        component: SecuriteComponent },
   // Ressources du pied de page : centre d'aide, formation à l'outil, cours CRM.
   { path: 'aide',              component: RessourceHubComponent,     data: { collection: 'aide' } },
   { path: 'aide/:slug',        component: RessourceArticleComponent, data: { collection: 'aide' } },

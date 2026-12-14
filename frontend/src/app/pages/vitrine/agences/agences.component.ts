@@ -3,13 +3,15 @@ import { RouterLink } from '@angular/router';
 import { MarocBandComponent } from '../shared/maroc-band.component';
 import { ProductCapturesComponent } from '../shared/product-captures.component';
 import { CaptureKey } from '../shared/captures';
+import { ProductVideosComponent } from '../shared/product-videos.component';
+import { VideoKey } from '../shared/videos';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 @Component({
     selector: 'app-agences',
     templateUrl: './agences.component.html',
     styleUrls: ['./agences.component.scss'],
-    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent]
+    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent, ProductVideosComponent]
 })
 export class AgencesComponent {
   /** Bénéfice d'abord, fonction ensuite ; rien que le code ne fasse. */
@@ -23,6 +25,7 @@ export class AgencesComponent {
   ];
 
   readonly captureKeys: CaptureKey[] = ['pipeline', 'dossier-whatsapp', 'bourse', 'agenda', 'tableau-de-bord'];
+  readonly videoKeys: VideoKey[] = ['demo-agence'];
 
   /** Essai libre-service : désactivé jusqu'au lancement (voir `shared/vitrine-trial.ts`). */
   readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);

@@ -1,0 +1,67 @@
+<section class="at-page-hero"><div class="at-container at-page-hero-content">
+  <p class="at-page-hero-eyebrow">Changer d’outil</p>
+  <h1 class="at-page-hero-title">Venez avec vos clients, pas avec une page blanche</h1>
+  <p class="at-page-hero-lead">Vos leads, qu’ils soient dans Excel, Google Sheets ou un autre CRM, s’importent dans Atlas Immobilier depuis un fichier CSV. Chaque ligne devient un dossier, attribué à la personne qui importe.</p>
+  <div class="co-actions">
+    <a [href]="templateFile" download="modele-import-leads.csv" class="at-btn at-btn-primary at-btn-lg">Télécharger le modèle CSV</a>
+    <a routerLink="/biz/contact" class="at-btn at-btn-secondary at-btn-lg">Nous envoyer votre fichier</a>
+  </div>
+</div></section>
+
+<section class="at-section"><div class="at-container co-narrow">
+  <h2 class="at-section-title">En quatre étapes</h2>
+  <ol class="co-steps">
+    <li><strong>Téléchargez le modèle.</strong> Il contient la ligne d’en-tête attendue, avec les noms de colonnes en anglais : ne les traduisez pas.</li>
+    <li><strong>Remplissez-le</strong> dans Excel ou Google Sheets : une ligne par client, en copiant vos colonnes sous celles du modèle.</li>
+    <li><strong>Enregistrez en CSV, avec des virgules.</strong> Le plus sûr est de passer par Google Sheets : Fichier → Télécharger → CSV. Excel en français enregistre souvent avec des points-virgules, que l’import ne lit pas.</li>
+    <li><strong>Importez-le</strong> depuis Dossiers → Importer, puis choisissez quoi faire des doublons. Atlas affiche le nombre de lignes réussies, ignorées et en erreur, avec la ligne et la colonne de chaque erreur.</li>
+  </ol>
+
+  <h2 class="at-section-title co-gap">Les colonnes du fichier</h2>
+  <div class="co-table-wrap">
+    <table class="co-table">
+      <caption>Une colonne obligatoire vide rend la ligne invalide : elle est signalée et n’est pas importée.</caption>
+      <thead><tr><th scope="col">Colonne</th><th scope="col">Obligatoire</th><th scope="col">Contenu</th></tr></thead>
+      <tbody>
+        @for (c of columns; track c.name) {
+          <tr><th scope="row"><code>{{ c.name }}</code></th><td>{{ c.required ? 'Oui' : 'Non' }}</td><td>{{ c.desc }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="co-note">Valeurs possibles pour <code>source</code> :</p>
+  <ul class="co-sources" role="list">
+    @for (s of sources; track s.value) { <li><code>{{ s.value }}</code> {{ s.label }}</li> }
+  </ul>
+
+  <h2 class="at-section-title co-gap">Les doublons</h2>
+  <p class="at-section-lead">Un client déjà présent avec le même téléphone est un doublon. Vous choisissez au moment de l’import :</p>
+  <ul class="co-list" role="list">
+    @for (d of duplicates; track d.label) { <li><strong>{{ d.label }}</strong> : {{ d.desc }}</li> }
+  </ul>
+
+  <div class="co-box">
+    <h2>Ce qui ne s’importe pas encore</h2>
+    <ul role="list">@for (n of notYet; track n) { <li>{{ n }}</li> }</ul>
+    <p>Envoyez-nous votre fichier par le formulaire de contact : nous regardons avec vous comment reprendre le reste.</p>
+    <a routerLink="/biz/contact" class="co-link">Nous écrire →</a>
+  </div>
+
+  <div class="co-box">
+    <h2>Et si vous partez un jour ?</h2>
+    <p>L’administrateur exporte toutes les données de l’agence depuis Paramètres → Export des données, et la liste des leads s’exporte en CSV. L’abonnement mensuel est sans engagement.</p>
+    <a routerLink="/biz/securite" class="co-link">Sécurité et données →</a>
+  </div>
+</div></section>
+
+<section class="at-section" style="background:var(--ds-surface-2);"><div class="at-container" style="text-align:center;">
+  <h2 class="at-section-title">Voyez vos propres clients dans Atlas Immobilier</h2>
+  <div class="co-actions co-center">
+    @if (trialEnabled) {
+      <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>
+      <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">Demander une démo</a>
+    } @else {
+      <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander une démo</a>
+    }
+  </div>
+</div></section>

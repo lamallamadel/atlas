@@ -51,6 +51,7 @@
           <ul class="pub-nav-links" role="list">
             <li><a routerLink="/biz/agences"    [class.active]="isActive('/biz/agences')">Agences</a></li>
             <li><a routerLink="/biz/promoteurs" [class.active]="isActive('/biz/promoteurs')">Promoteurs</a></li>
+            <li><a routerLink="/biz/fonctions"  [class.active]="isActive('/biz/fonctions')">Fonctions</a></li>
             <li><a routerLink="/biz/tarifs"     [class.active]="isActive('/biz/tarifs')">Tarifs</a></li>
             <li><a routerLink="/biz/contact"    [class.active]="isActive('/biz/contact')">Contact</a></li>
           </ul>
@@ -98,6 +99,7 @@
       <a routerLink="/biz" (click)="closeMobileMenu()">Accueil</a>
       <a routerLink="/biz/agences" (click)="closeMobileMenu()">Agences</a>
       <a routerLink="/biz/promoteurs" (click)="closeMobileMenu()">Promoteurs</a>
+      <a routerLink="/biz/fonctions" (click)="closeMobileMenu()">Fonctions</a>
       <a routerLink="/biz/tarifs" (click)="closeMobileMenu()">Tarifs</a>
       <a routerLink="/biz/contact" (click)="closeMobileMenu()">Contact</a>
       <a routerLink="/" (click)="closeMobileMenu()">Portail annonces →</a>
@@ -169,6 +171,9 @@
         <ul class="pub-footer-links">
           <li><a routerLink="/biz/agences">Agences</a></li>
           <li><a routerLink="/biz/promoteurs">Promoteurs</a></li>
+          <li><a routerLink="/biz/pour/directeur-agence">Directeur d’agence</a></li>
+          <li><a routerLink="/biz/pour/agent">Agent</a></li>
+          <li><a routerLink="/biz/fonctions">Fonctions</a></li>
           <li><a routerLink="/biz/tarifs">Tarifs</a></li>
         </ul>
       </div>
@@ -180,6 +185,8 @@
           <li><a routerLink="/biz/aide">Centre d’aide</a></li>
           <li><a routerLink="/biz/formation">Formation à l’outil</a></li>
           <li><a routerLink="/biz/cours-crm">Cours CRM</a></li>
+          <li><a routerLink="/biz/changer-d-outil">Changer d’outil</a></li>
+          <li><a routerLink="/biz/securite">Sécurité et données</a></li>
         </ul>
       </div>
     }

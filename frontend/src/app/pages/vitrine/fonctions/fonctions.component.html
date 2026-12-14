@@ -1,0 +1,66 @@
+<section class="at-page-hero"><div class="at-container at-page-hero-content">
+  <p class="at-page-hero-eyebrow">Fonctions</p>
+  <h1 class="at-page-hero-title">Tout ce que fait Atlas Immobilier</h1>
+  <p class="at-page-hero-lead">Toutes ces fonctions sont incluses dans chaque offre, de l’Essentiel au Réseau : seul le nombre d’utilisateurs change.</p>
+</div></section>
+
+<section class="at-section"><div class="at-container">
+  <nav class="fn-toc" aria-label="Catégories de fonctions">
+    @for (g of groups; track g.id) {
+      <a [routerLink]="[]" [fragment]="g.id">{{ g.title }}</a>
+    }
+  </nav>
+
+  @for (g of groups; track g.id) {
+    @let cap = captureOf(g);
+    <section class="fn-group" [id]="g.id" [attr.aria-labelledby]="'fn-' + g.id">
+      <div class="fn-group-text">
+        <h2 class="at-section-title" [id]="'fn-' + g.id">{{ g.title }}</h2>
+        <p class="at-section-lead">{{ g.intro }}</p>
+        <ul class="fn-rows" role="list">
+          @for (r of g.rows; track r) { <li>{{ r }}</li> }
+        </ul>
+        @if (g.help.length) {
+          <p class="fn-help-title">Pour aller plus loin</p>
+          <ul class="fn-help" role="list">
+            @for (h of g.help; track h.route) {
+              <li><a [routerLink]="h.route">{{ h.label }}</a></li>
+            }
+          </ul>
+        }
+      </div>
+      @if (cap) {
+        <figure class="fn-capture">
+          @if (cap.ready) {
+            <img [src]="'assets/vitrine/captures/' + cap.file" [alt]="cap.alt" loading="lazy" decoding="async" />
+          } @else {
+            <div class="fn-capture-placeholder" role="img" [attr.aria-label]="'Capture à venir : ' + cap.title">
+              <span>Capture à venir</span><code>{{ cap.file }}</code>
+            </div>
+          }
+          <figcaption>{{ cap.caption }}</figcaption>
+        </figure>
+      }
+    </section>
+  }
+
+  <aside class="fn-not-yet" aria-labelledby="fn-not-yet-title">
+    <h2 id="fn-not-yet-title">Pas encore disponible</h2>
+    <ul role="list">
+      @for (n of notYet; track n) { <li>{{ n }}</li> }
+    </ul>
+  </aside>
+</div></section>
+
+<section class="at-section" style="background:var(--ds-surface-2);"><div class="at-container" style="text-align:center;">
+  <h2 class="at-section-title">Voyez-les sur vos propres cas</h2>
+  <div class="fn-actions">
+    @if (trialEnabled) {
+      <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>
+      <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">Demander une démo</a>
+    } @else {
+      <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander une démo</a>
+    }
+    <a routerLink="/biz/tarifs" class="at-btn at-btn-secondary at-btn-lg">Voir les tarifs</a>
+  </div>
+</div></section>

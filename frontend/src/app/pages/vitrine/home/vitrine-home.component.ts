@@ -5,13 +5,15 @@ import { MIN_AGENCIES_SHOWN, MIN_LISTINGS_SHOWN } from '../../portail/home/porta
 import { MarocBandComponent } from '../shared/maroc-band.component';
 import { ProductCapturesComponent } from '../shared/product-captures.component';
 import { CaptureKey } from '../shared/captures';
+import { ProductVideosComponent } from '../shared/product-videos.component';
+import { VideoKey } from '../shared/videos';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 @Component({
     selector: 'app-vitrine-home',
     templateUrl: './vitrine-home.component.html',
     styleUrls: ['./vitrine-home.component.scss'],
-    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent]
+    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent, ProductVideosComponent]
 })
 export class VitrineHomeComponent implements OnInit, AfterViewInit {
   /**
@@ -32,6 +34,16 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
   ];
 
   readonly captureKeys: CaptureKey[] = ['pipeline', 'dossier-whatsapp', 'bourse', 'tableau-de-bord'];
+
+  /** Vidéos de présentation (vague 2) : cachées en production tant qu'elles ne sont pas tournées. */
+  readonly videoKeys: VideoKey[] = ['presentation-fr', 'presentation-darija'];
+
+  /** Pages par rôle (vague 2). */
+  readonly roles = [
+    { label: 'Directeur d’agence', route: '/biz/pour/directeur-agence' },
+    { label: 'Agent', route: '/biz/pour/agent' },
+    { label: 'Promoteur', route: '/biz/promoteurs' },
+  ];
 
   /** Essai libre-service : désactivé jusqu'au lancement (voir `shared/vitrine-trial.ts`). */
   readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);
