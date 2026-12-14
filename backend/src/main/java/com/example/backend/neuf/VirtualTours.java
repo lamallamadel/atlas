@@ -47,19 +47,34 @@ public final class VirtualTours {
         return v;
     }
 
-    /** Hébergeurs vidéo acceptés pour la vidéo de l'annonce (pas les visites 3D). */
-    private static final Set<String> VIDEO_HOSTS =
-            Set.of("youtube.com", "youtube-nocookie.com", "youtu.be", "vimeo.com");
-
-    /** Lien vidéo nettoyé (YouTube ou Vimeo), {@code null} pour effacer ; 400 sinon. */
+    /**
+     * Lien vidéo nettoyé (YouTube ou Vimeo), {@code null} pour effacer ; 400 sinon. Seules les
+     * formes que le lecteur de l'écran sait intégrer (frontend {@code utils/embeds.ts}) sont
+     * acceptées : une page de chaîne ou une vitrine Vimeo ne serait jamais lue.
+     */
     public static String checkVideo(String url) {
         String v = check(url);
         if (v == null) {
             return null;
         }
-        String host = URI.create(v).getHost().toLowerCase(Locale.ROOT);
+        URI uri = URI.create(v);
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        String query = uri.getQuery() == null ? "" : uri.getQuery();
         boolean video =
-                VIDEO_HOSTS.stream().anyMatch(h -> host.equals(h) || host.endsWith("." + h));
+                switch (host) {
+                    case "youtu.be" -> path.matches("/[\\w-]{1,32}");
+                    case "youtube.com",
+                                    "www.youtube.com",
+                                    "m.youtube.com",
+                                    "youtube-nocookie.com",
+                                    "www.youtube-nocookie.com" ->
+                            ("/watch".equals(path) && query.matches("(.*&)?v=[\\w-]{1,32}(&.*)?"))
+                                    || path.matches("/(embed|shorts)/[\\w-]{1,32}");
+                    case "vimeo.com", "www.vimeo.com" -> path.matches("/\\d+");
+                    case "player.vimeo.com" -> path.matches("/video/\\d+");
+                    default -> false;
+                };
         if (!video) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

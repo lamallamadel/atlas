@@ -34,6 +34,7 @@ public class NominatimClient {
     }
 
     private static final long MIN_INTERVAL_MS = 1100;
+    private static final long MAX_WAIT_MS = 2500;
 
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http =
@@ -41,7 +42,7 @@ public class NominatimClient {
     private final boolean enabled;
     private final String countryCodes;
     private String baseUrl;
-    private long lastCall;
+    private long nextSlot;
 
     public NominatimClient(
             @Value("${atlas.geocoding.enabled:true}") boolean enabled,
@@ -114,15 +115,30 @@ public class NominatimClient {
         return null;
     }
 
-    private synchronized void throttle() {
-        long wait = lastCall + MIN_INTERVAL_MS - System.currentTimeMillis();
-        if (wait > 0 && lastCall > 0) {
+    /**
+     * Réserve le prochain créneau sans tenir de verrou pendant l'attente ; au-delà de {@link
+     * #MAX_WAIT_MS} d'attente, la recherche est refusée (503) plutôt que d'immobiliser un fil. La
+     * limite vaut pour cette instance : plusieurs instances partagent le quota de Nominatim.
+     */
+    private void throttle() {
+        long now = System.currentTimeMillis();
+        long slot;
+        synchronized (this) {
+            slot = Math.max(now, nextSlot);
+            if (slot - now > MAX_WAIT_MS) {
+                throw new UnavailableException(
+                        "Trop de recherches d'adresse en même temps, réessayez dans un instant.");
+            }
+            nextSlot = slot + MIN_INTERVAL_MS;
+        }
+        long wait = slot - now;
+        if (wait > 0) {
             try {
                 Thread.sleep(wait);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                throw new UnavailableException("La recherche d'adresse a été interrompue.");
             }
         }
-        lastCall = System.currentTimeMillis();
     }
 }

@@ -29,6 +29,8 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private OrganizationRepository organizations;
     @Autowired private NominatimClient nominatim;
     @Autowired private com.example.backend.repository.AnnonceRepository annonces;
+    @Autowired private javax.sql.DataSource dataSource;
+    @Autowired private jakarta.persistence.EntityManager entityManager;
 
     @BeforeEach
     void setUp() {
@@ -170,6 +172,8 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
                     "\"videoUrl\":\"https://evil.example.com/v.mp4\"",
                     "\"videoUrl\":\"http://www.youtube.com/watch?v=abc\"",
                     "\"videoUrl\":\"https://my.matterport.com/show/?m=xyz\"",
+                    "\"videoUrl\":\"https://www.youtube.com/@agence\"",
+                    "\"videoUrl\":\"https://vimeo.com/showcase/1\"",
                     "\"virtualTourUrl\":\"https://evil.example.com/tour\""
                 }) {
             JsonNode err =
@@ -275,12 +279,12 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
                                         "maxLng", "-7.5")
                                 .get("content"))
                 .hasSize(1);
-        // Zone qui s'arrête juste avant (33.5725 < 33.57314) mais dans la même case de 0,01° :
-        // arrondie vers l'extérieur, elle contient quand même l'annonce.
+        // Zone qui s'arrête juste avant (33.5731 < 33.57314) mais dans la même case publiée
+        // [33.573 ; 33.576] : arrondie vers l'extérieur, elle contient quand même l'annonce.
         assertThat(
                         portal(
                                         city, "minLat", "33.50", "minLng", "-7.7", "maxLat",
-                                        "33.5725", "maxLng", "-7.5")
+                                        "33.5731", "maxLng", "-7.5")
                                 .get("content"))
                 .hasSize(1);
         // Zone nettement ailleurs : rien. Une annonce sans point n'est jamais dans une zone.
@@ -338,6 +342,76 @@ class AnnonceFeaturesBackendE2ETest extends BaseBackendE2ETest {
         assertThat(v2.get("details").get("rooms").asInt()).isEqualTo(3);
         assertThat(v2.get("details").get("features").get(0).asText()).isEqualTo("parking");
         assertThat(v2.get("videoUrl").asText()).contains("youtu.be");
+    }
+
+    @Test
+    void anEditCanClearCharacteristicsAndAnUnknownFieldIsRefused() throws Exception {
+        long id =
+                call(
+                                post("/api/v1/annonces")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                body(
+                                                        ",\"rooms\":4,\"furnished\":true,"
+                                                                + "\"propertyCondition\":\"neuf\",\"district\":\"Maârif\"")),
+                                201)
+                        .get("id")
+                        .asLong();
+        JsonNode cleared =
+                call(
+                        put("/api/v1/annonces/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"clearFields\":[\"rooms\",\"furnished\",\"propertyCondition\"],"
+                                                + "\"district\":\"\"}"),
+                        200);
+        assertThat(cleared.hasNonNull("rooms")).isFalse();
+        assertThat(cleared.hasNonNull("furnished")).isFalse();
+        assertThat(cleared.hasNonNull("propertyCondition")).isFalse();
+        assertThat(cleared.hasNonNull("district")).isFalse();
+        call(
+                put("/api/v1/annonces/" + id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clearFields\":[\"price\"]}"),
+                400);
+    }
+
+    @Test
+    void categoryFilterMatchesTheCodeAndTheFrenchLabelOfOlderListings() throws Exception {
+        call(
+                post("/api/v1/annonces")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"title\":\"Ancienne annonce\",\"type\":\"SALE\","
+                                        + "\"category\":\"Appartement\"}"),
+                201);
+        call(
+                post("/api/v1/annonces").contentType(MediaType.APPLICATION_JSON).content(body("")),
+                201);
+        assertThat(call(get("/api/v1/annonces").param("category", "APARTMENT"), 200).get("content"))
+                .hasSize(2);
+        assertThat(call(get("/api/v1/annonces").param("category", "VILLA"), 200).get("content"))
+                .isEmpty();
+    }
+
+    @Test
+    void featuresIndexIsCaughtUpForListingsSavedBeforeTheColumn() throws Exception {
+        String city = "Zagora-rattrapage";
+        long id = publishedIn(city, ",\"features\":[\"piscine\"]");
+        // Même connexion que la transaction du test, sinon la ligne n'est pas visible.
+        entityManager.flush();
+        java.sql.Connection c =
+                org.springframework.jdbc.datasource.DataSourceUtils.getConnection(dataSource);
+        try (var ps = c.prepareStatement("UPDATE annonce SET features_index = NULL WHERE id = ?")) {
+            ps.setLong(1, id);
+            assertThat(ps.executeUpdate()).isEqualTo(1);
+        }
+        entityManager.clear();
+        assertThat(portal(city, "features", "piscine").get("content")).isEmpty();
+        assertThat(com.example.backend.service.AnnonceFeaturesIndex.fill(c))
+                .isGreaterThanOrEqualTo(1);
+        entityManager.clear();
+        assertThat(portal(city, "features", "piscine").get("content")).hasSize(1);
     }
 
     @Test

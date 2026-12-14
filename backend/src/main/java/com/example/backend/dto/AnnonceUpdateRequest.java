@@ -80,6 +80,13 @@ public class AnnonceUpdateRequest {
 
     private Boolean furnished;
 
+    /**
+     * Caractéristiques à effacer (rooms, bedrooms, bathrooms, floor, totalFloors, yearBuilt,
+     * furnished, propertyCondition, landSurface) : un champ absent reste inchangé.
+     */
+    @Size(max = 20)
+    private java.util.List<String> clearFields;
+
     @Size(max = 1000)
     private String videoUrl;
 
@@ -352,5 +359,13 @@ public class AnnonceUpdateRequest {
 
     public void setVirtualTourUrl(String virtualTourUrl) {
         this.virtualTourUrl = virtualTourUrl;
+    }
+
+    public java.util.List<String> getClearFields() {
+        return clearFields;
+    }
+
+    public void setClearFields(java.util.List<String> clearFields) {
+        this.clearFields = clearFields;
     }
 }

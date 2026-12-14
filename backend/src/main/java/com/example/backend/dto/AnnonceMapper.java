@@ -124,6 +124,7 @@ public class AnnonceMapper {
         if (request.getFeatures() != null) {
             annonce.setFeatures(cleanFeatures(request.getFeatures()));
         }
+        clearFields(annonce, request.getClearFields());
         checkCondition(annonce.getPropertyCondition());
         if (request.getDistrict() != null) {
             annonce.setDistrict(request.getDistrict().isBlank() ? null : request.getDistrict());
@@ -205,6 +206,30 @@ public class AnnonceMapper {
             }
         }
         return clean;
+    }
+
+    /** Efface les caractéristiques nommées ; un nom inconnu est refusé (400). */
+    static void clearFields(Annonce annonce, List<String> fields) {
+        if (fields == null) {
+            return;
+        }
+        for (String f : fields) {
+            switch (f == null ? "" : f) {
+                case "rooms" -> annonce.setRooms(null);
+                case "bedrooms" -> annonce.setBedrooms(null);
+                case "bathrooms" -> annonce.setBathrooms(null);
+                case "floor" -> annonce.setFloor(null);
+                case "totalFloors" -> annonce.setTotalFloors(null);
+                case "yearBuilt" -> annonce.setYearBuilt(null);
+                case "furnished" -> annonce.setFurnished(null);
+                case "propertyCondition" -> annonce.setPropertyCondition(null);
+                case "landSurface" -> annonce.setLandSurface(null);
+                default ->
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "CLEAR_FIELD_UNKNOWN: champ « " + f + " » non effaçable");
+            }
+        }
     }
 
     static void checkCondition(String condition) {

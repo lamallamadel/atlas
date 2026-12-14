@@ -519,10 +519,7 @@ public class Annonce extends BaseEntity {
 
     public void setFeatures(List<String> features) {
         this.features = features;
-        this.featuresIndex =
-                features == null || features.isEmpty()
-                        ? null
-                        : "," + String.join(",", features) + ",";
+        this.featuresIndex = featuresIndexOf(features);
     }
 
     public Double getLatitude() {
@@ -563,5 +560,12 @@ public class Annonce extends BaseEntity {
 
     public void setVideoUrl(String videoUrl) {
         this.videoUrl = videoUrl;
+    }
+
+    /** Texte « ,piscine,jardin, » cherché par le portail ; {@code null} sans équipement. */
+    public static String featuresIndexOf(List<String> features) {
+        return features == null || features.isEmpty()
+                ? null
+                : "," + String.join(",", features) + ",";
     }
 }

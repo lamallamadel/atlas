@@ -32,6 +32,11 @@ import {
   isRentType, showsBedrooms, showsFurnished, showsRooms
 } from '../../utils/annonce-referentials';
 
+/** Caractéristiques que la modification peut effacer (voir `clearFields` côté serveur). */
+const CLEARABLE_FIELDS = [
+  'rooms', 'bedrooms', 'bathrooms', 'floor', 'totalFloors', 'yearBuilt', 'landSurface', 'furnished', 'propertyCondition',
+] as const;
+
 @Component({
     selector: 'app-annonce-create',
     standalone: true,
@@ -239,9 +244,10 @@ export class AnnonceCreateComponent implements OnInit {
   }
 
   /** Point à envoyer ; en modification, un point retiré est effacé côté serveur. */
-  private locationPayload(): Partial<AnnonceUpdateRequest> {
+  private locationPayload(editing = false): Partial<AnnonceUpdateRequest> {
     const v = this.step2FormGroup.value;
-    const out: Partial<AnnonceUpdateRequest> = { district: v.district || undefined };
+    // À la modification, un quartier vidé part vide (= effacé) ; absent le laisserait inchangé.
+    const out: Partial<AnnonceUpdateRequest> = { district: v.district || (editing ? '' : undefined) };
     if (this.hasPoint) {
       out.latitude = Number(v.latitude);
       out.longitude = Number(v.longitude);
@@ -295,7 +301,7 @@ export class AnnonceCreateComponent implements OnInit {
   }
 
   /** Seuls les champs renseignés (et pertinents pour la catégorie) partent au serveur. */
-  private featuresPayload(): Partial<AnnonceCreateRequest> {
+  private featuresPayload(editing = false): Partial<AnnonceUpdateRequest> {
     const v = this.stepFeaturesGroup.value;
     const num = (x: unknown): number | undefined => (x === null || x === '' || x === undefined ? undefined : Number(x));
     const out: Partial<AnnonceCreateRequest> = {
@@ -312,6 +318,12 @@ export class AnnonceCreateComponent implements OnInit {
       out.bathrooms = num(v.bathrooms);
     }
     if (this.showFurnished && v.furnished) out.furnished = v.furnished === 'yes';
+    if (editing) {
+      // Absent = inchangé côté serveur : un champ vidé doit être nommé pour être effacé.
+      const empty = (x: unknown) => x === null || x === '' || x === undefined;
+      const cleared = CLEARABLE_FIELDS.filter((k) => empty(v[k]));
+      if (cleared.length) (out as Partial<AnnonceUpdateRequest>).clearFields = cleared;
+    }
     return out;
   }
 
@@ -697,8 +709,8 @@ export class AnnonceCreateComponent implements OnInit {
 
       photos: this.step3FormGroup.value.photos,
       ...this.mediaLinksPayload(true),
-      ...this.featuresPayload(),
-      ...this.locationPayload(),
+      ...this.featuresPayload(true),
+      ...this.locationPayload(true),
       ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
       meta: { source: 'wizard-edit' }
     };

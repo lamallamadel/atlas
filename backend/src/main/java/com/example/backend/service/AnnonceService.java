@@ -294,12 +294,13 @@ public class AnnonceService {
         }
 
         if (category != null && !category.trim().isEmpty()) {
-            String wanted = category.trim().toLowerCase();
+            // Code (APARTMENT) ou libellé d'anciennes données (« Appartement ») : même catégorie.
+            java.util.Set<String> wanted =
+                    com.example.backend.entity.enums.PropertyCategory.spellings(category);
             spec =
                     spec.and(
                             (root, query, criteriaBuilder) ->
-                                    criteriaBuilder.equal(
-                                            criteriaBuilder.lower(root.get("category")), wanted));
+                                    criteriaBuilder.lower(root.get("category")).in(wanted));
         }
 
         if (roomsMin != null && roomsMin > 0) {
@@ -603,11 +604,12 @@ public class AnnonceService {
 
     /**
      * Zone de carte demandée par le portail. Les bords sont arrondis vers l'extérieur à la grille
-     * de {@link #GRID} degrés (≈ 1 km) : on ne peut donc pas déduire d'une suite de recherches la
-     * position précise d'une annonce dont le portail ne publie qu'une zone.
+     * des positions publiées ({@link com.example.backend.geo.PublicLocation#CELL}) : une annonce
+     * est dans la zone si et seulement si sa case l'est, donc une suite de recherches n'apprend
+     * rien de plus que la case déjà publiée.
      */
     public record MapBounds(double minLat, double minLng, double maxLat, double maxLng) {
-        public static final double GRID = 0.01;
+        public static final double GRID = com.example.backend.geo.PublicLocation.CELL;
         public static final double MAX_SPAN = 5.0;
 
         /** Zone arrondie ; {@code null} si aucune zone n'est demandée, 400 si elle est invalide. */

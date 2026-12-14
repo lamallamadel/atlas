@@ -181,6 +181,8 @@ export interface AnnonceUpdateRequest {
   locationPrecision?: 'EXACT' | 'APPROXIMATE' | string;
   district?: string;
   clearLocation?: boolean;
+  /** Caractéristiques à effacer (un champ absent reste inchangé). */
+  clearFields?: string[];
 }
 
 export interface Page<T> {

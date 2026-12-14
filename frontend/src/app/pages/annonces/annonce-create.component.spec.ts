@@ -227,6 +227,34 @@ describe('AnnonceCreateComponent features step', () => {
     expect(navigate).toHaveBeenCalledWith(['/pro/annonces', 11]);
   });
 
+  it('names the emptied characteristics on update so the server clears them, and empties the district', async () => {
+    const create = vi.fn().mockReturnValue(of({ id: 12 } as any));
+    const update = vi.fn().mockReturnValue(of({ id: 12 } as any));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update, geocode: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    vi.spyOn((c as any).router, 'navigate').mockResolvedValue(true);
+    f.detectChanges();
+    c.step1FormGroup.patchValue({ title: 'Appartement', category: 'APARTMENT', annonceType: 'SALE' });
+    c.stepFeaturesGroup.patchValue({ rooms: 4, furnished: 'yes' });
+    c.saveDraftForMedia();
+    expect(create.mock.calls[0][0].clearFields).toBeUndefined();
+
+    c.stepFeaturesGroup.patchValue({ rooms: null, furnished: '' });
+    c.step2FormGroup.patchValue({ district: '' });
+    c.onSubmit();
+    const req = update.mock.calls[0][1];
+    expect(req.clearFields).toEqual(expect.arrayContaining(['rooms', 'furnished']));
+    expect(req.rooms).toBeUndefined();
+    expect(req.district).toBe('');
+  });
+
   it('proposes only what the photos show and is not already declared, and applies it on request', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
