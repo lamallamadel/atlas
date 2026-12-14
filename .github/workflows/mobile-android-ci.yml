@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  NODE_VERSION: '18'
+  NODE_VERSION: '22'
   # Android Gradle Plugin / toolchain — stay on 17 until AGP explicitly supports this JDK.
   JAVA_VERSION: '17'
 

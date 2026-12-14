@@ -25,10 +25,24 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Maven Central répond 429 quand plusieurs jobs résolvent les mêmes plugins sans cache :
+  # six essais espacés de 10 s (MAVEN_ARGS est lu par Maven 3.9).
+  # Noms du resolver 1.9 (aether.connector) et 2.x (aether.transport) : une propriété inconnue
+  # de la version installée est sans effet.
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=6
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+    -Daether.transport.http.retryHandler.count=6
+    -Daether.transport.http.retryHandler.interval=10000
+    -Daether.transport.http.retryHandler.serviceUnavailable=429,503
+
 jobs:
   parcours:
     name: Parcours (${{ matrix.browser }})
-    runs-on: ubuntu-latest
+    # Playwright ne prend pas encore en charge Ubuntu 26.04 (ubuntu-latest depuis décembre 2026).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -90,8 +104,9 @@ jobs:
       - name: Start brain (matching)
         run: |
           set -euo pipefail
-          # Dépendances légères : sentence-transformers est facultatif (repli lexical).
-          pip install fastapi==0.115.0 uvicorn==0.30.0 pydantic==2.8.0 pydantic-settings==2.4.0 httpx==0.27.2
+          # Dépendances légères : sentence-transformers est facultatif (repli lexical) ;
+          # scikit-learn est importé au démarrage (dupli/router.py).
+          pip install fastapi==0.115.0 uvicorn==0.30.0 pydantic==2.8.0 pydantic-settings==2.4.0 httpx==0.27.2 scikit-learn==1.5.2
           API_KEY=change-me-in-production nohup python -m uvicorn main:app --port 8000 > brain.log 2>&1 &
         working-directory: brain
 
@@ -105,7 +120,7 @@ jobs:
       - name: Wait for services
         run: |
           timeout 300 bash -c 'until grep -q "Données de démonstration chargées" backend/backend.log; do sleep 3; done'
-          timeout 120 bash -c 'until curl -fsS http://localhost:8080/actuator/health > /dev/null; do sleep 2; done'
+          timeout 120 bash -c 'until curl -fsS http://localhost:8080/actuator/health/readiness > /dev/null; do sleep 2; done'
           timeout 60 bash -c 'until curl -fsS http://localhost:8000/health > /dev/null; do sleep 2; done'
           timeout 400 bash -c 'until curl -fsS http://localhost:4200 > /dev/null; do sleep 3; done'
 
