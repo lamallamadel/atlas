@@ -1,0 +1,29 @@
+# Registre des changements de périmètre
+
+> **Type** : Référence  
+> **Statut** : Validé  
+> **Source de vérité** : Oui, pour les changements de périmètre, de priorité ou d'organisation décidés depuis le 2026-12-14  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-14  
+> **Dépendances** :  
+- `docs/adr/` (décisions techniques), `02_fonctionnel/01_exigences.md` (priorités), `01_roadmap_jalons.md`
+
+Un changement de périmètre est une décision qui ajoute, retire ou décale une fonction, ou change la façon de livrer. Chaque ligne dit qui l'a décidé, son effet et où il est livré. Une décision technique durable a aussi son ADR. Les décisions commerciales détaillées restent dans le journal des décisions du pilotage, hors dépôt.
+
+Pour proposer un changement : l'écrire ici avec l'état « Proposé », puis le passer à « Accepté » ou « Refusé » avec la date.
+
+| Id | Date | Changement | Décidé par | Effet | État | Livré dans |
+|---|---|---|---|---|---|---|
+| CH-001 | 2026-12-14 | Coop Habitat coupée par défaut au lancement | Adel | Module masqué, réactivable par agence | Accepté | PR #135 |
+| CH-002 | 2026-12-14 | API publique coupée par défaut au lancement | Adel | Option `addon.public_api` masquée | Accepté | PR #135 |
+| CH-003 | 2026-12-14 | Applications mobiles masquées au lancement ; compilées seulement à la main | Adel | Workflows mobiles lancés à la main | Accepté | PR #135 |
+| CH-004 | 2026-12-14 | Migrations de base lancées à la main en production | Adel | Le déploiement s'arrête s'il reste une migration ; script `infra/scripts/migrate-postgres.sh` | Accepté | ADR 0007, PR #135 |
+| CH-005 | 2026-12-14 | Un seul pipeline : GitHub Actions ; ancien pipeline GitLab retiré | Adel | Déploiement depuis `master` seulement | Accepté | ADR 0011, PR #135 |
+| CH-006 | 2026-12-14 | Un seul environnement (pas de démo séparée de la production) | Adel | Les comptes de démonstration sont à séparer avant la première agence | Accepté | Pilotage |
+| CH-007 | 2026-12-14 | Priorités MoSCoW du lancement | Adel | Must, Should, Could et Won't fixés | Accepté | `02_fonctionnel/01_exigences.md`, PR #137 |
+| CH-008 | 2026-12-14 | Marque blanche complète au lancement : logo, couleurs, domaine propre | Adel | Couleurs, domaine et écran d'administration à construire | Accepté | SF-13, PR #143 |
+| CH-009 | 2026-12-14 | Messages WhatsApp et SMS : compte de l'agence (hors quota) ou compte Atlas avec un quota inclus par palier | Adel | Compteur mensuel, pack de surplus, comptes Atlas à ouvrir | Accepté | SF-08, SF-09, PR #138, #142 |
+| CH-010 | 2026-12-14 | Prix fondateur pour les premières agences | Adel | Remise sur les 12 premiers mois, affichée sur la page Tarifs | Accepté | SF-08, PR #140, #139 |
+| CH-011 | 2026-12-14 | « Accès API » retiré de la vitrine | Adel | La vitrine n'annonce que ce qui est disponible | Accepté | PR #139 |
+| CH-012 | 2026-12-14 | Questions Q5 à Q8 du cas d'usage propriétaire tranchées | Adel | Code par WhatsApp puis SMS ; modération par l'équipe Atlas en 4 heures ouvrées ; pas de statistique entre agences au lancement ; l'agence choisit qui paie la commission (le vendeur par défaut) | Accepté | SF-06 |
+| CH-013 | 2026-12-14 | Lancement commercial en mars 2027 | Adel | Jalons J0 à J6 | Accepté | `01_roadmap_jalons.md` |

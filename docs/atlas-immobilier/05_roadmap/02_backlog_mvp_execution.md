@@ -1,10 +1,11 @@
 # Backlog — Exécution MVP (Portail + Biz + Pro)
 
 > **Statut**: Source de vérité (ordre de travail)  
-> **Dernière vérification**: 2026-11-25  
+> **Dernière vérification**: 2026-12-14, sur `master` au commit `1ceacaea` (section « Vers le lancement » ajoutée)  
 > **Dépendances**:  
 - `docs/atlas-immobilier/05_roadmap/00_etat_avancement_mvp.md` (l’existant)  
-- `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md` (critères d’acceptation)
+- `docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md` (critères d’acceptation)  
+- `docs/atlas-immobilier/05_roadmap/01_roadmap_jalons.md` (jalons jusqu’au lancement)
 
 Objectif : rendre la plateforme vendable à une **deuxième agence**. L’ordre ci-dessous a été fixé le 2026-11-23 après la relecture specs vs code. Chaque étape = une branche partant de `master`.
 
@@ -23,13 +24,29 @@ Objectif : rendre la plateforme vendable à une **deuxième agence**. L’ordre 
 | 9 | Cas d'usage n°1 — lot B : bourse aux mandats | Demande d'accompagnement ouverte ou directe (bien privé possible), annuaire et profils d'agence, zones, bourse, propositions, messagerie masquée, mandat, dossier `CRM_MANDATE_*`, exclusivité | PB-1 à PB-8 | Fait (branche `feat/uc-proprietaire-lot-b`) ; restent le document de mandat et la signature en ligne |
 | 10 | Cas d'usage n°1 — lot C : matching et suivi | Score agents ↔ demande, invitations, acquéreurs compatibles de l'agence, suivi du mandat par le propriétaire, avis, badges, quotas | PC-1 à PC-4 | Fait (branche `feat/uc-proprietaire-lot-c`), avec les alertes aux agences et les offres ; Q7 toujours ouverte |
 
+## Vers le lancement (ordre proposé le 2026-12-14)
+
+Les étapes 1 à 10 ci-dessus sont livrées. Ce qui reste avant le lancement de mars 2027, rattaché aux jalons de `01_roadmap_jalons.md` :
+
+| # | Étape | Contenu | Jalon | État |
+|---|---|---|---|---|
+| 11 | Prix fondateur, quota de messages, marque blanche complète, vitrine sans « Accès API » | PR #139, #140, #142, #143 (migrations V196 à V198) | J0 | Fait, non déployé |
+| 12 | Déploiement automatique opérationnel | Secret de déploiement, migrations en attente lancées à la main (dont V192 à V198), premier déploiement réussi | J1 | À faire (Adel) |
+| 13 | Exploitation | Sauvegarde hors serveur testée, alertes reçues, dépôt privé, domaine définitif | J1 | À faire |
+| 14 | Tests frontend en CI | Jobs Node passés à la version 22, specs Vitest rétablies ; parcours Playwright verts | J1 | À faire |
+| 15 | Conformité | Avocat (mandat), juriste (pages légales, CNDP, durées de conservation) | J2 | À faire : personnes à trouver |
+| 16 | Messages par le compte Atlas | Comptes Meta et Twilio d’Atlas, procédure d’installation WhatsApp (EX-MSG-013), paiement du pack | J2 | À faire |
+| 17 | Marque blanche : finitions | Certificat du domaine propre à la demande, envoi des e-mails depuis l’adresse de l’agence | J3 | À faire |
+| 18 | Specs manquantes | SF-03 (CRM) et SF-04 (pipeline démo) | J3 | À faire |
+| 19 | Pilote | 2 ou 3 agences en conditions réelles, retours traités | J3 | À faire |
+
 ## Décisions ouvertes (hors chemin critique)
 - WhatsApp : autoriser un pitch dans la fenêtre de 24 h d’un message client.
 - WhatsApp : accepter un « OUI » dans la conversation comme opt-in.
 - Cas d'usage n°1 : questions Q5 à Q8 de `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` § 17.
 
 ## Definition of Done (global)
-- Scénarios E2E « MVP Acceptance » satisfaits : `docs/atlas-immobilier/04_qa_prod/03_e2e_acceptance_mvp.md`.
+- Critères d’acceptation satisfaits et reliés à un test : `docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md`.
 - Tests backend H2 verts ; test d’isolation à deux agences pour tout flux public (deux agences et un propriétaire à partir de l'étape 8).
 - Audit events sur les actions sensibles (publication, suspension, réassignation, décision de modération).
 - `00_etat_avancement_mvp.md` mis à jour dans la même branche.

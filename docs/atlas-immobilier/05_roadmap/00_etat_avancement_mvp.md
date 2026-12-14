@@ -1,7 +1,7 @@
 # État d’avancement — MVP (AS-IS)
 
 > **Statut**: Source de vérité (AS-IS)  
-> **Dernière vérification**: 2026-12-14, sur `master` au commit `bbdb1c8` (stack, sécurité, mandat et signature, vitrine, essai) ; tableau par domaine relu en entier le 2026-11-24  
+> **Dernière vérification**: 2026-12-14, sur `master` au commit `1ceacaea` (stack, sécurité, mandat et signature, vitrine, essai, prix fondateur, quota de messages, marque blanche) ; tableau par domaine relu en entier le 2026-11-24  
 > **Source of truth**: Oui — décrit uniquement ce qui existe dans le code. Le « à faire » vit dans `02_backlog_mvp_execution.md`.  
 > **Dépendances**:  
 - `docs/atlas-immobilier/05_roadmap/02_backlog_mvp_execution.md`  
@@ -17,7 +17,7 @@ Ce document a été réécrit le 2026-11-23 à partir du code, puis mis à jour 
 | Backend | Spring Boot 4.0.3, Java 25 |
 | Frontend | Angular 21 (composants standalone, signals, zone.js) |
 | Services IA | `brain/` (Python FastAPI) : `agent`, `match`, `nego`, `fraud`, `dupli`, `document`, `vision`, `proposal`, `scoring` ; `ml-service/` (Flask) : modèle d'issue gagné / perdu des dossiers, entraîné sur les données fournies par le backend |
-| Base | PostgreSQL 16 (prod), H2 (local, tests). Flyway jusqu’à V191 |
+| Base | PostgreSQL 16 (prod), H2 (local, tests). Flyway jusqu’à V198 |
 | Messagerie | API WhatsApp Cloud de Meta (v25.0) ; Twilio pour les SMS et la téléphonie |
 | Identité | Keycloak (OIDC), claim `org_id` ; mode simulé en local, refusé au démarrage sans réglage explicite |
 | Prod | `afroware.app` (domaine provisoire) derrière Nginx + Cloudflare, un seul serveur en docker-compose ; seuls les ports 80 et 443 sont publiés |
@@ -53,7 +53,8 @@ Les trois « sites » de la spec sont des zones de routes d’une seule applicat
 | Bourse aux mandats (cas d'usage n°1, lot B) | Livré | Demande d'accompagnement ouverte ou directe, annuaire et profil des agences vérifiées, zones, propositions (5 au plus, une par agence, quota mensuel), messages masqués avant acceptation, acceptation par code, mandat et dossier `CRM_MANDATE_*` dans l'agence, exclusivité (annonce du propriétaire suspendue, redirection), mandats simples regroupés sur une fiche portail (V167, spec 13) | — (document de mandat et signature électronique simple livrés en v0.54 ; signature en ligne bloquée en production jusqu'à la validation du modèle par un juriste) |
 | Matching et suivi du mandat (cas d'usage n°1, lot C) | Livré | Score de pertinence des agences, 5 agences recommandées et invitations, bourse triée, acquéreurs compatibles comptés dans l'agence, quota mensuel par offre, suivi du mandat par le propriétaire (événements visibles, annonces et contacts), fin de mandat avec motif, avis vérifiés, badges « Propriétaire vérifié » et « Bien vérifié », alertes J-15 et 48 h, alertes aux administrateurs et managers des agences (ouverture, invitation, demande directe et rappel), offres transmises par l'agence et décision du propriétaire, note de l'agence dans son profil (V168, V169, spec 13) | Vues des annonces ; avis publics détaillés |
 | RBAC | Livré | Rôles `ADMIN`, `MANAGER`, `AGENT` (`PRO` lu comme agent), `SUPER_ADMIN`, `OWNER` (routes `/api/v1/owner/**` seulement) ; `AccessPolicy` ; assignation des dossiers (V160) ; périmètre « mes dossiers » activable par agence ; écran « Équipe » (spec `10_rbac_permissions.md`) | `MODERATOR` (la modération est faite par le super-admin) |
-| Feature flags et plans | Partiel | Modules par agence appliqués côté API (`@RequiresFeature`, 403) : Coop, Neuf, export des leads, signature, API publique ; actifs par défaut sauf Coop et API publique (coupés au lancement, décision du 2026-12-14), gérés par le super-admin (spec 05) | Plans → modules, quotas (dossiers mensuels) |
+| Feature flags et plans | Partiel | Modules par agence appliqués côté API (`@RequiresFeature`, 403) : Coop, Neuf, export des leads, signature, API publique ; actifs par défaut sauf Coop et API publique (coupés au lancement, décision du 2026-12-14), gérés par le super-admin (SF-08) ; prix fondateur (−50 % les 12 premiers mois, V196) ; quota mensuel de messages pour le compte Atlas, avec alerte à 80 % et pack de surplus (V197) | Plans → modules, quotas de dossiers ; paiement du pack de messages |
+| Marque blanche | Livré, sauf finitions | Logo et présentation de l'agence, couleur principale et d'accent sur l'application et le portail (V198), domaine propre avec vérification DNS, réglés par l'administrateur de l'agence (SF-13) | Certificat du domaine délivré à la demande ; e-mails envoyés depuis l'adresse de l'agence |
 | Coop Habitat | Partiel | Backend CRUD et écrans `/pro/coop` : membres, cotisations, projets et lots (spec 04) | Rang FIFO, allocation avec PV, échéancier, justificatifs, WhatsApp |
 | Reporting | Livré | Dashboard, KPI, rapports planifiés | — |
 
@@ -114,3 +115,6 @@ Résumé par thème ; le détail, les migrations et les tests sont dans `CHANGEL
 | v0.61, v0.62 | Vitrine : pages Nouveautés et Intégrations, accueil, tarifs, démo et contact en arabe (PR #131, #132) |
 | v0.63 | Liste de démarrage de l'essai et page de bienvenue (PR #133) |
 | v0.64 | Avis des agences à 30 jours et usage par agence (PR #134) |
+| v0.65 à v0.69 | Documentation, vagues 1 à 3 et décisions du pilotage : architecture arc42, ADR 0007 à 0013, exigences MoSCoW, specs SF-01 à SF-13 (PR #129, #135 à #138) |
+| v0.70 | Prix fondateur, quota de messages, couleurs et domaine propre de l'agence, vitrine sans « Accès API » ; module Annonces enrichi (PR #139 à #143) |
+| v0.71 | Documentation, vague 4 : qualité, traçabilité et suivi |

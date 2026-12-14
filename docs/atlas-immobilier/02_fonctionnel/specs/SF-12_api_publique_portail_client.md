@@ -77,5 +77,4 @@ Deux ouvertures distinctes :
 
 ## 6. Questions ouvertes
 
-- La vitrine annonce encore « Accès API » alors que l'option est coupée : retirer la mention ou la garder pour un palier ?
 - À quel palier (ou à quel prix) l'API publique sera-t-elle ouverte ?
