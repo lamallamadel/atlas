@@ -11,6 +11,7 @@ import {
 import { DossierResponse } from '../../services/dossier-api.service';
 import { AnnonceApiService } from '../../services/annonce-api.service';
 import { TrialChecklistApiService } from '../../services/trial-checklist-api.service';
+import { AgencyFeedbackApiService } from '../../services/agency-feedback-api.service';
 import { AuthService } from '../../services/auth.service';
 import {
   provideHttpClient,
@@ -64,6 +65,8 @@ describe('DashboardComponent', () => {
         { provide: AnnonceApiService, useValue: mockAnnonceApi },
         // Liste de démarrage de l'essai : agence payante, la carte reste cachée.
         { provide: TrialChecklistApiService, useValue: { get: () => of({ subscriptionState: 'ACTIVE', trialEndsAt: null, steps: [], doneCount: 0, totalCount: 4 }) } },
+        // Demande d'avis : rien à demander ici.
+        { provide: AgencyFeedbackApiService, useValue: { prompt: () => of({ due: false, consentText: '', review: null }) } },
         { provide: AuthService, useValue: { hasRole: () => true } },
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting()]}).compileComponents();

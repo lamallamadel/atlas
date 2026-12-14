@@ -275,6 +275,12 @@ export const routes: Routes = [
         data: { animation: 'ZonesPage', roles: ['SUPER_ADMIN'] }
       },
       {
+        path: 'usage-agences',
+        loadComponent: () => import('./pages/platform-adoption/platform-adoption.component').then(m => m.PlatformAdoptionComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'PlatformAdoptionPage', roles: ['SUPER_ADMIN'] }
+      },
+      {
         path: 'abonnements',
         loadComponent: () => import('./pages/billing/platform-billing.component').then(m => m.PlatformBillingComponent),
         canActivate: [RoleGuard],
