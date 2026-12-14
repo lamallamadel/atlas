@@ -58,4 +58,29 @@ class DemoMockTokenTest {
         assertThatThrownBy(() -> SecurityConfig.demoJwt("mock-demo-a.!!!.b"))
                 .isInstanceOf(BadJwtException.class);
     }
+
+    @Test
+    void loginPageMockTokenGivesItsPayload() {
+        Base64.Encoder enc = Base64.getUrlEncoder().withoutPadding();
+        String token =
+                "mock-"
+                        + enc.encodeToString("{\"alg\":\"HS256\"}".getBytes(StandardCharsets.UTF_8))
+                        + "."
+                        + enc.encodeToString(
+                                "{\"sub\":\"mock-user-1\",\"org_id\":\"ORG-001\"}"
+                                        .getBytes(StandardCharsets.UTF_8))
+                        + ".mock-signature";
+        assertThat(SecurityConfig.loginPageMockPayload(token))
+                .containsEntry("org_id", "ORG-001")
+                .containsEntry("sub", "mock-user-1");
+    }
+
+    @Test
+    void otherMockTokensHaveNoPayload() {
+        assertThat(SecurityConfig.loginPageMockPayload("mock-token-ORG1")).isEmpty();
+        assertThat(SecurityConfig.loginPageMockPayload("mock-role-pro-token")).isEmpty();
+        assertThat(SecurityConfig.loginPageMockPayload("mock-a.!!!.b")).isEmpty();
+        assertThat(SecurityConfig.loginPageMockPayload(token("{\"org_id\":\"X\"}"))).isEmpty();
+        assertThat(SecurityConfig.loginPageMockPayload(null)).isEmpty();
+    }
 }

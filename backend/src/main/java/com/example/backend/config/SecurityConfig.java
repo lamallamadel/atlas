@@ -7,7 +7,6 @@ import com.example.backend.filter.PublicApiRateLimitFilter;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -382,6 +381,20 @@ public class SecurityConfig {
                         orgId = parts[2];
                     }
                 }
+                // Boutons « Mock admin » et « Connexion simulée » de la page de connexion :
+                // « mock-<en-tête>.<charge utile>.<signature> », agence et compte dans la charge
+                // utile. Sans agence, chaque écran serait refusé (403 ORG_CLAIM_MISSING).
+                Map<String, Object> loginPagePayload = loginPageMockPayload(token);
+                if (orgId == null
+                        && loginPagePayload.get("org_id") instanceof String payloadOrg
+                        && !payloadOrg.isBlank()) {
+                    orgId = payloadOrg;
+                }
+                String subject =
+                        loginPagePayload.get("sub") instanceof String payloadSub
+                                        && !payloadSub.isBlank()
+                                ? payloadSub
+                                : "test-user";
 
                 // Parse role from token: mock-role-pro-token → PRO, role-agent → AGENT,
                 // role-manager → MANAGER, mock-role-user-token → USER,
@@ -403,7 +416,7 @@ public class SecurityConfig {
                 var jwtBuilder =
                         Jwt.withTokenValue(token)
                                 .header("alg", "none")
-                                .claim("sub", "test-user")
+                                .claim("sub", subject)
                                 .claim("roles", roles)
                                 .claim("realm_access", Map.of("roles", roles))
                                 .issuedAt(Instant.now())
@@ -440,6 +453,31 @@ public class SecurityConfig {
     }
 
     static final String MOCK_DEMO_PREFIX = "mock-demo-";
+
+    /**
+     * Charge utile JSON d'un jeton « mock-&lt;en-tête&gt;.&lt;charge utile&gt;.&lt;signature&gt; »
+     * (page de connexion, mode mock). Vide si le jeton n'a pas cette forme ou ne se lit pas : les
+     * autres jetons fictifs (« mock-token-ORG1 », « mock-role-pro-token »…) restent acceptés tels
+     * quels.
+     */
+    static Map<String, Object> loginPageMockPayload(String token) {
+        if (token == null || !token.startsWith("mock-") || token.startsWith(MOCK_DEMO_PREFIX)) {
+            return Map.of();
+        }
+        String[] parts = token.substring("mock-".length()).split("\\.");
+        if (parts.length != 3) {
+            return Map.of();
+        }
+        try {
+            byte[] json =
+                    java.util.Base64.getUrlDecoder()
+                            .decode(parts[1].replace('+', '-').replace('/', '_'));
+            Map<String, Object> payload = DEMO_PAYLOAD_READER.readValue(json, DEMO_PAYLOAD_TYPE);
+            return payload == null ? Map.of() : payload;
+        } catch (Exception e) {
+            return Map.of();
+        }
+    }
 
     private static final java.util.Set<String> DEMO_CLAIMS =
             java.util.Set.of(
@@ -529,7 +567,14 @@ public class SecurityConfig {
         if (role == null || role.isBlank()) {
             return List.of(new SimpleGrantedAuthority("ROLE_USER"));
         }
-        String name = role.toUpperCase();
+        // Keycloak peut nommer un rôle « admin » ou « ROLE_ADMIN » : même autorité que « ADMIN ».
+        String name = role.trim().toUpperCase(java.util.Locale.ROOT);
+        if (name.startsWith("ROLE_")) {
+            name = name.substring("ROLE_".length());
+        }
+        if (name.isEmpty()) {
+            return List.of(new SimpleGrantedAuthority("ROLE_USER"));
+        }
         return switch (name) {
             case "PRO", "AGENT" ->
                     List.of(
@@ -557,24 +602,40 @@ public class SecurityConfig {
                 .noneMatch(a -> "ROLE_OWNER".equals(a.getAuthority()));
     }
 
-    @SuppressWarnings("unchecked")
-    private Collection<String> extractRoles(Jwt jwt) {
-        Map<String, Object> realmAccess = jwt.getClaim("realm_access");
-        if (realmAccess != null && realmAccess.containsKey("roles")) {
-            Object rolesObj = realmAccess.get("roles");
-            if (rolesObj instanceof Collection<?> c) {
-                return (Collection<String>) c;
+    /**
+     * Rôles du jeton, lus aux mêmes endroits que l'interface ({@code AuthService.getUserRoles}) :
+     * rôles du realm ({@code realm_access.roles}), claim {@code roles}, et rôles du client qui a
+     * demandé le jeton ({@code resource_access[azp].roles}). Sans cet alignement, un rôle donné au
+     * client dans Keycloak ouvrait l'écran côté interface et le backend répondait 403.
+     */
+    static Collection<String> extractRoles(Jwt jwt) {
+        java.util.LinkedHashSet<String> roles = new java.util.LinkedHashSet<>();
+        Object realmAccess = jwt.getClaim("realm_access");
+        if (realmAccess instanceof Map<?, ?> realm) {
+            addRoles(roles, realm.get("roles"));
+        }
+        addRoles(roles, jwt.getClaim("roles"));
+        String clientId = jwt.getClaimAsString("azp");
+        Object resourceAccess = jwt.getClaim("resource_access");
+        if (clientId != null && resourceAccess instanceof Map<?, ?> resources) {
+            Object client = resources.get(clientId);
+            if (client instanceof Map<?, ?> clientAccess) {
+                addRoles(roles, clientAccess.get("roles"));
             }
         }
+        return roles;
+    }
 
-        Object rolesClaim = jwt.getClaim("roles");
-        if (rolesClaim instanceof Collection<?> c) {
-            return (Collection<String>) c;
-        } else if (rolesClaim instanceof String s) {
-            return List.of(s);
+    private static void addRoles(Collection<String> into, Object claim) {
+        if (claim instanceof Collection<?> c) {
+            for (Object role : c) {
+                if (role instanceof String s && !s.isBlank()) {
+                    into.add(s);
+                }
+            }
+        } else if (claim instanceof String s && !s.isBlank()) {
+            into.add(s);
         }
-
-        return Collections.emptyList();
     }
 
     @Bean

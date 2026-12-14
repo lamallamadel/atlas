@@ -217,6 +217,41 @@ class SecurityBackendE2ETest extends BaseBackendE2ETest {
         assertThat(allowHeaders).isNotNull();
     }
 
+    /**
+     * Jeton des boutons « Mock admin » / « Connexion simulée » de la page de connexion (mode mock)
+     * : « mock-&lt;en-tête&gt;.&lt;charge utile&gt;.mock-signature », agence dans la charge utile.
+     */
+    private static String loginPageMockToken(String payloadJson) {
+        java.util.Base64.Encoder enc = java.util.Base64.getUrlEncoder().withoutPadding();
+        return "mock-"
+                + enc.encodeToString(
+                        "{\"alg\":\"HS256\",\"typ\":\"JWT\"}"
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + "."
+                + enc.encodeToString(payloadJson.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + ".mock-signature";
+    }
+
+    @Test
+    void loginPageMockAdmin_readsItsAgencyFromThePayload() throws Exception {
+        // Mode mock local sans Keycloak : le jeton du bouton « Mock admin » porte l'agence choisie
+        // sur la page de connexion. Il doit ouvrir les écrans de cette agence, pas un 403.
+        String token =
+                loginPageMockToken(
+                        "{\"sub\":\"mock-user-1\",\"roles\":[\"ADMIN\",\"USER\"],"
+                                + "\"org_id\":\"ORG1\",\"exp\":4102444800}");
+
+        mockMvc.perform(
+                        get("/api/v1/annonces")
+                                .header("Authorization", "Bearer " + token)
+                                .header(TENANT_HEADER, "ORG1"))
+                .andExpect(status().isOk());
+
+        Jwt jwt = jwtDecoder.decode(token);
+        assertThat(jwt.getClaimAsString("org_id")).isEqualTo("ORG1");
+        assertThat(jwt.getSubject()).isEqualTo("mock-user-1");
+    }
+
     @Test
     void whenCorrelationIdProvidedInRequest_propagatesToResponseHeaderAndMDC() throws Exception {
         String providedCorrelationId = "test-correlation-" + UUID.randomUUID();

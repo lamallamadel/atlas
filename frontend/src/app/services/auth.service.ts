@@ -230,15 +230,70 @@ export class AuthService {
       const clientId = environment.oidc.clientId;
       const clientRoles = payload.resource_access?.[clientId]?.roles || [];
 
-      // Merge and unique
-      return Array.from(new Set([...(direct || []), ...(realm || []), ...(clientRoles || [])]));
+      // Mêmes règles que le backend (SecurityConfig.toAuthorities) : « admin » ou « ROLE_ADMIN »
+      // valent « ADMIN ». Sans cela, un rôle Keycloak en minuscules ouvrait l'API mais fermait l'écran.
+      return Array.from(new Set(
+        [...(direct || []), ...(realm || []), ...(clientRoles || [])]
+          .map(role => AuthService.normalizeRole(role))
+          .filter((role): role is string => !!role)
+      ));
     } catch {
       return [];
     }
   }
 
   hasRole(role: string): boolean {
-    return this.getUserRoles().includes(role);
+    const wanted = AuthService.normalizeRole(role);
+    return !!wanted && this.getUserRoles().includes(wanted);
+  }
+
+  /** « admin », « ROLE_ADMIN » et « ADMIN » désignent le même rôle. */
+  static normalizeRole(role: unknown): string | null {
+    if (typeof role !== 'string') return null;
+    let name = role.trim().toUpperCase();
+    if (name.startsWith('ROLE_')) name = name.substring('ROLE_'.length);
+    return name || null;
+  }
+
+  /**
+   * Ce que dit le jeton du compte connecté, pour expliquer un refus d'accès : identifiant,
+   * rôles et agence (`org_id`). `null` hors connexion ou si le jeton est illisible.
+   */
+  accountSummary(): { username: string | null; roles: string[]; orgId: string | null } | null {
+    const token = this.getToken();
+    if (!token) return null;
+    try {
+      const payload = this.decodeToken(token);
+      const username = [payload['preferred_username'], payload['email'], payload.sub]
+        .find((v): v is string => typeof v === 'string' && v.trim().length > 0) ?? null;
+      const orgId = typeof payload['org_id'] === 'string' && payload['org_id'].trim()
+        ? payload['org_id'].trim()
+        : null;
+      return { username, roles: this.getUserRoles(), orgId };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Espace d'accueil du compte : l'espace propriétaire pour un OWNER, sinon l'espace pro. */
+  homeUrl(): string {
+    return this.hasRole('OWNER') && !this.hasRole('ADMIN') && !this.hasRole('SUPER_ADMIN')
+      ? '/proprietaire'
+      : '/pro/dashboard';
+  }
+
+  /**
+   * Se reconnecter : efface la session locale puis relance la connexion Keycloak (nouveau jeton,
+   * avec les rôles et l'agence à jour), ou la page de connexion hors Keycloak.
+   */
+  reconnect(): void {
+    const oidc = environment.oidc.enabled && localStorage.getItem(this.AUTH_MODE_KEY) === 'oidc';
+    this.logoutLocal();
+    if (oidc) {
+      this.loginWithKeycloak();
+      return;
+    }
+    this.router.navigate(['/login'], { replaceUrl: true });
   }
 
   getUserId(): string | null {

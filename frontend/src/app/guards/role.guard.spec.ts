@@ -19,7 +19,8 @@ describe('RoleGuard', () => {
     const authServiceSpy = {
       hasRole: vi.fn().mockName('AuthService.hasRole')};
     const routerSpy = {
-      navigate: vi.fn().mockName('Router.navigate')};
+      navigate: vi.fn().mockName('Router.navigate'),
+      createUrlTree: vi.fn().mockName('Router.createUrlTree').mockReturnValue('DENIED_TREE')};
 
     TestBed.configureTestingModule({
       providers: [
@@ -59,10 +60,12 @@ describe('RoleGuard', () => {
     const route = createRouteSnapshot({ roles: ['ADMIN', 'MANAGER'] });
     authService.hasRole.mockReturnValue(false);
 
-    const result = guard.canActivate(route);
+    const result = guard.canActivate(route, { url: '/pro/reports' } as never);
 
-    expect(result).toBe(false);
-    expect(router.navigate).toHaveBeenCalledWith(['/access-denied']);
+    expect(result).toBe('DENIED_TREE');
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/access-denied'], {
+      queryParams: { raison: 'role', page: '/pro/reports', roles: 'ADMIN,MANAGER' }
+    });
   });
 
   it('should check all required roles', () => {

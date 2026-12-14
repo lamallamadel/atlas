@@ -1,38 +1,72 @@
-<div class="err-page" role="main" [@fadeIn]>
-  <div class="err-page__card">
-    <!-- Illustration -->
-    <div class="err-page__illus" aria-hidden="true">
-      <div class="err-page__circle err-page__circle--1"></div>
-      <div class="err-page__circle err-page__circle--2"></div>
-      <svg class="err-page__icon-svg" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="40" cy="40" r="38" fill="var(--ds-surface-offset)" stroke="var(--ds-divider)" stroke-width="2"/>
-        <!-- Lock body -->
-        <rect x="24" y="36" width="32" height="24" rx="4" fill="var(--ds-marine)" opacity=".15"/>
-        <rect x="24" y="36" width="32" height="24" rx="4" stroke="var(--ds-marine)" stroke-width="2" fill="none"/>
-        <!-- Lock arch -->
-        <path d="M28 36V28a12 12 0 0 1 24 0v8" stroke="var(--ds-marine)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-        <!-- Keyhole -->
-        <circle cx="40" cy="46" r="3" fill="var(--ds-marine)"/>
-        <rect x="38.5" y="47" width="3" height="6" rx="1.5" fill="var(--ds-marine)"/>
-      </svg>
+<main class="denied">
+  <section class="denied__card" aria-labelledby="denied-title">
+    <div class="denied__head">
+      <span class="denied__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="10" width="16" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        </svg>
+      </span>
+      <span class="denied__code">Erreur 403</span>
     </div>
 
-    <div class="err-page__body" role="alert" aria-live="assertive">
-      <span class="err-page__code">403</span>
-      <h1 class="err-page__title">Accès refusé</h1>
-      <p class="err-page__message">
-        Vous n'avez pas les permissions nécessaires pour accéder à cette page.
-        Contactez votre administrateur si vous pensez qu'il s'agit d'une erreur.
-      </p>
+    <h1 id="denied-title" class="denied__title">{{ title() }}</h1>
+
+    @switch (reason()) {
+      @case ('agence') {
+        <p class="denied__text">
+          Le serveur refuse vos demandes parce que votre jeton de connexion ne contient pas d’agence.
+          Un administrateur doit renseigner l’attribut <code>orgId</code> de votre compte dans Keycloak.
+          Reconnectez-vous ensuite pour recevoir un jeton à jour.
+        </p>
+      }
+      @case ('agence-differente') {
+        <p class="denied__text">
+          L’agence demandée par cette page n’est pas celle de votre compte.
+          Reconnectez-vous pour repartir sur votre agence.
+        </p>
+      }
+      @case ('role') {
+        <p class="denied__text">
+          @if (page()) { La page <code>{{ page() }}</code> } @else { Cette page }
+          @if (requiredRoles().length) {
+            est réservée aux rôles {{ requiredRoles().join(', ') }}.
+          } @else {
+            demande un rôle que votre compte n’a pas.
+          }
+          Si votre rôle vient d’être modifié dans Keycloak, reconnectez-vous.
+        </p>
+      }
+      @default {
+        <p class="denied__text">
+          Vous n’avez pas les droits nécessaires pour cette action.
+          Si vous pensez que c’est une erreur, contactez l’administrateur de votre agence.
+        </p>
+      }
+    }
+
+    @if (account) {
+      <dl class="denied__account" aria-label="Compte connecté">
+        <div><dt>Compte</dt><dd>{{ account.username || 'inconnu' }}</dd></div>
+        <div><dt>Rôles</dt><dd>{{ account.roles.length ? account.roles.join(', ') : 'aucun' }}</dd></div>
+        <div>
+          <dt>Agence</dt>
+          <dd [class.denied__missing]="!account.orgId">{{ account.orgId || 'absente du jeton' }}</dd>
+        </div>
+      </dl>
+    }
+
+    <div class="denied__actions">
+      @if (canGoHome()) {
+        <ds-button (dsClick)="goHome()">Aller à mon espace</ds-button>
+        <ds-button variant="ghost" (dsClick)="goBack()">Revenir en arrière</ds-button>
+        <ds-button variant="ghost" (dsClick)="reconnect()">Se reconnecter</ds-button>
+      } @else {
+        <ds-button (dsClick)="reconnect()">Se reconnecter</ds-button>
+        <ds-button variant="ghost" (dsClick)="goBack()">Revenir en arrière</ds-button>
+      }
     </div>
 
-    <div class="err-page__actions">
-      <ds-button (buttonClick)="goToDashboard()">Retour au tableau de bord</ds-button>
-      <ds-button variant="ghost" (buttonClick)="logout()">Se déconnecter</ds-button>
-    </div>
-
-    <a class="err-page__help" routerLink="/biz/aide">
-      Besoin d'aide ? Centre d’aide Atlas Immobilier
-    </a>
-  </div>
-</div>
+    <a class="denied__help" routerLink="/biz/aide">Centre d’aide Atlas Immobilier</a>
+  </section>
+</main>

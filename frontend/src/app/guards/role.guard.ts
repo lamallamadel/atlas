@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { CanActivate, ActivatedRouteSnapshot, Router } from '@angular/router';
+import { CanActivate, ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
 @Injectable({
@@ -13,8 +13,9 @@ export class RoleGuard implements CanActivate {
   ) {}
 
   canActivate(
-    route: ActivatedRouteSnapshot
-  ): boolean {
+    route: ActivatedRouteSnapshot,
+    state?: RouterStateSnapshot
+  ): boolean | UrlTree {
     const requiredRoles = route.data['roles'] as string[];
 
     if (!requiredRoles || requiredRoles.length === 0) {
@@ -27,7 +28,13 @@ export class RoleGuard implements CanActivate {
       return true;
     }
 
-    this.router.navigate(['/access-denied']);
-    return false;
+    // La page d'accès refusé dit quelle page et quels rôles manquent, et propose d'aller ailleurs.
+    return this.router.createUrlTree(['/access-denied'], {
+      queryParams: {
+        raison: 'role',
+        page: state?.url || null,
+        roles: requiredRoles.join(',')
+      }
+    });
   }
 }

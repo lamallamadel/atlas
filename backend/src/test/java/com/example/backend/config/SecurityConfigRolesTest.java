@@ -31,4 +31,36 @@ class SecurityConfigRolesTest {
         assertThat(names("super_admin")).containsExactly("ROLE_SUPER_ADMIN");
         assertThat(names("")).containsExactly("ROLE_USER");
     }
+
+    @Test
+    void keycloakSpellings_areTheSameRole() {
+        // « admin », « ROLE_ADMIN » et « ADMIN » : même autorité, comme côté interface.
+        assertThat(names("admin")).containsExactly("ROLE_ADMIN");
+        assertThat(names("ROLE_ADMIN")).containsExactly("ROLE_ADMIN");
+        assertThat(names(" role_manager ")).containsExactlyInAnyOrder("ROLE_MANAGER", "ROLE_PRO");
+        assertThat(names("ROLE_")).containsExactly("ROLE_USER");
+    }
+
+    @Test
+    void rolesAreReadFromRealmRolesClaimAndRequestingClient() {
+        org.springframework.security.oauth2.jwt.Jwt jwt =
+                org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t")
+                        .header("alg", "none")
+                        .claim(
+                                "realm_access",
+                                java.util.Map.of("roles", java.util.List.of("AGENT")))
+                        .claim("roles", java.util.List.of("MANAGER"))
+                        .claim("azp", "atlas-frontend")
+                        .claim(
+                                "resource_access",
+                                java.util.Map.of(
+                                        "atlas-frontend",
+                                        java.util.Map.of("roles", java.util.List.of("ADMIN")),
+                                        "other-client",
+                                        java.util.Map.of(
+                                                "roles", java.util.List.of("SUPER_ADMIN"))))
+                        .build();
+        assertThat(SecurityConfig.extractRoles(jwt))
+                .containsExactlyInAnyOrder("AGENT", "MANAGER", "ADMIN");
+    }
 }
