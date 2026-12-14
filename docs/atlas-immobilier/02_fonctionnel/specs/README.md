@@ -16,4 +16,4 @@ Une spec par domaine, sur le gabarit `docs/atlas-immobilier/_gabarits/spec_fonct
 | SF-10 [Assistants IA](SF-10_assistants_ia.md) | Pitch, appariement, photos, score | AS-IS | Visible |
 | SF-11 [Coop Habitat](SF-11_coop_habitat.md) | Groupements d'habitat | AS-IS partiel + TO-BE | Masqué |
 | SF-12 [API publique et espace client](SF-12_api_publique_portail_client.md) | Clés, webhooks, flux, espace client | AS-IS | API masquée, espace client visible |
-| SF-13 [Marque blanche](SF-13_marque_blanche.md) | Logo, couleurs, domaine | AS-IS partiel | Visible (périmètre à décider) |
+| SF-13 [Marque blanche](SF-13_marque_blanche.md) | Logo, couleurs, domaine | AS-IS partiel | Visible, complète (logo, couleurs, domaine) |
