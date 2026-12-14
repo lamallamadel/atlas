@@ -1,17 +1,19 @@
 import { Component, OnInit, AfterViewInit, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { PortailService } from '../../../services/portail.service';
 import { MIN_AGENCIES_SHOWN, MIN_LISTINGS_SHOWN } from '../../portail/home/portail-home.component';
+import { MarocBandComponent } from '../shared/maroc-band.component';
+import { ProductCapturesComponent } from '../shared/product-captures.component';
+import { CaptureKey } from '../shared/captures';
+import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 @Component({
     selector: 'app-vitrine-home',
     templateUrl: './vitrine-home.component.html',
     styleUrls: ['./vitrine-home.component.scss'],
-    imports: [RouterLink]
+    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent]
 })
 export class VitrineHomeComponent implements OnInit, AfterViewInit {
-  billingAnnual = false;
-
   /**
    * Chiffres lus en base (`/api/v1/portal/overview`), montrés seulement s'ils sont parlants. Les
    * anciens « 150+ », « 1 200+ », « 98 % de satisfaction » et « 40 % de gain de temps » étaient
@@ -19,19 +21,24 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
    */
   stats: { value: string; label: string }[] = [];
 
+  /** Cartes écrites en bénéfices ; chaque phrase repose sur une fonction présente dans le code. */
   readonly features = [
-    { icon: 'target', title: 'Portail partenaire', desc: 'Publiez vos annonces sur le portail Atlas Immobilier, avec la page de votre agence.' },
-    { icon: 'users', title: 'CRM immobilier', desc: "Gérez vos prospects, dossiers et rendez-vous depuis un espace centralisé. Suivi complet du cycle de vente." },
-    { icon: 'calendar', title: 'Agenda', desc: 'Planifiez visites et rappels, et exportez-les vers votre agenda.' },
-    { icon: 'chart', title: 'Analytiques', desc: "Tableaux de bord de performance : vues d'annonces, leads, conversions, tendances marché." },
-    { icon: 'shield', title: 'Badge Pro Vérifié', desc: 'Obtenez le badge de confiance Atlas Immobilier. Vos annonces sont mises en avant auprès des acheteurs.' },
-    { icon: 'zap', title: 'Diffusion WhatsApp', desc: 'Envoyez des annonces et relances directement par WhatsApp Business depuis la plateforme.' },
+    { icon: 'users', title: 'Aucun lead oublié', desc: 'Chaque demande crée un dossier, attribué automatiquement à un agent, avec ses relances et ses rendez-vous.' },
+    { icon: 'zap', title: 'WhatsApp dans le dossier', desc: 'Toute l’équipe écrit au client sur WhatsApp Business, et l’historique reste dans son dossier.' },
+    { icon: 'target', title: 'Des mandats en plus', desc: 'La bourse aux mandats vous montre les propriétaires de votre ville qui cherchent une agence.' },
+    { icon: 'calendar', title: 'Des visites sans aller-retour', desc: 'Les clients réservent une visite en ligne, et chaque rendez-vous s’exporte vers votre agenda.' },
+    { icon: 'shield', title: 'Une agence qui inspire confiance', desc: 'Badge Pro Vérifié et page de votre agence sur le portail Atlas Immobilier.' },
+    { icon: 'chart', title: 'Une équipe pilotée', desc: 'Tableau de bord, rapports envoyés par e-mail et gagnés / perdus, pour voir ce qui marche.' },
   ];
 
+  readonly captureKeys: CaptureKey[] = ['pipeline', 'dossier-whatsapp', 'bourse', 'tableau-de-bord'];
+
+  /** Essai libre-service : désactivé jusqu'au lancement (voir `shared/vitrine-trial.ts`). */
+  readonly trialEnabled = inject(VITRINE_SELF_SERVICE_TRIAL);
+  readonly trialRoute = TRIAL_ROUTE;
+  readonly demoRoute = DEMO_ROUTE;
 
   private readonly portail = inject(PortailService);
-
-  constructor(private router: Router) {}
 
   ngOnInit(): void {
     this.portail.getOverview().subscribe({
@@ -58,5 +65,4 @@ export class VitrineHomeComponent implements OnInit, AfterViewInit {
     els.forEach(el => obs.observe(el));
   }
 
-  goToDemo(): void { this.router.navigate(['/biz/demo']); }
 }

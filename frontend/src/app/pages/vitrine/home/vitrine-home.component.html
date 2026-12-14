@@ -4,19 +4,28 @@
   <div class="at-container vz-hero-content">
     <div class="vz-hero-eyebrow">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      La plateforme des professionnels de l'immobilier
+      Le CRM des agences immobilières au Maroc
     </div>
     <h1 class="vz-hero-title">
-      Gérez votre activité<br><em>immobilière au Maroc</em>
+      Plus de mandats, moins de leads perdus,<br><em>toute l'équipe sur WhatsApp</em>
     </h1>
     <p class="vz-hero-lead">
-      CRM, portail d'annonces, agenda, analytiques. Tout ce dont un professionnel de l'immobilier a besoin — dans une seule plateforme.
+      Chaque demande devient un dossier, attribué à un agent et relancé à temps. Vos échanges WhatsApp restent dans le dossier, et la bourse aux mandats vous amène les propriétaires de votre ville.
     </p>
     <div class="vz-hero-actions">
-      <button class="at-btn at-btn-primary at-btn-lg" (click)="goToDemo()">Demander une démo gratuite</button>
-      <a routerLink="/biz/tarifs" class="at-btn at-btn-secondary at-btn-lg">Voir les tarifs</a>
+      @if (trialEnabled) {
+        <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours gratuitement</a>
+        <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">Demander une démo</a>
+      } @else {
+        <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander une démo gratuite</a>
+        <a routerLink="/biz/tarifs" class="at-btn at-btn-secondary at-btn-lg">Voir les tarifs</a>
+      }
     </div>
-    <p class="vz-hero-note">Démo personnalisée · Sans engagement · Réponse sous 24h</p>
+    @if (trialEnabled) {
+      <p class="vz-hero-note">14 jours gratuits · Sans carte bancaire · Sans engagement</p>
+    } @else {
+      <p class="vz-hero-note">Démo personnalisée · Sans engagement · Réponse sous 24h</p>
+    }
 
     <!-- Stats -->
     @if (stats.length) {
@@ -63,13 +72,16 @@
   </div>
 </section>
 
+<!-- ─── FAIT POUR LE MAROC ─── -->
+<app-maroc-band />
+
 <!-- ─── FEATURES ─── -->
 <section class="at-section">
   <div class="at-container">
     <div class="at-section-header--centered at-reveal">
-      <p class="at-section-eyebrow">Fonctionnalités</p>
-      <h2 class="at-section-title">Tout ce dont vous avez besoin</h2>
-      <p class="at-section-lead">Une suite complète d'outils pour piloter votre activité immobilière avec efficacité.</p>
+      <p class="at-section-eyebrow">Ce que vous y gagnez</p>
+      <h2 class="at-section-title">Moins de temps perdu, plus d'affaires conclues</h2>
+      <p class="at-section-lead">Toutes ces fonctions sont incluses dans chaque palier.</p>
     </div>
     <div class="at-features-grid at-reveal">
       @for (f of features; track f; let i = $index) {
@@ -108,16 +120,28 @@
   </div>
 </section>
 
+<!-- ─── CAPTURES ─── -->
+<app-product-captures [keys]="captureKeys" />
+
 <!-- ─── CTA ─── -->
 <section class="at-section" style="background:var(--ds-surface-2);">
   <div class="at-container" style="text-align:center;">
     <div class="at-reveal" style="max-width:560px;margin-inline:auto;">
       <p class="at-section-eyebrow">Commencer</p>
-      <h2 class="at-section-title">Transformez votre pratique immobilière</h2>
-      <p class="at-section-lead" style="margin-inline:auto;">Démo gratuite et personnalisée, sans engagement.</p>
+      <h2 class="at-section-title">Voyez ce qu'Atlas Immobilier change pour votre agence</h2>
+      @if (trialEnabled) {
+        <p class="at-section-lead" style="margin-inline:auto;">14 jours d'essai gratuit, sans carte bancaire. Ou une démo avec notre équipe, si vous préférez.</p>
+      } @else {
+        <p class="at-section-lead" style="margin-inline:auto;">Démo gratuite et personnalisée, sans engagement.</p>
+      }
       <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
-        <button class="at-btn at-btn-primary at-btn-lg" (click)="goToDemo()">Demander ma démo</button>
-        <a routerLink="/biz/tarifs" class="at-btn at-btn-secondary at-btn-lg">Voir les tarifs</a>
+        @if (trialEnabled) {
+          <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>
+          <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">Demander une démo</a>
+        } @else {
+          <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander ma démo</a>
+          <a routerLink="/biz/tarifs" class="at-btn at-btn-secondary at-btn-lg">Voir les tarifs</a>
+        }
       </div>
     </div>
   </div>
