@@ -1,14 +1,14 @@
 # État d’avancement — MVP (AS-IS)
 
 > **Statut**: Source de vérité (AS-IS)  
-> **Dernière vérification**: 2026-12-14, sur `master` au commit `6c83f9e` (stack, sécurité, mandat et signature, vitrine) ; tableau par domaine relu en entier le 2026-11-24  
+> **Dernière vérification**: 2026-12-14, sur `master` au commit `bbdb1c8` (stack, sécurité, mandat et signature, vitrine, essai) ; tableau par domaine relu en entier le 2026-11-24  
 > **Source of truth**: Oui — décrit uniquement ce qui existe dans le code. Le « à faire » vit dans `02_backlog_mvp_execution.md`.  
 > **Dépendances**:  
 - `docs/atlas-immobilier/05_roadmap/02_backlog_mvp_execution.md`  
 - `docs/atlas-immobilier/03_technique/03_api_contracts.md`  
 - `docs/adr/`
 
-Ce document a été réécrit le 2026-11-23 à partir du code, puis mis à jour le 2026-11-24 après les étapes 3 à 7 (leads multi-agences, publication gouvernée, signalements, rôles d'agence, pipeline B2B, modules, écrans Coop), et le 2026-12-14 pour la stack, la sécurité de production, le document de mandat et la vitrine (v0.53 à v0.59). Les livraisons v0.14 à v0.52 sont résumées dans la section « Livré depuis le 2026-11-24 » ; leur détail est dans `CHANGELOG.md`, et le tableau par domaine sera relu en entier face au code dans une prochaine vague de documentation.
+Ce document a été réécrit le 2026-11-23 à partir du code, puis mis à jour le 2026-11-24 après les étapes 3 à 7 (leads multi-agences, publication gouvernée, signalements, rôles d'agence, pipeline B2B, modules, écrans Coop), et le 2026-12-14 pour la stack, la sécurité de production, le document de mandat la vitrine, l'import Excel, l'essai et les avis des agences (v0.53 à v0.64). Les livraisons v0.14 à v0.52 sont résumées dans la section « Livré depuis le 2026-11-24 » ; leur détail est dans `CHANGELOG.md`, et le tableau par domaine sera relu en entier face au code dans une prochaine vague de documentation.
 
 ## Stack réelle
 
@@ -17,7 +17,7 @@ Ce document a été réécrit le 2026-11-23 à partir du code, puis mis à jour 
 | Backend | Spring Boot 4.0.3, Java 25 |
 | Frontend | Angular 21 (composants standalone, signals, zone.js) |
 | Services IA | `brain/` (Python FastAPI) : `agent`, `match`, `nego`, `fraud`, `dupli`, `document`, `vision`, `proposal`, `scoring` ; `ml-service/` (Flask) : modèle d'issue gagné / perdu des dossiers, entraîné sur les données fournies par le backend |
-| Base | PostgreSQL 16 (prod), H2 (local, tests). Flyway jusqu’à V190 |
+| Base | PostgreSQL 16 (prod), H2 (local, tests). Flyway jusqu’à V191 |
 | Messagerie | API WhatsApp Cloud de Meta (v25.0) ; Twilio pour les SMS et la téléphonie |
 | Identité | Keycloak (OIDC), claim `org_id` ; mode simulé en local, refusé au démarrage sans réglage explicite |
 | Prod | `afroware.app` (domaine provisoire) derrière Nginx + Cloudflare, un seul serveur en docker-compose ; seuls les ports 80 et 443 sont publiés |
@@ -29,7 +29,7 @@ Les trois « sites » de la spec sont des zones de routes d’une seule applicat
 | Spec | Réalité |
 |---|---|
 | Portail `atlasia.<tld>` | `/` (accueil, recherche, fiche annonce, consentement, pages légales) |
-| Vitrine `biz.atlasia.<tld>` | `/biz` (accueil, agences, promoteurs, tarifs, démo, contact, fonctions, pages par rôle, changer d'outil, sécurité, centre d'aide, formation, cours CRM) |
+| Vitrine `biz.atlasia.<tld>` | `/biz` (accueil, agences, promoteurs, tarifs, démo, contact, fonctions, pages par rôle, changer d'outil, sécurité, nouveautés, intégrations, centre d'aide, formation, cours CRM ; accueil, tarifs, démo et contact aussi en arabe) |
 | Pro `pro.atlasia.<tld>` | `/pro` (dashboard, dossiers, annonces, calendrier, tâches, relances, recherche, reporting, workflow-admin, réglages) |
 | — | `/proprietaire` (espace propriétaire, inscription par code) |
 | — | `/customer-portal` (portail client authentifié) |
@@ -110,3 +110,7 @@ Résumé par thème ; le détail, les migrations et les tests sont dans `CHANGEL
 | v0.54 | Document de mandat et signature électronique simple (PR #124) |
 | v0.55, v0.56, v0.58, v0.59 | Vitrine Atlas Immobilier, centre d'aide, formation, pages légales en brouillon, pages par rôle (PR #122, #125, #127, #128) |
 | v0.57 | Refus d'accès expliqué, rôles alignés, page 403 (PR #126) |
+| v0.60 | Import d'annonces et de propriétaires depuis Excel ou CSV (PR #130) |
+| v0.61, v0.62 | Vitrine : pages Nouveautés et Intégrations, accueil, tarifs, démo et contact en arabe (PR #131, #132) |
+| v0.63 | Liste de démarrage de l'essai et page de bienvenue (PR #133) |
+| v0.64 | Avis des agences à 30 jours et usage par agence (PR #134) |

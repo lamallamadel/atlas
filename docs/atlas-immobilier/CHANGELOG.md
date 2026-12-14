@@ -1,13 +1,49 @@
-# Changelog — v0.60-documentation-vague-1-2026-12-14
+# Changelog — v0.65-documentation-vague-1-2026-12-14
 
 **Documentation : remise à niveau (vague 1 du plan de documentation).** Aucun changement de code.
 
 - `README.md` du dossier réécrit en index : par où commencer, stack réelle, organisation, sites et domaines, conventions.
 - `_gabarits/` : en-tête standard, gabarits de spécification fonctionnelle, d'ADR et de fiche d'incident, convention des identifiants (`EX-`, `CA-`, `R-`, `UC-`).
-- `05_roadmap/00_etat_avancement_mvp.md` mis à jour jusqu'à la v0.59 (V190, ml-service, sécurité de production, document de mandat et signature, vitrine).
-- Entrées v0.53 à v0.59 ajoutées ci-dessous ; `VERSION.txt` réaligné (il indiquait encore v0.36).
+- `05_roadmap/00_etat_avancement_mvp.md` mis à jour jusqu'à la v0.64 (V191, ml-service, sécurité de production, document de mandat et signature, vitrine, import Excel, essai, avis des agences).
+- Entrées v0.53 à v0.64 ajoutées ci-dessous ; `VERSION.txt` réaligné (il indiquait encore v0.36).
 - Archivés dans `docs/archive/` : l'ancien `CHANGELOG.md` de la racine, `QUICK_START.md`, `README_MULTI_REGION.md`, les maquettes `AtlasiaPortail/` et `AtlasiaVitrine/`, `04_qa_prod/02_frontend_test_fixes.md`.
 - `README.md` de la racine : huit liens morts remplacés par les documents existants, stack corrigée (Spring Boot 4.0.3, Java 25, Angular 21).
+
+# Changelog — v0.64-avis-agences-usage-2026-12-14
+
+**Avis des agences à 30 jours et usage par agence (PR #134).**
+
+- 30 jours après sa création, l'administrateur de l'agence voit une carte « Votre avis sur Atlas Immobilier » : note de 1 à 5, commentaire facultatif, case d'accord de publication décochée par défaut ; « Plus tard » repousse de 30 jours. Rien n'est publié automatiquement.
+- Page plateforme « Usage des agences » (`/pro/usage-agences`, super-administrateur) : membres, dossiers, activité par agence, avis reçus.
+- Routes `/api/v1/agency-feedback` (administrateur), `/api/v1/admin/adoption/usage` et `/reviews` (super-administrateur). Migration V191 (`agency_feedback`).
+
+# Changelog — v0.63-essai-demarrage-2026-12-14
+
+**Liste de démarrage de l'essai et page de bienvenue (PR #133).**
+
+- Pendant l'essai, l'accueil montre « Bien démarrer votre essai » : importer ses leads, connecter WhatsApp Business, inviter un collègue, publier une annonce, cochées d'après les données de l'agence, avec les jours d'essai restants. Page `/pro/bienvenue` avec le centre d'aide, la formation et les cours CRM.
+- Route `GET /api/v1/onboarding/checklist`. Correction : « Importer des leads » ouvre l'import (il ouvrait le formulaire de nouveau dossier).
+
+# Changelog — v0.62-vitrine-arabe-2026-12-14
+
+**Vitrine en arabe (PR #132).**
+
+- Accueil, tarifs, demande de démo et contact de la vitrine en arabe standard, de droite à gauche ; les autres pages restent en français avec une note en arabe. Traduction à faire relire par une personne de langue maternelle arabe avant de l'annoncer.
+- Formulaire de démo : le plan souhaité propose Essentiel, Agence, Réseau.
+
+# Changelog — v0.61-vitrine-nouveautes-integrations-2026-12-14
+
+**Pages Nouveautés et Intégrations (PR #131).**
+
+- `/biz/nouveautes` : changements visibles par les agences, datés ; une entrée à ajouter dans la même PR que chaque fonction livrée.
+- `/biz/integrations` : liaisons réelles (WhatsApp Business, flux Mubawab et Avito, agenda, accès API, Excel et CSV) et ce qui n'existe pas encore.
+
+# Changelog — v0.60-import-annonces-excel-2026-12-14
+
+**Import d'annonces et de propriétaires depuis Excel ou CSV (PR #130).**
+
+- Annonces → « Importer depuis Excel » : fichier .xlsx ou CSV avec les colonnes de l'agence, champ proposé pour chaque colonne, import en brouillon ; un propriétaire avec téléphone devient un dossier de mandat lié à l'annonce. Rien n'est envoyé aux propriétaires.
+- L'import de leads accepte aussi les CSV d'Excel en français (point-virgule, Windows-1252).
 
 # Changelog — v0.59-vitrine-vague-2-2026-12-14
 

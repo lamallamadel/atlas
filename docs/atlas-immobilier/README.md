@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Non (index)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-14, sur `master` au commit `6c83f9e`  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `bbdb1c8`  
 > **Version documentée** : voir `VERSION.txt`  
 > **Dépendances** :  
 - `05_roadmap/00_etat_avancement_mvp.md` (ce qui existe)  
