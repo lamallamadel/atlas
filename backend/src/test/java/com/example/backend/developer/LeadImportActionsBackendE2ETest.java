@@ -138,6 +138,22 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void aFrenchExcelCsvWithSemicolonsIsImported() throws Exception {
+        // Excel en français enregistre le CSV avec « ; » et en Windows-1252 (vague 3).
+        byte[] csv =
+                "name;phone;email;source;lead_source;notes;score\nRémi Lahlou;+212600000050;;web;;;\n"
+                        .getBytes(java.nio.charset.Charset.forName("windows-1252"));
+        mockMvc.perform(
+                        multipart("/api/v1/leads/import")
+                                .file(new MockMultipartFile("file", "leads.csv", "text/csv", csv))
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "agent-" + A, "AGENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.successCount").value(1));
+        assertThat(dossiers(A)).extracting(d -> d.get("lead_name")).containsExactly("Rémi Lahlou");
+    }
+
+    @Test
     void unreadableFilesAreRefusedWithoutAServerError() throws Exception {
         importCsv(A, "AGENT", "leads.xlsx", HEADER).andExpect(status().isBadRequest());
         importCsv(A, "AGENT", "vide.csv", "").andExpect(status().isBadRequest());

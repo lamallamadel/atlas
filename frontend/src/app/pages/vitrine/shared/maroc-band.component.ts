@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 
 /**
  * Bandeau « Fait pour le Maroc » : uniquement ce que la plateforme fait déjà.
@@ -7,18 +8,19 @@ import { Component } from '@angular/core';
  */
 @Component({
   selector: 'app-maroc-band',
+  imports: [TranslatePipe],
   template: `
     <section class="at-section vz-maroc" aria-labelledby="vz-maroc-title">
       <div class="at-container">
         <div class="at-section-header--centered">
-          <p class="at-section-eyebrow">Fait pour le Maroc</p>
-          <h2 class="at-section-title" id="vz-maroc-title">Pensé pour la façon dont on travaille ici</h2>
+          <p class="at-section-eyebrow">{{ 'Fait pour le Maroc' | t }}</p>
+          <h2 class="at-section-title" id="vz-maroc-title">{{ 'Pensé pour la façon dont on travaille ici' | t }}</h2>
         </div>
         <ul class="vz-maroc-grid" role="list">
           @for (item of items; track item.title) {
             <li class="vz-maroc-item">
-              <span class="vz-maroc-title">{{ item.title }}</span>
-              <span class="vz-maroc-desc">{{ item.desc }}</span>
+              <span class="vz-maroc-title">{{ item.title | t }}</span>
+              <span class="vz-maroc-desc">{{ item.desc | t }}</span>
             </li>
           }
         </ul>

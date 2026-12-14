@@ -2,15 +2,18 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 import { FEATURE_GROUPS } from '../shared/fonctions';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 
 @Component({
     selector: 'app-tarifs',
     templateUrl: './tarifs.component.html',
     styleUrls: ['./tarifs.component.scss'],
-    imports: [RouterLink]
+    imports: [RouterLink, TranslatePipe]
 })
 export class TarifsComponent {
   annual = false;
+  private readonly i18n = inject(PortalI18nService);
 
   /**
    * « Essayer 14 jours » mène à l'inscription seulement quand l'essai libre-service est ouvert
@@ -85,7 +88,7 @@ export class TarifsComponent {
     // Questions d'achat (vague 1) : seulement ce que le code fait aujourd'hui.
     { q: 'Où sont mes données, et qui peut les voir ?', a: 'Les données de votre agence n\'appartiennent qu\'à elle. Chaque utilisateur n\'y accède que selon son rôle : un agent ne voit que ses dossiers. La double authentification protège les comptes. L\'hébergeur et le lieu d\'hébergement seront indiqués sur la page Sécurité et données avant l\'ouverture de la plateforme.', link: { label: 'Sécurité et données', route: '/biz/securite' } },
     { q: 'Puis-je récupérer mes données et partir ?', a: 'Oui. Depuis Paramètres → Export des données, un administrateur télécharge toutes les données de l\'agence, et la liste des leads s\'exporte en CSV. L\'abonnement mensuel est sans engagement.', link: { label: 'Abonnement, factures et export des données', route: '/biz/aide/abonnement-et-export' } },
-    { q: 'Comment passer de mon outil actuel à Atlas Immobilier ?', a: 'Vos leads s\'importent depuis un fichier CSV, et la page Changer d\'outil donne le modèle de fichier et la marche à suivre. L\'import des annonces n\'existe pas encore : écrivez-nous et nous regarderons votre cas avec vous.', link: { label: 'Changer d\'outil', route: '/biz/changer-d-outil' } },
+    { q: 'Comment passer de mon outil actuel à Atlas Immobilier ?', a: 'Vos leads s\'importent depuis un fichier CSV, et vos annonces avec leurs propriétaires depuis Excel ou CSV, en gardant vos colonnes. La page Changer d\'outil donne la marche à suivre. Pour l\'historique des échanges et les documents, écrivez-nous : nous regarderons votre cas avec vous.', link: { label: 'Changer d\'outil', route: '/biz/changer-d-outil' } },
     { q: 'Qui m\'aide si je bloque ?', a: 'Le centre d\'aide et la formation à l\'outil répondent aux questions courantes, pas à pas. Pour le reste, notre équipe vous répond par le formulaire de contact.', link: { label: 'Ouvrir le centre d\'aide', route: '/biz/aide' } },
   ];
 
@@ -96,9 +99,10 @@ export class TarifsComponent {
     else this.openFaqs.add(i);
   }
 
-  /** « 1 290 » */
+  /** « 1 290 » ; en arabe « 1.290 », une espace couperait le nombre en lecture de droite à gauche. */
   fmt(n: number | null): string {
-    return n === null ? '' : new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, '\u00a0');
+    if (n === null) return '';
+    return this.i18n.isArabic() ? this.i18n.num(n) : new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, '\u00a0');
   }
 
   get price() { return (p: typeof this.plans[0]) => this.annual ? p.annual : p.monthly; }

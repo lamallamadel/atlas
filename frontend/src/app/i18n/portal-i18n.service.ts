@@ -1,6 +1,10 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 import { PORTAL_AR } from './portal-messages.ar';
+import { VITRINE_AR } from './vitrine-messages.ar';
+
+/** Portail et pages traduites de la vitrine ; une clé du portail n'est pas redéfinie par la vitrine. */
+const AR: Record<string, string> = { ...VITRINE_AR, ...PORTAL_AR };
 
 export type PortalLang = 'fr' | 'ar';
 
@@ -9,19 +13,20 @@ const STORAGE_KEY = 'portal_lang';
 /**
  * Langue du portail public (français ou arabe), choisie à l'exécution : le texte source français
  * sert de clé, la traduction arabe vient de {@link PORTAL_AR} ; une clé absente reste en
- * français. En arabe, la page passe en lecture de droite à gauche (`dir="rtl"`). Seul le portail
- * est traduit : l'espace Pro, l'espace propriétaire et la vitrine restent en français.
+ * français. En arabe, la page passe en lecture de droite à gauche (`dir="rtl"`). Sont traduits le
+ * portail et les pages de la vitrine listées dans `VITRINE_AR_PAGES` ; l'espace Pro, l'espace
+ * propriétaire et le reste de la vitrine restent en français.
  */
 @Injectable({ providedIn: 'root' })
 export class PortalI18nService {
   private readonly document = inject(DOCUMENT);
   readonly lang = signal<PortalLang>(this.initial());
-  /** Vrai sur les pages du portail ; ailleurs (espace propriétaire, vitrine) tout reste en français. */
+  /** Vrai sur les pages traduites ; ailleurs (espace propriétaire, reste de la vitrine) tout reste en français. */
   readonly active = signal(false);
 
   /** Traduit un texte source ; `{nom}` est remplacé par `params.nom`. */
   t(source: string, params?: Record<string, string | number | null | undefined>): string {
-    const text = this.isArabic() ? (PORTAL_AR[source] ?? source) : source;
+    const text = this.isArabic() ? (AR[source] ?? source) : source;
     return params ? text.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? '')) : text;
   }
 

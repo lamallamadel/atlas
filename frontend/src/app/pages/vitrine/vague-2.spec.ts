@@ -102,8 +102,14 @@ describe('Vitrine — vague 2', () => {
       for (const c of ['name', 'phone', 'email', 'source', 'lead_source', 'notes', 'score']) expect(text).toContain(c);
       for (const s of ['web', 'phone', 'email', 'social_media', 'referral', 'walk_in', 'mobile', 'unknown']) expect(text).toContain(s);
       expect(text).toContain('Ce qui ne s’importe pas encore');
-      expect(text).toContain('Les annonces');
-      expect(text).toContain('points-virgules');
+      expect(text).toContain('Virgules ou points-virgules, les deux sont lus');
+      // Vague 3 : l'import des annonces existe, avec correspondance des colonnes.
+      expect(text).toContain('Vos annonces et leurs propriétaires');
+      expect(text).toContain('Importer depuis Excel');
+      expect(text).toContain('Seule la ville est obligatoire');
+      expect(text).toContain('aucune annonce n’est publiée par l’import');
+      expect(text).not.toContain('que l’import ne lit pas');
+      expect(el.querySelector('.co-box ul')?.textContent).not.toContain('Les annonces');
       expect(text).not.toMatch(OVERCLAIMS);
     });
   });
