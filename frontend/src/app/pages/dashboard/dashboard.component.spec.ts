@@ -10,6 +10,8 @@ import {
   TrendsResponse} from '../../services/dashboard-kpi.service';
 import { DossierResponse } from '../../services/dossier-api.service';
 import { AnnonceApiService } from '../../services/annonce-api.service';
+import { AgencyFeedbackApiService } from '../../services/agency-feedback-api.service';
+import { AuthService } from '../../services/auth.service';
 import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
@@ -60,6 +62,9 @@ describe('DashboardComponent', () => {
         provideRouter([]),
         { provide: DashboardKpiService, useValue: mockDashboardKpiService },
         { provide: AnnonceApiService, useValue: mockAnnonceApi },
+        // Demande d'avis : rien à demander ici.
+        { provide: AgencyFeedbackApiService, useValue: { prompt: () => of({ due: false, consentText: '', review: null }) } },
+        { provide: AuthService, useValue: { hasRole: () => true } },
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting()]}).compileComponents();
 

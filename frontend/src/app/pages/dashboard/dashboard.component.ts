@@ -24,6 +24,7 @@ import { DsSkeletonComponent }     from '../../design-system/primitives/ds-skele
 import { DsCardComponent }           from '../../design-system/primitives/ds-card/ds-card.component';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { AgencyFeedbackPromptComponent } from '../../components/agency-feedback/agency-feedback-prompt.component';
 /** Indicateurs du tableau de bord, chacun nommé d'après ce qu'il compte (voir DashboardKpiService). */
 export type KpiKey = 'annoncesPubliees' | 'dossiersATraiter' | 'nouveauxDossiers';
 
@@ -56,7 +57,7 @@ const PERIOD_DESCRIPTIONS: Record<string, string> = {
     templateUrl: './dashboard.component.html',
     styleUrls: ['./dashboard.component.scss'],
     animations: [listStaggerAnimation, itemAnimation],
-    imports: [WriteActionDirective, 
+    imports: [WriteActionDirective, AgencyFeedbackPromptComponent, 
       AsyncPipe, DatePipe, RouterLink,
       PageHeaderComponent, KpiCardComponent, FilterBarComponent,
       DsAvatarComponent, DsBadgeComponent, DsEmptyStateComponent, DsSkeletonComponent,

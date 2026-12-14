@@ -1,0 +1,79 @@
+<div class="pro-page pad">
+  <ds-page-header
+    eyebrow="Plateforme"
+    titleAccent="Usage des agences"
+    description="Activité de chaque agence sur les 30 derniers jours, et les avis reçus après un mois.">
+  </ds-page-header>
+
+  @if (loading()) {
+    <p class="pad__muted">Chargement…</p>
+  } @else if (failed()) {
+    <p class="pad__error" role="alert">Les mesures n’ont pas pu être chargées.</p>
+  } @else {
+    <section aria-labelledby="pad-usage">
+      <h2 id="pad-usage" class="pad__h2">Usage par agence</h2>
+      @if (usage().length === 0) {
+        <p class="pad__muted">Aucune agence pour l’instant.</p>
+      } @else {
+        <div class="pad__scroll">
+          <table class="pad__table">
+            <thead>
+              <tr>
+                <th scope="col">Agence</th>
+                <th scope="col">Depuis</th>
+                <th scope="col">Membres</th>
+                <th scope="col">Dossiers</th>
+                <th scope="col">Dossiers créés (30 j)</th>
+                <th scope="col">Annonces publiées</th>
+                <th scope="col">Messages (30 j)</th>
+                <th scope="col">Dernière activité</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (u of usage(); track u.orgId) {
+                <tr>
+                  <th scope="row">{{ u.agencyName }}</th>
+                  <td>{{ u.agencySince ? (u.agencySince | date: 'dd/MM/yyyy') : '—' }}</td>
+                  <td>{{ u.members }}</td>
+                  <td>{{ u.dossiers }}</td>
+                  <td>{{ u.dossiersLast30Days }}</td>
+                  <td>{{ u.publishedListings }}</td>
+                  <td>{{ u.messagesLast30Days }}</td>
+                  <td>{{ u.lastDossierActivity ? (u.lastDossierActivity | date: 'dd/MM/yyyy') : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section aria-labelledby="pad-reviews">
+      <h2 id="pad-reviews" class="pad__h2">Avis des agences</h2>
+      @if (reviews().length === 0) {
+        <p class="pad__muted">Aucun avis reçu pour l’instant.</p>
+      } @else {
+        <ul class="pad__reviews">
+          @for (r of reviews(); track r.orgId) {
+            <li class="pad__review">
+              <p class="pad__review-head">
+                <span>{{ r.agencyName }}</span>
+                <span class="pad__stars" [attr.aria-label]="r.rating + ' sur 5'">{{ stars(r.rating) }}</span>
+              </p>
+              @if (r.comment) {
+                <p class="pad__comment">{{ r.comment }}</p>
+              }
+              <p class="pad__consent" [class.pad__consent--yes]="r.publicationConsent">
+                @if (r.publicationConsent) {
+                  Publication acceptée le {{ r.consentAt | date: 'dd/MM/yyyy à HH:mm' }}.
+                } @else {
+                  Pas d’accord de publication : avis interne seulement.
+                }
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
