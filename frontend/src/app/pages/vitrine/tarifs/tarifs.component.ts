@@ -2,15 +2,18 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 import { FEATURE_GROUPS } from '../shared/fonctions';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 
 @Component({
     selector: 'app-tarifs',
     templateUrl: './tarifs.component.html',
     styleUrls: ['./tarifs.component.scss'],
-    imports: [RouterLink]
+    imports: [RouterLink, TranslatePipe]
 })
 export class TarifsComponent {
   annual = false;
+  private readonly i18n = inject(PortalI18nService);
 
   /**
    * « Essayer 14 jours » mène à l'inscription seulement quand l'essai libre-service est ouvert
@@ -96,9 +99,10 @@ export class TarifsComponent {
     else this.openFaqs.add(i);
   }
 
-  /** « 1 290 » */
+  /** « 1 290 » ; en arabe « 1.290 », une espace couperait le nombre en lecture de droite à gauche. */
   fmt(n: number | null): string {
-    return n === null ? '' : new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, '\u00a0');
+    if (n === null) return '';
+    return this.i18n.isArabic() ? this.i18n.num(n) : new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, '\u00a0');
   }
 
   get price() { return (p: typeof this.plans[0]) => this.annual ? p.annual : p.monthly; }

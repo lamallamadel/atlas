@@ -22,7 +22,7 @@ export class FonctionsComponent {
 
   /** Ce que l'application ne fait pas encore, dit tel quel. */
   readonly notYet = [
-    'Vitrine en arabe : la bascule existe, les pages de la vitrine sont encore en français.',
+    'Vitrine en arabe pour les autres pages : l’accueil, les tarifs, la demande de démo et le contact sont traduits, le reste est encore en français.',
     'Application mobile publiée dans les stores.',
   ];
 

@@ -35,7 +35,7 @@
                 <svg  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               }
             </button>
-            @if (isPortalPage()) {
+            @if (isTranslatedPage()) {
               <button class="pub-lang-btn" type="button" (click)="toggleLang()" [attr.aria-label]="'Changer de langue' | t" [attr.lang]="i18n.lang() === 'ar' ? 'fr' : 'ar'">{{ i18n.lang() === 'ar' ? 'Français' : 'العربية' }}</button>
             }
             <button class="pub-mobile-btn" (click)="toggleMobileMenu()" [attr.aria-label]="'Menu' | t">
@@ -47,24 +47,24 @@
 
       <!-- Desktop Navigation — Vitrine -->
       @if (isVitrine()) {
-        <nav class="pub-nav" aria-label="Navigation principale">
+        <nav class="pub-nav" [attr.aria-label]="'Navigation principale' | t">
           <ul class="pub-nav-links" role="list">
-            <li><a routerLink="/biz/agences"    [class.active]="isActive('/biz/agences')">Agences</a></li>
-            <li><a routerLink="/biz/promoteurs" [class.active]="isActive('/biz/promoteurs')">Promoteurs</a></li>
-            <li><a routerLink="/biz/fonctions"  [class.active]="isActive('/biz/fonctions')">Fonctions</a></li>
-            <li><a routerLink="/biz/tarifs"     [class.active]="isActive('/biz/tarifs')">Tarifs</a></li>
-            <li><a routerLink="/biz/contact"    [class.active]="isActive('/biz/contact')">Contact</a></li>
+            <li><a routerLink="/biz/agences"    [class.active]="isActive('/biz/agences')">{{ 'Agences' | t }}</a></li>
+            <li><a routerLink="/biz/promoteurs" [class.active]="isActive('/biz/promoteurs')">{{ 'Promoteurs' | t }}</a></li>
+            <li><a routerLink="/biz/fonctions"  [class.active]="isActive('/biz/fonctions')">{{ 'Fonctions' | t }}</a></li>
+            <li><a routerLink="/biz/tarifs"     [class.active]="isActive('/biz/tarifs')">{{ 'Tarifs' | t }}</a></li>
+            <li><a routerLink="/biz/contact"    [class.active]="isActive('/biz/contact')">{{ 'Contact' | t }}</a></li>
           </ul>
           <div class="pub-header-actions">
-            <a routerLink="/"            class="at-btn at-btn-secondary at-btn-sm">Portail annonces</a>
-            <a routerLink="/pro"         class="at-btn at-btn-secondary at-btn-sm">Espace Pro</a>
+            <a routerLink="/"            class="at-btn at-btn-secondary at-btn-sm">{{ 'Portail annonces' | t }}</a>
+            <a routerLink="/pro"         class="at-btn at-btn-secondary at-btn-sm">{{ 'Espace Pro' | t }}</a>
             @if (trialEnabled) {
-              <a routerLink="/biz/demo"  class="at-btn at-btn-secondary at-btn-sm">Demander une démo</a>
-              <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-sm">Essai gratuit</a>
+              <a routerLink="/biz/demo"  class="at-btn at-btn-secondary at-btn-sm">{{ 'Demander une démo' | t }}</a>
+              <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-sm">{{ 'Essai gratuit' | t }}</a>
             } @else {
-              <a routerLink="/biz/demo"  class="at-btn at-btn-primary at-btn-sm">Demander une démo</a>
+              <a routerLink="/biz/demo"  class="at-btn at-btn-primary at-btn-sm">{{ 'Demander une démo' | t }}</a>
             }
-            <button class="pub-theme-btn" (click)="toggleTheme()" [attr.aria-label]="isDark ? 'Mode clair' : 'Mode sombre'">
+            <button class="pub-theme-btn" (click)="toggleTheme()" [attr.aria-label]="(isDark ? 'Mode clair' : 'Mode sombre') | t">
               @if (!isDark) {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
               }
@@ -72,7 +72,10 @@
                 <svg  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               }
             </button>
-            <button class="pub-mobile-btn" (click)="toggleMobileMenu()" aria-label="Menu mobile">
+            @if (isTranslatedPage()) {
+              <button class="pub-lang-btn" type="button" (click)="toggleLang()" [attr.aria-label]="'Changer de langue' | t" [attr.lang]="i18n.lang() === 'ar' ? 'fr' : 'ar'">{{ i18n.lang() === 'ar' ? 'Français' : 'العربية' }}</button>
+            }
+            <button class="pub-mobile-btn" (click)="toggleMobileMenu()" [attr.aria-label]="'Menu mobile' | t">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
             </button>
           </div>
@@ -91,23 +94,26 @@
       <a routerLink="/prix" (click)="closeMobileMenu()">{{ 'Prix au m²' | t }}</a>
       <a routerLink="/proprietaire/inscription" (click)="closeMobileMenu()">{{ 'Publier mon bien →' | t }}</a>
       <a routerLink="/pro" (click)="closeMobileMenu()">{{ 'Espace Pro →' | t }}</a>
-      @if (isPortalPage()) {
+      @if (isTranslatedPage()) {
         <button type="button" class="pub-lang-mobile" (click)="toggleLang()" [attr.lang]="i18n.lang() === 'ar' ? 'fr' : 'ar'">{{ i18n.lang() === 'ar' ? 'Français' : 'العربية' }}</button>
       }
     }
     @if (isVitrine()) {
-      <a routerLink="/biz" (click)="closeMobileMenu()">Accueil</a>
-      <a routerLink="/biz/agences" (click)="closeMobileMenu()">Agences</a>
-      <a routerLink="/biz/promoteurs" (click)="closeMobileMenu()">Promoteurs</a>
-      <a routerLink="/biz/fonctions" (click)="closeMobileMenu()">Fonctions</a>
-      <a routerLink="/biz/tarifs" (click)="closeMobileMenu()">Tarifs</a>
-      <a routerLink="/biz/contact" (click)="closeMobileMenu()">Contact</a>
-      <a routerLink="/" (click)="closeMobileMenu()">Portail annonces →</a>
+      <a routerLink="/biz" (click)="closeMobileMenu()">{{ 'Accueil' | t }}</a>
+      <a routerLink="/biz/agences" (click)="closeMobileMenu()">{{ 'Agences' | t }}</a>
+      <a routerLink="/biz/promoteurs" (click)="closeMobileMenu()">{{ 'Promoteurs' | t }}</a>
+      <a routerLink="/biz/fonctions" (click)="closeMobileMenu()">{{ 'Fonctions' | t }}</a>
+      <a routerLink="/biz/tarifs" (click)="closeMobileMenu()">{{ 'Tarifs' | t }}</a>
+      <a routerLink="/biz/contact" (click)="closeMobileMenu()">{{ 'Contact' | t }}</a>
+      <a routerLink="/" (click)="closeMobileMenu()">{{ 'Portail annonces →' | t }}</a>
       @if (trialEnabled) {
-        <a [routerLink]="trialRoute" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">Essai gratuit 14 jours</a>
-        <a routerLink="/biz/demo" (click)="closeMobileMenu()">Demander une démo</a>
+        <a [routerLink]="trialRoute" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">{{ 'Essai gratuit 14 jours' | t }}</a>
+        <a routerLink="/biz/demo" (click)="closeMobileMenu()">{{ 'Demander une démo' | t }}</a>
       } @else {
-        <a routerLink="/biz/demo" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">Demander une démo</a>
+        <a routerLink="/biz/demo" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">{{ 'Demander une démo' | t }}</a>
+      }
+      @if (isTranslatedPage()) {
+        <button type="button" class="pub-lang-mobile" (click)="toggleLang()" [attr.lang]="i18n.lang() === 'ar' ? 'fr' : 'ar'">{{ i18n.lang() === 'ar' ? 'Français' : 'العربية' }}</button>
       }
     }
   </nav>
@@ -115,6 +121,12 @@
 
 <!-- Page Content -->
 <main id="pub-main" tabindex="-1">
+  @if (frenchOnlyVitrinePage()) {
+    <p class="pub-fr-only" lang="ar" dir="rtl" role="note">
+      هذه الصفحة متاحة بالفرنسية فقط في الوقت الحالي.
+      <a routerLink="/biz">العودة إلى الصفحة الرئيسية بالعربية</a>
+    </p>
+  }
   <router-outlet></router-outlet>
 </main>
 
@@ -136,7 +148,7 @@
         <p class="pub-footer-desc">{{ 'Portail immobilier au Maroc. Annonces vente et location dans toutes les grandes villes.' | t }}</p>
       }
       @if (isVitrine()) {
-        <p class="pub-footer-desc">La plateforme digitale de l'immobilier professionnel au Maroc. CRM, portail, rendez-vous.</p>
+        <p class="pub-footer-desc">{{ "La plateforme digitale de l'immobilier professionnel au Maroc. CRM, portail, rendez-vous." | t }}</p>
       }
     </div>
 
@@ -167,39 +179,39 @@
     <!-- Vitrine links -->
     @if (isVitrine()) {
       <div>
-        <p class="pub-footer-col-title">Solutions</p>
+        <p class="pub-footer-col-title">{{ 'Solutions' | t }}</p>
         <ul class="pub-footer-links">
-          <li><a routerLink="/biz/agences">Agences</a></li>
-          <li><a routerLink="/biz/promoteurs">Promoteurs</a></li>
-          <li><a routerLink="/biz/pour/directeur-agence">Directeur d’agence</a></li>
-          <li><a routerLink="/biz/pour/agent">Agent</a></li>
-          <li><a routerLink="/biz/fonctions">Fonctions</a></li>
-          <li><a routerLink="/biz/integrations">Intégrations</a></li>
-          <li><a routerLink="/biz/tarifs">Tarifs</a></li>
+          <li><a routerLink="/biz/agences">{{ 'Agences' | t }}</a></li>
+          <li><a routerLink="/biz/promoteurs">{{ 'Promoteurs' | t }}</a></li>
+          <li><a routerLink="/biz/pour/directeur-agence">{{ 'Directeur d’agence' | t }}</a></li>
+          <li><a routerLink="/biz/pour/agent">{{ 'Agent' | t }}</a></li>
+          <li><a routerLink="/biz/fonctions">{{ 'Fonctions' | t }}</a></li>
+          <li><a routerLink="/biz/integrations">{{ 'Intégrations' | t }}</a></li>
+          <li><a routerLink="/biz/tarifs">{{ 'Tarifs' | t }}</a></li>
         </ul>
       </div>
     }
     @if (isVitrine()) {
       <div>
-        <p class="pub-footer-col-title">Ressources</p>
+        <p class="pub-footer-col-title">{{ 'Ressources' | t }}</p>
         <ul class="pub-footer-links">
-          <li><a routerLink="/biz/aide">Centre d’aide</a></li>
-          <li><a routerLink="/biz/formation">Formation à l’outil</a></li>
-          <li><a routerLink="/biz/cours-crm">Cours CRM</a></li>
-          <li><a routerLink="/biz/nouveautes">Nouveautés</a></li>
-          <li><a routerLink="/biz/changer-d-outil">Changer d’outil</a></li>
-          <li><a routerLink="/biz/securite">Sécurité et données</a></li>
+          <li><a routerLink="/biz/aide">{{ 'Centre d’aide' | t }}</a></li>
+          <li><a routerLink="/biz/formation">{{ 'Formation à l’outil' | t }}</a></li>
+          <li><a routerLink="/biz/cours-crm">{{ 'Cours CRM' | t }}</a></li>
+          <li><a routerLink="/biz/nouveautes">{{ 'Nouveautés' | t }}</a></li>
+          <li><a routerLink="/biz/changer-d-outil">{{ 'Changer d’outil' | t }}</a></li>
+          <li><a routerLink="/biz/securite">{{ 'Sécurité et données' | t }}</a></li>
         </ul>
       </div>
     }
     @if (isVitrine()) {
       <div>
-        <p class="pub-footer-col-title">Contact</p>
+        <p class="pub-footer-col-title">{{ 'Contact' | t }}</p>
         <ul class="pub-footer-links">
-          <li><a routerLink="/biz/demo">Demander une démo</a></li>
-          <li><a routerLink="/biz/contact">Contact</a></li>
-          <li><a routerLink="/pro">Connexion Espace Pro</a></li>
-          <li><a routerLink="/">Portail annonces</a></li>
+          <li><a routerLink="/biz/demo">{{ 'Demander une démo' | t }}</a></li>
+          <li><a routerLink="/biz/contact">{{ 'Contact' | t }}</a></li>
+          <li><a routerLink="/pro">{{ 'Connexion Espace Pro' | t }}</a></li>
+          <li><a routerLink="/">{{ 'Portail annonces' | t }}</a></li>
         </ul>
       </div>
     }
@@ -212,7 +224,7 @@
         <li><a routerLink="/confidentialite">{{ 'Confidentialité' | t }}</a></li>
         <li><a routerLink="/conditions-utilisation">{{ 'Conditions d’utilisation' | t }}</a></li>
         @if (isVitrine()) {
-          <li><a routerLink="/conditions-abonnement">Conditions d’abonnement</a></li>
+          <li><a routerLink="/conditions-abonnement">{{ 'Conditions d’abonnement' | t }}</a></li>
         }
         <li><a routerLink="/cookies">{{ 'Cookies' | t }}</a></li>
       </ul>
