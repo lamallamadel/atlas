@@ -1,5 +1,9 @@
 package com.example.backend.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -14,6 +18,13 @@ import java.util.List;
  * @param furnished null = indifférent
  * @param equipments équipements souhaités (piscine, parking, vue mer, ...)
  * @param acceptedConditions états acceptés : neuf, bon_etat, a_rafraichir, a_renover
+ * @param roomsMin nombre de pièces minimum
+ * @param bedroomsMin nombre de chambres minimum
+ * @param petsRequired {@code true} si le client a un animal ; null = indifférent
+ * @param districts quartiers souhaités
+ * @param centerLat latitude du secteur recherché (avec {@code centerLng} et {@code maxDistanceKm})
+ * @param centerLng longitude du secteur recherché
+ * @param maxDistanceKm rayon autour du secteur, en km
  */
 public record DossierSearchCriteria(
         @Size(max = 4) List<String> transactionTypes,
@@ -25,7 +36,46 @@ public record DossierSearchCriteria(
         @PositiveOrZero Double surfaceMax,
         Boolean furnished,
         @Size(max = 20) List<@Size(max = 60) String> equipments,
-        @Size(max = 4) List<String> acceptedConditions) {
+        @Size(max = 4) List<String> acceptedConditions,
+        @Min(1) @Max(50) Integer roomsMin,
+        @Min(0) @Max(50) Integer bedroomsMin,
+        Boolean petsRequired,
+        @Size(max = 20) List<@Size(max = 100) String> districts,
+        @DecimalMin("-90") @DecimalMax("90") Double centerLat,
+        @DecimalMin("-180") @DecimalMax("180") Double centerLng,
+        @DecimalMin("0.1") @DecimalMax("200") Double maxDistanceKm) {
+
+    /** Critères d'avant les pièces, quartiers et distances : ces champs restent absents. */
+    public DossierSearchCriteria(
+            List<String> transactionTypes,
+            List<String> categories,
+            List<String> cities,
+            BigDecimal budgetMin,
+            BigDecimal budgetMax,
+            Double surfaceMin,
+            Double surfaceMax,
+            Boolean furnished,
+            List<String> equipments,
+            List<String> acceptedConditions) {
+        this(
+                transactionTypes,
+                categories,
+                cities,
+                budgetMin,
+                budgetMax,
+                surfaceMin,
+                surfaceMax,
+                furnished,
+                equipments,
+                acceptedConditions,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    }
 
     public boolean isEmpty() {
         return isEmpty(transactionTypes)
@@ -37,7 +87,17 @@ public record DossierSearchCriteria(
                 && surfaceMax == null
                 && furnished == null
                 && isEmpty(equipments)
-                && isEmpty(acceptedConditions);
+                && isEmpty(acceptedConditions)
+                && roomsMin == null
+                && bedroomsMin == null
+                && petsRequired == null
+                && isEmpty(districts)
+                && !hasCenter();
+    }
+
+    /** Un secteur est un point et un rayon, ensemble. */
+    public boolean hasCenter() {
+        return centerLat != null && centerLng != null && maxDistanceKm != null;
     }
 
     private static boolean isEmpty(List<?> l) {

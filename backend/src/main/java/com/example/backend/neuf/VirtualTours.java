@@ -22,6 +22,7 @@ public final class VirtualTours {
                     "cloudpano.com",
                     "youtube.com",
                     "youtube-nocookie.com",
+                    "youtu.be",
                     "vimeo.com");
 
     private VirtualTours() {}
@@ -42,6 +43,42 @@ public final class VirtualTours {
         boolean allowed = HOSTS.stream().anyMatch(h -> host.equals(h) || host.endsWith("." + h));
         if (!"https".equalsIgnoreCase(uri.getScheme()) || !allowed || v.length() > 1000) {
             throw refused();
+        }
+        return v;
+    }
+
+    /**
+     * Lien vidéo nettoyé (YouTube ou Vimeo), {@code null} pour effacer ; 400 sinon. Seules les
+     * formes que le lecteur de l'écran sait intégrer (frontend {@code utils/embeds.ts}) sont
+     * acceptées : une page de chaîne ou une vitrine Vimeo ne serait jamais lue.
+     */
+    public static String checkVideo(String url) {
+        String v = check(url);
+        if (v == null) {
+            return null;
+        }
+        URI uri = URI.create(v);
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        String query = uri.getQuery() == null ? "" : uri.getQuery();
+        boolean video =
+                switch (host) {
+                    case "youtu.be" -> path.matches("/[\\w-]{1,32}");
+                    case "youtube.com",
+                                    "www.youtube.com",
+                                    "m.youtube.com",
+                                    "youtube-nocookie.com",
+                                    "www.youtube-nocookie.com" ->
+                            ("/watch".equals(path) && query.matches("(.*&)?v=[\\w-]{1,32}(&.*)?"))
+                                    || path.matches("/(embed|shorts)/[\\w-]{1,32}");
+                    case "vimeo.com", "www.vimeo.com" -> path.matches("/\\d+");
+                    case "player.vimeo.com" -> path.matches("/video/\\d+");
+                    default -> false;
+                };
+        if (!video) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "VIRTUAL_TOUR_REFUSED: lien vidéo YouTube ou Vimeo attendu.");
         }
         return v;
     }

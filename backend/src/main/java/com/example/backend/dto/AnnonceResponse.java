@@ -37,6 +37,37 @@ public class AnnonceResponse {
     private String createdBy;
     private String updatedBy;
 
+    private Integer rooms;
+
+    private Integer bedrooms;
+
+    private Integer bathrooms;
+
+    private Integer floor;
+
+    private Integer totalFloors;
+
+    private Integer yearBuilt;
+
+    private Boolean furnished;
+
+    private String videoUrl;
+    private String virtualTourUrl;
+
+    private String propertyCondition;
+
+    private Double landSurface;
+
+    private List<String> features;
+
+    private Double latitude;
+
+    private Double longitude;
+
+    private String locationPrecision;
+
+    private String district;
+
     public AnnonceResponse() {}
 
     public Long getId() {
@@ -253,5 +284,133 @@ public class AnnonceResponse {
 
     public void setUpdatedBy(String updatedBy) {
         this.updatedBy = updatedBy;
+    }
+
+    public Integer getRooms() {
+        return rooms;
+    }
+
+    public void setRooms(Integer rooms) {
+        this.rooms = rooms;
+    }
+
+    public Integer getBedrooms() {
+        return bedrooms;
+    }
+
+    public void setBedrooms(Integer bedrooms) {
+        this.bedrooms = bedrooms;
+    }
+
+    public Integer getBathrooms() {
+        return bathrooms;
+    }
+
+    public void setBathrooms(Integer bathrooms) {
+        this.bathrooms = bathrooms;
+    }
+
+    public Integer getFloor() {
+        return floor;
+    }
+
+    public void setFloor(Integer floor) {
+        this.floor = floor;
+    }
+
+    public Integer getTotalFloors() {
+        return totalFloors;
+    }
+
+    public void setTotalFloors(Integer totalFloors) {
+        this.totalFloors = totalFloors;
+    }
+
+    public Integer getYearBuilt() {
+        return yearBuilt;
+    }
+
+    public void setYearBuilt(Integer yearBuilt) {
+        this.yearBuilt = yearBuilt;
+    }
+
+    public Boolean getFurnished() {
+        return furnished;
+    }
+
+    public void setFurnished(Boolean furnished) {
+        this.furnished = furnished;
+    }
+
+    public String getPropertyCondition() {
+        return propertyCondition;
+    }
+
+    public void setPropertyCondition(String propertyCondition) {
+        this.propertyCondition = propertyCondition;
+    }
+
+    public Double getLandSurface() {
+        return landSurface;
+    }
+
+    public void setLandSurface(Double landSurface) {
+        this.landSurface = landSurface;
+    }
+
+    public List<String> getFeatures() {
+        return features;
+    }
+
+    public void setFeatures(List<String> features) {
+        this.features = features;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public String getLocationPrecision() {
+        return locationPrecision;
+    }
+
+    public void setLocationPrecision(String locationPrecision) {
+        this.locationPrecision = locationPrecision;
+    }
+
+    public String getDistrict() {
+        return district;
+    }
+
+    public void setDistrict(String district) {
+        this.district = district;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public String getVirtualTourUrl() {
+        return virtualTourUrl;
+    }
+
+    public void setVirtualTourUrl(String virtualTourUrl) {
+        this.virtualTourUrl = virtualTourUrl;
     }
 }

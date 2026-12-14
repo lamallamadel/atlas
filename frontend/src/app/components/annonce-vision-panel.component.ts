@@ -111,6 +111,8 @@ export class AnnonceVisionPanelComponent implements OnInit {
   @Output() descriptionApplied = new EventEmitter<string>();
   /** Photos importées ou supprimées : la publication (nombre de photos exigé) se recalcule. */
   @Output() photosChanged = new EventEmitter<void>();
+  /** Profil lu sur les photos (null tant qu'aucune analyse n'est terminée). */
+  @Output() profileChange = new EventEmitter<VisionProfile | null>();
 
   private readonly api = inject(AnnonceMediaApiService);
   private readonly toast = inject(DsToastService);
@@ -175,6 +177,7 @@ export class AnnonceVisionPanelComponent implements OnInit {
     const previousDescription = this.state()?.result?.descriptions?.['fr'];
     this.state.set(s);
     this.loading.set(false);
+    this.profileChange.emit(s.result?.profile ?? null);
     const fr = s.result?.descriptions?.['fr'];
     if (fr && fr !== previousDescription) {
       this.descriptionDraft = fr;

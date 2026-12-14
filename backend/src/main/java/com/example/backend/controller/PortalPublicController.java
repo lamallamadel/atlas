@@ -69,6 +69,11 @@ public class PortalPublicController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String district,
             @RequestParam(required = false) String agency,
+            @RequestParam(required = false) java.util.List<String> features,
+            @RequestParam(required = false) Double minLat,
+            @RequestParam(required = false) Double minLng,
+            @RequestParam(required = false) Double maxLat,
+            @RequestParam(required = false) Double maxLng,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id,desc") String sort) {
@@ -108,7 +113,9 @@ public class PortalPublicController {
                             rooms,
                             category,
                             district,
-                            agencyOrgId);
+                            agencyOrgId,
+                            features,
+                            AnnonceService.MapBounds.of(minLat, minLng, maxLat, maxLng));
             Page<Annonce> results =
                     annonceService.findAll(
                             AnnonceStatus.PUBLISHED,

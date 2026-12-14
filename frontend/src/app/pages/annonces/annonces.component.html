@@ -71,6 +71,16 @@
             prefixIcon="search">
           </ds-select>
           
+          <ds-select
+            label="Catégorie"
+            [options]="categoryOptions"
+            [(ngModel)]="selectedCategory"
+            (ngModelChange)="applyFilters()"
+            prefixIcon="folder">
+          </ds-select>
+
+          <ds-input label="Pièces (minimum)" type="number" [(ngModel)]="roomsMin" (ngModelChange)="applyFilters()" placeholder="Indifférent"></ds-input>
+
           <ds-input label="Prix min" type="number" [(ngModel)]="minPrice" (ngModelChange)="applyFilters()" placeholder="0"></ds-input>
           <ds-input label="Prix max" type="number" [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()" placeholder="Sans limite"></ds-input>
           

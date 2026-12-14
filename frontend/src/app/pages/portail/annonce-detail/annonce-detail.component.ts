@@ -1,3 +1,4 @@
+import { MediaEmbedComponent } from '../../../components/media-embed/media-embed.component';
 import { DsBadgeComponent } from '../../../design-system';
 import { Component, OnInit, inject } from '@angular/core';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
@@ -8,12 +9,14 @@ import { VisitBookingPanelComponent, visitDateLabel } from './visit-booking-pane
 import { VitrineService, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { ListingMapComponent } from '../../../components/listing-map/listing-map.component';
+import { featureLabel } from '../../../utils/annonce-referentials';
 
 @Component({
     selector: 'app-annonce-detail',
     templateUrl: './annonce-detail.component.html',
     styleUrls: ['./annonce-detail.component.scss'],
-    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent]
+    imports: [RouterLink, FormsModule, DecimalPipe, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent, ListingMapComponent, MediaEmbedComponent]
 })
 export class AnnonceDetailComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);
@@ -73,6 +76,8 @@ export class AnnonceDetailComponent implements OnInit {
       });
     });
   }
+
+  featureLabel = featureLabel;
 
   get currentImage(): string {
     if (!this.listing || !this.listing.imgs || this.listing.imgs.length === 0) 

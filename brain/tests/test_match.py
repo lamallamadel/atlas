@@ -167,3 +167,85 @@ def test_acheteurs_pour_un_bien():
     assert data["exclus"] == 1
     assert data["sous_seuil"] == 1
     assert "Ville recherchée (Tanger)" in data["resultats"][0]["raisons"]
+
+
+def test_seasonal_rental_counts_as_rent():
+    assert exclusion_reason(Criteria(transaction_types=["RENT"]), bien(type="SEASONAL")) is None
+
+
+# ─── Caractéristiques déclarées (lot 6) ──────────────────────────────────────
+
+def test_rooms_and_bedrooms_score_and_explain():
+    c = Criteria(rooms_min=3, bedrooms_min=2)
+    ok = score_bien(c, bien(rooms=4, bedrooms=2))
+    assert ok.score_match == 100
+    assert "4 pièces (minimum 3)" in ok.raisons
+    short = score_bien(c, bien(rooms=2, bedrooms=2))
+    assert short.score_match < 100
+    assert any("Seulement 2 pièces pour 3" in a for a in short.alertes)
+    unknown = score_bien(c, bien())
+    assert unknown.details["pieces"] == 0.5
+    assert "Nombre de pièces non renseigné" in unknown.alertes
+
+
+def test_declared_equipment_ranks_between_photos_and_free_text():
+    c = Criteria(equipments=["piscine"])
+    photos = score_bien(c, bien(vision_equipements=["piscine"], declared_equipements=["piscine"]))
+    declared = score_bien(c, bien(declared_equipements=["piscine"]))
+    text = score_bien(c, bien(description="Belle villa avec piscine"))
+    none = score_bien(c, bien())
+    assert photos.details["equipements"] == 1.0
+    assert declared.details["equipements"] == 0.9
+    assert text.details["equipements"] == 0.8
+    assert none.details["equipements"] == 0.0
+    assert "Piscine (déclaré dans l'annonce)" in declared.raisons
+    assert "Piscine : non trouvé" in none.alertes
+
+
+def test_declared_furnished_and_condition_fill_in_when_photos_are_missing_and_disagreement_is_flagged():
+    c = Criteria(furnished=True, accepted_conditions=["bon_etat"])
+    r = score_bien(c, bien(declared_meuble=True, declared_etat="bon_etat"))
+    assert r.details["meuble"] == 0.9 and r.details["etat"] == 0.9
+    assert "Meublé (déclaré dans l'annonce)" in r.raisons
+    # Les photos priment, et un désaccord avec l'annonce est signalé.
+    d = score_bien(c, bien(vision_meuble=False, declared_meuble=True, vision_etat="a_renover", declared_etat="bon_etat"))
+    assert d.details["meuble"] == 0.0 and d.details["etat"] == 0.0
+    assert "Les photos et l'annonce ne s'accordent pas sur le meublé" in d.alertes
+    assert any("Les photos montrent un état « à rénover »" in a for a in d.alertes)
+
+
+def test_pets_refused_excludes_and_silence_only_warns():
+    c = Criteria(pets_required=True)
+    assert exclusion_reason(c, bien(pets_allowed=False)) == "animaux refusés"
+    assert exclusion_reason(c, bien(pets_allowed=None)) is None
+    assert "Animaux acceptés" in score_bien(c, bien(pets_allowed=True)).raisons
+    assert "Animaux : non précisé par l'annonce" in score_bien(c, bien()).alertes
+    assert exclusion_reason(Criteria(pets_required=None), bien(pets_allowed=False)) is None
+
+
+def test_distance_to_the_wanted_area_is_explained_and_far_ones_excluded():
+    c = Criteria(center_lat=35.7595, center_lng=-5.8340, max_distance_km=5)
+    near = score_bien(c, bien(latitude=35.7700, longitude=-5.8340))  # ≈ 1,2 km
+    assert any(r.startswith("À 1,2 km du secteur") for r in near.raisons)
+    assert near.details["localisation"] > 0.9
+    mid = score_bien(c, bien(latitude=35.8300, longitude=-5.8340))  # ≈ 7,9 km : au-delà du rayon
+    assert mid.details["localisation"] < 0.7 and any("au-delà des 5 km" in a for a in mid.alertes)
+    assert exclusion_reason(c, bien(latitude=36.2, longitude=-5.8340)) == "distance"
+    unknown = score_bien(c, bien())
+    assert unknown.details["localisation"] == 0.5
+    assert exclusion_reason(c, bien()) is None
+
+
+def test_districts_match_without_accents_and_unknown_is_not_invented():
+    c = Criteria(districts=["Malabata"])
+    assert score_bien(c, bien(district="MALABATA")).details["localisation"] == 1.0
+    assert score_bien(c, bien(district="Marshan")).details["localisation"] == 0.3
+    r = score_bien(c, bien())
+    assert r.details["localisation"] == 0.5 and "Quartier non renseigné" in r.alertes
+
+
+def test_incomplete_center_is_ignored_and_new_criteria_count_as_non_empty():
+    assert not Criteria(center_lat=35.0).has_center
+    assert Criteria(rooms_min=2).is_empty() is False
+    assert Criteria(pets_required=True).is_empty() is False
+    assert Criteria().is_empty() is True
