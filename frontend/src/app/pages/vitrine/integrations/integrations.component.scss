@@ -1,0 +1,15 @@
+.ig-grid { display: grid; gap: var(--ds-space-6); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.ig-card h2 { margin: 0; }
+.ig-kind { margin: 0 0 var(--ds-space-2); color: var(--ds-primary); font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ig-text, .ig-setup { margin: var(--ds-space-3) 0 0; color: var(--ds-text-muted); font-size: var(--ds-text-sm); line-height: 1.6; }
+.ig-setup strong { color: var(--ds-text); }
+.ig-link { display: inline-block; margin-top: var(--ds-space-4); color: var(--ds-primary); font-size: var(--ds-text-sm); font-weight: 600; }
+.ig-later {
+  margin-top: var(--ds-space-10); padding: var(--ds-space-6); border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-2); border: 1px dashed var(--ds-border);
+  color: var(--ds-text-muted); font-size: var(--ds-text-sm); line-height: 1.6;
+}
+.ig-later h2 { margin: 0 0 var(--ds-space-3); font-size: var(--ds-text-base); color: var(--ds-text); }
+.ig-later ul { margin: 0 0 var(--ds-space-3); padding-inline-start: 1.25rem; }
+.ig-later p { margin: 0; }
+.ig-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); justify-content: center; margin-top: var(--ds-space-6); }

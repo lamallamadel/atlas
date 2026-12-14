@@ -1,0 +1,34 @@
+<section class="at-page-hero"><div class="at-container at-page-hero-content">
+  <p class="at-page-hero-eyebrow">Intégrations</p>
+  <h1 class="at-page-hero-title">Atlas Immobilier avec les outils que vous utilisez déjà</h1>
+  <p class="at-page-hero-lead">Ce que l’application relie aujourd’hui, et où le régler. Rien d’autre n’est annoncé ici.</p>
+</div></section>
+
+<section class="at-section"><div class="at-container">
+  <div class="ig-grid">
+    @for (i of items; track i.name) {
+      <article class="at-card ig-card">
+        <p class="ig-kind">{{ i.kind }}</p>
+        <h2 class="at-card-title">{{ i.name }}</h2>
+        <p class="ig-text">{{ i.what }}</p>
+        <p class="ig-setup"><strong>Mise en place :</strong> {{ i.setup }}</p>
+        @if (i.help) { <a class="ig-link" [routerLink]="i.help.route">{{ i.help.label }} →</a> }
+      </article>
+    }
+  </div>
+
+  <aside class="ig-later" aria-labelledby="ig-later-title">
+    <h2 id="ig-later-title">Pas encore disponible</h2>
+    <ul role="list">@for (n of notYet; track n) { <li>{{ n }}</li> }</ul>
+    <p>Un outil vous manque ? Dites-le-nous : les demandes des agences décident de la suite.</p>
+    <a routerLink="/biz/contact" class="ig-link">Nous écrire →</a>
+  </aside>
+</div></section>
+
+<section class="at-section" style="background:var(--ds-surface-2);"><div class="at-container" style="text-align:center;">
+  <h2 class="at-section-title">Voyez ces intégrations sur vos propres données</h2>
+  <div class="ig-actions">
+    <a routerLink="/biz/nouveautes" class="at-btn at-btn-secondary at-btn-lg">Nouveautés</a>
+    <a routerLink="/biz/demo" class="at-btn at-btn-primary at-btn-lg">Demander une démo</a>
+  </div>
+</div></section>

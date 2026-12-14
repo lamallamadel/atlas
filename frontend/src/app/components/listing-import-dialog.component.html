@@ -1,0 +1,143 @@
+<ds-dialog-header (close)="close()">
+  <span class="lid-title">
+    <ds-icon name="upload" [size]="20" aria-hidden="true"></ds-icon>
+    Importer des annonces
+  </span>
+</ds-dialog-header>
+
+<ds-dialog-content>
+  @switch (step) {
+    @case ('file') {
+      <div class="lid-stack">
+        <p class="lid-intro">
+          Reprenez vos annonces depuis Excel (.xlsx) ou un fichier CSV, avec ou sans les propriétaires.
+          Vous choisirez ensuite quelle colonne correspond à quel champ.
+        </p>
+        <div class="lid-drop"
+             role="button"
+             tabindex="0"
+             aria-label="Choisir un fichier Excel ou CSV"
+             (click)="fileInput.click()"
+             (keydown.enter)="fileInput.click()"
+             (keydown.space)="$event.preventDefault(); fileInput.click()"
+             (dragover)="$event.preventDefault()"
+             (drop)="onDrop($event)">
+          <input #fileInput type="file" accept=".xlsx,.csv" hidden (change)="onFileSelected($event)">
+          <ds-icon name="upload" [size]="24" aria-hidden="true"></ds-icon>
+          <p class="lid-strong">Glissez un fichier Excel ou CSV ici</p>
+          <p class="lid-faint">ou cliquez pour parcourir · 10 Mo et 2 000 lignes au plus</p>
+        </div>
+        <ul class="lid-notes">
+          <li>Une ligne par annonce, avec une ligne d'en-têtes. Seule la ville est obligatoire.</li>
+          <li>Les annonces arrivent en brouillon : vous les relisez avant de les publier.</li>
+          <li>Un propriétaire avec téléphone devient un dossier de mandat lié à son annonce. Aucun message ne lui est envoyé.</li>
+          <li>Les CSV d'Excel en français (point-virgule) sont acceptés.</li>
+        </ul>
+        @if (busy) {
+          <ds-progress-bar mode="indeterminate" variant="primary"></ds-progress-bar>
+        }
+      </div>
+    }
+    @case ('mapping') {
+      @if (preview) {
+        <div class="lid-stack">
+          <p class="lid-intro">
+            <strong>{{ preview.filename }}</strong> : {{ preview.totalRows }} ligne(s).
+            Vérifiez la correspondance proposée.
+          </p>
+          <table class="lid-table">
+            <caption class="lid-sr">Correspondance des colonnes du fichier</caption>
+            <thead>
+              <tr>
+                <th scope="col">Colonne du fichier</th>
+                <th scope="col">Exemples</th>
+                <th scope="col">Champ Atlas</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (column of preview.columns; track column.index) {
+                <tr>
+                  <td class="lid-strong">{{ column.header }}</td>
+                  <td class="lid-faint">{{ column.samples.join(' · ') || '(vide)' }}</td>
+                  <td>
+                    <ds-select
+                      [options]="fieldOptions()"
+                      [ariaLabelSelect]="'Champ pour la colonne ' + column.header"
+                      [(ngModel)]="columnField[column.index]">
+                    </ds-select>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          @if (missingRequired().length) {
+            <p class="lid-error" role="alert">Choisissez une colonne pour : {{ missingRequired().join(', ') }}.</p>
+          }
+          @if (duplicatedFields().length) {
+            <p class="lid-error" role="alert">Un champ ne peut venir que d'une colonne : {{ duplicatedFields().join(', ') }}.</p>
+          }
+
+          <fieldset class="lid-fieldset">
+            <legend class="lid-strong">
+              {{ hasTypeColumn() ? 'Transaction quand la cellule est vide' : 'Transaction des annonces' }}
+            </legend>
+            <ds-radio-group [options]="typeOptions" [(ngModel)]="defaultType"></ds-radio-group>
+          </fieldset>
+
+          @if (busy) {
+            <ds-progress-bar mode="indeterminate" variant="primary"></ds-progress-bar>
+          }
+        </div>
+      }
+    }
+    @case ('result') {
+      @if (result) {
+        <div class="lid-stack">
+          <p class="lid-intro lid-strong">
+            {{ result.listingsCreated }} annonce(s) importée(s) en brouillon sur {{ result.totalRows }} ligne(s),
+            {{ result.ownersCreated }} propriétaire(s) en dossier de mandat.
+          </p>
+          @if (result.skippedDuplicates) {
+            <p class="lid-faint">{{ result.skippedDuplicates }} annonce(s) déjà présente(s), ignorée(s).</p>
+          }
+          @if (messages().length) {
+            <table class="lid-table">
+              <caption class="lid-sr">Lignes à vérifier</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Ligne</th>
+                  <th scope="col">Colonne</th>
+                  <th scope="col">Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of messages(); track $index) {
+                  <tr>
+                    <td>{{ m.row }}</td>
+                    <td>{{ m.column || '—' }}</td>
+                    <td [class.lid-error]="isError(m)">{{ isError(m) ? 'Non importée : ' : '' }}{{ m.message }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="lid-faint">Corrigez ces lignes dans votre fichier et importez-le de nouveau : les annonces déjà importées seront ignorées.</p>
+          }
+        </div>
+      }
+    }
+  }
+</ds-dialog-content>
+
+<ds-dialog-actions align="end">
+  @if (step === 'mapping') {
+    <ds-button variant="ghost" size="md" (dsClick)="back()" [disabled]="busy">Changer de fichier</ds-button>
+    <ds-button variant="marine" size="md" (dsClick)="startImport()" [disabled]="!canImport()">
+      {{ busy ? 'Import en cours…' : "Importer les annonces" }}
+    </ds-button>
+  } @else {
+    <ds-button variant="ghost" size="md" (dsClick)="close()" [disabled]="busy">
+      {{ step === 'result' ? 'Fermer' : 'Annuler' }}
+    </ds-button>
+  }
+</ds-dialog-actions>
