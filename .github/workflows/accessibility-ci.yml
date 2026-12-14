@@ -66,12 +66,12 @@ jobs:
 
       - name: Start backend server
         run: |
-          mvn spring-boot:run -Dspring-boot.run.profiles=test &
+          mvn spring-boot:run -Dspring-boot.run.profiles=dev,e2e-h2-mock &
           echo $! > backend.pid
           sleep 30
         working-directory: backend
         env:
-          SPRING_PROFILES_ACTIVE: test
+          SPRING_PROFILES_ACTIVE: dev,e2e-h2-mock
           ATLAS_SECURITY_MOCK_AUTH_ENABLED: "true"
 
       - name: Install frontend dependencies
@@ -91,7 +91,7 @@ jobs:
 
       - name: Wait for services
         run: |
-          npx wait-on http://localhost:8080/actuator/health -t 60000
+          npx wait-on http://localhost:8080/actuator/health/readiness -t 180000
           npx wait-on http://localhost:4200 -t 60000
 
       - name: Run Lighthouse CI
@@ -249,11 +249,11 @@ jobs:
 
       - name: Start backend server
         run: |
-          mvn spring-boot:run -Dspring-boot.run.profiles=test &
+          mvn spring-boot:run -Dspring-boot.run.profiles=dev,e2e-h2-mock &
           sleep 30
         working-directory: backend
         env:
-          SPRING_PROFILES_ACTIVE: test
+          SPRING_PROFILES_ACTIVE: dev,e2e-h2-mock
           ATLAS_SECURITY_MOCK_AUTH_ENABLED: "true"
 
       - name: Install frontend dependencies
@@ -272,7 +272,7 @@ jobs:
 
       - name: Wait for services
         run: |
-          npx wait-on http://localhost:8080/actuator/health -t 60000
+          npx wait-on http://localhost:8080/actuator/health/readiness -t 180000
           npx wait-on http://localhost:4200 -t 60000
 
       - name: Run accessibility E2E tests
