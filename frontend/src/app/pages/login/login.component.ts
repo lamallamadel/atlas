@@ -5,7 +5,7 @@ import { AuthService } from '../../services/auth.service';
 import { AuthHeroComponent } from '../../design-system/patterns/auth-hero/auth-hero.component';
 import { environment } from '../../../environments/environment';
 import { DEMO_ACCOUNTS, DemoAccount } from './demo-accounts';
-import { demoLanding, demoToken } from './demo-token';
+import { demoLanding, demoToken, mockLoginToken } from './demo-token';
 
 @Component({
     selector: 'app-login',
@@ -112,10 +112,9 @@ export class LoginComponent implements OnInit {
     this.errorMessage = '';
     this.isLoading = true;
 
-    const mockToken = this.generateMockToken();
-
     try {
       const orgIdValue = this.loginForm.get('orgId')?.value?.trim() || 'ORG-001';
+      const mockToken = mockLoginToken(['USER'], orgIdValue);
       localStorage.setItem('org_id', orgIdValue);
       this.authService.login(mockToken);
       const ok = await this.router.navigate(['/dashboard']);
@@ -135,10 +134,9 @@ export class LoginComponent implements OnInit {
     this.errorMessage = '';
     this.isLoading = true;
 
-    const mockAdminToken = this.generateMockToken(['ADMIN', 'USER']);
-
     try {
       const orgIdValue = this.loginForm.get('orgId')?.value?.trim() || 'ORG-001';
+      const mockAdminToken = mockLoginToken(['ADMIN', 'USER'], orgIdValue);
       localStorage.setItem('org_id', orgIdValue);
       this.authService.login(mockAdminToken);
       const ok = await this.router.navigate(['/dashboard']);
@@ -173,18 +171,4 @@ export class LoginComponent implements OnInit {
     return DEMO_ACCOUNTS.find(a => a.sub === sub);
   }
 
-  private generateMockToken(roles: string[] = ['USER']): string {
-    const header = { alg: 'HS256', typ: 'JWT' };
-    const payload = {
-      sub: 'mock-user-' + Date.now(),
-      roles: roles,
-      exp: Math.floor(Date.now() / 1000) + (60 * 60 * 8)
-    };
-
-    const base64Header = btoa(JSON.stringify(header));
-    const base64Payload = btoa(JSON.stringify(payload));
-    const signature = 'mock-signature';
-
-    return `mock-${base64Header}.${base64Payload}.${signature}`;
-  }
 }

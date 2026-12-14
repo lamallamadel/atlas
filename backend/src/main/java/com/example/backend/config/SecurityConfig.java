@@ -381,6 +381,20 @@ public class SecurityConfig {
                         orgId = parts[2];
                     }
                 }
+                // Boutons « Mock admin » et « Connexion simulée » de la page de connexion :
+                // « mock-<en-tête>.<charge utile>.<signature> », agence et compte dans la charge
+                // utile. Sans agence, chaque écran serait refusé (403 ORG_CLAIM_MISSING).
+                Map<String, Object> loginPagePayload = loginPageMockPayload(token);
+                if (orgId == null
+                        && loginPagePayload.get("org_id") instanceof String payloadOrg
+                        && !payloadOrg.isBlank()) {
+                    orgId = payloadOrg;
+                }
+                String subject =
+                        loginPagePayload.get("sub") instanceof String payloadSub
+                                        && !payloadSub.isBlank()
+                                ? payloadSub
+                                : "test-user";
 
                 // Parse role from token: mock-role-pro-token → PRO, role-agent → AGENT,
                 // role-manager → MANAGER, mock-role-user-token → USER,
@@ -402,7 +416,7 @@ public class SecurityConfig {
                 var jwtBuilder =
                         Jwt.withTokenValue(token)
                                 .header("alg", "none")
-                                .claim("sub", "test-user")
+                                .claim("sub", subject)
                                 .claim("roles", roles)
                                 .claim("realm_access", Map.of("roles", roles))
                                 .issuedAt(Instant.now())
@@ -439,6 +453,31 @@ public class SecurityConfig {
     }
 
     static final String MOCK_DEMO_PREFIX = "mock-demo-";
+
+    /**
+     * Charge utile JSON d'un jeton « mock-&lt;en-tête&gt;.&lt;charge utile&gt;.&lt;signature&gt; »
+     * (page de connexion, mode mock). Vide si le jeton n'a pas cette forme ou ne se lit pas : les
+     * autres jetons fictifs (« mock-token-ORG1 », « mock-role-pro-token »…) restent acceptés tels
+     * quels.
+     */
+    static Map<String, Object> loginPageMockPayload(String token) {
+        if (token == null || !token.startsWith("mock-") || token.startsWith(MOCK_DEMO_PREFIX)) {
+            return Map.of();
+        }
+        String[] parts = token.substring("mock-".length()).split("\\.");
+        if (parts.length != 3) {
+            return Map.of();
+        }
+        try {
+            byte[] json =
+                    java.util.Base64.getUrlDecoder()
+                            .decode(parts[1].replace('+', '-').replace('/', '_'));
+            Map<String, Object> payload = DEMO_PAYLOAD_READER.readValue(json, DEMO_PAYLOAD_TYPE);
+            return payload == null ? Map.of() : payload;
+        } catch (Exception e) {
+            return Map.of();
+        }
+    }
 
     private static final java.util.Set<String> DEMO_CLAIMS =
             java.util.Set.of(

@@ -1,5 +1,5 @@
 import { DEMO_ACCOUNTS } from './demo-accounts';
-import { demoLanding, demoToken } from './demo-token';
+import { demoLanding, demoToken, mockLoginToken } from './demo-token';
 import { decodeBase64Url } from '../../utils/base64url';
 
 function payload(token: string): Record<string, unknown> {
@@ -37,5 +37,19 @@ describe('comptes démo', () => {
     expect(demoLanding(by('demo-owner-01'))).toBe('/proprietaire');
     expect(demoLanding(by('demo-superadmin'))).toBe('/pro/moderation');
     expect(demoLanding(by('demo-detroit-agent1'))).toBe('/dashboard');
+  });
+});
+
+describe('jeton des boutons Mock admin et Connexion simulée', () => {
+  it("porte l'agence choisie et les rôles, sans « = » qui ferait rejeter le jeton", () => {
+    const token = mockLoginToken(['ADMIN', 'USER'], 'ORG-001', 1_700_000_000_123);
+    expect(token.startsWith('mock-')).toBe(true);
+    expect(token.endsWith('.mock-signature')).toBe(true);
+    expect(token).not.toContain('=');
+    const p = payload(token);
+    expect(p['org_id']).toBe('ORG-001');
+    expect(p['roles']).toEqual(['ADMIN', 'USER']);
+    expect(p['realm_access']).toEqual({ roles: ['ADMIN', 'USER'] });
+    expect(p['sub']).toBe('mock-user-1700000000123');
   });
 });

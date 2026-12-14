@@ -27,3 +27,21 @@ export function demoLanding(account: DemoAccount): string {
   if (account.roles.includes('SUPER_ADMIN')) return '/pro/moderation';
   return '/dashboard';
 }
+
+/**
+ * Jeton des boutons « Mock admin » et « Connexion simulée » (backend en mode mock) :
+ * « mock-<en-tête>.<charge utile>.mock-signature ». L'agence (org_id) est celle choisie sur la page,
+ * comme l'en-tête X-Org-Id : sans elle, le serveur refuse chaque écran (403). Base64url sans « = » :
+ * un « = » au milieu du jeton le fait rejeter (401).
+ */
+export function mockLoginToken(roles: string[], orgId: string, nowMs = Date.now()): string {
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const payload = {
+    sub: 'mock-user-' + nowMs,
+    org_id: orgId,
+    roles,
+    realm_access: { roles },
+    exp: Math.floor(nowMs / 1000) + 8 * 3600,
+  };
+  return `mock-${encodeBase64Url(JSON.stringify(header))}.${encodeBase64Url(JSON.stringify(payload))}.mock-signature`;
+}
