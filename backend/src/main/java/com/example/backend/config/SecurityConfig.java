@@ -7,7 +7,6 @@ import com.example.backend.filter.PublicApiRateLimitFilter;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -529,7 +528,14 @@ public class SecurityConfig {
         if (role == null || role.isBlank()) {
             return List.of(new SimpleGrantedAuthority("ROLE_USER"));
         }
-        String name = role.toUpperCase();
+        // Keycloak peut nommer un rôle « admin » ou « ROLE_ADMIN » : même autorité que « ADMIN ».
+        String name = role.trim().toUpperCase(java.util.Locale.ROOT);
+        if (name.startsWith("ROLE_")) {
+            name = name.substring("ROLE_".length());
+        }
+        if (name.isEmpty()) {
+            return List.of(new SimpleGrantedAuthority("ROLE_USER"));
+        }
         return switch (name) {
             case "PRO", "AGENT" ->
                     List.of(
@@ -557,24 +563,40 @@ public class SecurityConfig {
                 .noneMatch(a -> "ROLE_OWNER".equals(a.getAuthority()));
     }
 
-    @SuppressWarnings("unchecked")
-    private Collection<String> extractRoles(Jwt jwt) {
-        Map<String, Object> realmAccess = jwt.getClaim("realm_access");
-        if (realmAccess != null && realmAccess.containsKey("roles")) {
-            Object rolesObj = realmAccess.get("roles");
-            if (rolesObj instanceof Collection<?> c) {
-                return (Collection<String>) c;
+    /**
+     * Rôles du jeton, lus aux mêmes endroits que l'interface ({@code AuthService.getUserRoles}) :
+     * rôles du realm ({@code realm_access.roles}), claim {@code roles}, et rôles du client qui a
+     * demandé le jeton ({@code resource_access[azp].roles}). Sans cet alignement, un rôle donné au
+     * client dans Keycloak ouvrait l'écran côté interface et le backend répondait 403.
+     */
+    static Collection<String> extractRoles(Jwt jwt) {
+        java.util.LinkedHashSet<String> roles = new java.util.LinkedHashSet<>();
+        Object realmAccess = jwt.getClaim("realm_access");
+        if (realmAccess instanceof Map<?, ?> realm) {
+            addRoles(roles, realm.get("roles"));
+        }
+        addRoles(roles, jwt.getClaim("roles"));
+        String clientId = jwt.getClaimAsString("azp");
+        Object resourceAccess = jwt.getClaim("resource_access");
+        if (clientId != null && resourceAccess instanceof Map<?, ?> resources) {
+            Object client = resources.get(clientId);
+            if (client instanceof Map<?, ?> clientAccess) {
+                addRoles(roles, clientAccess.get("roles"));
             }
         }
+        return roles;
+    }
 
-        Object rolesClaim = jwt.getClaim("roles");
-        if (rolesClaim instanceof Collection<?> c) {
-            return (Collection<String>) c;
-        } else if (rolesClaim instanceof String s) {
-            return List.of(s);
+    private static void addRoles(Collection<String> into, Object claim) {
+        if (claim instanceof Collection<?> c) {
+            for (Object role : c) {
+                if (role instanceof String s && !s.isBlank()) {
+                    into.add(s);
+                }
+            }
+        } else if (claim instanceof String s && !s.isBlank()) {
+            into.add(s);
         }
-
-        return Collections.emptyList();
     }
 
     @Bean

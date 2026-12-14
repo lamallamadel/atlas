@@ -114,7 +114,7 @@
 
       @if (errorMessage) { <p class="sp-error" role="alert">{{ errorMessage }}</p> }
 
-      <ds-button (buttonClick)="submitRole()" [disabled]="!selectedRole" style="width:100%">
+      <ds-button (dsClick)="submitRole()" [disabled]="!selectedRole" style="width:100%">
         Continuer
       </ds-button>
       <button type="button" class="sp-back" (click)="back()">← Retour</button>

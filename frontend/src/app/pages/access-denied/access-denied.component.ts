@@ -1,8 +1,17 @@
-import { Component } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { trigger, transition, style, animate } from '@angular/animations';
+import { Component, computed, inject } from '@angular/core';
+import { Location } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../services/auth.service';
 import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-button.component';
+
+/**
+ * Motif du refus, passé en paramètre `raison` :
+ * - `role` : la route demande un rôle que le compte n'a pas (RoleGuard) ;
+ * - `agence` : le serveur refuse le compte, sans agence dans le jeton (403 ORG_CLAIM_MISSING) ;
+ * - `agence-differente` : l'agence demandée n'est pas celle du compte (403 ORG_MISMATCH).
+ */
+export type AccessDeniedReason = 'role' | 'agence' | 'agence-differente' | 'autre';
 
 @Component({
   selector: 'app-access-denied',
@@ -10,21 +19,52 @@ import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-b
   imports: [DsButtonComponent, RouterLink],
   templateUrl: './access-denied.component.html',
   styleUrls: ['./access-denied.component.css'],
-  animations: [
-    trigger('fadeIn', [
-      transition(':enter', [
-        style({ opacity: 0, transform: 'translateY(20px)' }),
-        animate('400ms cubic-bezier(0.25,0.8,0.25,1)', style({ opacity: 1, transform: 'translateY(0)' })),
-      ]),
-    ]),
-  ],
 })
 export class AccessDeniedComponent {
-  constructor(private router: Router, private authService: AuthService) {}
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly auth = inject(AuthService);
+  private readonly params = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
-  goToDashboard(): void { this.router.navigate(['/dashboard']); }
-  logout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+  readonly reason = computed<AccessDeniedReason>(() => {
+    const raw = this.params().get('raison');
+    return raw === 'role' || raw === 'agence' || raw === 'agence-differente' ? raw : 'autre';
+  });
+
+  /** Page demandée (RoleGuard), sans paramètres. */
+  readonly page = computed(() => (this.params().get('page') || '').split('?')[0] || null);
+
+  /** Rôles exigés par la page (RoleGuard). */
+  readonly requiredRoles = computed(() =>
+    (this.params().get('roles') || '').split(',').map(r => r.trim()).filter(Boolean));
+
+  readonly account = this.auth.accountSummary();
+
+  /** Sans agence dans le jeton, l'espace de travail renverrait au même refus : on ne le propose pas. */
+  readonly canGoHome = computed(() => this.reason() === 'role' || this.reason() === 'autre');
+
+  readonly title = computed(() => {
+    switch (this.reason()) {
+      case 'agence': return 'Votre compte n’est rattaché à aucune agence';
+      case 'agence-differente': return 'Cette agence n’est pas la vôtre';
+      case 'role': return 'Cette page ne fait pas partie de vos droits';
+      default: return 'Accès refusé';
+    }
+  });
+
+  goBack(): void {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      this.location.back();
+      return;
+    }
+    this.goHome();
+  }
+
+  goHome(): void {
+    this.router.navigateByUrl(this.auth.homeUrl(), { replaceUrl: true });
+  }
+
+  reconnect(): void {
+    this.auth.reconnect();
   }
 }

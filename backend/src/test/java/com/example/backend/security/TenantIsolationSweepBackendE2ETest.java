@@ -436,7 +436,7 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
                 .as("routes qui montrent des données de l'agence A à un jeton sans agence")
                 .isEmpty();
 
-        int status =
+        var refused =
                 mockMvc.perform(
                                 get("/api/v1/dossiers/" + ids.get(1))
                                         .header("X-Org-Id", ORG_A)
@@ -446,9 +446,11 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
                                                                 new SimpleGrantedAuthority(
                                                                         "ROLE_ADMIN"))))
                         .andReturn()
-                        .getResponse()
-                        .getStatus();
-        assertThat(status).isEqualTo(403);
+                        .getResponse();
+        assertThat(refused.getStatus()).isEqualTo(403);
+        // L'interface lit ce code pour expliquer le refus au lieu d'un avis à chaque écran.
+        assertThat(refused.getContentType()).startsWith("application/problem+json");
+        assertThat(refused.getContentAsString()).contains("\"code\":\"ORG_CLAIM_MISSING\"");
     }
 
     @Test

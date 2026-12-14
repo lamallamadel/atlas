@@ -12,6 +12,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.hibernate.Filter;
 import org.hibernate.Session;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +40,14 @@ import org.springframework.web.servlet.HandlerInterceptor;
  */
 @Component
 public class HibernateFilterInterceptor implements HandlerInterceptor {
+
+    private static final Logger log = LoggerFactory.getLogger(HibernateFilterInterceptor.class);
+
+    /** Jeton sans claim {@code org_id} : compte Keycloak sans attribut {@code orgId}. */
+    static final String CODE_ORG_CLAIM_MISSING = "ORG_CLAIM_MISSING";
+
+    /** L'en-tête {@code X-Org-Id} ne correspond pas à l'agence du jeton. */
+    static final String CODE_ORG_MISMATCH = "ORG_MISMATCH";
 
     /** Attribut posé par {@code ApiKeyAuthenticationFilter} : l'agence de la clé d'API. */
     static final String API_KEY_ORG_ATTRIBUTE = "orgId";
@@ -81,9 +91,15 @@ public class HibernateFilterInterceptor implements HandlerInterceptor {
             orgId = apiKeyOrgId;
             TenantContext.setOrgId(orgId);
         } else if (orgId != null && !orgId.isBlank()) {
-            String refusal = tokenRefusal(orgId);
+            Refusal refusal = tokenRefusal(orgId);
             if (refusal != null) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN, refusal);
+                log.warn(
+                        "Accès refusé ({}) pour le compte {} sur {} : {}",
+                        refusal.code(),
+                        CurrentUser.id().orElse("?"),
+                        path,
+                        refusal.detail());
+                writeRefusal(response, refusal);
                 return false;
             }
         }
@@ -121,11 +137,14 @@ public class HibernateFilterInterceptor implements HandlerInterceptor {
         DossierScope.enter(userId);
     }
 
+    /** Motif d'un refus : code lisible par l'interface et explication. */
+    record Refusal(String code, String detail) {}
+
     /**
      * Le jeton doit porter l'agence de l'en-tête ({@code org_id}). Un SUPER_ADMIN agit sur
      * plusieurs agences et n'est pas contrôlé. Renvoie le motif du refus, ou {@code null}.
      */
-    static String tokenRefusal(String headerOrgId) {
+    static Refusal tokenRefusal(String headerOrgId) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (!(auth instanceof JwtAuthenticationToken jwtAuth)) {
             return null;
@@ -138,12 +157,33 @@ public class HibernateFilterInterceptor implements HandlerInterceptor {
         }
         String tokenOrgId = jwtAuth.getToken().getClaimAsString(ORG_ID_CLAIM);
         if (tokenOrgId == null || tokenOrgId.isBlank()) {
-            return "Token has no organization (org_id)";
+            return new Refusal(
+                    CODE_ORG_CLAIM_MISSING,
+                    "Votre compte n'est rattaché à aucune agence : le jeton ne contient pas"
+                            + " org_id (attribut orgId du compte Keycloak).");
         }
         if (!tokenOrgId.equals(headerOrgId)) {
-            return "X-Org-Id does not match the token organization";
+            return new Refusal(
+                    CODE_ORG_MISMATCH,
+                    "L'agence demandée (X-Org-Id) n'est pas celle de votre compte.");
         }
         return null;
+    }
+
+    /** Réponse 403 au format problem+json, avec un code que l'interface sait expliquer. */
+    private static void writeRefusal(HttpServletResponse response, Refusal refusal)
+            throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/problem+json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter()
+                .write(
+                        "{\"type\":\"about:blank\",\"title\":\"Forbidden\",\"status\":403,"
+                                + "\"code\":\""
+                                + refusal.code()
+                                + "\",\"detail\":\""
+                                + refusal.detail().replace("\"", "\\\"")
+                                + "\"}");
     }
 
     @Override

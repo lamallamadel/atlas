@@ -23,7 +23,8 @@ describe('CorrelationIdInterceptor', () => {
 
   beforeEach(() => {
     const routerSpy = {
-      navigate: vi.fn().mockName('Router.navigate')};
+      navigate: vi.fn().mockName('Router.navigate'),
+      url: '/pro/dashboard'};
     const toastServiceSpy = {
       success: vi.fn().mockName('NotificationService.success'),
       error: vi.fn().mockName('NotificationService.error'),
@@ -136,6 +137,22 @@ describe('CorrelationIdInterceptor', () => {
         undefined,
         false
       );
+    });
+
+    it('403 sans agence dans le jeton : une page qui explique, pas d’avis à chaque requête', () => {
+      httpClient.get('/api/v1/dossiers').subscribe({ error: () => undefined });
+      httpClient.get('/api/v1/tasks').subscribe({ error: () => undefined });
+
+      const problem = { status: 403, code: 'ORG_CLAIM_MISSING', detail: 'sans agence' };
+      httpMock.expectOne('/api/v1/dossiers').flush(problem, { status: 403, statusText: 'Forbidden' });
+      (router as unknown as { url: string }).url = '/access-denied?raison=agence';
+      httpMock.expectOne('/api/v1/tasks').flush(problem, { status: 403, statusText: 'Forbidden' });
+      httpMock.verify();
+
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledWith(['/access-denied'], {
+        queryParams: { raison: 'agence' }, replaceUrl: true });
+      expect(toastService.error).not.toHaveBeenCalled();
     });
 
     it('should handle 400 Bad Request error', () => {

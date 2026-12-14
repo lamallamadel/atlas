@@ -96,7 +96,19 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         );
         break;
 
-      case 403:
+      case 403: {
+        // Compte sans agence dans le jeton, ou agence différente : chaque écran serait refusé.
+        // Une seule page qui explique, au lieu d'un avis « Accès refusé » à chaque requête.
+        const code = typeof problemDetail?.['code'] === 'string' ? problemDetail['code'] : null;
+        if (code === 'ORG_CLAIM_MISSING' || code === 'ORG_MISMATCH') {
+          if (!this.router.url.startsWith('/access-denied')) {
+            this.router.navigate(['/access-denied'], {
+              queryParams: { raison: code === 'ORG_CLAIM_MISSING' ? 'agence' : 'agence-differente' },
+              replaceUrl: true
+            });
+          }
+          break;
+        }
         this.notificationService.error(
           "Accès refusé. Vous n'avez pas les droits nécessaires.",
           'Fermer',
@@ -104,6 +116,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
           false
         );
         break;
+      }
 
       case 400: {
         const badRequestMessage = problemDetail?.detail || 'Requête invalide. Veuillez vérifier votre saisie.';

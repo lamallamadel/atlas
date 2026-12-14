@@ -79,6 +79,27 @@ describe('AuthService', () => {
     expect(service.hasRole('MANAGER')).toBe(false);
   });
 
+  it('lit « admin » et « ROLE_ADMIN » comme ADMIN, comme le backend', () => {
+    service.login(buildJwt({
+      sub: 'u1',
+      realm_access: { roles: ['admin', 'offline_access'] },
+      resource_access: { 'atlas-frontend': { roles: ['ROLE_MANAGER'] } },
+      exp: Math.floor(Date.now() / 1000) + 3600}));
+
+    expect(service.hasRole('ADMIN')).toBe(true);
+    expect(service.hasRole('ROLE_ADMIN')).toBe(true);
+    expect(service.hasRole('MANAGER')).toBe(true);
+    expect(service.getUserRoles()).toContain('OFFLINE_ACCESS');
+  });
+
+  it('résume le compte pour la page d’accès refusé', () => {
+    service.login(buildJwt({
+      sub: 'u1', preferred_username: 'adel', realm_access: { roles: ['ADMIN'] },
+      exp: Math.floor(Date.now() / 1000) + 3600}));
+    expect(service.accountSummary()).toEqual({ username: 'adel', roles: ['ADMIN'], orgId: null });
+    expect(service.homeUrl()).toBe('/pro/dashboard');
+  });
+
   it('should prefer oauth access token when available', () => {
     oauthService.hasValidAccessToken.mockReturnValue(true);
     oauthService.getAccessToken.mockReturnValue('oidc-token');
