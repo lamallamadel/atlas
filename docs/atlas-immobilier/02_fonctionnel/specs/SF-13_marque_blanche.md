@@ -1,10 +1,10 @@
 # SF-13 Marque blanche : l'agence à son nom devant ses clients
 
 > **Type** : AS-IS partiel + TO-BE  
-> **Statut** : Partiel. Le logo et la présentation de l'agence sont livrés (lot 4) ; couleurs, feuille de style, domaine propre et expéditeur d'e-mail existent côté serveur sans écran. **Visible au lancement** (décision produit du 2026-12-14) ; périmètre exact à décider.  
+> **Statut** : Partiel. Le logo et la présentation de l'agence sont livrés (lot 4) ; couleurs, feuille de style, domaine propre et expéditeur d'e-mail existent côté serveur sans écran. **Décision produit du 2026-12-14 : marque blanche complète au lancement, logo, couleurs et domaine propre à l'agence** (« Tout, avec domaine »).  
 > **Source de vérité** : Oui (ce que l'agence peut personnaliser)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
+> **Dernière vérification** : 2026-12-14, sur `master` au commit `ab3cf33`  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md` (page agence du portail)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (paliers)
@@ -50,7 +50,8 @@ Aujourd'hui, une agence met son logo et ses coordonnées : ils apparaissent sur 
 | `/api/v1/admin/white-label/{orgId}/**` | SUPER_ADMIN | Couleurs, feuille de style, fonctions, certificat |
 | `/api/v1/custom-domains/{domain}` (+ `/verify`) | ADMIN | Domaine propre |
 
-## 6. À décider pour le lancement
+## 6. Décisions et questions ouvertes
 
-- La marque blanche visible au lancement, c'est le logo seul (déjà livré), ou aussi les couleurs et le domaine ?
-- Dans quel palier, ou en option payante ?
+- **Décidé le 2026-12-14** : au lancement, logo, couleurs et domaine propre. EX-MB-004, 005 et 007 entrent dans le périmètre de lancement (priorité Should, validée le 2026-12-14) ; EX-MB-006 (expéditeur d'e-mail de l'agence) suit le domaine.
+- Reste à faire : écran d'administration de la marque pour l'agence, application des couleurs à l'application et au portail, procédure de domaine (enregistrement DNS chez l'agence, vérification, certificat), test de bout en bout.
+- Ouvert : la marque blanche est-elle incluse dans tous les paliers (comme les autres fonctions, SF-08) ? Les mentions légales d'Atlas restent-elles visibles (R-MB-03, avec le juriste) ?

@@ -1,7 +1,7 @@
 # Exigences fonctionnelles : backlog priorisé pour le lancement de mars 2027
 
 > **Type** : Pilotage du périmètre (AS-IS + priorités proposées)  
-> **Statut** : **Proposition à valider par le produit.** Les priorités MoSCoW ci-dessous sont une proposition faite le 2026-12-14 à partir des décisions du pilotage (lancement en mars 2027 ; marque blanche et IA visibles ; Coop, API publique et mobile masqués).  
+> **Statut** : **Priorités validées par le produit le 2026-12-14** (« Oui, ça me va »), à partir des décisions du pilotage (lancement en mars 2027 ; marque blanche et IA visibles ; Coop, API publique et mobile masqués).  
 > **Source de vérité** : Oui (identifiants et priorités des exigences ; le détail est dans chaque spec)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
@@ -12,12 +12,12 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 ## 1. Comment lire ce backlog
 
 - Chaque exigence a un identifiant stable `EX-<domaine>-NNN`, défini dans la spec de son domaine. Ce fichier ne recopie pas les exigences : il donne leur priorité et ce qui reste à faire.
-- **Priorité MoSCoW pour le lancement** : *Must* (sans elle, on ne lance pas), *Should* (prévue au lancement, mais on peut lancer sans), *Could* (disponible si l'agence l'active), *Won't* (masquée au lancement).
+- **Priorité MoSCoW pour le lancement** (validée le 2026-12-14) : *Must* (sans elle, on ne lance pas), *Should* (prévue au lancement, mais on peut lancer sans), *Could* (disponible si l'agence l'active), *Won't* (masquée au lancement).
 - **État** : Livré, Partiel, À faire, tel que vérifié dans le code à la date ci-dessus.
 
 ## 2. Vue par domaine
 
-| Domaine | Préfixe | Spec | Priorité proposée | Exigences | Reste à faire |
+| Domaine | Préfixe | Spec | Priorité | Exigences | Reste à faire |
 |---|---|---|---|---|---|
 | Dossiers et CRM de l'agence | — | `03_referentiels_workflows_modulables.md`, `02_regles_metier.md` (SF-03 à écrire) | Must | non numérotées | Écrire SF-03 et numéroter |
 | Pipeline démo B2B (vente d'Atlas) | — | `08_workflow_b2b_demo.md`, `09_ui_pro_crm_b2b_demo.md` (SF-04 à écrire) | Must (usage interne) | non numérotées | Fusionner en SF-04 |
@@ -26,18 +26,18 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Publication des annonces | ANN | SF-05 | Must | EX-ANN-001 à 009 | — |
 | Propriétaire et bourse aux mandats | — | SF-06 (UC-P1 à UC-P9) | Must | parcours UC-P1 à UC-P9 | Numéroter en EX-PRO |
 | Document et signature du mandat | MAN | SF-07 | Must | EX-MAN-001 à 011 | Juriste (blocage en production), EX-MAN-011 |
-| Messagerie WhatsApp et SMS | MSG | SF-09 | Must | EX-MSG-001 à 013 | EX-MSG-012, EX-MSG-013 |
+| Messagerie WhatsApp et SMS | MSG | SF-09 | Must | EX-MSG-001 à 014 | EX-MSG-012 à 014 (compte de l'agence ou compte Atlas avec quota) |
 | Modules et paliers | — | SF-08 | Must | — | Prix fondateur à coder |
 | Espace client | ECL | SF-12 | Should | EX-ECL-001 à 008 | — |
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
-| Marque blanche | MB | SF-13 | Should (visible) | EX-MB-001 à 007 | EX-MB-004 à 007 selon le périmètre retenu |
+| Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-004 à 007 |
 | Neuf, closing, score de conversion, prochaines actions | — | SF-08, SF-10 | Could (module à activer) | EX-IA-008 à 010 | — |
 | Coop Habitat | — | SF-11 | Won't (masqué) | — | Gouvernance, FIFO, allocation |
 | API publique | API | SF-12 | Won't (masquée) | EX-API-001 à 006 | EX-API-006 ; « Accès API » sur la vitrine |
 | Application mobile | — | — | Won't (masquée) | — | — |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
-## 3. Ce qui reste à faire avant le lancement (proposition)
+## 3. Ce qui reste à faire avant le lancement
 
 | Exigence | Ce qui manque | Priorité | Qui |
 |---|---|---|---|
@@ -46,8 +46,8 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | EX-VIT-006 | Afficher le prix fondateur sur la page Tarifs, une fois codé dans `Plan` | Must | Produit, puis développement |
 | SF-08 | Coder le prix fondateur (taux, durée, conditions) | Must | Développement |
 | EX-MSG-013 | Écrire la procédure d'installation WhatsApp d'une nouvelle agence | Must | Produit |
-| EX-MSG-012 | Décider qui paie les messages Meta et Twilio | Should | Produit |
-| EX-MB-004 à 007 | Décider le périmètre de la marque blanche au lancement | Should | Produit |
+| EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Quotas validés (SF-08) ; choisir le montage du compte Atlas, construire le compte Atlas et le compteur mensuel | Must | Produit, puis développement |
+| EX-MB-004 à 007 | Construire couleurs, domaine propre et écran d'administration de la marque (décidé le 2026-12-14 : tout, avec domaine) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
 
