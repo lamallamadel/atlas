@@ -43,7 +43,7 @@ export const AIDE: Collection = {
             p('Les membres de l’agence se gèrent dans Paramètres → Équipe. L’administrateur et les managers y invitent leurs collègues, changent un rôle ou désactivent un compte.'),
             h2('Les trois rôles'),
             ul(
-              'Administrateur : tous les réglages de l’agence, dont l’abonnement, WhatsApp Business, l’accès API et l’export des données.',
+              'Administrateur : tous les réglages de l’agence, dont l’abonnement, WhatsApp Business et l’export des données.',
               'Manager : l’équipe, les rapports et la validation des passages de statut demandés par les agents.',
               'Agent : ses dossiers, ses annonces, ses relances et son agenda.',
             ),
