@@ -1,8 +1,8 @@
 <section class="at-page-hero">
   <div class="at-container at-page-hero-content">
-    <p class="at-page-hero-eyebrow">Contact</p>
-    <h1 class="at-page-hero-title">Parlons de votre projet</h1>
-    <p class="at-page-hero-lead">Notre équipe est disponible pour répondre à toutes vos questions. Réponse garantie sous 24h.</p>
+    <p class="at-page-hero-eyebrow">{{ 'Contact' | t }}</p>
+    <h1 class="at-page-hero-title">{{ 'Parlons de votre projet' | t }}</h1>
+    <p class="at-page-hero-lead">{{ 'Notre équipe est disponible pour répondre à toutes vos questions. Réponse garantie sous 24h.' | t }}</p>
   </div>
 </section>
 
@@ -11,31 +11,31 @@
     <div class="ct-layout" style="display: grid; grid-template-columns: 1fr 340px; gap: 48px; align-items: flex-start;">
       @if (!submitted) {
         <ds-card [pad]="true" elevation="sm">
-          <h2 style="font-family:var(--ds-font-display);font-size:var(--ds-text-lg);margin-bottom:var(--ds-space-5); color: var(--ds-marine);">Nous écrire</h2>
+          <h2 style="font-family:var(--ds-font-display);font-size:var(--ds-text-lg);margin-bottom:var(--ds-space-5); color: var(--ds-marine);">{{ 'Nous écrire' | t }}</h2>
           <form (ngSubmit)="submit()" class="ds-form-stack">
             <div class="at-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-              <ds-input label="Nom" [(ngModel)]="form.nom" name="nom" placeholder="Votre nom" required="true"></ds-input>
-              <ds-input label="Email" type="email" [(ngModel)]="form.email" name="email" placeholder="vous@email.ma" required="true"></ds-input>
+              <ds-input [label]="'Nom' | t" [(ngModel)]="form.nom" name="nom" [placeholder]="'Votre nom' | t" required="true"></ds-input>
+              <ds-input [label]="'Email' | t" type="email" [(ngModel)]="form.email" name="email" placeholder="vous@email.ma" required="true"></ds-input>
             </div>
             
-            <ds-input label="Téléphone" [(ngModel)]="form.tel" name="tel" placeholder="+212 6xx xxx xxx"></ds-input>
+            <ds-input [label]="'Téléphone' | t" [(ngModel)]="form.tel" name="tel" placeholder="+212 6xx xxx xxx"></ds-input>
             
             <ds-select
-              label="Sujet"
-              [options]="sujetOptions"
+              [label]="'Sujet' | t"
+              [options]="sujetOptions()"
               [(ngModel)]="form.sujet"
               name="sujet"
               required="true">
             </ds-select>
 
             <div class="ds-field">
-              <label for="contact-field-32" class="ds-field__label">Message</label>
+              <label for="contact-field-32" class="ds-field__label">{{ 'Message' | t }}</label>
               <div class="ds-field__wrap">
                 <textarea id="contact-field-32" 
                   class="ds-field__input" 
                   [(ngModel)]="form.message" 
                   name="message" 
-                  placeholder="Votre message…" 
+                  [placeholder]="'Votre message…' | t" 
                   rows="6"
                   style="height: auto; padding: 12px;"
                   required></textarea>
@@ -44,10 +44,10 @@
 
             <label class="at-consent-label" style="margin-top: 16px;">
               <input type="checkbox" [(ngModel)]="form.consent" name="consent" id="c-consent"/>
-              {{ consentText }}
+              {{ consentText | t }}
             </label>
             @if (errorMessage) {
-              <div class="at-error-banner visible" role="alert" style="margin-top: 16px;">{{ errorMessage }}</div>
+              <div class="at-error-banner visible" role="alert" style="margin-top: 16px;">{{ errorMessage | t }}</div>
             }
 
             <ds-button 
@@ -59,7 +59,7 @@
               @if (submitting) {
                 <ds-skeleton variant="circle" width="20px" height="20px" style="margin-right: 8px;"></ds-skeleton>
               }
-              <span>{{ submitting ? 'Envoi en cours…' : 'Envoyer le message' }}</span>
+              <span>{{ (submitting ? 'Envoi en cours…' : 'Envoyer le message') | t }}</span>
             </ds-button>
           </form>
         </ds-card>
@@ -70,30 +70,30 @@
           <div style="width:64px; height:64px; border-radius:50%; background:var(--ds-success-hl); display:flex; align-items:center; justify-content:center; margin:0 auto 24px;">
             <ds-icon name="check" [size]="24" style="color: var(--ds-success);"></ds-icon>
           </div>
-          <h3 style="font-family:var(--ds-font-display); font-size: 24px; color: var(--ds-marine); margin-bottom: 8px;">Message envoyé !</h3>
-          <p style="color:var(--ds-text-muted); font-size:var(--ds-text-base);">Notre équipe a bien reçu votre demande et vous répondra sous 24h.</p>
-          <ds-button variant="ghost" size="md" (dsClick)="submitted = false" style="margin-top: 32px;">Envoyer un autre message</ds-button>
+          <h3 style="font-family:var(--ds-font-display); font-size: 24px; color: var(--ds-marine); margin-bottom: 8px;">{{ 'Message envoyé !' | t }}</h3>
+          <p style="color:var(--ds-text-muted); font-size:var(--ds-text-base);">{{ 'Notre équipe a bien reçu votre demande et vous répondra sous 24h.' | t }}</p>
+          <ds-button variant="ghost" size="md" (dsClick)="submitted = false" style="margin-top: 32px;">{{ 'Envoyer un autre message' | t }}</ds-button>
         </ds-card>
       }
 
       <div class="ct-info">
-        <h3 class="ct-info-title">Informations</h3>
+        <h3 class="ct-info-title">{{ 'Informations' | t }}</h3>
         <div class="ct-info-items">
           <div class="ct-info-item">
             <div class="ct-info-icon"><ds-icon name="map-pin" [size]="20"></ds-icon></div>
-            <div><strong>Siège social</strong><span>Casablanca, Maroc</span></div>
+            <div><strong>{{ 'Siège social' | t }}</strong><span>Casablanca, Maroc</span></div>
           </div>
           <div class="ct-info-item">
             <div class="ct-info-icon"><ds-icon name="mail" [size]="20"></ds-icon></div>
-            <div><strong>Email</strong><span>contact&#64;vercite.ai</span></div>
+            <div><strong>{{ 'Email' | t }}</strong><span>contact&#64;vercite.ai</span></div>
           </div>
           <div class="ct-info-item">
             <div class="ct-info-icon"><ds-icon name="clock" [size]="20"></ds-icon></div>
-            <div><strong>Horaires</strong><span>Lun–Ven, 9h–18h (GMT+1)</span></div>
+            <div><strong>{{ 'Horaires' | t }}</strong><span>{{ 'Lun–Ven, 9h–18h (GMT+1)' | t }}</span></div>
           </div>
         </div>
         <a class="at-btn at-btn-primary ct-info-cta" routerLink="/biz/demo">
-          Planifier une démo
+          {{ 'Planifier une démo' | t }}
           <ds-icon name="chevron-right" [size]="16"></ds-icon>
         </a>
       </div>

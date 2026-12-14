@@ -1,0 +1,132 @@
+.tcl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-xs);
+  margin-block-end: var(--ds-space-4);
+}
+
+.tcl--page {
+  box-shadow: none;
+}
+
+.tcl__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  flex-wrap: wrap;
+}
+
+.tcl__title {
+  margin: 0;
+  font-family: var(--ds-font-display);
+  font-size: var(--ds-text-lg);
+  color: var(--ds-text);
+}
+
+.tcl__lead {
+  margin: var(--ds-space-1) 0 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-muted);
+}
+
+.tcl__more,
+.tcl__action {
+  font-size: var(--ds-text-sm);
+  color: var(--ds-primary);
+  white-space: nowrap;
+}
+
+.tcl__bar {
+  height: 6px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface-offset);
+  overflow: hidden;
+}
+
+.tcl__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--ds-success);
+  transition: width var(--ds-transition-fast);
+}
+
+.tcl__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+.tcl__step {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) 0;
+  border-block-start: 1px solid var(--ds-divider);
+}
+
+.tcl__step:first-child {
+  border-block-start: none;
+}
+
+.tcl__check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ds-radius-pill);
+  border: 2px solid var(--ds-divider);
+  color: var(--ds-text-inverse);
+  font-size: var(--ds-text-xs);
+}
+
+.tcl__step--done .tcl__check {
+  background: var(--ds-success);
+  border-color: var(--ds-success);
+}
+
+.tcl__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.tcl__step-title {
+  margin: 0;
+  font-size: var(--ds-text-base);
+  color: var(--ds-text);
+}
+
+.tcl__step--done .tcl__step-title {
+  color: var(--ds-text-muted);
+}
+
+.tcl__step-text {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-muted);
+}
+
+.tcl__other {
+  font-size: var(--ds-text-xs);
+  color: var(--ds-text-faint);
+  max-width: 16rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

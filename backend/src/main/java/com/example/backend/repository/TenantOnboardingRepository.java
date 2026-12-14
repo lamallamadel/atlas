@@ -8,4 +8,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface TenantOnboardingRepository extends JpaRepository<TenantOnboardingEntity, Long> {
     Optional<TenantOnboardingEntity> findByOrgIdAndUserId(String orgId, String userId);
+
+    /** Un membre de l'agence a-t-il déjà invité un collègue ? */
+    boolean existsByOrgIdAndTeamMemberInvitedTrue(String orgId);
 }

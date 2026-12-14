@@ -75,6 +75,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent),
         data: { animation: 'DashboardPage' }
       },
+      // Bienvenue de l'essai : liste de démarrage et ressources (ouverte depuis la carte de l'accueil).
+      {
+        path: 'bienvenue',
+        loadComponent: () => import('./pages/bienvenue/bienvenue.component').then(m => m.BienvenueComponent),
+        data: { animation: 'BienvenuePage' }
+      },
       // Rapports : indicateurs de l'agence, pour les managers et l'administrateur (menu « Pilotage »).
       { path: 'reports',       component: ReportsDashboardComponent, canActivate: [RoleGuard], data: { animation: 'ReportsPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] } },
       // Suivi des envois : files, délais, échecs et quotas des fournisseurs, réservé aux administrateurs.

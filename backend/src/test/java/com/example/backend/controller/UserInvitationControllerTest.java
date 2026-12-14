@@ -33,6 +33,8 @@ class UserInvitationControllerTest {
 
     @MockitoBean private UserService userService;
 
+    @MockitoBean private com.example.backend.adoption.TrialChecklistService trialChecklistService;
+
     @MockitoBean private ApiKeyService apiKeyService;
 
     @MockitoBean private ApiUsageTrackingService apiUsageTrackingService;
@@ -63,6 +65,10 @@ class UserInvitationControllerTest {
                 .andExpect(jsonPath("$.id").value("user123"))
                 .andExpect(jsonPath("$.email").value("test@example.com"))
                 .andExpect(jsonPath("$.status").value("INVITED"));
+        // Étape « équipe » de la liste de démarrage de l'essai.
+        org.mockito.Mockito.verify(trialChecklistService)
+                .recordInvite(
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -93,5 +99,6 @@ class UserInvitationControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(trialChecklistService);
     }
 }
