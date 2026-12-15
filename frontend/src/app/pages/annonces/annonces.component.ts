@@ -5,7 +5,7 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus, Page } from '../../services/annonce-api.service';
 import { listStaggerAnimation, itemAnimation } from '../../animations/list-animations';
 import { FormsModule } from '@angular/forms';
-import { DecimalPipe, CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
 import { CATEGORY_OPTIONS, TYPE_OPTIONS } from '../../utils/annonce-referentials';
 import { MobileFilterSheetComponent, FilterConfig } from '../../components/mobile-filter-sheet.component';
@@ -41,7 +41,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     animations: [listStaggerAnimation, itemAnimation],
     imports: [WriteActionDirective, 
       CommonModule,
-      FormsModule, DecimalPipe,
+      FormsModule,
       PageHeaderComponent, FilterBarComponent,
       DsButtonComponent, DsBadgeComponent, DsEmptyStateComponent, DsSkeletonComponent,
       DsCardComponent, DsTableComponent, DsCellDirective, DsIconComponent, DsSelectComponent,
