@@ -31,13 +31,22 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Espace client | ECL | SF-12 | Should | EX-ECL-001 à 008 | — |
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
 | Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-005 (certificat à la demande), EX-MB-006 (envoi depuis l'adresse de l'agence) |
-| Intégrations des utilisateurs, vagues A et B : écran Paramètres → Intégrations, agenda Google et Outlook (avec Meet et Teams), Gmail et Outlook en lecture complète et en envoi, import des contacts, Drive et OneDrive | — | plan hors dépôt (pilotage) ; spec à écrire | Should (décidé le 2026-12-15) | non numérotées | Tout, sauf l'agenda (livré par membre, à reprendre dans l'écran unique) ; lecture Gmail réservée à des testeurs jusqu'à la vérification Google et l'audit CASA |
+| Socle des intégrations et écran Paramètres → Intégrations | INT | SF-15 | Should (vague A, décidé le 2026-12-15) | EX-INT-001 à 017 | Tout ; décisions D-INT-02 à 05 |
+| Agenda Google et Outlook | AGD | SF-16 | Should (vague A) | EX-AGD-001 à 011 | EX-AGD-005 à 011 (tous les rôles, Meet et Teams, retour des modifications) |
+| E-mail Gmail et Outlook (lecture complète, envoi) | MEL | SF-17 | Should (vague B) | EX-MEL-001 à 016 | Tout ; lecture Gmail réservée aux testeurs jusqu'à la vérification Google et l'audit CASA |
+| Import des contacts Google et Microsoft | CTC | SF-18 | Should (vague B) | EX-CTC-001 à 009 | Tout |
+| Fichiers Google Drive et OneDrive | FIC | SF-19 | Should (vague B) | EX-FIC-001 à 009 | Tout |
 | Parrainage et affiliation | PAR | SF-14 | Should proposé, à valider (parrainage client au lancement, partenaires à la main) | EX-PAR-001 à 021 | Tout : valider les décisions D-PAR-01 à 11, puis développer |
 | Neuf, closing, score de conversion, prochaines actions | — | SF-08, SF-10 | Could (module à activer) | EX-IA-008 à 010 | — |
 | Coop Habitat | — | SF-11 | Won't (masqué) | — | Gouvernance, FIFO, allocation |
-| API publique (pour Zapier, Make et les outils des agences) | API | SF-12 | Should (décidé le 2026-12-15 ; était Won't) | EX-API-001 à 006 | EX-API-006, création de leads et événements leads, rendez-vous et annonces, limites par clé, option `addon.public_api` à activer par défaut une fois prête, « Accès API » à remettre sur la vitrine |
+| API publique (pour Zapier, Make et les outils des agences) | API | SF-12, SF-20 | Should (décidé le 2026-12-15 ; était Won't) | EX-API-001 à 017 | EX-API-006, création de leads et événements leads, rendez-vous et annonces, limites par clé, option `addon.public_api` à activer par défaut une fois prête, « Accès API » à remettre sur la vitrine |
 | Application mobile | — | — | Won't (masquée) | — | — |
-| Intégrations des utilisateurs, vague C : HubSpot (import puis envoi des nouveaux leads au fil de l'eau), Google Sheets, Slack, Teams, Notion, applications Zapier et Make | — | plan hors dépôt (pilotage) | Won't au lancement : prévues d'avril à juin 2027 (décidé le 2026-12-15) | — | — |
+| Applications Zapier et Make | ZAP | SF-20 | Won't au lancement : vague C, juillet à septembre 2027 (décidé le 2026-12-15) | EX-ZAP-001 à 006 | — |
+| HubSpot (import puis envoi au fil de l'eau) | HUB | SF-21 | Won't au lancement : vague C | EX-HUB-001 à 010 | — |
+| Google Sheets | SHT | SF-22 | Won't au lancement : vague C | EX-SHT-001 à 007 | — |
+| Slack et Microsoft Teams | COL | SF-23 | Won't au lancement : vague C | EX-COL-001 à 007 | — |
+| Notion | NTN | SF-24 | Won't au lancement : vague C | EX-NTN-001 à 006 | — |
+| Comptabilité de l'agence (Odoo, puis Hisab) | CPT | SF-25 | Won't au lancement : avril à juin 2027, pilote fin juin (décidé le 2026-12-15) | EX-CPT-001 à 022 | — |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
 ## 3. Ce qui reste à faire avant le lancement
@@ -50,8 +59,8 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | EX-MB-005, 006 | Délivrer le certificat du domaine propre à la demande sur le serveur web, et envoyer les e-mails depuis l'adresse de l'agence ; couleurs, domaine et écran d'administration livrés (PR #143) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
-| EX-API-006 et suite | Ouvrir l'API publique : documentation, création de leads, événements, limites par clé ; puis activer `addon.public_api` par défaut et remettre « Accès API » sur la vitrine. Peut glisser juste après le lancement | Should | Développement |
-| Intégrations A et B | Socle commun des connexions et écran unique (janvier), puis Gmail et Outlook, contacts, Drive et OneDrive (février). Vérification Google, audit CASA et vérification d'éditeur Microsoft à lancer dès le choix du domaine | Should | Produit (démarches), puis développement |
+| EX-API-006 à 017 | Ouvrir l'API publique (SF-20) : documentation, création de leads, événements réellement envoyés, limites par clé ; puis activer `addon.public_api` par défaut et remettre « Accès API » sur la vitrine. Peut glisser juste après le lancement | Should | Développement |
+| Intégrations A et B (SF-15 à SF-19) | Socle commun des connexions et écran unique (janvier), puis Gmail et Outlook, contacts, Drive et OneDrive (février). Décisions ouvertes dans chaque spec, § 14. Vérification Google, audit CASA et vérification d'éditeur Microsoft à lancer dès le choix du domaine | Should | Produit (démarches), puis développement |
 | EX-PAR-001 à 021 | Valider les onze décisions de SF-14 § 14, faire relire les conditions du programme et le contrat d'apporteur d'affaires par l'avocat, ajouter la finalité à la déclaration CNDP, puis développer la phase 1 | Should (proposé) | Produit, puis développement |
 
 ## 4. Traçabilité

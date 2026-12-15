@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour le rattachement des tests aux domaines  
 > **Responsable** : Adel  
-> **Dernière vérification** : générée sur `master` au commit `28e05d74`  
+> **Dernière vérification** : générée sur `master` au commit `ebe2d7d9`  
 > **Dépendances** :  
 - `02_fonctionnel/01_exigences.md` (priorités), `02_fonctionnel/specs/` (exigences et états)  
 - `02_criteres_acceptation.md` (critères reliés à un test précis)
@@ -19,7 +19,7 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 
 | Domaine | Spec | Exigences (livrées / total) | Tests backend (classes, cas) | Specs Vitest | Parcours Playwright |
 |---|---|---|---|---|---|
-| Dossiers et CRM de l'agence | — | non numérotées | 49 classes, 354 cas | 27 | 8 |
+| Dossiers et CRM de l'agence | — | non numérotées | 49 classes, 356 cas | 28 | 8 |
 | Pipeline démo B2B | — | non numérotées | 1 classes, 4 cas | 1 | 0 |
 | Portail public | SF-01 | 12 / 12 | 5 classes, 19 cas | 9 | 2 |
 | Vitrine B2B | SF-02 | 6 / 6 | 0 classes, 0 cas | 8 | 0 |
@@ -33,6 +33,17 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 | API publique et espace client | SF-12 | 13 / 14 | 8 classes, 37 cas | 2 | 1 |
 | Marque blanche | SF-13 | 5 / 7 | 4 classes, 20 cas | 3 | 0 |
 | Parrainage et affiliation | SF-14 | 0 / 21 | 0 classes, 0 cas | 0 | 0 |
+| Socle des intégrations | SF-15 | 0 / 17 | 0 classes, 0 cas | 1 | 0 |
+| Agenda Google et Outlook | SF-16 | 4 / 11 | 2 classes, 3 cas | 2 | 0 |
+| E-mail Gmail et Outlook | SF-17 | 0 / 16 | 0 classes, 0 cas | 0 | 0 |
+| Import des contacts | SF-18 | 0 / 9 | 0 classes, 0 cas | 0 | 0 |
+| Fichiers Drive et OneDrive | SF-19 | 0 / 9 | 0 classes, 0 cas | 0 | 0 |
+| API publique ouverte, Zapier et Make | SF-20 | 0 / 17 | 0 classes, 0 cas | 0 | 0 |
+| HubSpot | SF-21 | 0 / 10 | 0 classes, 0 cas | 0 | 0 |
+| Google Sheets | SF-22 | 0 / 7 | 0 classes, 0 cas | 0 | 0 |
+| Slack et Teams | SF-23 | 0 / 7 | 0 classes, 0 cas | 0 | 0 |
+| Notion | SF-24 | 0 / 6 | 0 classes, 0 cas | 0 | 0 |
+| Comptabilité de l'agence | SF-25 | 0 / 22 | 0 classes, 0 cas | 0 | 0 |
 | Isolation des agences et sécurité | — | non numérotées | 14 classes, 109 cas | 9 | 1 |
 
 ## 2. Points d'attention
@@ -46,9 +57,9 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 
 Exigences non numérotées (spec à écrire ou parcours UC dans la spec).
 
-Tests backend : `AppointmentBackendE2ETest` (25), `AppointmentReminderIntegrationTest` (2), `CompleteWorkflowBackendE2ETest` (4), `DossierBackendE2ETest` (19), `DossierCaseTypeWorkflowBackendE2ETest` (7), `LeadActivityBackendE2ETest` (2), `TaskAndActivityActionsBackendE2ETest` (3), `CallLogBackendE2ETest` (6), `ClosingBackendE2ETest` (5), `CompromisClausesBackendE2ETest` (4), `MontantEnLettresTest` (3), `AppointmentControllerTest` (27), `DossierAssignmentBackendE2ETest` (5), `DossierControllerTest` (19), `DossierListFilterBackendE2ETest` (4), `DossierMatchingBackendE2ETest` (7), `DossierScopeBackendE2ETest` (6), `DossierWhatsAppReplyBackendE2ETest` (6), `PartiePrenanteControllerTest` (24), `DocumentWorkflowActionsBackendE2ETest` (4), `DossierAndAiActionsBackendE2ETest` (3), `DossierLossReasonBackendE2ETest` (2), `DossierStatusActorBackendE2ETest` (1), `DossierSourceTest` (5), `PartiePrenanteRoleTest` (5), `DataInvariantsBackendE2ETest` (12), `DossierOutcomeBackendE2ETest` (5), `DossierOutcomeClosedTest` (1), `AppointmentReminderReplyBackendE2ETest` (2), `DossierRepositoryCountOptimizationIntegrationTest` (8), `DossierRepositoryTest` (21), `DossierScopeGuardTest` (4), `DossierMatchingServiceTest` (13), `DossierServiceTest` (30), `ScheduledWorkflowActionServiceTest` (2), `VisitBookingBackendE2ETest` (14), `AgencyWorkflowEditorBackendE2ETest` (3), `DossierWorkflowCatalogTest` (5), `ReferentialAdminActionsBackendE2ETest` (7), `StatusChangeApprovalBackendE2ETest` (4), `SystemTransitionGuardTest` (3), `TransitionEffectsBackendE2ETest` (3), `TransitionMatrixBackendE2ETest` (2), `WorkflowActionDispatcherTest` (2), `WorkflowDefinitionActionsBackendE2ETest` (9), `WorkflowGraphEditorBackendE2ETest` (3), `CreateTaskActionHandlerTest` (1), `ScheduleActionHandlerTest` (1), `SendEmailActionHandlerTest` (1).
+Tests backend : `AppointmentBackendE2ETest` (27), `AppointmentReminderIntegrationTest` (2), `CompleteWorkflowBackendE2ETest` (4), `DossierBackendE2ETest` (19), `DossierCaseTypeWorkflowBackendE2ETest` (7), `LeadActivityBackendE2ETest` (2), `TaskAndActivityActionsBackendE2ETest` (3), `CallLogBackendE2ETest` (6), `ClosingBackendE2ETest` (5), `CompromisClausesBackendE2ETest` (4), `MontantEnLettresTest` (3), `AppointmentControllerTest` (27), `DossierAssignmentBackendE2ETest` (5), `DossierControllerTest` (19), `DossierListFilterBackendE2ETest` (4), `DossierMatchingBackendE2ETest` (7), `DossierScopeBackendE2ETest` (6), `DossierWhatsAppReplyBackendE2ETest` (6), `PartiePrenanteControllerTest` (24), `DocumentWorkflowActionsBackendE2ETest` (4), `DossierAndAiActionsBackendE2ETest` (3), `DossierLossReasonBackendE2ETest` (2), `DossierStatusActorBackendE2ETest` (1), `DossierSourceTest` (5), `PartiePrenanteRoleTest` (5), `DataInvariantsBackendE2ETest` (12), `DossierOutcomeBackendE2ETest` (5), `DossierOutcomeClosedTest` (1), `AppointmentReminderReplyBackendE2ETest` (2), `DossierRepositoryCountOptimizationIntegrationTest` (8), `DossierRepositoryTest` (21), `DossierScopeGuardTest` (4), `DossierMatchingServiceTest` (13), `DossierServiceTest` (30), `ScheduledWorkflowActionServiceTest` (2), `VisitBookingBackendE2ETest` (14), `AgencyWorkflowEditorBackendE2ETest` (3), `DossierWorkflowCatalogTest` (5), `ReferentialAdminActionsBackendE2ETest` (7), `StatusChangeApprovalBackendE2ETest` (4), `SystemTransitionGuardTest` (3), `TransitionEffectsBackendE2ETest` (3), `TransitionMatrixBackendE2ETest` (2), `WorkflowActionDispatcherTest` (2), `WorkflowDefinitionActionsBackendE2ETest` (9), `WorkflowGraphEditorBackendE2ETest` (3), `CreateTaskActionHandlerTest` (1), `ScheduleActionHandlerTest` (1), `SendEmailActionHandlerTest` (1).
 
-Specs Vitest : `activity-timeline.component.spec.ts`, `appointment-api.service.spec.ts`, `appointment-form-dialog.component.spec.ts`, `dossier-api.service.spec.ts`, `dossier-assignee-card.component.spec.ts`, `dossier-bulk.service.spec.ts`, `dossier-calls-voice.spec.ts`, `dossier-calls.component.spec.ts`, `dossier-client-space.component.spec.ts`, `dossier-closing.component.spec.ts`, `dossier-conversion-score.component.spec.ts`, `dossier-create-dialog.component.spec.ts`, `dossier-create.component.spec.ts`, `dossier-detail.component.spec.ts`, `dossier-filter-api.service.spec.ts`, `dossier-matching.component.spec.ts`, `dossier-next-actions.component.spec.ts`, `dossier-status-card.component.spec.ts`, `dossiers.component.spec.ts`, `kanban-board.component.spec.ts`, `line-break.pipe.spec.ts`, `messaging-tab.component.spec.ts`, `outbound-message-form.component.spec.ts`, `outbound-message-list.component.spec.ts`, `template-editor.component.spec.ts`, `workflow-rules.spec.ts`, `workflow-stepper.component.spec.ts`.
+Specs Vitest : `activity-timeline.component.spec.ts`, `appointment-api.service.spec.ts`, `appointment-form-dialog.component.spec.ts`, `appointment-labels.spec.ts`, `dossier-api.service.spec.ts`, `dossier-assignee-card.component.spec.ts`, `dossier-bulk.service.spec.ts`, `dossier-calls-voice.spec.ts`, `dossier-calls.component.spec.ts`, `dossier-client-space.component.spec.ts`, `dossier-closing.component.spec.ts`, `dossier-conversion-score.component.spec.ts`, `dossier-create-dialog.component.spec.ts`, `dossier-create.component.spec.ts`, `dossier-detail.component.spec.ts`, `dossier-filter-api.service.spec.ts`, `dossier-matching.component.spec.ts`, `dossier-next-actions.component.spec.ts`, `dossier-status-card.component.spec.ts`, `dossiers.component.spec.ts`, `kanban-board.component.spec.ts`, `line-break.pipe.spec.ts`, `messaging-tab.component.spec.ts`, `outbound-message-form.component.spec.ts`, `outbound-message-list.component.spec.ts`, `template-editor.component.spec.ts`, `workflow-rules.spec.ts`, `workflow-stepper.component.spec.ts`.
 
 Parcours Playwright : `01-agent-lead-gagne.spec`, `02-agent-perdu-gagnes-perdus.spec`, `03-manager-reattribution-mes-dossiers.spec`, `07-agent-compromis.spec`, `13-admin-regles-dossiers.spec`, `15-validation-manager.spec`, `16-agenda-google.spec`, `17-appel-telephonie.spec`.
 
@@ -290,6 +301,258 @@ Parcours Playwright : aucun.
 | EX-PAR-019 | À faire |
 | EX-PAR-020 | À faire |
 | EX-PAR-021 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Socle des intégrations (SF-15)
+
+| Exigence | État |
+|---|---|
+| EX-INT-001 | À faire |
+| EX-INT-002 | À faire |
+| EX-INT-003 | À faire |
+| EX-INT-004 | Partiel |
+| EX-INT-005 | Partiel |
+| EX-INT-006 | Partiel |
+| EX-INT-007 | À faire |
+| EX-INT-008 | À faire |
+| EX-INT-009 | Partiel |
+| EX-INT-010 | À faire |
+| EX-INT-011 | À faire |
+| EX-INT-012 | À faire |
+| EX-INT-013 | À faire |
+| EX-INT-014 | À faire |
+| EX-INT-015 | À faire |
+| EX-INT-016 | À faire |
+| EX-INT-017 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : `integrations-settings.spec.ts`.
+
+Parcours Playwright : aucun.
+
+### Agenda Google et Outlook (SF-16)
+
+| Exigence | État |
+|---|---|
+| EX-AGD-001 | Livré |
+| EX-AGD-002 | Livré |
+| EX-AGD-003 | Livré |
+| EX-AGD-004 | Livré |
+| EX-AGD-005 | À faire |
+| EX-AGD-006 | À faire |
+| EX-AGD-007 | À faire |
+| EX-AGD-008 | À faire |
+| EX-AGD-009 | À faire |
+| EX-AGD-010 | À faire |
+| EX-AGD-011 | À faire |
+
+Tests backend : `CalendarNotConfiguredBackendE2ETest` (1), `CalendarSyncBackendE2ETest` (2).
+
+Specs Vitest : `agenda-settings.component.spec.ts`, `calendar-sync.service.spec.ts`.
+
+Parcours Playwright : aucun.
+
+### E-mail Gmail et Outlook (SF-17)
+
+| Exigence | État |
+|---|---|
+| EX-MEL-001 | À faire |
+| EX-MEL-002 | À faire |
+| EX-MEL-003 | À faire |
+| EX-MEL-004 | À faire |
+| EX-MEL-005 | À faire |
+| EX-MEL-006 | À faire |
+| EX-MEL-007 | À faire |
+| EX-MEL-008 | À faire |
+| EX-MEL-009 | À faire |
+| EX-MEL-010 | À faire |
+| EX-MEL-011 | À faire |
+| EX-MEL-012 | À faire |
+| EX-MEL-013 | À faire |
+| EX-MEL-014 | À faire |
+| EX-MEL-015 | À faire |
+| EX-MEL-016 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Import des contacts (SF-18)
+
+| Exigence | État |
+|---|---|
+| EX-CTC-001 | À faire |
+| EX-CTC-002 | À faire |
+| EX-CTC-003 | À faire |
+| EX-CTC-004 | À faire |
+| EX-CTC-005 | À faire |
+| EX-CTC-006 | À faire |
+| EX-CTC-007 | À faire |
+| EX-CTC-008 | À faire |
+| EX-CTC-009 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Fichiers Drive et OneDrive (SF-19)
+
+| Exigence | État |
+|---|---|
+| EX-FIC-001 | À faire |
+| EX-FIC-002 | À faire |
+| EX-FIC-003 | À faire |
+| EX-FIC-004 | À faire |
+| EX-FIC-005 | À faire |
+| EX-FIC-006 | À faire |
+| EX-FIC-007 | À faire |
+| EX-FIC-008 | À faire |
+| EX-FIC-009 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### API publique ouverte, Zapier et Make (SF-20)
+
+| Exigence | État |
+|---|---|
+| EX-API-007 | À faire |
+| EX-API-008 | À faire |
+| EX-API-009 | À faire |
+| EX-API-010 | À faire |
+| EX-API-011 | À faire |
+| EX-API-012 | À faire |
+| EX-API-013 | À faire |
+| EX-API-014 | À faire |
+| EX-API-015 | À faire |
+| EX-API-016 | À faire |
+| EX-API-017 | À faire |
+| EX-ZAP-001 | À faire |
+| EX-ZAP-002 | À faire |
+| EX-ZAP-003 | À faire |
+| EX-ZAP-004 | À faire |
+| EX-ZAP-005 | À faire |
+| EX-ZAP-006 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### HubSpot (SF-21)
+
+| Exigence | État |
+|---|---|
+| EX-HUB-001 | À faire |
+| EX-HUB-002 | À faire |
+| EX-HUB-003 | À faire |
+| EX-HUB-004 | À faire |
+| EX-HUB-005 | À faire |
+| EX-HUB-006 | À faire |
+| EX-HUB-007 | À faire |
+| EX-HUB-008 | À faire |
+| EX-HUB-009 | À faire |
+| EX-HUB-010 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Google Sheets (SF-22)
+
+| Exigence | État |
+|---|---|
+| EX-SHT-001 | À faire |
+| EX-SHT-002 | À faire |
+| EX-SHT-003 | À faire |
+| EX-SHT-004 | À faire |
+| EX-SHT-005 | À faire |
+| EX-SHT-006 | À faire |
+| EX-SHT-007 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Slack et Teams (SF-23)
+
+| Exigence | État |
+|---|---|
+| EX-COL-001 | À faire |
+| EX-COL-002 | À faire |
+| EX-COL-003 | À faire |
+| EX-COL-004 | À faire |
+| EX-COL-005 | À faire |
+| EX-COL-006 | À faire |
+| EX-COL-007 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Notion (SF-24)
+
+| Exigence | État |
+|---|---|
+| EX-NTN-001 | À faire |
+| EX-NTN-002 | À faire |
+| EX-NTN-003 | À faire |
+| EX-NTN-004 | À faire |
+| EX-NTN-005 | À faire |
+| EX-NTN-006 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Comptabilité de l'agence (SF-25)
+
+| Exigence | État |
+|---|---|
+| EX-CPT-001 | À faire |
+| EX-CPT-002 | À faire |
+| EX-CPT-003 | À faire |
+| EX-CPT-004 | À faire |
+| EX-CPT-005 | À faire |
+| EX-CPT-006 | À faire |
+| EX-CPT-007 | À faire |
+| EX-CPT-008 | À faire |
+| EX-CPT-009 | À faire |
+| EX-CPT-010 | À faire |
+| EX-CPT-011 | À faire |
+| EX-CPT-012 | À faire |
+| EX-CPT-013 | À faire |
+| EX-CPT-014 | À faire |
+| EX-CPT-015 | À faire |
+| EX-CPT-016 | À faire |
+| EX-CPT-017 | À faire |
+| EX-CPT-018 | À faire |
+| EX-CPT-019 | À faire |
+| EX-CPT-020 | À faire |
+| EX-CPT-021 | À faire |
+| EX-CPT-022 | À faire |
 
 Tests backend : aucun rattaché.
 

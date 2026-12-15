@@ -76,6 +76,14 @@ Le texte complet des critères est dans `02_fonctionnel/specs/SF-06_proprietaire
 
 Les douze critères CA-PAR-001 à CA-PAR-012 sont dans `02_fonctionnel/specs/SF-14_parrainage_affiliation.md` § 12. Aucun n'a encore de test : le module n'est pas développé.
 
+## 5 ter. Intégrations des utilisateurs et API publique ouverte (SF-15 à SF-24, brouillons)
+
+Les critères propres à chaque intégration sont au § 12 de sa spec : CA-INT-001 à 011 (SF-15), CA-AGD-001 à 008 (SF-16), CA-MEL-001 à 009 (SF-17), CA-CTC-001 à 004 (SF-18), CA-FIC-001 à 004 (SF-19), CA-API-001 à 006 et CA-ZAP-001 (SF-20), CA-HUB-001 à 005 (SF-21), CA-SHT-001 à 003 (SF-22), CA-COL-001 à 003 (SF-23), CA-NTN-001 à 003 (SF-24). Seuls CA-AGD-001 à 003 ont un test (`CalendarSyncBackendE2ETest`, `CalendarNotConfiguredBackendE2ETest`) : le reste n'est pas développé.
+
+## 5 quater. Comptabilité de l'agence (SF-25, brouillon)
+
+Les onze critères CA-CPT-001 à CA-CPT-011 sont dans `02_fonctionnel/specs/SF-25_comptabilite_agence.md` § 12 : pas de doublon après une réponse perdue, ordre des envois, aucune numérotation par Atlas, facture figée, ICE, période clôturée, totaux, trop-perçu, droits, isolation des agences, journal sans secret. Aucun n'a de test : le module n'est pas développé.
+
 ## 6. Non fonctionnel
 
 | Id | Critère | Test qui le prouve |

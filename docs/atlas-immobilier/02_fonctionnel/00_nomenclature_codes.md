@@ -366,6 +366,27 @@ Exemples:
 - `module.cobuy`
 - `module.mandate_marketplace` (bourse aux mandats, cas d'usage n°1)
 
+## 11 bis) Intégrations des utilisateurs (TO-BE, SF-15)
+
+- `INTEGRATION_STATUS` : `CONNECTEE`, `INCOMPLETE`, `EN_ERREUR`, `A_RECONNECTER`, `DECONNECTEE`, `SUSPENDUE`.
+- `INTEGRATION_PROVIDER` : `GOOGLE`, `MICROSOFT`, `HUBSPOT`, `SLACK`, `NOTION`.
+- `INTEGRATION_PRODUCT` : `CALENDAR`, `MAIL`, `CONTACTS`, `FILES`, `CRM`, `SHEETS`, `CHAT`, `NOTES`.
+- `INTEGRATION_SCOPE` : `USER` (connexion personnelle), `ORG` (connexion d'agence).
+- Clé d'option existante : `addon.integrations` (dans le code, jamais vérifiée à ce jour).
+
+> **Code (2026-12-15)** : l'agenda utilise encore `calendar_connection.status` avec `CONNECTED` et `RECONNECT` ; ces valeurs deviennent `CONNECTEE` et `A_RECONNECTER` à la reprise par le socle.
+
+## 11 ter) Comptabilité de l'agence (TO-BE, SF-25)
+
+- `INTEGRATION_PROVIDER` complété : `ODOO`, `HISAB` ; `INTEGRATION_PRODUCT` complété : `ACCOUNTING` (connexion d'agence, `ORG`).
+- `FEE_REQUEST_KIND` : `INVOICE`, `CREDIT_NOTE`.
+- `FEE_REQUEST_STATUS` : `DRAFT`, `READY`, `ISSUING`, `ISSUED`, `PARTIALLY_PAID`, `PAID`, `CREDITED`, `REVIEW`, `CANCELLED`.
+- `CLIENT_PAYMENT_METHOD` : `TRANSFER`, `CARD`, `CHEQUE`, `CASH`.
+- `ACCOUNTING_SYNC_STATUS` : `PENDING`, `IN_PROGRESS`, `SYNCED`, `FAILED`, `MANUAL_REVIEW`, `CANCELLED`.
+- `ACCOUNTING_REJECTION` : `INVALID_ICE`, `PARTNER_DUPLICATE`, `PERIOD_LOCKED`, `TAX_NOT_MAPPED`, `TAX_MISMATCH`, `TOTALS_MISMATCH`, `JOURNAL_NOT_MAPPED`, `PRODUCT_NOT_MAPPED`, `ORIGINAL_NOT_POSTED`, `OVERPAYMENT`, `ACCESS_DENIED`, `MISSING_FIELD`, `UNKNOWN_BUSINESS`.
+- `VAT_RATE` : `0`, `7`, `10`, `14`, `20` (en pourcentage).
+- Rôle proposé : `ACCOUNTANT` (comptable de l'agence, D-CPT-12).
+
 ---
 
 # 12) Règles de validation associées (rappel)

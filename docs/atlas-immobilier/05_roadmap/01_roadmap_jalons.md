@@ -29,8 +29,9 @@ Cette roadmap remplace celle par sprints de janvier 2026, dont les sprints A à 
 À ordonner après le pilote, selon les retours des agences :
 - espace client, assistants IA en mode actif ;
 - Coop Habitat (coupée au lancement), applications mobiles (masquées au lancement) ;
-- API publique : prévue au lancement depuis le 2026-12-15 (CH-015), mais peut glisser juste après ;
-- intégrations des utilisateurs, vague C, d'avril à juin 2027 : HubSpot, Google Sheets, Slack, Teams, Notion, applications Zapier et Make (CH-016) ;
+- API publique : prévue au lancement depuis le 2026-12-15 (CH-015, SF-20), mais peut glisser juste après ;
+- module comptable des agences, d'avril à juin 2027 avec un pilote fin juin : factures d'honoraires émises par le logiciel de l'agence (Odoo, puis Hisab en fin d'année), règlements saisis dans Atlas (CH-017, SF-25) ;
+- intégrations des utilisateurs, vague C, de juillet à septembre 2027 (CH-018) : HubSpot, Google Sheets, Slack, Teams, Notion, applications Zapier et Make (CH-016, SF-20 à SF-24) ;
 - statistique d'acquéreurs entre agences (refusée au lancement, à proposer en option avec l'accord des agences).
 - parrainage et affiliation, phase 2 : espace partenaire et validation automatique, vers les mois 4 à 6 (SF-14, proposé ; la phase 1 est visée pour J4).
 
