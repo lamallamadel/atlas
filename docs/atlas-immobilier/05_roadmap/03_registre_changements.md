@@ -27,3 +27,4 @@ Pour proposer un changement : l'écrire ici avec l'état « Proposé », puis le
 | CH-011 | 2026-12-14 | « Accès API » retiré de la vitrine | Adel | La vitrine n'annonce que ce qui est disponible | Accepté | PR #139 |
 | CH-012 | 2026-12-14 | Questions Q5 à Q8 du cas d'usage propriétaire tranchées | Adel | Code par WhatsApp puis SMS ; modération par l'équipe Atlas en 4 heures ouvrées ; pas de statistique entre agences au lancement ; l'agence choisit qui paie la commission (le vendeur par défaut) | Accepté | SF-06 |
 | CH-013 | 2026-12-14 | Lancement commercial en mars 2027 | Adel | Jalons J0 à J6 | Accepté | `01_roadmap_jalons.md` |
+| CH-014 | 2026-12-15 | Module de parrainage client et programme partenaires | Adel (demande) | Nouvelle spec SF-14, 21 exigences, 9 écrans ; onze décisions proposées, à valider | Proposé | SF-14 |

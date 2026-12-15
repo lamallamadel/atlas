@@ -1,3 +1,12 @@
+# Changelog — v0.73-documentation-parrainage-2026-12-15
+
+**Documentation seulement : module de parrainage et d'affiliation, à l'état de proposition.** Aucun code, aucune migration.
+
+- **Nouvelle spec SF-14** (`02_fonctionnel/specs/SF-14_parrainage_affiliation.md`) : parrainage client (un mois offert en avoir) et programme partenaires (prime unique contre facture), parcours UC-PAR1 à UC-PAR4, exigences EX-PAR-001 à 021, règles R-PAR-01 à 15, cycles de vie de l'attribution et de la récompense, modèle de données et API proposés.
+- **Spécification des écrans** : Paramètres → Parrainage, ajouts à Abonnement, back-office Parrainage et partenaires (attributions, partenaires, récompenses, versements, règles), fiche partenaire, pages `/biz/parrainage` et `/biz/partenaires`, champ de code sur la démo, espace partenaire (phase 2), e-mails du module.
+- **Décisions** : les onze décisions D-PAR-01 à 11 sont des propositions à valider par Adel ; registre des changements CH-014 « Proposé ».
+- **Mises à jour** : index des specs, exigences par domaine et reste à faire, glossaire (Attribution, Avoir de parrainage, Filleule, Parrain, Partenaire, Prime partenaire), backlog (étape 20), jalons (phase 2 après le lancement), critères d'acceptation, domaine ajouté à la matrice de traçabilité.
+
 # Changelog — v0.72-vitrine-arabe-complete-2026-12-15
 
 **Code : revue complète de l'arabe de la vitrine.** Aucune migration.

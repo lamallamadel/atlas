@@ -14,6 +14,9 @@ Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
 **Agent / Conseiller** : utilisateur opérationnel qui qualifie les Dossiers, planifie RDV et convertit.  
 **AuditEvent** : événement immuable retraçant une action sensible (qui/quoi/quand + diff optionnel).  
 **API publique** : accès aux dossiers de l'agence par clé d'API et webhooks (`/api/public/v1`), réservé à l'option `addon.public_api`, masqué au lancement (SF-12).  
+**Apporteur d'affaires** : voir Partenaire.  
+**Attribution** : lien enregistré entre un parrain ou un partenaire et une agence qu'il a recommandée ; statuts En attente, Qualifiée, Rejetée, Annulée (SF-14).  
+**Avoir de parrainage** : mois d'abonnement offert au parrain, appliqué en ligne négative sur sa facture, jamais versé en argent (SF-14).  
 
 ## B
 **Bien (`property`)** : le logement ou terrain d'un propriétaire, décrit une fois dans son espace. Une ou plusieurs annonces le diffusent (la sienne, celles des agences mandatées).  
@@ -38,6 +41,7 @@ Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
 
 ## F
 **Fenêtre de 24 h** : délai après le dernier message du client pendant lequel l'agent peut lui répondre librement sur WhatsApp ; au-delà, seul un modèle approuvé par Meta peut partir (SF-09).  
+**Filleule (agence)** : agence recommandée par un parrain ou un partenaire ; elle profite d'un essai plus long (SF-14).  
 **Feature flag / Entitlement** : activation/désactivation d’un module pour une organisation + quotas/limites.  
 **Financement** : parcours de pré‑qualification et routage vers partenaires (courtiers/banques).
 
@@ -66,6 +70,9 @@ Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
 ## P
 **Pipeline** : enchaînement de statuts d’un Dossier (ex: `CRM_NEW` → … → `CRM_CLOSED_WON/LOST`), défini par workflow.  
 **Palier** : formule commerciale (Essentiel, Agence, Réseau) qui fixe le prix et le nombre d'utilisateurs (SF-08).  
+**Parrain** : agence cliente qui recommande Atlas à une autre agence avec son lien ou son code de parrainage (SF-14).  
+**Partenaire** : société ou auto-entrepreneur qui recommande Atlas aux agences sous contrat d'apporteur d'affaires et reçoit une prime par agence devenue cliente (SF-14).  
+**Prime partenaire** : récompense unique due à un partenaire quand une agence qu'il a recommandée devient cliente, versée chaque trimestre contre facture (SF-14).  
 **Prix fondateur** : remise de lancement décidée le 2026-12-14 pour les premières agences clientes ; paramètres dans le journal des décisions, hors dépôt (SF-08).  
 **Proposition** : réponse d'une agence à une demande d'accompagnement (type et durée de mandat, commission, services, estimation, message).  
 
