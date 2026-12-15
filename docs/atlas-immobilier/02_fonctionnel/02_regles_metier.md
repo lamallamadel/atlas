@@ -146,4 +146,5 @@ Les règles numérotées propres à un domaine sont dans sa spec ; elles ne sont
 | Google Sheets | R-SHT-01 à 03 | `specs/SF-22_google_sheets.md` |
 | Slack et Teams | R-COL-01 à 03 | `specs/SF-23_slack_teams.md` |
 | Notion | R-NTN-01, 02 | `specs/SF-24_notion.md` |
+| Comptabilité de l'agence | R-CPT-01 à 11 | `specs/SF-25_comptabilite_agence.md` |
 | Marque blanche | R-MB-01 à 03 | `specs/SF-13_marque_blanche.md` |

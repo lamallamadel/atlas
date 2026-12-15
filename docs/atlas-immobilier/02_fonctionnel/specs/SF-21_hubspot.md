@@ -1,7 +1,7 @@
 # SF-21 HubSpot : reprendre ses contacts à l'arrivée, puis continuer d'alimenter HubSpot
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Vague C (avril à juin 2027). Import puis envoi des nouveaux leads au fil de l'eau, décidé par Adel le 2026-12-15.  
+> **Statut** : Brouillon. Rien n'est livré. Vague C (juillet à septembre 2027, décalée le 2026-12-15, CH-018). Import puis envoi des nouveaux leads au fil de l'eau, décidé par Adel le 2026-12-15.  
 > **Source de vérité** : Oui (import depuis HubSpot et envoi vers HubSpot)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  

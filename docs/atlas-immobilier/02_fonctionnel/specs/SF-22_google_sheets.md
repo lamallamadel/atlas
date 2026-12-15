@@ -1,7 +1,7 @@
 # SF-22 Google Sheets : un tableau de suivi tenu à jour sans copier-coller
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Vague C (avril à juin 2027), décision du 2026-12-15.  
+> **Statut** : Brouillon. Rien n'est livré. Vague C (juillet à septembre 2027, décalée le 2026-12-15, CH-018), décision du 2026-12-15.  
 > **Source de vérité** : Oui (envoi de données d'Atlas vers Google Sheets)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  

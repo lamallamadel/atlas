@@ -1,7 +1,7 @@
 # SF-24 Notion : les biens et les dossiers de l'agence dans sa base Notion
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Vague C (avril à juin 2027) ; construit d'office (décision du 2026-12-15). L'usage précis de Notion par les agences est à confirmer (D-NTN-02).  
+> **Statut** : Brouillon. Rien n'est livré. Vague C (juillet à septembre 2027, décalée le 2026-12-15, CH-018) ; construit d'office (décision du 2026-12-15). L'usage précis de Notion par les agences est à confirmer (D-NTN-02).  
 > **Source de vérité** : Oui (envoi d'Atlas vers Notion, liens de pages Notion)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  

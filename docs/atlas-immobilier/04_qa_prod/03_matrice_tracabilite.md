@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour le rattachement des tests aux domaines  
 > **Responsable** : Adel  
-> **Dernière vérification** : générée sur `master` au commit `cfae93fe`  
+> **Dernière vérification** : générée sur `master` au commit `ebe2d7d9`  
 > **Dépendances** :  
 - `02_fonctionnel/01_exigences.md` (priorités), `02_fonctionnel/specs/` (exigences et états)  
 - `02_criteres_acceptation.md` (critères reliés à un test précis)
@@ -43,6 +43,7 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 | Google Sheets | SF-22 | 0 / 7 | 0 classes, 0 cas | 0 | 0 |
 | Slack et Teams | SF-23 | 0 / 7 | 0 classes, 0 cas | 0 | 0 |
 | Notion | SF-24 | 0 / 6 | 0 classes, 0 cas | 0 | 0 |
+| Comptabilité de l'agence | SF-25 | 0 / 22 | 0 classes, 0 cas | 0 | 0 |
 | Isolation des agences et sécurité | — | non numérotées | 14 classes, 109 cas | 9 | 1 |
 
 ## 2. Points d'attention
@@ -519,6 +520,39 @@ Parcours Playwright : aucun.
 | EX-NTN-004 | À faire |
 | EX-NTN-005 | À faire |
 | EX-NTN-006 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
+
+Parcours Playwright : aucun.
+
+### Comptabilité de l'agence (SF-25)
+
+| Exigence | État |
+|---|---|
+| EX-CPT-001 | À faire |
+| EX-CPT-002 | À faire |
+| EX-CPT-003 | À faire |
+| EX-CPT-004 | À faire |
+| EX-CPT-005 | À faire |
+| EX-CPT-006 | À faire |
+| EX-CPT-007 | À faire |
+| EX-CPT-008 | À faire |
+| EX-CPT-009 | À faire |
+| EX-CPT-010 | À faire |
+| EX-CPT-011 | À faire |
+| EX-CPT-012 | À faire |
+| EX-CPT-013 | À faire |
+| EX-CPT-014 | À faire |
+| EX-CPT-015 | À faire |
+| EX-CPT-016 | À faire |
+| EX-CPT-017 | À faire |
+| EX-CPT-018 | À faire |
+| EX-CPT-019 | À faire |
+| EX-CPT-020 | À faire |
+| EX-CPT-021 | À faire |
+| EX-CPT-022 | À faire |
 
 Tests backend : aucun rattaché.
 

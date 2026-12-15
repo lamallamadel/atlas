@@ -17,14 +17,15 @@ Les agents et les responsables d'agence travaillent déjà dans Gmail, Outlook, 
 
 Chaque application a sa propre spec (SF-16 à SF-24) pour ce qu'elle fait ; elles renvoient ici pour tout ce qui est commun.
 
-Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)**, avant les applications de la vague B (février) et de la vague C (avril à juin).
+Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)**, avant les applications de la vague B (février) et de la vague C (juillet à septembre, décalée le 2026-12-15 pour faire passer le module comptable SF-25 d'avril à juin, CH-018).
 
 | Vague | Applications | Spec |
 |---|---|---|
 | A (janvier 2027) | Socle, écran Intégrations, agenda complété | SF-15, SF-16 |
 | B (février 2027) | Gmail et Outlook, contacts, Drive et OneDrive | SF-17, SF-18, SF-19 |
 | B2 (février à début mars 2027, peut glisser) | API publique ouverte | SF-20 |
-| C (avril à juin 2027) | HubSpot, Google Sheets, Slack et Teams, Notion, Zapier et Make | SF-20 à SF-24 |
+| Comptabilité (avril à juin 2027, pilote fin juin) | Odoo, puis Hisab en fin d'année | SF-25 |
+| C (juillet à septembre 2027) | HubSpot, Google Sheets, Slack et Teams, Notion, Zapier et Make | SF-20 à SF-24 |
 
 ## 2. Acteurs
 
@@ -151,7 +152,7 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 
 Proposition, à confirmer au développement (migration à numéroter au moment du travail, ADR 0007 : lancée à la main en production).
 
-- `integration_connection` : `id`, `org_id`, `user_id` (vide pour une connexion d'agence), `provider` (`GOOGLE`, `MICROSOFT`, `HUBSPOT`, `SLACK`, `NOTION`), `product` (`CALENDAR`, `MAIL`, `CONTACTS`, `FILES`, `CRM`, `SHEETS`, `CHAT`, `NOTES`), `scope_level` (`USER`, `ORG`), `account_id`, `account_label`, `granted_scopes`, `access_token` et `refresh_token` chiffrés, `token_expires_at`, `status`, `status_since`, `last_sync_at`, `sync_cursor`, `last_error_code`, `created_at`, `created_by`. Unicité (`org_id`, `provider`, `account_id`, `product`).
+- `integration_connection` : `id`, `org_id`, `user_id` (vide pour une connexion d'agence), `provider` (`GOOGLE`, `MICROSOFT`, `HUBSPOT`, `SLACK`, `NOTION`, `ODOO`, `HISAB`), `product` (`CALENDAR`, `MAIL`, `CONTACTS`, `FILES`, `CRM`, `SHEETS`, `CHAT`, `NOTES`, `ACCOUNTING`), `scope_level` (`USER`, `ORG`), `account_id`, `account_label`, `granted_scopes`, `access_token` et `refresh_token` chiffrés, `token_expires_at`, `status`, `status_since`, `last_sync_at`, `sync_cursor`, `last_error_code`, `created_at`, `created_by`. Unicité (`org_id`, `provider`, `account_id`, `product`).
 - `integration_oauth_state` : remplace `calendar_oauth_state` (même rôle, toutes applications).
 - `integration_org_setting` : `org_id`, `product`, `allowed` (vrai par défaut pour les applications de la vague en cours).
 - `integration_event` : journal des connexions, erreurs et effacements (ou réutilisation de l'audit existant).

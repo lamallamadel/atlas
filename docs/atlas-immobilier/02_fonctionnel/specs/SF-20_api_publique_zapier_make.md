@@ -1,7 +1,7 @@
 # SF-20 API publique ouverte, Zapier et Make : l'agence branche Atlas sur ses autres outils sans développeur
 
 > **Type** : TO-BE (prolonge SF-12, qui décrit l'API publique livrée)  
-> **Statut** : Brouillon. API avancée au lancement (Should) par décision d'Adel du 2026-12-15 (CH-015), visée en vague B2 (février à début mars 2027, peut glisser juste après le lancement) ; applications Zapier et Make en vague C (avril à juin 2027).  
+> **Statut** : Brouillon. API avancée au lancement (Should) par décision d'Adel du 2026-12-15 (CH-015), visée en vague B2 (février à début mars 2027, peut glisser juste après le lancement) ; applications Zapier et Make en vague C (juillet à septembre 2027, CH-018).  
 > **Source de vérité** : Oui (ce qui manque à l'API publique pour Zapier et Make ; applications Zapier et Make)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  

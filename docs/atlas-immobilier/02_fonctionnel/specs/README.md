@@ -24,7 +24,8 @@ Une spec par domaine, sur le gabarit `docs/atlas-immobilier/_gabarits/spec_fonct
 | SF-18 [Import des contacts](SF-18_import_contacts.md) | Google Contacts, contacts Outlook | TO-BE (brouillon) | Vague B |
 | SF-19 [Fichiers Drive et OneDrive](SF-19_fichiers_drive_onedrive.md) | Lien ou copie dans le dossier, dépôt dans le cloud | TO-BE (brouillon) | Vague B |
 | SF-20 [API publique ouverte, Zapier et Make](SF-20_api_publique_zapier_make.md) | Création de leads, événements, limites par clé ; applications Zapier et Make | TO-BE (brouillon) | API en vague B2 (peut glisser) ; Zapier et Make en vague C |
-| SF-21 [HubSpot](SF-21_hubspot.md) | Import, puis envoi des nouveaux leads | TO-BE (brouillon) | Vague C, avril à juin 2027 |
+| SF-21 [HubSpot](SF-21_hubspot.md) | Import, puis envoi des nouveaux leads | TO-BE (brouillon) | Vague C, juillet à septembre 2027 |
 | SF-22 [Google Sheets](SF-22_google_sheets.md) | Feuille tenue à jour par Atlas | TO-BE (brouillon) | Vague C |
 | SF-23 [Slack et Microsoft Teams](SF-23_slack_teams.md) | Alertes dans les canaux de l'équipe | TO-BE (brouillon) | Vague C |
 | SF-24 [Notion](SF-24_notion.md) | Base Notion tenue à jour, pages liées aux dossiers | TO-BE (brouillon) | Vague C |
+| SF-25 [Comptabilité de l'agence](SF-25_comptabilite_agence.md) | Factures d'honoraires et avoirs émis par le logiciel comptable de l'agence (Odoo, puis Hisab), règlements saisis dans Atlas, revue des rejets | TO-BE (brouillon) | Après le lancement, avril à juin 2027, pilote fin juin |

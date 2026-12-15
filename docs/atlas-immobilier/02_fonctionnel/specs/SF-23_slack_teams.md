@@ -1,7 +1,7 @@
 # SF-23 Slack et Microsoft Teams : l'équipe est prévenue dans son canal habituel
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Vague C (avril à juin 2027) ; Slack construit d'office (décision du 2026-12-15) ; Teams avec lui.  
+> **Statut** : Brouillon. Rien n'est livré. Vague C (juillet à septembre 2027, décalée le 2026-12-15, CH-018) ; Slack construit d'office (décision du 2026-12-15) ; Teams avec lui.  
 > **Source de vérité** : Oui (alertes d'Atlas dans Slack et Teams)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  

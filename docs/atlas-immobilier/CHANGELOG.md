@@ -1,3 +1,12 @@
+# Changelog — v0.76-documentation-spec-comptabilite-2026-12-15
+
+**Documentation seulement : spécification du module comptable des agences.** Aucun code, aucune migration.
+
+- **Nouvelle spec SF-25** (`02_fonctionnel/specs/SF-25_comptabilite_agence.md`), en brouillon : demande de facture d'honoraires depuis un dossier gagné et son mandat, avoirs, saisie des règlements, envoi au logiciel comptable de l'agence (Odoo d'abord, Hisab ensuite) qui émet la facture et génère les écritures CGNC ; exigences EX-CPT-001 à 022, règles R-CPT-01 à 11, critères CA-CPT-001 à 011, parcours UC-CPT1 à 4.
+- **Décisions d'Adel du 2026-12-15** (D-CPT-01 à 10, CH-017) : inclus dans `addon.integrations`, rôle comptable, règlements dans Atlas, période clôturée en revue manuelle, facture en attente quand le logiciel est en panne, échanges gardés 24 mois. TVA des honoraires et comptes par défaut à confirmer par un comptable (D-CPT-11).
+- **Calendrier** (CH-018, « Intégrations d'abord ») : module comptable d'avril à juin 2027 avec un pilote fin juin ; vague C des intégrations décalée à juillet à septembre 2027 (SF-15, SF-20 à SF-24, jalons, backlog).
+- **Mises à jour** : index des specs, exigences (préfixe CPT), index des règles, critères d'acceptation, matrice de traçabilité (domaine ajouté au script), glossaire, nomenclature, backlog (étape 25), jalons, registre des changements.
+
 # Changelog — v0.75-documentation-specs-integrations-2026-12-15
 
 **Documentation seulement : spécifications des intégrations des utilisateurs et de l'API publique ouverte.** Aucun code, aucune migration.

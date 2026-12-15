@@ -52,6 +52,7 @@ DOMAINES = [
     ("Google Sheets", "SF-22", "SHT", r"SheetFeed|GoogleSheets", r"sheet-feed", []),
     ("Slack et Teams", "SF-23", "COL", r"Slack|TeamsNotifier|ChatRoute", r"slack|chat-route", []),
     ("Notion", "SF-24", "NTN", r"Notion", r"notion", []),
+    ("Comptabilité de l'agence", "SF-25", "CPT", r"(^|/)accounting/|Accounting|FeeInvoice|BillingParty", r"accounting|comptab|fee-invoice", []),
     ("Isolation des agences et sécurité", None, None, r"(^|/)security/|TenantIsolation|Security|RateLimit|CrossTenant", r"guard|interceptor|auth", ["09"]),
 ]
 

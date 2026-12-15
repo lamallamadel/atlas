@@ -1,0 +1,199 @@
+# SF-25 Comptabilité de l'agence : facturer ses honoraires depuis le dossier et les retrouver dans son logiciel comptable
+
+> **Type** : TO-BE  
+> **Statut** : Brouillon. Rien n'est livré. Module construit d'avril à juin 2027, après le lancement, avec un pilote fin juin (« Intégrations d'abord », décision d'Adel du 2026-12-15). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
+> **Source de vérité** : Oui (demandes de facture d'honoraires, avoirs, règlements des clients, synchronisation avec le logiciel comptable de l'agence)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
+> **Dépendances** :  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (connexion d'agence, écran Paramètres → Intégrations, option `addon.integrations`)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` et `SF-07_mandat_signature.md` (honoraires du mandat, payeur de la commission)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (factures d'Atlas aux agences, flux distinct)  
+- `docs/adr/0001-outbox-pattern-for-messaging.md`, `docs/adr/0003-multi-tenant-isolation-strategy.md`, `docs/adr/0007-flyway-en-production.md`  
+- Document d'architecture du module (pilotage, hors dépôt) : schéma, ports, idempotence, gestion des erreurs
+
+## 1. En bref
+
+Quand une vente ou une location aboutit, l'agence doit facturer ses honoraires à son client, encaisser, puis tout retrouver dans sa comptabilité. Aujourd'hui, rien dans Atlas ne le permet : le dossier passe à `WON` sans montant final, et la seule facturation du code est celle d'Atlas à ses agences (`billing/`, numéros `ATL-…`). Cette spec ajoute la **demande de facture d'honoraires** préparée depuis le dossier et le mandat, les **avoirs**, la **saisie des règlements** des clients, et leur envoi vers le **logiciel comptable que chaque agence relie elle-même** : Odoo d'abord, Hisab ensuite.
+
+Le logiciel comptable reste maître : il émet la facture légale (numéro, PDF) et génère les écritures du plan comptable marocain (CGNC). Atlas prépare, envoie, suit l'état et ne crée jamais une facture en double, même quand le logiciel est en panne.
+
+Calendrier : phase 0 et domaine en avril 2027, envoi vers Odoo en mai, fiabilité et pilote en juin ; Hisab, copie du PDF et facturation électronique DGI ensuite.
+
+## 2. Acteurs
+
+| Acteur | Rôle technique | Ce qu'il fait ici |
+|---|---|---|
+| Administrateur d'agence | `ADMIN` | Relie le logiciel comptable, règle les correspondances (taxes, journaux, articles), valide les demandes, saisit les règlements, traite la revue |
+| Comptable de l'agence | `ACCOUNTANT` (nouveau rôle, proposé) | Valide les demandes, émet les avoirs, saisit les règlements, traite la revue ; ne relie pas le logiciel |
+| Manager | `MANAGER` | Prépare les demandes, voit leur état |
+| Agent | `PRO` | Prépare la demande de ses dossiers, voit l'état comptable du dossier |
+| Équipe Atlas | `SUPER_ADMIN` | Voit le journal technique sans contenu, suspend un connecteur pour toutes les agences en cas d'incident |
+| Logiciel comptable de l'agence (Odoo, Hisab) | aucun | Émet la facture, l'avoir et le règlement ; génère les écritures |
+
+## 3. Périmètre
+
+**Inclus :** fiche client facturé avec identifiants fiscaux (ICE, IF, RC) ; demande de facture d'honoraires depuis un dossier gagné et son mandat ; lignes, taux de TVA marocains et totaux ; validation ; envoi au logiciel et retour du numéro légal ; avoirs totaux ou partiels ; saisie des règlements (virement, carte sur le terminal de l'agence, chèque, espèces) et lettrage dans le logiciel ; connexion et correspondances par agence ; file d'envoi avec essais et revue manuelle ; contrôle régulier entre Atlas et le logiciel ; journal des échanges.
+
+**Exclu :** factures d'Atlas aux agences (SF-08, `billing/`) ; écritures comptables envoyées par Atlas (le logiciel les génère) ; déclaration de TVA ; paiement en ligne des clients (aucun prestataire ouvert à une société marocaine dans le code) ; factures fournisseurs de l'agence ; OMAG (non prévu).
+
+## 4. Exigences et parcours
+
+| ID | Exigence | État |
+|---|---|---|
+| EX-CPT-001 | L'administrateur doit pouvoir relier le logiciel comptable de l'agence (connexion d'agence SF-15, produit `ACCOUNTING`) avec son adresse, sa base et une clé d'API d'un utilisateur technique ; Atlas vérifie la connexion avant de l'enregistrer. | À faire |
+| EX-CPT-002 | Atlas doit lire dans le logiciel ses taxes, journaux, articles et dates de clôture, et l'administrateur doit associer chaque taux de TVA, chaque mode de règlement et chaque type d'honoraire à l'un d'eux. | À faire |
+| EX-CPT-003 | Une demande ne doit pas pouvoir être validée tant qu'un taux, un journal ou un article qu'elle utilise n'a pas de correspondance. | À faire |
+| EX-CPT-004 | Depuis un dossier gagné, l'agent doit pouvoir préparer une demande de facture : Atlas propose les lignes à partir du mandat (honoraire en pourcentage ou forfait, payeur) et du prix final saisi. | À faire |
+| EX-CPT-005 | Quand le payeur de la commission est partagé, Atlas doit préparer une demande par payeur, selon la répartition saisie. | À faire |
+| EX-CPT-006 | La fiche client facturé doit porter le nom légal, l'adresse et, pour une entreprise, l'ICE (15 chiffres, obligatoire), l'IF et le RC avec son tribunal. | À faire |
+| EX-CPT-007 | Chaque ligne doit porter un taux de TVA parmi 0, 7, 10, 14 et 20 % ; Atlas calcule HT, TVA et TTC ligne par ligne, arrondis au centime. | À faire |
+| EX-CPT-008 | Seuls l'administrateur et le comptable doivent pouvoir valider une demande ; la validation l'envoie au logiciel. | À faire |
+| EX-CPT-009 | Atlas ne doit jamais numéroter une facture : la demande affiche « Demande n° … » et le document porte « Demande de facture, ne vaut pas facture » jusqu'au retour du numéro légal du logiciel. | À faire |
+| EX-CPT-010 | Une facture émise ne doit plus être modifiée ni supprimée ; toute correction passe par un avoir total ou partiel lié à la facture d'origine. | À faire |
+| EX-CPT-011 | L'administrateur et le comptable doivent pouvoir saisir un règlement (mode, montant, date, référence du chèque ou du virement, banque) et l'annuler avec un motif ; le règlement est envoyé au logiciel et lettré avec la facture. | À faire |
+| EX-CPT-012 | Un règlement supérieur au reste dû doit partir en revue au lieu d'être envoyé. | À faire |
+| EX-CPT-013 | Chaque envoi doit passer par une file propre à la comptabilité, avec essais espacés, et ne jamais créer deux fois le même client, la même facture ou le même règlement dans le logiciel. | À faire |
+| EX-CPT-014 | Quand le logiciel est injoignable, la demande doit attendre (« En attente d'émission ») sans document provisoire remis au client. | À faire |
+| EX-CPT-015 | Un rejet du logiciel (ICE invalide, période clôturée, taxe absente, totaux différents, client en double, droits insuffisants) doit placer l'opération en revue manuelle, avec le motif en français. | À faire |
+| EX-CPT-016 | L'écran de revue doit permettre de relancer, de lier à un document existant du logiciel, de marquer comme traité dans le logiciel ou d'annuler une opération jamais émise ; chaque action est tracée. | À faire |
+| EX-CPT-017 | Le dossier doit montrer l'état comptable de ses demandes : brouillon, en attente, émise sous le n° X, payée, à traiter. | À faire |
+| EX-CPT-018 | Atlas doit relire régulièrement l'état des factures dans le logiciel (validée, payée, reste dû) et signaler chaque écart sans le corriger seul. | À faire |
+| EX-CPT-019 | Chaque échange avec le logiciel doit être journalisé, sans clé d'API ni trace technique ; le contenu des échanges est purgé après 24 mois, l'audit des actions est gardé. | À faire |
+| EX-CPT-020 | Atlas doit prévenir l'administrateur avant l'expiration de la clé d'API, puis suspendre les envois à l'échéance sans perdre les opérations en attente. | À faire |
+| EX-CPT-021 | Le module doit être ouvert par l'option `addon.integrations`, sans option à part. | À faire |
+| EX-CPT-022 | Un second connecteur, Hisab, doit pouvoir être ajouté sans changer les demandes, les règlements ni l'écran de revue. | À faire |
+
+### UC-CPT1 — Facturer les honoraires d'une vente conclue
+
+- **Déclencheur :** le dossier passe à `WON` ; Atlas propose « Préparer la facture d'honoraires ».
+- **Scénario nominal :** 1. L'agent saisit le prix final et vérifie le payeur. 2. Atlas propose le client facturé et les lignes, TVA comprise. 3. Le comptable relit et valide. 4. Atlas envoie le client puis la facture au logiciel, qui la valide et rend son numéro. 5. Le dossier affiche « Émise sous le n° … ».
+- **Variantes et erreurs :** client entreprise sans ICE : validation refusée. Payeur partagé : deux demandes. Logiciel en panne : « En attente d'émission », envoi à son retour. Période clôturée ou totaux différents : revue manuelle, la facture reste en brouillon dans le logiciel.
+- **Exigences :** EX-CPT-003 à 009, 013 à 015, 017.
+
+### UC-CPT2 — Encaisser un chèque
+
+- **Déclencheur :** le client remet un chèque.
+- **Scénario nominal :** 1. Le comptable saisit le règlement (montant, date, numéro, banque). 2. Atlas l'envoie au logiciel dans le journal des chèques et le lettre avec la facture. 3. La facture passe à « Payée » quand le reste dû est nul.
+- **Variantes et erreurs :** montant supérieur au reste dû : revue. Chèque rejeté : le comptable annule le règlement avec un motif ; Atlas annule le paiement dans le logiciel.
+- **Exigences :** EX-CPT-011, 012, 018.
+
+### UC-CPT3 — Corriger une facture émise
+
+- **Déclencheur :** une erreur de montant ou de client sur une facture émise.
+- **Scénario nominal :** 1. Le comptable émet un avoir total ou partiel avec un motif. 2. Atlas l'envoie, lié à la facture d'origine. 3. Si besoin, une nouvelle demande est préparée.
+- **Exigences :** EX-CPT-010, 013.
+
+### UC-CPT4 — Relier Odoo
+
+- **Déclencheur :** l'administrateur choisit « Relier » sur la carte Comptabilité de l'onglet Agence.
+- **Scénario nominal :** 1. Il saisit l'adresse, la base et la clé d'API d'un utilisateur technique créé dans Odoo. 2. Atlas vérifie la version, la société et les droits. 3. Atlas lit taxes, journaux et articles ; l'administrateur fait les correspondances. 4. La carte passe à « Connectée ».
+- **Variantes et erreurs :** Odoo Online sans formule Custom : l'API est fermée, Atlas l'explique. Société d'Odoo dont l'ICE diffère de celui de l'agence : avertissement.
+- **Exigences :** EX-CPT-001, 002, 020.
+
+## 5. Règles métier
+
+| ID | Règle | Où elle est appliquée |
+|---|---|---|
+| R-CPT-01 | Le logiciel comptable émet la facture légale et génère les écritures ; Atlas n'envoie jamais d'écriture comptable. | Connecteur |
+| R-CPT-02 | Atlas ne numérote jamais une facture d'agence ; la numérotation continue reste au logiciel (article 145 du CGI). | Demande de facture |
+| R-CPT-03 | Une facture émise est figée ; une correction passe par un avoir, jamais par une modification ou une suppression, ni dans Atlas ni dans le logiciel. | Base (verrou) et connecteur |
+| R-CPT-04 | Chaque document envoyé porte une référence Atlas unique, cherchée dans le logiciel avant toute création ; une réponse perdue fait chercher avant de recréer. | File comptable |
+| R-CPT-05 | Une seule opération à la fois par connexion ; le client part avant la facture, la facture avant l'avoir et le règlement. | File comptable |
+| R-CPT-06 | Essais à 30 s, 2 min, 10 min, 30 min, 2 h, 6 h, 12 h et 24 h ; après le huitième, l'opération passe en échec, visible en revue. | File comptable |
+| R-CPT-07 | Un rejet métier ne se relance pas seul : il passe en revue manuelle. Une période clôturée passe toujours en revue (pas de report automatique de date). | File comptable |
+| R-CPT-08 | Les règlements sont saisis dans Atlas et envoyés au logiciel ; ceux lus dans le logiciel servent seulement au contrôle. | Règlements |
+| R-CPT-09 | Une facture n'est validée dans le logiciel que si ses totaux HT, TVA et TTC sont égaux au centime à ceux d'Atlas. | Connecteur |
+| R-CPT-10 | Un écart trouvé au contrôle n'est jamais corrigé automatiquement : il est signalé, l'agence décide. | Contrôle |
+| R-CPT-11 | Un changement de banque, de compte ou de destinataire de paiement reçu du logiciel n'est jamais appliqué : il est signalé. | Contrôle |
+
+## 6. Modèle de données
+
+Proposition, à confirmer au développement (migration à numéroter au moment du travail, ADR 0007 : lancée à la main en production). Toutes les tables portent `org_id` et le filtre `orgIdFilter`.
+
+- `accounting_connection` : complète `integration_connection` (produit `ACCOUNTING`, portée `ORG`) avec le fournisseur (`ODOO`, `HISAB`), le transport, l'adresse, la base, la clé d'API chiffrée (Jasypt) et sa date d'expiration, la société du logiciel, l'état, le curseur de lecture et les dates de clôture lues. Une connexion active par agence.
+- `accounting_tax_mapping`, `accounting_journal_mapping`, `accounting_fee_mapping` : correspondances vers les identifiants du logiciel, avec un code CGNC indicatif (4455, 5141, 5161, 7124 ou 7127) à confirmer par le comptable.
+- `billing_party` : client facturé, avec ICE, IF, RC et tribunal ; ICE obligatoire pour une entreprise.
+- `fee_invoice_request` et `fee_invoice_line` : demande de facture ou d'avoir, lignes, totaux, numéro légal rendu, état (`DRAFT`, `READY`, `ISSUING`, `ISSUED`, `PARTIALLY_PAID`, `PAID`, `CREDITED`, `REVIEW`, `CANCELLED`) ; verrou en base sur une facture émise.
+- `fee_payment` : règlement d'un client.
+- `accounting_external_ref` : correspondance entre un objet Atlas, sa référence Atlas et son identifiant dans le logiciel.
+- `accounting_outbox` : file comptable (clé d'idempotence unique, dépendance, essais, état `PENDING`, `IN_PROGRESS`, `SYNCED`, `FAILED`, `MANUAL_REVIEW`, `CANCELLED`).
+- `accounting_sync_log` : journal des échanges en ajout seul, sans secret.
+- `accounting_recon_finding` : écarts trouvés au contrôle.
+
+## 7. Rôles et droits
+
+| Action | ADMIN | ACCOUNTANT | MANAGER | AGENT (`PRO`) | OWNER |
+|---|---|---|---|---|---|
+| Relier ou délier le logiciel, régler les correspondances | Oui | Non | Non | Non | Non |
+| Préparer une demande de facture | Oui | Oui | Oui | Ses dossiers | Non |
+| Valider une demande, émettre un avoir | Oui | Oui | Non | Non | Non |
+| Saisir ou annuler un règlement | Oui | Oui | Non | Non | Non |
+| Traiter la revue | Oui | Oui | Non | Non | Non |
+| Voir l'état comptable du dossier | Oui | Oui | Oui | Ses dossiers | Non |
+
+## 8. API
+
+Proposition : `POST`/`DELETE /api/v1/integrations/accounting/connection`, `POST /api/v1/integrations/accounting/connection/refresh-setup`, `GET`/`PUT /api/v1/integrations/accounting/mappings` (`ADMIN`) ; `POST /api/v1/dossiers/{id}/fee-requests`, `GET`/`PUT /api/v1/fee-requests/{id}`, `POST /api/v1/fee-requests/{id}/validate`, `POST /api/v1/fee-requests/{id}/credit-notes` ; `POST /api/v1/fee-requests/{id}/payments`, `POST /api/v1/fee-payments/{id}/cancel` ; `GET /api/v1/accounting/review`, `POST /api/v1/accounting/review/{id}/retry|link|handled|cancel` (`ADMIN`, `ACCOUNTANT`).
+
+## 9. Écrans
+
+| Route Angular | Écran | Ce qu'on y fait |
+|---|---|---|
+| `/pro/parametres/integrations` onglet Agence | Carte Comptabilité | Relier, régler les correspondances, voir l'état et l'expiration de la clé |
+| Fiche dossier, onglet Facturation (à créer) | Demandes et règlements du dossier | Préparer, valider, encaisser, émettre un avoir, voir l'état |
+| `/pro/comptabilite/a-traiter` (à créer) | Revue | Relancer, lier, marquer traité, annuler |
+
+## 10. Notifications
+
+| Événement | Destinataire | Canal | Consentement requis |
+|---|---|---|---|
+| Opération en revue ou en échec | `ADMIN` et `ACCOUNTANT` | In-app, puis e-mail si rien n'est traité en 24 h | Non |
+| Clé d'API expirant dans 15 et 3 jours | `ADMIN` | In-app et e-mail | Non |
+| Logiciel injoignable depuis 2 h | `ADMIN` | In-app | Non |
+| Facture émise | L'auteur de la demande | In-app | Non |
+
+## 11. Conformité et sécurité
+
+- **Mentions et numérotation :** le logiciel porte les mentions de l'article 145 du CGI et la numérotation continue ; Atlas lui envoie tout ce dont il a besoin.
+- **TVA :** taux 0, 7, 10, 14 et 20 % acceptés ; la réforme de la loi de finances 2024 ramène progressivement les taux à 0, 10 et 20 %, d'où des correspondances datées. Le taux des honoraires (20 % proposé) est à confirmer par un comptable (D-CPT-11).
+- **Loi 09-08 :** l'agence est responsable du traitement ; Atlas agit pour son compte et n'envoie que le nécessaire (pas de téléphone ni de pièce d'identité). Finalité à ajouter à la déclaration CNDP ; un logiciel hébergé hors du Maroc est un transfert à signaler à la connexion (juriste, J2).
+- **Conservation :** les pièces comptables restent dans le logiciel (10 ans, à confirmer) ; Atlas purge le contenu des échanges après 24 mois.
+- **Sécurité :** clé chiffrée, jamais renvoyée ni journalisée ; utilisateur technique avec les seuls droits de facturation ; adresse en https seulement, contrôlée contre les adresses internes ; isolation par agence vérifiée à chaque envoi (R-INT-09).
+
+## 12. Critères d'acceptation
+
+| ID | Exigence | Critère | Test |
+|---|---|---|---|
+| CA-CPT-001 | EX-CPT-013, R-CPT-04 | Étant donné un logiciel de test qui coupe la réponse après avoir créé la facture, quand l'envoi est relancé, alors le logiciel ne contient qu'une facture avec cette référence Atlas. | Sans test |
+| CA-CPT-002 | R-CPT-05 | Étant donné deux workers lancés en même temps sur la même file, alors chaque opération n'est envoyée qu'une fois et dans l'ordre client, facture, règlement. | Sans test |
+| CA-CPT-003 | EX-CPT-009, R-CPT-02 | Étant donné une demande validée et un logiciel injoignable, alors aucune facture n'a de numéro dans Atlas et le dossier affiche « En attente d'émission ». | Sans test |
+| CA-CPT-004 | EX-CPT-010, R-CPT-03 | Étant donné une facture émise, quand on tente d'en modifier le montant ou de la supprimer, alors la base refuse ; un avoir lié est proposé. | Sans test |
+| CA-CPT-005 | EX-CPT-006 | Étant donné un client entreprise dont l'ICE n'a pas 15 chiffres, alors la demande ne peut pas être validée. | Sans test |
+| CA-CPT-006 | EX-CPT-015, R-CPT-07 | Étant donné une date de facture dans une période clôturée du logiciel, alors l'opération passe en revue manuelle avec le motif « Période clôturée » et n'est pas relancée seule. | Sans test |
+| CA-CPT-007 | R-CPT-09 | Étant donné des totaux rendus par le logiciel différents d'un centime, alors la facture reste en brouillon dans le logiciel et l'opération passe en revue. | Sans test |
+| CA-CPT-008 | EX-CPT-011, 012 | Étant donné un reste dû de 1 000 MAD, quand un chèque de 1 200 MAD est saisi, alors il part en revue et n'est pas envoyé. | Sans test |
+| CA-CPT-009 | EX-CPT-008 | Étant donné un agent `PRO`, quand il tente de valider une demande, alors il reçoit un refus ; un `ACCOUNTANT` de la même agence peut la valider. | Sans test |
+| CA-CPT-010 | R-INT-09 | Étant donné une demande d'une agence A, alors elle n'est jamais envoyée par la connexion d'une agence B. | Sans test |
+| CA-CPT-011 | EX-CPT-019 | Étant donné un échange journalisé, alors il ne contient ni la clé d'API ni la trace technique du logiciel. | Sans test |
+
+## 13. Indicateurs
+
+Agences reliées par logiciel ; factures émises par mois ; délai entre validation et numéro légal ; opérations en revue et délai de traitement ; écarts trouvés au contrôle.
+
+## 14. Décisions et questions ouvertes
+
+| ID | Question | Décision | Date | Par |
+|---|---|---|---|---|
+| D-CPT-01 | Quelles opérations ? | Les factures de chaque agence à ses clients (honoraires, commissions) ; chaque agence relie son propre logiciel | 2026-12-15 | Adel |
+| D-CPT-02 | Premier logiciel | Odoo, par son API JSON-2 (Odoo 19 et plus) ; JSON-RPC pour Odoo 17 et 18 installés chez l'agence | 2026-12-15 | Adel |
+| D-CPT-03 | Qui émet la facture et génère les écritures ? | Le logiciel comptable | 2026-12-15 | Adel |
+| D-CPT-04 | Calendrier | Après le lancement : avril à juin 2027, pilote fin juin (« Intégrations d'abord », qui remplace « Avant mars » du même jour) | 2026-12-15 | Adel |
+| D-CPT-05 | Offre | Inclus dans `addon.integrations` | 2026-12-15 | Adel |
+| D-CPT-06 | Qui valide une demande ? | L'administrateur et un nouveau rôle comptable | 2026-12-15 | Adel |
+| D-CPT-07 | Où se saisissent les règlements ? | Dans Atlas | 2026-12-15 | Adel |
+| D-CPT-08 | Période clôturée | Revue manuelle | 2026-12-15 | Adel |
+| D-CPT-09 | Logiciel en panne | La facture attend, sans document provisoire | 2026-12-15 | Adel |
+| D-CPT-10 | Conservation des échanges ; second logiciel | 24 mois ; Hisab, après le pilote Odoo (son API reste à lire) | 2026-12-15 | Adel |
+| D-CPT-11 | TVA des honoraires et comptes CGNC par défaut (3421, 4455, 7124 ou 7127, 5141, 5161) | Proposition : 20 % et ces comptes, en correspondances modifiables | — | À confirmer par un comptable |
+| D-CPT-12 | Nom technique du rôle comptable | Proposition : `ACCOUNTANT` | — | À décider |
