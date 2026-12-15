@@ -2,6 +2,8 @@ package com.example.backend.platform;
 
 import com.example.backend.adoption.AgencyUsageService;
 import com.example.backend.billing.SubscriptionService;
+import com.example.backend.config.RateLimitConfig;
+import com.example.backend.dto.RateLimitTierDto;
 import com.example.backend.dto.TeamMemberResponse;
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entity.OrganizationEntity;
@@ -9,6 +11,7 @@ import com.example.backend.mandate.OrgScope;
 import com.example.backend.messagequota.MessageQuotaService;
 import com.example.backend.platform.PlatformOrganizationService.OrganizationRow;
 import com.example.backend.repository.OrganizationRepository;
+import com.example.backend.service.RateLimitService;
 import com.example.backend.service.TeamDirectoryService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,6 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlatformAgencyService {
 
     public record Contact(String address, String phone, String email, String website) {}
+
+    /** {@code custom} null : l'agence suit la limite standard. */
+    public record RequestLimit(Integer custom, int standard) {}
+
+    static final int MIN_REQUESTS = 30;
+    static final int MAX_REQUESTS = 5_000;
 
     public record Verification(
             String status,
@@ -40,6 +49,7 @@ public class PlatformAgencyService {
             AgencyUsageService.UsageRow usage,
             List<EntitlementService.FeatureStatus> modules,
             MessageQuotaService.Status messages,
+            RequestLimit requestLimit,
             List<TeamMemberResponse> members,
             /** Faux : annuaire injoignable, la liste vient des dossiers et peut être incomplète. */
             boolean membersFromDirectory) {}
@@ -51,6 +61,8 @@ public class PlatformAgencyService {
     private final MessageQuotaService messages;
     private final TeamDirectoryService team;
     private final OrgScope orgScope;
+    private final RateLimitService rateLimits;
+    private final RateLimitConfig rateLimitConfig;
 
     public PlatformAgencyService(
             OrganizationRepository organizations,
@@ -59,7 +71,9 @@ public class PlatformAgencyService {
             EntitlementService entitlements,
             MessageQuotaService messages,
             TeamDirectoryService team,
-            OrgScope orgScope) {
+            OrgScope orgScope,
+            RateLimitService rateLimits,
+            RateLimitConfig rateLimitConfig) {
         this.organizations = organizations;
         this.subscriptions = subscriptions;
         this.usage = usage;
@@ -67,6 +81,8 @@ public class PlatformAgencyService {
         this.messages = messages;
         this.team = team;
         this.orgScope = orgScope;
+        this.rateLimits = rateLimits;
+        this.rateLimitConfig = rateLimitConfig;
     }
 
     @Transactional(readOnly = true)
@@ -98,8 +114,47 @@ public class PlatformAgencyService {
                         .orElse(null),
                 entitlements.list(orgId),
                 orgScope.as(orgId, () -> messages.status(orgId)),
+                new RequestLimit(
+                        rateLimits
+                                .getRateLimitByOrgId(orgId)
+                                .map(RateLimitTierDto::getRequestsPerMinute)
+                                .orElse(null),
+                        rateLimitConfig.getDefaultRequestsPerMinute()),
                 members.members(),
                 members.authoritative());
+    }
+
+    /**
+     * Requêtes par minute de toute l'agence ; null : retour à la limite standard. Le plancher évite
+     * de bloquer une agence par une faute de frappe.
+     */
+    @Transactional
+    public void setRequestLimit(String orgId, Integer perMinute) {
+        agency(orgId);
+        if (perMinute != null && (perMinute < MIN_REQUESTS || perMinute > MAX_REQUESTS)) {
+            throw PlatformErrors.bad(
+                    "LIMIT_INVALID: entre "
+                            + MIN_REQUESTS
+                            + " et "
+                            + MAX_REQUESTS
+                            + " requêtes par minute.");
+        }
+        boolean exists = rateLimits.getRateLimitByOrgId(orgId).isPresent();
+        if (perMinute == null) {
+            if (exists) {
+                rateLimits.deleteRateLimit(orgId);
+            }
+            return;
+        }
+        RateLimitTierDto dto = new RateLimitTierDto();
+        dto.setOrgId(orgId);
+        dto.setTierName("CUSTOM");
+        dto.setRequestsPerMinute(perMinute);
+        if (exists) {
+            rateLimits.updateRateLimit(orgId, dto);
+        } else {
+            rateLimits.createRateLimit(dto);
+        }
     }
 
     /** 404 pour une organisation inconnue ou qui n'est pas une agence. */

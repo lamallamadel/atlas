@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,6 +48,20 @@ public class PlatformAgencyController {
     @GetMapping("/{orgId}")
     @Operation(summary = "Fiche d'une agence")
     public PlatformAgencyService.Sheet sheet(@PathVariable String orgId) {
+        return agencies.sheet(orgId);
+    }
+
+    public record RequestLimitBody(Integer requestsPerMinute) {}
+
+    @PutMapping("/{orgId}/request-limit")
+    @Operation(summary = "Requêtes par minute de l'agence ; vide : limite standard")
+    @PlatformAction(
+            value = "REQUEST_LIMIT_CHANGED",
+            org = "#orgId",
+            target = "#body.requestsPerMinute() ?: 'standard'")
+    public PlatformAgencyService.Sheet requestLimit(
+            @PathVariable String orgId, @RequestBody RequestLimitBody body) {
+        agencies.setRequestLimit(orgId, body.requestsPerMinute());
         return agencies.sheet(orgId);
     }
 

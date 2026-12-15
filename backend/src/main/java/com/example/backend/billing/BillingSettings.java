@@ -122,6 +122,11 @@ public class BillingSettings {
         return stripeSecretKey != null;
     }
 
+    /** Sans ce secret, un paiement par carte n'est jamais confirmé à Atlas. */
+    public boolean cardConfirmationReady() {
+        return stripeWebhookSecret != null;
+    }
+
     String stripeSecretKey() {
         return stripeSecretKey;
     }
