@@ -50,6 +50,7 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private AgencyInvoiceRepository invoices;
     @Autowired private ReferralAttributionRepository attributions;
     @Autowired private ReferralRewardRepository rewards;
+    @Autowired private ReferralPayoutRepository payouts;
     @Autowired private ReferralAttributionService attributionService;
     @Autowired private ReferralSettings settings;
     @Autowired private JdbcTemplate jdbc;
@@ -263,6 +264,82 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.referees[0].state").value("MOIS_APPLIQUE"))
                 .andExpect(jsonPath("$.counters.monthsEarned").value(1))
                 .andExpect(jsonPath("$.counters.monthsLeftToApply").value(0));
+
+        // Déjà déduit d'une facture : il ne peut plus être repris (sinon le plafond se rouvre).
+        platformJson(
+                        post("/api/v1/admin/referral/rewards/" + reward.getId() + "/reclaim"),
+                        "{\"motif\":\"Résiliation sous 90 jours\"}")
+                .andExpect(status().isConflict())
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(org.hamcrest.Matchers.startsWith("CREDIT_ALREADY_APPLIED")));
+        assertThat(rewards.findById(reward.getId()).orElseThrow().getStatus())
+                .isEqualTo(Referral.RewardStatus.VERSEE);
+    }
+
+    @Test
+    void aPrimeReclaimedFromAPreparedPayoutBelowTheThresholdDissolvesIt() throws Exception {
+        long partnerId =
+                read(
+                                platformJson(
+                                                post("/api/v1/admin/referral/partners"),
+                                                "{\"companyName\":\"Cabinet Repris\","
+                                                        + "\"legalStatus\":\"SOCIETE\","
+                                                        + "\"ice\":\"008888888000088\","
+                                                        + "\"email\":\"repris@cabinet.ma\"}")
+                                        .andExpect(status().isCreated()))
+                        .get("id")
+                        .asLong();
+        String code =
+                read(
+                                platformJson(
+                                                patch("/api/v1/admin/referral/partners/" + partnerId),
+                                                "{\"status\":\"ACTIF\","
+                                                        + "\"contractDate\":\"2026-12-01\"}")
+                                        .andExpect(status().isOk()))
+                        .get("code")
+                        .asText();
+        lead(7272L, code, "Agence Filleule", "contact@filleule.ma", "0612345678");
+        agency(FILLEULE, "Agence Filleule", "contact@filleule.ma", "0612345678", "002222222000022");
+        attributionService.dailyRun();
+        json(
+                        FILLEULE,
+                        "ADMIN",
+                        post("/api/v1/billing/subscription"),
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"method\":\"TRANSFER\"}")
+                .andExpect(status().is2xxSuccessful());
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        ReferralAttributionEntity a = attributions.findByDossierId(7272L).get(0);
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isOk());
+        ReferralRewardEntity prime = rewards.findByAttributionId(a.getId()).orElseThrow();
+
+        String quarter = currentQuarter();
+        long payoutId =
+                read(
+                                platformJson(
+                                                post("/api/v1/admin/referral/payouts"),
+                                                "{\"trimestre\":\"" + quarter + "\"}")
+                                        .andExpect(jsonPath("$.payouts.length()").value(1)))
+                        .get("payouts")
+                        .get(0)
+                        .get("id")
+                        .asLong();
+
+        // La seule prime est reprise avant le virement : le versement à 0 MAD disparaît.
+        platformJson(
+                        post("/api/v1/admin/referral/rewards/" + prime.getId() + "/reclaim"),
+                        "{\"motif\":\"Remboursement\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REPRISE"))
+                .andExpect(jsonPath("$.payoutId").doesNotExist());
+        assertThat(payouts.findById(payoutId)).isEmpty();
+        assertThat(payouts.findByPartnerIdAndQuarter(partnerId, quarter)).isEmpty();
+        platformJson(
+                        post("/api/v1/admin/referral/payouts/" + payoutId + "/paid"),
+                        "{\"reference\":\"FAC-1\",\"paidOn\":\"2026-12-15\"}")
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -12,7 +12,7 @@ import { CalendarViewComponent } from './components/calendar-view.component';
 import { SettingsPageComponent } from './components/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
 import { RoleGuard } from './guards/role.guard';
-import { captureReferral } from './pages/vitrine/shared/vitrine-referral';
+import { captureReferral, referralPagesOn } from './pages/vitrine/shared/vitrine-referral';
 
 export const routes: Routes = [
   // ── Standalone pages ──────────────────────────────────────────
@@ -163,6 +163,8 @@ export const routes: Routes = [
             // Parrainage (SF-14) : rubrique montrée seulement si environment.referral est allumé.
             path: 'parrainage',
             loadComponent: () => import('./pages/settings/referral-settings.component').then(m => m.ReferralSettingsComponent),
+            // Module éteint : la route n'existe pas (page introuvable), au lieu d'un écran en erreur.
+            canMatch: [referralPagesOn],
             canActivate: [RoleGuard],
             data: {
               roles: ['ADMIN', 'MANAGER'],
@@ -304,6 +306,7 @@ export const routes: Routes = [
         // Parrainage (SF-14) : suivi par l'équipe Atlas ; le serveur répond 404 tant que le module est éteint.
         path: 'parrainages',
         loadComponent: () => import('./pages/referral/referral-admin.component').then(m => m.ReferralAdminComponent),
+        canMatch: [referralPagesOn],
         canActivate: [RoleGuard],
         data: { animation: 'ReferralAdminPage', roles: ['SUPER_ADMIN'] }
       },
