@@ -42,6 +42,44 @@ public class PortalLeadRequest {
     @jakarta.validation.Valid
     private DemoDetails demo;
 
+    @Schema(
+            description =
+                    "Code de parrainage (vitrine, demande de démo) : saisi ou retenu depuis un lien"
+                            + " /biz?ref=. Facultatif ; un code inconnu est ignoré.",
+            example = "K7M2QX")
+    @Size(max = 32)
+    private String referralCode;
+
+    @Schema(description = "Le code vient d'un lien et non d'une saisie")
+    private Boolean referralFromLink;
+
+    @Schema(description = "Premier clic sur le lien de parrainage (millisecondes depuis 1970)")
+    private Long referralClickedAt;
+
+    public String getReferralCode() {
+        return referralCode;
+    }
+
+    public void setReferralCode(String referralCode) {
+        this.referralCode = referralCode;
+    }
+
+    public Boolean getReferralFromLink() {
+        return referralFromLink;
+    }
+
+    public void setReferralFromLink(Boolean referralFromLink) {
+        this.referralFromLink = referralFromLink;
+    }
+
+    public Long getReferralClickedAt() {
+        return referralClickedAt;
+    }
+
+    public void setReferralClickedAt(Long referralClickedAt) {
+        this.referralClickedAt = referralClickedAt;
+    }
+
     /** Profil saisi dans le formulaire de démo de la vitrine. */
     public record DemoDetails(
             @Size(max = 100) String city,

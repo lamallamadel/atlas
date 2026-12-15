@@ -205,25 +205,32 @@ Ajouts à l'existant : `AgencySubscriptionEntity` garde la date de fin d'essai c
 
 ## 8. API
 
-Proposée.
+Phase 1 en place (backend). Tout répond 404 tant que `atlas.referral.enabled` vaut `false` (valeur par défaut).
 
 | Méthode | Route | Rôle | Réponses |
 |---|---|---|---|
 | GET | `/api/v1/referral/me` | ADMIN, MANAGER | 200 code, lien, compteurs, filleuls ; 404 si le module est désactivé |
 | POST | `/api/v1/referral/me/code` | ADMIN | 200 nouveau code (l'ancien reste valable 30 jours) |
+| PUT | `/api/v1/referral/me/visibility` | ADMIN | 200, afficher ou non le nom de l'agence à ses filleuls |
+| GET | `/api/v1/referral/subscription-info` | ADMIN, MANAGER | 200 mois offerts en attente, essai prolongé, nom du parrain s'il l'accepte |
 | GET | `/api/v1/portal/referral/codes/{code}` | public | 200 `{ valide: true, type }` sans nom du parrain ; 404 ; limité en débit |
-| POST | `/api/v1/portal/leads` | public | champ `referralCode` facultatif ajouté ; code inconnu ignoré sans erreur |
-| POST | `/api/v1/portal/partners/applications` | public | 201 ; 400 si consentement absent ; limité en débit |
-| GET | `/api/v1/admin/referral/attributions?statut=` | SUPER_ADMIN | 200 liste paginée |
-| POST | `/api/v1/admin/referral/attributions` | SUPER_ADMIN | 201 déclaration ou réclamation ; 409 si un parrain existe déjà |
-| POST | `/api/v1/admin/referral/attributions/{id}/valider` | SUPER_ADMIN | 200 ; 409 si non qualifiée |
-| POST | `/api/v1/admin/referral/attributions/{id}/rejeter` | SUPER_ADMIN | 200, motif obligatoire |
-| GET, POST, PATCH | `/api/v1/admin/referral/partners` | SUPER_ADMIN | liste, création, changement de statut |
+| POST | `/api/v1/portal/leads` | public | champs `referralCode`, `referralFromLink`, `referralClickedAt` facultatifs ; code inconnu ignoré sans erreur |
+| POST | `/api/v1/portal/referral/partner-applications` | public | 201 ; 400 si consentement absent ; limité en débit |
+| GET | `/api/v1/admin/referral/attributions?statut=` | SUPER_ADMIN | 200 liste (non paginée en phase 1) |
+| GET | `/api/v1/admin/referral/demo-requests?q=` | SUPER_ADMIN | 200 demandes de démo, pour une déclaration |
+| POST | `/api/v1/admin/referral/attributions` | SUPER_ADMIN | 201 déclaration ou réclamation, preuve obligatoire ; 409 si un parrain existe déjà ou réclamation hors délai |
+| POST | `/api/v1/admin/referral/attributions/{id}/agency` | SUPER_ADMIN | 200 rattachement à l'agence créée |
+| POST | `/api/v1/admin/referral/attributions/{id}/validate` | SUPER_ADMIN | 200 ; 409 si non qualifiée ou déjà validée |
+| POST | `/api/v1/admin/referral/attributions/{id}/reject` | SUPER_ADMIN | 200, motif obligatoire |
+| GET, POST | `/api/v1/admin/referral/partners` | SUPER_ADMIN | liste, saisie d'un candidat |
+| PATCH | `/api/v1/admin/referral/partners/{id}` | SUPER_ADMIN | accepter (date du contrat), refuser, suspendre (motif), réactiver, clore |
 | GET | `/api/v1/admin/referral/rewards` | SUPER_ADMIN | 200 |
-| POST | `/api/v1/admin/referral/payouts` | SUPER_ADMIN | 201 versement préparé pour un trimestre |
-| POST | `/api/v1/admin/referral/payouts/{id}/payer` | SUPER_ADMIN | 200, référence de facture obligatoire |
-| GET | `/api/v1/admin/referral/payouts/export?trimestre=` | SUPER_ADMIN | 200 CSV |
-| GET | `/api/v1/partner/me` | PARTNER (phase 2) | 200 attributions, primes, versements |
+| POST | `/api/v1/admin/referral/rewards/{id}/reclaim` | SUPER_ADMIN | 200 reprise, motif obligatoire, dans les 90 jours |
+| GET, POST | `/api/v1/admin/referral/payouts` | SUPER_ADMIN | liste ; préparation des versements d'un trimestre (`2027-T1`), aucun virement fait |
+| POST | `/api/v1/admin/referral/payouts/{id}/paid` | SUPER_ADMIN | 200, référence de facture et date obligatoires |
+| GET | `/api/v1/admin/referral/payouts/export?trimestre=` | SUPER_ADMIN | 200 CSV (point-virgule) |
+| GET | `/api/v1/admin/referral/rules` | SUPER_ADMIN | 200 règles en vigueur (lues dans la configuration) |
+| GET | `/api/v1/partner/me` | PARTNER (phase 2) | non fait |
 
 ## 9. Écrans
 

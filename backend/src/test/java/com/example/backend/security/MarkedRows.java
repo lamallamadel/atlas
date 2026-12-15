@@ -200,7 +200,12 @@ final class MarkedRows {
                                     20,
                                     "amount_ttc_cents",
                                     120),
-                    "data_export_request", Map.of("export_format", "json", "status", "completed"));
+                    "data_export_request", Map.of("export_format", "json", "status", "completed"),
+                    "referral_partner",
+                            Map.of("type", "CLIENT", "status", "ACTIF", "legal_status", "SOCIETE"),
+                    "referral_attribution", Map.of("source", "LIEN", "status", "EN_ATTENTE"),
+                    "referral_reward", Map.of("type", "AVOIR", "status", "ACQUISE"),
+                    "referral_payout", Map.of("status", "PREPARE", "quarter", "2027-T1"));
 
     private static boolean isText(String type) {
         return type.contains("char") || type.contains("text") || type.contains("clob");

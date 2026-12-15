@@ -89,6 +89,30 @@ public final class Pricing {
                 founder);
     }
 
+    /**
+     * Même devis avec des lignes en plus (mois offerts du parrainage, montants négatifs) : hors
+     * taxes, TVA et total recalculés. Le hors taxes ne descend jamais sous zéro.
+     */
+    public static Quote withLines(Quote quote, List<Line> extra) {
+        if (extra == null || extra.isEmpty()) {
+            return quote;
+        }
+        List<Line> lines = new ArrayList<>(quote.lines());
+        lines.addAll(extra);
+        long ht = Math.max(0, lines.stream().mapToLong(Line::totalCents).sum());
+        long tva = Math.round(ht * Plan.TVA_PERCENT / 100.0);
+        return new Quote(
+                quote.plan(),
+                quote.period(),
+                quote.extraUsers(),
+                List.copyOf(lines),
+                ht,
+                tva,
+                ht + tva,
+                Math.round((double) ht / quote.period().months()),
+                quote.founder());
+    }
+
     static long discounted(long cents, BillingPeriod period) {
         return period == BillingPeriod.ANNUAL
                 ? Math.round(cents * (100 - Plan.ANNUAL_DISCOUNT_PERCENT) / 100.0)

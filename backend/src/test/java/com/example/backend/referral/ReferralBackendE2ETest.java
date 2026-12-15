@@ -1,0 +1,486 @@
+package com.example.backend.referral;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.backend.annotation.BackendE2ETest;
+import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.billing.AgencyInvoiceEntity;
+import com.example.backend.billing.AgencyInvoiceRepository;
+import com.example.backend.billing.AgencySubscriptionRepository;
+import com.example.backend.billing.BillingPeriod;
+import com.example.backend.billing.InvoicePaidEvent;
+import com.example.backend.billing.InvoiceStatus;
+import com.example.backend.entity.OrganizationEntity;
+import com.example.backend.repository.OrganizationRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * SF-14 : parrainage entre agences et programme partenaires. Les écouteurs après validation
+ * (demande de démo, facture payée) ne tournent pas dans la transaction d'un test : le test appelle
+ * directement ce qu'ils appellent.
+ */
+@BackendE2ETest
+class ReferralBackendE2ETest extends BaseBackendE2ETest {
+
+    private static final String PARRAIN = "par-parrain";
+    private static final String FILLEULE = "par-filleule";
+    private static final String PLATFORM = "par-plateforme";
+
+    @Autowired private OrganizationRepository organizations;
+    @Autowired private AgencySubscriptionRepository subscriptions;
+    @Autowired private AgencyInvoiceRepository invoices;
+    @Autowired private ReferralAttributionRepository attributions;
+    @Autowired private ReferralRewardRepository rewards;
+    @Autowired private ReferralAttributionService attributionService;
+    @Autowired private ReferralSettings settings;
+    @Autowired private JdbcTemplate jdbc;
+    @PersistenceContext private EntityManager entityManager;
+
+    @BeforeEach
+    void setUp() {
+        settings.setEnabled(true);
+        agency(PARRAIN, "Agence du Parc", "contact@agenceduparc.ma", "0661000000", "001111111000011");
+    }
+
+    @AfterEach
+    void tearDown() {
+        settings.setEnabled(false);
+    }
+
+    private OrganizationEntity agency(
+            String orgId, String name, String email, String phone, String ice) {
+        OrganizationEntity o = new OrganizationEntity();
+        o.setOrgId(orgId);
+        o.setOrgType(OrganizationEntity.TYPE_AGENCY);
+        o.setDisplayName(name);
+        o.setContactEmail(email);
+        o.setContactPhone(phone);
+        o.setVerificationIce(ice);
+        return organizations.saveAndFlush(o);
+    }
+
+    private void createdDaysAgo(String orgId, int days) {
+        entityManager.flush();
+        jdbc.update(
+                "UPDATE organization SET created_at = ? WHERE org_id = ?",
+                LocalDateTime.now().minusDays(days),
+                orgId);
+        entityManager.clear();
+    }
+
+    private ResultActions as(String org, String role, MockHttpServletRequestBuilder b)
+            throws Exception {
+        return mockMvc.perform(
+                b.header(TENANT_HEADER, org).with(jwtAs(org, "u-" + role.toLowerCase(), role)));
+    }
+
+    private ResultActions json(
+            String org, String role, MockHttpServletRequestBuilder b, String body)
+            throws Exception {
+        return as(org, role, b.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions platform(MockHttpServletRequestBuilder b) throws Exception {
+        return mockMvc.perform(
+                b.header(TENANT_HEADER, PLATFORM).with(jwtAs(PLATFORM, "super-1", "SUPER_ADMIN")));
+    }
+
+    private ResultActions platformJson(MockHttpServletRequestBuilder b, String body)
+            throws Exception {
+        return platform(b.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions publicJson(MockHttpServletRequestBuilder b, String body)
+            throws Exception {
+        return mockMvc.perform(b.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private JsonNode read(ResultActions r) throws Exception {
+        return objectMapper.readTree(r.andReturn().getResponse().getContentAsString());
+    }
+
+    private String parrainCode() throws Exception {
+        return read(as(PARRAIN, "ADMIN", get("/api/v1/referral/me")).andExpect(status().isOk()))
+                .get("code")
+                .asText();
+    }
+
+    private void lead(long dossierId, String code, String name, String email, String phone) {
+        attributionService.recordLead(
+                new ReferralLeadSubmitted(dossierId, code, true, null, name, email, phone));
+    }
+
+    private void paid(String orgId, BillingPeriod period) {
+        attributionService.countPayment(
+                new InvoicePaidEvent(orgId, 1L, period, 129000, LocalDateTime.now()));
+    }
+
+    private static String currentQuarter() {
+        LocalDate d = LocalDate.now();
+        return d.getYear() + "-T" + ((d.getMonthValue() - 1) / 3 + 1);
+    }
+
+    @Test
+    void theModuleIsOffUntilSwitchedOn() throws Exception {
+        settings.setEnabled(false);
+        mockMvc.perform(get("/api/v1/portal/referral/codes/ABC234")).andExpect(status().isNotFound());
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/me")).andExpect(status().isNotFound());
+        publicJson(
+                        post("/api/v1/portal/referral/partner-applications"),
+                        "{\"companyName\":\"X\",\"legalStatus\":\"SOCIETE\",\"ice\":\"1\","
+                                + "\"contactName\":\"Y\",\"email\":\"y@x.ma\",\"consent\":true}")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theAgencyGetsACodeAndCanChangeIt() throws Exception {
+        JsonNode me =
+                read(
+                        as(PARRAIN, "ADMIN", get("/api/v1/referral/me"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.canManage").value(true))
+                                .andExpect(jsonPath("$.counters.recommended").value(0))
+                                .andExpect(jsonPath("$.refereeTrialDays").value(30)));
+        String code = me.get("code").asText();
+        assertThat(code).hasSize(6);
+        assertThat(me.get("link").asText()).endsWith("/biz?ref=" + code);
+
+        as(PARRAIN, "MANAGER", get("/api/v1/referral/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.canManage").value(false));
+        as(PARRAIN, "PRO", get("/api/v1/referral/me")).andExpect(status().isForbidden());
+        as(PARRAIN, "MANAGER", post("/api/v1/referral/me/code"))
+                .andExpect(status().isForbidden());
+
+        String fresh =
+                read(as(PARRAIN, "ADMIN", post("/api/v1/referral/me/code")).andExpect(status().isOk()))
+                        .get("code")
+                        .asText();
+        assertThat(fresh).isNotEqualTo(code);
+        // L'ancien code reste valable 30 jours ; le nom du parrain n'est jamais renvoyé.
+        mockMvc.perform(get("/api/v1/portal/referral/codes/" + code.toLowerCase()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valide").value(true))
+                .andExpect(jsonPath("$.type").value("CLIENT"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Parc"))));
+        mockMvc.perform(get("/api/v1/portal/referral/codes/ZZZZZZ"))
+                .andExpect(status().isNotFound());
+
+        json(PARRAIN, "ADMIN", put("/api/v1/referral/me/visibility"), "{\"showName\":false}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.showName").value(false));
+        json(PARRAIN, "MANAGER", put("/api/v1/referral/me/visibility"), "{\"showName\":true}")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aReferredAgencyThatPaysTwoMonthsEarnsAMonthOffTheNextInvoice() throws Exception {
+        String code = parrainCode();
+        lead(4242L, code, "Agence Filleule", "contact@filleule.ma", "0612345678");
+        // Une deuxième demande de la même personne ne change pas de parrain.
+        lead(4243L, code, "Agence Filleule", "CONTACT@filleule.ma", "0612345678");
+        assertThat(attributions.findByLeadEmailIgnoreCase("contact@filleule.ma")).hasSize(1);
+        ReferralAttributionEntity a = attributions.findByDossierId(4242L).get(0);
+        assertThat(a.getStatus()).isEqualTo(Referral.AttributionStatus.EN_ATTENTE);
+        assertThat(a.getSource()).isEqualTo(Referral.AttributionSource.LIEN);
+
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/me"))
+                .andExpect(jsonPath("$.referees[0].state").value("DEMANDE_RECUE"))
+                .andExpect(jsonPath("$.referees[0].agencyName").doesNotExist());
+
+        // L'agence est créée avec la même adresse : la tâche du jour la rattache, essai de 30 jours.
+        agency(FILLEULE, "Agence Filleule", "contact@filleule.ma", "0612345678", "002222222000022");
+        assertThat(attributionService.dailyRun()).isEqualTo(1);
+        assertThat(attributions.findById(a.getId()).orElseThrow().getReferredOrgId())
+                .isEqualTo(FILLEULE);
+        assertThat(subscriptions.findByOrgId(FILLEULE).orElseThrow().getTrialEndsAt())
+                .isAfter(LocalDateTime.now().plusDays(29));
+        as(FILLEULE, "ADMIN", get("/api/v1/referral/subscription-info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referralTrial").value(true))
+                .andExpect(jsonPath("$.referredBy").value("Agence du Parc"));
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/me"))
+                .andExpect(jsonPath("$.referees[0].state").value("EN_ESSAI"))
+                .andExpect(jsonPath("$.referees[0].agencyName").value("Agence Filleule"));
+
+        // Une seule facture payée ne suffit pas.
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isConflict());
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        assertThat(attributions.findById(a.getId()).orElseThrow().getStatus())
+                .isEqualTo(Referral.AttributionStatus.QUALIFIEE);
+        as(PARRAIN, "ADMIN", post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isForbidden());
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rewardStatus").value("ACQUISE"));
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isConflict());
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/subscription-info"))
+                .andExpect(jsonPath("$.pendingCredits").value(1));
+
+        // Le parrain choisit l'offre annuelle par virement : un mois offert sur la facture.
+        json(
+                        PARRAIN,
+                        "ADMIN",
+                        post("/api/v1/billing/subscription"),
+                        "{\"plan\":\"ESSENTIEL\",\"period\":\"ANNUAL\",\"method\":\"TRANSFER\"}")
+                .andExpect(status().is2xxSuccessful());
+        AgencyInvoiceEntity invoice =
+                invoices.findByOrgIdAndStatus(PARRAIN, InvoiceStatus.OPEN).get(0);
+        long credit = ReferralCreditService.monthCreditCents(
+                com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, false);
+        long annual = com.example.backend.billing.Pricing.quote(
+                        com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, 0, false)
+                .htCents();
+        assertThat(invoice.getAmountHtCents()).isEqualTo(annual - credit);
+        ReferralRewardEntity reward = rewards.findByAttributionId(a.getId()).orElseThrow();
+        assertThat(reward.getStatus()).isEqualTo(Referral.RewardStatus.VERSEE);
+        assertThat(reward.getInvoiceId()).isEqualTo(invoice.getId());
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/me"))
+                .andExpect(jsonPath("$.referees[0].state").value("MOIS_APPLIQUE"))
+                .andExpect(jsonPath("$.counters.monthsEarned").value(1))
+                .andExpect(jsonPath("$.counters.monthsLeftToApply").value(0));
+    }
+
+    @Test
+    void theSameCompanyCannotReferItself() throws Exception {
+        String code = parrainCode();
+        lead(5151L, code, "Moi-même", "autre@agenceduparc.ma", "+212 661 000 000");
+        ReferralAttributionEntity a = attributions.findByDossierId(5151L).get(0);
+        assertThat(a.getStatus()).isEqualTo(Referral.AttributionStatus.REJETEE);
+        assertThat(a.getReason()).isEqualTo("Même entreprise");
+        assertThat(a.getSignals()).contains("MEME_TELEPHONE").contains("MEME_DOMAINE");
+    }
+
+    @Test
+    void theTeamDeclaresClaimsLinksAndRejects() throws Exception {
+        String code = parrainCode();
+        Long partnerId =
+                attributionService.usableCode(code).orElseThrow().getPartnerId();
+
+        agency("par-recente", "Agence Récente", "info@recente.ma", "0622000000", "003333333000033");
+        agency("par-ancienne", "Agence Ancienne", "info@ancienne.ma", "0633000000", "004444444000044");
+        createdDaysAgo("par-ancienne", 40);
+
+        platformJson(
+                        post("/api/v1/admin/referral/attributions"),
+                        "{\"partnerId\":" + partnerId + ",\"source\":\"RECLAMATION\","
+                                + "\"orgId\":\"par-recente\"}")
+                .andExpect(status().isBadRequest());
+        platformJson(
+                        post("/api/v1/admin/referral/attributions"),
+                        "{\"partnerId\":" + partnerId + ",\"source\":\"RECLAMATION\","
+                                + "\"orgId\":\"par-ancienne\",\"proof\":\"WhatsApp du 2 mars\"}")
+                .andExpect(status().isConflict());
+        JsonNode claimed =
+                read(
+                        platformJson(
+                                        post("/api/v1/admin/referral/attributions"),
+                                        "{\"partnerId\":" + partnerId
+                                                + ",\"source\":\"RECLAMATION\","
+                                                + "\"orgId\":\"par-recente\","
+                                                + "\"proof\":\"WhatsApp du 2 mars\"}")
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.status").value("EN_ATTENTE"))
+                                .andExpect(jsonPath("$.referredOrgId").value("par-recente")));
+        // Le premier parrain enregistré est retenu.
+        platformJson(
+                        post("/api/v1/admin/referral/attributions"),
+                        "{\"partnerId\":" + partnerId + ",\"source\":\"DECLARATION\","
+                                + "\"orgId\":\"par-recente\",\"proof\":\"e-mail\"}")
+                .andExpect(status().isConflict());
+
+        platformJson(
+                        post("/api/v1/admin/referral/attributions/"
+                                + claimed.get("id").asLong()
+                                + "/reject"),
+                        "{\"motif\":\"\"}")
+                .andExpect(status().isBadRequest());
+        platformJson(
+                        post("/api/v1/admin/referral/attributions/"
+                                + claimed.get("id").asLong()
+                                + "/reject"),
+                        "{\"motif\":\"Déjà en contact avec l'équipe\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJETEE"));
+
+        // Rattacher à la main une demande arrivée par le lien.
+        lead(6161L, code, "Agence Nouvelle", "direction@nouvelle.ma", "0644000000");
+        ReferralAttributionEntity pending = attributions.findByDossierId(6161L).get(0);
+        agency("par-nouvelle", "Agence Nouvelle", "accueil@nouvelle.ma", "0655000000", "005555555000055");
+        platformJson(
+                        post("/api/v1/admin/referral/attributions/" + pending.getId() + "/agency"),
+                        "{\"orgId\":\"par-nouvelle\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.referredOrgId").value("par-nouvelle"))
+                .andExpect(jsonPath("$.status").value("EN_ATTENTE"));
+        platform(get("/api/v1/admin/referral/attributions").param("statut", "EN_ATTENTE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].partnerName").value("Agence du Parc"));
+        as(PARRAIN, "ADMIN", get("/api/v1/admin/referral/attributions"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aPartnerAppliesIsAcceptedEarnsAPrimeAndGetsAQuarterlyPayout() throws Exception {
+        publicJson(
+                        post("/api/v1/portal/referral/partner-applications"),
+                        "{\"companyName\":\"Cabinet Conseil\",\"legalStatus\":\"SOCIETE\","
+                                + "\"ice\":\"006666666000066\",\"contactName\":\"Samir\","
+                                + "\"email\":\"samir@cabinet.ma\"}")
+                .andExpect(status().isBadRequest());
+        publicJson(
+                        post("/api/v1/portal/referral/partner-applications"),
+                        "{\"companyName\":\"Particulier\",\"legalStatus\":\"PARTICULIER\","
+                                + "\"contactName\":\"Nadia\",\"email\":\"nadia@exemple.ma\","
+                                + "\"consent\":true}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("REFUSE"));
+        publicJson(
+                        post("/api/v1/portal/referral/partner-applications"),
+                        "{\"companyName\":\"Cabinet Conseil\",\"legalStatus\":\"SOCIETE\","
+                                + "\"ice\":\"006666666000066\",\"contactName\":\"Samir\","
+                                + "\"email\":\"samir@cabinet.ma\",\"consent\":true}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CANDIDAT"));
+        JsonNode created =
+                read(
+                        platformJson(
+                                        post("/api/v1/admin/referral/partners"),
+                                        "{\"companyName\":\"Expert Immo Conseil\","
+                                                + "\"legalStatus\":\"AUTO_ENTREPRENEUR\","
+                                                + "\"ice\":\"007777777000077\","
+                                                + "\"email\":\"expert@conseil.ma\"}")
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.status").value("CANDIDAT")));
+        long otherId = created.get("id").asLong();
+        platformJson(patch("/api/v1/admin/referral/partners/" + otherId), "{\"status\":\"REFUSE\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REFUSE"));
+
+        long partnerId = 0;
+        for (JsonNode p :
+                read(platform(get("/api/v1/admin/referral/partners").param("type", "PARTENAIRE")))) {
+            if (p.get("companyName").asText().equals("Cabinet Conseil")) {
+                partnerId = p.get("id").asLong();
+            }
+        }
+        assertThat(partnerId).isPositive();
+
+        platformJson(patch("/api/v1/admin/referral/partners/" + partnerId), "{\"status\":\"ACTIF\"}")
+                .andExpect(status().isBadRequest());
+        String code =
+                read(
+                                platformJson(
+                                                patch("/api/v1/admin/referral/partners/" + partnerId),
+                                                "{\"status\":\"ACTIF\","
+                                                        + "\"contractDate\":\"2026-12-01\"}")
+                                        .andExpect(status().isOk())
+                                        .andExpect(jsonPath("$.status").value("ACTIF")))
+                        .get("code")
+                        .asText();
+        mockMvc.perform(get("/api/v1/portal/referral/codes/" + code))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("PARTENAIRE"));
+
+        // L'agence recommandée choisit l'offre Agence et paie deux mois.
+        lead(7171L, code, "Agence Filleule", "contact@filleule.ma", "0612345678");
+        agency(FILLEULE, "Agence Filleule", "contact@filleule.ma", "0612345678", "002222222000022");
+        attributionService.dailyRun();
+        json(
+                        FILLEULE,
+                        "ADMIN",
+                        post("/api/v1/billing/subscription"),
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"method\":\"TRANSFER\"}")
+                .andExpect(status().is2xxSuccessful());
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        ReferralAttributionEntity a = attributions.findByDossierId(7171L).get(0);
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isOk());
+        ReferralRewardEntity prime = rewards.findByAttributionId(a.getId()).orElseThrow();
+        assertThat(prime.getType()).isEqualTo(Referral.RewardType.PRIME);
+        assertThat(prime.getAmountHtCents())
+                .isEqualTo(com.example.backend.billing.Plan.AGENCE.monthlyCents());
+
+        String quarter = currentQuarter();
+        platformJson(post("/api/v1/admin/referral/payouts"), "{\"trimestre\":\"2027\"}")
+                .andExpect(status().isBadRequest());
+        JsonNode run =
+                read(
+                        platformJson(
+                                        post("/api/v1/admin/referral/payouts"),
+                                        "{\"trimestre\":\"" + quarter + "\"}")
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.payouts.length()").value(1)));
+        JsonNode payout = run.get("payouts").get(0);
+        long total = prime.getAmountHtCents();
+        assertThat(payout.get("totalHtCents").asLong()).isEqualTo(total);
+        assertThat(payout.get("tvaCents").asLong()).isEqualTo(total * 20 / 100);
+        platformJson(
+                        post("/api/v1/admin/referral/payouts"),
+                        "{\"trimestre\":\"" + quarter + "\"}")
+                .andExpect(jsonPath("$.payouts.length()").value(0))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Aucun partenaire n'atteint le seuil ce trimestre."));
+
+        long payoutId = payout.get("id").asLong();
+        platformJson(
+                        post("/api/v1/admin/referral/payouts/" + payoutId + "/paid"),
+                        "{\"reference\":\"\",\"paidOn\":\"2026-12-15\"}")
+                .andExpect(status().isBadRequest());
+        platformJson(
+                        post("/api/v1/admin/referral/payouts/" + payoutId + "/paid"),
+                        "{\"reference\":\"FAC-CC-12\",\"paidOn\":\"2026-12-15\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("VERSE"));
+        assertThat(rewards.findById(prime.getId()).orElseThrow().getStatus())
+                .isEqualTo(Referral.RewardStatus.VERSEE);
+        platform(get("/api/v1/admin/referral/payouts/export").param("trimestre", quarter))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("FAC-CC-12")));
+
+        platformJson(post("/api/v1/admin/referral/rewards/" + prime.getId() + "/reclaim"), "{}")
+                .andExpect(status().isBadRequest());
+        platformJson(
+                        post("/api/v1/admin/referral/rewards/" + prime.getId() + "/reclaim"),
+                        "{\"motif\":\"Résiliation sous 90 jours\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REPRISE"));
+
+        // Suspendu : le code ne marche plus.
+        platformJson(patch("/api/v1/admin/referral/partners/" + partnerId), "{\"status\":\"SUSPENDU\"}")
+                .andExpect(status().isBadRequest());
+        platformJson(
+                        patch("/api/v1/admin/referral/partners/" + partnerId),
+                        "{\"status\":\"SUSPENDU\",\"reason\":\"Démarchage abusif\"}")
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/portal/referral/codes/" + code))
+                .andExpect(status().isNotFound());
+        platform(get("/api/v1/admin/referral/rules")).andExpect(status().isOk());
+    }
+}

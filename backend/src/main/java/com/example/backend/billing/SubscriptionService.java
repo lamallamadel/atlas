@@ -3,6 +3,7 @@ package com.example.backend.billing;
 import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.mandate.AgencyAlert;
+import com.example.backend.referral.ReferralCreditService;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.service.TeamDirectoryService;
@@ -132,6 +133,7 @@ public class SubscriptionService {
     private final StripeClient stripe;
     private final BillingSettings settings;
     private final ApplicationEventPublisher events;
+    private final ReferralCreditService referralCredits;
     private final java.time.Clock clock;
 
     public SubscriptionService(
@@ -144,6 +146,7 @@ public class SubscriptionService {
             StripeClient stripe,
             BillingSettings settings,
             ApplicationEventPublisher events,
+            ReferralCreditService referralCredits,
             Optional<java.time.Clock> clock) {
         this.subscriptions = subscriptions;
         this.invoices = invoices;
@@ -154,6 +157,7 @@ public class SubscriptionService {
         this.stripe = stripe;
         this.settings = settings;
         this.events = events;
+        this.referralCredits = referralCredits;
         this.clock = clock.orElse(java.time.Clock.systemDefaultZone());
     }
 
@@ -523,14 +527,18 @@ public class SubscriptionService {
         if (!force && start.isAfter(now.plusDays(settings.renewalNoticeDays()))) {
             return null;
         }
-        Pricing.Quote quote =
+        Pricing.Quote base =
                 Pricing.quote(
                         s.getPlan(), s.getBillingPeriod(), s.getExtraUsers(), founderAt(s, start));
+        // Mois offerts du parrainage (SF-14) : lignes négatives, TVA recalculée.
+        ReferralCreditService.Applied credits = referralCredits.forInvoice(s.getOrgId(), base);
+        Pricing.Quote quote = credits.quote();
         // Plus couverte : une semaine pour payer (l'accès reste en lecture seule jusqu'au
         // paiement).
         LocalDateTime due = start.equals(now) ? now.plusDays(7) : start;
         AgencyInvoiceEntity invoice =
                 invoiceService.issue(s.getOrgId(), quote, PaymentMethod.TRANSFER, start, due, now);
+        referralCredits.markApplied(credits, invoice.getId());
         events.publishEvent(
                 AgencyAlert.of(
                         s.getOrgId(),
@@ -639,6 +647,7 @@ public class SubscriptionService {
         for (AgencyInvoiceEntity i : invoices.findByOrgIdAndStatus(orgId, InvoiceStatus.OPEN)) {
             i.setStatus(InvoiceStatus.VOID);
             invoices.save(i);
+            referralCredits.release(i.getId());
         }
     }
 
@@ -776,6 +785,13 @@ public class SubscriptionService {
         }
         subscriptions.save(s);
         events.publishEvent(
+                new InvoicePaidEvent(
+                        i.getOrgId(),
+                        i.getId(),
+                        i.getBillingPeriod(),
+                        i.getAmountHtCents(),
+                        paidAt));
+        events.publishEvent(
                 AgencyAlert.of(
                         s.getOrgId(),
                         "Paiement reçu",
@@ -884,6 +900,9 @@ public class SubscriptionService {
         invoices.save(i);
         cover(s, periodEnd);
         subscriptions.save(s);
+        events.publishEvent(
+                new InvoicePaidEvent(
+                        s.getOrgId(), i.getId(), i.getBillingPeriod(), i.getAmountHtCents(), now));
     }
 
     @Transactional

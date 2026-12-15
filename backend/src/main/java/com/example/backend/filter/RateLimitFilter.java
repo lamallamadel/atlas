@@ -184,6 +184,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return path.equals("/api/v1/portal/leads")
                 || path.matches("^/api/v1/portal/annonces/[^/]+/(reports|visits)/?$")
                 || path.equals("/api/v1/portal/alerts")
+                || path.equals("/api/v1/portal/referral/partner-applications")
                 || path.startsWith("/api/v1/portal/owner/signup/");
     }
 

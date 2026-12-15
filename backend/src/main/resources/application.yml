@@ -175,6 +175,9 @@ atlas:
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
   features:
     off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,addon.public_api}
+  # Parrainage et affiliation (SF-14). Désactivé tant que les décisions D-PAR ne sont pas validées.
+  referral:
+    enabled: ${ATLAS_REFERRAL_ENABLED:false}
   # Données d'apprentissage (phase 0) : issue des dossiers clos, variables à horizon fixe.
   learning:
     horizon-hours: ${ATLAS_LEARNING_HORIZON_HOURS:72}
