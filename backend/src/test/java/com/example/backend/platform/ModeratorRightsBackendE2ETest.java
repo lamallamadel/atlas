@@ -34,7 +34,8 @@ class ModeratorRightsBackendE2ETest extends BaseBackendE2ETest {
             List.of(
                     "/api/v1/admin/verifications/agencies",
                     "/api/v1/admin/verifications/properties",
-                    "/api/v1/admin/moderation/owner-annonces");
+                    "/api/v1/admin/moderation/owner-annonces",
+                    "/api/v1/admin/reported-listings");
 
     @Autowired private OrganizationRepository organizations;
     @Autowired private PlatformJournal journal;

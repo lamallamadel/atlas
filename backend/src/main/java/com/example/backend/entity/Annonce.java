@@ -128,6 +128,14 @@ public class Annonce extends BaseEntity {
     @Column(name = "moderation_note", length = 1000)
     private String moderationNote;
 
+    /** Suspendue par l'équipe Atlas (SF-26) : ne peut pas être publiée tant que c'est rempli. */
+    @Column(name = "platform_held_at")
+    private java.time.LocalDateTime platformHeldAt;
+
+    /** Message d'Atlas à l'annonceur. */
+    @Column(name = "platform_hold_message", length = 500)
+    private String platformHoldMessage;
+
     @Column(name = "moderated_by", length = 255)
     private String moderatedBy;
 
@@ -399,6 +407,22 @@ public class Annonce extends BaseEntity {
 
     public void setPublisherKind(String publisherKind) {
         this.publisherKind = publisherKind;
+    }
+
+    public java.time.LocalDateTime getPlatformHeldAt() {
+        return platformHeldAt;
+    }
+
+    public void setPlatformHeldAt(java.time.LocalDateTime platformHeldAt) {
+        this.platformHeldAt = platformHeldAt;
+    }
+
+    public String getPlatformHoldMessage() {
+        return platformHoldMessage;
+    }
+
+    public void setPlatformHoldMessage(String platformHoldMessage) {
+        this.platformHoldMessage = platformHoldMessage;
     }
 
     public String getModerationStatus() {
