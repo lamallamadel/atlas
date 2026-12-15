@@ -44,6 +44,8 @@ describe('Vitrine en arabe', () => {
     expect(isVitrineArabicPage('/biz/tarifs?x=1#faq')).toBe(true);
     expect(isVitrineArabicPage('/biz/demo')).toBe(true);
     expect(isVitrineArabicPage('/biz/contact')).toBe(true);
+    expect(isVitrineArabicPage('/biz/mentions-legales')).toBe(true);
+    expect(isVitrineArabicPage('/biz/cookies')).toBe(true);
     expect(isVitrineArabicPage('/biz/fonctions')).toBe(false);
     expect(isVitrineArabicPage('/biz/aide/agenda')).toBe(false);
   });

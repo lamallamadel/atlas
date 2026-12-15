@@ -50,7 +50,7 @@ export function splitPlaceholders(text: string): TextPart[] {
 
         <nav class="lg-others" aria-label="Autres documents légaux">
           @for (o of others; track o.slug) {
-            <a [routerLink]="base + '/' + o.slug">{{ o.title }}</a>
+            <a [routerLink]="['..', o.slug]">{{ o.title }}</a>
           }
         </nav>
       </article>
@@ -64,8 +64,6 @@ export class LegalPageComponent implements OnInit, OnDestroy {
 
   readonly doc: LegalDoc = LEGAL_DOCS.find(d => d.slug === this.route.snapshot.data['doc']) ?? LEGAL_DOCS[0];
   readonly others: LegalDoc[] = LEGAL_DOCS.filter(d => d.slug !== this.doc.slug);
-  /** Préfixe des liens vers les autres documents : '' (portail) ou '/biz' (vitrine). */
-  readonly base: string = this.route.snapshot.data['base'] ?? '';
 
   parts(text: string): TextPart[] { return splitPlaceholders(text); }
 

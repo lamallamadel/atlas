@@ -124,8 +124,4 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
   isActive(prefix: string): boolean {
     return this.currentRoute.startsWith(prefix);
   }
-
-  navigateToBiz(): void {
-    this.router.navigate(['/biz']);
-  }
 }

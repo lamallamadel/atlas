@@ -1,3 +1,5 @@
+import { LEGAL_SLUGS } from '../pages/legal/legal.routes';
+
 /**
  * Traductions arabes de la vitrine (/biz) : en-tête, pied de page, accueil, tarifs, demande de
  * démo et contact. Même principe que {@link PORTAL_AR} : la clé est le texte source français
@@ -324,8 +326,15 @@ export const VITRINE_AR: Record<string, string> = {
   'Autre sujet': 'موضوع آخر',
 };
 
-/** Pages de la vitrine traduites en arabe (chemin sans paramètres). */
-export const VITRINE_AR_PAGES: readonly string[] = ['/biz', '/biz/tarifs', '/biz/demo', '/biz/contact'];
+/**
+ * Pages de la vitrine traduites en arabe (chemin sans paramètres). Les pages légales sous /biz y
+ * sont comme sur le portail : en-tête et pied de page traduits, texte en français (le pied de page
+ * le signale sous « Légal »).
+ */
+export const VITRINE_AR_PAGES: readonly string[] = [
+  '/biz', '/biz/tarifs', '/biz/demo', '/biz/contact',
+  ...LEGAL_SLUGS.map(slug => '/biz/' + slug),
+];
 
 /** Vrai si l'adresse est une page de la vitrine traduite en arabe. */
 export function isVitrineArabicPage(url: string): boolean {

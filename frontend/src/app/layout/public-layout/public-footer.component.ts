@@ -14,6 +14,8 @@ export interface FooterLink {
 export interface FooterColumn {
   title: string;
   links: FooterLink[];
+  /** Pages en français seulement : une note le dit en arabe. */
+  frenchOnly?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export const VITRINE_FOOTER_COLUMNS: readonly FooterColumn[] = [
   },
   {
     title: 'Légal',
+    frenchOnly: true,
     links: [
       { label: 'Mentions légales', route: '/biz/mentions-legales' },
       { label: 'Confidentialité', route: '/biz/confidentialite' },
@@ -88,6 +91,7 @@ export const PORTAIL_FOOTER_COLUMNS: readonly FooterColumn[] = [
   },
   {
     title: 'Légal',
+    frenchOnly: true,
     links: [
       { label: 'Mentions légales', route: '/mentions-legales' },
       { label: 'Confidentialité', route: '/confidentialite' },
@@ -131,11 +135,11 @@ export const PORTAIL_FOOTER_COLUMNS: readonly FooterColumn[] = [
             <div>
               <p class="pub-footer-col-title">{{ col.title | t }}</p>
               <ul class="pub-footer-links">
-                @for (link of col.links; track link.route + link.label) {
+                @for (link of col.links; track link) {
                   <li><a [routerLink]="link.route" [queryParams]="link.queryParams">{{ link.label | t }}</a></li>
                 }
               </ul>
-              @if (col.title === 'Légal' && i18n.isArabic()) {
+              @if (col.frenchOnly && i18n.isArabic()) {
                 <p class="pub-fr-note">({{ 'Contenu en français' | t }})</p>
               }
             </div>
