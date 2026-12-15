@@ -35,8 +35,7 @@ test('Atlas suspend une annonce signalée que l’agence avait laissée en ligne
   await atlas.goto('/plateforme');
   await atlas.getByRole('navigation', { name: 'Navigation principale', exact: true }).getByRole('link', { name: 'Annonces signalées' }).click();
   // L'accueil « À traiter » a aussi une liste « Afficher » : attendre qu'il soit parti.
-  await expect(atlas.getByRole('combobox', { name: 'Afficher' })).toHaveCount(1);
-  await expect(atlas.getByRole('heading', { level: 1 })).toHaveText(/Annonces\s+signalées/);
+  await expect(atlas.getByRole('heading', { level: 1 })).toHaveText([/Annonces\s+signalées/]);
   await atlas.getByRole('combobox', { name: 'Afficher' }).selectOption({ label: 'Écartés par l’agence, encore en ligne' });
   const carte = atlas.getByRole('article', { name: titre });
   await expect(carte).toContainText('Écarté par l’agence');
