@@ -53,16 +53,10 @@ public class SuspensionGuard implements HandlerInterceptor {
         if (organizations == null || !organizations.isSuspended(TenantContext.getOrgId())) {
             return true;
         }
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-        response.setContentType("application/problem+json");
-        response.setCharacterEncoding("UTF-8");
-        response.getWriter()
-                .write(
-                        "{\"type\":\"about:blank\",\"title\":\"Forbidden\",\"status\":403,"
-                                + "\"code\":\""
-                                + CODE
-                                + "\",\"detail\":\"Le compte de votre organisation est suspendu."
-                                + " Contactez l'équipe Atlas.\"}");
+        PlatformRefusal.write(
+                response,
+                CODE,
+                "Le compte de votre organisation est suspendu. Contactez l'équipe Atlas.");
         return false;
     }
 }

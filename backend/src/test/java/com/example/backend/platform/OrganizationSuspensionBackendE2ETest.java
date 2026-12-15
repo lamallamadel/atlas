@@ -165,7 +165,8 @@ class OrganizationSuspensionBackendE2ETest extends BaseBackendE2ETest {
                         get("/api/v1/dossiers")
                                 .header(TENANT_HEADER, ORG)
                                 .with(asUser(PLATFORM, "super-1", "SUPER_ADMIN", "ADMIN")))
-                .andExpect(status().isOk());
+                // Lot 2 : il lui faut un accès support ; la suspension, elle, ne le bloque pas.
+                .andExpect(jsonPath("$.code").value("SUPPORT_ACCESS_REQUIRED"));
     }
 
     @Test

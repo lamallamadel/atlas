@@ -16,9 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PlatformOrganizationService {
 
-    static final int REASON_MIN = 3;
-    static final int REASON_MAX = 500;
-
     public record OrganizationRow(
             String orgId,
             String name,
@@ -64,7 +61,7 @@ public class PlatformOrganizationService {
      */
     @Transactional
     public OrganizationRow suspend(String orgId, String reason) {
-        requireReason(reason);
+        PlatformErrors.requireReason(reason);
         OrganizationEntity o = find(orgId);
         if (OrganizationEntity.TYPE_PLATFORM.equals(o.getOrgType())
                 || orgId.equals(TenantContext.getOrgId())) {
@@ -83,7 +80,7 @@ public class PlatformOrganizationService {
 
     @Transactional
     public OrganizationRow reactivate(String orgId, String reason) {
-        requireReason(reason);
+        PlatformErrors.requireReason(reason);
         OrganizationEntity o = find(orgId);
         if (!o.isSuspended()) {
             throw error(
@@ -101,15 +98,6 @@ public class PlatformOrganizationService {
                                 error(
                                         HttpStatus.NOT_FOUND,
                                         "ORG_NOT_FOUND: organisation introuvable."));
-    }
-
-    private static void requireReason(String reason) {
-        int length = reason == null ? 0 : reason.trim().length();
-        if (length < REASON_MIN || length > REASON_MAX) {
-            throw error(
-                    HttpStatus.BAD_REQUEST,
-                    "REASON_REQUIRED: indiquez un motif de 3 à 500 caractères.");
-        }
     }
 
     /** « % » et « _ » se cherchent comme du texte ({@code escape '!'} dans la requête). */
