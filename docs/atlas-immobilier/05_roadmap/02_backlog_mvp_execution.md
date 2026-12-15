@@ -45,6 +45,7 @@ Les étapes 1 à 10 ci-dessus sont livrées. Ce qui reste avant le lancement de 
 | 23 | API publique (CH-015, SF-20) | EX-API-006, création de leads, événements leads, rendez-vous et annonces, limites par clé ; activer `addon.public_api` par défaut, remettre « Accès API » sur la vitrine | J4 (février à début mars 2027, peut glisser) | À faire |
 | 24 | Intégrations des utilisateurs, vague C (SF-20 à SF-24) | Applications Zapier et Make, HubSpot (import puis envoi), Google Sheets, Slack et Teams, Notion | Après J4 (juillet à septembre 2027, CH-018) | À faire |
 | 25 | Module comptable des agences (SF-25) | Connexion Odoo, correspondances, demandes de facture d'honoraires, avoirs, règlements, file d'envoi sans doublon, revue des rejets ; Hisab en fin d'année | Après J4 (avril à juin 2027, pilote fin juin) | À faire |
+| 26 | Console plateforme (SF-26) | Lot 1 : espace `/plateforme`, modérateur, journal, suspension. Lot 2 : création complète d'une agence, fiche agence, accès support. Lot 3 : signalements traités par Atlas. Lot 4 : accueil « À traiter » | Lots 1 et 2 : J3 ; lots 3 et 4 ensuite | Lot 1 fait (branche `feat/console-plateforme-lot1`) ; le reste à faire |
 
 ## Décisions ouvertes (hors chemin critique)
 - WhatsApp : autoriser un pitch dans la fenêtre de 24 h d’un message client.

@@ -1,7 +1,7 @@
 # SF-26 Console plateforme : l'équipe Atlas administre les organisations, modère et garde la trace de ses actions
 
 > **Type** : TO-BE  
-> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Rien n'est livré.  
+> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`.  
 > **Source de vérité** : Oui (espace `/plateforme`, journal de la plateforme, suspension d'une organisation, rôle `MODERATOR`)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `507fe6d`  
@@ -16,7 +16,7 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 
 | Lot | Contenu | Échéance proposée | État |
 |---|---|---|---|
-| 1 | Espace `/plateforme`, rôle `MODERATOR`, journal, suspension et réactivation | Avant mars 2027 | À faire |
+| 1 | Espace `/plateforme`, rôle `MODERATOR`, journal, suspension et réactivation | Avant mars 2027 | Livré |
 | 2 | Création complète d'une agence, fiche agence, accès support | Avant mars 2027 | À faire |
 | 3 | Signalements traités par Atlas | Après le lot 2 | À faire |
 | 4 | Accueil « À traiter », réglages réunis | Après le lot 3 | À faire |
@@ -66,8 +66,9 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 | R-PLT-02 | Une action refusée ou en erreur ne crée pas de ligne. |
 | R-PLT-03 | Le journal ne contient jamais le corps d'une requête : seulement l'organisation, l'objet et le motif désignés par la route. |
 | R-PLT-04 | Motif de suspension et de réactivation : 3 à 500 caractères après suppression des espaces. Il est interne et n'est jamais envoyé à l'organisation. |
+| R-PLT-10 | Seule une organisation qui a une ligne `organization` apparaît et peut être suspendue. Une agence sans ligne (jamais passée par ses informations, sa vérification ou la création) en aura une avec la création complète du lot 2. |
 | R-PLT-05 | Une organisation de type `PLATFORM` et l'organisation de l'auteur ne peuvent pas être suspendues. |
-| R-PLT-06 | La suspension ne change pas le statut des annonces, des programmes ni des mandats : ils sont masqués pendant la suspension, et réapparaissent à la réactivation. |
+| R-PLT-06 | La suspension ne change pas le statut des annonces, des programmes ni des demandes de mandat : ils sont masqués pendant la suspension, et réapparaissent à la réactivation. Une agence qui a déjà fait une proposition garde la demande. Les filtres et les chiffres agrégés du portail peuvent encore compter ces annonces. |
 | R-PLT-07 | Un message en file au moment de son envoi, pour une organisation suspendue, échoue avec `ORG_SUSPENDED`, sans nouvel essai : la réactivation ne déclenche pas d'envoi en retard. |
 | R-PLT-08 | La suspension ne touche pas à l'abonnement : arrêter un renouvellement ou rembourser reste une décision séparée. |
 | R-PLT-09 | L'espace client déjà ouvert par un acquéreur reste lisible : il n'est pas responsable de la suspension. |

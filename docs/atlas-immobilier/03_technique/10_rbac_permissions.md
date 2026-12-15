@@ -128,7 +128,7 @@ Livré (lot A) : `/api/v1/owner/**` exige `ROLE_OWNER` ; toute autre route `/api
 | Rôle Keycloak | Autorités | Portée |
 |---|---|---|
 | `OWNER` | `ROLE_OWNER` seulement (jamais `ROLE_PRO`) | Son organisation personnelle (`org_type = OWNER`) ; routes `/api/v1/owner/**` |
-| `MODERATOR` (plus tard ; `SUPER_ADMIN` en attendant) | `ROLE_MODERATOR` | Modération des annonces de particuliers, fraude, litiges de mandat |
+| `MODERATOR` (équipe Atlas, SF-26) | `ROLE_MODERATOR` seulement | Vérification des agences, des propriétaires et des titres fonciers, modération des annonces de particuliers (`/plateforme/moderation`). Aucun autre écran ni route de la plateforme, aucun espace Pro |
 
 | Action | Propriétaire | Agent | Manager | Admin agence |
 |---|---|---|---|---|
@@ -141,3 +141,8 @@ Livré (lot A) : `/api/v1/owner/**` exige `ROLE_OWNER` ; toute autre route `/api
 
 Conditions supplémentaires appliquées par le serveur : agence `verifiedPro`, module `module.mandate_marketplace` actif, quota `quota.mandate_proposals_month` non épuisé. Les objets inter-organisations passent par `MandateAccessService` ; aucune autre classe ne lève le filtre `orgIdFilter` pour eux.
 
+## Console de la plateforme (SF-26, lot 1)
+
+- `/api/v1/admin/**` exige `SUPER_ADMIN`, sauf les vérifications et la modération, ouvertes aussi à `MODERATOR`.
+- Toute route d'écriture de la plateforme porte `@PlatformAction` : l'action et sa ligne de `platform_journal` sont validées ou annulées ensemble.
+- Une organisation suspendue (`organization.suspended_at`) est refusée par `platform/SuspensionGuard` : 403 `ORG_SUSPENDED` sur `/api/**`, sauf `GET /api/v1/me`, le portail public et les webhooks. `SUPER_ADMIN` et `MODERATOR` ne sont pas concernés.

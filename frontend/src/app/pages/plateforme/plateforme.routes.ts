@@ -14,6 +14,18 @@ export const PLATEFORME_ROUTES: Routes = [
     data: { animation: 'ModerationPage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
   },
   {
+    path: 'organisations',
+    loadComponent: () => import('./organisations.component').then(m => m.OrganisationsComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformOrganizationsPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
+    path: 'journal',
+    loadComponent: () => import('./journal.component').then(m => m.JournalComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformJournalPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
     path: 'zones',
     loadComponent: () => import('../zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),
     canActivate: [RoleGuard],

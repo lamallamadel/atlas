@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
  * SF-26, EX-PLT-006 : une organisation suspendue quitte le portail et les envois sans que ses
@@ -99,10 +100,17 @@ class SuspendedVisibilityBackendE2ETest extends BaseBackendE2ETest {
         return programs.saveAndFlush(p);
     }
 
-    private void decide(String verb) throws Exception {
+    private void suspendA() throws Exception {
+        decide(post("/api/v1/admin/organizations/" + A + "/suspend"));
+    }
+
+    private void reactivateA() throws Exception {
+        decide(post("/api/v1/admin/organizations/" + A + "/reactivate"));
+    }
+
+    private void decide(MockHttpServletRequestBuilder decision) throws Exception {
         mockMvc.perform(
-                        post("/api/v1/admin/organizations/" + A + "/" + verb)
-                                .header(TENANT_HEADER, PLATFORM)
+                        decision.header(TENANT_HEADER, PLATFORM)
                                 .with(asUser(PLATFORM, "super-1", "SUPER_ADMIN"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"reason\":\"Contrôle\"}"))
@@ -168,7 +176,7 @@ class SuspendedVisibilityBackendE2ETest extends BaseBackendE2ETest {
         visible.put("/api/v1/portal/feeds/" + feed + ".xml", 200);
         expectCode(visible);
 
-        decide("suspend");
+        suspendA();
 
         Map<String, Integer> hidden = new LinkedHashMap<>(visible);
         hidden.replaceAll((path, code) -> 404);
@@ -184,14 +192,14 @@ class SuspendedVisibilityBackendE2ETest extends BaseBackendE2ETest {
         assertThat(annonces.findById(listingA.getId()).orElseThrow().getStatus())
                 .isEqualTo(AnnonceStatus.PUBLISHED);
 
-        decide("reactivate");
+        reactivateA();
 
         expectCode(visible);
     }
 
     @Test
     void noContactReachesASuspendedAgency() throws Exception {
-        decide("suspend");
+        suspendA();
 
         mockMvc.perform(
                         post("/api/v1/portal/leads")
@@ -219,7 +227,7 @@ class SuspendedVisibilityBackendE2ETest extends BaseBackendE2ETest {
         annonces.saveAndFlush(listingA);
         annonces.saveAndFlush(listingB);
 
-        decide("suspend");
+        suspendA();
 
         mockMvc.perform(get("/api/v1/portal/annonces?size=100"))
                 .andExpect(jsonPath("$.content[*].title", hasItem("Appartement de B")));
@@ -229,7 +237,7 @@ class SuspendedVisibilityBackendE2ETest extends BaseBackendE2ETest {
     void suspendedAgencyLeavesTheMandateMarketplace() throws Exception {
         assertThat(directory.isVerified(A)).isTrue();
 
-        decide("suspend");
+        suspendA();
 
         assertThat(directory.isVerified(A)).isFalse();
         assertThat(organizations.findByOrgId(A).orElseThrow().isVerified()).isTrue();
@@ -248,7 +256,7 @@ class SuspendedVisibilityBackendE2ETest extends BaseBackendE2ETest {
         m.setAttemptCount(0);
         m.setMaxAttempts(5);
         m = messages.saveAndFlush(m);
-        decide("suspend");
+        suspendA();
 
         worker.processMessage(m);
 

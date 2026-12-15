@@ -15,7 +15,7 @@ est ce qui les sépare.
 |---|---|---|
 | `/api/v1/**` (espace Pro) | Membres d'une agence : `ADMIN`, `MANAGER`, `AGENT` (et `PRO`, `USER` hérités) ; `SUPER_ADMIN` | Jeton JWT (Keycloak, ou jeton simulé en mode démo) |
 | `/api/v1/owner/**` | Propriétaires (`OWNER`) seulement, et un propriétaire n'a accès qu'à cet espace | Jeton JWT (ADR 0005) |
-| `/api/v1/admin/**` | `SUPER_ADMIN` (équipe Atlas) | Jeton JWT |
+| `/api/v1/admin/**` | `SUPER_ADMIN` (équipe Atlas) ; `MODERATOR` pour les vérifications et la modération | Jeton JWT |
 | `/api/public/v1/**` | Outils de l'agence et portails (Mubawab, Avito) | Clé d'API (`X-API-Key`), stockée hachée |
 | `/api/v1/portal/**`, `/api/v1/public/consent/**` | Tout le monde (portail, vitrine) | Aucun compte ; limites de débit par adresse IP |
 | `/api/v1/webhooks/**` | Prestataires (Meta, Twilio, Stripe, DocuSign) | Signature du prestataire, vérifiée par `WebhookSignatureFilter` et par chaque contrôleur de webhook |

@@ -1,3 +1,13 @@
+# Changelog — v0.77-console-plateforme-lot1-2026-12-15
+
+**Console de la plateforme, lot 1 (SF-26).** Migration V202 (`platform_journal`, `organization.suspended_at`).
+
+- **Espace `/plateforme`** pour l'équipe Atlas : modération, organisations, zones, usage, abonnements, parrainages, journal. Les anciennes adresses `/pro/...` redirigent.
+- **Rôle `MODERATOR`** : vérifications des comptes et des titres, modération des annonces de particuliers, rien d'autre. Compte de démo `demo-moderateur`.
+- **Journal de la plateforme** : chaque écriture réussie de l'équipe Atlas laisse une ligne (auteur, date, action, organisation, objet, motif), dans la même transaction (`@PlatformAction`). Un test échoue si une route d'écriture l'oublie.
+- **Suspendre et réactiver une organisation**, motif obligatoire et interne : accès fermé à la requête suivante (403 `ORG_SUSPENDED`, clés d'API comprises), annonces, programmes, page d'agence et flux retirés du portail, demandes retirées de la bourse aux mandats, messages en file en échec. Les statuts ne changent pas : la réactivation rétablit tout. L'abonnement n'est pas modifié.
+- Routes : `GET /api/v1/admin/organizations`, `POST /api/v1/admin/organizations/{orgId}/suspend|reactivate`, `GET /api/v1/admin/journal` (super-administrateur).
+
 # Changelog — v0.76-documentation-spec-comptabilite-2026-12-15
 
 **Documentation seulement : spécification du module comptable des agences.** Aucun code, aucune migration.
