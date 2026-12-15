@@ -63,7 +63,7 @@ describe('ApiStatusIndicatorComponent', () => {
   it('should return correct tooltip text', () => {
     component.lastChecked = new Date('2024-01-15T10:30:00');
     const tooltipText = component.getTooltipText();
-    expect(tooltipText).toContain('Dernière vérification:');
+    expect(tooltipText).toContain('Dernière vérification :');
 
     component.lastChecked = null;
     expect(component.getTooltipText()).toBe('Vérification de la connexion API');
