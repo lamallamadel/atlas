@@ -14,6 +14,13 @@ public class AppointmentResponse {
     private LocalDateTime endTime;
     private String location;
     private String assignedTo;
+
+    /** Nom de l'agent assigné, quand il est connu (sinon l'écran montre {@code assignedTo}). */
+    private String assignedToName;
+
+    /** Nom du client du dossier, pour titrer le rendez-vous dans l'agenda. */
+    private String leadName;
+
     private String notes;
     private AppointmentStatus status;
     private LocalDateTime createdAt;
@@ -161,5 +168,21 @@ public class AppointmentResponse {
 
     public void setReminderStrategy(ReminderStrategy reminderStrategy) {
         this.reminderStrategy = reminderStrategy;
+    }
+
+    public String getAssignedToName() {
+        return assignedToName;
+    }
+
+    public void setAssignedToName(String assignedToName) {
+        this.assignedToName = assignedToName;
+    }
+
+    public String getLeadName() {
+        return leadName;
+    }
+
+    public void setLeadName(String leadName) {
+        this.leadName = leadName;
     }
 }

@@ -11,7 +11,7 @@
 
 <ds-dialog-actions align="end">
   <ds-button variant="ghost" size="md" (dsClick)="onCancel()" [disabled]="isSubmitting">
-    Annuler
+    {{ data.cancelLabel || 'Annuler' }}
   </ds-button>
   <ds-button
     variant="danger"
@@ -23,6 +23,6 @@
     } @else {
       <ds-icon name="trash" [size]="20" style="margin-right: 8px;"></ds-icon>
     }
-    <span>{{ isSubmitting ? 'Suppression...' : 'Supprimer' }}</span>
+    <span>{{ isSubmitting ? 'Suppression…' : (data.confirmLabel || 'Supprimer') }}</span>
   </ds-button>
 </ds-dialog-actions>

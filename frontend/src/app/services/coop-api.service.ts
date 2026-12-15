@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable, map } from 'rxjs';
 
 /** Module Coop habitat (module.coop_habitat) : groupement, membres, projets, lots, cotisations. */
@@ -142,9 +143,14 @@ export class CoopApiService {
   groups(): Observable<CoopGroup[]> {
     return this.page<CoopGroup>('groups').pipe(map(p => p.content));
   }
-  /** Nombre de groupements (lien de navigation). */
+  /**
+   * Nombre de groupements (lien de navigation). Simple sondage : un 403 (module coupé) masque le
+   * lien sans afficher d'erreur à l'utilisateur.
+   */
   groupCount(): Observable<number> {
-    return this.http.get<CoopPage<CoopGroup>>(`${this.base}/groups`, { params: { size: 1 } }).pipe(map(p => p.totalElements));
+    return this.http
+      .get<CoopPage<CoopGroup>>(`${this.base}/groups`, { params: { size: 1 }, context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(map(p => p.totalElements));
   }
   group(id: number): Observable<CoopGroup> {
     return this.http.get<CoopGroup>(`${this.base}/groups/${id}`);

@@ -985,6 +985,18 @@ kbd {
   animation: ds-dialog-enter 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Chaîne flex jusqu'au contenu : le panneau est plafonné (max-height), seul ds-dialog-content
+   défile, l'en-tête et les boutons restent visibles. */
+.ds-dialog-panel .cdk-dialog-container,
+.ds-dialog-panel .cdk-dialog-container > *,
+/* Dialogues dont un <form> (ou un bloc) enveloppe en-tête, contenu et boutons. */
+.ds-dialog-panel :is(form, div):has(> ds-dialog-content) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .ds-dialog-panel--danger {
   border-top: 4px solid var(--ds-error);
 }

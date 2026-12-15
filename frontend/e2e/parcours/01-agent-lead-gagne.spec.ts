@@ -43,9 +43,9 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await page.getByRole('tab', { name: 'Rendez-vous' }).click();
   await page.getByRole('button', { name: 'Nouveau rendez-vous' }).click();
   const rdv = page.getByRole('dialog', { name: 'Planifier un rendez-vous' });
-  await rdv.getByRole('textbox', { name: 'Date et heure de début' }).fill(jour);
+  await rdv.getByRole('textbox', { name: 'Début', exact: true }).fill(jour);
   await rdv.getByRole('textbox', { name: 'Heure', exact: true }).first().fill('10:00');
-  await rdv.getByRole('textbox', { name: 'Date et heure de fin' }).fill(jour);
+  await rdv.getByRole('textbox', { name: 'Fin', exact: true }).fill(jour);
   await rdv.getByRole('textbox', { name: 'Heure', exact: true }).nth(1).fill('11:00');
   await rdv.getByRole('textbox', { name: 'Lieu' }).fill('Résidence Malabata, Tanger');
   await rdv.getByRole('button', { name: 'Planifier' }).click();

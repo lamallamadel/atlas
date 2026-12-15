@@ -24,7 +24,7 @@ import {
   DsSelectOption,
   DsDialogService
 } from '../design-system';
-import { resolveDsToken } from '../design-system/chart-ds-colors';
+import { appointmentTitle, assigneeLabel, formatSlot } from '../utils/appointment-labels';
 import { CalendarListViewComponent } from './calendar-list-view.component';
 import { DsSkeletonComponent } from '../design-system/primitives/ds-skeleton/ds-skeleton.component';
 
@@ -33,8 +33,6 @@ interface CalendarEvent extends EventInput {
   title: string;
   start: Date | string;
   end: Date | string;
-  backgroundColor?: string;
-  borderColor?: string;
   extendedProps?: {
     appointmentId: number;
     dossierId: number;
@@ -53,6 +51,15 @@ export function hideToolbarIcons(root: HTMLElement | undefined): void {
       icon.setAttribute('aria-hidden', 'true');
     });
   });
+}
+
+/** Classe CSS du statut d'un rendez-vous dans l'agenda (couleur, ✓ ou barré). */
+export function statusClass(status: AppointmentStatus | undefined): string {
+  switch (status) {
+    case AppointmentStatus.COMPLETED: return 'fc-event-completed';
+    case AppointmentStatus.CANCELLED: return 'fc-event-cancelled';
+    default: return 'fc-event-scheduled';
+  }
 }
 
 @Component({
@@ -138,15 +145,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       minute: '2-digit',
       meridiem: false
     },
-    eventClassNames: (arg: any) => {
-      const classes = ['fc-event-custom'];
-      if (arg.event.extendedProps && arg.event.extendedProps['status'] === AppointmentStatus.CANCELLED) {
-        classes.push('fc-event-cancelled');
-      } else if (arg.event.extendedProps && arg.event.extendedProps['status'] === AppointmentStatus.COMPLETED) {
-        classes.push('fc-event-completed');
-      }
-      return classes;
-    }
+    // Couleur et marque du statut en CSS (tokens DS, thème clair et sombre) : calendar-view.component.css.
+    eventClassNames: (arg: any) => ['fc-event-custom', statusClass(arg.event.extendedProps?.['status'])]
   };
 
   appointments: AppointmentResponse[] = [];
@@ -162,10 +162,13 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     { value: AppointmentStatus.CANCELLED, label: 'Annulé' }
   ];
 
+  /** Nom affiché de chaque agent des rendez-vous chargés (identifiant si inconnu). */
+  private assigneeNames = new Map<string, string>();
+
   get assigneeOptions(): DsSelectOption[] {
     return [
       { value: null, label: 'Tous les assignés' },
-      ...this.availableAssignees.map(a => ({ value: a, label: a }))
+      ...this.availableAssignees.map(a => ({ value: a, label: this.assigneeNames.get(a) ?? a }))
     ];
   }
 
@@ -209,13 +212,16 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         { default: timeGridPlugin },
         { default: listPlugin },
         { default: interactionPlugin },
-        { default: iCalendarPlugin }
+        { default: iCalendarPlugin },
+        { default: frLocale }
       ] = await Promise.all([
         import('@fullcalendar/daygrid'),
         import('@fullcalendar/timegrid'),
         import('@fullcalendar/list'),
         import('@fullcalendar/interaction'),
-        import('@fullcalendar/icalendar')
+        import('@fullcalendar/icalendar'),
+        // Sans le pack de langue, FullCalendar garde ses boutons en anglais (today, month…).
+        import('@fullcalendar/core/locales/fr')
       ]);
 
       this.calendarOptions.plugins = [
@@ -225,6 +231,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         interactionPlugin,
         iCalendarPlugin
       ];
+      this.calendarOptions.locales = [frLocale];
 
       this.calendarLoaded = true;
       this.calendarLoading = false;
@@ -258,20 +265,19 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         },
         error: (error) => {
           console.error('Error loading appointments:', error);
-          this.notificationService.error('Erreur lors du chargement des rendez-vous');
+          this.notificationService.error('L’agenda n’a pas pu être chargé. Vérifiez votre connexion, puis actualisez.');
           this.isLoading = false;
         }
       });
   }
 
   private extractAvailableAssignees(): void {
-    const assignees = new Set<string>();
-    this.appointments.forEach(apt => {
-      if (apt.assignedTo) {
-        assignees.add(apt.assignedTo);
-      }
-    });
-    this.availableAssignees = Array.from(assignees).sort();
+    this.assigneeNames = new Map();
+    for (const apt of this.appointments) {
+      if (apt.assignedTo) this.assigneeNames.set(apt.assignedTo, assigneeLabel(apt)!);
+    }
+    this.availableAssignees = [...this.assigneeNames.keys()]
+      .sort((a, b) => this.assigneeNames.get(a)!.localeCompare(this.assigneeNames.get(b)!, 'fr'));
   }
 
   public updateCalendarEvents(): void {
@@ -288,8 +294,6 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       title: this.getEventTitle(apt),
       start: apt.startTime,
       end: apt.endTime,
-      backgroundColor: this.getStatusColor(apt.status),
-      borderColor: this.getStatusColor(apt.status),
       extendedProps: {
         appointmentId: apt.id,
         dossierId: apt.dossierId,
@@ -304,28 +308,9 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   }
 
   private getEventTitle(appointment: AppointmentResponse): string {
-    let title = `RDV #${appointment.id}`;
-    if (appointment.assignedTo) {
-      title += ` - ${appointment.assignedTo}`;
-    }
-    if (appointment.location) {
-      title += ` (${appointment.location})`;
-    }
-    return title;
+    return appointment.location ? `${appointmentTitle(appointment)} · ${appointment.location}` : appointmentTitle(appointment);
   }
 
-  private getStatusColor(status: AppointmentStatus): string {
-    switch (status) {
-      case AppointmentStatus.SCHEDULED:
-        return resolveDsToken('--ds-marine-light');
-      case AppointmentStatus.COMPLETED:
-        return resolveDsToken('--ds-success');
-      case AppointmentStatus.CANCELLED:
-        return resolveDsToken('--ds-text-faint');
-      default:
-        return resolveDsToken('--ds-text-muted');
-    }
-  }
 
   handleDateSelect(selectInfo: any): void {
     const calendarApi = selectInfo.view.calendar;
@@ -345,7 +330,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       .subscribe(result => {
         if (result) {
           if (result.dossierId === 0) {
-            this.notificationService.warning('Veuillez sélectionner un dossier pour créer le rendez-vous');
+            this.notificationService.warning('Choisissez le dossier du client pour enregistrer le rendez-vous.');
             calendarApi.unselect();
             return;
           }
@@ -373,6 +358,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         endTime: appointment.endTime,
         location: appointment.location,
         assignedTo: appointment.assignedTo,
+        assignedToName: appointment.assignedToName,
         notes: appointment.notes,
         status: appointment.status
       }
@@ -407,11 +393,11 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     const conflicts = this.detectConflicts(appointmentId, newStart, newEnd, appointment.assignedTo);
 
     if (conflicts.length > 0) {
-      const conflictMessages = conflicts.map(c =>
-        `RDV #${c.id} (${this.formatTime(c.startTime)} - ${this.formatTime(c.endTime)})`
+      const taken = conflicts.map(c =>
+        `${appointmentTitle(c)} (${this.formatTime(c.startTime)} – ${this.formatTime(c.endTime)})`
       ).join(', ');
 
-      this.notificationService.warning(`Conflit détecté avec: ${conflictMessages}`);
+      this.notificationService.warning(`Ce créneau est déjà pris par ${taken}. Le rendez-vous est resté à son heure.`);
       dropInfo.revert();
       return;
     }
@@ -448,7 +434,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
             this.appointments[idx] = updated;
           }
           this.updateCalendarEvents();
-          this.notificationService.success('Rendez-vous déplacé avec succès');
+          this.notificationService.success(`Rendez-vous déplacé au ${formatSlot(updated.startTime)}`);
         },
         error: (error) => {
           console.error('Error updating appointment:', error);
@@ -462,7 +448,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
           }
 
           this.updateCalendarEvents();
-          this.notificationService.error('Erreur lors du déplacement du rendez-vous');
+          this.notificationService.error('Le rendez-vous n’a pas pu être déplacé. Il est revenu à son heure : réessayez dans un instant.');
           dropInfo.revert();
         }
       });
@@ -490,7 +476,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     const conflicts = this.detectConflicts(appointmentId, newStart, newEnd, appointment.assignedTo);
 
     if (conflicts.length > 0) {
-      this.notificationService.warning('Conflit détecté : redimensionnement impossible');
+      this.notificationService.warning('Cette durée chevauche un autre rendez-vous. L’heure de fin n’a pas changé.');
       resizeInfo.revert();
       return;
     }
@@ -527,7 +513,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
             this.appointments[idx] = updated;
           }
           this.updateCalendarEvents();
-          this.notificationService.success('Rendez-vous modifié avec succès');
+          this.notificationService.success('Rendez-vous enregistré');
         },
         error: (error) => {
           console.error('Error resizing appointment:', error);
@@ -541,7 +527,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
           }
 
           this.updateCalendarEvents();
-          this.notificationService.error('Erreur lors de la modification du rendez-vous');
+          this.notificationService.error('La durée n’a pas pu être changée. Le rendez-vous a gardé son heure de fin : réessayez dans un instant.');
           resizeInfo.revert();
         }
       });
@@ -601,11 +587,11 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
           this.appointments.push(created);
           this.extractAvailableAssignees();
           this.updateCalendarEvents();
-          this.notificationService.success('Rendez-vous créé avec succès');
+          this.notificationService.success('Rendez-vous planifié');
         },
         error: (error) => {
           console.error('Error creating appointment:', error);
-          this.notificationService.error('Erreur lors de la création du rendez-vous');
+          this.notificationService.error('Le rendez-vous n’a pas pu être planifié. Réessayez dans un instant.');
         }
       });
   }
@@ -634,21 +620,25 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
           }
           this.extractAvailableAssignees();
           this.updateCalendarEvents();
-          this.notificationService.success('Rendez-vous mis à jour avec succès');
+          this.notificationService.success('Rendez-vous enregistré');
         },
         error: (error) => {
           console.error('Error updating appointment:', error);
-          this.notificationService.error('Erreur lors de la mise à jour du rendez-vous');
+          this.notificationService.error('Les modifications n’ont pas pu être enregistrées. Réessayez dans un instant.');
         }
       });
   }
 
   deleteAppointment(appointmentId: number): void {
+    const appointment = this.appointments.find(apt => apt.id === appointmentId);
     const dialogRef = this.dsDialogService.open<boolean>(ConfirmDeleteDialogComponent, {
       width: '400px',
       data: {
-        title: 'Supprimer le rendez-vous',
-        message: 'Êtes-vous sûr de vouloir supprimer ce rendez-vous ?'
+        title: appointment ? `Supprimer le rendez-vous du ${formatSlot(appointment.startTime)} ?` : 'Supprimer ce rendez-vous ?',
+        // Vrai à ce jour : la suppression libère le créneau, aucun message ne part vers le client.
+        message: 'Le client ne sera pas prévenu automatiquement. Cette action est définitive.',
+        confirmLabel: 'Supprimer le rendez-vous',
+        cancelLabel: 'Garder'
       }
     });
 
@@ -663,11 +653,11 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
                 this.appointments = this.appointments.filter(apt => apt.id !== appointmentId);
                 this.extractAvailableAssignees();
                 this.updateCalendarEvents();
-                this.notificationService.success('Rendez-vous supprimé avec succès');
+                this.notificationService.success('Rendez-vous supprimé');
               },
               error: (error) => {
                 console.error('Error deleting appointment:', error);
-                this.notificationService.error('Erreur lors de la suppression du rendez-vous');
+                this.notificationService.error('Le rendez-vous n’a pas pu être supprimé. Réessayez dans un instant.');
               }
             });
         }
@@ -704,7 +694,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       `appointments_${new Date().toISOString().split('T')[0]}.ics`
     );
 
-    this.notificationService.success('Calendrier exporté avec succès');
+    this.notificationService.success('Fichier .ics téléchargé : importez-le dans Google Agenda ou Outlook.');
   }
 
   refreshCalendar(): void {

@@ -12,6 +12,9 @@ import {
 export interface ConfirmDeleteDialogData {
   title: string;
   message: string;
+  /** Libellés des boutons ; par défaut « Supprimer » / « Annuler ». */
+  confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 @Component({

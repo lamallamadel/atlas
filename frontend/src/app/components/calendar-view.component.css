@@ -83,7 +83,8 @@
 }
 
 .legend-title {
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--ds-text-muted);
 }
 
@@ -99,23 +100,27 @@
   gap: 8px;
 }
 
+/* Même rendu que les rendez-vous de l'agenda (_fullcalendar-ds.scss) : teinte claire + bord. */
 .legend-color {
   width: 20px;
   height: 20px;
   border-radius: 4px;
-  border: 1px solid var(--ds-divider);
+  border-inline-start: 3px solid;
 }
 
 .legend-color--scheduled {
-  background-color: var(--ds-marine-light);
+  background-color: var(--ds-marine-hl);
+  border-color: var(--ds-marine);
 }
 
 .legend-color--completed {
-  background-color: var(--ds-success);
+  background-color: var(--ds-success-hl);
+  border-color: var(--ds-success);
 }
 
 .legend-color--cancelled {
-  background-color: var(--ds-text-faint);
+  background-color: var(--ds-surface-offset);
+  border-color: var(--ds-text-faint);
 }
 
 .legend-label {
@@ -205,8 +210,7 @@
 }
 
 ::ng-deep .fc-event:hover {
-  opacity: 0.9;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  box-shadow: var(--ds-shadow-sm);
 }
 
 ::ng-deep .fc-event-title {
@@ -234,21 +238,8 @@
   border-right: 1px solid var(--ds-divider);
 }
 
-::ng-deep .fc-businesshours {
-  background-color: color-mix(in oklab, var(--ds-marine-hl) 35%, transparent);
-}
-
 ::ng-deep .fc .fc-highlight {
   background-color: color-mix(in oklab, var(--ds-marine-hl) 75%, transparent);
-}
-
-::ng-deep .fc-event-custom.fc-event-cancelled {
-  opacity: 0.6;
-  text-decoration: line-through;
-}
-
-::ng-deep .fc-event-custom.fc-event-completed {
-  border-left: 4px solid var(--ds-success);
 }
 
 ::ng-deep .fc .fc-timegrid-now-indicator-line {

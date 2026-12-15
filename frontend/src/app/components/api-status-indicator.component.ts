@@ -79,11 +79,11 @@ export class ApiStatusIndicatorComponent implements OnInit, OnDestroy {
   getStatusText(): string {
     switch (this.apiStatus) {
       case 'connected':
-        return 'API connectée';
+        return 'En ligne';
       case 'disconnected':
-        return 'API déconnectée';
+        return 'Hors ligne : modifications non enregistrées';
       case 'checking':
-        return 'Vérification...';
+        return 'Vérification…';
       default:
         return '';
     }
@@ -91,9 +91,9 @@ export class ApiStatusIndicatorComponent implements OnInit, OnDestroy {
 
   getTooltipText(): string {
     if (this.lastChecked) {
-      return `Dernière vérification: ${this.lastChecked.toLocaleString('fr-FR')}`;
+      return `Dernière vérification : ${this.lastChecked.toLocaleString('fr-FR')}`;
     }
-    return 'Vérification de la connexion API';
+    return 'Vérification de la connexion au serveur';
   }
 
   getStatusClass(): string {

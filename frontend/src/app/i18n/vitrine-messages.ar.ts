@@ -32,9 +32,9 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Mode clair': 'الوضع الفاتح',
   'Mode sombre': 'الوضع الداكن',
   'Menu mobile': 'القائمة',
-  'La plateforme digitale de l\'immobilier professionnel au Maroc. CRM, portail, rendez-vous.':
-    'المنصة الرقمية للعقار المهني في المغرب: إدارة العملاء، بوابة إعلانات، مواعيد.',
-  'Solutions': 'الحلول',
+  'Le CRM des agences immobilières au Maroc : dossiers, WhatsApp, visites et bourse aux mandats.':
+    'نظام إدارة العملاء لوكالات العقار في المغرب: الملفات، WhatsApp، الزيارات وسوق التفويضات.',
+  'Pour qui': 'لمن',
   'Directeur d’agence': 'مدير الوكالة',
   'Agent': 'الوكيل العقاري',
   'Ressources': 'الموارد',
@@ -53,7 +53,7 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Chaque demande devient un dossier, attribué à un agent et relancé à temps. Vos échanges WhatsApp restent dans le dossier, et la bourse aux mandats vous amène les propriétaires de votre ville.':
     'كل طلب يتحول إلى ملف يُسنَد إلى وكيل وتُتابَع مراحله في وقتها. تبقى محادثاتكم على WhatsApp داخل الملف، ويجلب لكم سوق التفويضات ملاك العقارات في مدينتكم.',
   'Essayer 14 jours gratuitement': 'جرّبوا مجانًا لمدة 14 يومًا',
-  'Demander une démo gratuite': 'اطلبوا عرضًا توضيحيًا مجانيًا',
+  'Réserver une démo': 'احجزوا عرضًا توضيحيًا',
   'Voir les tarifs': 'الاطلاع على الأسعار',
   '14 jours gratuits · Sans carte bancaire · Sans engagement':
     '14 يومًا مجانًا · دون بطاقة بنكية · دون التزام',

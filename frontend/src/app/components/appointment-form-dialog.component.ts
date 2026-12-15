@@ -1,7 +1,8 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { AppointmentStatus } from '../services/appointment-api.service';
+import { TeamApiService } from '../services/team-api.service';
 import { DatetimePickerComponent } from './datetime-picker.component';
 import { CommonModule } from '@angular/common';
 import {
@@ -23,6 +24,8 @@ export interface AppointmentFormData {
   endTime?: string;
   location?: string;
   assignedTo?: string;
+  /** Nom de l'agent assigné, pour l'afficher s'il manque de l'annuaire. */
+  assignedToName?: string;
   notes?: string;
   status?: AppointmentStatus;
   locale?: string;
@@ -60,6 +63,10 @@ export class AppointmentFormDialogComponent implements OnInit {
     { value: AppointmentStatus.CANCELLED, label: 'Annulé' }
   ];
 
+  /** Agents de l'agence, par leur nom (la valeur reste l'identifiant). */
+  readonly assigneeOptions = signal<DsSelectOption[]>([]);
+  private readonly team = inject(TeamApiService);
+
   localeOptions: DsSelectOption[] = [
     { value: 'fr_FR', label: 'Français (France)' },
     { value: 'en_US', label: 'English (US)' },
@@ -86,6 +93,21 @@ export class AppointmentFormDialogComponent implements OnInit {
       status: [this.data?.status || AppointmentStatus.SCHEDULED, Validators.required],
       locale: [this.data?.locale || 'fr_FR']
     }, { validators: this.timeRangeValidator });
+    this.team.members().subscribe({
+      next: members => this.assigneeOptions.set(this.toAssigneeOptions(members)),
+      error: () => this.assigneeOptions.set(this.toAssigneeOptions([])),
+    });
+  }
+
+  private toAssigneeOptions(members: { userId: string; name: string }[]): DsSelectOption[] {
+    const options: DsSelectOption[] = [{ value: '', label: 'Non assigné' }];
+    for (const m of members) options.push({ value: m.userId, label: m.name });
+    // L'agent actuel peut manquer de l'annuaire (compte désactivé, annuaire indisponible).
+    const current = this.data?.assignedTo;
+    if (current && !members.some(m => m.userId === current)) {
+      options.push({ value: current, label: this.data?.assignedToName || current });
+    }
+    return options;
   }
 
   timeRangeValidator(group: FormGroup): { [key: string]: boolean } | null {

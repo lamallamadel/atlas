@@ -44,7 +44,7 @@ public class AppointmentMapper {
         appointment.setStartTime(request.getStartTime());
         appointment.setEndTime(request.getEndTime());
         appointment.setLocation(request.getLocation());
-        appointment.setAssignedTo(request.getAssignedTo());
+        appointment.setAssignedTo(blankToNull(request.getAssignedTo()));
         appointment.setNotes(request.getNotes());
         appointment.setStatus(
                 request.getStatus() != null ? request.getStatus() : AppointmentStatus.SCHEDULED);
@@ -71,7 +71,8 @@ public class AppointmentMapper {
             appointment.setLocation(request.getLocation());
         }
         if (request.getAssignedTo() != null) {
-            appointment.setAssignedTo(request.getAssignedTo());
+            // Chaîne vide = « Non assigné » : on retire l'agent (null = champ non modifié).
+            appointment.setAssignedTo(blankToNull(request.getAssignedTo()));
         }
         if (request.getNotes() != null) {
             appointment.setNotes(request.getNotes());
@@ -94,12 +95,20 @@ public class AppointmentMapper {
         AppointmentResponse response = new AppointmentResponse();
         response.setId(appointment.getId());
         response.setOrgId(appointment.getOrgId());
-        response.setDossierId(
-                appointment.getDossier() != null ? appointment.getDossier().getId() : null);
+        Dossier dossier = appointment.getDossier();
+        response.setDossierId(dossier != null ? dossier.getId() : null);
+        if (dossier != null) {
+            response.setLeadName(dossier.getLeadName());
+            // Le plus souvent, l'agent du rendez-vous est celui du dossier : son nom y est déjà.
+            if (appointment.getAssignedTo() != null
+                    && appointment.getAssignedTo().equals(dossier.getAssignedTo())) {
+                response.setAssignedToName(dossier.getAssignedToName());
+            }
+        }
         response.setStartTime(appointment.getStartTime());
         response.setEndTime(appointment.getEndTime());
         response.setLocation(appointment.getLocation());
-        response.setAssignedTo(appointment.getAssignedTo());
+        response.setAssignedTo(blankToNull(appointment.getAssignedTo()));
         response.setNotes(appointment.getNotes());
         response.setStatus(appointment.getStatus());
         response.setCreatedAt(appointment.getCreatedAt());
@@ -110,5 +119,9 @@ public class AppointmentMapper {
         response.setTemplateCode(appointment.getTemplateCode());
         response.setReminderStrategy(appointment.getReminderStrategy());
         return response;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }

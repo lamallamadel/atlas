@@ -26,13 +26,13 @@
         <app-datetime-picker
           formControlName="startTime"
           [required]="true"
-          label="Date et heure de début">
+          label="Début">
         </app-datetime-picker>
 
         <app-datetime-picker
           formControlName="endTime"
           [required]="true"
-          label="Date et heure de fin">
+          label="Fin">
         </app-datetime-picker>
       </div>
     </ds-card>
@@ -53,19 +53,18 @@
           prefixIcon="map-pin">
         </ds-input>
 
-        <ds-input
+        <ds-select
           label="Assigné à"
+          [options]="assigneeOptions()"
           formControlName="assignedTo"
-          placeholder="Nom de l'agent responsable"
           prefixIcon="user">
-        </ds-input>
+        </ds-select>
 
         <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
           <ds-select
             label="Statut"
             [options]="statusOptions"
-            formControlName="status"
-            prefixIcon="filter">
+            formControlName="status">
           </ds-select>
 
           <ds-select

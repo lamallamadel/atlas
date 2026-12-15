@@ -95,16 +95,15 @@
       @if (isLoading) {
         <div class="loading-state">
           <ds-skeleton variant="circle" width="50px" height="50px"></ds-skeleton>
-          <p>Chargement des rendez-vous...</p>
+          <p>Chargement de l’agenda…</p>
         </div>
       }
 
       <div class="help-text">
         <ds-icon name="info" [size]="20" aria-hidden="true" />
         <span>
-          Cliquez sur un créneau vide pour créer un rendez-vous.
-          Cliquez sur un rendez-vous pour le modifier.
-          Glissez-déposez pour déplacer ou redimensionner.
+          Cliquez sur un créneau libre pour planifier une visite, sur un rendez-vous pour le modifier.
+          Faites-le glisser pour changer l’heure.
         </span>
       </div>
     </div>

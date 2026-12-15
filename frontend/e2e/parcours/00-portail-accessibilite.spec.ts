@@ -22,6 +22,24 @@ test.describe('Portail public — WCAG 2.1 AA @a11y', () => {
     });
   }
 
+  // L'en-tête débordait de 1024 à 1440 px (« Demander une démo » et la langue hors de l'écran).
+  for (const width of [1024, 1280, 1440]) {
+    test(`l’en-tête tient dans l’écran à ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ['/', '/biz', '/biz/mentions-legales']) {
+        await page.goto(path);
+        await page.waitForLoadState('networkidle');
+        const debordent = await page.getByRole('banner').evaluate(header => {
+          const largeur = document.documentElement.clientWidth;
+          return Array.from(header.querySelectorAll<HTMLElement>('a, button'))
+            .filter(e => e.offsetParent !== null && e.getBoundingClientRect().right > largeur)
+            .map(e => e.getAttribute('aria-label') || e.textContent?.trim());
+        });
+        expect(debordent, path).toEqual([]);
+      }
+    });
+  }
+
   test('le lien « Passer au contenu » reste sur la page et donne le focus au contenu', async ({ page }) => {
     await page.goto('/recherche');
     await page.waitForLoadState('networkidle');

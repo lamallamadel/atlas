@@ -51,13 +51,13 @@ describe('ApiStatusIndicatorComponent', () => {
 
   it('should return correct status text', () => {
     component.apiStatus = 'connected';
-    expect(component.getStatusText()).toBe('API connectée');
+    expect(component.getStatusText()).toBe('En ligne');
 
     component.apiStatus = 'disconnected';
-    expect(component.getStatusText()).toBe('API déconnectée');
+    expect(component.getStatusText()).toBe('Hors ligne : modifications non enregistrées');
 
     component.apiStatus = 'checking';
-    expect(component.getStatusText()).toBe('Vérification...');
+    expect(component.getStatusText()).toBe('Vérification…');
   });
 
   it('should return correct tooltip text', () => {

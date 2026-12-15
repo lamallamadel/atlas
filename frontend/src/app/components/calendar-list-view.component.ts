@@ -10,6 +10,7 @@ import { DsEmptyStateComponent } from '../design-system/primitives/ds-empty-stat
 import { DsBadgeComponent, DsBadgeStatus } from '../design-system/primitives/ds-badge/ds-badge.component';
 import { DsButtonComponent } from '../design-system/primitives/ds-button/ds-button.component';
 import { DsIconComponent } from '../design-system/icons/ds-icon.component';
+import { appointmentTitle, assigneeLabel } from '../utils/appointment-labels';
 
 interface AppointmentGroup {
   date: Date;
@@ -113,7 +114,7 @@ export class CalendarListViewComponent implements OnInit, OnDestroy {
         },
         error: (error) => {
           console.error('Error loading appointments:', error);
-          this.notificationService.error('Erreur lors du chargement des rendez-vous');
+          this.notificationService.error('L’agenda n’a pas pu être chargé. Vérifiez votre connexion, puis actualisez.');
           this.isLoading = false;
         }
       });
@@ -254,6 +255,7 @@ export class CalendarListViewComponent implements OnInit, OnDestroy {
         endTime: appointment.endTime,
         location: appointment.location,
         assignedTo: appointment.assignedTo,
+        assignedToName: appointment.assignedToName,
         notes: appointment.notes,
         status: appointment.status
       } as AppointmentFormData
@@ -270,11 +272,8 @@ export class CalendarListViewComponent implements OnInit, OnDestroy {
   }
 
   getAppointmentTitle(appointment: AppointmentResponse): string {
-    let title = `RDV #${appointment.id}`;
-    if (appointment.assignedTo) {
-      title += ` - ${appointment.assignedTo}`;
-    }
-    return title;
+    const agent = assigneeLabel(appointment);
+    return agent ? `${appointmentTitle(appointment)} · ${agent}` : appointmentTitle(appointment);
   }
 
   refresh(): void {
