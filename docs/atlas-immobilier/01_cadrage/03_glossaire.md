@@ -13,7 +13,7 @@ Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
 **Annonce (Annonce)** : bien publié (vente/location) avec médias, prix, géolocalisation, attributs, et règles de qualité.  
 **Agent / Conseiller** : utilisateur opérationnel qui qualifie les Dossiers, planifie RDV et convertit.  
 **AuditEvent** : événement immuable retraçant une action sensible (qui/quoi/quand + diff optionnel).  
-**API publique** : accès aux dossiers de l'agence par clé d'API et webhooks (`/api/public/v1`), réservé à l'option `addon.public_api`, masqué au lancement (SF-12).  
+**API publique** : accès aux dossiers de l'agence par clé d'API et webhooks (`/api/public/v1`), réservé à l'option `addon.public_api`, coupé par défaut dans le code ; prévu au lancement (Should, décision du 2026-12-15) pour Zapier et Make (SF-12).  
 **Apporteur d'affaires** : voir Partenaire.  
 **Attribution** : lien enregistré entre un parrain ou un partenaire et une agence qu'il a recommandée ; statuts En attente, Qualifiée, Rejetée, Annulée (SF-14).  
 **Avoir de parrainage** : mois d'abonnement offert au parrain, appliqué en ligne négative sur sa facture, jamais versé en argent (SF-14).  

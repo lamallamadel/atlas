@@ -30,7 +30,7 @@ Acceptation d'une version : [à compléter] (qui dit « on déploie »). En atte
 
 ### Configuration
 - [ ] Les nouveaux réglages de la version sont dans `infra/.env` sur le serveur (jamais dans le dépôt).
-- [ ] Les modules coupés par défaut le restent si la décision n'a pas changé (Coop, API publique, mobile).
+- [ ] Les modules coupés par défaut le restent si la décision n'a pas changé (Coop, mobile). L'API publique n'est activée par défaut que si elle est prête (CH-015).
 
 ### Après le déploiement
 - [ ] `/actuator/health` : base et Redis en état `UP`.

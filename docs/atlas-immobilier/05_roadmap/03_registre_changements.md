@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour les changements de périmètre, de priorité ou d'organisation décidés depuis le 2026-12-14  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-14  
+> **Dernière vérification** : 2026-12-15  
 > **Dépendances** :  
 - `docs/adr/` (décisions techniques), `02_fonctionnel/01_exigences.md` (priorités), `01_roadmap_jalons.md`
 
@@ -28,3 +28,5 @@ Pour proposer un changement : l'écrire ici avec l'état « Proposé », puis le
 | CH-012 | 2026-12-14 | Questions Q5 à Q8 du cas d'usage propriétaire tranchées | Adel | Code par WhatsApp puis SMS ; modération par l'équipe Atlas en 4 heures ouvrées ; pas de statistique entre agences au lancement ; l'agence choisit qui paie la commission (le vendeur par défaut) | Accepté | SF-06 |
 | CH-013 | 2026-12-14 | Lancement commercial en mars 2027 | Adel | Jalons J0 à J6 | Accepté | `01_roadmap_jalons.md` |
 | CH-014 | 2026-12-15 | Module de parrainage client et programme partenaires | Adel (demande) | Nouvelle spec SF-14, 21 exigences, 9 écrans ; onze décisions proposées, à valider | Proposé | SF-14 |
+| CH-015 | 2026-12-15 | API publique avancée au lancement (Should, était Won't), pour Zapier et Make ; remplace CH-002 une fois l'API prête | Adel | Création de leads, événements, limites par clé, documentation ; `addon.public_api` activée par défaut et « Accès API » remis sur la vitrine quand elle est prête | Accepté | `02_fonctionnel/01_exigences.md`, SF-12 |
+| CH-016 | 2026-12-15 | Intégrations des utilisateurs : Gmail et Outlook en lecture complète, agenda, contacts, Drive et OneDrive avant le lancement ; HubSpot (import puis envoi au fil de l'eau), Sheets, Slack, Teams, Notion, Zapier et Make d'avril à juin 2027 | Adel | Écran unique Paramètres → Intégrations ; audit CASA annuel pour la lecture Gmail ; vérifications Google et Microsoft à faire au nom d'Adel dès le choix du domaine | Accepté | `02_fonctionnel/01_exigences.md`, plan des intégrations (pilotage, hors dépôt) |
