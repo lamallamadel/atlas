@@ -66,7 +66,7 @@ describe('ApiStatusIndicatorComponent', () => {
     expect(tooltipText).toContain('Dernière vérification :');
 
     component.lastChecked = null;
-    expect(component.getTooltipText()).toBe('Vérification de la connexion API');
+    expect(component.getTooltipText()).toBe('Vérification de la connexion au serveur');
   });
 
   it('should return correct status class', () => {
