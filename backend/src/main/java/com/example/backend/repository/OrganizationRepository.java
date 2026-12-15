@@ -14,6 +14,9 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
 
     java.util.List<OrganizationEntity> findByVerificationStatus(String verificationStatus);
 
+    /** Agences dont l'adresse de contact est celle-ci (parrainage, SF-14). */
+    java.util.List<OrganizationEntity> findByContactEmailIgnoreCase(String contactEmail);
+
     boolean existsByOwnerPhone(String ownerPhone);
 
     long countByOrgTypeAndVerifiedTrue(String orgType);

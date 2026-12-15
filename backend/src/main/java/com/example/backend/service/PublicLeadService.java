@@ -12,6 +12,7 @@ import com.example.backend.entity.enums.ConsentementStatus;
 import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.event.PortalLeadCreatedEvent;
+import com.example.backend.referral.ReferralLeadSubmitted;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.util.TenantContext;
@@ -148,18 +149,35 @@ public class PublicLeadService {
             source = SOURCE_VITRINE;
         }
 
-        return persistLead(
-                request,
-                phone,
-                email,
-                requestType,
-                orgId,
-                caseType,
-                source,
-                annonceId,
-                ipAddress,
-                userAgent,
-                announce);
+        Long dossierId =
+                persistLead(
+                        request,
+                        phone,
+                        email,
+                        requestType,
+                        orgId,
+                        caseType,
+                        source,
+                        annonceId,
+                        ipAddress,
+                        userAgent,
+                        announce);
+        // Parrainage (SF-14) : le code d'une demande de démo est enregistré après validation.
+        if (annonceId == null
+                && "CRM_LEAD_B2B_DEMO".equals(caseType)
+                && request.getReferralCode() != null
+                && !request.getReferralCode().isBlank()) {
+            events.publishEvent(
+                    new ReferralLeadSubmitted(
+                            dossierId,
+                            request.getReferralCode(),
+                            Boolean.TRUE.equals(request.getReferralFromLink()),
+                            request.getReferralClickedAt(),
+                            request.getName().trim(),
+                            email,
+                            phone));
+        }
+        return dossierId;
     }
 
     /**

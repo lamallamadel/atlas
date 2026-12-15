@@ -225,6 +225,10 @@ class RateLimitFilterTest {
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/annonces/5/visits"))
                 .isTrue();
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/alerts")).isTrue();
+        assertThat(
+                        RateLimitFilter.isPortalForm(
+                                "POST", "/api/v1/portal/referral/partner-applications"))
+                .isTrue();
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/owner/signup/start"))
                 .isTrue();
         assertThat(RateLimitFilter.isPortalForm("GET", "/api/v1/portal/leads")).isFalse();

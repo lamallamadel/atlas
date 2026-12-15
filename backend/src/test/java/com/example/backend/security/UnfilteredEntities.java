@@ -119,6 +119,17 @@ final class UnfilteredEntities {
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");
         add("ApiUsageEntity", Kind.PLATFORM, "consommation de l'API publique");
         add("SystemConfig", Kind.PLATFORM, "configuration de la plateforme, SUPER_ADMIN");
+        add(
+                "ReferralPartnerEntity",
+                Kind.PLATFORM,
+                "parrainage (SF-14) : fiche lue par org_id de l'agence, back-office SUPER_ADMIN");
+        add("ReferralCodeEntity", Kind.PLATFORM, "parrainage : codes du recommandant");
+        add(
+                "ReferralAttributionEntity",
+                Kind.PLATFORM,
+                "parrainage : lues par le recommandant de l'agence, back-office SUPER_ADMIN");
+        add("ReferralRewardEntity", Kind.PLATFORM, "parrainage : récompenses du recommandant");
+        add("ReferralPayoutEntity", Kind.PLATFORM, "parrainage : versements, SUPER_ADMIN");
 
         add(
                 "OrganizationEntity",

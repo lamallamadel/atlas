@@ -124,6 +124,9 @@ atlas:
   # Relances des propositions de biens : la tâche planifiée est appelée directement par les tests.
   follow-up:
     enabled: false
+  # Parrainage (SF-14) : la tâche quotidienne est appelée directement par les tests.
+  referral:
+    cron: "-"
   # Abonnement (lot 5) : coordonnées fictives pour exercer le virement et la carte (serveur Stripe
   # factice démarré par le test). La tâche quotidienne est appelée directement.
   billing:
