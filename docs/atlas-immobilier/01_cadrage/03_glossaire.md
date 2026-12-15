@@ -14,6 +14,8 @@ Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
 **Agent / Conseiller** : utilisateur opérationnel qui qualifie les Dossiers, planifie RDV et convertit.  
 **AuditEvent** : événement immuable retraçant une action sensible (qui/quoi/quand + diff optionnel).  
 **API publique** : accès aux dossiers de l'agence par clé d'API et webhooks (`/api/public/v1`), réservé à l'option `addon.public_api`, coupé par défaut dans le code ; prévu au lancement (Should, décision du 2026-12-15) pour Zapier et Make (SF-12).  
+**Accès anticipé** : état d'une intégration proposée seulement aux comptes inscrits comme testeurs, tant que l'éditeur (Google) ne l'a pas vérifiée (SF-15).  
+**Adresse de capture** : adresse e-mail propre à une agence, mise en copie cachée des e-mails envoyés depuis Atlas en mode envoi seul, pour rattacher les réponses aux dossiers (SF-17).  
 **Apporteur d'affaires** : voir Partenaire.  
 **Attribution** : lien enregistré entre un parrain ou un partenaire et une agence qu'il a recommandée ; statuts En attente, Qualifiée, Rejetée, Annulée (SF-14).  
 **Avoir de parrainage** : mois d'abonnement offert au parrain, appliqué en ligne négative sur sa facture, jamais versé en argent (SF-14).  
@@ -27,6 +29,8 @@ Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
 **Case / Dossier** : unité centrale de suivi (prospect + intention + pipeline + timeline). Un Dossier porte un `case_type_code` et un `status_code`.  
 **Consentement** : preuve qu’une personne accepte d’être contactée (et éventuellement de recevoir du marketing), stockée et auditée.  
 **CRM** : espace Pro de traitement des Dossiers (pipeline, tâches, notes, reporting).  
+**CASA** : audit de sécurité annuel par un auditeur agréé, exigé par Google pour une application qui lit les e-mails Gmail (SF-17).  
+**Connexion (intégration)** : lien autorisé entre Atlas et un compte d'un éditeur tiers. *Personnelle* quand un membre relie son propre compte (agenda, e-mail, contacts, fichiers) ; *d'agence* quand l'administrateur relie un compte partagé (HubSpot, Slack, Teams, Notion) (SF-15).  
 **Coop Habitat** : module de groupement (membres, cotisations, allocation, projet) nécessitant gouvernance et conformité.
 
 ## D

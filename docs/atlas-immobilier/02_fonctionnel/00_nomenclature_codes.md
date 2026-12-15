@@ -366,6 +366,16 @@ Exemples:
 - `module.cobuy`
 - `module.mandate_marketplace` (bourse aux mandats, cas d'usage n°1)
 
+## 11 bis) Intégrations des utilisateurs (TO-BE, SF-15)
+
+- `INTEGRATION_STATUS` : `CONNECTEE`, `INCOMPLETE`, `EN_ERREUR`, `A_RECONNECTER`, `DECONNECTEE`, `SUSPENDUE`.
+- `INTEGRATION_PROVIDER` : `GOOGLE`, `MICROSOFT`, `HUBSPOT`, `SLACK`, `NOTION`.
+- `INTEGRATION_PRODUCT` : `CALENDAR`, `MAIL`, `CONTACTS`, `FILES`, `CRM`, `SHEETS`, `CHAT`, `NOTES`.
+- `INTEGRATION_SCOPE` : `USER` (connexion personnelle), `ORG` (connexion d'agence).
+- Clé d'option existante : `addon.integrations` (dans le code, jamais vérifiée à ce jour).
+
+> **Code (2026-12-15)** : l'agenda utilise encore `calendar_connection.status` avec `CONNECTED` et `RECONNECT` ; ces valeurs deviennent `CONNECTEE` et `A_RECONNECTER` à la reprise par le socle.
+
 ---
 
 # 12) Règles de validation associées (rappel)

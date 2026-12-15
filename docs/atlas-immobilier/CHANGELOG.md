@@ -1,3 +1,12 @@
+# Changelog — v0.75-documentation-specs-integrations-2026-12-15
+
+**Documentation seulement : spécifications des intégrations des utilisateurs et de l'API publique ouverte.** Aucun code, aucune migration.
+
+- **Dix nouvelles specs**, en brouillon, sur le gabarit : SF-15 socle des intégrations et écran Paramètres → Intégrations (connexions personnelles et d'agence, jetons, états, déconnexion, loi 09-08) ; SF-16 agenda Google et Outlook (livré pour `ADMIN` et `PRO`, compléments : `MANAGER`, Meet et Teams, retour des modifications) ; SF-17 e-mail Gmail et Outlook (lecture complète, rattachement aux dossiers, envoi, boîte de l'agence, mode envoi seul) ; SF-18 import des contacts ; SF-19 Drive et OneDrive ; SF-20 API publique ouverte, Zapier et Make ; SF-21 HubSpot ; SF-22 Google Sheets ; SF-23 Slack et Teams ; SF-24 Notion.
+- **Constat dans le code (SF-20)** : les événements de webhook (`dossier.created`, `appointment.scheduled`…) sont écrits dans `WebhookEventService` mais aucun service ne les déclenche ; l'option `addon.integrations` n'est vérifiée nulle part.
+- **Mises à jour** : index des specs, exigences par domaine (préfixes INT, AGD, MEL, CTC, FIC, ZAP, HUB, SHT, COL, NTN), index des règles, critères d'acceptation, matrice de traçabilité (dix domaines ajoutés au script), glossaire, nomenclature (codes des connexions), backlog (étape 24), jalons, registre des changements.
+- **Décisions ouvertes** : au § 14 de chaque spec (paliers, délais, choix par défaut, usage de Notion par les agences, auditeur CASA).
+
 # Changelog — v0.74-documentation-api-integrations-2026-12-15
 
 **Documentation seulement : décisions produit du 2026-12-15 sur l'API publique et les intégrations des utilisateurs.** Aucun code, aucune migration.

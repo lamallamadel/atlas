@@ -42,6 +42,16 @@ DOMAINES = [
     ("API publique et espace client", "SF-12", "API|ECL", r"(^|/)(developer|clientspace)/|ApiKey|PublicApi|ClientSpace|Webhook(Subscription|Delivery)", r"developer|api-key|client-space|espace-client", ["11"]),
     ("Marque blanche", "SF-13", "MB", r"(^|/)branding/|Branding|CustomDomain|BrandColors|AgencyBrand", r"brand|agency-theme|agency-domain|agency-info", []),
     ("Parrainage et affiliation", "SF-14", "PAR", r"(^|/)referral/|Referral|Parrainage", r"referral|parrainage|partenaire", []),
+    ("Socle des intégrations", "SF-15", "INT", r"IntegrationConnection|IntegrationCatalog|IntegrationOAuth", r"integrations-settings", []),
+    ("Agenda Google et Outlook", "SF-16", "AGD", r"(^|/)calendar/", r"calendar-sync|agenda-settings", []),
+    ("E-mail Gmail et Outlook", "SF-17", "MEL", r"Gmail|OutlookMail|MailSync|MailIntegration", r"gmail|outlook-mail|mail-integration", []),
+    ("Import des contacts", "SF-18", "CTC", r"ContactsImport|GoogleContacts|MicrosoftContacts", r"contacts-import", []),
+    ("Fichiers Drive et OneDrive", "SF-19", "FIC", r"GoogleDrive|OneDrive|CloudFile", r"cloud-file|drive-picker", []),
+    ("API publique ouverte, Zapier et Make", "SF-20", "API|ZAP", r"LeadApi|ApiIdempotency|Zapier|PublicWebhookSubscription", r"zapier", []),
+    ("HubSpot", "SF-21", "HUB", r"HubSpot|Hubspot", r"hubspot", []),
+    ("Google Sheets", "SF-22", "SHT", r"SheetFeed|GoogleSheets", r"sheet-feed", []),
+    ("Slack et Teams", "SF-23", "COL", r"Slack|TeamsNotifier|ChatRoute", r"slack|chat-route", []),
+    ("Notion", "SF-24", "NTN", r"Notion", r"notion", []),
     ("Isolation des agences et sécurité", None, None, r"(^|/)security/|TenantIsolation|Security|RateLimit|CrossTenant", r"guard|interceptor|auth", ["09"]),
 ]
 

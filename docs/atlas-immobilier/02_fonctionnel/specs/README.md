@@ -15,6 +15,16 @@ Une spec par domaine, sur le gabarit `docs/atlas-immobilier/_gabarits/spec_fonct
 | SF-09 [Messagerie WhatsApp et SMS](SF-09_messagerie_whatsapp.md) | Canaux, fenêtre de 24 h, modèles | AS-IS | Visible |
 | SF-10 [Assistants IA](SF-10_assistants_ia.md) | Pitch, appariement, photos, score | AS-IS | Visible |
 | SF-11 [Coop Habitat](SF-11_coop_habitat.md) | Groupements d'habitat | AS-IS partiel + TO-BE | Masqué |
-| SF-12 [API publique et espace client](SF-12_api_publique_portail_client.md) | Clés, webhooks, flux, espace client | AS-IS | API masquée, espace client visible |
+| SF-12 [API publique et espace client](SF-12_api_publique_portail_client.md) | Clés, webhooks, flux, espace client | AS-IS | API prévue au lancement (suite dans SF-20), espace client visible |
 | SF-13 [Marque blanche](SF-13_marque_blanche.md) | Logo, couleurs, domaine | AS-IS partiel | Visible, complète (logo, couleurs, domaine) |
 | SF-14 [Parrainage et affiliation](SF-14_parrainage_affiliation.md) | Lien et code de parrainage, partenaires, récompenses, écrans | TO-BE (brouillon, décisions à valider) | Parrainage client proposé au lancement ; masqué tant que les décisions ne sont pas validées |
+| SF-15 [Socle des intégrations](SF-15_socle_integrations.md) | Connexions des membres et de l'agence, jetons, états, écran Paramètres → Intégrations | TO-BE (brouillon) | Vague A, janvier 2027 |
+| SF-16 [Agenda Google et Outlook](SF-16_agenda.md) | Rendez-vous dans l'agenda, plages occupées, Meet et Teams | AS-IS + TO-BE | Livré pour `ADMIN` et `PRO` ; compléments en vague A |
+| SF-17 [E-mail Gmail et Outlook](SF-17_email_gmail_outlook.md) | Lecture, rattachement aux dossiers, envoi, boîte de l'agence | TO-BE (brouillon) | Vague B ; lecture Gmail limitée aux testeurs jusqu'à la vérification Google et l'audit CASA |
+| SF-18 [Import des contacts](SF-18_import_contacts.md) | Google Contacts, contacts Outlook | TO-BE (brouillon) | Vague B |
+| SF-19 [Fichiers Drive et OneDrive](SF-19_fichiers_drive_onedrive.md) | Lien ou copie dans le dossier, dépôt dans le cloud | TO-BE (brouillon) | Vague B |
+| SF-20 [API publique ouverte, Zapier et Make](SF-20_api_publique_zapier_make.md) | Création de leads, événements, limites par clé ; applications Zapier et Make | TO-BE (brouillon) | API en vague B2 (peut glisser) ; Zapier et Make en vague C |
+| SF-21 [HubSpot](SF-21_hubspot.md) | Import, puis envoi des nouveaux leads | TO-BE (brouillon) | Vague C, avril à juin 2027 |
+| SF-22 [Google Sheets](SF-22_google_sheets.md) | Feuille tenue à jour par Atlas | TO-BE (brouillon) | Vague C |
+| SF-23 [Slack et Microsoft Teams](SF-23_slack_teams.md) | Alertes dans les canaux de l'équipe | TO-BE (brouillon) | Vague C |
+| SF-24 [Notion](SF-24_notion.md) | Base Notion tenue à jour, pages liées aux dossiers | TO-BE (brouillon) | Vague C |
