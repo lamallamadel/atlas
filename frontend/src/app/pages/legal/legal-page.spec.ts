@@ -4,12 +4,13 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { LEGAL_DOCS } from './legal.content';
 import { LegalPageComponent, splitPlaceholders } from './legal-page.component';
 import { PORTAIL_ROUTES } from '../portail/portail.routes';
+import { VITRINE_ROUTES } from '../vitrine/vitrine.routes';
 
 describe('Pages légales (brouillons)', () => {
-  function render(doc: string) {
+  function render(doc: string, base?: string) {
     TestBed.configureTestingModule({
       imports: [LegalPageComponent],
-      providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { doc } } } }],
+      providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { doc, base } } } }],
     });
     const fixture = TestBed.createComponent(LegalPageComponent);
     fixture.detectChanges();
@@ -19,6 +20,19 @@ describe('Pages légales (brouillons)', () => {
   it('déclare une route pour chaque document', () => {
     const routes = PORTAIL_ROUTES.filter(r => r.data?.['doc']).map(r => r.path);
     expect(routes.sort()).toEqual(LEGAL_DOCS.map(d => d.slug).sort());
+  });
+
+  it('déclare aussi chaque document sous /biz pour garder le pied de page de la vitrine', () => {
+    const routes = VITRINE_ROUTES.filter(r => r.data?.['doc']);
+    expect(routes.map(r => r.path).sort()).toEqual(LEGAL_DOCS.map(d => d.slug).sort());
+    expect(routes.every(r => r.data!['base'] === '/biz')).toBe(true);
+  });
+
+  it('relie les autres documents dans le même site', () => {
+    const fixture = render('cookies', '/biz');
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.lg-others a')).map(a => a.getAttribute('href'));
+    expect(hrefs.length).toBe(LEGAL_DOCS.length - 1);
+    expect(hrefs.every(h => h!.startsWith('/biz/'))).toBe(true);
   });
 
   it('n’invente aucun numéro ni aucune conformité', () => {
