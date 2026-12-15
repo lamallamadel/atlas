@@ -17,15 +17,18 @@ public class WebConfig implements WebMvcConfigurer {
     private final ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider;
     private final ObjectProvider<com.example.backend.billing.SubscriptionGuard>
             subscriptionGuardProvider;
+    private final ObjectProvider<com.example.backend.platform.SuspensionGuard>
+            suspensionGuardProvider;
 
     public WebConfig(
             ObjectProvider<HibernateFilterInterceptor> interceptorProvider,
             ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider,
-            ObjectProvider<com.example.backend.billing.SubscriptionGuard>
-                    subscriptionGuardProvider) {
+            ObjectProvider<com.example.backend.billing.SubscriptionGuard> subscriptionGuardProvider,
+            ObjectProvider<com.example.backend.platform.SuspensionGuard> suspensionGuardProvider) {
         this.interceptorProvider = interceptorProvider;
         this.featureInterceptorProvider = featureInterceptorProvider;
         this.subscriptionGuardProvider = subscriptionGuardProvider;
+        this.suspensionGuardProvider = suspensionGuardProvider;
     }
 
     @Override
@@ -39,6 +42,12 @@ public class WebConfig implements WebMvcConfigurer {
         RequiresFeatureInterceptor features = featureInterceptorProvider.getIfAvailable();
         if (features != null) {
             registry.addInterceptor(features);
+        }
+        // Organisation suspendue par l'équipe Atlas : 403, avant toute autre règle de l'agence.
+        com.example.backend.platform.SuspensionGuard suspension =
+                suspensionGuardProvider.getIfAvailable();
+        if (suspension != null) {
+            registry.addInterceptor(suspension).order(Ordered.LOWEST_PRECEDENCE);
         }
         // Abonnement : lecture seule (402) après l'essai et le délai de grâce, une fois l'agence
         // vérifiée par l'intercepteur précédent.
