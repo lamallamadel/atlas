@@ -56,7 +56,6 @@
             <li><a routerLink="/biz/contact"    [class.active]="isActive('/biz/contact')">{{ 'Contact' | t }}</a></li>
           </ul>
           <div class="pub-header-actions">
-            <a routerLink="/"            class="at-btn at-btn-secondary at-btn-sm">{{ 'Portail annonces' | t }}</a>
             <a routerLink="/pro"         class="at-btn at-btn-secondary at-btn-sm">{{ 'Espace Pro' | t }}</a>
             @if (trialEnabled) {
               <a routerLink="/biz/demo"  class="at-btn at-btn-secondary at-btn-sm">{{ 'Demander une démo' | t }}</a>
@@ -106,6 +105,7 @@
       <a routerLink="/biz/tarifs" (click)="closeMobileMenu()">{{ 'Tarifs' | t }}</a>
       <a routerLink="/biz/contact" (click)="closeMobileMenu()">{{ 'Contact' | t }}</a>
       <a routerLink="/" (click)="closeMobileMenu()">{{ 'Portail annonces →' | t }}</a>
+      <a routerLink="/pro" (click)="closeMobileMenu()">{{ 'Espace Pro →' | t }}</a>
       @if (trialEnabled) {
         <a [routerLink]="trialRoute" (click)="closeMobileMenu()" style="color:var(--ds-primary);font-weight:700;">{{ 'Essai gratuit 14 jours' | t }}</a>
         <a routerLink="/biz/demo" (click)="closeMobileMenu()">{{ 'Demander une démo' | t }}</a>

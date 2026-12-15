@@ -56,6 +56,21 @@
   border-color: var(--ds-text-muted);
 }
 
+/* Bouton secondaire sur fond marine (hero, sections sombres) : le secondaire clair y tombait à
+   2:1 de contraste. */
+.at-btn-on-dark,
+.at-section-dark .at-btn-secondary {
+  background: transparent;
+  color: white;
+  border: 1.5px solid oklch(1 0 0 / 0.6);
+}
+.at-btn-on-dark:hover,
+.at-section-dark .at-btn-secondary:hover {
+  color: white;
+  border-color: white;
+  background: oklch(1 0 0 / 0.08);
+}
+
 .at-btn-marine {
   background: var(--ds-marine);
   color: var(--ds-text-inverse);

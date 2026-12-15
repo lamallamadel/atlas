@@ -47,6 +47,13 @@
   box-shadow: var(--ds-shadow-sm);
 }
 
+/* L'en-tête (logo, 5 liens, 2 boutons, thème, langue) a besoin d'environ 1 250 px : plus large que
+   le contenu des pages, avec des marges réduites, pour garder les liens visibles dès 1 340 px. */
+.pub-header .at-container {
+  max-width: 1360px;
+  padding-inline: clamp(var(--ds-space-4), 2.5vw, var(--ds-space-8));
+}
+
 .pub-header-inner {
   display: flex;
   align-items: center;
@@ -175,7 +182,8 @@
 
 .pub-mobile-nav.open {
   display: flex;
-  max-height: 400px;
+  max-height: 80vh;
+  overflow-y: auto;
 }
 
 .pub-mobile-nav a {
@@ -216,7 +224,9 @@
   margin-bottom: var(--ds-space-10);
 }
 .pub-footer-grid--5 {
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  /* Colonne de présentation plus étroite : les liens longs (« Demander une démo ») tiennent sur une ligne. */
+  grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr;
+  gap: var(--ds-space-8);
 }
 
 /* Liens du pied de page : la règle globale des cibles tactiles (a { padding: 8px 16px;
@@ -239,7 +249,7 @@
 
 .pub-footer-desc {
   font-size: var(--ds-text-sm);
-  color: oklch(1 0 0 / 0.5);
+  color: oklch(1 0 0 / 0.7);
   line-height: 1.7;
   max-width: 28ch;
 }
@@ -249,7 +259,8 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: oklch(1 0 0 / 0.35);
+  /* ≥ 4,5:1 sur la marine (0,35 donnait 3:1). */
+  color: oklch(1 0 0 / 0.65);
   margin-bottom: var(--ds-space-4);
 }
 
@@ -267,7 +278,9 @@
   justify-content: flex-start;
   text-align: start;
   font-size: var(--ds-text-sm);
-  color: oklch(1 0 0 / 0.55);
+  /* Un lien sur deux lignes reste serré : l'écart entre deux liens se voit mieux. */
+  line-height: 1.35;
+  color: oklch(1 0 0 / 0.75);
   text-decoration: none;
   transition: color var(--ds-transition-fast);
 }
@@ -283,18 +296,24 @@
   padding-top: var(--ds-space-6);
   border-top: 1px solid oklch(1 0 0 / 0.1);
   font-size: var(--ds-text-xs);
-  color: oklch(1 0 0 / 0.35);
+  color: oklch(1 0 0 / 0.65);
 }
 
-/* ─── RESPONSIVE ─── */
-@media (max-width: 900px) {
+/* ─── RESPONSIVE ───
+   Liens + boutons + thème + langue ne tiennent sur une ligne qu'à partir de 1 340 px (mesuré sur la
+   vitrine) : en dessous, les liens passent dans le menu (burger) et les boutons restent visibles tant
+   qu'il y a la place. « Portail annonces » n'est que dans le menu et le pied de page. */
+@media (max-width: 1339px) {
   .pub-nav-links { display: none; }
-  .pub-mobile-btn { display: flex; }
-
-  /* Hide secondary CTA on medium screens */
-  .pub-header-actions .at-btn { display: none; }
-  .pub-header-actions .pub-theme-btn { display: flex; }
   .pub-header-actions .pub-mobile-btn { display: flex; }
+}
+
+@media (max-width: 900px) {
+  .pub-header-actions .at-btn-secondary { display: none; }
+}
+
+@media (max-width: 600px) {
+  .pub-header-actions .at-btn { display: none; }
 }
 
 @media (max-width: 700px) {

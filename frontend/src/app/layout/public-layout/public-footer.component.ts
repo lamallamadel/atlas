@@ -48,7 +48,7 @@ export const VITRINE_FOOTER_COLUMNS: readonly FooterColumn[] = [
     ],
   },
   {
-    title: 'Contact',
+    title: 'Nous contacter',
     links: [
       { label: 'Demander une démo', route: '/biz/demo' },
       { label: 'Contact', route: '/biz/contact' },
