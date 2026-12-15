@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 /** Modération a priori des annonces de particuliers (R-PROP-04), par la plateforme. */
 @RestController
 @RequestMapping("/api/v1/admin/moderation/owner-annonces")
-@PreAuthorize("hasRole('SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','MODERATOR')")
 @Tag(name = "Owner moderation", description = "File de modération des annonces de particuliers")
 public class OwnerModerationController {
 

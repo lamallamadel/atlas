@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/v1/admin")
-@PreAuthorize("hasRole('SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','MODERATOR')")
 @Tag(name = "Admin agencies", description = "Vérification des agences")
 public class AdminAgencyVerificationController {
 
@@ -38,6 +38,7 @@ public class AdminAgencyVerificationController {
 
     /** Liquidité de la bourse par ville : critère d'ouverture et signaux de tenue de promesse. */
     @GetMapping("/marketplace/liquidity")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public com.example.backend.mandate.MarketplaceLiquidityService.Liquidity liquidity() {
         return liquidity.liquidity();
     }
