@@ -344,7 +344,7 @@
   text-align: start;
   cursor: pointer;
 }
-.pub-fr-note { margin-inline-start: var(--ds-space-1); font-size: var(--ds-text-xs); opacity: 0.7; }
+.pub-fr-note { margin: var(--ds-space-3) 0 0; font-size: var(--ds-text-xs); opacity: 0.7; }
 
 /* Note en arabe sur une page de la vitrine encore en français seulement. */
 .pub-fr-only {

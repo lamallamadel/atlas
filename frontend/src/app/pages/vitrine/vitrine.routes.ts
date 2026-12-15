@@ -13,6 +13,7 @@ import { ChangerOutilComponent } from './changer-outil/changer-outil.component';
 import { SecuriteComponent } from './securite/securite.component';
 import { NouveautesComponent } from './nouveautes/nouveautes.component';
 import { IntegrationsComponent } from './integrations/integrations.component';
+import { legalRoutes } from '../legal/legal.routes';
 
 export const VITRINE_ROUTES: Routes = [
   { path: '',           component: VitrineHomeComponent },
@@ -38,4 +39,7 @@ export const VITRINE_ROUTES: Routes = [
   { path: 'formation/:slug',   component: RessourceArticleComponent, data: { collection: 'formation' } },
   { path: 'cours-crm',         component: RessourceHubComponent,     data: { collection: 'cours-crm' } },
   { path: 'cours-crm/:slug',   component: RessourceArticleComponent, data: { collection: 'cours-crm' } },
+  // Pages légales ouvertes depuis la vitrine : mêmes textes que le portail, mais sous /biz pour
+  // garder l'en-tête et le pied de page de la vitrine.
+  ...legalRoutes('/biz'),
 ];
