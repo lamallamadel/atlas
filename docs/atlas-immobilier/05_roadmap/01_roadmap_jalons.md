@@ -30,6 +30,7 @@ Cette roadmap remplace celle par sprints de janvier 2026, dont les sprints A à 
 - espace client, assistants IA en mode actif ;
 - API publique (coupée au lancement), Coop Habitat (coupée au lancement), applications mobiles (masquées au lancement) ;
 - statistique d'acquéreurs entre agences (refusée au lancement, à proposer en option avec l'accord des agences).
+- parrainage et affiliation, phase 2 : espace partenaire et validation automatique, vers les mois 4 à 6 (SF-14, proposé ; la phase 1 est visée pour J4).
 
 ## 3. Suivi
 

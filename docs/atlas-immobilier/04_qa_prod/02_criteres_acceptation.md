@@ -72,6 +72,10 @@ Le texte complet des critères est dans `02_fonctionnel/specs/SF-06_proprietaire
 | CA-MB-001 | Les couleurs de l'agence arrivent sur sa page du portail ; une couleur trop claire est refusée | `AgencyBrandingBackendE2ETest.theAgencyColoursReachItsPortalPageAndTooLightColoursAreRefused`, `BrandColorsTest` |
 | CA-MB-002 | Le domaine propre de l'agence n'affiche sa page qu'une fois le DNS vérifié ; une autre agence ne peut ni le voir ni le modifier | `CustomDomainActionsBackendE2ETest.theDomainShowsTheAgencyPageOnlyOnceItsDnsIsVerified`, `anotherAgencyNeitherSeesVerifiesNorRemovesTheDomain` |
 
+## 5 bis. Parrainage et affiliation (SF-14, proposé)
+
+Les douze critères CA-PAR-001 à CA-PAR-012 sont dans `02_fonctionnel/specs/SF-14_parrainage_affiliation.md` § 12. Aucun n'a encore de test : le module n'est pas développé.
+
 ## 6. Non fonctionnel
 
 | Id | Critère | Test qui le prouve |

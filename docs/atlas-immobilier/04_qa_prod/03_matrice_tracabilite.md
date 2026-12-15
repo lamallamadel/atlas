@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour le rattachement des tests aux domaines  
 > **Responsable** : Adel  
-> **Dernière vérification** : générée sur `master` au commit `1ceacaea`  
+> **Dernière vérification** : générée sur `master` au commit `28e05d74`  
 > **Dépendances** :  
 - `02_fonctionnel/01_exigences.md` (priorités), `02_fonctionnel/specs/` (exigences et états)  
 - `02_criteres_acceptation.md` (critères reliés à un test précis)
@@ -32,6 +32,7 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 | Coop Habitat | SF-11 | non numérotées | 2 classes, 7 cas | 1 | 0 |
 | API publique et espace client | SF-12 | 13 / 14 | 8 classes, 37 cas | 2 | 1 |
 | Marque blanche | SF-13 | 5 / 7 | 4 classes, 20 cas | 3 | 0 |
+| Parrainage et affiliation | SF-14 | 0 / 21 | 0 classes, 0 cas | 0 | 0 |
 | Isolation des agences et sécurité | — | non numérotées | 14 classes, 109 cas | 9 | 1 |
 
 ## 2. Points d'attention
@@ -261,6 +262,38 @@ Parcours Playwright : `11-admin-acces-api.spec`.
 Tests backend : `AgencyBrandTest` (5), `AgencyBrandingBackendE2ETest` (7), `BrandColorsTest` (3), `CustomDomainActionsBackendE2ETest` (5).
 
 Specs Vitest : `agency-domain-settings.spec.ts`, `agency-domain.guard.spec.ts`, `agency-theme.spec.ts`.
+
+Parcours Playwright : aucun.
+
+### Parrainage et affiliation (SF-14)
+
+| Exigence | État |
+|---|---|
+| EX-PAR-001 | À faire |
+| EX-PAR-002 | À faire |
+| EX-PAR-003 | À faire |
+| EX-PAR-004 | À faire |
+| EX-PAR-005 | À faire |
+| EX-PAR-006 | À faire |
+| EX-PAR-007 | À faire |
+| EX-PAR-008 | À faire |
+| EX-PAR-009 | À faire |
+| EX-PAR-010 | À faire |
+| EX-PAR-011 | À faire |
+| EX-PAR-012 | À faire |
+| EX-PAR-013 | À faire |
+| EX-PAR-014 | À faire |
+| EX-PAR-015 | À faire |
+| EX-PAR-016 | À faire |
+| EX-PAR-017 | À faire |
+| EX-PAR-018 | À faire |
+| EX-PAR-019 | À faire |
+| EX-PAR-020 | À faire |
+| EX-PAR-021 | À faire |
+
+Tests backend : aucun rattaché.
+
+Specs Vitest : aucune rattachée.
 
 Parcours Playwright : aucun.
 
