@@ -57,6 +57,8 @@ import { DsButtonComponent, DsIconComponent } from '../design-system';
       display: flex;
       align-items: flex-start;
       gap: var(--ds-space-3);
+      /* Place réservée à la croix du coin, pour qu'elle ne passe pas sur « Installer ». */
+      padding-inline-end: var(--ds-space-12);
     }
 
     .banner-icon {
@@ -114,8 +116,8 @@ import { DsButtonComponent, DsIconComponent } from '../design-system';
 
     .btn-close {
       position: absolute;
-      top: 8px;
-      right: 8px;
+      top: var(--ds-space-2);
+      inset-inline-end: var(--ds-space-2);
     }
 
     /* Dark theme — surfaces / texte pilotés par les tokens */
