@@ -14,6 +14,8 @@ export interface DemoFormData {
   needs: string[];
   message?: string;
   consent: boolean;
+  /** Code de parrainage saisi ou venu du lien {@code ?ref=}. */
+  referralCode?: string;
 }
 
 export interface ContactFormData {
@@ -47,6 +49,47 @@ export interface PublicLeadPayload {
     desiredPlan?: string;
     needs?: string[];
   } | null;
+  /** Parrainage (SF-14) : code, venu du lien ou saisi, et date du premier clic sur le lien. */
+  referralCode?: string | null;
+  referralFromLink?: boolean | null;
+  referralClickedAt?: number | null;
+}
+
+/** Champs de parrainage d'une demande de démo : le code saisi, sinon celui du lien gardé 90 jours. */
+export function referralFields(typed?: string): Pick<PublicLeadPayload, 'referralCode' | 'referralFromLink' | 'referralClickedAt'> {
+  const stored = readStoredReferral();
+  const code = (typed ?? '').trim().toUpperCase();
+  if (code) {
+    const fromLink = !!stored && stored.code === code;
+    return { referralCode: code, referralFromLink: fromLink, referralClickedAt: fromLink && stored ? stored.at : null };
+  }
+  if (stored) return { referralCode: stored.code, referralFromLink: true, referralClickedAt: stored.at };
+  return {};
+}
+
+export const REFERRAL_STORAGE_KEY = 'atlas.referral';
+export const REFERRAL_LINK_DAYS = 90;
+
+/** Lien {@code /biz?ref=CODE} : le premier code reste, 90 jours (attribution au premier clic). */
+export function storeReferralFromLink(raw: string | null | undefined, now = Date.now()): void {
+  const code = (raw ?? '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,16}$/.test(code)) return;
+  if (readStoredReferral(now)) return;
+  try { localStorage.setItem(REFERRAL_STORAGE_KEY, JSON.stringify({ code, at: now })); } catch { /* stockage refusé */ }
+}
+
+export function readStoredReferral(now = Date.now()): { code: string; at: number } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(REFERRAL_STORAGE_KEY) ?? 'null') as { code?: string; at?: number } | null;
+    if (!v?.code || typeof v.at !== 'number') return null;
+    if (now - v.at > REFERRAL_LINK_DAYS * 86_400_000) {
+      localStorage.removeItem(REFERRAL_STORAGE_KEY);
+      return null;
+    }
+    return { code: v.code, at: v.at };
+  } catch {
+    return null;
+  }
 }
 
 /** Message lisible pour une demande publique refusée ou en échec. */
@@ -95,6 +138,7 @@ export class VitrineService {
         desiredPlan: data.desiredPlan || undefined,
         needs: data.needs,
       },
+      ...referralFields(data.referralCode),
     });
   }
 

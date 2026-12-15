@@ -14,6 +14,9 @@ import { SecuriteComponent } from './securite/securite.component';
 import { NouveautesComponent } from './nouveautes/nouveautes.component';
 import { IntegrationsComponent } from './integrations/integrations.component';
 import { legalRoutes } from '../legal/legal.routes';
+import { ParrainageComponent } from './parrainage/parrainage.component';
+import { PartenairesComponent } from './partenaires/partenaires.component';
+import { referralPagesOn } from './shared/vitrine-referral';
 
 export const VITRINE_ROUTES: Routes = [
   { path: '',           component: VitrineHomeComponent },
@@ -42,4 +45,7 @@ export const VITRINE_ROUTES: Routes = [
   // Pages légales ouvertes depuis la vitrine : mêmes textes que le portail, mais sous /biz pour
   // garder l'en-tête et le pied de page de la vitrine.
   ...legalRoutes(),
+  // Parrainage (SF-14) : pages présentes seulement quand le module est allumé.
+  { path: 'parrainage', component: ParrainageComponent, canMatch: [referralPagesOn] },
+  { path: 'partenaires', component: PartenairesComponent, canMatch: [referralPagesOn] },
 ];

@@ -96,6 +96,12 @@
               </label>
             }
           </div>
+          @if (referralOn) {
+            <div class="at-form-group" style="margin-top:var(--ds-space-5);">
+              <label class="at-form-label" for="d-ref">{{ 'Code de parrainage (facultatif)' | t }}</label>
+              <input id="d-ref" class="at-form-input" [(ngModel)]="form.referralCode" name="referralCode" maxlength="16" autocomplete="off" [placeholder]="'Exemple : ATL7K2' | t"/>
+            </div>
+          }
           <div class="at-form-group" style="margin-top:var(--ds-space-5);">
             <label class="at-form-label" for="d-msg">{{ 'Message complémentaire' | t }}</label>
             <textarea id="d-msg" class="at-form-textarea" [(ngModel)]="form.message" name="message" [placeholder]="'Décrivez votre situation actuelle ou vos attentes spécifiques…' | t"></textarea>

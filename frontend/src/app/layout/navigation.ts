@@ -4,6 +4,7 @@ import { AuthService } from '../services/auth.service';
 import { FeatureService } from '../services/feature.service';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import type { DsIconName } from '../design-system';
+import { REFERRAL_ENABLED } from '../services/referral-api.service';
 
 /** Ce qui décide de l'affichage d'une entrée. */
 export interface NavContext {
@@ -13,6 +14,8 @@ export interface NavContext {
   superAdmin: boolean;
   hasCoop: boolean;
   hasB2bDemos: boolean;
+  /** Parrainage (SF-14) allumé : suivi des parrainages pour l'équipe Atlas. */
+  referral?: boolean;
   feature: (key: string) => boolean;
 }
 
@@ -104,6 +107,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'zones', label: 'Zones de la bourse', route: '/pro/zones', icon: 'map', hint: 'Villes ouvertes à la bourse aux mandats', keywords: ['villes'], visible: platform },
       { id: 'usage-agences', label: 'Usage des agences', route: '/pro/usage-agences', icon: 'trending-up', hint: 'Activité de chaque agence sur 30 jours et avis reçus', keywords: ['avis', 'adoption', 'activité'], visible: platform },
       { id: 'abonnements', label: 'Abonnements', route: '/pro/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
+      { id: 'parrainages', label: 'Parrainages', route: '/pro/parrainages', icon: 'megaphone', hint: 'Parrainages à valider, partenaires, mois offerts et primes à verser', keywords: ['parrainage', 'affiliation', 'partenaires', 'primes'], visible: (c) => c.superAdmin && !!c.referral },
     ],
   },
   {
@@ -135,6 +139,7 @@ export class NavigationService {
   private readonly auth = inject(AuthService);
   private readonly features = inject(FeatureService);
   private readonly http = inject(HttpClient);
+  private readonly referral = inject(REFERRAL_ENABLED);
 
   readonly hasCoop = signal(false);
   readonly hasB2bDemos = signal(false);
@@ -153,6 +158,7 @@ export class NavigationService {
       superAdmin,
       hasCoop: this.hasCoop(),
       hasB2bDemos: this.hasB2bDemos(),
+      referral: this.referral,
       feature: (key) => this.features.isEnabled(key),
     };
   });
