@@ -3,6 +3,10 @@ package com.example.backend.repository;
 import com.example.backend.entity.AppointmentEntity;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +17,11 @@ import org.springframework.stereotype.Repository;
 public interface AppointmentRepository
         extends JpaRepository<AppointmentEntity, Long>,
                 JpaSpecificationExecutor<AppointmentEntity> {
+
+    /** Liste de l'agenda : le dossier (nom du client) est lu dans la même requête. */
+    @Override
+    @EntityGraph(attributePaths = "dossier")
+    Page<AppointmentEntity> findAll(Specification<AppointmentEntity> spec, Pageable pageable);
 
     @Query(
             "SELECT a FROM AppointmentEntity a WHERE a.assignedTo = :assignedTo "

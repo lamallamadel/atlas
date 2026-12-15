@@ -596,6 +596,31 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void list_GivesClientAndAgentNames() throws Exception {
+        testDataBuilder.withOrgId(ORG_ID);
+        testDossier.setAssignedTo("agent1@example.com");
+        testDossier.setAssignedToName("Karim Alaoui");
+        dossierRepository.saveAndFlush(testDossier);
+
+        AppointmentEntity appointment =
+                testDataBuilder
+                        .appointmentBuilder()
+                        .withDossier(testDossier)
+                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
+                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withAssignedTo("agent1@example.com")
+                        .withStatus(AppointmentStatus.SCHEDULED)
+                        .persist();
+
+        mockMvc.perform(withTenantHeaders(get("/api/v1/appointments"), ORG_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(appointment.getId()))
+                .andExpect(jsonPath("$.content[0].leadName").value("Test User"))
+                .andExpect(jsonPath("$.content[0].assignedToName").value("Karim Alaoui"));
+    }
+
+    @Test
     void list_FilterByDossierId_ReturnsOnlyAppointmentsForDossier() throws Exception {
         testDataBuilder.withOrgId(ORG_ID);
 

@@ -94,8 +94,16 @@ public class AppointmentMapper {
         AppointmentResponse response = new AppointmentResponse();
         response.setId(appointment.getId());
         response.setOrgId(appointment.getOrgId());
-        response.setDossierId(
-                appointment.getDossier() != null ? appointment.getDossier().getId() : null);
+        Dossier dossier = appointment.getDossier();
+        response.setDossierId(dossier != null ? dossier.getId() : null);
+        if (dossier != null) {
+            response.setLeadName(dossier.getLeadName());
+            // Le plus souvent, l'agent du rendez-vous est celui du dossier : son nom y est déjà.
+            if (appointment.getAssignedTo() != null
+                    && appointment.getAssignedTo().equals(dossier.getAssignedTo())) {
+                response.setAssignedToName(dossier.getAssignedToName());
+            }
+        }
         response.setStartTime(appointment.getStartTime());
         response.setEndTime(appointment.getEndTime());
         response.setLocation(appointment.getLocation());

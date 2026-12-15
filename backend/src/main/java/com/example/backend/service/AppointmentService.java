@@ -39,14 +39,17 @@ public class AppointmentService {
     private final MetricsService metricsService;
     private final ActivityService activityService;
     private final ApplicationEventPublisher eventPublisher;
+    private final TeamDirectoryService teamDirectoryService;
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
             AppointmentMapper appointmentMapper,
             MetricsService metricsService,
             ActivityService activityService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            TeamDirectoryService teamDirectoryService) {
         this.appointmentRepository = appointmentRepository;
+        this.teamDirectoryService = teamDirectoryService;
         this.appointmentMapper = appointmentMapper;
         this.metricsService = metricsService;
         this.activityService = activityService;
@@ -239,7 +242,26 @@ public class AppointmentService {
         }
 
         Page<AppointmentEntity> appointments = appointmentRepository.findAll(spec, pageable);
-        return appointments.map(appointmentMapper::toResponse);
+        Page<AppointmentResponse> responses = appointments.map(appointmentMapper::toResponse);
+        withAgentNames(orgId, responses.getContent());
+        return responses;
+    }
+
+    /**
+     * Nom des agents que le dossier ne donne pas (rendez-vous confié à un autre agent que celui du
+     * dossier) : l'annuaire de l'agence n'est lu qu'une fois par page, et seulement si besoin.
+     */
+    private void withAgentNames(String orgId, List<AppointmentResponse> responses) {
+        if (responses.stream()
+                .noneMatch(r -> r.getAssignedTo() != null && r.getAssignedToName() == null)) {
+            return;
+        }
+        TeamDirectoryService.Team team = teamDirectoryService.team(orgId, true);
+        for (AppointmentResponse r : responses) {
+            if (r.getAssignedTo() != null && r.getAssignedToName() == null) {
+                team.find(r.getAssignedTo()).ifPresent(m -> r.setAssignedToName(m.name()));
+            }
+        }
     }
 
     private List<String> checkOverlappingAppointments(
