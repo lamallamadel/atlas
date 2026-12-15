@@ -5,6 +5,7 @@ import { map } from 'rxjs/operators';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import type { MessageQuotaStatus, PlatformRow } from './billing-api.service';
 import type { FeatureStatus } from './feature.service';
+import type { AnnonceReportReason, AnnonceReportResolution } from './annonce-report-api.service';
 import type { SupportAccessView } from './support-access';
 
 export type OrganizationType = 'AGENCY' | 'OWNER' | 'PLATFORM';
@@ -110,6 +111,35 @@ export interface AgencyRequestRow {
   createdAt: string;
 }
 
+/** Signalement d'un visiteur, vu par l'équipe Atlas. */
+export interface ListingReport {
+  id: number;
+  reasonCode: AnnonceReportReason;
+  comment: string | null;
+  reporterEmail: string | null;
+  status: 'OPEN' | 'CLOSED';
+  resolution: AnnonceReportResolution | null;
+  resolutionComment: string | null;
+  closedByAtlas: boolean;
+  closedAt: string | null;
+  createdAt: string;
+}
+
+export interface ReportedListing {
+  annonceId: number;
+  title: string;
+  city: string | null;
+  price: number | null;
+  status: 'DRAFT' | 'PUBLISHED' | 'SUSPENDED' | 'ARCHIVED';
+  orgId: string;
+  organizationName: string;
+  privateOwner: boolean;
+  /** Suspendue par Atlas depuis cette date ; null sinon. */
+  heldAt: string | null;
+  holdMessage: string | null;
+  reports: ListingReport[];
+}
+
 export interface AgencyRequestForm {
   agencyName: string;
   city: string;
@@ -181,6 +211,23 @@ export class PlatformApiService {
   /** Formulaire public de la page d'inscription. */
   submitRequest(form: AgencyRequestForm): Observable<void> {
     return this.http.post<void>('/api/v1/portal/agency-requests', form, silent());
+  }
+
+  reportedListings(f: { view: string; page?: number }): Observable<PlatformPage<ReportedListing>> {
+    return this.http.get<PlatformPage<ReportedListing>>('/api/v1/admin/reported-listings', { params: params(f) });
+  }
+
+  /** Le message est lu par l'annonceur. */
+  suspendListing(annonceId: number, reason: string): Observable<ReportedListing> {
+    return this.http.post<ReportedListing>(`/api/v1/admin/reported-listings/${annonceId}/suspend`, { reason }, silent());
+  }
+
+  dismissReports(annonceId: number, reason: string): Observable<ReportedListing> {
+    return this.http.post<ReportedListing>(`/api/v1/admin/reported-listings/${annonceId}/dismiss`, { reason }, silent());
+  }
+
+  releaseListing(annonceId: number, reason: string): Observable<ReportedListing> {
+    return this.http.post<ReportedListing>(`/api/v1/admin/reported-listings/${annonceId}/release`, { reason }, silent());
   }
 
   openSupport(orgId: string, reason: string): Observable<SupportAccessView> {

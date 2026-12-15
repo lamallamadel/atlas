@@ -21,6 +21,8 @@ export interface PendingOwnerAnnonce {
   waitingBusinessMinutes: number;
   /** Délai cible de 4 heures ouvrées dépassé (spec 13, Q6). */
   overTarget: boolean;
+  /** Suspendue par Atlas après un signalement : message envoyé au propriétaire, sinon null. */
+  holdMessage?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

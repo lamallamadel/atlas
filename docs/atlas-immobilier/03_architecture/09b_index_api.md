@@ -4,7 +4,7 @@
 - Source de vérité : le code (`backend/src/main/java`) ; contrat détaillé : OpenAPI sur `/v3/api-docs`
 - Généré par : `python3 scripts/docs/generer_index_api.py`
 
-133 contrôleurs, 753 points d'accès.
+134 contrôleurs, 757 points d'accès.
 
 ## API publique (clé d'API) (1)
 
@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | `/api/public/v1` | [PublicApiV1Controller](../../../backend/src/main/java/com/example/backend/controller/PublicApiV1Controller.java) | GET 4 POST 1 | — | — |
 
-## Administration (14)
+## Administration (15)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
@@ -27,6 +27,7 @@
 | `/api/v1/admin/provisioning` | [TenantProvisioningController](../../../backend/src/main/java/com/example/backend/controller/TenantProvisioningController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/rate-limits` | [RateLimitController](../../../backend/src/main/java/com/example/backend/controller/RateLimitController.java) | DELETE 1 GET 3 POST 3 PUT 1 | — | — |
 | `/api/v1/admin/referral` | [ReferralAdminController](../../../backend/src/main/java/com/example/backend/referral/ReferralAdminController.java) | GET 7 PATCH 1 POST 8 | SUPER_ADMIN | — |
+| `/api/v1/admin/reported-listings` | [ReportedListingController](../../../backend/src/main/java/com/example/backend/platform/ReportedListingController.java) | GET 1 POST 3 | SUPER_ADMIN, MODERATOR | — |
 | `/api/v1/admin/support-access` | [SupportAccessController](../../../backend/src/main/java/com/example/backend/platform/SupportAccessController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/whatsapp` | [WhatsAppDiagnosticsController](../../../backend/src/main/java/com/example/backend/controller/WhatsAppDiagnosticsController.java) | GET 4 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/white-label` | [WhiteLabelAdminController](../../../backend/src/main/java/com/example/backend/controller/WhiteLabelAdminController.java) | GET 4 PUT 3 | SUPER_ADMIN | — |

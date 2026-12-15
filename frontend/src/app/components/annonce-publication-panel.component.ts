@@ -118,7 +118,12 @@ export function serverMessage(err: unknown, fallback: string): string {
           <p class="pub-muted pub-reports">{{ p.openReports }} signalement(s) de visiteurs à traiter, voir plus bas.</p>
         }
 
-        @if (p.suspension) {
+        @if (p.platformHold; as hold) {
+          <div class="pub-alert" role="status">
+            <p><strong>Annonce suspendue par l’équipe Atlas.</strong> {{ hold.message }}</p>
+            <p>Corrigez l’annonce, puis contactez-nous pour pouvoir la republier.</p>
+          </div>
+        } @else if (p.suspension) {
           <p class="pub-muted">Suspendue : {{ suspendLabel(p.suspension.reasonCode) }}
             @if (p.suspension.comment) { — {{ p.suspension.comment }} }</p>
         }

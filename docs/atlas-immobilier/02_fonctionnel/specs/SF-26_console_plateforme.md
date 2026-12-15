@@ -1,7 +1,7 @@
 # SF-26 Console plateforme : l'équipe Atlas administre les organisations, modère et garde la trace de ses actions
 
 > **Type** : TO-BE  
-> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`, lot 2 sur `feat/console-plateforme-lot2`.  
+> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`, lot 2 sur `feat/console-plateforme-lot2`, lot 3 sur `feat/console-plateforme-lot3`.  
 > **Source de vérité** : Oui (espace `/plateforme`, journal de la plateforme, suspension d'une organisation, rôle `MODERATOR`)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `507fe6d`  
@@ -18,7 +18,7 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 |---|---|---|---|
 | 1 | Espace `/plateforme`, rôle `MODERATOR`, journal, suspension et réactivation | Avant mars 2027 | Livré |
 | 2 | Création complète d'une agence, fiche agence, accès support | Avant mars 2027 | Livré |
-| 3 | Signalements traités par Atlas | Après le lot 2 | À faire |
+| 3 | Signalements traités par Atlas | Après le lot 2 | Livré |
 | 4 | Accueil « À traiter », réglages réunis | Après le lot 3 | À faire |
 
 ## 2. Acteurs
@@ -88,6 +88,7 @@ Le journal est une table à part : `audit_event` appartient à l'agence, est vis
 |---|---|---|---|
 | Vérifier une agence, un propriétaire, un titre foncier | Oui | Oui | Non |
 | Modérer les annonces de particuliers | Oui | Oui | Non |
+| Traiter les annonces signalées | Oui | Oui | Non |
 | Lister, suspendre, réactiver une organisation | Oui | Non | Non |
 | Lire le journal | Oui | Non | Non |
 | Zones, usage, abonnements, parrainages, modules, quotas, configuration | Oui | Non | Non |
@@ -166,7 +167,35 @@ L'ancien circuit `/api/v1/admin/provisioning` reste en place, sans écran : il n
 
 Migration `V203__Platform_agencies.sql` : `agency_request`, `platform_support_access`.
 
+## 9 ter. Lot 3 : annonces signalées
+
+La file (`/plateforme/signalements`) réunit les signalements par annonce, la plus ancienne attente d'abord. Quatre vues : à traiter, écartés par l'agence et encore en ligne, suspendues par Atlas, toutes.
+
+| ID | Règle |
+|---|---|
+| R-PLT-22 | L'agence écarte elle-même les signalements de ses annonces ; Atlas les voit sans les écarter à sa place (409 `AGENCY_DECIDES`). |
+| R-PLT-23 | Les signalements d'une annonce de particulier sont traités par Atlas : le propriétaire n'a pas de file de signalements. |
+| R-PLT-24 | Atlas peut suspendre toute annonce signalée, même si l'agence a écarté le signalement ou mis l'annonce en pause. L'annonceur ne peut plus la republier. |
+| R-PLT-25 | Suspendre demande un message de 3 à 500 caractères, lu par l'annonceur. Écarter et lever demandent un motif interne. |
+| R-PLT-26 | Une annonce de particulier suspendue revient par la modération, même si le propriétaire avait déjà une annonce validée ; la validation lève la suspension. |
+| R-PLT-27 | Pour une agence, Atlas lève la suspension et l'agence republie : rien n'est publié à sa place. |
+| R-PLT-28 | L'annonceur voit « Équipe Atlas », jamais la personne qui a décidé ; le journal la garde. |
+| R-PLT-29 | L'adresse IP et le navigateur du visiteur ne sortent pas de la base. |
+
+| Méthode | Route | Réponses |
+|---|---|---|
+| GET | `/api/v1/admin/reported-listings?view=&page=` | 200 ; 400 `VIEW_INVALID` |
+| POST | `/api/v1/admin/reported-listings/{annonceId}/suspend` `{reason}` | 200 ; 400 ; 404 `LISTING_NOT_REPORTED` ; 409 `LISTING_ALREADY_HELD`, `LISTING_ARCHIVED` |
+| POST | `/api/v1/admin/reported-listings/{annonceId}/dismiss` `{reason}` | 200 ; 400 ; 404 ; 409 `AGENCY_DECIDES`, `NO_OPEN_REPORT` |
+| POST | `/api/v1/admin/reported-listings/{annonceId}/release` `{reason}` | 200 ; 400 ; 404 ; 409 `LISTING_NOT_HELD` |
+
+Migration `V204__Platform_reported_listings.sql` : `annonce.platform_held_at`, `annonce.platform_hold_message`, `annonce_report.closed_by_platform`.
+
+Limite : une agence peut créer une nouvelle annonce du même bien ; l'analyse des doublons et un nouveau signalement restent les garde-fous.
+
 ## 10. Notifications
+
+Lot 3 : une suspension et sa levée préviennent l'agence (notification et e-mail aux responsables) ou le propriétaire (WhatsApp ou SMS).
 
 Aucune au lot 1 : l'équipe prévient l'organisation elle-même. Un e-mail automatique sera étudié avec le juriste.
 
@@ -198,6 +227,14 @@ Aucune au lot 1 : l'équipe prévient l'organisation elle-même. Un e-mail autom
 | CA-PLT-009-1 | EX-PLT-009 | Quand l'annuaire ne répond pas, alors la fiche s'affiche et dit que la liste des membres peut être incomplète. |
 | CA-PLT-010-1 | EX-PLT-010 | Étant donné un super-admin sans accès ouvert, alors chaque lecture d'agence répond 403 `SUPPORT_ACCESS_REQUIRED` (balayage de toutes les routes). |
 | CA-PLT-010-2 | EX-PLT-010 | Étant donné un accès ouvert, alors les lectures passent pour cette agence seulement et toute écriture répond 403 `SUPPORT_READ_ONLY`. |
+
+### Lot 3
+
+| ID | Exigence | Critère |
+|---|---|---|
+| CA-PLT-011-1 | EX-PLT-011 | Quand un particulier est signalé, alors un modérateur voit l'annonce et peut écarter le signalement, qui entre au journal. |
+| CA-PLT-012-1 | EX-PLT-012 | Étant donné un signalement écarté par l'agence, quand Atlas suspend, alors l'annonce quitte le portail et l'agence reçoit 400 en la republiant. |
+| CA-PLT-012-2 | EX-PLT-012 | Quand Atlas lève la suspension, alors l'annonce reste hors ligne jusqu'à ce que l'agence la republie. |
 
 ## 13. Indicateurs
 

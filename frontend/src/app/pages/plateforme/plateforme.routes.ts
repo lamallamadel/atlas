@@ -14,6 +14,12 @@ export const PLATEFORME_ROUTES: Routes = [
     data: { animation: 'ModerationPage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
   },
   {
+    path: 'signalements',
+    loadComponent: () => import('./signalements.component').then(m => m.SignalementsComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformReportsPage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
+  },
+  {
     path: 'organisations',
     loadComponent: () => import('./organisations.component').then(m => m.OrganisationsComponent),
     canActivate: [RoleGuard],

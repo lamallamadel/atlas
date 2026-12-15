@@ -226,6 +226,8 @@ class ReportedListingsBackendE2ETest extends BaseBackendE2ETest {
                         jsonPath("$.platformHold.message")
                                 .value("Ce bien n'existe pas à cette adresse"))
                 .andExpect(jsonPath("$.suspension.by").value("Équipe Atlas"));
+        agency("/api/v1/annonces/" + agencyListing.getId(), null)
+                .andExpect(jsonPath("$.updatedBy").value("Équipe Atlas"));
         queue("?view=DISMISSED", "MODERATOR").andExpect(jsonPath("$.totalElements").value(0));
         queue("?view=HELD", "MODERATOR").andExpect(jsonPath("$.totalElements").value(1));
         assertThat(journal.search(AGENCY, "LISTING_SUSPENDED", PageRequest.of(0, 5))).hasSize(1);

@@ -54,6 +54,8 @@ export interface AnnoncePublication {
   };
   transitions: AnnonceTransitionOption[];
   suspension?: { reasonCode: AnnonceSuspendReason; comment?: string; by?: string; at?: string } | null;
+  /** Suspendue par l'équipe Atlas (SF-26) : l'agence ne peut pas la republier. */
+  platformHold?: { since: string; message: string } | null;
   /** Signalements de visiteurs encore à traiter. */
   openReports: number;
 }

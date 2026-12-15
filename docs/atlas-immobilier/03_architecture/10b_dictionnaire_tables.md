@@ -4,7 +4,7 @@
 - Source de vérité : les migrations Flyway ; schéma réel : `\d+ <table>` dans psql
 - Généré par : `python3 scripts/docs/generer_dictionnaire_donnees.py`
 
-144 migrations lues, 143 tables présentes.
+145 migrations lues, 143 tables présentes.
 
 Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut manquer. La colonne `org_id` signale une table cloisonnée par agence.
 
@@ -21,10 +21,10 @@ Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut 
 | `agency_subscription` | V180 | V196 | oui | id, org_id, status, plan, billing_period, extra_users, payment_method, trial_ends_at, paid_until, cancel_at_period_end, stripe_customer_id, stripe_subscription_id, last_notice, created_at, updated_at, founder_until |
 | `agency_zone` | V167 | — | oui | id, org_id, city, district, created_at, updated_at, created_by, updated_by |
 | `analytics_metric` | V117 | — | oui | id, org_id, metric_type, category, metric_date, metric_value, count_value, dimensions, metadata, created_at |
-| `annonce` | V1 | V192, V193, V194, V195 … | oui | id, org_id, title, description, category, city, price, currency, status, created_at, updated_at, created_by, updated_by, photos_json, rules_json, type, address, surface, meta_json, ai_score, ai_score_details, fraud_score, fraud_statut, region, virtual_tour_url, fraud_alertes, duplicate_of_id, duplicate_similarity, duplicate_statut, ai_vision_result, ai_vision_updated_at, property_id, publisher_kind, moderation_status, moderation_note, moderated_by, moderated_at, mandate_id, rooms, bedrooms, bathrooms, floor, total_floors, year_built, furnished, property_condition, land_surface, features_json, latitude, longitude, location_precision, district, video_url, features_index |
+| `annonce` | V1 | V193, V194, V195, V204 … | oui | id, org_id, title, description, category, city, price, currency, status, created_at, updated_at, created_by, updated_by, photos_json, rules_json, type, address, surface, meta_json, ai_score, ai_score_details, fraud_score, fraud_statut, region, virtual_tour_url, fraud_alertes, duplicate_of_id, duplicate_similarity, duplicate_statut, ai_vision_result, ai_vision_updated_at, property_id, publisher_kind, moderation_status, moderation_note, moderated_by, moderated_at, mandate_id, rooms, bedrooms, bathrooms, floor, total_floors, year_built, furnished, property_condition, land_surface, features_json, latitude, longitude, location_precision, district, video_url, features_index, platform_held_at, platform_hold_message |
 | `annonce_dossier_match` | V152 | V153, V154, V155 | oui | id, org_id, annonce_id, dossier_id, score, reasons, alerts, status, notified_at, created_at, updated_at, created_by, updated_by, pitched_at, pitch_channel, pitch_message_id, reply_intent, reply_excerpt, reply_at, reply_message_id, proposed_start, proposed_end, visit_appointment_id, follow_up_kind, follow_up_notified_at, follow_up_done_at |
 | `annonce_media` | V150 | — | oui | id, org_id, annonce_id, media_type, source, storage_path, external_url, file_name, content_type, file_size, position, analysis_status, analysis, analysis_engine, analysis_error, analyzed_at, created_at, updated_at, created_by, updated_by |
-| `annonce_report` | V159 | — | oui | id, org_id, annonce_id, reason_code, comment, reporter_email, ip_address, user_agent, status, resolution, resolution_comment, closed_by, closed_at, created_at |
+| `annonce_report` | V159 | V204 | oui | id, org_id, annonce_id, reason_code, comment, reporter_email, ip_address, user_agent, status, resolution, resolution_comment, closed_by, closed_at, created_at, closed_by_platform |
 | `api_key` | V118 | — | oui | id, org_id, name, key_hash, key_prefix, status, tier, description, scopes, last_used_at, expires_at, created_at, updated_at, created_by, updated_by |
 | `api_usage` | V118 | V189 | oui | id, org_id, api_key_id, usage_date, endpoint, request_count, success_count, error_count, avg_response_time_ms, created_at, updated_at, created_by, updated_by, rate_limited_count |
 | `app_user` | V110 | V110 |  | id, version |

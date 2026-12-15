@@ -106,6 +106,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Plateforme',
     items: [
       { id: 'moderation', label: 'Annonces à vérifier', route: '/plateforme/moderation', icon: 'check', hint: 'Annonces de particuliers et vérifications de comptes', keywords: ['modération'], visible: (c) => c.superAdmin || !!c.moderator },
+      { id: 'signalements', label: 'Annonces signalées', route: '/plateforme/signalements', icon: 'alert-circle', hint: 'Signalements des visiteurs, à écarter ou suspendre', keywords: ['signalement', 'fraude', 'suspendre'], visible: (c) => c.superAdmin || !!c.moderator },
       { id: 'organisations', label: 'Organisations', route: '/plateforme/organisations', icon: 'building', hint: 'Agences et propriétaires, à suspendre ou réactiver', keywords: ['agences', 'propriétaires', 'suspendre'], visible: platform },
       { id: 'demandes-agences', label: 'Demandes d’agences', route: '/plateforme/demandes', icon: 'inbox', hint: 'Demandes d’ouverture reçues par la page d’inscription', keywords: ['inscription', 'nouvelle agence', 'essai'], visible: platform },
       { id: 'zones', label: 'Zones de la bourse', route: '/plateforme/zones', icon: 'map', hint: 'Villes ouvertes à la bourse aux mandats', keywords: ['villes'], visible: platform },

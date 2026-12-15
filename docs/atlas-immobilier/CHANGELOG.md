@@ -1,3 +1,13 @@
+# Changelog — v0.79-console-plateforme-lot3-2026-12-15
+
+**Console de la plateforme, lot 3 (SF-26) : annonces signalées.** Migration V204.
+
+- **File des annonces signalées** (`/plateforme/signalements`), pour le super-administrateur et le modérateur. Les signalements d'annonces de particuliers, que personne ne recevait, y sont traités.
+- **Suspension par Atlas** : possible même si l'agence a écarté le signalement ; l'annonceur lit le message et ne peut pas republier seul. Une agence attend la levée par Atlas, un particulier repasse par la modération.
+- **Alertes** : l'agence (notification, e-mail) ou le propriétaire (WhatsApp, SMS) est prévenu de la suspension et de sa levée.
+- L'annonceur voit « Équipe Atlas » comme auteur ; la personne reste au journal.
+- Routes : `GET /api/v1/admin/reported-listings`, `POST .../{annonceId}/suspend|dismiss|release`.
+
 # Changelog — v0.78-console-plateforme-lot2-2026-12-15
 
 **Console de la plateforme, lot 2 (SF-26) : agences et accès support.** Migration V203 (`agency_request`, `platform_support_access`).

@@ -60,6 +60,19 @@ describe('AnnoncePublicationPanelComponent', () => {
     expect(text).toContain('Pour publier : Manque : Au moins 3 photos');
   });
 
+  it('une annonce suspendue par Atlas montre le message et ce qu’il faut faire', () => {
+    const fixture = create();
+    httpMock.expectOne('/api/v1/annonces/7/publication').flush(publication({
+      status: AnnonceStatus.SUSPENDED,
+      suspension: { reasonCode: 'MOD_SUSPECT_FRAUD', comment: 'Adresse fausse', by: 'Équipe Atlas' },
+      platformHold: { since: '2026-12-15T10:00:00', message: 'Adresse fausse' },
+    }));
+    fixture.detectChanges();
+    const text: string = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('Annonce suspendue par l’équipe Atlas. Adresse fausse');
+    expect(text.match(/Adresse fausse/g)).toHaveLength(1);
+  });
+
   it('publishes through the transitions endpoint and reloads', () => {
     const fixture = create();
     const allowed = publication();

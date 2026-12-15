@@ -179,7 +179,7 @@ describe('Bourse aux mandats', () => {
   });
 
   it('les liens courts des alertes mènent au contact ou à la demande', () => {
-    for (const [ref, target] of [['c12', ['/proprietaire/contacts', '12']], ['d5', ['/proprietaire/demandes', '5']], ['m9', ['/proprietaire/mandats', '9']], ['x', ['/proprietaire']]] as const) {
+    for (const [ref, target] of [['c12', ['/proprietaire/contacts', '12']], ['d5', ['/proprietaire/demandes', '5']], ['m9', ['/proprietaire/mandats', '9']], ['b4', ['/proprietaire/biens', '4']], ['x', ['/proprietaire']]] as const) {
       TestBed.resetTestingModule();
       setup({ ref });
       const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

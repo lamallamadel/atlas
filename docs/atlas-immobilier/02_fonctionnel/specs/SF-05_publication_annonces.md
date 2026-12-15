@@ -45,7 +45,7 @@ Une transition inexistante depuis le statut courant répond 409 ; une transition
 | EX-ANN-001 | La publication doit être refusée tant qu'un critère bloquant manque : titre de 10 caractères, description de 80, transaction, prix, ville, surface, photos (minimum réglable, 3 par défaut) | Livré |
 | EX-ANN-002 | L'écran de l'annonce doit afficher un score de qualité sur 100 et la liste de ce qui manque | Livré |
 | EX-ANN-003 | Un doublon certain ou une suspicion de fraude doit bloquer la publication ; un manager ou un administrateur peut lever le blocage avec une raison, tracée dans l'audit | Livré |
-| EX-ANN-004 | Un signalement reçu du portail doit arriver à l'agence de l'annonce, qui l'écarte ou suspend l'annonce | Livré |
+| EX-ANN-004 | Un signalement reçu du portail doit arriver à l'agence de l'annonce, qui l'écarte ou suspend l'annonce ; Atlas le voit aussi et peut suspendre (SF-26) | Livré |
 | EX-ANN-005 | L'import Excel ou CSV doit d'abord proposer la correspondance des colonnes sans rien écrire, puis créer des brouillons ligne à ligne ; une ligne invalide n'écrit rien | Livré |
 | EX-ANN-006 | Les annonces publiées doivent être diffusées dans les flux XML Mubawab et Avito, lus avec une clé d'API de l'agence | Livré |
 | EX-ANN-007 | Le badge « Vérifié Atlas » doit être ajouté au texte des flux seulement si l'agence est vérifiée | Livré |

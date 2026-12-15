@@ -165,7 +165,7 @@ public class ReportedListingService {
                         annonce.setModerationNote(message);
                     }
                     annonce.setUpdatedAt(LocalDateTime.now());
-                    annonces.save(annonce);
+                    annonces.saveAndFlush(annonce);
                     closeOpen(all, AnnonceReport.RESOLUTION_ANNONCE_SUSPENDED, message);
                     tell(
                             annonce,
@@ -218,7 +218,7 @@ public class ReportedListingService {
                         annonce.setModerationNote(null);
                     }
                     annonce.setUpdatedAt(LocalDateTime.now());
-                    annonces.save(annonce);
+                    annonces.saveAndFlush(annonce);
                     tell(
                             annonce,
                             "Suspension levée par Atlas",
