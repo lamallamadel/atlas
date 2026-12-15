@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Meta, Title } from '@angular/platform-browser';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { vitrinePageMeta } from '../shared/page-meta';
 
 /**
  * Page « Sécurité et données » (vague 2 du plan « 5 CRM »). Règle : rien que le code ne fasse, et
@@ -19,7 +20,7 @@ import { Meta, Title } from '@angular/platform-browser';
   selector: 'app-securite',
   templateUrl: './securite.component.html',
   styleUrls: ['./securite.component.scss'],
-  imports: [RouterLink],
+  imports: [RouterLink, TranslatePipe],
 })
 export class SecuriteComponent {
   readonly blocks = [
@@ -76,10 +77,9 @@ export class SecuriteComponent {
   ];
 
   constructor() {
-    inject(Title).setTitle('Sécurité et données — Atlas Immobilier');
-    inject(Meta).updateTag({
-      name: 'description',
-      content: 'Comment Atlas Immobilier protège les données des agences : séparation des agences, double authentification, rôles, journal des dossiers et export des données.',
-    });
+    vitrinePageMeta(() => ({
+      title: 'Sécurité et données',
+      description: 'Comment Atlas Immobilier protège les données des agences : séparation des agences, double authentification, rôles, journal des dossiers et export des données.',
+    }));
   }
 }

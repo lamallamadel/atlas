@@ -46,7 +46,7 @@ Spring Boot 4.0.3 / Java 25 · Angular 21 · services Python `brain/` (FastAPI) 
 
 | Dossier | Contenu |
 |---|---|
-| `01_cadrage/` | Vision, personas et périmètre, glossaire, marque et domaines, gel du périmètre MVP |
+| `01_cadrage/` | Vision, personas et périmètre, glossaire (français et arabe), marque et domaines, gel du périmètre MVP |
 | `02_fonctionnel/` | Spécifications fonctionnelles, règles métier, nomenclature, écrans |
 | `03_architecture/` | Architecture telle que construite (arc42, C4) : contexte et conteneurs, déploiement, sécurité et isolation des agences, référence API, modèle de données |
 | `03_technique/` | Conceptions détaillées encore valables : machine à états des dossiers, notifications, recherche, droits, audit, données de démo, écrans |

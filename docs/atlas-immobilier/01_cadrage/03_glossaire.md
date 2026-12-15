@@ -7,6 +7,8 @@
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md`  
 - `docs/atlas-immobilier/02_fonctionnel/03_referentiels_workflows_modulables.md`
 
+Termes arabes de la vitrine : voir `06_glossaire_arabe.md`.
+
 ## A
 **Annonce (Annonce)** : bien publié (vente/location) avec médias, prix, géolocalisation, attributs, et règles de qualité.  
 **Agent / Conseiller** : utilisateur opérationnel qui qualifie les Dossiers, planifie RDV et convertit.  

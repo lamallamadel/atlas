@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Meta, Title } from '@angular/platform-browser';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { vitrinePageMeta } from '../shared/page-meta';
 
 /**
  * Page « Intégrations » (vague 3 du plan « 5 CRM », action 14). Règle : seulement ce que
@@ -19,7 +20,7 @@ import { Meta, Title } from '@angular/platform-browser';
   selector: 'app-integrations',
   templateUrl: './integrations.component.html',
   styleUrls: ['./integrations.component.scss'],
-  imports: [RouterLink],
+  imports: [RouterLink, TranslatePipe],
 })
 export class IntegrationsComponent {
   readonly items = [
@@ -68,10 +69,9 @@ export class IntegrationsComponent {
   ];
 
   constructor() {
-    inject(Title).setTitle('Intégrations — Atlas Immobilier');
-    inject(Meta).updateTag({
-      name: 'description',
-      content: 'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda et vos fichiers Excel ou CSV.',
-    });
+    vitrinePageMeta(() => ({
+      title: 'Intégrations',
+      description: 'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda et vos fichiers Excel ou CSV.',
+    }));
   }
 }

@@ -1,22 +1,27 @@
+import { VITRINE_RESSOURCES_AR } from './vitrine-ressources.ar';
+
 /**
- * Traductions arabes de la vitrine (/biz) : en-tête, pied de page, accueil, tarifs, demande de
- * démo et contact. Même principe que {@link PORTAL_AR} : la clé est le texte source français
+ * Traductions arabes de la vitrine (/biz) : en-tête, pied de page et toutes les pages, sauf les
+ * pages légales. Même principe que {@link PORTAL_AR} : la clé est le texte source français
  * exact, la valeur est en arabe standard moderne, chiffres occidentaux comme au Maroc. Les noms
  * Atlas Immobilier, WhatsApp, Mubawab, Avito et les noms des paliers (Essentiel, Agence, Réseau)
- * restent en lettres latines.
+ * restent en lettres latines. Les libellés de l'application pro (menus, boutons) restent en
+ * français, entre isolateurs Unicode, puisque l'application n'est pas traduite.
+ *
+ * Termes retenus : docs/atlas-immobilier/01_cadrage/06_glossaire_arabe.md.
  *
  * Traduction faite sans relecture par une personne de langue maternelle arabe : à faire relire
  * avant de l'annoncer.
  *
- * Les pages qui ne sont pas listées dans {@link VITRINE_AR_PAGES} restent en français ; une note
- * en arabe le dit en haut de la page. Une clé déjà présente dans {@link PORTAL_AR} n'est pas
- * répétée ici.
+ * Une clé déjà présente dans {@link PORTAL_AR} n'est pas répétée ici. Les textes du centre
+ * d'aide, de la formation et des cours CRM sont dans {@link VITRINE_RESSOURCES_AR} ; {@link VITRINE_AR}
+ * réunit les deux.
  */
-export const VITRINE_AR: Record<string, string> = {
+export const VITRINE_PAGES_AR: Record<string, string> = {
   'Agences': 'الوكالات',
   'Promoteurs': 'المنعشون العقاريون',
-  'Fonctions': 'الوظائف',
-  'Intégrations': 'التكاملات',
+  'Fonctions': 'الميزات',
+  'Intégrations': 'الربط بالأدوات',
   'Tarifs': 'الأسعار',
   'Contact': 'اتصل بنا',
   'Portail annonces': 'بوابة الإعلانات',
@@ -25,7 +30,7 @@ export const VITRINE_AR: Record<string, string> = {
   'Essai gratuit 14 jours': 'تجربة مجانية لمدة 14 يومًا',
   'Mode clair': 'الوضع الفاتح',
   'Mode sombre': 'الوضع الداكن',
-  'Menu mobile': 'قائمة الهاتف',
+  'Menu mobile': 'القائمة',
   'La plateforme digitale de l\'immobilier professionnel au Maroc. CRM, portail, rendez-vous.':
     'المنصة الرقمية للعقار المهني في المغرب: إدارة العملاء، بوابة إعلانات، مواعيد.',
   'Solutions': 'الحلول',
@@ -33,8 +38,8 @@ export const VITRINE_AR: Record<string, string> = {
   'Agent': 'الوكيل العقاري',
   'Ressources': 'الموارد',
   'Centre d’aide': 'مركز المساعدة',
-  'Formation à l’outil': 'التكوين على الأداة',
-  'Cours CRM': 'دروس في إدارة العملاء',
+  'Formation à l’outil': 'التكوين على المنصة',
+  'Cours CRM': 'دروس CRM',
   'Nouveautés': 'المستجدات',
   'Changer d’outil': 'تغيير الأداة',
   'Sécurité et données': 'الأمان والبيانات',
@@ -45,20 +50,20 @@ export const VITRINE_AR: Record<string, string> = {
   'Plus de mandats, moins de leads perdus,': 'تفويضات أكثر، وعملاء محتملون أقل ضياعًا،',
   'toute l\'équipe sur WhatsApp': 'والفريق كله على WhatsApp',
   'Chaque demande devient un dossier, attribué à un agent et relancé à temps. Vos échanges WhatsApp restent dans le dossier, et la bourse aux mandats vous amène les propriétaires de votre ville.':
-    'كل طلب يتحول إلى ملف يُسنَد إلى وكيل وتُتابَع مراحله في وقتها. تبقى محادثاتكم على WhatsApp داخل الملف، وتجلب لكم بورصة التفويضات ملاك العقارات في مدينتكم.',
+    'كل طلب يتحول إلى ملف يُسنَد إلى وكيل وتُتابَع مراحله في وقتها. تبقى محادثاتكم على WhatsApp داخل الملف، ويجلب لكم سوق التفويضات ملاك العقارات في مدينتكم.',
   'Essayer 14 jours gratuitement': 'جرّبوا مجانًا لمدة 14 يومًا',
   'Demander une démo gratuite': 'اطلبوا عرضًا توضيحيًا مجانيًا',
   'Voir les tarifs': 'الاطلاع على الأسعار',
   '14 jours gratuits · Sans carte bancaire · Sans engagement':
     '14 يومًا مجانًا · دون بطاقة بنكية · دون التزام',
   'Démo personnalisée · Sans engagement · Réponse sous 24h': 'عرض توضيحي مخصص · دون التزام · رد خلال 24 ساعة',
-  'Profils cibles': 'لمن صُمّم',
+  'Profils cibles': 'الفئات المستهدفة',
   'Fait pour les pros de l\'immo': 'مصمَّم لمهنيي العقار',
   'Atlas Immobilier s\'adapte à votre métier, quelle que soit votre structure.':
     'يتكيّف Atlas Immobilier مع مهنتكم، أيًّا كان حجم مؤسستكم.',
   'Agences immobilières': 'الوكالات العقارية',
   'Centralisez vos annonces, gérez vos agents et suivez vos leads depuis un tableau de bord unifié.':
-    'اجمعوا إعلاناتكم في مكان واحد، وسيّروا وكلاءكم، وتابعوا عملاءكم المحتملين من لوحة قيادة موحّدة.',
+    'اجمعوا إعلاناتكم في مكان واحد، وسيّروا وكلاءكم، وتابعوا عملاءكم المحتملين من لوحة تحكم موحّدة.',
   'Découvrir →': 'اكتشفوا ←',
   'Gérez vos programmes immobiliers, diffusez vos lots disponibles et collectez les réservations en ligne.':
     'سيّروا مشاريعكم العقارية، وانشروا الوحدات المتاحة، واستقبلوا الحجوزات عبر الإنترنت.',
@@ -69,10 +74,10 @@ export const VITRINE_AR: Record<string, string> = {
   'Vous êtes :': 'أنتم:',
   'Pages par rôle': 'صفحات حسب الدور',
   'Promoteur': 'منعش عقاري',
-  'Voir toutes les fonctions': 'عرض جميع الوظائف',
+  'Voir toutes les fonctions': 'عرض جميع الميزات',
   'Ce que vous y gagnez': 'ما الذي تربحونه',
   'Moins de temps perdu, plus d\'affaires conclues': 'وقت ضائع أقل، وصفقات منجزة أكثر',
-  'Toutes ces fonctions sont incluses dans chaque palier.': 'جميع هذه الوظائف مشمولة في كل باقة.',
+  'Toutes ces fonctions sont incluses dans chaque palier.': 'جميع هذه الميزات مشمولة في كل باقة.',
   'Aucun lead oublié': 'لا عميل محتمل منسي',
   'Chaque demande crée un dossier, attribué automatiquement à un agent, avec ses relances et ses rendez-vous.':
     'كل طلب يُنشئ ملفًا يُسنَد تلقائيًا إلى وكيل، مع تذكيراته ومواعيده.',
@@ -81,16 +86,16 @@ export const VITRINE_AR: Record<string, string> = {
     'يراسل الفريق كله العميل عبر WhatsApp Business، ويبقى سجل المحادثة في ملفه.',
   'Des mandats en plus': 'تفويضات إضافية',
   'La bourse aux mandats vous montre les propriétaires de votre ville qui cherchent une agence.':
-    'تعرض عليكم بورصة التفويضات ملاك العقارات في مدينتكم الذين يبحثون عن وكالة.',
-  'Des visites sans aller-retour': 'زيارات دون أخذ ورد',
+    'يعرض عليكم سوق التفويضات ملاك العقارات في مدينتكم الذين يبحثون عن وكالة.',
+  'Des visites sans aller-retour': 'زيارات تُحجَز دون اتصالات متكررة',
   'Les clients réservent une visite en ligne, et chaque rendez-vous s’exporte vers votre agenda.':
-    'يحجز العملاء زيارتهم عبر الإنترنت، ويُصدَّر كل موعد إلى أجندتكم.',
+    'يحجز العملاء زيارتهم عبر الإنترنت، ويُصدَّر كل موعد إلى تقويمكم.',
   'Une agence qui inspire confiance': 'وكالة تبعث على الثقة',
   'Badge Pro Vérifié et page de votre agence sur le portail Atlas Immobilier.':
     'شارة «مهني موثَّق» وصفحة لوكالتكم على بوابة Atlas Immobilier.',
-  'Une équipe pilotée': 'فريق تحت القيادة',
+  'Une équipe pilotée': 'فريق تقودونه بالأرقام',
   'Tableau de bord, rapports envoyés par e-mail et gagnés / perdus, pour voir ce qui marche.':
-    'لوحة قيادة، وتقارير تصل بالبريد الإلكتروني، وصفقات رابحة وخاسرة، لتعرفوا ما الذي ينجح.',
+    'لوحة التحكم، وتقارير تصل بالبريد الإلكتروني، والملفات الناجحة والخاسرة، لتعرفوا ما الذي ينجح.',
   'Commencer': 'ابدؤوا',
   'Voyez ce qu\'Atlas Immobilier change pour votre agence':
     'اكتشفوا ما الذي يغيّره Atlas Immobilier في وكالتكم',
@@ -99,7 +104,7 @@ export const VITRINE_AR: Record<string, string> = {
   'Démo gratuite et personnalisée, sans engagement.': 'عرض توضيحي مجاني ومخصص، دون التزام.',
   'Essayer 14 jours': 'جرّبوا 14 يومًا',
   'Demander ma démo': 'اطلبوا عرضكم التوضيحي',
-  'Annonces publiées': 'إعلان منشور',
+  'Annonces publiées': 'إعلانات منشورة',
   'Fait pour le Maroc': 'مصمَّم للمغرب',
   'Pensé pour la façon dont on travaille ici': 'مصمَّم على طريقة العمل هنا',
   'WhatsApp officiel': 'WhatsApp الرسمي',
@@ -108,7 +113,7 @@ export const VITRINE_AR: Record<string, string> = {
   'Flux Mubawab et Avito': 'تدفق Mubawab وAvito',
   'Atlas Immobilier produit un flux de vos annonces pour Mubawab et Avito, en plus du portail Atlas Immobilier.':
     'يُنتج Atlas Immobilier تدفقًا لإعلاناتكم موجّهًا إلى Mubawab وAvito، إضافة إلى بوابة Atlas Immobilier.',
-  'Bourse aux mandats': 'بورصة التفويضات',
+  'Bourse aux mandats': 'سوق التفويضات',
   'Les propriétaires de votre ville qui cherchent une agence, et vos propositions, au même endroit.':
     'ملاك العقارات في مدينتكم الباحثون عن وكالة، وعروضكم لهم، في مكان واحد.',
   'Facture en dirhams': 'فاتورة بالدرهم',
@@ -117,12 +122,12 @@ export const VITRINE_AR: Record<string, string> = {
   'Tarification simple': 'تسعير بسيط',
   'Plans et tarifs': 'الباقات والأسعار',
   'Toutes les fonctions dans chaque palier : choisissez selon la taille de votre équipe. Essai gratuit 14 jours · Sans engagement · Prix hors taxes.':
-    'جميع الوظائف في كل باقة: اختاروا حسب حجم فريقكم. تجربة مجانية 14 يومًا · دون التزام · الأسعار دون احتساب الضرائب.',
+    'جميع الميزات في كل باقة: اختاروا حسب حجم فريقكم. تجربة مجانية 14 يومًا · دون التزام · الأسعار دون احتساب الضرائب.',
   'Mensuel': 'شهري',
   'Annuel': 'سنوي',
   'Facturation annuelle': 'الفوترة السنوية',
   'Recommandé': 'الموصى به',
-  'Sur devis': 'حسب عرض السعر',
+  'Sur devis': 'حسب عرض سعر خاص',
   '−20 %': 'خصم 20 %',
   'HT par mois · 3 utilisateurs inclus': 'دون احتساب الضرائب شهريًا · 3 مستخدمين مشمولين',
   'HT par mois · 10 utilisateurs inclus': 'دون احتساب الضرائب شهريًا · 10 مستخدمين مشمولين',
@@ -130,7 +135,7 @@ export const VITRINE_AR: Record<string, string> = {
   '3 utilisateurs inclus': '3 مستخدمين مشمولين',
   '10 utilisateurs inclus': '10 مستخدمين مشمولين',
   '30 utilisateurs inclus': '30 مستخدمًا مشمولًا',
-  'Toutes les fonctions incluses': 'جميع الوظائف مشمولة',
+  'Toutes les fonctions incluses': 'جميع الميزات مشمولة',
   'WhatsApp Business dans le dossier client, pour toute l’équipe':
     'WhatsApp Business داخل ملف العميل، للفريق كله',
   'CRM, pipeline, relances et visites réservées en ligne':
@@ -139,10 +144,10 @@ export const VITRINE_AR: Record<string, string> = {
   'ou demander une démo': 'أو اطلبوا عرضًا توضيحيًا',
   'Aucune commission sur vos ventes · Pas de frais d’installation · Facture en dirhams · Sans engagement':
     'لا عمولة على مبيعاتكم · لا رسوم تركيب · فاتورة بالدرهم · دون التزام',
-  'Masquer le détail des fonctions': 'إخفاء تفاصيل الوظائف',
+  'Masquer le détail des fonctions': 'إخفاء تفاصيل الميزات',
   'Toutes les fonctions sont incluses dans chaque palier ; seuls les utilisateurs inclus changent.':
-    'جميع الوظائف مشمولة في كل باقة؛ ولا يتغير إلا عدد المستخدمين المشمولين.',
-  'Fonction': 'الوظيفة',
+    'جميع الميزات مشمولة في كل باقة؛ ولا يتغير إلا عدد المستخدمين المشمولين.',
+  'Fonction': 'الميزة',
   'Limites': 'الحدود',
   'Inclus': 'مشمول',
   'Utilisateurs inclus': 'المستخدمون المشمولون',
@@ -153,12 +158,15 @@ export const VITRINE_AR: Record<string, string> = {
   'Utilisateur supplémentaire, sur tous les paliers': 'مستخدم إضافي، في جميع الباقات',
   'Abonnement annuel': 'اشتراك سنوي',
   'Prix fondateur': 'سعر المؤسسين',
-  'Moitié prix pendant vos 12 premiers mois, pour toutes les agences qui s’abonnent pendant l’offre de lancement.': 'نصف السعر خلال أول 12 شهرًا، لكل الوكالات التي تشترك خلال عرض الإطلاق.',
+  'Moitié prix pendant vos 12 premiers mois, pour toutes les agences qui s’abonnent pendant l’offre de lancement.':
+    'نصف السعر خلال أول 12 شهرًا، لكل الوكالات التي تشترك خلال عرض الإطلاق.',
   'Prix fondateur les 12 premiers mois, puis': 'سعر المؤسسين خلال أول 12 شهرًا، ثم',
-  'Prix fondateur, pour toutes les agences qui s’abonnent pendant l’offre de lancement': 'سعر المؤسسين، لكل الوكالات التي تشترك خلال عرض الإطلاق',
+  'Prix fondateur, pour toutes les agences qui s’abonnent pendant l’offre de lancement':
+    'سعر المؤسسين، لكل الوكالات التي تشترك خلال عرض الإطلاق',
   '−50 % pendant 12 mois': 'خصم 50 % خلال 12 شهرًا',
   'Comment fonctionne le prix fondateur ?': 'كيف يعمل سعر المؤسسين؟',
-  "Toute agence qui choisit son palier pendant l'offre de lancement paie moitié prix pendant ses 12 premiers mois payés, à partir de la fin de l'essai. Il n'y a pas de nombre limité d'agences. La remise s'ajoute à celle de l'abonnement annuel. Ensuite, le prix du palier s'applique.": 'كل وكالة تختار باقتها خلال عرض الإطلاق تؤدي نصف السعر خلال أول 12 شهرًا مؤدّى عنها، ابتداءً من نهاية الفترة التجريبية. لا يوجد حد لعدد الوكالات. يُضاف هذا الخصم إلى خصم الاشتراك السنوي. بعد ذلك يُطبَّق سعر الباقة.',
+  'Toute agence qui choisit son palier pendant l\'offre de lancement paie moitié prix pendant ses 12 premiers mois payés, à partir de la fin de l\'essai. Il n\'y a pas de nombre limité d\'agences. La remise s\'ajoute à celle de l\'abonnement annuel. Ensuite, le prix du palier s\'applique.':
+    'كل وكالة تختار باقتها خلال عرض الإطلاق تؤدي نصف السعر خلال أول 12 شهرًا مؤدّى عنها، ابتداءً من نهاية الفترة التجريبية. لا يوجد حد لعدد الوكالات. يُضاف هذا الخصم إلى خصم الاشتراك السنوي. بعد ذلك يُطبَّق سعر الباقة.',
   'Paiement par carte bancaire ou par virement sur facture':
     'الأداء بالبطاقة البنكية أو بالتحويل بناءً على فاتورة',
   'Au choix': 'حسب اختياركم',
@@ -168,13 +176,13 @@ export const VITRINE_AR: Record<string, string> = {
   'Questions fréquentes': 'أسئلة متكررة',
   'Comment fonctionne la période d\'essai ?': 'كيف تعمل فترة التجربة؟',
   'Vous avez 14 jours d\'essai gratuit, toutes fonctions comprises, sans carte bancaire. Choisissez votre palier avant la fin de l\'essai pour continuer sans interruption.':
-    'لديكم 14 يومًا من التجربة المجانية بجميع الوظائف ودون بطاقة بنكية. اختاروا باقتكم قبل نهاية التجربة لتواصلوا دون انقطاع.',
+    'لديكم 14 يومًا من التجربة المجانية بجميع الميزات ودون بطاقة بنكية. اختاروا باقتكم قبل نهاية التجربة لتواصلوا دون انقطاع.',
   'Que se passe-t-il si je ne paie pas à temps ?': 'ماذا يحدث إذا لم أؤدِّ في الوقت المحدد؟',
   'Vous gardez un accès complet pendant 7 jours après l\'échéance. Ensuite, l\'agence passe en lecture seule : vos données restent visibles, vos annonces en ligne et les demandes de vos clients continuent d\'arriver, mais rien ne peut être créé ni modifié avant le règlement.':
     'تحتفظون بولوج كامل لمدة 7 أيام بعد تاريخ الاستحقاق. بعد ذلك تنتقل الوكالة إلى وضع القراءة فقط: تبقى بياناتكم ظاهرة، وتبقى إعلاناتكم منشورة، وتستمر طلبات عملائكم في الوصول، لكن لا يمكن إنشاء أي شيء أو تعديله قبل الأداء.',
   'Puis-je changer de palier en cours d\'abonnement ?': 'هل يمكنني تغيير الباقة أثناء الاشتراك؟',
   'Oui, à tout moment depuis Paramètres → Abonnement. Le nouveau palier s\'applique à la prochaine échéance.':
-    'نعم، في أي وقت من الإعدادات ← الاشتراك. وتُطبَّق الباقة الجديدة عند الاستحقاق القادم.',
+    'نعم، في أي وقت من \u2068Paramètres → Abonnement\u2069. وتُطبَّق الباقة الجديدة عند الاستحقاق القادم.',
   'Comment payer ?': 'كيف أؤدي؟',
   'Par carte bancaire (prélèvement automatique à chaque échéance) ou par virement : une facture en dirhams, TVA comprise, vous est envoyée avant chaque échéance avec le RIB d\'Atlas.':
     'بالبطاقة البنكية (اقتطاع تلقائي عند كل استحقاق) أو بالتحويل البنكي: تصلكم قبل كل استحقاق فاتورة بالدرهم، شاملة للضريبة على القيمة المضافة، مع رقم الحساب البنكي لـ Atlas.',
@@ -189,7 +197,7 @@ export const VITRINE_AR: Record<string, string> = {
     'بيانات وكالتكم ملك لها وحدها. ولا يصل إليها كل مستخدم إلا حسب دوره: فالوكيل لا يرى إلا ملفاته. وتحمي المصادقة الثنائية الحسابات. وسيُذكر مزوّد الاستضافة ومكانها في صفحة الأمان والبيانات قبل افتتاح المنصة.',
   'Puis-je récupérer mes données et partir ?': 'هل يمكنني استرجاع بياناتي والمغادرة؟',
   'Oui. Depuis Paramètres → Export des données, un administrateur télécharge toutes les données de l\'agence, et la liste des leads s\'exporte en CSV. L\'abonnement mensuel est sans engagement.':
-    'نعم. من الإعدادات ← تصدير البيانات، يحمّل المسؤول جميع بيانات الوكالة، وتُصدَّر قائمة العملاء المحتملين بصيغة CSV. والاشتراك الشهري دون التزام.',
+    'نعم. من \u2068Paramètres → Export des données\u2069، يحمّل المسؤول جميع بيانات الوكالة، وتُصدَّر قائمة العملاء المحتملين بصيغة CSV. والاشتراك الشهري دون التزام.',
   'Abonnement, factures et export des données': 'الاشتراك والفواتير وتصدير البيانات',
   'Comment passer de mon outil actuel à Atlas Immobilier ?':
     'كيف أنتقل من أداتي الحالية إلى Atlas Immobilier؟',
@@ -200,7 +208,7 @@ export const VITRINE_AR: Record<string, string> = {
   'Changer d\'outil': 'تغيير الأداة',
   'Qui m\'aide si je bloque ?': 'من يساعدني إذا واجهت صعوبة؟',
   'Le centre d\'aide et la formation à l\'outil répondent aux questions courantes, pas à pas. Pour le reste, notre équipe vous répond par le formulaire de contact.':
-    'يجيب مركز المساعدة والتكوين على الأداة عن الأسئلة الشائعة خطوة بخطوة. ولغير ذلك، يرد عليكم فريقنا عبر استمارة الاتصال.',
+    'يجيب مركز المساعدة والتكوين على المنصة عن الأسئلة الشائعة خطوة بخطوة. ولغير ذلك، يرد عليكم فريقنا عبر استمارة الاتصال.',
   'Ouvrir le centre d\'aide': 'فتح مركز المساعدة',
   'Toujours des questions ?': 'هل لديكم أسئلة أخرى؟',
   'Notre équipe vous répond sous 24h pour vous aider à choisir la solution adaptée.':
@@ -209,23 +217,23 @@ export const VITRINE_AR: Record<string, string> = {
   'WhatsApp': 'WhatsApp',
   'Propriétaires et mandats': 'الملاك والتفويضات',
   'Équipe': 'الفريق',
-  'Pilotage': 'القيادة',
+  'Pilotage': 'التتبع والتقارير',
   'Données et intégrations': 'البيانات والربط بالأدوات',
   'Annonces et page de l’agence sur le portail Atlas Immobilier':
     'الإعلانات وصفحة الوكالة على بوابة Atlas Immobilier',
   'Badge Pro Vérifié': 'شارة «مهني موثَّق»',
   'Dossiers clients, pipeline et fil d’activité': 'ملفات العملاء، مسار الملفات وسجل النشاط',
   'Recherche, tâches et relances': 'البحث والمهام والتذكيرات',
-  'Agenda, rendez-vous et export vers votre agenda': 'الأجندة والمواعيد والتصدير إلى أجندتكم',
+  'Agenda, rendez-vous et export vers votre agenda': 'التقويم والمواعيد والتصدير إلى تقويمكم',
   'Réservation de visites en ligne': 'حجز الزيارات عبر الإنترنت',
-  'Accusé de réception automatique des contacts': 'إشعار تلقائي بالاستلام لجهات الاتصال',
+  'Accusé de réception automatique des contacts': 'رد تلقائي يؤكد استلام طلبات الاتصال',
   'Import des leads': 'استيراد العملاء المحتملين',
   'Import des leads et des annonces depuis Excel ou CSV':
     'استيراد العملاء المحتملين والإعلانات من Excel أو CSV',
   'Suggestions d’action sur les dossiers': 'اقتراحات إجراءات على الملفات',
   'WhatsApp Business par l’API officielle de Meta, dans le dossier client':
     'WhatsApp Business عبر الواجهة البرمجية الرسمية لـ Meta، داخل ملف العميل',
-  'Bourse aux mandats et profil de l’agence': 'بورصة التفويضات وملف الوكالة التعريفي',
+  'Bourse aux mandats et profil de l’agence': 'سوق التفويضات وملف الوكالة التعريفي',
   'Zones couvertes par l’agence': 'المناطق التي تغطيها الوكالة',
   'Espace propriétaire : suivi du mandat et des contacts': 'فضاء المالك: متابعة التفويض وجهات الاتصال',
   'Espace client ouvert par un lien': 'فضاء العميل يُفتح عبر رابط',
@@ -234,9 +242,9 @@ export const VITRINE_AR: Record<string, string> = {
   'Distribution automatique des leads': 'توزيع تلقائي للعملاء المحتملين',
   'Validation des changements d’étape par un manager': 'مصادقة مدير على تغيير المراحل',
   'Règles et modèles d’étapes': 'قواعد ونماذج المراحل',
-  'Tableau de bord et rapports': 'لوحة القيادة والتقارير',
+  'Tableau de bord et rapports': 'لوحة التحكم والتقارير',
   'Rapports envoyés par e-mail': 'تقارير تُرسَل بالبريد الإلكتروني',
-  'Gagnés / perdus': 'الصفقات الرابحة / الخاسرة',
+  'Gagnés / perdus': 'الملفات الناجحة / الخاسرة',
   'Parcours des dossiers étape par étape': 'مسار الملفات مرحلة بمرحلة',
   'Compromis et conditions suspensives': 'الوعد بالبيع والشروط الواقفة',
   'Export de vos données': 'تصدير بياناتكم',
@@ -269,7 +277,7 @@ export const VITRINE_AR: Record<string, string> = {
   'Démo personnalisée': 'عرض توضيحي مخصص',
   '45 min pour découvrir la plateforme avec vos vrais cas d\'usage.':
     '45 دقيقة لاكتشاف المنصة انطلاقًا من حالاتكم الفعلية.',
-  'Offre sur mesure': 'عرض على المقاس',
+  'Offre sur mesure': 'باقة حسب الطلب',
   'Proposition adaptée à votre structure, plan et add-ons inclus.':
     'عرض ملائم لمؤسستكم، يشمل الباقة والخيارات الإضافية.',
   'Inclus dans la démo': 'يشمله العرض التوضيحي',
@@ -279,7 +287,7 @@ export const VITRINE_AR: Record<string, string> = {
   '✓ Devis personnalisé': '✓ عرض سعر مخصص',
   'Publication d\'annonces': 'نشر الإعلانات',
   'CRM & leads': 'إدارة العملاء والعملاء المحتملون',
-  'Agenda & visites': 'الأجندة والزيارات',
+  'Agenda & visites': 'التقويم والزيارات',
   'WhatsApp Business': 'WhatsApp Business',
   'Analytiques': 'التحليلات',
   'Multi-agences': 'تعدد الوكالات',
@@ -322,13 +330,479 @@ export const VITRINE_AR: Record<string, string> = {
   'Support technique': 'الدعم التقني',
   'Partenariat': 'شراكة',
   'Autre sujet': 'موضوع آخر',
+
+  // Pages ajoutées : agences, promoteurs, pages par rôle, fonctions, changer d'outil, sécurité,
+  // nouveautés, intégrations, captures, vidéos et gabarits des ressources.
+  '→': '←',
+  ' :': ':',
+  'Oui': 'نعم',
+  'Non': 'لا',
+  'Karim Alaoui': 'كريم العلوي',
+  'Casablanca, Maroc': 'الدار البيضاء، المغرب',
+  'Le produit en images': 'المنصة بالصور',
+  'Le produit en vidéo': 'المنصة بالفيديو',
+  'Capture à venir': 'لقطة شاشة قادمة',
+  'Capture à venir : {titre}': 'لقطة شاشة قادمة: {titre}',
+  'Vidéo à venir': 'فيديو قادم',
+  'Vidéo à venir : {titre}': 'فيديو قادم: {titre}',
+  'Voyez Atlas Immobilier avant de l’essayer': 'شاهدوا Atlas Immobilier قبل تجربته',
+  'Voyez Atlas Immobilier en action': 'شاهدوا Atlas Immobilier وهو يعمل',
+  'Toutes les fonctions': 'جميع الميزات',
+  'Pas encore disponible': 'غير متاح بعد',
+  'Nous écrire →': 'راسلونا ←',
+  'Solution Agences': 'حل الوكالات',
+  'Atlas Immobilier pour les agences': 'Atlas Immobilier للوكالات العقارية',
+  'Plus de mandats grâce à la bourse aux mandats, des leads suivis jusqu\'à la signature et toute l\'équipe sur WhatsApp : un CRM pensé pour les agences marocaines.':
+    'تفويضات أكثر بفضل سوق التفويضات، وعملاء محتملون تُتابَع ملفاتهم حتى التوقيع، والفريق كله على WhatsApp: نظام CRM صُمّم للوكالات المغربية.',
+  'Demander une démo agences': 'اطلبوا عرضًا توضيحيًا للوكالات',
+  'Ce que vos agents verront chaque jour': 'ما سيراه وكلاؤكم كل يوم',
+  'Une journée d’agence dans Atlas Immobilier': 'يوم عمل في وكالة على Atlas Immobilier',
+  'Une page pour chaque rôle :': 'صفحة لكل دور:',
+  'Directeur d’agence →': 'مدير الوكالة ←',
+  'Agent →': 'الوكيل العقاري ←',
+  'Venir d’Excel ou d’un autre outil →': 'الانتقال من Excel أو من أداة أخرى ←',
+  'La bourse aux mandats vous montre les propriétaires de votre ville qui cherchent une agence ; vous leur faites votre proposition.':
+    'يعرض عليكم سوق التفويضات ملاك العقارات في مدينتكم الذين يبحثون عن وكالة، فتقدّمون لهم عرضكم.',
+  'Toute l’équipe sur WhatsApp': 'الفريق كله على WhatsApp',
+  'WhatsApp Business dans le dossier de chaque client : l’historique reste dans le dossier, visible par l’équipe.':
+    'WhatsApp Business داخل ملف كل عميل: يبقى سجل المحادثة في الملف، ويطّلع عليه الفريق.',
+  'Des leads distribués et suivis': 'عملاء محتملون يُوزَّعون ويُتابَعون',
+  'Chaque lead est attribué à un agent, avec ses relances ; chaque agent ne voit que ses dossiers.':
+    'يُسنَد كل عميل محتمل إلى وكيل مع متابعاته، ولا يرى كل وكيل إلا ملفاته.',
+  'Vos annonces partout': 'إعلاناتكم في كل مكان',
+  'Portail Atlas Immobilier avec la page de l’agence, et un flux de vos annonces pour Mubawab et Avito.':
+    'بوابة Atlas Immobilier مع صفحة الوكالة، وتدفق لإعلاناتكم موجّه إلى Mubawab وAvito.',
+  'La confiance des acheteurs': 'ثقة المشترين',
+  'Le badge Pro Vérifié, visible par tous les acheteurs sur le portail.':
+    'شارة «مهني موثَّق»، يراها جميع المشترين على البوابة.',
+  'Une agence pilotée': 'وكالة تقودونها بالأرقام',
+  'Tableau de bord et rapports hebdomadaires envoyés par e-mail, pour voir ce qui marche.':
+    'لوحة التحكم وتقارير أسبوعية تصل بالبريد الإلكتروني، لتعرفوا ما الذي ينجح.',
+  'Solution Promoteurs': 'حل المنعشين العقاريين',
+  'Atlas Immobilier pour les promoteurs': 'Atlas Immobilier للمنعشين العقاريين',
+  'Publiez vos programmes avec leur visite 3D, laissez les acheteurs simuler leur crédit et réserver un lot en ligne, et suivez chaque programme depuis le même CRM.':
+    'انشروا مشاريعكم مع جولتها الافتراضية ثلاثية الأبعاد، ودعوا المشترين يحاكون قروضهم ويحجزون وحدة عبر الإنترنت، وتابعوا كل مشروع من نظام CRM نفسه.',
+  'Demander une démo promoteurs': 'اطلبوا عرضًا توضيحيًا للمنعشين العقاريين',
+  'Voir les programmes en ligne': 'عرض المشاريع المنشورة',
+  'Ce que voient vos acheteurs': 'ما يراه مشتروكم',
+  'Un programme neuf dans Atlas Immobilier': 'مشروع سكني جديد على Atlas Immobilier',
+  'Ajoutez la visite 3D du programme et de chaque lot (Matterport, Kuula, Momento360, CloudPano, YouTube, Vimeo) : elle s’affiche sur la page publique du programme.':
+    'أضيفوا الجولة الافتراضية ثلاثية الأبعاد للمشروع ولكل وحدة (Matterport وKuula وMomento360 وCloudPano وYouTube وVimeo): تظهر في الصفحة العمومية للمشروع.',
+  'Sur la page du programme, l’acheteur calcule sa mensualité à partir du prix du lot, de son apport, du taux de sa banque et de la durée.':
+    'في صفحة المشروع، يحسب المشتري قسطه الشهري انطلاقًا من ثمن الوحدة ومساهمته الشخصية وسعر الفائدة لدى بنكه والمدة.',
+  'Réservation en ligne par l’acheteur': 'الحجز عبر الإنترنت من طرف المشتري',
+  'L’acheteur réserve un lot disponible depuis le portail : le lot est bloqué 7 jours, le dossier arrive dans votre CRM et l’agence est alertée pour confirmer la vente.':
+    'يحجز المشتري وحدة متاحة من البوابة: تُجمَّد الوحدة 7 أيام، ويصل الملف إلى نظام CRM لديكم، وتتوصل الوكالة بتنبيه لتأكيد البيع.',
+  'Statistiques par programme': 'إحصاءات كل مشروع',
+  'Consultations de la page publique, réservations en ligne et par l’agence, ventes confirmées, lots vendus et montant des ventes.':
+    'مشاهدات الصفحة العمومية، والحجوزات عبر الإنترنت ومن طرف الوكالة، والمبيعات المؤكدة، والوحدات المبيعة، وقيمة المبيعات.',
+  'Programmes et lots': 'المشاريع والوحدات',
+  'Chaque programme avec ses lots : type, surface, étage, prix, et ce qui reste disponible.':
+    'كل مشروع بوحداته: النوع والمساحة والطابق والثمن، وما بقي متاحًا.',
+  'Réservations suivies': 'حجوزات تحت المتابعة',
+  'Réservez un lot pour un acheteur, notez l’acompte, confirmez la vente ; sans confirmation sous 7 jours, le lot se libère.':
+    'احجزوا وحدة لمشترٍ، وسجّلوا التسبيق، وأكّدوا البيع؛ وإذا لم يُؤكَّد خلال 7 أيام، تعود الوحدة متاحة.',
+  'Vos acheteurs dans le CRM': 'مشتروكم في نظام CRM',
+  'Chaque acheteur est un dossier : relances, rendez-vous, appels et messages WhatsApp au même endroit.':
+    'لكل مشترٍ ملف: المتابعات والمواعيد والمكالمات ورسائل WhatsApp في مكان واحد.',
+  'Diffusion des annonces': 'نشر الإعلانات',
+  'Publiez sur le portail Atlas Immobilier, avec un flux d’annonces pour Mubawab et Avito.':
+    'انشروا على بوابة Atlas Immobilier، مع تدفق إعلانات موجّه إلى Mubawab وAvito.',
+  'Autres rôles': 'أدوار أخرى',
+  'Pour le directeur d’agence': 'لمدير الوكالة',
+  'Sachez où en est chaque dossier, sans le demander à l’équipe':
+    'اعرفوا أين وصل كل ملف، دون أن تسألوا الفريق',
+  'Les leads vont au bon agent selon vos règles, les étapes importantes passent par un manager, et les rapports montrent ce qui avance et ce qui se perd.':
+    'يصل كل عميل محتمل إلى الوكيل المناسب وفق قواعدكم، وتمر المراحل المهمة عبر المدير، وتُظهر التقارير ما يتقدم وما يضيع.',
+  'Atlas Immobilier pour le directeur d’agence : distribution des leads, validation par un manager, rapports par e-mail, gagnés et perdus, rôles et export des données.':
+    'Atlas Immobilier لمدير الوكالة: توزيع العملاء المحتملين، ومصادقة المدير، وتقارير بالبريد الإلكتروني، والملفات الناجحة والخاسرة، والأدوار وتصدير البيانات.',
+  'Des leads distribués selon vos règles': 'عملاء محتملون يُوزَّعون وفق قواعدكم',
+  'File partagée, agent de l’annonce ou tour de rôle : vous choisissez qui reçoit chaque nouveau contact.':
+    'قائمة مشتركة، أو وكيل الإعلان، أو التناوب: أنتم من يختار من يتلقى كل طلب جديد.',
+  'Choisir la distribution des leads': 'اختيار طريقة توزيع العملاء المحتملين',
+  'Les étapes clés validées': 'مصادقة على المراحل الأساسية',
+  'Les passages de statut que vous décidez attendent l’accord d’un manager avant d’être appliqués.':
+    'تنتظر تغييرات الحالة التي تحددونها موافقة المدير قبل تطبيقها.',
+  'Suivre un dossier et ses passages à valider': 'متابعة الملف والتغييرات التي تنتظر المصادقة',
+  'Une équipe pilotée avec des chiffres': 'فريق تقودونه بالأرقام',
+  'Tableau de bord, rapports envoyés par e-mail, dossiers gagnés et perdus avec leur raison, parcours des dossiers étape par étape.':
+    'لوحة التحكم، وتقارير تصل بالبريد الإلكتروني، والملفات الناجحة والخاسرة مع أسبابها، ومسار الملفات مرحلة بمرحلة.',
+  'Formation : piloter l’agence': 'التكوين: قيادة الوكالة',
+  'Chacun ses dossiers, l’agence garde tout': 'لكلٍّ ملفاته، والوكالة تحتفظ بكل شيء',
+  'Rôles Administrateur, Manager et Agent ; chaque agent peut ne voir que ses dossiers. Quand un agent part, vous désactivez son compte : ses dossiers restent dans l’agence et vous les réattribuez.':
+    'أدوار المسؤول والمدير والوكيل، ويمكن أن يقتصر كل وكيل على رؤية ملفاته. وحين يغادر وكيل، تعطّلون حسابه: تبقى ملفاته في الوكالة وتسندونها إلى غيره.',
+  'Une fois l’agence vérifiée, la bourse aux mandats vous montre les propriétaires de vos villes qui cherchent une agence.':
+    'بعد توثيق الوكالة، يعرض عليكم سوق التفويضات ملاك العقارات في مدنكم الذين يبحثون عن وكالة.',
+  'Recevoir des mandats par la bourse': 'تلقّي تفويضات عبر السوق',
+  'Vos données à vous': 'بياناتكم ملك لكم',
+  'L’administrateur exporte toutes les données de l’agence quand il le veut, et la liste des leads s’exporte en CSV.':
+    'يصدّر المسؤول جميع بيانات الوكالة متى شاء، وتُصدَّر قائمة العملاء المحتملين بصيغة CSV.',
+  'Ce que vous verrez chaque matin': 'ما سترونه كل صباح',
+  'Pour l’agent immobilier': 'للوكيل العقاري',
+  'Vos clients, vos messages et vos visites au même endroit': 'عملاؤكم ورسائلكم وزياراتكم في مكان واحد',
+  'Chaque client a son dossier, avec ses messages WhatsApp et ses rendez-vous. Une page vous dit qui attend une réponse, et vos visites arrivent dans votre agenda.':
+    'لكل عميل ملفه، برسائل WhatsApp ومواعيده. وتخبركم صفحة واحدة بمن ينتظر ردًا، وتصل زياراتكم إلى تقويمكم.',
+  'Atlas Immobilier pour l’agent : dossiers clients, WhatsApp dans le dossier, relances et visites, visites réservées en ligne et agenda exporté.':
+    'Atlas Immobilier للوكيل العقاري: ملفات العملاء، وWhatsApp داخل الملف، والمتابعات والزيارات، والزيارات المحجوزة عبر الإنترنت، وتصدير المواعيد إلى التقويم.',
+  'Un dossier par client': 'ملف لكل عميل',
+  'Coordonnées, échanges, rendez-vous et biens proposés : tout l’historique du client, de Nouveau à Gagné.':
+    'معلومات الاتصال والمراسلات والمواعيد والعقارات المقترحة: سجل العميل كاملًا، من «جديد» إلى «ناجح».',
+  'Suivre un dossier': 'متابعة الملف',
+  'WhatsApp depuis le dossier': 'WhatsApp من داخل الملف',
+  'Vous écrivez au client sur WhatsApp Business depuis son dossier ; si un collègue reprend le client, il voit toute la conversation.':
+    'تراسلون العميل عبر WhatsApp Business من ملفه؛ وإذا تسلّم زميل العميل، يرى المحادثة كلها.',
+  'Écrire au client sur WhatsApp': 'مراسلة العميل عبر WhatsApp',
+  'Personne sans réponse': 'لا أحد دون رد',
+  'Relances et visites liste les clients qui attendent une réponse et les visites à planifier. Quand elle affiche « Rien ne vous attend », vous êtes à jour.':
+    'تعرض صفحة \u2068Relances et visites\u2069 العملاء الذين ينتظرون ردًا والزيارات التي يجب برمجتها. وحين تعرض «\u2068Rien ne vous attend\u2069»، فأنتم على اطلاع بكل شيء.',
+  'Les clients réservent une visite en ligne, et vos rendez-vous Atlas s’affichent dans Google Agenda, Outlook ou Apple Calendrier.':
+    'يحجز العملاء زيارتهم عبر الإنترنت، وتظهر مواعيدكم في Atlas داخل Google Agenda أو Outlook أو Apple Calendrier.',
+  'Voir vos rendez-vous dans votre agenda': 'عرض مواعيدكم في تقويمكم',
+  'Vos annonces publiées vite': 'إعلاناتكم تُنشر بسرعة',
+  'Vous publiez vos biens sur le portail Atlas Immobilier, sur la page de votre agence.':
+    'تنشرون عقاراتكم على بوابة Atlas Immobilier، في صفحة وكالتكم.',
+  'Formation : publier et diffuser une annonce': 'التكوين: نشر الإعلان وتوزيعه',
+  'Une journée type, pas à pas': 'يوم نموذجي، خطوة بخطوة',
+  'La formation montre comment enchaîner nouveaux leads, relances et visites dans la journée.':
+    'يبيّن التكوين كيف تتعاقب خلال اليوم معالجة العملاء المحتملين الجدد والمتابعات والزيارات.',
+  'Formation : la journée type d’un agent': 'التكوين: يوم نموذجي للوكيل',
+  'Ce que vous verrez chaque jour': 'ما سترونه كل يوم',
+  'Tout ce que fait Atlas Immobilier': 'كل ما يقدّمه Atlas Immobilier',
+  'Toutes ces fonctions sont incluses dans chaque offre, de l’Essentiel au Réseau : seul le nombre d’utilisateurs change.':
+    'جميع هذه الميزات مشمولة في كل باقة، من Essentiel إلى Réseau: لا يتغير سوى عدد المستخدمين.',
+  'Catégories de fonctions': 'فئات الميزات',
+  'Pour aller plus loin': 'للمزيد',
+  'Voyez-les sur vos propres cas': 'شاهدوها على حالاتكم الفعلية',
+  'Vos biens en ligne sur le portail Atlas Immobilier, avec la page de votre agence.':
+    'عقاراتكم منشورة على بوابة Atlas Immobilier، مع صفحة وكالتكم.',
+  'Diffuser vos annonces sur Mubawab et Avito (flux)': 'نشر إعلاناتكم على Mubawab وAvito (تدفق)',
+  'Chaque demande devient un dossier qui avance d’étape en étape, avec ses relances et ses visites.':
+    'كل طلب يتحول إلى ملف يتقدم من مرحلة إلى أخرى، مع متابعاته وزياراته.',
+  'Toute l’équipe écrit au client depuis son dossier, et l’historique reste dans l’agence.':
+    'يراسل الفريق كله العميل من ملفه، ويبقى السجل في الوكالة.',
+  'Des propriétaires de votre ville qui cherchent une agence, et un espace pour suivre leur mandat.':
+    'ملاك من مدينتكم يبحثون عن وكالة، وفضاء لمتابعة تفويضهم.',
+  'Des rôles clairs, des leads distribués selon vos règles et des étapes validées par un manager.':
+    'أدوار واضحة، وعملاء محتملون يُوزَّعون وفق قواعدكم، ومراحل يصادق عليها المدير.',
+  'Ce qui marche, ce qui bloque et où se perdent les dossiers, sans tableur.':
+    'ما ينجح، وما يتعثر، وأين تضيع الملفات، دون جداول بيانات.',
+  'Le compromis et ses conditions suspensives suivis dans le dossier, jusqu’à la signature.':
+    'الوعد بالبيع وشروطه الواقفة تحت المتابعة داخل الملف، حتى التوقيع.',
+  'Formation : traiter un lead de bout en bout': 'التكوين: معالجة عميل محتمل من البداية إلى النهاية',
+  'Vos données restent les vôtres : vous les exportez quand vous voulez.':
+    'بياناتكم تبقى ملكًا لكم: تصدّرونها متى شئتم.',
+  'Pages légales en arabe : elles restent en français tant que leur texte n’est pas validé.':
+    'الصفحات القانونية بالعربية: تبقى بالفرنسية إلى أن يُعتمد نصها.',
+  'Application mobile publiée dans les stores.': 'تطبيق الهاتف منشورًا في متاجر التطبيقات.',
+  'Toutes les fonctions d’Atlas Immobilier, incluses dans chaque offre : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données.':
+    'جميع ميزات Atlas Immobilier، مشمولة في كل باقة: الملفات والمتابعات، وWhatsApp، وسوق التفويضات، والفريق، وقيادة الوكالة، وتصدير البيانات.',
+  'Le pipeline des dossiers': 'مسار الملفات',
+  'Chaque demande devient un dossier qui avance d’étape en étape, de Nouveau à Gagné.':
+    'كل طلب يتحول إلى ملف يتقدم من مرحلة إلى أخرى، من «جديد» إلى «ناجح».',
+  'Une colonne par étape': 'عمود لكل مرحلة',
+  'Le filtre par agent': 'التصفية حسب الوكيل',
+  'La source de chaque prospect': 'مصدر كل عميل محتمل',
+  'Pipeline des dossiers dans Atlas Immobilier, une colonne par étape':
+    'مسار الملفات في Atlas Immobilier، عمود لكل مرحلة',
+  'Le dossier client, avec WhatsApp': 'ملف العميل، مع WhatsApp',
+  'Messages WhatsApp, appels, rendez-vous et notes dans le fil du dossier, visibles par l’équipe.':
+    'رسائل WhatsApp والمكالمات والمواعيد والملاحظات في سجل الملف، ويطّلع عليها الفريق.',
+  'Les messages WhatsApp dans le fil': 'رسائل WhatsApp في السجل',
+  'Le prochain rendez-vous': 'الموعد القادم',
+  'L’étape du dossier': 'مرحلة الملف',
+  'Dossier client dans Atlas Immobilier avec la conversation WhatsApp':
+    'ملف عميل في Atlas Immobilier مع محادثة WhatsApp',
+  'La bourse aux mandats': 'سوق التفويضات',
+  'Les propriétaires de votre ville qui cherchent une agence, et les propositions que vous leur faites.':
+    'ملاك العقارات في مدينتكم الذين يبحثون عن وكالة، والعروض التي تقدّمونها لهم.',
+  'Les demandes des propriétaires': 'طلبات الملاك',
+  'Votre proposition et sa commission': 'عرضكم وعمولته',
+  'Le suivi de la réponse': 'متابعة الرد',
+  'Bourse aux mandats dans Atlas Immobilier': 'سوق التفويضات في Atlas Immobilier',
+  'L’agenda de l’équipe': 'تقويم الفريق',
+  'Visites et rappels de toute l’équipe, avec l’export vers votre agenda habituel.':
+    'زيارات الفريق كله وتذكيراته، مع التصدير إلى تقويمكم المعتاد.',
+  'Les visites réservées en ligne': 'الزيارات المحجوزة عبر الإنترنت',
+  'Les rappels de relance': 'تذكيرات المتابعة',
+  'L’export vers votre agenda': 'التصدير إلى تقويمكم',
+  'Agenda des visites dans Atlas Immobilier': 'تقويم الزيارات في Atlas Immobilier',
+  'Le tableau de bord': 'لوحة التحكم',
+  'Indicateurs clés, derniers dossiers et annonces récentes : l’activité de l’agence en un écran.':
+    'المؤشرات الأساسية وآخر الملفات وأحدث الإعلانات: نشاط الوكالة في شاشة واحدة.',
+  'Les indicateurs clés': 'المؤشرات الأساسية',
+  'Les derniers dossiers': 'آخر الملفات',
+  'Les annonces récentes': 'أحدث الإعلانات',
+  'Tableau de bord de l’agence dans Atlas Immobilier': 'لوحة تحكم الوكالة في Atlas Immobilier',
+  'La page publique d’un programme': 'الصفحة العمومية لمشروع عقاري',
+  'Visite 3D, lots disponibles, simulateur de crédit et réservation en ligne par l’acheteur.':
+    'جولة افتراضية ثلاثية الأبعاد، ووحدات متاحة، ومحاكي القرض، والحجز عبر الإنترنت من طرف المشتري.',
+  'La visite 3D': 'الجولة الافتراضية ثلاثية الأبعاد',
+  'Les lots encore disponibles': 'الوحدات التي ما تزال متاحة',
+  'Le simulateur de crédit': 'محاكي القرض',
+  'Page publique d’un programme neuf sur le portail Atlas Immobilier':
+    'الصفحة العمومية لمشروع سكني جديد على بوابة Atlas Immobilier',
+  'Atlas Immobilier en 3 minutes': 'Atlas Immobilier في 3 دقائق',
+  'Un lead qui arrive, son dossier, WhatsApp, la visite, puis le pilotage de l’agence.':
+    'عميل محتمل يصل، وملفه، وWhatsApp، والزيارة، ثم قيادة الوكالة.',
+  '3 min': '3 د',
+  '6 min': '6 د',
+  '8 min': '8 د',
+  'Atlas Immobilier en 3 minutes, en darija': 'Atlas Immobilier في 3 دقائق، بالدارجة',
+  'La même présentation, en darija, sous-titrée en français.':
+    'التقديم نفسه بالدارجة، مع ترجمة مكتوبة بالفرنسية.',
+  'Démo enregistrée : une journée d’agence': 'عرض توضيحي مسجَّل: يوم في وكالة',
+  'Distribution des leads, relances, bourse aux mandats et rapports, sur les données d’exemple.':
+    'توزيع العملاء المحتملين، والمتابعات، وسوق التفويضات، والتقارير، على بيانات تجريبية.',
+  'Démo enregistrée : un programme neuf': 'عرض توضيحي مسجَّل: مشروع سكني جديد',
+  'Programme et lots, visite 3D, simulateur de crédit, réservation en ligne et statistiques.':
+    'المشروع والوحدات، والجولة الافتراضية ثلاثية الأبعاد، ومحاكي القرض، والحجز عبر الإنترنت، والإحصاءات.',
+  'Venez avec vos clients, pas avec une page blanche': 'انتقلوا مع عملائكم، لا مع صفحة فارغة',
+  'Vos leads et vos annonces, qu’ils soient dans Excel, Google Sheets ou un autre CRM, s’importent dans Atlas Immobilier depuis un fichier. Chaque lead devient un dossier, chaque annonce un brouillon, attribués à la personne qui importe.':
+    'يُستورَد عملاؤكم المحتملون وإعلاناتكم إلى Atlas Immobilier من ملف، سواء كانت في Excel أو Google Sheets أو في نظام CRM آخر. يصبح كل عميل محتمل ملفًا، وكل إعلان مسودة، ويُسنَدان إلى الشخص الذي يستورد.',
+  'Télécharger le modèle CSV': 'تحميل نموذج CSV',
+  'Nous envoyer votre fichier': 'أرسلوا إلينا ملفكم',
+  'Vos leads, en quatre étapes': 'عملاؤكم المحتملون، في أربع خطوات',
+  'Téléchargez le modèle.': 'حمّلوا النموذج.',
+  'Il contient la ligne d’en-tête attendue, avec les noms de colonnes en anglais : ne les traduisez pas.':
+    'يحتوي على سطر العناوين المطلوب، بأسماء أعمدة بالإنجليزية: لا تترجموها.',
+  'Remplissez-le': 'املؤوه',
+  'dans Excel ou Google Sheets : une ligne par client, en copiant vos colonnes sous celles du modèle.':
+    'في Excel أو Google Sheets: سطر لكل عميل، بنسخ أعمدتكم تحت أعمدة النموذج.',
+  'Enregistrez en CSV.': 'احفظوه بصيغة CSV.',
+  'Virgules ou points-virgules, les deux sont lus : le CSV d’Excel en français, avec ses accents, s’importe tel quel.':
+    'تُقرأ الفواصل والفواصل المنقوطة معًا: يُستورَد ملف CSV الصادر عن Excel بالفرنسية، بحروفه المشكولة، كما هو.',
+  'Importez-le': 'استوردوه',
+  'depuis Dossiers → Importer, puis choisissez quoi faire des doublons. Atlas affiche le nombre de lignes réussies, ignorées et en erreur, avec la ligne et la colonne de chaque erreur.':
+    'من \u2068Dossiers → Importer\u2069، ثم اختاروا ما يُفعل بالملفات المكررة. يعرض Atlas عدد الأسطر الناجحة والمتجاهَلة والخاطئة، مع سطر كل خطأ وعموده.',
+  'Les colonnes du fichier': 'أعمدة الملف',
+  'Une colonne obligatoire vide rend la ligne invalide : elle est signalée et n’est pas importée.':
+    'العمود الإلزامي الفارغ يجعل السطر غير صالح: يُشار إليه ولا يُستورَد.',
+  'Colonne': 'العمود',
+  'Obligatoire': 'إلزامي',
+  'Contenu': 'المحتوى',
+  'Valeurs possibles pour': 'القيم الممكنة لـ',
+  'Les doublons': 'الملفات المكررة',
+  'Un client déjà présent avec le même téléphone est un doublon. Vous choisissez au moment de l’import :':
+    'العميل الموجود سلفًا برقم الهاتف نفسه يُعدّ مكررًا. وتختارون عند الاستيراد:',
+  'Vos annonces et leurs propriétaires': 'إعلاناتكم وملاكها',
+  'Pas de modèle à suivre : gardez les colonnes de votre fichier Excel (.xlsx) ou CSV, avec une ligne d’en-têtes et une ligne par annonce. Depuis Annonces → Importer depuis Excel :':
+    'لا نموذج يجب اتباعه: احتفظوا بأعمدة ملف Excel (.xlsx) أو CSV الخاص بكم، مع سطر للعناوين وسطر لكل إعلان. ومن \u2068Annonces → Importer depuis Excel\u2069:',
+  'Choisissez le fichier.': 'اختاروا الملف.',
+  '10 Mo et 2 000 annonces au plus par fichier. Un ancien fichier .xls s’enregistre d’abord en .xlsx.':
+    '10 ميغابايت و2.000 إعلان كحد أقصى لكل ملف. ويُحفظ الملف القديم بصيغة .xls أولًا بصيغة .xlsx.',
+  'Vérifiez la correspondance des colonnes.': 'تحققوا من مطابقة الأعمدة.',
+  'Atlas propose un champ pour chaque colonne d’après son titre et en montre des exemples ; vous corrigez ce qui ne va pas et ignorez le reste.':
+    'يقترح Atlas حقلًا لكل عمود حسب عنوانه ويعرض أمثلة منه؛ فتصحّحون ما لا يناسب وتتجاهلون الباقي.',
+  'Choisissez vente ou location': 'اختاروا البيع أو الكراء',
+  'pour les lignes dont le fichier ne le dit pas, puis importez. Atlas affiche les annonces créées et, pour chaque ligne refusée ou incomplète, sa ligne, sa colonne et la raison.':
+    'للأسطر التي لا يحدد فيها الملف ذلك، ثم استوردوا. يعرض Atlas الإعلانات المُنشأة، ولكل سطر مرفوض أو ناقص رقمه وعموده والسبب.',
+  'Seule la ville est obligatoire. Une ligne sans ville, ou avec un prix ou une surface illisible, est signalée et n’est pas importée.':
+    'المدينة وحدها إلزامية. والسطر الذي لا مدينة فيه، أو الذي يتضمن ثمنًا أو مساحة غير مقروءة، يُشار إليه ولا يُستورَد.',
+  'Champ': 'الحقل',
+  'Ce qu’Atlas lit': 'ما يقرؤه Atlas',
+  'Ce qui ne s’importe pas encore': 'ما لا يُستورَد بعد',
+  'Envoyez-nous votre fichier par le formulaire de contact : nous regardons avec vous comment reprendre le reste.':
+    'أرسلوا إلينا ملفكم عبر استمارة الاتصال: ندرس معكم كيفية نقل الباقي.',
+  'Et si vous partez un jour ?': 'وإذا قررتم المغادرة يومًا ما؟',
+  'L’administrateur exporte toutes les données de l’agence depuis Paramètres → Export des données, et la liste des leads s’exporte en CSV. L’abonnement mensuel est sans engagement.':
+    'يصدّر المسؤول جميع بيانات الوكالة من \u2068Paramètres → Export des données\u2069، وتُصدَّر قائمة العملاء المحتملين بصيغة CSV. والاشتراك الشهري دون التزام.',
+  'Sécurité et données →': 'الأمان والبيانات ←',
+  'Voyez vos propres clients dans Atlas Immobilier': 'شاهدوا عملاءكم أنتم في Atlas Immobilier',
+  'Nom du client, 255 caractères au plus.': 'اسم العميل، 255 حرفًا كحد أقصى.',
+  'Téléphone du client. Il sert aussi à repérer les doublons.':
+    'هاتف العميل. ويُستعمل أيضًا لرصد الملفات المكررة.',
+  'E-mail du client.': 'البريد الإلكتروني للعميل.',
+  'Par où le client est arrivé, avec l’une des valeurs ci-dessous.': 'من أين جاء العميل، بإحدى القيم أدناه.',
+  'Précision libre sur la source, par exemple le nom du portail ou de la campagne.':
+    'توضيح حر عن المصدر، مثل اسم البوابة أو الحملة.',
+  'Vos notes sur le client.': 'ملاحظاتكم عن العميل.',
+  'Nombre entier de 0 à 100, si votre ancien outil en donnait un.':
+    'عدد صحيح من 0 إلى 100، إذا كانت أداتكم السابقة تعطيه.',
+  'site web ou portail': 'موقع إلكتروني أو بوابة',
+  'téléphone': 'هاتف',
+  'e-mail': 'بريد إلكتروني',
+  'réseaux sociaux': 'شبكات التواصل الاجتماعي',
+  'recommandation': 'توصية',
+  'visite à l’agence': 'زيارة إلى الوكالة',
+  'application mobile': 'تطبيق الهاتف',
+  'inconnue': 'غير معروف',
+  'Ignorer les doublons': 'تجاهل المكرر',
+  'Le client déjà présent avec ce téléphone est laissé tel quel.': 'يبقى العميل الموجود بهذا الهاتف كما هو.',
+  'Écraser les doublons': 'استبدال المكرر',
+  'Ses informations sont mises à jour avec celles du fichier.': 'تُحدَّث معلوماته بمعلومات الملف.',
+  'Créer de nouveaux prospects': 'إنشاء عملاء محتملين جدد',
+  'Un nouveau dossier est créé même si le téléphone existe déjà.':
+    'يُنشأ ملف جديد حتى لو كان الهاتف موجودًا.',
+  'Titre': 'العنوان',
+  'Repris tel quel. S’il manque, Atlas écrit « Appartement à Casablanca » d’après le type de bien et la ville.':
+    'يُنقل كما هو. وإذا غاب، يكتب Atlas عنوانًا مثل «\u2068Appartement à Casablanca\u2069» حسب نوع العقار والمدينة.',
+  'Vente, location, bail ou échange, en toutes lettres (« à vendre », « à louer » aussi).':
+    'بيع أو كراء أو إيجار أو مبادلة، مكتوبة بالحروف (وتُقبل أيضًا «\u2068à vendre\u2069» و«\u2068à louer\u2069»).',
+  'Appartement, maison (villa, riad, duplex), studio ou local commercial (bureau, magasin). Un autre type est laissé vide et signalé.':
+    'شقة، أو منزل (فيلا، رياض، دوبليكس)، أو استوديو، أو محل تجاري (مكتب، متجر). وأي نوع آخر يُترك فارغًا ويُشار إليه.',
+  'Obligatoire.': 'إلزامي.',
+  'Adresse': 'العنوان البريدي',
+  'Adresse ou quartier.': 'العنوان أو الحي.',
+  'Surface et prix': 'المساحة والثمن',
+  'Des nombres, avec ou sans espaces, « m² », « DH » ou « MAD » : « 1 850 000 DH » se lit 1850000.':
+    'أعداد، بفراغات أو دونها، مع «m²» أو «DH» أو «MAD»: تُقرأ «\u20681 850 000 DH\u2069» على أنها 1850000.',
+  'Devise': 'العملة',
+  'MAD par défaut ; EUR et USD aussi.': 'MAD افتراضيًا، وكذلك EUR وUSD.',
+  'Reprise telle quelle.': 'يُنقل كما هو.',
+  'Propriétaire': 'المالك',
+  'Nom, téléphone et e-mail. Avec un téléphone, il devient un dossier de mandat (vente ou location) lié à son annonce.':
+    'الاسم والهاتف والبريد الإلكتروني. وإذا توفر الهاتف، يصبح ملف تفويض (بيع أو كراء) مرتبطًا بإعلانه.',
+  'En brouillon': 'مسودات',
+  'aucune annonce n’est publiée par l’import ; vous les relisez, ajoutez les photos et publiez.':
+    'لا يُنشر أي إعلان عند الاستيراد؛ تراجعونها، وتضيفون الصور، ثم تنشرون.',
+  'Rien n’est envoyé': 'لا يُرسَل أي شيء',
+  'les propriétaires importés ne reçoivent aucun message.': 'لا يتلقى الملاك المستوردون أي رسالة.',
+  'Fichier corrigé': 'ملف مصحَّح',
+  'réimportez-le : une annonce de même titre, ville et adresse déjà présente est ignorée.':
+    'أعيدوا استيراده: يُتجاهَل الإعلان الموجود سلفًا بالعنوان والمدينة والعنوان البريدي نفسها.',
+  'L’historique des échanges avec vos clients': 'سجل المراسلات مع عملائكم',
+  'Les documents et les photos': 'الوثائق والصور',
+  'Passer d’Excel ou d’un autre CRM à Atlas Immobilier : importez vos leads en CSV et vos annonces depuis Excel, avec la marche à suivre.':
+    'الانتقال من Excel أو من نظام CRM آخر إلى Atlas Immobilier: استوردوا عملاءكم المحتملين بصيغة CSV وإعلاناتكم من Excel، مع الخطوات المتبعة.',
+  'Les données de votre agence restent les vôtres': 'بيانات وكالتكم تبقى ملكًا لكم',
+  'Ce que fait Atlas Immobilier aujourd’hui pour protéger vos clients, vos mandats et votre équipe, et ce que nous publierons avant l’ouverture.':
+    'ما يقوم به Atlas Immobilier اليوم لحماية عملائكم وتفويضاتكم وفريقكم، وما سننشره قبل الافتتاح.',
+  'Publié ici avant l’ouverture de la plateforme': 'يُنشر هنا قبل افتتاح المنصة',
+  'Ces informations ne sont pas encore définitives. Plutôt que de les annoncer trop tôt, nous les ajouterons sur cette page et dans la politique de confidentialité avant l’ouverture :':
+    'هذه المعلومات ليست نهائية بعد. وبدل الإعلان عنها قبل الأوان، سنضيفها إلى هذه الصفحة وإلى سياسة الخصوصية قبل الافتتاح:',
+  'Une question sur vos données ?': 'سؤال عن بياناتكم؟',
+  'Notre équipe vous répond par le formulaire de contact.': 'يجيبكم فريقنا عبر استمارة الاتصال.',
+  'Chaque agence chez elle': 'كل وكالة في فضائها الخاص',
+  'Les données d’une agence ne sont visibles que par ses membres : chaque requête est filtrée sur l’agence de la personne connectée.':
+    'لا يطّلع على بيانات الوكالة إلا أعضاؤها: كل طلب يُصفّى حسب وكالة الشخص المتصل.',
+  'Une connexion qui ne porte aucune agence est refusée.': 'يُرفض كل اتصال لا يرتبط بأي وكالة.',
+  'Des comptes protégés': 'حسابات محمية',
+  'La connexion passe par un serveur d’identité dédié, qui gère les mots de passe.':
+    'يمر تسجيل الدخول عبر خادم هوية مخصص، يدير كلمات المرور.',
+  'Chaque membre peut activer la double authentification et voir les appareils connectés à son compte, dans Paramètres → Sécurité.':
+    'يمكن لكل عضو تفعيل المصادقة الثنائية والاطلاع على الأجهزة المتصلة بحسابه، من \u2068Paramètres → Sécurité\u2069.',
+  'Un compte par personne : l’historique dit qui a fait quoi.': 'حساب لكل شخص: يبيّن السجل من فعل ماذا.',
+  'Chacun voit ce qui le concerne': 'كلٌّ يرى ما يعنيه',
+  'Trois rôles : Administrateur, Manager et Agent.': 'ثلاثة أدوار: المسؤول والمدير والوكيل.',
+  'Un réglage réserve à chaque agent ses propres dossiers ; managers et administrateur gardent la vue d’ensemble.':
+    'إعداد يحصر كل وكيل في ملفاته؛ ويحتفظ المديرون والمسؤول بالرؤية الشاملة.',
+  'Les réglages sensibles sont réservés à l’administrateur : WhatsApp Business, abonnement, export des données.':
+    'الإعدادات الحساسة مقصورة على المسؤول: WhatsApp Business، والاشتراك، وتصدير البيانات.',
+  'Un compte désactivé ne se connecte plus, et ses dossiers restent dans l’agence.':
+    'الحساب المعطَّل لا يمكنه تسجيل الدخول، وتبقى ملفاته في الوكالة.',
+  'Une trace de chaque changement': 'أثر لكل تغيير',
+  'Chaque dossier garde son journal détaillé : changements de statut, messages, modifications, avec leur auteur et leur date.':
+    'يحتفظ كل ملف بسجله المفصل: تغييرات الحالة، والرسائل، والتعديلات، مع صاحبها وتاريخها.',
+  'Le consentement du client à être contacté sur WhatsApp s’enregistre dans son dossier.':
+    'تُسجَّل في ملف العميل موافقته على التواصل معه عبر WhatsApp.',
+  'Vos données, que vous emportez': 'بياناتكم، تأخذونها معكم',
+  'L’administrateur exporte toutes les données de l’agence dans un fichier : annonces, dossiers et leur historique, contacts, activités, messages, rendez-vous, tâches, consentements et liste des documents.':
+    'يصدّر المسؤول جميع بيانات الوكالة في ملف واحد: الإعلانات، والملفات وسجلها، وجهات الاتصال، والأنشطة، والرسائل، والمواعيد، والمهام، والموافقات، وقائمة الوثائق.',
+  'Le lien de téléchargement expire et ne sert qu’un nombre limité de fois. Les fichiers des documents ne sont pas dans l’export, ni les clés et secrets.':
+    'تنتهي صلاحية رابط التحميل، ولا يُستعمل إلا عددًا محدودًا من المرات. ولا يتضمن التصدير ملفات الوثائق ولا المفاتيح والبيانات السرية.',
+  'La liste des leads s’exporte aussi en CSV.': 'وتُصدَّر قائمة العملاء المحتملين أيضًا بصيغة CSV.',
+  'L’hébergeur et le pays où les données sont hébergées': 'مزوّد الاستضافة والبلد الذي تُستضاف فيه البيانات',
+  'Les sous-traitants qui traitent des données pour Atlas Immobilier':
+    'المتعاقدون من الباطن الذين يعالجون بيانات لحساب Atlas Immobilier',
+  'Les durées de conservation': 'مدد الاحتفاظ بالبيانات',
+  'Le numéro de récépissé de la Commission nationale de contrôle de la protection des données à caractère personnel (CNDP)':
+    'رقم وصل التصريح لدى اللجنة الوطنية لمراقبة حماية المعطيات ذات الطابع الشخصي (CNDP)',
+  'Comment Atlas Immobilier protège les données des agences : séparation des agences, double authentification, rôles, journal des dossiers et export des données.':
+    'كيف يحمي Atlas Immobilier بيانات الوكالات: الفصل بين الوكالات، والمصادقة الثنائية، والأدوار، وسجل الملفات، وتصدير البيانات.',
+  'Ce qui change dans Atlas Immobilier': 'ما يتغير في Atlas Immobilier',
+  'Chaque changement visible par votre agence, daté du jour où il est arrivé dans l’application.':
+    'كل تغيير تراه وكالتكم، مؤرَّخ بيوم وصوله إلى المنصة.',
+  'Voir l’outil tel qu’il est aujourd’hui': 'شاهدوا المنصة كما هي اليوم',
+  'Ce qui change dans Atlas Immobilier, daté : nouvelles fonctions, aide et sécurité.':
+    'ما يتغير في Atlas Immobilier، مؤرَّخًا: ميزات جديدة، ومساعدة، وأمان.',
+  'Accès': 'الولوج',
+  'Un refus d’accès qui dit pourquoi': 'رفض الولوج مع ذكر السبب',
+  'Quand un compte n’est rattaché à aucune agence ou n’a pas le rôle demandé, la page d’accès refusé en donne la raison.':
+    'حين لا يكون الحساب مرتبطًا بأي وكالة أو لا يملك الدور المطلوب، تذكر صفحة رفض الولوج السبب.',
+  'Elle montre le compte, ses rôles et son agence, et propose d’aller à son espace, de revenir en arrière ou de se reconnecter.':
+    'وتعرض الحساب وأدواره ووكالته، وتقترح الذهاب إلى فضائه أو الرجوع أو إعادة تسجيل الدخول.',
+  'Aide': 'المساعدة',
+  'Centre d’aide, formation et cours CRM': 'مركز المساعدة والتكوين ودروس CRM',
+  '11 articles d’aide, 5 modules de formation à l’outil et 6 leçons de cours CRM, ouverts à tous depuis le pied de page.':
+    '11 مقال مساعدة، و5 وحدات للتكوين على المنصة، و6 دروس CRM، متاحة للجميع من أسفل الصفحة.',
+  'Mandats': 'التفويضات',
+  'Le document de mandat, depuis la bourse aux mandats': 'وثيقة التفويض، من سوق التفويضات',
+  'Un mandat accepté sur la bourse produit son document : parties, bien, durée, commission et qui la paie, prestations.':
+    'كل تفويض مقبول في السوق تُنتَج وثيقته: الأطراف، والعقار، والمدة، والعمولة ومن يؤديها، والخدمات.',
+  'La signature en ligne du propriétaire et de l’agence s’ouvrira quand le modèle aura été validé par un juriste ; d’ici là, le mandat se signe sur papier.':
+    'سيُفتح التوقيع الإلكتروني للمالك والوكالة بعد أن يصادق مختص قانوني على النموذج؛ وإلى ذلك الحين، يُوقَّع التفويض على الورق.',
+  'Sécurité': 'الأمان',
+  'Sécurité renforcée': 'أمان معزَّز',
+  'Le portail public limite le nombre de demandes par adresse, réservation de lot en ligne comprise.':
+    'تحدّ البوابة العمومية عدد الطلبات لكل عنوان، بما في ذلك حجز الوحدات عبر الإنترنت.',
+  'Les sauvegardes de la base de données sont outillées.': 'أصبحت للنسخ الاحتياطية لقاعدة البيانات أدواتها.',
+  'Atlas Immobilier avec les outils que vous utilisez déjà':
+    'Atlas Immobilier مع الأدوات التي تستعملونها أصلًا',
+  'Ce que l’application relie aujourd’hui, et où le régler. Rien d’autre n’est annoncé ici.':
+    'ما تربطه المنصة اليوم، وأين يُضبط. ولا يُعلن هنا عن أي شيء آخر.',
+  'Mise en place :': 'طريقة الإعداد:',
+  'Un outil vous manque ? Dites-le-nous : les demandes des agences décident de la suite.':
+    'تحتاجون أداة غير موجودة؟ أخبرونا: طلبات الوكالات هي التي تحدد الخطوات القادمة.',
+  'Voyez ces intégrations sur vos propres données': 'شاهدوا هذا الربط على بياناتكم أنتم',
+  'Messagerie': 'المراسلة',
+  'Vos agents écrivent aux clients depuis leur dossier, par l’API officielle de Meta. Les réponses arrivent dans le dossier et l’historique reste dans l’agence.':
+    'يراسل وكلاؤكم العملاء من ملفاتهم، عبر الواجهة البرمجية الرسمية لشركة Meta. وتصل الردود إلى الملف ويبقى السجل في الوكالة.',
+  'L’administrateur relie le compte WhatsApp Business de l’agence dans Paramètres → WhatsApp Business.':
+    'يربط المسؤول حساب WhatsApp Business الخاص بالوكالة من \u2068Paramètres → WhatsApp Business\u2069.',
+  'Diffusion d’annonces': 'نشر الإعلانات',
+  'Atlas tient à jour un flux de vos annonces publiées, photos comprises, que Mubawab lit régulièrement.':
+    'يُحدِّث Atlas باستمرار تدفقًا لإعلاناتكم المنشورة، مع صورها، يقرؤه Mubawab بانتظام.',
+  'Paramètres → Intégrations, carte Mubawab : créez l’adresse du flux et transmettez-la à Mubawab, selon votre contrat avec le portail.':
+    '\u2068Paramètres → Intégrations\u2069، بطاقة Mubawab: أنشئوا عنوان التدفق وأرسلوه إلى Mubawab، وفق عقدكم مع البوابة.',
+  'Le même flux, au format attendu par Avito Immobilier. La carte montre le nombre d’annonces du flux et la dernière lecture par le portail.':
+    'التدفق نفسه، بالصيغة التي يطلبها Avito Immobilier. وتعرض البطاقة عدد الإعلانات في التدفق وآخر قراءة من طرف البوابة.',
+  'Paramètres → Intégrations, carte Avito Immobilier.':
+    '\u2068Paramètres → Intégrations\u2069، بطاقة Avito Immobilier.',
+  'Google Agenda, Outlook, Apple Calendrier': 'Google Agenda وOutlook وApple Calendrier',
+  'Agenda': 'التقويم',
+  'Chaque membre abonne son agenda habituel à ses rendez-vous Atlas. L’abonnement est en lecture : les rendez-vous se créent dans Atlas.':
+    'يشترك كل عضو من تقويمه المعتاد في مواعيده على Atlas. والاشتراك للقراءة فقط: تُنشأ المواعيد في Atlas.',
+  'Paramètres → Intégrations, carte « Mon agenda ». La connexion directe à Google Agenda ou Outlook se règle dans Paramètres → Agenda quand elle est activée pour votre agence.':
+    '\u2068Paramètres → Intégrations\u2069، بطاقة «\u2068Mon agenda\u2069». ويُضبط الربط المباشر مع Google Agenda أو Outlook من \u2068Paramètres → Agenda\u2069 حين يكون مفعّلًا لوكالتكم.',
+  'Excel et CSV': 'Excel وCSV',
+  'Fichiers': 'الملفات',
+  'Vos leads s’importent depuis un fichier CSV. La liste des leads et l’ensemble des données de l’agence s’exportent.':
+    'يُستورَد عملاؤكم المحتملون من ملف CSV. وتُصدَّر قائمة العملاء المحتملين ومجموع بيانات الوكالة.',
+  'La page Changer d’outil donne la marche à suivre et le modèle de fichier.':
+    'تقدّم صفحة «تغيير الأداة» الخطوات المتبعة ونموذج الملف.',
+  'Une API pour relier vos propres outils aux dossiers de l’agence.':
+    'واجهة برمجية لربط أدواتكم الخاصة بملفات الوكالة.',
+  'La publication directe sur Facebook ou Instagram.': 'النشر المباشر على Facebook أو Instagram.',
+  'Le lien avec un logiciel de comptabilité.': 'الربط ببرنامج محاسبة.',
+  'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda et vos fichiers Excel ou CSV.':
+    'ما يربطه Atlas Immobilier اليوم: WhatsApp Business، وMubawab، وAvito، وتقويمكم، وملفات Excel أو CSV.',
+  'Vous ne trouvez pas votre réponse ?': 'لم تجدوا جوابكم؟',
+  'Écrire à l’équipe Atlas Immobilier': 'راسلوا فريق Atlas Immobilier',
+  'Fil d’Ariane': 'مسار التصفح',
+  'Conseil': 'نصيحة',
+  'Articles voisins': 'المقالات المجاورة',
+  'Précédent': 'السابق',
+  'Suivant': 'التالي',
+  'Page introuvable': 'الصفحة غير موجودة',
+  'Cette page n’existe pas ou a changé d’adresse.': 'هذه الصفحة غير موجودة أو تغيّر عنوانها.',
+  'Retour à : {page}': 'العودة إلى: {page}',
+  'Une question sur cette page ?': 'سؤال عن هذه الصفحة؟',
 };
 
-/** Pages de la vitrine traduites en arabe (chemin sans paramètres). */
-export const VITRINE_AR_PAGES: readonly string[] = ['/biz', '/biz/tarifs', '/biz/demo', '/biz/contact'];
+export const VITRINE_AR: Record<string, string> = { ...VITRINE_PAGES_AR, ...VITRINE_RESSOURCES_AR };
+
+/**
+ * Pages de la vitrine qui restent en français : les pages légales, tant que leur texte n'est pas
+ * validé (même liste que LEGAL_DOCS, vérifiée par un test).
+ */
+export const VITRINE_FRENCH_ONLY_SLUGS: readonly string[] = [
+  'mentions-legales', 'confidentialite', 'conditions-utilisation', 'conditions-abonnement', 'cookies',
+];
 
 /** Vrai si l'adresse est une page de la vitrine traduite en arabe. */
 export function isVitrineArabicPage(url: string): boolean {
   const path = url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
-  return VITRINE_AR_PAGES.includes(path);
+  if (path === '/biz') return true;
+  if (!path.startsWith('/biz/')) return false;
+  return !VITRINE_FRENCH_ONLY_SLUGS.includes(path.slice('/biz/'.length).split('/')[0]);
 }

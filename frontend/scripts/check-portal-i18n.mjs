@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Vérifie que chaque texte du portail passé au filtre `t` (ou à `i18n.t(...)`) a sa traduction
-// arabe dans src/app/i18n/portal-messages.ar.ts. Usage : npm run check:portal-i18n
+// arabe dans src/app/i18n (portail, vitrine, ressources de la vitrine). Usage : npm run check:portal-i18n
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOTS = [
   'src/app/pages/portail', 'src/app/layout/public-layout', 'src/app/services/portail.service.ts',
-  // Pages de la vitrine traduites (voir VITRINE_AR_PAGES).
-  'src/app/pages/vitrine/home', 'src/app/pages/vitrine/tarifs', 'src/app/pages/vitrine/demo',
-  'src/app/pages/vitrine/contact', 'src/app/pages/vitrine/shared/maroc-band.component.ts',
+  // Toute la vitrine est traduite, sauf les pages légales (voir isVitrineArabicPage).
+  'src/app/pages/vitrine',
 ];
 const dict = readFileSync('src/app/i18n/portal-messages.ar.ts', 'utf8')
-  + readFileSync('src/app/i18n/vitrine-messages.ar.ts', 'utf8');
+  + readFileSync('src/app/i18n/vitrine-messages.ar.ts', 'utf8')
+  + readFileSync('src/app/i18n/vitrine-ressources.ar.ts', 'utf8');
 const keys = new Set();
 for (const m of dict.matchAll(/^\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")\s*:/gm)) {
   keys.add((m[1] ?? m[2]).replace(/\\(['"\\])/g, '$1'));

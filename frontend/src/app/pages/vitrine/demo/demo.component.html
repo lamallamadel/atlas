@@ -30,7 +30,7 @@
           <div class="at-form-grid-2">
             <div class="at-form-group">
               <label class="at-form-label" for="d-nom">{{ 'Nom & Prénom' | t }} <span class="at-req">*</span></label>
-              <input id="d-nom" class="at-form-input" [(ngModel)]="form.nom" name="nom" placeholder="Karim Alaoui" required/>
+              <input id="d-nom" class="at-form-input" [(ngModel)]="form.nom" name="nom" [placeholder]="'Karim Alaoui' | t" required/>
             </div>
             <div class="at-form-group">
               <label class="at-form-label" for="d-email">{{ 'Email professionnel' | t }} <span class="at-req">*</span></label>

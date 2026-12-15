@@ -1,34 +1,34 @@
 <section class="at-page-hero"><div class="at-container at-page-hero-content">
-  <p class="at-page-hero-eyebrow">Sécurité et données</p>
-  <h1 class="at-page-hero-title">Les données de votre agence restent les vôtres</h1>
-  <p class="at-page-hero-lead">Ce que fait Atlas Immobilier aujourd’hui pour protéger vos clients, vos mandats et votre équipe, et ce que nous publierons avant l’ouverture.</p>
+  <p class="at-page-hero-eyebrow">{{ 'Sécurité et données' | t }}</p>
+  <h1 class="at-page-hero-title">{{ 'Les données de votre agence restent les vôtres' | t }}</h1>
+  <p class="at-page-hero-lead">{{ 'Ce que fait Atlas Immobilier aujourd’hui pour protéger vos clients, vos mandats et votre équipe, et ce que nous publierons avant l’ouverture.' | t }}</p>
 </div></section>
 
 <section class="at-section"><div class="at-container">
   <div class="sc-grid">
     @for (b of blocks; track b.title) {
       <article class="at-card sc-card">
-        <h2 class="at-card-title">{{ b.title }}</h2>
+        <h2 class="at-card-title">{{ b.title | t }}</h2>
         <ul class="sc-points" role="list">
-          @for (p of b.points; track p) { <li>{{ p }}</li> }
+          @for (p of b.points; track p) { <li>{{ p | t }}</li> }
         </ul>
-        @if (b.help) { <a class="sc-link" [routerLink]="b.help.route">{{ b.help.label }} →</a> }
+        @if (b.help) { <a class="sc-link" [routerLink]="b.help.route">{{ b.help.label | t }} {{ '→' | t }}</a> }
       </article>
     }
   </div>
 
   <aside class="sc-publish" aria-labelledby="sc-publish-title">
-    <h2 id="sc-publish-title">Publié ici avant l’ouverture de la plateforme</h2>
-    <p>Ces informations ne sont pas encore définitives. Plutôt que de les annoncer trop tôt, nous les ajouterons sur cette page et dans la politique de confidentialité avant l’ouverture :</p>
-    <ul role="list">@for (t of toPublish; track t) { <li>{{ t }}</li> }</ul>
+    <h2 id="sc-publish-title">{{ 'Publié ici avant l’ouverture de la plateforme' | t }}</h2>
+    <p>{{ 'Ces informations ne sont pas encore définitives. Plutôt que de les annoncer trop tôt, nous les ajouterons sur cette page et dans la politique de confidentialité avant l’ouverture :' | t }}</p>
+    <ul role="list">@for (item of toPublish; track item) { <li>{{ item | t }}</li> }</ul>
   </aside>
 </div></section>
 
 <section class="at-section" style="background:var(--ds-surface-2);"><div class="at-container" style="text-align:center;">
-  <h2 class="at-section-title">Une question sur vos données ?</h2>
-  <p class="at-section-lead" style="margin-inline:auto;">Notre équipe vous répond par le formulaire de contact.</p>
+  <h2 class="at-section-title">{{ 'Une question sur vos données ?' | t }}</h2>
+  <p class="at-section-lead" style="margin-inline:auto;">{{ 'Notre équipe vous répond par le formulaire de contact.' | t }}</p>
   <div class="sc-actions">
-    <a routerLink="/biz/contact" class="at-btn at-btn-primary at-btn-lg">Nous écrire</a>
-    <a routerLink="/biz/changer-d-outil" class="at-btn at-btn-secondary at-btn-lg">Changer d’outil</a>
+    <a routerLink="/biz/contact" class="at-btn at-btn-primary at-btn-lg">{{ 'Nous écrire' | t }}</a>
+    <a routerLink="/biz/changer-d-outil" class="at-btn at-btn-secondary at-btn-lg">{{ 'Changer d’outil' | t }}</a>
   </div>
 </div></section>

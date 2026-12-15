@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 import { MarocBandComponent } from '../shared/maroc-band.component';
 import { ProductCapturesComponent } from '../shared/product-captures.component';
 import { CaptureKey } from '../shared/captures';
@@ -11,7 +12,7 @@ import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/v
     selector: 'app-agences',
     templateUrl: './agences.component.html',
     styleUrls: ['./agences.component.scss'],
-    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent, ProductVideosComponent]
+    imports: [RouterLink, MarocBandComponent, ProductCapturesComponent, ProductVideosComponent, TranslatePipe]
 })
 export class AgencesComponent {
   /** Bénéfice d'abord, fonction ensuite ; rien que le code ne fasse. */

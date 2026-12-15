@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, InjectionToken } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { CaptureKey, capturesFor } from './captures';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 
 /** Montrer les cadres « capture à venir » (développement seulement ; remplaçable en test). */
 export const SHOW_CAPTURE_PLACEHOLDERS = new InjectionToken<boolean>('SHOW_CAPTURE_PLACEHOLDERS', {
@@ -14,30 +15,31 @@ export const SHOW_CAPTURE_PLACEHOLDERS = new InjectionToken<boolean>('SHOW_CAPTU
  */
 @Component({
   selector: 'app-product-captures',
+  imports: [TranslatePipe],
   template: `
     @if (shown().length) {
       <section class="at-section vz-captures" aria-labelledby="vz-captures-title">
         <div class="at-container">
           <div class="at-section-header--centered">
-            <p class="at-section-eyebrow">Le produit en images</p>
-            <h2 class="at-section-title" id="vz-captures-title">{{ heading() }}</h2>
+            <p class="at-section-eyebrow">{{ 'Le produit en images' | t }}</p>
+            <h2 class="at-section-title" id="vz-captures-title">{{ heading() | t }}</h2>
           </div>
           <div class="vz-captures-grid">
             @for (c of shown(); track c.key) {
               <figure class="vz-capture">
                 @if (c.ready) {
-                  <img [src]="'assets/vitrine/captures/' + c.file" [alt]="c.alt" loading="lazy" decoding="async" />
+                  <img [src]="'assets/vitrine/captures/' + c.file" [alt]="c.alt | t" loading="lazy" decoding="async" />
                 } @else {
-                  <div class="vz-capture-placeholder" role="img" [attr.aria-label]="'Capture à venir : ' + c.title">
-                    <span>Capture à venir</span>
+                  <div class="vz-capture-placeholder" role="img" [attr.aria-label]="'Capture à venir : {titre}' | t: { titre: (c.title | t) }">
+                    <span>{{ 'Capture à venir' | t }}</span>
                     <code>{{ c.file }}</code>
                   </div>
                 }
                 <figcaption>
-                  <strong>{{ c.title }}</strong>
-                  <span>{{ c.caption }}</span>
+                  <strong>{{ c.title | t }}</strong>
+                  <span>{{ c.caption | t }}</span>
                   <ol class="vz-capture-points">
-                    @for (p of c.points; track p) { <li>{{ p }}</li> }
+                    @for (p of c.points; track p) { <li>{{ p | t }}</li> }
                   </ol>
                 </figcaption>
               </figure>
@@ -68,7 +70,7 @@ export const SHOW_CAPTURE_PLACEHOLDERS = new InjectionToken<boolean>('SHOW_CAPTU
     .vz-capture figcaption strong { color: var(--ds-text); }
     .vz-capture figcaption span { color: var(--ds-text-muted); font-size: var(--ds-text-sm); line-height: 1.6; }
     .vz-capture-points {
-      margin: 0; padding-left: 1.25rem; color: var(--ds-text-muted); font-size: var(--ds-text-xs);
+      margin: 0; padding-inline-start: 1.25rem; color: var(--ds-text-muted); font-size: var(--ds-text-xs);
       display: flex; flex-direction: column; gap: var(--ds-space-1);
     }
     .vz-capture-points li::marker { color: var(--ds-primary); font-weight: 700; }

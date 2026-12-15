@@ -234,8 +234,11 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e6a60' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
-  padding-right: var(--ds-space-10);
+  padding-inline-end: var(--ds-space-10);
   cursor: pointer;
+}
+[dir="rtl"] .at-form-select {
+  background-position: left 10px center;
 }
 .at-form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-4); }
 .at-form-stack  { display: flex; flex-direction: column; gap: var(--ds-space-4); }

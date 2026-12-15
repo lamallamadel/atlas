@@ -57,7 +57,7 @@
               [disabled]="!isValid() || submitting" 
               style="width: 100%; margin-top: 24px;">
               @if (submitting) {
-                <ds-skeleton variant="circle" width="20px" height="20px" style="margin-right: 8px;"></ds-skeleton>
+                <ds-skeleton variant="circle" width="20px" height="20px" style="margin-inline-end: 8px;"></ds-skeleton>
               }
               <span>{{ (submitting ? 'Envoi en cours…' : 'Envoyer le message') | t }}</span>
             </ds-button>
@@ -81,7 +81,7 @@
         <div class="ct-info-items">
           <div class="ct-info-item">
             <div class="ct-info-icon"><ds-icon name="map-pin" [size]="20"></ds-icon></div>
-            <div><strong>{{ 'Siège social' | t }}</strong><span>Casablanca, Maroc</span></div>
+            <div><strong>{{ 'Siège social' | t }}</strong><span>{{ 'Casablanca, Maroc' | t }}</span></div>
           </div>
           <div class="ct-info-item">
             <div class="ct-info-icon"><ds-icon name="mail" [size]="20"></ds-icon></div>

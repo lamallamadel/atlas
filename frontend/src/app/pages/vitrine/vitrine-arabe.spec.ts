@@ -1,9 +1,25 @@
+import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { PortalI18nService } from '../../i18n/portal-i18n.service';
 import { PORTAL_AR } from '../../i18n/portal-messages.ar';
-import { VITRINE_AR, isVitrineArabicPage } from '../../i18n/vitrine-messages.ar';
+import {
+  VITRINE_AR, VITRINE_FRENCH_ONLY_SLUGS, VITRINE_PAGES_AR, isVitrineArabicPage,
+} from '../../i18n/vitrine-messages.ar';
+import { VITRINE_RESSOURCES_AR } from '../../i18n/vitrine-ressources.ar';
+import { LEGAL_DOCS } from '../legal/legal.content';
+import { AgencesComponent } from './agences/agences.component';
+import { PromoTeursComponent } from './promoteurs/promoteurs.component';
+import { FonctionsComponent } from './fonctions/fonctions.component';
+import { ChangerOutilComponent } from './changer-outil/changer-outil.component';
+import { SecuriteComponent } from './securite/securite.component';
+import { IntegrationsComponent } from './integrations/integrations.component';
+import { ROLE_PAGES } from './roles/roles';
+import { CAPTURES } from './shared/captures';
+import { VIDEOS } from './shared/videos';
+import { NOUVEAUTES, formatNouveauteDate } from './shared/nouveautes';
+import { COLLECTIONS } from './ressources/collections';
 import { PortailService } from '../../services/portail.service';
 import { VitrineService, publicLeadErrorMessage } from '../../services/vitrine.service';
 import { VitrineHomeComponent } from './home/vitrine-home.component';
@@ -14,7 +30,26 @@ import { MarocBandComponent } from './shared/maroc-band.component';
 import { FEATURE_GROUPS } from './shared/fonctions';
 import { VITRINE_SELF_SERVICE_TRIAL } from './shared/vitrine-trial';
 
-/** Vague 3, action 12 : accueil, tarifs, démo et contact de la vitrine en arabe. */
+/** Champs qui ne sont pas du texte affiché : adresses, clés, fichiers, dates, icônes. */
+const NOT_TEXT = new Set([
+  'key', 'slug', 'basePath', 'route', 'file', 'poster', 'captions', 'lang', 'id', 'icon', 'value',
+  'date', 'capture', 'captures', 'videos', 'kind', 'ready', 'minutes',
+]);
+
+/** Tous les textes d'une donnée de la vitrine, en sautant les champs de {@link NOT_TEXT}. */
+function textsOf(v: unknown, out: string[] = []): string[] {
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) v.forEach(x => textsOf(x, out));
+  else if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) if (!NOT_TEXT.has(k)) textsOf(x, out);
+  }
+  return out;
+}
+
+/** Noms de portails gardés tels quels en arabe. */
+const KEPT_NAMES = new Set(['Mubawab', 'Avito Immobilier']);
+
+/** Vague 3, action 12, puis revue complète : toute la vitrine en arabe, sauf les pages légales. */
 describe('Vitrine en arabe', () => {
   const hasArabic = (fr: string) => fr in VITRINE_AR || fr in PORTAL_AR;
 
@@ -38,14 +73,50 @@ describe('Vitrine en arabe', () => {
     localStorage.removeItem('portal_lang');
   });
 
-  it('ne traduit que les pages listées, avec ou sans paramètres', () => {
+  it('traduit toute la vitrine sauf les pages légales, avec ou sans paramètres', () => {
     expect(isVitrineArabicPage('/biz')).toBe(true);
     expect(isVitrineArabicPage('/biz/')).toBe(true);
     expect(isVitrineArabicPage('/biz/tarifs?x=1#faq')).toBe(true);
     expect(isVitrineArabicPage('/biz/demo')).toBe(true);
     expect(isVitrineArabicPage('/biz/contact')).toBe(true);
-    expect(isVitrineArabicPage('/biz/fonctions')).toBe(false);
-    expect(isVitrineArabicPage('/biz/aide/agenda')).toBe(false);
+    expect(isVitrineArabicPage('/biz/fonctions')).toBe(true);
+    expect(isVitrineArabicPage('/biz/pour/agent')).toBe(true);
+    expect(isVitrineArabicPage('/biz/aide/agenda')).toBe(true);
+    expect(isVitrineArabicPage('/biz/mentions-legales')).toBe(false);
+    expect(isVitrineArabicPage('/biz/cookies?x=1')).toBe(false);
+    expect(isVitrineArabicPage('/annonces')).toBe(false);
+  });
+
+  it('laisse en français exactement les pages légales', () => {
+    expect([...VITRINE_FRENCH_ONLY_SLUGS].sort()).toEqual(LEGAL_DOCS.map(d => d.slug).sort());
+  });
+
+  it('ne définit pas deux fois la même clé dans les pages et les ressources', () => {
+    const shared = Object.keys(VITRINE_PAGES_AR).filter(k => k in VITRINE_RESSOURCES_AR);
+    expect(shared).toEqual([]);
+  });
+
+  it('a une traduction pour chaque texte des données de la vitrine', () => {
+    setup();
+    const create = <T>(c: Type<T>): T => TestBed.createComponent(c).componentInstance;
+    const outil = create(ChangerOutilComponent);
+    const texts = [
+      ...textsOf([CAPTURES, VIDEOS, NOUVEAUTES, FEATURE_GROUPS, ROLE_PAGES, COLLECTIONS]),
+      ...textsOf([create(AgencesComponent).features, create(PromoTeursComponent).features]),
+      ...textsOf(create(FonctionsComponent).notYet),
+      // Les noms de colonnes du modèle CSV restent en anglais : seule leur description se traduit.
+      ...outil.columns.map(c => c.desc),
+      ...textsOf([outil.sources, outil.duplicates, outil.listingFields, outil.listingRules, outil.notYet]),
+      ...textsOf([create(SecuriteComponent).blocks, create(SecuriteComponent).toPublish]),
+      ...textsOf([create(IntegrationsComponent).items, create(IntegrationsComponent).notYet]),
+    ];
+    const missing = texts.filter(t => /[A-Za-zÀ-ÿ]/.test(t) && !KEPT_NAMES.has(t) && !hasArabic(t));
+    expect(missing).toEqual([]);
+  });
+
+  it('date les nouveautés à la marocaine en arabe', () => {
+    expect(formatNouveauteDate('2026-12-14', 'ar')).toBe('14 دجنبر 2026');
+    expect(formatNouveauteDate('2026-12-14')).toBe('14 décembre 2026');
   });
 
   it('ne redéfinit aucune clé du portail', () => {

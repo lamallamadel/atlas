@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { SHOW_CAPTURE_PLACEHOLDERS } from './product-captures.component';
 import { VideoKey, videosFor } from './videos';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 
 /**
  * Section « Le produit en vidéo ». En production, seules les vidéos prêtes (fichiers déposés,
@@ -9,13 +10,14 @@ import { VideoKey, videosFor } from './videos';
  */
 @Component({
   selector: 'app-product-videos',
+  imports: [TranslatePipe],
   template: `
     @if (shown().length) {
       <section class="at-section vz-videos" aria-labelledby="vz-videos-title">
         <div class="at-container">
           <div class="at-section-header--centered">
-            <p class="at-section-eyebrow">Le produit en vidéo</p>
-            <h2 class="at-section-title" id="vz-videos-title">{{ heading() }}</h2>
+            <p class="at-section-eyebrow">{{ 'Le produit en vidéo' | t }}</p>
+            <h2 class="at-section-title" id="vz-videos-title">{{ heading() | t }}</h2>
           </div>
           <div class="vz-videos-grid">
             @for (v of shown(); track v.key) {
@@ -24,21 +26,21 @@ import { VideoKey, videosFor } from './videos';
                   <video controls preload="none" playsinline
                     [attr.lang]="v.lang"
                     [poster]="'assets/vitrine/videos/' + v.poster"
-                    [attr.aria-label]="v.title">
+                    [attr.aria-label]="v.title | t">
                     <source [src]="'assets/vitrine/videos/' + v.file" type="video/mp4" />
                     <track kind="captions" srclang="fr" label="Français" default
                       [src]="'assets/vitrine/videos/' + v.captions" />
                   </video>
                 } @else {
-                  <div class="vz-video-placeholder" role="img" [attr.aria-label]="'Vidéo à venir : ' + v.title">
-                    <span>Vidéo à venir</span>
+                  <div class="vz-video-placeholder" role="img" [attr.aria-label]="'Vidéo à venir : {titre}' | t: { titre: (v.title | t) }">
+                    <span>{{ 'Vidéo à venir' | t }}</span>
                     <code>{{ v.file }}</code>
                   </div>
                 }
                 <figcaption>
-                  <strong>{{ v.title }}</strong>
-                  <span>{{ v.caption }}</span>
-                  <span class="vz-video-duration">{{ v.duration }}</span>
+                  <strong>{{ v.title | t }}</strong>
+                  <span>{{ v.caption | t }}</span>
+                  <span class="vz-video-duration">{{ v.duration | t }}</span>
                 </figcaption>
               </figure>
             }

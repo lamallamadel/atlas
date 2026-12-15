@@ -59,9 +59,12 @@ export const NOUVEAUTES: readonly Nouveaute[] = [
   },
 ];
 
-/** « 14 décembre 2026 ». */
-export function formatNouveauteDate(iso: string): string {
+/**
+ * « 14 décembre 2026 » ; en arabe, mois en usage au Maroc et chiffres occidentaux
+ * (« 14 دجنبر 2026 »).
+ */
+export function formatNouveauteDate(iso: string, lang: 'fr' | 'ar' = 'fr'): string {
   const [y, m, d] = iso.split('-').map(Number);
-  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA-u-nu-latn' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(Date.UTC(y, m - 1, d)));
 }

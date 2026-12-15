@@ -30,7 +30,7 @@ export const PORTAL_AR: Record<string, string> = {
   'Professionnels': 'المهنيون',
   'Connexion Espace Pro': 'الدخول إلى فضاء المهنيين',
   'Atlas Immobilier (Solutions Pro)': 'Atlas Immobilier (حلول المهنيين)',
-  'Demander une démo': 'اطلب عرضًا توضيحيًا',
+  'Demander une démo': 'اطلبوا عرضًا توضيحيًا',
   'Légal': 'معلومات قانونية',
   'Mentions légales': 'الإشعارات القانونية',
   'Confidentialité': 'الخصوصية',
