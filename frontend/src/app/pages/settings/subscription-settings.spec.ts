@@ -64,7 +64,7 @@ describe('SubscriptionSettingsComponent', () => {
     fixture.detectChanges();
     expect(text(el)).toContain('1 032 MADHT par mois');
     // Agence annuel + 2 utilisateurs : (12 384 + 2 × 950,40) HT, TVA 20 %.
-    expect(cmp.total()).toEqual({ ht: 1_428_480, tva: 285_696, ttc: 1_714_176, monthlyHt: 119_040 });
+    expect(cmp.total()).toEqual({ ht: 1_428_480, tva: 285_696, ttc: 1_714_176, monthlyHt: 119_040, founderDiscount: 0 });
     expect(text(el)).toContain('17 141,76 MAD TTC');
   });
 

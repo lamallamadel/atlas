@@ -13,6 +13,19 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Maven Central répond 429 quand plusieurs jobs résolvent les mêmes plugins sans cache :
+  # six essais espacés de 10 s (MAVEN_ARGS est lu par Maven 3.9).
+  # Noms du resolver 1.9 (aether.connector) et 2.x (aether.transport) : une propriété inconnue
+  # de la version installée est sans effet.
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=6
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+    -Daether.transport.http.retryHandler.count=6
+    -Daether.transport.http.retryHandler.interval=10000
+    -Daether.transport.http.retryHandler.serviceUnavailable=429,503
+
 jobs:
   snyk-backend:
     runs-on: ubuntu-latest
@@ -56,7 +69,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
