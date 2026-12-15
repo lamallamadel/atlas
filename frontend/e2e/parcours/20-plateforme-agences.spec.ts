@@ -46,7 +46,7 @@ test('une demande devient une agence, que l’équipe Atlas consulte sans la mod
   await atlas.getByRole('link', { name: 'Ouvrir la fiche' }).click();
   await expect(atlas.getByRole('heading', { level: 1, name: nom })).toBeVisible();
   const orgId = new URL(atlas.url()).pathname.split('/').pop()!;
-  await expect(atlas.getByText('Essai gratuit')).toBeVisible();
+  await expect(atlas.getByText('Essai gratuit', { exact: true })).toBeVisible();
   await expect(atlas.getByRole('main')).toHaveCount(1);
   await sansViolationAxe(atlas, 'main');
   await atlas.getByRole('button', { name: 'Entrer dans l’agence' }).click();

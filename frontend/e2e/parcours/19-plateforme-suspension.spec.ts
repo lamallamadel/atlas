@@ -68,7 +68,7 @@ test('l’équipe Atlas suspend une agence, puis la réactive', async ({ page, b
   await expect(page).toHaveURL(/\/pro\/dashboard$/);
 });
 
-test('le modérateur ouvre la modération, sans aucun refus, et rien d’autre', async ({ page }) => {
+test('le modérateur ouvre la modération et les signalements, sans aucun refus, et rien d’autre', async ({ page }) => {
   const refus: string[] = [];
   page.on('response', r => { if (r.status() === 401 || r.status() === 403) refus.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   await connecter(page, 'demo-moderateur');
@@ -78,7 +78,7 @@ test('le modérateur ouvre la modération, sans aucun refus, et rien d’autre',
   await page.waitForLoadState('networkidle');
   expect(refus).toEqual([]);
   const menu = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
-  await expect(menu.getByRole('link')).toHaveCount(1);
+  await expect(menu.getByRole('link')).toHaveText(['Annonces à vérifier', 'Annonces signalées']);
   await sansViolationAxe(page, 'main');
 
   await page.goto('/plateforme/journal');
