@@ -47,7 +47,7 @@
 
       <!-- Desktop Navigation — Vitrine -->
       @if (isVitrine()) {
-        <nav class="pub-nav" [attr.aria-label]="'Navigation principale' | t">
+        <nav class="pub-nav pub-nav--vitrine" [attr.aria-label]="'Navigation principale' | t">
           <ul class="pub-nav-links" role="list">
             <li><a routerLink="/biz/agences"    [class.active]="isActive('/biz/agences')">{{ 'Agences' | t }}</a></li>
             <li><a routerLink="/biz/promoteurs" [class.active]="isActive('/biz/promoteurs')">{{ 'Promoteurs' | t }}</a></li>

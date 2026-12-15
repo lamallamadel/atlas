@@ -988,7 +988,9 @@ kbd {
 /* Chaîne flex jusqu'au contenu : le panneau est plafonné (max-height), seul ds-dialog-content
    défile, l'en-tête et les boutons restent visibles. */
 .ds-dialog-panel .cdk-dialog-container,
-.ds-dialog-panel .cdk-dialog-container > * {
+.ds-dialog-panel .cdk-dialog-container > *,
+/* Dialogues dont un <form> (ou un bloc) enveloppe en-tête, contenu et boutons. */
+.ds-dialog-panel :is(form, div):has(> ds-dialog-content) {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;

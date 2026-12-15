@@ -250,6 +250,49 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     // ========== PUT /{id} - Update Tests ==========
 
     @Test
+    void update_BlankAssignee_UnassignsAndKeepsNames() throws Exception {
+        testDataBuilder.withOrgId(ORG_ID);
+        testDossier.setAssignedTo("agent1@example.com");
+        testDossier.setAssignedToName("Karim Alaoui");
+        dossierRepository.saveAndFlush(testDossier);
+
+        AppointmentEntity appointment =
+                testDataBuilder
+                        .appointmentBuilder()
+                        .withDossier(testDossier)
+                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
+                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withAssignedTo("agent1@example.com")
+                        .withStatus(AppointmentStatus.SCHEDULED)
+                        .persist();
+
+        AppointmentUpdateRequest keep = new AppointmentUpdateRequest();
+        keep.setNotes("Clés chez le gardien");
+        mockMvc.perform(
+                        withTenantHeaders(
+                                        put("/api/v1/appointments/" + appointment.getId()), ORG_ID)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(keep)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedToName").value("Karim Alaoui"))
+                .andExpect(jsonPath("$.leadName").value("Test User"));
+
+        AppointmentUpdateRequest unassign = new AppointmentUpdateRequest();
+        unassign.setAssignedTo("");
+        mockMvc.perform(
+                        withTenantHeaders(
+                                        put("/api/v1/appointments/" + appointment.getId()), ORG_ID)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(unassign)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignedTo").doesNotExist())
+                .andExpect(jsonPath("$.assignedToName").doesNotExist());
+
+        assertThat(appointmentRepository.findById(appointment.getId()).orElseThrow().getAssignedTo())
+                .isNull();
+    }
+
+    @Test
     void update_StatusTransition_ScheduledToCompleted_Success() throws Exception {
         testDataBuilder.withOrgId(ORG_ID);
 

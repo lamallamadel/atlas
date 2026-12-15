@@ -14,7 +14,10 @@ import com.example.backend.event.AppointmentCreatedEvent;
 import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.util.TenantContext;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,6 +36,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppointmentService {
 
     private static final Logger logger = LoggerFactory.getLogger(AppointmentService.class);
+
+    private static final Duration AGENT_NAMES_TTL = Duration.ofMinutes(5);
+
+    /** Agence → (identifiant d'agent → nom), relu au plus toutes les 5 minutes. */
+    private final Cache<String, Map<String, String>> agentNames =
+            Caffeine.newBuilder().maximumSize(1_000).expireAfterWrite(AGENT_NAMES_TTL).build();
 
     private final AppointmentRepository appointmentRepository;
     private final AppointmentMapper appointmentMapper;
@@ -84,6 +93,7 @@ public class AppointmentService {
         }
 
         AppointmentResponse response = appointmentMapper.toResponse(saved);
+        withAgentNames(orgId, List.of(response));
 
         if (!warnings.isEmpty()) {
             response.setWarnings(warnings);
@@ -113,7 +123,9 @@ public class AppointmentService {
             throw new EntityNotFoundException("Appointment not found with id: " + id);
         }
 
-        return appointmentMapper.toResponse(appointment);
+        AppointmentResponse response = appointmentMapper.toResponse(appointment);
+        withAgentNames(orgId, List.of(response));
+        return response;
     }
 
     @Transactional
@@ -148,6 +160,7 @@ public class AppointmentService {
         appointment.setUpdatedAt(LocalDateTime.now());
         AppointmentEntity updated = appointmentRepository.save(appointment);
         AppointmentResponse response = appointmentMapper.toResponse(updated);
+        withAgentNames(orgId, List.of(response));
 
         // Business metrics: completion & duration
         if (oldStatus != AppointmentStatus.COMPLETED
@@ -249,19 +262,30 @@ public class AppointmentService {
 
     /**
      * Nom des agents que le dossier ne donne pas (rendez-vous confié à un autre agent que celui du
-     * dossier) : l'annuaire de l'agence n'est lu qu'une fois par page, et seulement si besoin.
+     * dossier). L'annuaire (Keycloak) est lu au plus une fois toutes les {@link #AGENT_NAMES_TTL}
+     * par agence : un agent parti ou inconnu ne relance pas la lecture à chaque affichage.
      */
     private void withAgentNames(String orgId, List<AppointmentResponse> responses) {
         if (responses.stream()
                 .noneMatch(r -> r.getAssignedTo() != null && r.getAssignedToName() == null)) {
             return;
         }
-        TeamDirectoryService.Team team = teamDirectoryService.team(orgId, true);
+        Map<String, String> names = agentNames.get(orgId, this::readAgentNames);
         for (AppointmentResponse r : responses) {
             if (r.getAssignedTo() != null && r.getAssignedToName() == null) {
-                team.find(r.getAssignedTo()).ifPresent(m -> r.setAssignedToName(m.name()));
+                r.setAssignedToName(names.get(r.getAssignedTo()));
             }
         }
+    }
+
+    private Map<String, String> readAgentNames(String orgId) {
+        Map<String, String> names = new HashMap<>();
+        for (var member : teamDirectoryService.team(orgId, true).members()) {
+            if (member.userId() != null && member.name() != null) {
+                names.put(member.userId(), member.name());
+            }
+        }
+        return names;
     }
 
     private List<String> checkOverlappingAppointments(
@@ -421,6 +445,8 @@ public class AppointmentService {
             }
         }
 
-        return appointmentMapper.toResponse(updated);
+        AppointmentResponse response = appointmentMapper.toResponse(updated);
+        withAgentNames(orgId, List.of(response));
+        return response;
     }
 }
