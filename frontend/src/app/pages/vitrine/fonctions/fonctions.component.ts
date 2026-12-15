@@ -1,9 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Meta, Title } from '@angular/platform-browser';
 import { FEATURE_GROUPS, FeatureGroup } from '../shared/fonctions';
 import { CAPTURES, VitrineCapture } from '../shared/captures';
 import { SHOW_CAPTURE_PLACEHOLDERS } from '../shared/product-captures.component';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { vitrinePageMeta } from '../shared/page-meta';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 /**
@@ -15,14 +16,14 @@ import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/v
   selector: 'app-fonctions',
   templateUrl: './fonctions.component.html',
   styleUrls: ['./fonctions.component.scss'],
-  imports: [RouterLink],
+  imports: [RouterLink, TranslatePipe],
 })
 export class FonctionsComponent {
   readonly groups = FEATURE_GROUPS;
 
   /** Ce que l'application ne fait pas encore, dit tel quel. */
   readonly notYet = [
-    'Vitrine en arabe pour les autres pages : l’accueil, les tarifs, la demande de démo et le contact sont traduits, le reste est encore en français.',
+    'Pages légales en arabe : elles restent en français tant que leur texte n’est pas validé.',
     'Application mobile publiée dans les stores.',
   ];
 
@@ -33,11 +34,10 @@ export class FonctionsComponent {
   private readonly showPlaceholders = inject(SHOW_CAPTURE_PLACEHOLDERS);
 
   constructor() {
-    inject(Title).setTitle('Fonctions — Atlas Immobilier');
-    inject(Meta).updateTag({
-      name: 'description',
-      content: 'Toutes les fonctions d’Atlas Immobilier, incluses dans chaque offre : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données.',
-    });
+    vitrinePageMeta(() => ({
+      title: 'Fonctions',
+      description: 'Toutes les fonctions d’Atlas Immobilier, incluses dans chaque offre : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données.',
+    }));
   }
 
   /** Capture de la section, seulement si elle est prête (ou en développement, son cadre). */

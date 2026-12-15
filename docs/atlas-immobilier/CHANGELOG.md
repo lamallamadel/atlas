@@ -1,3 +1,13 @@
+# Changelog — v0.72-vitrine-arabe-complete-2026-12-15
+
+**Code : revue complète de l'arabe de la vitrine.** Aucune migration.
+
+- **Toute la vitrine en arabe**, sauf les pages légales : agences, promoteurs, pages par rôle, fonctions, changer d'outil, sécurité et données, nouveautés, intégrations, captures et vidéos, centre d'aide, formation et cours CRM (22 articles). Titres et descriptions des pages traduits aussi.
+- **Corrections** : termes harmonisés (سوق التفويضات, الميزات, الربط بالأدوات, لوحة التحكم, التقويم), pluriels et vouvoiement, chemins de l'application Pro gardés en français, dates des nouveautés au format marocain.
+- **RTL** : flèche des listes déroulantes, soulignement du menu, lien d'évitement et retraits des pages passés en propriétés logiques.
+- **Contrôles** : `check:portal-i18n` couvre toute la vitrine ; un test vérifie que chaque texte des données de la vitrine a sa traduction et que seules les pages légales restent en français.
+- **Glossaire** : `01_cadrage/06_glossaire_arabe.md`. Traduction encore à faire relire par une personne de langue maternelle arabe.
+
 # Changelog — v0.71-documentation-vague-4-2026-12-14
 
 **Documentation : qualité, traçabilité et suivi (vague 4 du plan de documentation).** Aucun changement de code applicatif.

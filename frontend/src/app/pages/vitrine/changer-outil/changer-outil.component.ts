@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Meta, Title } from '@angular/platform-browser';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { vitrinePageMeta } from '../shared/page-meta';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 
 /**
@@ -16,7 +17,7 @@ import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/v
   selector: 'app-changer-outil',
   templateUrl: './changer-outil.component.html',
   styleUrls: ['./changer-outil.component.scss'],
-  imports: [RouterLink],
+  imports: [RouterLink, TranslatePipe],
 })
 export class ChangerOutilComponent {
   readonly templateFile = 'assets/vitrine/modele-import-leads.csv';
@@ -75,10 +76,9 @@ export class ChangerOutilComponent {
   readonly demoRoute = DEMO_ROUTE;
 
   constructor() {
-    inject(Title).setTitle('Changer d’outil — Atlas Immobilier');
-    inject(Meta).updateTag({
-      name: 'description',
-      content: 'Passer d’Excel ou d’un autre CRM à Atlas Immobilier : importez vos leads en CSV et vos annonces depuis Excel, avec la marche à suivre.',
-    });
+    vitrinePageMeta(() => ({
+      title: 'Changer d’outil',
+      description: 'Passer d’Excel ou d’un autre CRM à Atlas Immobilier : importez vos leads en CSV et vos annonces depuis Excel, avec la marche à suivre.',
+    }));
   }
 }

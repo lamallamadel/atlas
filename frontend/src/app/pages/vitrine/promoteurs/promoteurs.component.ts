@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ProductCapturesComponent } from '../shared/product-captures.component';
 import { CaptureKey } from '../shared/captures';
 import { ProductVideosComponent } from '../shared/product-videos.component';
@@ -9,7 +10,7 @@ import { VideoKey } from '../shared/videos';
     selector: 'app-promoteurs',
     templateUrl: './promoteurs.component.html',
     styleUrls: ['./promoteurs.component.scss'],
-    imports: [RouterLink, ProductCapturesComponent, ProductVideosComponent]
+    imports: [RouterLink, ProductCapturesComponent, ProductVideosComponent, TranslatePipe]
 })
 export class PromoTeursComponent {
   readonly captureKeys: CaptureKey[] = ['programme'];

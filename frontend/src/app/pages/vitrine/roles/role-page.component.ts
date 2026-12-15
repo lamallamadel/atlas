@@ -1,28 +1,29 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { Meta, Title } from '@angular/platform-browser';
 import { ProductCapturesComponent } from '../shared/product-captures.component';
 import { ProductVideosComponent } from '../shared/product-videos.component';
 import { DEMO_ROUTE, TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../shared/vitrine-trial';
 import { isRoleKey, ROLE_PAGES, RoleKey } from './roles';
+import { TranslatePipe } from '../../../i18n/t.pipe';
+import { vitrinePageMeta } from '../shared/page-meta';
 
 /** Une page par rôle : `/biz/pour/directeur-agence`, `/biz/pour/agent` (le rôle vient des données de route). */
 @Component({
   selector: 'app-role-page',
-  imports: [RouterLink, ProductCapturesComponent, ProductVideosComponent],
+  imports: [RouterLink, ProductCapturesComponent, ProductVideosComponent, TranslatePipe],
   template: `
     <section class="at-page-hero"><div class="at-container at-page-hero-content">
-      <p class="at-page-hero-eyebrow">{{ page().eyebrow }}</p>
-      <h1 class="at-page-hero-title">{{ page().title }}</h1>
-      <p class="at-page-hero-lead">{{ page().lead }}</p>
+      <p class="at-page-hero-eyebrow">{{ page().eyebrow | t }}</p>
+      <h1 class="at-page-hero-title">{{ page().title | t }}</h1>
+      <p class="at-page-hero-lead">{{ page().lead | t }}</p>
       <div class="rl-actions">
         @if (trialEnabled) {
-          <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">Essayer 14 jours</a>
-          <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">Demander une démo</a>
+          <a [routerLink]="trialRoute" class="at-btn at-btn-primary at-btn-lg">{{ 'Essayer 14 jours' | t }}</a>
+          <a [routerLink]="demoRoute" class="at-btn at-btn-secondary at-btn-lg">{{ 'Demander une démo' | t }}</a>
         } @else {
-          <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">Demander une démo</a>
+          <a [routerLink]="demoRoute" class="at-btn at-btn-primary at-btn-lg">{{ 'Demander une démo' | t }}</a>
         }
       </div>
     </div></section>
@@ -31,9 +32,9 @@ import { isRoleKey, ROLE_PAGES, RoleKey } from './roles';
       <div class="at-features-grid">
         @for (p of page().points; track p.title) {
           <div class="at-card">
-            <div class="at-card-title">{{ p.title }}</div>
-            <div class="at-card-body">{{ p.desc }}</div>
-            @if (p.help) { <a class="rl-help" [routerLink]="p.help.route">{{ p.help.label }} →</a> }
+            <div class="at-card-title">{{ p.title | t }}</div>
+            <div class="at-card-body">{{ p.desc | t }}</div>
+            @if (p.help) { <a class="rl-help" [routerLink]="p.help.route">{{ p.help.label | t }} {{ '→' | t }}</a> }
           </div>
         }
       </div>
@@ -43,10 +44,10 @@ import { isRoleKey, ROLE_PAGES, RoleKey } from './roles';
     @if (page().videos.length) { <app-product-videos [keys]="page().videos" /> }
 
     <section class="at-section" style="background:var(--ds-surface-2);"><div class="at-container" style="text-align:center;">
-      <p class="at-section-eyebrow">Autres rôles</p>
-      <nav class="rl-others" aria-label="Autres rôles">
-        @for (o of others(); track o.route) { <a [routerLink]="o.route" class="at-btn at-btn-secondary">{{ o.label }}</a> }
-        <a routerLink="/biz/fonctions" class="at-btn at-btn-secondary">Toutes les fonctions</a>
+      <p class="at-section-eyebrow">{{ 'Autres rôles' | t }}</p>
+      <nav class="rl-others" [attr.aria-label]="'Autres rôles' | t">
+        @for (o of others(); track o.route) { <a [routerLink]="o.route" class="at-btn at-btn-secondary">{{ o.label | t }}</a> }
+        <a routerLink="/biz/fonctions" class="at-btn at-btn-secondary">{{ 'Toutes les fonctions' | t }}</a>
       </nav>
     </div></section>
   `,
@@ -78,14 +79,7 @@ export class RolePageComponent {
   readonly trialRoute = TRIAL_ROUTE;
   readonly demoRoute = DEMO_ROUTE;
 
-  private readonly title = inject(Title);
-  private readonly meta = inject(Meta);
-
   constructor() {
-    effect(() => {
-      const p = this.page();
-      this.title.setTitle(`${p.eyebrow} — Atlas Immobilier`);
-      this.meta.updateTag({ name: 'description', content: p.metaDescription });
-    });
+    vitrinePageMeta(() => ({ title: this.page().eyebrow, description: this.page().metaDescription }));
   }
 }

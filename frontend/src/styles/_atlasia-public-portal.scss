@@ -86,18 +86,18 @@ app-annonce-detail p {
 .pub-nav-links a::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 100%;
+  inset-inline-start: 0;
+  inset-inline-end: 100%;
   bottom: -2px;
   height: 2px;
   border-radius: var(--ds-radius-pill);
   background: var(--ds-primary);
-  transition: right var(--ds-transition-fast);
+  transition: inset-inline-end var(--ds-transition-fast);
 }
 
 .pub-nav-links a:hover::after,
 .pub-nav-links a.active::after {
-  right: 0;
+  inset-inline-end: 0;
 }
 
 /* Header CTA must match product primary action */

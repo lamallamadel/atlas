@@ -74,14 +74,14 @@ export class PublicLayoutComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Pages traduites en arabe : le portail et les pages de la vitrine listées dans
-   * {@link VITRINE_AR_PAGES}. Le bouton de langue n'apparaît que sur ces pages.
+   * Pages traduites en arabe : le portail et toute la vitrine sauf les pages légales (voir
+   * {@link isVitrineArabicPage}). Le bouton de langue n'apparaît que sur ces pages.
    */
   isTranslatedPage(): boolean {
     return this.isPortalPage() || isVitrineArabicPage(this.currentRoute);
   }
 
-  /** Page de la vitrine pas encore traduite, alors que l'arabe est choisi : une note le dit. */
+  /** Page légale de la vitrine, restée en français, alors que l'arabe est choisi : une note le dit. */
   frenchOnlyVitrinePage(): boolean {
     return this.isVitrine() && this.i18n.lang() === 'ar' && !isVitrineArabicPage(this.currentRoute);
   }

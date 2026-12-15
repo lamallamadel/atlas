@@ -14,8 +14,8 @@ const STORAGE_KEY = 'portal_lang';
  * Langue du portail public (français ou arabe), choisie à l'exécution : le texte source français
  * sert de clé, la traduction arabe vient de {@link PORTAL_AR} ; une clé absente reste en
  * français. En arabe, la page passe en lecture de droite à gauche (`dir="rtl"`). Sont traduits le
- * portail et les pages de la vitrine listées dans `VITRINE_AR_PAGES` ; l'espace Pro, l'espace
- * propriétaire et le reste de la vitrine restent en français.
+ * portail et toute la vitrine sauf ses pages légales (voir `isVitrineArabicPage`) ; l'espace Pro,
+ * l'espace propriétaire et les pages légales restent en français.
  */
 @Injectable({ providedIn: 'root' })
 export class PortalI18nService {
