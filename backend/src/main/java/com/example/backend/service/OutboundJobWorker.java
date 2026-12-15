@@ -7,6 +7,7 @@ import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.entity.enums.OutboundAttemptStatus;
 import com.example.backend.entity.enums.OutboundMessageStatus;
 import com.example.backend.observability.MetricsService;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.OutboundAttemptRepository;
 import com.example.backend.repository.OutboundMessageRepository;
 import com.example.backend.util.TenantContext;
@@ -56,6 +57,8 @@ public class OutboundJobWorker {
     @Value("${outbound.worker.enabled:true}")
     private boolean enabled;
 
+    private final SuspendedOrganizations suspended;
+
     public OutboundJobWorker(
             OutboundMessageRepository outboundMessageRepository,
             OutboundAttemptRepository outboundAttemptRepository,
@@ -67,7 +70,9 @@ public class OutboundJobWorker {
             MetricsService metricsService,
             @Autowired(required = false) Tracer tracer,
             Map<String, Retry> outboundRetryByChannel,
-            Map<String, CircuitBreaker> outboundCircuitBreakerByChannel) {
+            Map<String, CircuitBreaker> outboundCircuitBreakerByChannel,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.outboundMessageRepository = outboundMessageRepository;
         this.outboundAttemptRepository = outboundAttemptRepository;
         this.providers = providers;
@@ -258,6 +263,18 @@ public class OutboundJobWorker {
         OutboundAttemptEntity attempt = createAttempt(message, OutboundAttemptStatus.TRYING);
 
         try {
+            // Organisation suspendue (SF-26) : échec définitif, pour qu'une réactivation ne fasse
+            // pas partir un message en retard.
+            if (suspended.isSuspended(message.getOrgId())) {
+                handleFailure(
+                        message,
+                        attempt,
+                        "ORG_SUSPENDED",
+                        "Le compte de l'organisation est suspendu",
+                        false);
+                return;
+            }
+
             OutboundMessageProvider provider = findProvider(message.getChannel().name());
 
             if (provider == null) {

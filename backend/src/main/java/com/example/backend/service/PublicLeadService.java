@@ -12,6 +12,7 @@ import com.example.backend.entity.enums.ConsentementStatus;
 import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.event.PortalLeadCreatedEvent;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.referral.ReferralLeadSubmitted;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
@@ -65,13 +66,17 @@ public class PublicLeadService {
     private final String platformOrgId;
     private final ApplicationEventPublisher events;
 
+    private final SuspendedOrganizations suspended;
+
     public PublicLeadService(
             AnnonceRepository annonceRepository,
             DossierRepository dossierRepository,
             DossierService dossierService,
             ConsentementService consentementService,
             @Value("${atlas.portal.platform-org-id:ORG-001}") String platformOrgId,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.events = events;
         this.annonceRepository = annonceRepository;
         this.dossierRepository = dossierRepository;
@@ -85,10 +90,13 @@ public class PublicLeadService {
         return annonce != null && annonce.getStatus() == AnnonceStatus.PUBLISHED;
     }
 
-    /** Annonce visible publiquement, toutes agences confondues. */
+    /** Annonce visible publiquement, toutes agences confondues, sauf annonceur suspendu. */
     @Transactional(readOnly = true)
     public Optional<Annonce> findPublicAnnonce(Long id) {
-        return annonceRepository.findById(id).filter(PublicLeadService::isPubliclyVisible);
+        return annonceRepository
+                .findById(id)
+                .filter(PublicLeadService::isPubliclyVisible)
+                .filter(a -> !suspended.isSuspended(a.getOrgId()));
     }
 
     /** Annonce, même retirée depuis (lien de visite d'un bien vendu entre-temps). */

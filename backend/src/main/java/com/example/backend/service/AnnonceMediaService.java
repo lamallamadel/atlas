@@ -4,6 +4,7 @@ import com.example.backend.dto.AnnonceMediaResponse;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceMedia;
 import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.AnnonceMediaRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.util.TenantContext;
@@ -36,10 +37,14 @@ public class AnnonceMediaService {
     private final AnnonceMediaRepository mediaRepository;
     private final FileStorageStrategy fileStorageStrategy;
 
+    private final SuspendedOrganizations suspended;
+
     public AnnonceMediaService(
             AnnonceRepository annonceRepository,
             AnnonceMediaRepository mediaRepository,
-            FileStorageStrategy fileStorageStrategy) {
+            FileStorageStrategy fileStorageStrategy,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.annonceRepository = annonceRepository;
         this.mediaRepository = mediaRepository;
         this.fileStorageStrategy = fileStorageStrategy;
@@ -224,6 +229,7 @@ public class AnnonceMediaService {
                                 a ->
                                         AnnonceStatus.normalize(a.getStatus())
                                                 == AnnonceStatus.PUBLISHED)
+                        .filter(a -> !suspended.isSuspended(a.getOrgId()))
                         .orElseThrow(() -> new EntityNotFoundException("Annonce not found"));
         AnnonceMedia media =
                 mediaRepository
