@@ -12,3 +12,11 @@ export function appointmentTitle(apt: Pick<AppointmentResponse, 'id' | 'leadName
 export function assigneeLabel(apt: Pick<AppointmentResponse, 'assignedTo' | 'assignedToName'>): string | null {
   return apt.assignedToName?.trim() || apt.assignedTo || null;
 }
+
+/** « jeu. 17 déc. à 10:00 » : jour et heure d'un rendez-vous dans un message. */
+export function formatSlot(iso: string): string {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return `${day} à ${time}`;
+}

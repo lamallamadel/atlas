@@ -12,8 +12,8 @@ import { DsButtonComponent, DsIconComponent } from '../design-system';
             <ds-icon name="download" [size]="28"></ds-icon>
           </div>
           <div class="banner-text">
-            <h4>Installer l'application</h4>
-            <p>Accédez rapidement à CRM Immobilier depuis votre écran d'accueil</p>
+            <h4>Installer Atlas sur cet appareil</h4>
+            <p>Ouvrez vos dossiers et votre agenda en un geste, même sur le terrain.</p>
           </div>
           <div class="banner-actions">
             <ds-button variant="ghost" size="sm" (dsClick)="dismiss()" class="btn-dismiss">

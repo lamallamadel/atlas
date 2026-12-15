@@ -25,7 +25,7 @@ export interface FooterColumn {
  */
 export const VITRINE_FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
-    title: 'Solutions',
+    title: 'Pour qui',
     links: [
       { label: 'Agences', route: '/biz/agences' },
       { label: 'Promoteurs', route: '/biz/promoteurs' },
@@ -125,7 +125,7 @@ export const PORTAIL_FOOTER_COLUMNS: readonly FooterColumn[] = [
               Atlas Immobilier
             </a>
             @if (vitrine) {
-              <p class="pub-footer-desc">{{ "La plateforme digitale de l'immobilier professionnel au Maroc. CRM, portail, rendez-vous." | t }}</p>
+              <p class="pub-footer-desc">{{ 'Le CRM des agences immobilières au Maroc : dossiers, WhatsApp, visites et bourse aux mandats.' | t }}</p>
             } @else {
               <p class="pub-footer-desc">{{ 'Portail immobilier au Maroc. Annonces vente et location dans toutes les grandes villes.' | t }}</p>
             }

@@ -17,7 +17,7 @@
   @if (isLoading) {
     <div class="loading-state">
       <ds-skeleton variant="circle" width="40px" height="40px"></ds-skeleton>
-      <p>Chargement...</p>
+      <p>Chargement de l’agenda…</p>
     </div>
   }
 
@@ -25,8 +25,8 @@
     <div class="appointments-list">
       @if (groupedAppointments.length === 0) {
         <ds-empty-state
-          title="Aucun rendez-vous trouvé"
-          description="Les rendez-vous planifiés apparaîtront dans cette liste." />
+          title="Aucun rendez-vous sur cette période"
+          description="Changez de période ou de filtre, ou cliquez sur un créneau du calendrier pour planifier une visite." />
       }
       @for (group of groupedAppointments; track trackByGroup($index, group)) {
         <div class="date-group" [class.expanded]="isGroupExpanded(group.dateLabel)">

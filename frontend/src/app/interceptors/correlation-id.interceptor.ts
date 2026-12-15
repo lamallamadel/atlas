@@ -20,6 +20,17 @@ interface ProblemDetail {
 /** Requête dont la page gère elle-même l'erreur : pas de notification globale. */
 export const SILENT_HTTP_ERRORS = new HttpContextToken<boolean>(() => false);
 
+const SERVER_ERROR = 'Un problème est survenu de notre côté. Vos données sont intactes : réessayez dans un instant.';
+
+/** 403 : module coupé pour l'agence (FEATURE_DISABLED, nommé par le serveur) ou rôle insuffisant. */
+export function forbiddenMessage(detail?: string | null): string {
+  const module = detail?.startsWith('FEATURE_DISABLED') ? /« (.+?) »/.exec(detail)?.[1] : null;
+  if (module) {
+    return `Le module « ${module} » n’est pas activé pour votre agence.`;
+  }
+  return 'Votre rôle ne permet pas cette action. Demandez à un responsable de l’agence si vous en avez besoin.';
+}
+
 @Injectable()
 export class CorrelationIdInterceptor implements HttpInterceptor {
   private pendingRequests = new Map<string, HttpRequest<any>>();
@@ -72,7 +83,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
     switch (error.status) {
       case 401:
         this.notificationService.error(
-          'Session expirée. Veuillez vous reconnecter.',
+          'Votre session a expiré. Reconnectez-vous pour continuer : ce qui a été enregistré n’est pas perdu.',
           'Reconnecter',
           () => {
             this.authService.handleSessionExpired();
@@ -110,7 +121,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
           break;
         }
         this.notificationService.error(
-          "Accès refusé. Vous n'avez pas les droits nécessaires.",
+          forbiddenMessage(problemDetail?.detail),
           'Fermer',
           undefined,
           false
@@ -119,30 +130,40 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
       }
 
       case 400: {
-        const badRequestMessage = problemDetail?.detail || 'Requête invalide. Veuillez vérifier votre saisie.';
+        const badRequestMessage = problemDetail?.detail || 'Certaines informations ne sont pas valides. Vérifiez les champs signalés et réessayez.';
         this.notificationService.error(badRequestMessage, 'Fermer', undefined, false);
         break;
       }
 
       case 404: {
-        const notFoundMessage = problemDetail?.detail || 'La ressource demandée est introuvable.';
+        const notFoundMessage = problemDetail?.detail || 'Cet élément n’existe plus ou a été déplacé. Actualisez la page.';
         this.notificationService.error(notFoundMessage, 'Fermer', undefined, false);
         break;
       }
 
       case 409: {
-        const conflictMessage = problemDetail?.detail || 'Un conflit est survenu. Veuillez réessayer.';
-        this.notificationService.warning(
-          conflictMessage,
-          'Réessayer',
-          () => this.retryRequest(originalRequest, correlationId),
-          false
-        );
+        // Sans explication du serveur, c'est une modification concurrente : relancer la même requête
+        // ne sert à rien, il faut recharger la dernière version.
+        if (problemDetail?.detail) {
+          this.notificationService.warning(
+            problemDetail.detail,
+            'Réessayer',
+            () => this.retryRequest(originalRequest, correlationId),
+            false
+          );
+        } else {
+          this.notificationService.warning(
+            'Quelqu’un a modifié cet élément en même temps que vous. Actualisez la page pour voir la dernière version.',
+            'Actualiser',
+            () => window.location.reload(),
+            false
+          );
+        }
         break;
       }
 
       case 500: {
-        const serverErrorMessage = problemDetail?.detail || 'Une erreur interne est survenue.';
+        const serverErrorMessage = problemDetail?.detail || SERVER_ERROR;
         this.notificationService.error(
           serverErrorMessage,
           'Réessayer',
@@ -156,7 +177,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
       case 504:
       case 503: {
         this.notificationService.error(
-          'Impossible de contacter le serveur. Vérifiez votre connexion.',
+          'Connexion perdue. Vérifiez votre accès à Internet, puis réessayez.',
           'Réessayer',
           () => this.retryRequest(originalRequest, correlationId),
           false
@@ -167,7 +188,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
       default: {
         if (error.status >= 500) {
           this.notificationService.error(
-            'Une erreur serveur est survenue.',
+            SERVER_ERROR,
             'Réessayer',
             () => this.retryRequest(originalRequest, correlationId),
             false

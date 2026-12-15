@@ -9,7 +9,7 @@ import {
   withInterceptorsFromDi} from '@angular/common/http';
 import { Router } from '@angular/router';
 import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
-import { CorrelationIdInterceptor } from './correlation-id.interceptor';
+import { CorrelationIdInterceptor, forbiddenMessage } from './correlation-id.interceptor';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { AgencyAccessService } from '../services/agency-access.service';
@@ -96,7 +96,7 @@ describe('CorrelationIdInterceptor', () => {
       httpMock.verify();
 
       expect(toastService.error).toHaveBeenCalledWith(
-        'Session expirée. Veuillez vous reconnecter.',
+        'Votre session a expiré. Reconnectez-vous pour continuer : ce qui a été enregistré n’est pas perdu.',
         'Reconnecter',
         expect.any(Function),
         false
@@ -132,7 +132,7 @@ describe('CorrelationIdInterceptor', () => {
       httpMock.verify();
 
       expect(toastService.error).toHaveBeenCalledWith(
-        "Accès refusé. Vous n'avez pas les droits nécessaires.",
+        'Votre rôle ne permet pas cette action. Demandez à un responsable de l’agence si vous en avez besoin.',
         'Fermer',
         undefined,
         false
@@ -250,7 +250,7 @@ describe('CorrelationIdInterceptor', () => {
       httpMock.verify();
 
       expect(toastService.error).toHaveBeenCalledWith(
-        'Impossible de contacter le serveur. Vérifiez votre connexion.',
+        'Connexion perdue. Vérifiez votre accès à Internet, puis réessayez.',
         'Réessayer',
         expect.any(Function),
         false
@@ -276,5 +276,17 @@ describe('CorrelationIdInterceptor', () => {
       req1.flush({});
       req2.flush({});
     });
+  });
+});
+
+describe('forbiddenMessage', () => {
+  it('nomme le module coupé pour l’agence', () => {
+    expect(forbiddenMessage('FEATURE_DISABLED: le module « Coopératives » n\'est pas activé pour votre agence (module.coop).'))
+      .toBe('Le module « Coopératives » n’est pas activé pour votre agence.');
+  });
+
+  it('parle du rôle pour les autres refus', () => {
+    expect(forbiddenMessage(undefined)).toContain('Votre rôle ne permet pas cette action');
+    expect(forbiddenMessage('Forbidden')).toContain('Votre rôle ne permet pas cette action');
   });
 });

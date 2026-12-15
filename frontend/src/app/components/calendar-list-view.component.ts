@@ -114,7 +114,7 @@ export class CalendarListViewComponent implements OnInit, OnDestroy {
         },
         error: (error) => {
           console.error('Error loading appointments:', error);
-          this.notificationService.error('Erreur lors du chargement des rendez-vous');
+          this.notificationService.error('L’agenda n’a pas pu être chargé. Vérifiez votre connexion, puis actualisez.');
           this.isLoading = false;
         }
       });

@@ -294,7 +294,7 @@ describe('CalendarViewComponent', () => {
     expect(appointmentService.create).toHaveBeenCalled();
     expect(component.appointments.length).toBe(initialCount + 1);
     expect(toastService.success).toHaveBeenCalledWith(
-      'Rendez-vous créé avec succès'
+      'Rendez-vous planifié'
     );
   });
 
@@ -320,7 +320,7 @@ describe('CalendarViewComponent', () => {
       expect.any(Object)
     );
     expect(toastService.success).toHaveBeenCalledWith(
-      'Rendez-vous mis à jour avec succès'
+      'Rendez-vous enregistré'
     );
   });
 
@@ -345,7 +345,7 @@ describe('CalendarViewComponent', () => {
     component.exportToICal();
 
     expect(toastService.success).toHaveBeenCalledWith(
-      'Calendrier exporté avec succès'
+      'Fichier .ics téléchargé : importez-le dans Google Agenda ou Outlook.'
     );
   });
 
@@ -354,7 +354,7 @@ describe('CalendarViewComponent', () => {
     component.appointments = [mockAppointments[0]];
     component.exportToICal();
     expect(toastService.success).toHaveBeenCalledWith(
-      'Calendrier exporté avec succès'
+      'Fichier .ics téléchargé : importez-le dans Google Agenda ou Outlook.'
     );
   });
 
