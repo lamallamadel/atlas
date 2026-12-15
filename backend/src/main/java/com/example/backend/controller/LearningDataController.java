@@ -5,6 +5,7 @@ import com.example.backend.entitlement.RequiresFeature;
 import com.example.backend.learning.DossierOutcomeService;
 import com.example.backend.learning.LearningDataService;
 import com.example.backend.learning.WinLossService;
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -55,6 +56,7 @@ public class LearningDataController {
     /** Rattrape tout de suite les issues manquantes (sinon fait chaque nuit). */
     @PostMapping("/api/v1/admin/learning/reconcile")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PlatformAction("LEARNING_RECONCILED")
     public DossierOutcomeService.ReconcileResult reconcile() {
         DossierOutcomeService.ReconcileResult r = outcomes.reconcile(200);
         quality.refreshGauges();

@@ -1,5 +1,6 @@
 package com.example.backend.billing;
 
+import com.example.backend.platform.PlatformAction;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
@@ -40,6 +41,11 @@ public class PlatformBillingController {
 
     @PostMapping("/invoices/{id}/paid")
     @Operation(summary = "Virement reçu : facture payée, période couverte")
+    @PlatformAction(
+            value = "INVOICE_PAID",
+            org = "#result.orgId()",
+            target = "#id",
+            reason = "#body?.reference()")
     public SubscriptionService.PlatformRow paid(
             @PathVariable Long id, @RequestBody PaidRequest body) {
         return subscriptions.markPaid(
@@ -47,6 +53,10 @@ public class PlatformBillingController {
     }
 
     @PutMapping("/agencies/{orgId}/complimentary")
+    @PlatformAction(
+            value = "SUBSCRIPTION_COMPLIMENTARY",
+            org = "#orgId",
+            target = "#body?.complimentary()")
     public SubscriptionService.PlatformRow complimentary(
             @PathVariable String orgId, @RequestBody ComplimentaryRequest body) {
         return subscriptions.setComplimentary(orgId, body != null && body.complimentary());

@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import com.example.backend.owner.OwnerModerationService;
+import com.example.backend.platform.PlatformAction;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ public class OwnerModerationController {
     }
 
     @PostMapping("/{id}/approve")
+    @PlatformAction(value = "LISTING_APPROVED", target = "#id", reason = "#body?.get('note')")
     public ResponseEntity<Void> approve(
             @PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         moderation.approve(id, body == null ? null : body.get("note"));
@@ -45,6 +47,7 @@ public class OwnerModerationController {
     }
 
     @PostMapping("/{id}/reject")
+    @PlatformAction(value = "LISTING_REJECTED", target = "#id", reason = "#body?.get('note')")
     public ResponseEntity<Void> reject(
             @PathVariable Long id, @RequestBody Map<String, String> body) {
         moderation.reject(id, body.get("note"));
