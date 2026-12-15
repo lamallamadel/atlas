@@ -36,7 +36,7 @@ describe('Vitrine — accueil', () => {
   it('essai fermé (avant le lancement) : aucun lien vers l’inscription, la démo reste le seul accès', () => {
     const el = render(false);
     expect(el.querySelector('a[href="/signup"]')).toBeNull();
-    expect(el.querySelector('a[href="/biz/demo"]')?.textContent).toContain('Demander une démo');
+    expect(el.querySelector('a[href="/biz/demo"]')?.textContent).toContain('Réserver une démo');
   });
 
   it('essai ouvert (au lancement) : « Essayer 14 jours » mène à l’inscription, la démo en second', () => {

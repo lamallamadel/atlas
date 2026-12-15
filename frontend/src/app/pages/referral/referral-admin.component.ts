@@ -288,7 +288,7 @@ export function currentQuarter(now = new Date()): string {
                               <div class="ra-row"><ds-button variant="danger" size="sm" nativeType="submit" [disabled]="!!busy()">Reprendre</ds-button>
                                 <ds-button variant="ghost" size="sm" (dsClick)="pending.set(null)">Annuler</ds-button></div>
                             </form>
-                          } @else if (r.status === 'ACQUISE' || r.status === 'VERSEE') {
+                          } @else if (r.status === 'ACQUISE' || (r.status === 'VERSEE' && r.type === 'PRIME')) {
                             <ds-button variant="ghost" size="sm" (dsClick)="ask(r.id, 'reclaim')">Reprendre</ds-button>
                           }
                         </div></td>

@@ -20,6 +20,8 @@ public interface ReferralRewardRepository extends JpaRepository<ReferralRewardEn
 
     List<ReferralRewardEntity> findByPayoutId(Long payoutId);
 
+    List<ReferralRewardEntity> findByDeductedPayoutId(Long deductedPayoutId);
+
     List<ReferralRewardEntity> findByTypeOrderByCreatedAtDesc(Referral.RewardType type);
 
     List<ReferralRewardEntity> findAllByOrderByCreatedAtDesc();

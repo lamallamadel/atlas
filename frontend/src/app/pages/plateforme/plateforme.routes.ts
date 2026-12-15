@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { RoleGuard } from '../../guards/role.guard';
+import { referralPagesOn } from '../vitrine/shared/vitrine-referral';
 
 /**
  * Console de la plateforme (SF-26) : écrans de l'équipe Atlas, hors de l'espace Pro des agences.
@@ -83,6 +84,7 @@ export const PLATEFORME_ROUTES: Routes = [
     // Parrainage (SF-14) : suivi par l'équipe Atlas ; le serveur répond 404 tant que le module est éteint.
     path: 'parrainages',
     loadComponent: () => import('../referral/referral-admin.component').then(m => m.ReferralAdminComponent),
+    canMatch: [referralPagesOn],
     canActivate: [RoleGuard],
     data: { animation: 'ReferralAdminPage', roles: ['SUPER_ADMIN'] }
   },

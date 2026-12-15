@@ -134,12 +134,24 @@ public class ReferralService {
 
     // ── Agence qui parraine ──────────────────────────────────────────────────
 
-    /** Fiche « recommandant » de l'agence, créée à la première ouverture, avec son code. */
+    /**
+     * Fiche « recommandant » de l'agence, créée à la première ouverture, avec son code. Deux
+     * premières ouvertures simultanées (deux onglets, l'admin et un manager) sont mises en file
+     * par le verrou sur la ligne de l'agence : la seconde trouve la fiche créée par la première.
+     */
     @Transactional
     public ReferralPartnerEntity clientPartner(String orgId) {
+        Optional<ReferralPartnerEntity> existing = partners.findByOrgId(orgId);
+        if (existing.isPresent()) {
+            organizations
+                    .findByOrgId(orgId)
+                    .filter(ReferralAttributionService::isAgency)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            return existing.get();
+        }
         OrganizationEntity org =
                 organizations
-                        .findByOrgId(orgId)
+                        .lockByOrgId(orgId)
                         .filter(ReferralAttributionService::isAgency)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return partners.findByOrgId(orgId)
@@ -395,10 +407,11 @@ public class ReferralService {
                         : ReferralMail.of(
                                 email,
                                 "Nous avons bien reçu votre candidature",
-                                "Merci, nous avons bien reçu la candidature de "
-                                        + company
-                                        + " au programme partenaires d'Atlas Immobilier. Notre"
-                                        + " équipe vous répond sous 5 jours ouvrés.",
+                                // Texte fixe : le formulaire est public, l'adresse n'est pas
+                                // vérifiée ; rien de ce que le visiteur a tapé n'est renvoyé.
+                                "Merci, nous avons bien reçu votre candidature au programme"
+                                        + " partenaires d'Atlas Immobilier. Notre équipe vous"
+                                        + " répond sous 5 jours ouvrés.",
                                 settings.publicBaseUrl() + "/biz/partenaires"));
         return new ApplicationResult(p.getStatus());
     }

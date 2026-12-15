@@ -69,7 +69,7 @@ export const REFEREE_BADGES: Record<RefereeState, Badge> = {
               }
             </div>
             <label class="rf-check">
-              <input type="checkbox" [checked]="m.showName" [disabled]="!!busy()" (change)="setShowName($any($event.target).checked)" />
+              <input type="checkbox" [checked]="m.showName" [disabled]="!!busy()" (change)="setShowName($any($event.target))" />
               <span>Montrer le nom de l’agence aux agences que vous recommandez</span>
             </label>
           }
@@ -171,11 +171,17 @@ export class ReferralSettingsComponent {
     });
   }
 
-  setShowName(showName: boolean): void {
+  setShowName(box: HTMLInputElement): void {
+    const showName = box.checked;
     this.busy.set('name');
     this.api.setShowName(showName).subscribe({
       next: (m) => { this.me.set(m); this.busy.set(null); },
-      error: (err) => { this.busy.set(null); this.toast.error(serverMessage(err, 'Le réglage n’a pas pu être enregistré.')); },
+      error: (err) => {
+        // Le serveur a gardé l'ancienne valeur : la case la reprend (la liaison [checked] ne change pas).
+        box.checked = !showName;
+        this.busy.set(null);
+        this.toast.error(serverMessage(err, 'Le réglage n’a pas pu être enregistré.'));
+      },
     });
   }
 

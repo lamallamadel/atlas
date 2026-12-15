@@ -750,6 +750,14 @@ public class ReferralAdminService {
         if (r.getStatus() == Referral.RewardStatus.REPRISE) {
             throw conflict("ALREADY_RECLAIMED: cette récompense est déjà reprise.");
         }
+        if (r.getType() == Referral.RewardType.AVOIR
+                && r.getStatus() == Referral.RewardStatus.VERSEE) {
+            // Déjà déduit d'une facture : le reprendre rouvrirait une place sous le plafond
+            // (appliedSince ne compte que les VERSEE) sans que la facture soit corrigée.
+            throw conflict(
+                    "CREDIT_ALREADY_APPLIED: ce mois a déjà été déduit d'une facture, il ne peut"
+                            + " plus être repris.");
+        }
         if (r.getAcquiredAt() != null
                 && r.getAcquiredAt().isBefore(LocalDateTime.now().minusDays(settings.clawbackDays()))) {
             throw conflict(
@@ -761,16 +769,38 @@ public class ReferralAdminService {
             // Prime incluse dans un versement préparé, pas encore payé : elle en sort.
             ReferralPayoutEntity payout = payouts.findById(r.getPayoutId()).orElse(null);
             if (payout != null && payout.getStatus() == Referral.PayoutStatus.PREPARE) {
-                payout.setTotalHtCents(payout.getTotalHtCents() - r.getAmountHtCents());
-                payout.setTvaCents(tva(payout.getTotalHtCents(), partner(payout.getPartnerId())));
-                payouts.save(payout);
                 r.setPayoutId(null);
+                long total = payout.getTotalHtCents() - r.getAmountHtCents();
+                if (total < settings.payoutThresholdCents()) {
+                    dissolve(payout);
+                } else {
+                    payout.setTotalHtCents(total);
+                    payout.setTvaCents(tva(total, partner(payout.getPartnerId())));
+                    payouts.save(payout);
+                }
             }
         }
         r.setStatus(Referral.RewardStatus.REPRISE);
         r.setReason(motif);
         rewards.save(r);
         return rewardRow(r, attributionService.partnerName(r.getPartnerId()));
+    }
+
+    /**
+     * Versement préparé passé sous le seuil après une reprise : il est supprimé et ses primes
+     * (et déductions) libérées, pour être reprises au prochain trimestre préparé ; la ligne
+     * unique (partenaire, trimestre) ne bloque plus une nouvelle préparation.
+     */
+    private void dissolve(ReferralPayoutEntity payout) {
+        for (ReferralRewardEntity other : rewards.findByPayoutId(payout.getId())) {
+            other.setPayoutId(null);
+            rewards.save(other);
+        }
+        for (ReferralRewardEntity deduction : rewards.findByDeductedPayoutId(payout.getId())) {
+            deduction.setDeductedPayoutId(null);
+            rewards.save(deduction);
+        }
+        payouts.delete(payout);
     }
 
     // ── Versements trimestriels (R-PAR-07) ───────────────────────────────────

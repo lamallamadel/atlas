@@ -12,7 +12,7 @@ import { CalendarViewComponent } from './components/calendar-view.component';
 import { SettingsPageComponent } from './components/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
 import { RoleGuard } from './guards/role.guard';
-import { captureReferral } from './pages/vitrine/shared/vitrine-referral';
+import { captureReferral, referralPagesOn } from './pages/vitrine/shared/vitrine-referral';
 
 export const routes: Routes = [
   // ── Standalone pages ──────────────────────────────────────────
@@ -172,6 +172,8 @@ export const routes: Routes = [
             // Parrainage (SF-14) : rubrique montrée seulement si environment.referral est allumé.
             path: 'parrainage',
             loadComponent: () => import('./pages/settings/referral-settings.component').then(m => m.ReferralSettingsComponent),
+            // Module éteint : la route n'existe pas (page introuvable), au lieu d'un écran en erreur.
+            canMatch: [referralPagesOn],
             canActivate: [RoleGuard],
             data: {
               roles: ['ADMIN', 'MANAGER'],

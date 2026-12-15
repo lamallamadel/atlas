@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Événements Stripe, signés : rien n'est lu sans une signature valide et récente (clé {@code
  * STRIPE_WEBHOOK_SECRET}). Seuls les événements utiles à l'abonnement sont traités ; les autres
- * sont acquittés.
+ * sont acquittés. À cocher sur le point de terminaison Stripe : checkout.session.completed,
+ * invoice.created (mois offerts du parrainage crédités au brouillon de renouvellement),
+ * invoice.paid, invoice.payment_failed, customer.subscription.deleted.
  */
 @RestController
 public class StripeWebhookController {
@@ -84,6 +86,20 @@ public class StripeWebhookController {
                         o.path("amount_paid").asLong(),
                         time(period.path("start").asLong(o.path("period_start").asLong())),
                         time(period.path("end").asLong(o.path("period_end").asLong())));
+            }
+            case "invoice.created" -> {
+                String subscription = text(o, "subscription");
+                if (subscription == null) {
+                    subscription =
+                            text(o.path("parent").path("subscription_details"), "subscription");
+                }
+                JsonNode period = o.path("lines").path("data").path(0).path("period");
+                subscriptions.onInvoiceCreated(
+                        text(o, "id"),
+                        subscription,
+                        text(o, "billing_reason"),
+                        text(o, "status"),
+                        time(period.path("start").asLong(o.path("period_start").asLong())));
             }
             case "invoice.payment_failed" -> subscriptions.onPaymentFailed(text(o, "subscription"));
             case "customer.subscription.deleted" ->
