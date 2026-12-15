@@ -41,6 +41,7 @@ DOMAINES = [
     ("Coop Habitat", "SF-11", None, r"(^|/)coop/|Coop", r"coop", []),
     ("API publique et espace client", "SF-12", "API|ECL", r"(^|/)(developer|clientspace)/|ApiKey|PublicApi|ClientSpace|Webhook(Subscription|Delivery)", r"developer|api-key|client-space|espace-client", ["11"]),
     ("Marque blanche", "SF-13", "MB", r"(^|/)branding/|Branding|CustomDomain|BrandColors|AgencyBrand", r"brand|agency-theme|agency-domain|agency-info", []),
+    ("Parrainage et affiliation", "SF-14", "PAR", r"(^|/)referral/|Referral|Parrainage", r"referral|parrainage|partenaire", []),
     ("Isolation des agences et sécurité", None, None, r"(^|/)security/|TenantIsolation|Security|RateLimit|CrossTenant", r"guard|interceptor|auth", ["09"]),
 ]
 

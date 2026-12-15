@@ -39,11 +39,13 @@ Les étapes 1 à 10 ci-dessus sont livrées. Ce qui reste avant le lancement de 
 | 17 | Marque blanche : finitions | Certificat du domaine propre à la demande, envoi des e-mails depuis l’adresse de l’agence | J3 | À faire |
 | 18 | Specs manquantes | SF-03 (CRM) et SF-04 (pipeline démo) | J3 | À faire |
 | 19 | Pilote | 2 ou 3 agences en conditions réelles, retours traités | J3 | À faire |
+| 20 | Parrainage et affiliation (proposé) | Valider les décisions de SF-14 § 14, conditions et contrat relus par l'avocat, finalité ajoutée à la CNDP, pages vitrine derrière un drapeau ; puis parrainage client et suivi manuel des partenaires (phase 1) | J2 pour les textes, J4 pour la phase 1 | À faire : décisions à prendre |
 
 ## Décisions ouvertes (hors chemin critique)
 - WhatsApp : autoriser un pitch dans la fenêtre de 24 h d’un message client.
 - WhatsApp : accepter un « OUI » dans la conversation comme opt-in.
 - Cas d'usage n°1 : questions Q5 à Q8 de `02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` § 17.
+- Parrainage et affiliation : décisions D-PAR-01 à D-PAR-11 de `02_fonctionnel/specs/SF-14_parrainage_affiliation.md` § 14 (propositions à valider).
 
 ## Definition of Done (global)
 - Critères d’acceptation satisfaits et reliés à un test : `docs/atlas-immobilier/04_qa_prod/02_criteres_acceptation.md`.

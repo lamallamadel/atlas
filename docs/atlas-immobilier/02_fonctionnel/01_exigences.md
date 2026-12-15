@@ -31,6 +31,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Espace client | ECL | SF-12 | Should | EX-ECL-001 à 008 | — |
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
 | Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-005 (certificat à la demande), EX-MB-006 (envoi depuis l'adresse de l'agence) |
+| Parrainage et affiliation | PAR | SF-14 | Should proposé, à valider (parrainage client au lancement, partenaires à la main) | EX-PAR-001 à 021 | Tout : valider les décisions D-PAR-01 à 11, puis développer |
 | Neuf, closing, score de conversion, prochaines actions | — | SF-08, SF-10 | Could (module à activer) | EX-IA-008 à 010 | — |
 | Coop Habitat | — | SF-11 | Won't (masqué) | — | Gouvernance, FIFO, allocation |
 | API publique | API | SF-12 | Won't (masquée) | EX-API-001 à 006 | EX-API-006 |
@@ -47,6 +48,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | EX-MB-005, 006 | Délivrer le certificat du domaine propre à la demande sur le serveur web, et envoyer les e-mails depuis l'adresse de l'agence ; couleurs, domaine et écran d'administration livrés (PR #143) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
+| EX-PAR-001 à 021 | Valider les onze décisions de SF-14 § 14, faire relire les conditions du programme et le contrat d'apporteur d'affaires par l'avocat, ajouter la finalité à la déclaration CNDP, puis développer la phase 1 | Should (proposé) | Produit, puis développement |
 
 ## 4. Traçabilité
 
