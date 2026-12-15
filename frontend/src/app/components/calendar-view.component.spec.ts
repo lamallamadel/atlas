@@ -330,7 +330,7 @@ describe('CalendarViewComponent', () => {
     );
     await afterCalendarBindings(fixture);
     expect(toastService.error).toHaveBeenCalledWith(
-      'Erreur lors du chargement des rendez-vous'
+      'L’agenda n’a pas pu être chargé. Vérifiez votre connexion, puis actualisez.'
     );
     expect(component.isLoading).toBe(false);
   });
