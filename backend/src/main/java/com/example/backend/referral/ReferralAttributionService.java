@@ -224,7 +224,9 @@ public class ReferralAttributionService {
                         .anyMatch(
                                 o ->
                                         a.getLeadEmail().equalsIgnoreCase(o.getContactEmail())
-                                                && !Objects.equals(o.getOrgId(), partner.getOrgId()))) {
+                                                && !Objects.equals(o.getOrgId(), partner.getOrgId())
+                                                && !Objects.equals(
+                                                        o.getOrgId(), a.getReferredOrgId()))) {
             signals.add(Referral.Signal.DEJA_CLIENTE);
         }
         return signals;

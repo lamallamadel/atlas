@@ -383,15 +383,19 @@ public class ReferralAdminService {
             firstClick = org.getCreatedAt();
         }
         a.setFirstClickAt(firstClick);
-        List<Referral.Signal> signals = attributionService.signalsBeforeAgency(a, partner);
         boolean demoBefore =
                 demo.isPresent()
                         && ReferralAttributionService.DEMO_SCHEDULED_OR_LATER.contains(
                                 demo.get().statusCode());
-        if (demoBefore) {
-            signals.add(Referral.Signal.DEMO_ANTERIEURE);
+        if (org == null) {
+            // Sans agence, on contrôle déjà la démo ; avec une agence, le rattachement contrôle
+            // tout (sinon l'agence réclamée serait vue comme « déjà cliente » d'elle-même).
+            List<Referral.Signal> signals = attributionService.signalsBeforeAgency(a, partner);
+            if (demoBefore) {
+                signals.add(Referral.Signal.DEMO_ANTERIEURE);
+            }
+            attributionService.applySignals(a, partner, signals);
         }
-        attributionService.applySignals(a, partner, signals);
         a = attributions.save(a);
         if (org != null) {
             a = attributionService.link(a, org.getOrgId());
