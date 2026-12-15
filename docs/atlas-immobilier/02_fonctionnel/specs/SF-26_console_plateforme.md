@@ -117,6 +117,50 @@ Toute requête d'un membre d'une organisation suspendue reçoit **403 `ORG_SUSPE
 
 Message vu par un membre suspendu : titre « Le compte de votre organisation est suspendu », texte « Vos données sont conservées. Contactez l'équipe Atlas pour en savoir plus. »
 
+## 9 bis. Lot 2 : agences et accès support
+
+**Créer une agence** (`POST /api/v1/admin/agencies`). L'équipe saisit le nom, la ville, les coordonnées et l'administrateur. Le serveur génère l'identifiant, crée l'organisation, ses référentiels, ses réglages et son essai, puis le compte Keycloak `ADMIN`.
+
+| ID | Règle |
+|---|---|
+| R-PLT-11 | Tout ou rien : si le compte ne peut pas être créé, aucune ligne ne reste ; si la base refuse, le compte est supprimé. |
+| R-PLT-12 | L'e-mail d'invitation qui ne part pas n'annule pas la création : l'écran le dit et permet de le renvoyer. |
+| R-PLT-13 | L'identifiant est généré (`AG-<nom>-<4 caractères>`), jamais saisi. |
+
+**Demander l'ouverture d'une agence** (`/signup`, `POST /api/v1/portal/agency-requests`). Le visiteur laisse ses coordonnées et son accord, sans mot de passe : son compte naît de l'invitation.
+
+| ID | Règle |
+|---|---|
+| R-PLT-14 | Une seule demande en attente par adresse e-mail ; la réponse publique est la même dans tous les cas, pour ne rien révéler. |
+| R-PLT-15 | Accepter une demande, c'est créer l'agence avec ses données. Une demande déjà décidée ne l'est pas deux fois (409 `REQUEST_ALREADY_DECIDED`). |
+| R-PLT-16 | Un refus demande un motif interne. Aucun e-mail automatique : l'équipe répond elle-même. |
+
+**Accès support** (`/api/v1/admin/support-access`).
+
+| ID | Règle |
+|---|---|
+| R-PLT-17 | Un `SUPER_ADMIN` n'atteint les données d'une autre organisation que par un accès ouvert : sinon 403 `SUPPORT_ACCESS_REQUIRED`. Son organisation est celle de son jeton, à défaut celle de la plateforme. |
+| R-PLT-18 | L'accès dure 60 minutes, porte un motif et vise une seule agence ; en ouvrir un autre ferme le précédent. |
+| R-PLT-19 | Lecture seule : toute écriture répond 403 `SUPPORT_READ_ONLY`. |
+| R-PLT-20 | L'ouverture et la fermeture sont au journal. Les pages lues ne le sont pas. |
+| R-PLT-21 | Hors périmètre : les requêtes SQL personnalisées de la plateforme, qui ont leur propre circuit d'approbation. |
+
+| Méthode | Route | Réponses |
+|---|---|---|
+| POST | `/api/v1/admin/agencies` | 201 ; 400 ; 409 `ACCOUNT_EXISTS`, `REQUEST_ALREADY_DECIDED` ; 503 `DIRECTORY_UNAVAILABLE` |
+| GET | `/api/v1/admin/agencies/{orgId}` | 200 fiche ; 404 |
+| POST | `/api/v1/admin/agencies/{orgId}/members/{userId}/invitation` | 200 ; 404 ; 502 `INVITATION_FAILED` |
+| POST | `/api/v1/portal/agency-requests` (public) | 202 ; 400 |
+| GET | `/api/v1/admin/agency-requests?status=&page=` | 200 |
+| POST | `/api/v1/admin/agency-requests/{id}/reject` `{reason}` | 200 ; 400 ; 404 ; 409 |
+| POST | `/api/v1/admin/support-access` `{orgId, reason}` | 201 ; 400 `REASON_REQUIRED` ; 404 |
+| GET | `/api/v1/admin/support-access/current` | 200 ; 204 |
+| POST | `/api/v1/admin/support-access/close` | 200 ; 409 `NO_SUPPORT_ACCESS` |
+
+Écrans : `/plateforme/agences/nouvelle`, `/plateforme/organisations/:orgId`, `/plateforme/demandes`, `/signup`. Pendant un accès, un bandeau de l'espace Pro nomme l'agence, l'heure de fin et permet de quitter.
+
+Migration `V203__Platform_agencies.sql` : `agency_request`, `platform_support_access`.
+
 ## 10. Notifications
 
 Aucune au lot 1 : l'équipe prévient l'organisation elle-même. Un e-mail automatique sera étudié avec le juriste.
