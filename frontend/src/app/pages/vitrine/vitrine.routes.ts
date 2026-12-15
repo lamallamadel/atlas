@@ -41,5 +41,5 @@ export const VITRINE_ROUTES: Routes = [
   { path: 'cours-crm/:slug',   component: RessourceArticleComponent, data: { collection: 'cours-crm' } },
   // Pages légales ouvertes depuis la vitrine : mêmes textes que le portail, mais sous /biz pour
   // garder l'en-tête et le pied de page de la vitrine.
-  ...legalRoutes('/biz'),
+  ...legalRoutes(),
 ];

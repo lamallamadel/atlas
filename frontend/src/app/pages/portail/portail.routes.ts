@@ -19,7 +19,7 @@ export const PORTAIL_ROUTES: Routes = [
   { path: 'programmes/:id', loadComponent: () => import('./programmes/programme-page.component').then(m => m.ProgrammePageComponent) },
   // Pages légales communes au portail et à la vitrine (brouillons tant que l'entité n'est pas créée).
   // La vitrine a les mêmes pages sous /biz (voir vitrine.routes.ts).
-  ...legalRoutes(''),
+  ...legalRoutes(),
   { path: 'consentement/:token', component: ConsentementComponent },
   // Cas d'usage n°1 : le prospect suit son échange avec un propriétaire (lien reçu par WhatsApp ou e-mail).
   { path: 'contact/:token', component: ContactConversationComponent },

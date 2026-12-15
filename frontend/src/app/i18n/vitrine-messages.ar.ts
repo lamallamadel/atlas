@@ -1,3 +1,4 @@
+import { LEGAL_SLUGS } from '../pages/legal/legal.routes';
 import { VITRINE_RESSOURCES_AR } from './vitrine-ressources.ar';
 
 /**
@@ -795,9 +796,7 @@ export const VITRINE_AR: Record<string, string> = { ...VITRINE_PAGES_AR, ...VITR
  * Pages de la vitrine qui restent en français : les pages légales, tant que leur texte n'est pas
  * validé (même liste que LEGAL_DOCS, vérifiée par un test).
  */
-export const VITRINE_FRENCH_ONLY_SLUGS: readonly string[] = [
-  'mentions-legales', 'confidentialite', 'conditions-utilisation', 'conditions-abonnement', 'cookies',
-];
+export const VITRINE_FRENCH_ONLY_SLUGS: readonly string[] = LEGAL_SLUGS;
 
 /** Vrai si l'adresse est une page de la vitrine traduite en arabe. */
 export function isVitrineArabicPage(url: string): boolean {

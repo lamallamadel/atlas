@@ -1,12 +1,18 @@
 import { Routes } from '@angular/router';
-import { LegalPageComponent } from './legal-page.component';
-import { LEGAL_DOCS } from './legal.content';
+
+/** Slugs des documents de legal.content.ts (le spec vérifie qu'ils correspondent). */
+export const LEGAL_SLUGS: readonly string[] = ['mentions-legales', 'confidentialite', 'conditions-utilisation', 'conditions-abonnement', 'cookies'];
 
 /**
- * Une route par document légal. `base` est le préfixe des liens entre documents : vide pour le
- * portail (/confidentialite), '/biz' pour la vitrine (/biz/confidentialite), afin que la page
- * légale garde l'en-tête et le pied de page du site d'où l'on vient.
+ * Une route par document légal, montée sous le portail (/confidentialite) et sous la vitrine
+ * (/biz/confidentialite) pour que la page légale garde l'en-tête et le pied de page du site d'où
+ * l'on vient. Les liens entre documents sont relatifs (`..`), donc restent dans le même site.
+ * Page et textes chargés à la demande : ni la vitrine ni le portail ne les téléchargent d'avance.
  */
-export function legalRoutes(base: '' | '/biz'): Routes {
-  return LEGAL_DOCS.map(d => ({ path: d.slug, component: LegalPageComponent, data: { doc: d.slug, base } }));
+export function legalRoutes(): Routes {
+  return LEGAL_SLUGS.map(slug => ({
+    path: slug,
+    loadComponent: () => import('./legal-page.component').then(m => m.LegalPageComponent),
+    data: { doc: slug },
+  }));
 }
