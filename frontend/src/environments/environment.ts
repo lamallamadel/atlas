@@ -6,7 +6,7 @@ export const environment = {
    * pages /biz/parrainage et /biz/partenaires, champ « code » de la démo et lien /biz?ref=CODE.
    * À passer à true en même temps que ATLAS_REFERRAL_ENABLED=true côté serveur.
    */
-  referral: false,
+  referral: true,
   /**
    * Vitrine (/biz). selfServiceTrial : relie « Essayer 14 jours » et le bouton « Essai gratuit » de
    * l'en-tête à l'inscription libre (/signup). Laissé à false tant que la plateforme est en
