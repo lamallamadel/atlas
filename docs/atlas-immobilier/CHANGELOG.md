@@ -1,3 +1,12 @@
+# Changelog — v0.80-console-plateforme-lot4-2026-12-15
+
+**Console de la plateforme, lot 4 (SF-26) : à traiter et réglages.** Aucune migration.
+
+- **À traiter** (`/plateforme/a-traiter`, nouvel accueil de la console) : vérifications, annonces à modérer, signalements, demandes d'agences, virements et essais qui expirent, du plus ancien au plus récent. Chacun ne voit que ce qu'il peut traiter.
+- **Fiche d'une agence** : compte d'envoi des messages, packs payés et limite de requêtes par minute. Les messages d'une agence sur ses propres comptes ne sont plus montrés comme un quota.
+- **Réglages du serveur** (`/plateforme/reglages`) : ce qui est rempli et ce qui manque, sans aucune valeur.
+- Routes : `GET /api/v1/admin/todo`, `GET /api/v1/admin/settings-status`, `PUT /api/v1/admin/agencies/{orgId}/request-limit`.
+
 # Changelog — v0.79-console-plateforme-lot3-2026-12-15
 
 **Console de la plateforme, lot 3 (SF-26) : annonces signalées.** Migration V204.

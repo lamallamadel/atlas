@@ -105,6 +105,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'plateforme',
     label: 'Plateforme',
     items: [
+      { id: 'a-traiter', label: 'À traiter', route: '/plateforme/a-traiter', icon: 'list', hint: 'Ce qui attend l’équipe Atlas, du plus ancien au plus récent', keywords: ['accueil', 'file', 'attente'], visible: (c) => c.superAdmin || !!c.moderator },
       { id: 'moderation', label: 'Annonces à vérifier', route: '/plateforme/moderation', icon: 'check', hint: 'Annonces de particuliers et vérifications de comptes', keywords: ['modération'], visible: (c) => c.superAdmin || !!c.moderator },
       { id: 'signalements', label: 'Annonces signalées', route: '/plateforme/signalements', icon: 'alert-circle', hint: 'Signalements des visiteurs, à écarter ou suspendre', keywords: ['signalement', 'fraude', 'suspendre'], visible: (c) => c.superAdmin || !!c.moderator },
       { id: 'organisations', label: 'Organisations', route: '/plateforme/organisations', icon: 'building', hint: 'Agences et propriétaires, à suspendre ou réactiver', keywords: ['agences', 'propriétaires', 'suspendre'], visible: platform },
@@ -113,6 +114,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'usage-agences', label: 'Usage des agences', route: '/plateforme/usage-agences', icon: 'trending-up', hint: 'Activité de chaque agence sur 30 jours et avis reçus', keywords: ['avis', 'adoption', 'activité'], visible: platform },
       { id: 'abonnements', label: 'Abonnements', route: '/plateforme/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
       { id: 'parrainages', label: 'Parrainages', route: '/plateforme/parrainages', icon: 'megaphone', hint: 'Parrainages à valider, partenaires, mois offerts et primes à verser', keywords: ['parrainage', 'affiliation', 'partenaires', 'primes'], visible: (c) => c.superAdmin && !!c.referral },
+      { id: 'reglages', label: 'Réglages du serveur', route: '/plateforme/reglages', icon: 'sliders', hint: 'Réglages remplis ou manquants : paiement, agendas, signature', keywords: ['configuration', 'stripe', 'rib'], visible: platform },
       { id: 'journal', label: 'Journal de la plateforme', route: '/plateforme/journal', icon: 'clock', hint: 'Actions de l’équipe Atlas : qui, quand et pourquoi', keywords: ['audit', 'historique', 'traçabilité'], visible: platform },
     ],
   },

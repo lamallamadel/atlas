@@ -37,7 +37,7 @@ describe('navigation', () => {
 
   it('montre la plateforme au super administrateur seulement', () => {
     expect(ids({ ...base, superAdmin: true, admin: true, manager: true })).toEqual(
-      expect.arrayContaining(['moderation', 'organisations', 'demandes-agences', 'zones', 'abonnements', 'usage-agences', 'journal']),
+      expect.arrayContaining(['a-traiter', 'reglages', 'moderation', 'organisations', 'demandes-agences', 'zones', 'abonnements', 'usage-agences', 'journal']),
     );
     const platform = NAV_GROUPS.find((g) => g.id === 'plateforme')!;
     expect(platform.items.every((i) => i.route.startsWith('/plateforme/'))).toBe(true);
@@ -46,7 +46,7 @@ describe('navigation', () => {
 
   it('montre au modérateur la modération et les signalements seulement', () => {
     const moderator = { ...base, agencyMember: false, moderator: true };
-    expect(ids(moderator)).toEqual(['moderation', 'signalements']);
+    expect(ids(moderator)).toEqual(['a-traiter', 'moderation', 'signalements']);
     expect(ids({ ...base, moderator: true })).toEqual(expect.arrayContaining(['agenda', 'moderation']));
   });
 

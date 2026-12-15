@@ -4,7 +4,7 @@
 - Source de vérité : le code (`backend/src/main/java`) ; contrat détaillé : OpenAPI sur `/v3/api-docs`
 - Généré par : `python3 scripts/docs/generer_index_api.py`
 
-134 contrôleurs, 757 points d'accès.
+135 contrôleurs, 760 points d'accès.
 
 ## API publique (clé d'API) (1)
 
@@ -12,13 +12,14 @@
 |---|---|---|---|---|
 | `/api/public/v1` | [PublicApiV1Controller](../../../backend/src/main/java/com/example/backend/controller/PublicApiV1Controller.java) | GET 4 POST 1 | — | — |
 
-## Administration (15)
+## Administration (16)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
 | `/api/v1/admin` | [AdminAgencyVerificationController](../../../backend/src/main/java/com/example/backend/controller/AdminAgencyVerificationController.java) | GET 3 PUT 3 | SUPER_ADMIN, MODERATOR | — |
+| `/api/v1/admin (…)` | [PlatformHomeController](../../../backend/src/main/java/com/example/backend/platform/PlatformHomeController.java) | GET 2 | — | — |
 | `/api/v1/admin/adoption` | [PlatformAdoptionController](../../../backend/src/main/java/com/example/backend/adoption/PlatformAdoptionController.java) | GET 2 | SUPER_ADMIN | — |
-| `/api/v1/admin/agencies` | [PlatformAgencyController](../../../backend/src/main/java/com/example/backend/platform/PlatformAgencyController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
+| `/api/v1/admin/agencies` | [PlatformAgencyController](../../../backend/src/main/java/com/example/backend/platform/PlatformAgencyController.java) | GET 1 POST 2 PUT 1 | SUPER_ADMIN | — |
 | `/api/v1/admin/billing` | [PlatformBillingController](../../../backend/src/main/java/com/example/backend/billing/PlatformBillingController.java) | GET 2 POST 1 PUT 1 | SUPER_ADMIN | — |
 | `/api/v1/admin/journal` | [PlatformJournalController](../../../backend/src/main/java/com/example/backend/platform/PlatformJournalController.java) | GET 1 | SUPER_ADMIN | — |
 | `/api/v1/admin/moderation/owner-annonces` | [OwnerModerationController](../../../backend/src/main/java/com/example/backend/controller/OwnerModerationController.java) | GET 2 POST 2 | SUPER_ADMIN, MODERATOR | — |

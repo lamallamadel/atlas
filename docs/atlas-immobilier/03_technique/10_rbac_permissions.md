@@ -141,10 +141,11 @@ Livré (lot A) : `/api/v1/owner/**` exige `ROLE_OWNER` ; toute autre route `/api
 
 Conditions supplémentaires appliquées par le serveur : agence `verifiedPro`, module `module.mandate_marketplace` actif, quota `quota.mandate_proposals_month` non épuisé. Les objets inter-organisations passent par `MandateAccessService` ; aucune autre classe ne lève le filtre `orgIdFilter` pour eux.
 
-## Console de la plateforme (SF-26, lots 1 à 3)
+## Console de la plateforme (SF-26, lots 1 à 4)
 
 - `/api/v1/admin/**` exige `SUPER_ADMIN`, sauf les vérifications et la modération, ouvertes aussi à `MODERATOR`.
 - Toute route d'écriture de la plateforme porte `@PlatformAction` : l'action et sa ligne de `platform_journal` sont validées ou annulées ensemble.
+- À traiter (`/api/v1/admin/todo`) : `SUPER_ADMIN` et `MODERATOR`, chacun ne reçoit que ce qu'il peut traiter. État des réglages (`/api/v1/admin/settings-status`) : `SUPER_ADMIN`.
 - Annonces signalées (`/api/v1/admin/reported-listings`) : `SUPER_ADMIN` et `MODERATOR`. Une annonce suspendue par Atlas (`annonce.platform_held_at`) ne peut être republiée ni par l'agence, ni par dérogation d'un manager.
 - `SUPER_ADMIN` n'atteint une autre organisation que la sienne que par un accès support ouvert (`platform/SupportAccessGuard`) : 403 `SUPPORT_ACCESS_REQUIRED` sinon, 403 `SUPPORT_READ_ONLY` sur toute écriture. L'accès vise une agence, dure 60 minutes et porte un motif gardé au journal. Les routes `/api/v1/admin/**` visent l'organisation de leur adresse et ne sont pas concernées, sauf `/api/v1/admin/organization/settings`.
 - Une organisation suspendue (`organization.suspended_at`) est refusée par `platform/SuspensionGuard` : 403 `ORG_SUSPENDED` sur `/api/**`, sauf `GET /api/v1/me`, le portail public et les webhooks. `SUPER_ADMIN` et `MODERATOR` ne sont pas concernés.

@@ -19,6 +19,7 @@ const SHEET = {
   messages: { period: '2026-12', whatsappMode: null, smsMode: null, counted: false, plan: null, includedUnits: 200, packUnits: 0, usedUnits: 12, remainingUnits: 188, smsUnits: 3, packSize: 100, packPriceHtCents: 0 },
   members: [{ userId: 'u1', name: 'Samira Bennis', email: 's@a.ma', role: 'ADMIN', enabled: true }],
   membersFromDirectory: true,
+  requestLimit: { custom: null, standard: 100 },
 } as AgencySheet;
 const ROOT = '/api/v1/admin';
 
@@ -54,7 +55,7 @@ describe('AgenceComponent', () => {
 
   it('réunit abonnement, usage, messages et membres', () => {
     const { text } = ready();
-    for (const part of ['Agence A', 'Essai gratuit', '29 décembre 2026', '+212661000111', 'Samira Bennis', 'Administrateur', '12 sur 200', 'En attente']) {
+    for (const part of ['Agence A', 'Essai gratuit', '29 décembre 2026', '+212661000111', 'Samira Bennis', 'Administrateur', 'Aucun compte WhatsApp ni SMS branché', 'En attente']) {
       expect(text()).toContain(part);
     }
   });
@@ -87,6 +88,42 @@ describe('AgenceComponent', () => {
     cmp.toggle(cmp.modules()[0], true);
     http.expectOne((r) => r.params.get('enabled') === 'true').flush({}, { status: 500, statusText: 'x' });
     expect(cmp.modules().find((m) => m.key === 'module.neuf')!.enabled).toBe(false);
+  });
+
+  it('compte les messages seulement quand l’agence passe par Atlas, et ajoute un pack payé', () => {
+    const counted = { ...SHEET.messages, whatsappMode: 'ATLAS' as const, counted: true };
+    const { cmp, text } = ready({ ...SHEET, messages: counted });
+    expect(text()).toContain('12 sur 200');
+    cmp.packs = '2';
+    cmp.addPacks();
+    const req = http.expectOne(`${ROOT}/message-quota/AG-A/packs`);
+    expect(req.request.body).toEqual({ count: 2 });
+    req.flush({ ...counted, packUnits: 1000 });
+    http.expectOne((r) => r.url === `${ROOT}/journal`).flush({ content: [], totalElements: 0, totalPages: 0, number: 0 });
+    expect(cmp.sheet()!.messages.packUnits).toBe(1000);
+    cmp.packs = '0';
+    cmp.addPacks();
+    expect(cmp.packsError()).toContain('entre 1 et 20');
+  });
+
+  it('fixe une limite de requêtes, puis revient à la limite standard', () => {
+    const { cmp, text } = ready();
+    expect(text()).toContain('Limite standard : 100 requêtes par minute');
+    cmp.limit = '10';
+    cmp.saveLimit();
+    expect(cmp.limitError()).toContain('entre 30 et 5000');
+    cmp.limit = '240';
+    cmp.saveLimit();
+    let req = http.expectOne(`${ROOT}/agencies/AG-A/request-limit`);
+    expect(req.request.body).toEqual({ requestsPerMinute: 240 });
+    req.flush({ ...SHEET, requestLimit: { custom: 240, standard: 100 } });
+    http.expectOne((r) => r.url === `${ROOT}/journal`).flush({ content: [], totalElements: 0, totalPages: 0, number: 0 });
+    cmp.saveLimit(true);
+    req = http.expectOne(`${ROOT}/agencies/AG-A/request-limit`);
+    expect(req.request.body).toEqual({ requestsPerMinute: null });
+    req.flush(SHEET);
+    http.expectOne((r) => r.url === `${ROOT}/journal`).flush({ content: [], totalElements: 0, totalPages: 0, number: 0 });
+    expect(cmp.sheet()!.requestLimit.custom).toBeNull();
   });
 
   it('dit que l’accès a pris fin', () => {

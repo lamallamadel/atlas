@@ -35,3 +35,11 @@
 .pf-link:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
 .pf-block { display: block; font-weight: 400; overflow-wrap: anywhere; }
 .pf-message { display: block; max-width: 40ch; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Accueil « À traiter » (lot 4). */
+.pf-todo { margin: 0; padding: 0; list-style: none; }
+.pf-todo li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-4); padding: var(--ds-space-3) 0; border-bottom: 1px solid var(--ds-border); }
+.pf-todo li:last-child { border-bottom: 0; }
+.pf-todo__text { flex: 1 1 260px; min-width: 0; }
+.pf-todo__age { flex: 0 0 170px; font-size: var(--ds-text-sm); color: var(--ds-text-muted); text-align: end; }
+@media (max-width: 640px) { .pf-todo__age { flex-basis: auto; text-align: start; } }

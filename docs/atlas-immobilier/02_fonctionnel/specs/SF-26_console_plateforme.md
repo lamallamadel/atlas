@@ -1,7 +1,7 @@
 # SF-26 Console plateforme : l'équipe Atlas administre les organisations, modère et garde la trace de ses actions
 
 > **Type** : TO-BE  
-> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`, lot 2 sur `feat/console-plateforme-lot2`, lot 3 sur `feat/console-plateforme-lot3`.  
+> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`, lot 2 sur `feat/console-plateforme-lot2`, lot 3 sur `feat/console-plateforme-lot3`, lot 4 sur `feat/console-plateforme-lot4`.  
 > **Source de vérité** : Oui (espace `/plateforme`, journal de la plateforme, suspension d'une organisation, rôle `MODERATOR`)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `507fe6d`  
@@ -19,7 +19,7 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 | 1 | Espace `/plateforme`, rôle `MODERATOR`, journal, suspension et réactivation | Avant mars 2027 | Livré |
 | 2 | Création complète d'une agence, fiche agence, accès support | Avant mars 2027 | Livré |
 | 3 | Signalements traités par Atlas | Après le lot 2 | Livré |
-| 4 | Accueil « À traiter », réglages réunis | Après le lot 3 | À faire |
+| 4 | Accueil « À traiter », réglages réunis | Après le lot 3 | Livré |
 
 ## 2. Acteurs
 
@@ -57,6 +57,7 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 | EX-PLT-011 | 3 | Atlas doit voir tous les signalements, et traiter lui-même ceux des annonces de particuliers. |
 | EX-PLT-012 | 3 | Atlas doit pouvoir suspendre une annonce même si l'agence a écarté le signalement. |
 | EX-PLT-013 | 4 | L'accueil doit réunir vérifications, annonces, signalements, virements et essais qui expirent, du plus ancien au plus récent. |
+| EX-PLT-014 | 4 | Les réglages qui agissent doivent être réunis : ceux d'une agence sur sa fiche, l'état de ceux du serveur sur une page, sans leur valeur. |
 
 ## 5. Règles métier (lot 1)
 
@@ -114,7 +115,8 @@ Toute requête d'un membre d'une organisation suspendue reçoit **403 `ORG_SUSPE
 | `/plateforme/zones`, `usage-agences`, `abonnements`, `parrainages` | 1 | `SUPER_ADMIN` | Écrans existants, déplacés |
 | `/plateforme/organisations/:orgId` | 2 | `SUPER_ADMIN` | Fiche agence |
 | `/plateforme/signalements` | 3 | Les deux | File des signalements |
-| `/plateforme` | 4 | Les deux | Accueil « À traiter » ; redirige vers `moderation` d'ici là |
+| `/plateforme/a-traiter` | 4 | Les deux | Accueil « À traiter » ; `/plateforme` y mène |
+| `/plateforme/reglages` | 4 | `SUPER_ADMIN` | Réglages du serveur remplis ou manquants |
 
 Message vu par un membre suspendu : titre « Le compte de votre organisation est suspendu », texte « Vos données sont conservées. Contactez l'équipe Atlas pour en savoir plus. »
 
@@ -193,6 +195,24 @@ Migration `V204__Platform_reported_listings.sql` : `annonce.platform_held_at`, `
 
 Limite : une agence peut créer une nouvelle annonce du même bien ; l'analyse des doublons et un nouveau signalement restent les garde-fous.
 
+## 9 quater. Lot 4 : à traiter et réglages
+
+**À traiter** (`GET /api/v1/admin/todo`). Rien n'est enregistré : chaque ligne vient de l'écran où elle se traite, et disparaît quand elle y est traitée.
+
+| ID | Règle |
+|---|---|
+| R-PLT-30 | L'ordre est celui du début de l'attente. Au plus 100 lignes ; les nombres comptent tout. |
+| R-PLT-31 | Un signalement de particulier apparaît tout de suite ; celui d'une agence, seulement si elle n'a pas répondu en 3 jours. |
+| R-PLT-32 | Un essai apparaît 7 jours avant sa fin et jusqu'à la fin du délai de grâce, sauf si une facture est ouverte ou l'agence suspendue. |
+| R-PLT-33 | Un virement apparaît dès l'émission de la facture ; une facture par carte, jamais. |
+| R-PLT-34 | Le modérateur ne voit que les vérifications, les annonces et les signalements. Les demandes d'agences, virements et essais sont réservés à `SUPER_ADMIN`. |
+
+**Réglages d'une agence** (sur sa fiche) : modules, compte d'envoi des messages et packs payés, limite de requêtes par minute (`PUT /api/v1/admin/agencies/{orgId}/request-limit`, 30 à 5 000, vide : limite standard).
+
+**Réglages du serveur** (`GET /api/v1/admin/settings-status`) : remplis ou manquants, avec leur nom. Jamais leur valeur ; « rempli » ne veut pas dire « testé ».
+
+**Sans écran, volontairement** : la configuration système (`/api/v1/system/config`, réseau, sécurité, performance). Aucun code ne lit ces valeurs : les modifier ne change rien. À brancher ou à supprimer.
+
 ## 10. Notifications
 
 Lot 3 : une suspension et sa levée préviennent l'agence (notification et e-mail aux responsables) ou le propriétaire (WhatsApp ou SMS).
@@ -235,6 +255,14 @@ Aucune au lot 1 : l'équipe prévient l'organisation elle-même. Un e-mail autom
 | CA-PLT-011-1 | EX-PLT-011 | Quand un particulier est signalé, alors un modérateur voit l'annonce et peut écarter le signalement, qui entre au journal. |
 | CA-PLT-012-1 | EX-PLT-012 | Étant donné un signalement écarté par l'agence, quand Atlas suspend, alors l'annonce quitte le portail et l'agence reçoit 400 en la republiant. |
 | CA-PLT-012-2 | EX-PLT-012 | Quand Atlas lève la suspension, alors l'annonce reste hors ligne jusqu'à ce que l'agence la republie. |
+
+### Lot 4
+
+| ID | Exigence | Critère |
+|---|---|---|
+| CA-PLT-013-1 | EX-PLT-013 | Étant donné une vérification, une demande, un signalement, un virement et un essai en attente, alors ils apparaissent du plus ancien au plus récent. |
+| CA-PLT-013-2 | EX-PLT-013 | Quand un virement est validé, alors sa ligne disparaît de l'accueil. |
+| CA-PLT-014-1 | EX-PLT-014 | Quand l'état des réglages est lu, alors aucune valeur n'est renvoyée. |
 
 ## 13. Indicateurs
 

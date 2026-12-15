@@ -3,10 +3,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
-  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsSkeletonComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent,
   DsTextareaComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
-import type { DsBadgeStatus } from '../../design-system';
+import type { DsBadgeStatus, DsSelectOption } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { AGENCY_ROLE_LABELS } from '../../services/agency-role';
 import { AccessState, longDate } from '../../services/billing-api.service';
@@ -33,7 +33,7 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
   selector: 'app-plateforme-agence',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
@@ -86,7 +86,7 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
 
           <ds-card [pad]="true" elevation="xs">
             <section class="pf-section" aria-labelledby="ag-abo">
-              <h2 id="ag-abo">Abonnement et messages</h2>
+              <h2 id="ag-abo">Abonnement</h2>
               @if (s.subscription; as b) {
                 <dl class="pf-dl">
                   <div><dt>État</dt><dd><ds-badge [status]="access(b.state).badge" size="sm">{{ access(b.state).label }}</ds-badge></dd></div>
@@ -96,9 +96,6 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
                 </dl>
                 <a class="pf-link" routerLink="/plateforme/abonnements">Voir les abonnements</a>
               } @else { <p>Cette organisation n’est pas facturée.</p> }
-              <dl class="pf-dl">
-                <div><dt>Messages du mois</dt><dd>{{ s.messages.usedUnits }} sur {{ s.messages.includedUnits + s.messages.packUnits }}</dd></div>
-              </dl>
             </section>
           </ds-card>
 
@@ -157,6 +154,39 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
           </fieldset>
         </ds-card>
 
+        <div class="pf-grid">
+          <ds-card [pad]="true" elevation="xs">
+            <section class="pf-section" aria-labelledby="ag-messages">
+              <h2 id="ag-messages">Messages</h2>
+              @if (s.messages.counted) {
+                <p>{{ s.messages.usedUnits }} sur {{ s.messages.includedUnits + s.messages.packUnits }} messages utilisés ce mois.</p>
+              }
+              @for (c of channels(s); track c.key) {
+                <ds-select [label]="'Compte ' + c.label" [name]="c.key" [options]="modes" [disabled]="busy() !== null" [ngModel]="c.mode" (ngModelChange)="setMode(c.key, $event)"></ds-select>
+              } @empty { <p>Aucun compte WhatsApp ni SMS branché.</p> }
+              @if (s.messages.counted) {
+                <form class="pf-decide" (ngSubmit)="addPacks()" novalidate>
+                  <ds-input [label]="'Packs payés de ' + s.messages.packSize + ' messages à ajouter ce mois'" type="number" name="packs" [(ngModel)]="packs" [error]="packsError()"></ds-input>
+                  <div><ds-button variant="ghost" size="sm" nativeType="submit" [loading]="busy() === 'packs'" [disabled]="busy() !== null">Ajouter</ds-button></div>
+                </form>
+              }
+            </section>
+          </ds-card>
+          <ds-card [pad]="true" elevation="xs">
+            <section class="pf-section" aria-labelledby="ag-limite">
+              <h2 id="ag-limite">Limite de requêtes</h2>
+              <p>{{ s.requestLimit.custom ? 'Limite propre à cette agence : ' + s.requestLimit.custom : 'Limite standard : ' + s.requestLimit.standard }} requêtes par minute, pour toute l’agence. Au-delà, ses écrans répondent « trop de demandes ».</p>
+              <form class="pf-decide" (ngSubmit)="saveLimit()" novalidate>
+                <ds-input label="Requêtes par minute" type="number" name="limit" [(ngModel)]="limit" [error]="limitError()"></ds-input>
+                <div class="pf-row">
+                  <ds-button variant="ghost" size="sm" nativeType="submit" [loading]="busy() === 'limit'" [disabled]="busy() !== null">Enregistrer</ds-button>
+                  @if (s.requestLimit.custom) { <ds-button variant="ghost" size="sm" [disabled]="busy() !== null" (dsClick)="saveLimit(true)">Revenir à la limite standard</ds-button> }
+                </div>
+              </form>
+            </section>
+          </ds-card>
+        </div>
+
         <ds-card [pad]="true" elevation="xs">
           <section class="pf-section" aria-labelledby="ag-etat">
             <h2 id="ag-etat">{{ s.organization.suspendedAt ? 'Réactiver l’agence' : 'Suspendre l’agence' }}</h2>
@@ -199,6 +229,10 @@ export class AgenceComponent {
   readonly roles = AGENCY_ROLE_LABELS;
   readonly plans = PLANS;
   readonly label = actionLabel;
+  readonly modes: DsSelectOption[] = [
+    { value: 'AGENCY', label: 'Compte de l’agence, hors quota' },
+    { value: 'ATLAS', label: 'Compte d’Atlas, dans le quota' },
+  ];
 
   readonly loading = signal(true);
   readonly missing = signal(false);
@@ -212,6 +246,10 @@ export class AgenceComponent {
   readonly reasonError = signal<string | null>(null);
   supportReason = '';
   reason = '';
+  readonly packsError = signal<string | null>(null);
+  readonly limitError = signal<string | null>(null);
+  packs: string | number = '1';
+  limit: string | number = '';
 
   constructor() {
     this.load();
@@ -269,6 +307,58 @@ export class AgenceComponent {
         this.toast.error(serverMessage(err, 'Le module n’a pas pu être modifié.'));
       },
     });
+  }
+
+  /** Canaux branchés : le mode n'existe que pour eux. */
+  channels(s: AgencySheet): { key: 'whatsapp' | 'sms'; label: string; mode: 'AGENCY' | 'ATLAS' }[] {
+    const all = [
+      { key: 'whatsapp' as const, label: 'WhatsApp', mode: s.messages.whatsappMode },
+      { key: 'sms' as const, label: 'SMS', mode: s.messages.smsMode },
+    ];
+    return all.flatMap((c) => (c.mode ? [{ ...c, mode: c.mode }] : []));
+  }
+
+  setMode(channel: 'whatsapp' | 'sms', mode: 'AGENCY' | 'ATLAS'): void {
+    this.busy.set(channel);
+    this.api.setMessageModes(this.orgId, { [channel]: mode }).subscribe({
+      next: (messages) => this.saved({ messages }, 'Compte d’envoi modifié.'),
+      error: (err) => {
+        this.busy.set(null);
+        // La liste montre déjà le choix refusé : relire la fiche rétablit le mode enregistré.
+        this.load();
+        this.toast.error(serverMessage(err, 'Le compte d’envoi n’a pas pu être modifié.'));
+      },
+    });
+  }
+
+  addPacks(): void {
+    const count = Number(this.packs);
+    this.packsError.set(Number.isInteger(count) && count >= 1 && count <= 20 ? null : 'Indiquez un nombre entre 1 et 20.');
+    if (this.packsError() || this.busy()) return;
+    this.busy.set('packs');
+    this.api.addMessagePacks(this.orgId, count).subscribe({
+      next: (messages) => { this.packs = '1'; this.saved({ messages }, count > 1 ? `${count} packs ajoutés.` : 'Pack ajouté.'); },
+      error: (err) => { this.busy.set(null); this.packsError.set(serverMessage(err, 'Le pack n’a pas pu être ajouté.')); },
+    });
+  }
+
+  saveLimit(standard = false): void {
+    const value = standard ? null : Number(this.limit);
+    const valid = value === null || (Number.isInteger(value) && value >= 30 && value <= 5000);
+    this.limitError.set(valid ? null : 'Indiquez un nombre entre 30 et 5000.');
+    if (!valid || this.busy()) return;
+    this.busy.set('limit');
+    this.api.setRequestLimit(this.orgId, value).subscribe({
+      next: (s) => { this.limit = ''; this.saved({ requestLimit: s.requestLimit }, 'Limite de requêtes enregistrée.'); },
+      error: (err) => { this.busy.set(null); this.limitError.set(serverMessage(err, 'La limite n’a pas pu être enregistrée.')); },
+    });
+  }
+
+  private saved(change: Partial<AgencySheet>, message: string): void {
+    this.busy.set(null);
+    this.sheet.update((s) => (s ? { ...s, ...change } : s));
+    this.toast.success(message);
+    this.loadJournal();
   }
 
   invite(m: AgencyMember): void {

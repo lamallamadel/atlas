@@ -69,6 +69,8 @@ export interface AgencySheet {
   } | null;
   modules: FeatureStatus[];
   messages: MessageQuotaStatus;
+  /** custom null : limite standard. */
+  requestLimit: { custom: number | null; standard: number };
   members: AgencyMember[];
   /** Faux : annuaire injoignable, liste tirée des dossiers. */
   membersFromDirectory: boolean;
@@ -140,6 +142,34 @@ export interface ReportedListing {
   reports: ListingReport[];
 }
 
+export type TodoKind =
+  'AGENCY_VERIFICATION' | 'PROPERTY_VERIFICATION' | 'LISTING_REVIEW' | 'REPORT' | 'AGENCY_REQUEST' | 'TRANSFER' | 'TRIAL_ENDING';
+
+export interface TodoItem {
+  kind: TodoKind;
+  orgId: string | null;
+  targetId: number | null;
+  title: string | null;
+  detail: string | null;
+  since: string | null;
+  deadline: string | null;
+  amountCents: number | null;
+  reference: string | null;
+}
+
+export interface PlatformTodo {
+  items: TodoItem[];
+  /** Tout est compté, même au-delà des lignes renvoyées. */
+  counts: Partial<Record<TodoKind, number>>;
+}
+
+/** Réglage du serveur : rempli ou non, jamais sa valeur. */
+export interface SettingStatus {
+  key: string;
+  ready: boolean;
+  settings: string[];
+}
+
 export interface AgencyRequestForm {
   agencyName: string;
   city: string;
@@ -174,6 +204,27 @@ export class PlatformApiService {
 
   journal(f: { orgId?: string; action?: string; page?: number }): Observable<PlatformPage<JournalEntry>> {
     return this.http.get<PlatformPage<JournalEntry>>('/api/v1/admin/journal', { params: params(f) });
+  }
+
+  todo(): Observable<PlatformTodo> {
+    return this.http.get<PlatformTodo>('/api/v1/admin/todo', silent());
+  }
+
+  settingsStatus(): Observable<SettingStatus[]> {
+    return this.http.get<SettingStatus[]>('/api/v1/admin/settings-status', silent());
+  }
+
+  /** null : retour à la limite standard. */
+  setRequestLimit(orgId: string, requestsPerMinute: number | null): Observable<AgencySheet> {
+    return this.http.put<AgencySheet>(`/api/v1/admin/agencies/${encodeURIComponent(orgId)}/request-limit`, { requestsPerMinute }, silent());
+  }
+
+  addMessagePacks(orgId: string, count: number): Observable<MessageQuotaStatus> {
+    return this.http.post<MessageQuotaStatus>(`/api/v1/admin/message-quota/${encodeURIComponent(orgId)}/packs`, { count }, silent());
+  }
+
+  setMessageModes(orgId: string, modes: { whatsapp?: 'AGENCY' | 'ATLAS'; sms?: 'AGENCY' | 'ATLAS' }): Observable<MessageQuotaStatus> {
+    return this.http.put<MessageQuotaStatus>(`/api/v1/admin/message-quota/${encodeURIComponent(orgId)}/mode`, modes, silent());
   }
 
   agency(orgId: string): Observable<AgencySheet> {

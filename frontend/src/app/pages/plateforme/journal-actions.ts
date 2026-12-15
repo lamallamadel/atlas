@@ -20,6 +20,7 @@ export const JOURNAL_ACTIONS: Readonly<Record<string, string>> = {
   INVOICE_PAID: 'Virement validé',
   SUBSCRIPTION_COMPLIMENTARY: 'Accès offert modifié',
   MESSAGE_QUOTA_MODE: 'Mode d’envoi des messages modifié',
+  REQUEST_LIMIT_CHANGED: 'Limite de requêtes modifiée',
   MESSAGE_QUOTA_PACK: 'Pack de messages ajouté',
   FEATURE_TOGGLED: 'Module activé ou coupé',
   AGENCY_PROVISIONING_STARTED: 'Création d’agence lancée (ancien circuit)',

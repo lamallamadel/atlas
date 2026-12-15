@@ -3,10 +3,22 @@ import { RoleGuard } from '../../guards/role.guard';
 
 /**
  * Console de la plateforme (SF-26) : écrans de l'équipe Atlas, hors de l'espace Pro des agences.
- * Le modérateur n'ouvre que la modération ; le serveur refuse de toute façon le reste.
+ * Le modérateur n'ouvre que la file « À traiter », la modération et les signalements ; le serveur refuse de toute façon le reste.
  */
 export const PLATEFORME_ROUTES: Routes = [
-  { path: '', redirectTo: 'moderation', pathMatch: 'full' },
+  { path: '', redirectTo: 'a-traiter', pathMatch: 'full' },
+  {
+    path: 'a-traiter',
+    loadComponent: () => import('./accueil.component').then(m => m.AccueilComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformHomePage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
+  },
+  {
+    path: 'reglages',
+    loadComponent: () => import('./reglages.component').then(m => m.ReglagesComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformSettingsPage', roles: ['SUPER_ADMIN'] }
+  },
   {
     path: 'moderation',
     loadComponent: () => import('../moderation/owner-moderation.component').then(m => m.OwnerModerationComponent),
