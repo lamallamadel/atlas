@@ -1,0 +1,41 @@
+import { Routes } from '@angular/router';
+import { RoleGuard } from '../../guards/role.guard';
+
+/**
+ * Console de la plateforme (SF-26) : écrans de l'équipe Atlas, hors de l'espace Pro des agences.
+ * Le modérateur n'ouvre que la modération ; le serveur refuse de toute façon le reste.
+ */
+export const PLATEFORME_ROUTES: Routes = [
+  { path: '', redirectTo: 'moderation', pathMatch: 'full' },
+  {
+    path: 'moderation',
+    loadComponent: () => import('../moderation/owner-moderation.component').then(m => m.OwnerModerationComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'ModerationPage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
+  },
+  {
+    path: 'zones',
+    loadComponent: () => import('../zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'ZonesPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
+    path: 'usage-agences',
+    loadComponent: () => import('../platform-adoption/platform-adoption.component').then(m => m.PlatformAdoptionComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformAdoptionPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
+    path: 'abonnements',
+    loadComponent: () => import('../billing/platform-billing.component').then(m => m.PlatformBillingComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformBillingPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
+    // Parrainage (SF-14) : suivi par l'équipe Atlas ; le serveur répond 404 tant que le module est éteint.
+    path: 'parrainages',
+    loadComponent: () => import('../referral/referral-admin.component').then(m => m.ReferralAdminComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'ReferralAdminPage', roles: ['SUPER_ADMIN'] }
+  },
+];

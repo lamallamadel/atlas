@@ -12,6 +12,8 @@ export interface NavContext {
   manager: boolean;
   admin: boolean;
   superAdmin: boolean;
+  /** Équipe Atlas, vérifications et modération (SF-26). */
+  moderator?: boolean;
   hasCoop: boolean;
   hasB2bDemos: boolean;
   /** Parrainage (SF-14) allumé : suivi des parrainages pour l'équipe Atlas. */
@@ -103,11 +105,11 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'plateforme',
     label: 'Plateforme',
     items: [
-      { id: 'moderation', label: 'Annonces à vérifier', route: '/pro/moderation', icon: 'check', hint: 'Annonces de particuliers et vérifications de comptes', keywords: ['modération'], visible: platform },
-      { id: 'zones', label: 'Zones de la bourse', route: '/pro/zones', icon: 'map', hint: 'Villes ouvertes à la bourse aux mandats', keywords: ['villes'], visible: platform },
-      { id: 'usage-agences', label: 'Usage des agences', route: '/pro/usage-agences', icon: 'trending-up', hint: 'Activité de chaque agence sur 30 jours et avis reçus', keywords: ['avis', 'adoption', 'activité'], visible: platform },
-      { id: 'abonnements', label: 'Abonnements', route: '/pro/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
-      { id: 'parrainages', label: 'Parrainages', route: '/pro/parrainages', icon: 'megaphone', hint: 'Parrainages à valider, partenaires, mois offerts et primes à verser', keywords: ['parrainage', 'affiliation', 'partenaires', 'primes'], visible: (c) => c.superAdmin && !!c.referral },
+      { id: 'moderation', label: 'Annonces à vérifier', route: '/plateforme/moderation', icon: 'check', hint: 'Annonces de particuliers et vérifications de comptes', keywords: ['modération'], visible: (c) => c.superAdmin || !!c.moderator },
+      { id: 'zones', label: 'Zones de la bourse', route: '/plateforme/zones', icon: 'map', hint: 'Villes ouvertes à la bourse aux mandats', keywords: ['villes'], visible: platform },
+      { id: 'usage-agences', label: 'Usage des agences', route: '/plateforme/usage-agences', icon: 'trending-up', hint: 'Activité de chaque agence sur 30 jours et avis reçus', keywords: ['avis', 'adoption', 'activité'], visible: platform },
+      { id: 'abonnements', label: 'Abonnements', route: '/plateforme/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
+      { id: 'parrainages', label: 'Parrainages', route: '/plateforme/parrainages', icon: 'megaphone', hint: 'Parrainages à valider, partenaires, mois offerts et primes à verser', keywords: ['parrainage', 'affiliation', 'partenaires', 'primes'], visible: (c) => c.superAdmin && !!c.referral },
     ],
   },
   {
@@ -128,7 +130,9 @@ export const NAV_GROUPS: NavGroup[] = [
 
 /** Groupes visibles, sans les groupes vides. */
 export function visibleGroups(groups: NavGroup[], c: NavContext): NavGroup[] {
-  return groups
+  // Un modérateur sans rôle d'agence n'a que la plateforme : le reste lui serait refusé.
+  const shown = c.moderator && !c.agencyMember ? groups.filter((g) => g.id === 'plateforme') : groups;
+  return shown
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.visible || i.visible(c)) }))
     .filter((g) => g.items.length > 0);
 }
@@ -156,6 +160,7 @@ export class NavigationService {
       manager: isManager,
       admin: isAdmin,
       superAdmin,
+      moderator: this.auth.hasRole('MODERATOR'),
       hasCoop: this.hasCoop(),
       hasB2bDemos: this.hasB2bDemos(),
       referral: this.referral,

@@ -31,6 +31,13 @@ export function forbiddenMessage(detail?: string | null): string {
   return 'Votre rôle ne permet pas cette action. Demandez à un responsable de l’agence si vous en avez besoin.';
 }
 
+/** Refus qui touchent tout le compte : code du serveur → motif de la page d'accès refusé. */
+const ORG_REFUSALS: Readonly<Record<string, string>> = {
+  ORG_CLAIM_MISSING: 'agence',
+  ORG_MISMATCH: 'agence-differente',
+  ORG_SUSPENDED: 'suspendue',
+};
+
 @Injectable()
 export class CorrelationIdInterceptor implements HttpInterceptor {
   private pendingRequests = new Map<string, HttpRequest<any>>();
@@ -108,13 +115,14 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         break;
 
       case 403: {
-        // Compte sans agence dans le jeton, ou agence différente : chaque écran serait refusé.
+        // Compte sans agence, agence différente ou organisation suspendue : tout écran serait refusé.
         // Une seule page qui explique, au lieu d'un avis « Accès refusé » à chaque requête.
         const code = typeof problemDetail?.['code'] === 'string' ? problemDetail['code'] : null;
-        if (code === 'ORG_CLAIM_MISSING' || code === 'ORG_MISMATCH') {
+        const reason = code ? ORG_REFUSALS[code] : undefined;
+        if (reason) {
           if (!this.router.url.startsWith('/access-denied')) {
             this.router.navigate(['/access-denied'], {
-              queryParams: { raison: code === 'ORG_CLAIM_MISSING' ? 'agence' : 'agence-differente' },
+              queryParams: { raison: reason },
               replaceUrl: true
             });
           }

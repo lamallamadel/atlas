@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { CanActivate, Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { isPlatformOnly } from '../services/agency-role';
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard implements CanActivate {
@@ -12,8 +13,13 @@ export class AuthGuard implements CanActivate {
       // Cas d'usage n°1 : un compte propriétaire n'a pas d'espace Pro, il va dans le sien.
       const url = state.url || '';
       // « /proprietaire » commence aussi par « /pro » : on teste le segment entier.
-      if (this.authService.hasRole('OWNER') && (url === '/pro' || url.startsWith('/pro/') || url.startsWith('/pro?'))) {
+      const proSpace = url === '/pro' || url.startsWith('/pro/') || url.startsWith('/pro?');
+      if (proSpace && this.authService.hasRole('OWNER')) {
         return this.router.createUrlTree(['/proprietaire']);
+      }
+      // Modérateur Atlas (SF-26) : pas d'agence, donc pas d'espace Pro.
+      if (proSpace && isPlatformOnly(this.authService)) {
+        return this.router.createUrlTree(['/plateforme']);
       }
       return true;
     }

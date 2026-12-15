@@ -41,7 +41,7 @@ test('admin : essai → offre → virement → paiement marqué par la plateform
   // Équipe Atlas : rapprochement du virement.
   const plateforme = await (await browser.newContext()).newPage();
   await connecter(plateforme, 'demo-superadmin');
-  await plateforme.goto('/pro/abonnements');
+  await plateforme.goto('/plateforme/abonnements');
   const ligne = plateforme.getByRole('table', { name: 'Abonnements des agences' }).getByRole('row').filter({ hasText: admin.orgId });
   await ligne.getByRole('button', { name: `Virement reçu pour la facture ${numero}` }).click();
   await ligne.getByRole('button', { name: 'Confirmer' }).click();

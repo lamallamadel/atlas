@@ -1,3 +1,4 @@
+import { isPlatformOnly } from './agency-role';
 import { Injectable } from '@angular/core';
 import { OAuthService, AuthConfig } from 'angular-oauth2-oidc';
 import { Router } from '@angular/router';
@@ -275,8 +276,9 @@ export class AuthService {
     }
   }
 
-  /** Espace d'accueil du compte : l'espace propriétaire pour un OWNER, sinon l'espace pro. */
+  /** Espace d'accueil du compte : propriétaire, plateforme (modérateur) ou espace pro. */
   homeUrl(): string {
+    if (isPlatformOnly(this)) return '/plateforme';
     return this.hasRole('OWNER') && !this.hasRole('ADMIN') && !this.hasRole('SUPER_ADMIN')
       ? '/proprietaire'
       : '/pro/dashboard';

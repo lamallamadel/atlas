@@ -5,7 +5,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } fro
 import { AuthService } from '../../services/auth.service';
 import { Account, AccountApiService } from '../../services/account-api.service';
 import { AgencyThemeService } from '../../services/agency-theme.service';
-import { isManagerOrAdmin } from '../../services/agency-role';
+import { isManagerOrAdmin, isPlatformOnly } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
 import { FeatureService } from '../../services/feature.service';
 import { NavItem, NavigationService } from '../navigation';
@@ -15,7 +15,7 @@ import { NotificationApiService } from '../../services/notification-api.service'
 import { KeyboardShortcutService } from '../../services/keyboard-shortcut.service';
 import { OnboardingTourService } from '../../services/onboarding-tour.service';
 import { TourDefinitionService } from '../../services/tour-definition.service';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, of } from 'rxjs';
 import { map, shareReplay, take } from 'rxjs/operators';
 import { RouterOutlet, Router, RouterLink, RouterLinkActive, NavigationEnd, ChildrenOutletContexts } from '@angular/router';
 import { routeFadeSlideAnimation } from '../../animations/route-animations';
@@ -68,6 +68,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   readonly account = signal<Account | null>(null);
   /** Lien « Équipe » : manager et admin seulement (l'écran est aussi gardé par RoleGuard). */
   readonly canSeeTeam = isManagerOrAdmin(this.authService);
+  /** Modérateur Atlas : aucune agence, donc ni recherche, ni notifications, ni appels d'agence. */
+  readonly platformOnly = isPlatformOnly(this.authService);
   readonly isSuperAdmin = this.authService.hasRole('SUPER_ADMIN');
   /** Menu (barre latérale et tiroir mobile), défini une seule fois dans layout/navigation.ts. */
   readonly nav = inject(NavigationService);
@@ -86,7 +88,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   public themeService = inject(ThemeService);
   private agencyTheme = inject(AgencyThemeService);
   private dossierApiService = inject(DossierApiService);
-  private notificationApiService = inject(NotificationApiService);
+  /** Interroge le serveur dès sa création : pas créé pour un compte sans agence. */
+  private notificationApiService = this.platformOnly ? null : inject(NotificationApiService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
   private onboardingTourService = inject(OnboardingTourService);
   private tourDefinitionService = inject(TourDefinitionService);
@@ -139,8 +142,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       map(theme => theme === 'dark')
     );
 
-    this.dossiersPendingCount$ = this.dossierApiService.getPendingCount();
-    this.unreadNotificationCount$ = this.notificationApiService.getUnreadCount();
+    this.dossiersPendingCount$ = this.platformOnly ? of(0) : this.dossierApiService.getPendingCount();
+    this.unreadNotificationCount$ = this.notificationApiService?.getUnreadCount() ?? of(0);
   }
 
   /**
@@ -155,11 +158,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    // Marque blanche (SF-13) : l'application prend les couleurs de l'agence.
-    this.accountApi.me().pipe(take(1)).subscribe({
-      next: a => this.agencyTheme.set(a?.brandColor, a?.accentColor),
-      error: () => undefined,
-    });
+    if (!this.platformOnly) this.loadAgencyContext();
     this.subscriptions.add(
       this.isHandset$.subscribe(isHandset => {
         this.isHandset.set(isHandset);
@@ -174,13 +173,21 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       this.router.events.subscribe(event => {
         if (event instanceof NavigationEnd) {
           this.mobileSidebarOpen.set(false);
-          this.refreshRelances();
+          if (!this.platformOnly) this.refreshRelances();
         }
       })
     );
     
     this.updateTourProgress();
+  }
 
+  /** Ce que l'espace demande pour une agence : couleurs, modules, compteurs du menu. */
+  private loadAgencyContext(): void {
+    // Marque blanche (SF-13) : l'application prend les couleurs de l'agence.
+    this.accountApi.me().pipe(take(1)).subscribe({
+      next: a => this.agencyTheme.set(a?.brandColor, a?.accentColor),
+      error: () => undefined,
+    });
     this.subscriptions.add(
       this.dossierApiService.countByCaseType('CRM_LEAD_B2B_DEMO').subscribe({
         next: count => this.hasB2bDemos.set(count > 0),
@@ -252,7 +259,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.closeAllMenus();
     if (next) {
       this.userMenuOpen = true;
-      if (!this.account()) {
+      if (!this.account() && !this.platformOnly) {
         this.accountApi.me().pipe(take(1)).subscribe({ next: a => this.account.set(a), error: () => undefined });
       }
     }

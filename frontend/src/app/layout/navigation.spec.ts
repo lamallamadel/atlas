@@ -39,7 +39,15 @@ describe('navigation', () => {
     expect(ids({ ...base, superAdmin: true, admin: true, manager: true })).toEqual(
       expect.arrayContaining(['moderation', 'zones', 'abonnements', 'usage-agences']),
     );
+    const platform = NAV_GROUPS.find((g) => g.id === 'plateforme')!;
+    expect(platform.items.every((i) => i.route.startsWith('/plateforme/'))).toBe(true);
     expect(groups(base)).not.toContain('plateforme');
+  });
+
+  it('montre au modérateur la modération seulement', () => {
+    const moderator = { ...base, agencyMember: false, moderator: true };
+    expect(ids(moderator)).toEqual(['moderation']);
+    expect(ids({ ...base, moderator: true })).toEqual(expect.arrayContaining(['agenda', 'moderation']));
   });
 
   it("n'affiche Coop et les demandes de démo que lorsqu'il y en a", () => {
@@ -53,9 +61,9 @@ describe('navigation', () => {
     expect(ids(none)).not.toContain('bourse');
   });
 
-  it('a des identifiants uniques et des adresses de l’espace Pro', () => {
+  it('a des identifiants uniques et des adresses de l’espace Pro ou de la plateforme', () => {
     const all = NAV_GROUPS.flatMap((g) => g.items);
     expect(new Set(all.map((i) => i.id)).size).toBe(all.length);
-    expect(all.every((i) => i.route.startsWith('/pro/'))).toBe(true);
+    expect(all.every((i) => i.route.startsWith('/pro/') || i.route.startsWith('/plateforme/'))).toBe(true);
   });
 });

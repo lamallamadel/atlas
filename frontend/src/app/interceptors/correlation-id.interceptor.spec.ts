@@ -155,6 +155,21 @@ describe('CorrelationIdInterceptor', () => {
       expect(toastService.error).not.toHaveBeenCalled();
     });
 
+    it('403 organisation suspendue : une seule page qui explique', () => {
+      httpClient.get('/api/v1/dossiers').subscribe({ error: () => undefined });
+      httpClient.get('/api/v1/tasks').subscribe({ error: () => undefined });
+
+      const problem = { status: 403, code: 'ORG_SUSPENDED', detail: 'suspendu' };
+      httpMock.expectOne('/api/v1/dossiers').flush(problem, { status: 403, statusText: 'Forbidden' });
+      (router as unknown as { url: string }).url = '/access-denied?raison=suspendue';
+      httpMock.expectOne('/api/v1/tasks').flush(problem, { status: 403, statusText: 'Forbidden' });
+
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenCalledWith(['/access-denied'], {
+        queryParams: { raison: 'suspendue' }, replaceUrl: true });
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
     it('should handle 400 Bad Request error', () => {
       httpClient.post('/api/data', {}).subscribe({
         next: () => expect.fail('should have failed with 400 error'),

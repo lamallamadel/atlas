@@ -35,7 +35,8 @@ describe('comptes démo', () => {
   it("envoie chaque profil sur sa page d'arrivée", () => {
     const by = (sub: string) => DEMO_ACCOUNTS.find(a => a.sub === sub)!;
     expect(demoLanding(by('demo-owner-01'))).toBe('/proprietaire');
-    expect(demoLanding(by('demo-superadmin'))).toBe('/pro/moderation');
+    expect(demoLanding(by('demo-superadmin'))).toBe('/plateforme/moderation');
+    expect(demoLanding(by('demo-moderateur'))).toBe('/plateforme/moderation');
     expect(demoLanding(by('demo-detroit-agent1'))).toBe('/dashboard');
   });
 });
