@@ -106,6 +106,7 @@ final class UnfilteredEntities {
         add("ClientSatisfactionSurvey", Kind.CLIENT_PORTAL, "espace client : lien du client");
         add("ClientSecureMessage", Kind.CLIENT_PORTAL, "espace client : lien du client");
 
+        add("PlatformJournalEntry", Kind.PLATFORM, "journal de la plateforme, SUPER_ADMIN");
         add("AgencySubscriptionEntity", Kind.PLATFORM, "abonnement (lot 5), routes de facturation");
         add("AgencyInvoiceEntity", Kind.PLATFORM, "factures (lot 5)");
         add("AgencyInvoiceCounterEntity", Kind.PLATFORM, "numérotation des factures");
