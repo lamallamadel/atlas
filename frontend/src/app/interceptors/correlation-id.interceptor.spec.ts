@@ -10,6 +10,7 @@ import {
 import { Router } from '@angular/router';
 import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
 import { CorrelationIdInterceptor, forbiddenMessage } from './correlation-id.interceptor';
+import { PAGE_LOADER, activeSupport, startSupport } from '../services/support-access';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 import { AgencyAccessService } from '../services/agency-access.service';
@@ -20,6 +21,7 @@ describe('CorrelationIdInterceptor', () => {
   let router: AngularVitestPartialMock<Router>;
   let toastService: AngularVitestPartialMock<NotificationService>;
   let authServiceSpy: AngularVitestPartialMock<AuthService>;
+  const pageLoader = vi.fn();
 
   beforeEach(() => {
     const routerSpy = {
@@ -43,6 +45,7 @@ describe('CorrelationIdInterceptor', () => {
         { provide: NotificationService, useValue: toastServiceSpy },
         { provide: AuthService, useValue: authSpy },
         { provide: DsToastService, useValue: { blocked: vi.fn() } },
+        { provide: PAGE_LOADER, useValue: pageLoader },
         { provide: AgencyAccessService, useValue: { markReadOnly: vi.fn() } },
         {
           provide: HTTP_INTERCEPTORS,
@@ -167,6 +170,27 @@ describe('CorrelationIdInterceptor', () => {
       expect(router.navigate).toHaveBeenCalledTimes(1);
       expect(router.navigate).toHaveBeenCalledWith(['/access-denied'], {
         queryParams: { raison: 'suspendue' }, replaceUrl: true });
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+
+    it('accès support terminé : retour à la fiche de l’agence, une seule fois, sans avis d’erreur', () => {
+      startSupport({ orgId: 'AG-A', agencyName: 'Agence A', openedAt: '', expiresAt: '', remainingSeconds: 60 });
+      httpClient.get('/api/v1/dossiers').subscribe({ error: () => undefined });
+      httpClient.get('/api/v1/tasks').subscribe({ error: () => undefined });
+      const problem = { status: 403, code: 'SUPPORT_ACCESS_REQUIRED', detail: 'x' };
+      httpMock.expectOne('/api/v1/dossiers').flush(problem, { status: 403, statusText: 'Forbidden' });
+      httpMock.expectOne('/api/v1/tasks').flush(problem, { status: 403, statusText: 'Forbidden' });
+
+      expect(activeSupport()).toBeNull();
+      expect(pageLoader).toHaveBeenCalledTimes(1);
+      expect(pageLoader).toHaveBeenCalledWith('/plateforme/organisations/AG-A?acces=expire');
+    });
+
+    it('accès support : une écriture refusée dit que rien n’a été modifié', () => {
+      httpClient.post('/api/v1/dossiers', {}).subscribe({ error: () => undefined });
+      httpMock.expectOne('/api/v1/dossiers').flush({ status: 403, code: 'SUPPORT_READ_ONLY', detail: 'x' }, { status: 403, statusText: 'Forbidden' });
+      const toasts = TestBed.inject(DsToastService) as unknown as { blocked: ReturnType<typeof vi.fn> };
+      expect(toasts.blocked).toHaveBeenCalledWith(expect.stringContaining('lecture seule'));
       expect(toastService.error).not.toHaveBeenCalled();
     });
 

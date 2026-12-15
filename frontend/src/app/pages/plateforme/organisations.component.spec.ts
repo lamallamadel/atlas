@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { OrganisationsComponent } from './organisations.component';
 import { PlatformOrganization } from '../../services/platform-api.service';
 
@@ -26,7 +27,7 @@ describe('OrganisationsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [OrganisationsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
   });

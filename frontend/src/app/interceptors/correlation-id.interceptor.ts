@@ -1,10 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { AgencyAccessService } from '../services/agency-access.service';
 import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent, HttpErrorResponse, HttpContextToken } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { PAGE_LOADER, agencySheetUrl, clearSupport, supportSession } from '../services/support-access';
 import { NotificationService } from '../services/notification.service';
 import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
 
@@ -41,6 +42,7 @@ const ORG_REFUSALS: Readonly<Record<string, string>> = {
 @Injectable()
 export class CorrelationIdInterceptor implements HttpInterceptor {
   private pendingRequests = new Map<string, HttpRequest<any>>();
+  private readonly loadPage = inject(PAGE_LOADER);
 
   constructor(
     private notificationService: NotificationService,
@@ -118,6 +120,21 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         // Compte sans agence, agence différente ou organisation suspendue : tout écran serait refusé.
         // Une seule page qui explique, au lieu d'un avis « Accès refusé » à chaque requête.
         const code = typeof problemDetail?.['code'] === 'string' ? problemDetail['code'] : null;
+        if (code === 'SUPPORT_READ_ONLY') {
+          this.toasts.blocked('Accès support en lecture seule : rien n’a été modifié dans cette agence.');
+          break;
+        }
+        const support = supportSession();
+        if (code === 'SUPPORT_ACCESS_REQUIRED' && support) {
+          // Accès expiré ou fermé ailleurs : tout l'écran serait refusé, on revient à la fiche.
+          clearSupport();
+          this.loadPage(agencySheetUrl(support.orgId, true));
+          break;
+        }
+        if (code === 'SUPPORT_ACCESS_REQUIRED') {
+          this.toasts.blocked('Ouvrez un accès support depuis la fiche de l’agence pour consulter ses données.');
+          break;
+        }
         const reason = code ? ORG_REFUSALS[code] : undefined;
         if (reason) {
           if (!this.router.url.startsWith('/access-denied')) {

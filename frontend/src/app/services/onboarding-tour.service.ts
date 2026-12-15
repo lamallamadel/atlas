@@ -1,3 +1,4 @@
+import { supportSession } from './support-access';
 import { isPlatformOnly } from './agency-role';
 import { Injectable } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
@@ -79,7 +80,8 @@ export class OnboardingTourService {
   }
 
   private syncWithBackend(): void {
-    if (this.syncInProgress) {
+    // Accès support : lecture seule, la progression reste dans ce navigateur.
+    if (this.syncInProgress || supportSession()) {
       return;
     }
 

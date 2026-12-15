@@ -1,3 +1,4 @@
+import { clearSupport } from './support-access';
 import { isPlatformOnly } from './agency-role';
 import { Injectable } from '@angular/core';
 import { OAuthService, AuthConfig } from 'angular-oauth2-oidc';
@@ -153,6 +154,7 @@ export class AuthService {
    * This is the safest option to break infinite redirect loops on 401.
    */
   logoutLocal(): void {
+    clearSupport();
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.AUTH_MODE_KEY);
 

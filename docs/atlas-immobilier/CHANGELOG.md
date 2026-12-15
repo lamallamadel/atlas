@@ -1,3 +1,14 @@
+# Changelog — v0.78-console-plateforme-lot2-2026-12-15
+
+**Console de la plateforme, lot 2 (SF-26) : agences et accès support.** Migration V203 (`agency_request`, `platform_support_access`).
+
+- **Créer une agence** (`/plateforme/agences/nouvelle`) : organisation, référentiels, réglages, essai et compte Keycloak de l'administrateur, ou rien. Si l'e-mail d'invitation ne part pas, l'écran le dit et permet de le renvoyer.
+- **Demandes d'agences** : `/signup` envoie une vraie demande, sans mot de passe ; l'équipe la reprend ou la refuse dans `/plateforme/demandes`. L'ancienne inscription simulée est retirée.
+- **Fiche d'une agence** (`/plateforme/organisations/:orgId`) : coordonnées, vérification, abonnement, usage, messages, membres, modules, suspension et dernières actions.
+- **Accès support** : un super-administrateur ne lit plus une agence en changeant d'organisation. Il ouvre un accès motivé de 60 minutes, en lecture seule, inscrit au journal ; un bandeau le rappelle dans l'espace Pro.
+- **Changement** : le paramètre `orgId` des rapports n'ouvre plus une autre agence au super-administrateur ; il passe par l'accès support.
+- Routes : `POST /api/v1/admin/agencies`, `GET /api/v1/admin/agencies/{orgId}`, `POST .../members/{userId}/invitation`, `POST /api/v1/portal/agency-requests`, `/api/v1/admin/agency-requests/**`, `/api/v1/admin/support-access/**`.
+
 # Changelog — v0.77-console-plateforme-lot1-2026-12-15
 
 **Console de la plateforme, lot 1 (SF-26).** Migration V202 (`platform_journal`, `organization.suspended_at`).

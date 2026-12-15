@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AuthService } from '../services/auth.service';
+import { organizationFor } from '../services/support-access';
 
 @Injectable()
 export class HttpAuthInterceptor implements HttpInterceptor {
@@ -25,7 +26,13 @@ export class HttpAuthInterceptor implements HttpInterceptor {
     }
 
     // X-Org-Id is required by the backend for all /api/ calls (including public endpoints).
-    headers['X-Org-Id'] = orgId || this.DEFAULT_ORG_ID;
+    const own = orgId || this.DEFAULT_ORG_ID;
+    headers['X-Org-Id'] = organizationFor(req.url, own);
+    if (headers['X-Org-Id'] !== own) {
+      // Accès support : le service worker range les réponses par adresse, sans l'organisation. Les
+      // données de l'agence suivie ne doivent ni y rester, ni en sortir pour une autre.
+      headers['ngsw-bypass'] = 'true';
+    }
 
     if (Object.keys(headers).length > 0) {
       const modifiedReq = req.clone({ setHeaders: headers });

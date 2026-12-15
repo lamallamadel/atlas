@@ -116,6 +116,11 @@ class AgencyRequestBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.content[0].phone").value("+212662000222"))
                 .andExpect(jsonPath("$.content[0].email").value(EMAIL))
                 .andExpect(jsonPath("$.content[0].status").value("PENDING"));
+        read("/" + id(), "SUPER_ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Nous ouvrons en janvier."));
+        read("/999999", "SUPER_ADMIN").andExpect(status().isNotFound());
+        read("/" + id(), "ADMIN").andExpect(status().isForbidden());
         read("", "MODERATOR").andExpect(status().isForbidden());
         read("", "ADMIN").andExpect(status().isForbidden());
     }

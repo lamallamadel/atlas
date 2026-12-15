@@ -1,6 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+import type { MessageQuotaStatus, PlatformRow } from './billing-api.service';
+import type { FeatureStatus } from './feature.service';
+import type { SupportAccessView } from './support-access';
 
 export type OrganizationType = 'AGENCY' | 'OWNER' | 'PLATFORM';
 
@@ -32,7 +37,95 @@ export interface PlatformPage<T> {
   number: number;
 }
 
-/** Console de la plateforme (SF-26) : organisations et journal, réservés à SUPER_ADMIN. */
+export interface AgencyMember {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  role: 'ADMIN' | 'MANAGER' | 'AGENT' | null;
+  enabled: boolean;
+}
+
+export interface AgencySheet {
+  organization: PlatformOrganization;
+  contact: { address: string | null; phone: string | null; email: string | null; website: string | null };
+  verification: {
+    status: 'NONE' | 'PENDING' | 'REJECTED' | 'VERIFIED';
+    rc: string | null;
+    ice: string | null;
+    contact: string | null;
+    requestedAt: string | null;
+    note: string | null;
+  };
+  /** null : organisation non facturée. */
+  subscription: PlatformRow | null;
+  usage: {
+    members: number;
+    dossiers: number;
+    dossiersLast30Days: number;
+    publishedListings: number;
+    messagesLast30Days: number;
+    lastDossierActivity: string | null;
+  } | null;
+  modules: FeatureStatus[];
+  messages: MessageQuotaStatus;
+  members: AgencyMember[];
+  /** Faux : annuaire injoignable, liste tirée des dossiers. */
+  membersFromDirectory: boolean;
+}
+
+export interface NewAgency {
+  name: string;
+  city: string;
+  phone: string;
+  contactEmail: string;
+  adminFirstName: string;
+  adminLastName: string;
+  adminEmail: string;
+  requestId: number | null;
+}
+
+export interface CreatedAgency {
+  orgId: string;
+  name: string;
+  adminUserId: string;
+  invitationSent: boolean;
+}
+
+export type AgencyRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+
+export interface AgencyRequestRow {
+  id: number;
+  agencyName: string;
+  city: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  teamSize: string | null;
+  message: string | null;
+  status: AgencyRequestStatus;
+  decisionNote: string | null;
+  decidedAt: string | null;
+  orgId: string | null;
+  createdAt: string;
+}
+
+export interface AgencyRequestForm {
+  agencyName: string;
+  city: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  teamSize: string;
+  message: string;
+  consent: boolean;
+}
+
+/** L'écran montre lui-même l'erreur. */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+
+/** Console de la plateforme (SF-26), réservée à SUPER_ADMIN ; seule la demande d'agence est publique. */
 @Injectable({ providedIn: 'root' })
 export class PlatformApiService {
   private readonly http = inject(HttpClient);
@@ -51,6 +144,56 @@ export class PlatformApiService {
 
   journal(f: { orgId?: string; action?: string; page?: number }): Observable<PlatformPage<JournalEntry>> {
     return this.http.get<PlatformPage<JournalEntry>>('/api/v1/admin/journal', { params: params(f) });
+  }
+
+  agency(orgId: string): Observable<AgencySheet> {
+    return this.http.get<AgencySheet>(`/api/v1/admin/agencies/${encodeURIComponent(orgId)}`, silent());
+  }
+
+  createAgency(agency: NewAgency): Observable<CreatedAgency> {
+    return this.http.post<CreatedAgency>('/api/v1/admin/agencies', agency, silent());
+  }
+
+  sendInvitation(orgId: string, userId: string): Observable<void> {
+    return this.http
+      .post(`/api/v1/admin/agencies/${encodeURIComponent(orgId)}/members/${encodeURIComponent(userId)}/invitation`, {}, silent())
+      .pipe(map(() => undefined));
+  }
+
+  setModule(orgId: string, key: string, enabled: boolean): Observable<unknown> {
+    return this.http.put(`/api/v1/admin/white-label/${encodeURIComponent(orgId)}/features/${encodeURIComponent(key)}`, null, {
+      params: { enabled }, ...silent(),
+    });
+  }
+
+  requests(f: { status?: string; page?: number }): Observable<PlatformPage<AgencyRequestRow>> {
+    return this.http.get<PlatformPage<AgencyRequestRow>>('/api/v1/admin/agency-requests', { params: params(f) });
+  }
+
+  request(id: number): Observable<AgencyRequestRow> {
+    return this.http.get<AgencyRequestRow>(`/api/v1/admin/agency-requests/${id}`, silent());
+  }
+
+  rejectRequest(id: number, reason: string): Observable<AgencyRequestRow> {
+    return this.http.post<AgencyRequestRow>(`/api/v1/admin/agency-requests/${id}/reject`, { reason }, silent());
+  }
+
+  /** Formulaire public de la page d'inscription. */
+  submitRequest(form: AgencyRequestForm): Observable<void> {
+    return this.http.post<void>('/api/v1/portal/agency-requests', form, silent());
+  }
+
+  openSupport(orgId: string, reason: string): Observable<SupportAccessView> {
+    return this.http.post<SupportAccessView>('/api/v1/admin/support-access', { orgId, reason }, silent());
+  }
+
+  /** Accès encore ouvert de cette personne, null sinon (204). */
+  currentSupport(): Observable<SupportAccessView | null> {
+    return this.http.get<SupportAccessView | null>('/api/v1/admin/support-access/current', silent());
+  }
+
+  closeSupport(): Observable<SupportAccessView> {
+    return this.http.post<SupportAccessView>('/api/v1/admin/support-access/close', {}, silent());
   }
 }
 

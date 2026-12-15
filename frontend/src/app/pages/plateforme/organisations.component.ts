@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent,
   DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, DsToastService, PageHeaderComponent,
@@ -17,12 +18,13 @@ const REASON_MIN = 3;
   selector: 'app-plateforme-organisations',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Plateforme" titleBefore="Les" titleAccent="organisations"
         description="Agences et propriétaires inscrits. Une organisation suspendue garde ses données."></ds-page-header>
+      <div><a class="pf-link" routerLink="/plateforme/agences/nouvelle">Créer une agence</a></div>
 
       <ds-card [pad]="true" elevation="xs">
         <form class="pf-filters" role="search" aria-label="Filtrer les organisations" (ngSubmit)="search()">
@@ -51,7 +53,7 @@ const REASON_MIN = 3;
               <tbody>
                 @for (o of rows(); track o.orgId) {
                   <tr>
-                    <th scope="row"><span class="pf-name">{{ o.name }}</span><span class="pf-id">{{ o.orgId }}</span></th>
+                    <th scope="row">@if (o.type === 'AGENCY') { <a class="pf-link pf-name" [routerLink]="['/plateforme/organisations', o.orgId]">{{ o.name }}</a> } @else { <span class="pf-name">{{ o.name }}</span> }<span class="pf-id">{{ o.orgId }}</span></th>
                     <td>{{ typeLabel(o) }}</td>
                     <td>{{ o.city || '—' }}</td>
                     <td>{{ o.verified ? 'Oui' : 'Non' }}</td>

@@ -17,7 +17,11 @@ public class SupportAccessService {
     static final Duration DURATION = Duration.ofMinutes(60);
 
     public record View(
-            String orgId, String agencyName, LocalDateTime openedAt, LocalDateTime expiresAt) {}
+            String orgId,
+            String agencyName,
+            LocalDateTime openedAt,
+            LocalDateTime expiresAt,
+            long remainingSeconds) {}
 
     private final SupportAccessRepository accesses;
     private final PlatformAgencyService agencies;
@@ -70,7 +74,8 @@ public class SupportAccessService {
                 a.getOrgId(),
                 agencies.agency(a.getOrgId()).getDisplayName(),
                 a.getOpenedAt(),
-                a.getExpiresAt());
+                a.getExpiresAt(),
+                Math.max(0, Duration.between(LocalDateTime.now(), a.getExpiresAt()).toSeconds()));
     }
 
     private static String actor() {

@@ -4,7 +4,7 @@
 - Source de vérité : les migrations Flyway ; schéma réel : `\d+ <table>` dans psql
 - Généré par : `python3 scripts/docs/generer_dictionnaire_donnees.py`
 
-143 migrations lues, 141 tables présentes.
+144 migrations lues, 143 tables présentes.
 
 Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut manquer. La colonne `org_id` signale une table cloisonnée par agence.
 
@@ -16,6 +16,7 @@ Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut 
 | `agency_invoice` | V180 | — | oui | id, org_id, number, status, plan, billing_period, extra_users, period_start, period_end, amount_ht_cents, tva_cents, amount_ttc_cents, payment_method, issued_at, due_at, paid_at, payment_reference, stripe_invoice_id, customer_name, customer_address, customer_ice, lines_json, created_at, updated_at |
 | `agency_invoice_counter` | V180 | — |  | invoice_year, last_value |
 | `agency_profile` | V167 | — | oui | id, org_id, display_name, description, languages, property_types, transactions, created_at, updated_at, created_by, updated_by |
+| `agency_request` | V203 | — | oui | id, agency_name, city, first_name, last_name, email, phone, team_size, message, consent_text, consent_at, status, decision_note, decided_at, decided_by, org_id, created_at |
 | `agency_review` | V168 | — |  | id, mandate_id, owner_org_id, agency_org_id, rating, comment, created_at |
 | `agency_subscription` | V180 | V196 | oui | id, org_id, status, plan, billing_period, extra_users, payment_method, trial_ends_at, paid_until, cancel_at_period_end, stripe_customer_id, stripe_subscription_id, last_notice, created_at, updated_at, founder_until |
 | `agency_zone` | V167 | — | oui | id, org_id, city, district, created_at, updated_at, created_by, updated_by |
@@ -97,6 +98,7 @@ Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut 
 | `partie_prenante` | V1 | V2, V3, V12 | oui | id, org_id, dossier_id, phone, email, created_at, updated_at, created_by, updated_by, meta_json, role, first_name, last_name, address, name |
 | `phone_verification` | V165 | — |  | id, phone, purpose, code_hash, channel, attempts, expires_at, consumed_at, ip_address, created_at |
 | `platform_journal` | V202 | — | oui | id, occurred_at, actor_id, actor_name, action, org_id, target, reason |
+| `platform_support_access` | V203 | — | oui | id, actor_id, org_id, reason, opened_at, expires_at, closed_at |
 | `portal_alert` | V171 | — |  | id, token, phone, locale, criteria, status, consent_text, consent_at, last_annonce_id, last_sent_at, sent_count, stopped_at, stop_reason, created_at, updated_at |
 | `program_lot` | V147 | — | oui | id, org_id, program_id, lot_number, type, surface, floor_number, bedrooms, bathrooms, price, status, plan_image_url, virtual_tour_url, created_at, updated_at, created_by, updated_by, version |
 | `property` | V164 | — | oui | id, org_id, title, property_type, transaction_type, city, district, address, surface, rooms, expected_price, currency, description, land_title_number, verification_status, created_at, updated_at, created_by, updated_by |

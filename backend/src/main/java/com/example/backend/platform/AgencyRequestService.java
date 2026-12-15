@@ -83,6 +83,11 @@ public class AgencyRequestService {
         return requests.search(status, page);
     }
 
+    @Transactional(readOnly = true)
+    public AgencyRequestEntity get(Long id) {
+        return requests.findById(id).orElseThrow(AgencyRequestService::notFound);
+    }
+
     @Transactional
     public AgencyRequestEntity reject(Long id, String reason) {
         String note = PlatformErrors.requireReason(reason);
@@ -94,11 +99,7 @@ public class AgencyRequestService {
     /** Verrouille une demande encore en attente ; 409 si elle est déjà décidée. */
     AgencyRequestEntity pending(Long id) {
         AgencyRequestEntity request =
-                requests.findForDecision(id)
-                        .orElseThrow(
-                                () ->
-                                        PlatformErrors.notFound(
-                                                "REQUEST_NOT_FOUND: demande introuvable."));
+                requests.findForDecision(id).orElseThrow(AgencyRequestService::notFound);
         if (request.getStatus() != Status.PENDING) {
             throw PlatformErrors.conflict(
                     "REQUEST_ALREADY_DECIDED: cette demande a déjà été traitée.");
@@ -109,6 +110,10 @@ public class AgencyRequestService {
     void accepted(AgencyRequestEntity request, String orgId) {
         request.decide(Status.ACCEPTED, null, orgId, CurrentUser.id().orElse(null));
         requests.save(request);
+    }
+
+    private static org.springframework.web.server.ResponseStatusException notFound() {
+        return PlatformErrors.notFound("REQUEST_NOT_FOUND: demande introuvable.");
     }
 
     static String email(String raw) {

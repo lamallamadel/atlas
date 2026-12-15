@@ -2,6 +2,8 @@ package com.example.backend.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -154,7 +156,10 @@ class SupportAccessBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.orgId").value(A))
                 .andExpect(jsonPath("$.agencyName").value("Agence " + A))
-                .andExpect(jsonPath("$.expiresAt").exists());
+                .andExpect(jsonPath("$.expiresAt").exists())
+                // Durée, pas heure : l'écran n'a pas à connaître le fuseau du serveur.
+                .andExpect(jsonPath("$.remainingSeconds").value(lessThanOrEqualTo(3600)))
+                .andExpect(jsonPath("$.remainingSeconds").value(greaterThan(3500)));
 
         read("/api/v1/dossiers", A)
                 .andExpect(status().isOk())

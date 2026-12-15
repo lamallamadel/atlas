@@ -1,7 +1,7 @@
 # SF-26 Console plateforme : l'équipe Atlas administre les organisations, modère et garde la trace de ses actions
 
 > **Type** : TO-BE  
-> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`.  
+> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`, lot 2 sur `feat/console-plateforme-lot2`.  
 > **Source de vérité** : Oui (espace `/plateforme`, journal de la plateforme, suspension d'une organisation, rôle `MODERATOR`)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `507fe6d`  
@@ -17,7 +17,7 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 | Lot | Contenu | Échéance proposée | État |
 |---|---|---|---|
 | 1 | Espace `/plateforme`, rôle `MODERATOR`, journal, suspension et réactivation | Avant mars 2027 | Livré |
-| 2 | Création complète d'une agence, fiche agence, accès support | Avant mars 2027 | À faire |
+| 2 | Création complète d'une agence, fiche agence, accès support | Avant mars 2027 | Livré |
 | 3 | Signalements traités par Atlas | Après le lot 2 | À faire |
 | 4 | Accueil « À traiter », réglages réunis | Après le lot 3 | À faire |
 
@@ -152,12 +152,17 @@ Message vu par un membre suspendu : titre « Le compte de votre organisation est
 | POST | `/api/v1/admin/agencies/{orgId}/members/{userId}/invitation` | 200 ; 404 ; 502 `INVITATION_FAILED` |
 | POST | `/api/v1/portal/agency-requests` (public) | 202 ; 400 |
 | GET | `/api/v1/admin/agency-requests?status=&page=` | 200 |
+| GET | `/api/v1/admin/agency-requests/{id}` | 200 ; 404 |
 | POST | `/api/v1/admin/agency-requests/{id}/reject` `{reason}` | 200 ; 400 ; 404 ; 409 |
 | POST | `/api/v1/admin/support-access` `{orgId, reason}` | 201 ; 400 `REASON_REQUIRED` ; 404 |
 | GET | `/api/v1/admin/support-access/current` | 200 ; 204 |
 | POST | `/api/v1/admin/support-access/close` | 200 ; 409 `NO_SUPPORT_ACCESS` |
 
 Écrans : `/plateforme/agences/nouvelle`, `/plateforme/organisations/:orgId`, `/plateforme/demandes`, `/signup`. Pendant un accès, un bandeau de l'espace Pro nomme l'agence, l'heure de fin et permet de quitter.
+
+Entrer et sortir rechargent la page. Les réponses lues pendant un accès ne passent ni par le cache du service worker, ni par la file hors ligne.
+
+L'ancien circuit `/api/v1/admin/provisioning` reste en place, sans écran : il n'a pas servi de base, car il ne crée ni l'organisation ni le compte de l'administrateur.
 
 Migration `V203__Platform_agencies.sql` : `agency_request`, `platform_support_access`.
 
@@ -182,6 +187,17 @@ Aucune au lot 1 : l'équipe prévient l'organisation elle-même. Un e-mail autom
 | CA-PLT-005-1 | EX-PLT-005 | Quand le motif est vide, alors 400 `REASON_REQUIRED` et l'organisation reste active. |
 | CA-PLT-006-1 | EX-PLT-006 | Étant donné une agence suspendue, alors ses membres reçoivent 403 `ORG_SUSPENDED` et son annonce publiée répond 404 sur le portail. |
 | CA-PLT-006-2 | EX-PLT-006 | Quand elle est réactivée, alors l'annonce est de nouveau visible, au statut qu'elle avait. |
+
+### Lot 2
+
+| ID | Exigence | Critère |
+|---|---|---|
+| CA-PLT-007-1 | EX-PLT-007 | Quand une agence est créée, alors elle a ses référentiels, ses réglages, son essai et un compte `ADMIN`, et le journal porte `AGENCY_CREATED`. |
+| CA-PLT-007-2 | EX-PLT-007 | Étant donné une adresse qui a déjà un compte, alors 409 `ACCOUNT_EXISTS` et aucune ligne ne reste en base. |
+| CA-PLT-008-1 | EX-PLT-008 | Quand la même adresse envoie deux demandes, alors la réponse est identique et une seule demande est en attente. |
+| CA-PLT-009-1 | EX-PLT-009 | Quand l'annuaire ne répond pas, alors la fiche s'affiche et dit que la liste des membres peut être incomplète. |
+| CA-PLT-010-1 | EX-PLT-010 | Étant donné un super-admin sans accès ouvert, alors chaque lecture d'agence répond 403 `SUPPORT_ACCESS_REQUIRED` (balayage de toutes les routes). |
+| CA-PLT-010-2 | EX-PLT-010 | Étant donné un accès ouvert, alors les lectures passent pour cette agence seulement et toute écriture répond 403 `SUPPORT_READ_ONLY`. |
 
 ## 13. Indicateurs
 

@@ -4,7 +4,7 @@
 - Source de vérité : le code (`backend/src/main/java`) ; contrat détaillé : OpenAPI sur `/v3/api-docs`
 - Généré par : `python3 scripts/docs/generer_index_api.py`
 
-130 contrôleurs, 743 points d'accès.
+133 contrôleurs, 753 points d'accès.
 
 ## API publique (clé d'API) (1)
 
@@ -12,12 +12,13 @@
 |---|---|---|---|---|
 | `/api/public/v1` | [PublicApiV1Controller](../../../backend/src/main/java/com/example/backend/controller/PublicApiV1Controller.java) | GET 4 POST 1 | — | — |
 
-## Administration (12)
+## Administration (14)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
 | `/api/v1/admin` | [AdminAgencyVerificationController](../../../backend/src/main/java/com/example/backend/controller/AdminAgencyVerificationController.java) | GET 3 PUT 3 | SUPER_ADMIN, MODERATOR | — |
 | `/api/v1/admin/adoption` | [PlatformAdoptionController](../../../backend/src/main/java/com/example/backend/adoption/PlatformAdoptionController.java) | GET 2 | SUPER_ADMIN | — |
+| `/api/v1/admin/agencies` | [PlatformAgencyController](../../../backend/src/main/java/com/example/backend/platform/PlatformAgencyController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/billing` | [PlatformBillingController](../../../backend/src/main/java/com/example/backend/billing/PlatformBillingController.java) | GET 2 POST 1 PUT 1 | SUPER_ADMIN | — |
 | `/api/v1/admin/journal` | [PlatformJournalController](../../../backend/src/main/java/com/example/backend/platform/PlatformJournalController.java) | GET 1 | SUPER_ADMIN | — |
 | `/api/v1/admin/moderation/owner-annonces` | [OwnerModerationController](../../../backend/src/main/java/com/example/backend/controller/OwnerModerationController.java) | GET 2 POST 2 | SUPER_ADMIN, MODERATOR | — |
@@ -26,6 +27,7 @@
 | `/api/v1/admin/provisioning` | [TenantProvisioningController](../../../backend/src/main/java/com/example/backend/controller/TenantProvisioningController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/rate-limits` | [RateLimitController](../../../backend/src/main/java/com/example/backend/controller/RateLimitController.java) | DELETE 1 GET 3 POST 3 PUT 1 | — | — |
 | `/api/v1/admin/referral` | [ReferralAdminController](../../../backend/src/main/java/com/example/backend/referral/ReferralAdminController.java) | GET 7 PATCH 1 POST 8 | SUPER_ADMIN | — |
+| `/api/v1/admin/support-access` | [SupportAccessController](../../../backend/src/main/java/com/example/backend/platform/SupportAccessController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/whatsapp` | [WhatsAppDiagnosticsController](../../../backend/src/main/java/com/example/backend/controller/WhatsAppDiagnosticsController.java) | GET 4 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/white-label` | [WhiteLabelAdminController](../../../backend/src/main/java/com/example/backend/controller/WhiteLabelAdminController.java) | GET 4 PUT 3 | SUPER_ADMIN | — |
 
@@ -35,7 +37,7 @@
 |---|---|---|---|---|
 | `(chemins par méthode)` | [CollaborationController](../../../backend/src/main/java/com/example/backend/controller/CollaborationController.java) | GET 3 POST 1 | — | — |
 
-## Espace Pro (agences) (97)
+## Espace Pro (agences) (98)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
@@ -58,6 +60,7 @@
 | `/api/v1 (…)` | [IntegrationsController](../../../backend/src/main/java/com/example/backend/integrations/IntegrationsController.java) | DELETE 1 GET 3 POST 1 | — | — |
 | `/api/v1 (…)` | [ConversionScoreController](../../../backend/src/main/java/com/example/backend/learning/ConversionScoreController.java) | GET 2 PUT 1 | — | MODULE_CONVERSION_SCORE |
 | `/api/v1 (…)` | [MessageQuotaController](../../../backend/src/main/java/com/example/backend/messagequota/MessageQuotaController.java) | GET 2 POST 1 PUT 1 | — | — |
+| `/api/v1 (…)` | [AgencyRequestController](../../../backend/src/main/java/com/example/backend/platform/AgencyRequestController.java) | GET 2 POST 2 | — | — |
 | `/api/v1 (…)` | [VoiceController](../../../backend/src/main/java/com/example/backend/voice/VoiceController.java) | DELETE 1 GET 3 POST 1 PUT 1 | — | — |
 | `/api/v1/activities` | [ActivityController](../../../backend/src/main/java/com/example/backend/controller/ActivityController.java) | DELETE 1 GET 2 POST 1 PUT 1 | — | — |
 | `/api/v1/agency` | [AgencyIdentityController](../../../backend/src/main/java/com/example/backend/account/AgencyIdentityController.java) | DELETE 1 GET 4 PUT 2 | ADMIN, PRO, MANAGER, SUPER_ADMIN | — |

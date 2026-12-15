@@ -41,6 +41,13 @@ public class AgencyRequestController {
         return requests.list(status, PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 200)));
     }
 
+    @GetMapping("/api/v1/admin/agency-requests/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Une demande, pour préremplir la création de l'agence")
+    public AgencyRequestEntity get(@PathVariable Long id) {
+        return requests.get(id);
+    }
+
     @PostMapping("/api/v1/admin/agency-requests/{id}/reject")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(summary = "Refuser une demande ; motif obligatoire, interne")

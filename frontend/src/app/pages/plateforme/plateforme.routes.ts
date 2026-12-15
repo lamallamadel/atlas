@@ -20,6 +20,24 @@ export const PLATEFORME_ROUTES: Routes = [
     data: { animation: 'PlatformOrganizationsPage', roles: ['SUPER_ADMIN'] }
   },
   {
+    path: 'organisations/:orgId',
+    loadComponent: () => import('./agence.component').then(m => m.AgenceComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformAgencyPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
+    path: 'agences/nouvelle',
+    loadComponent: () => import('./agence-nouvelle.component').then(m => m.AgenceNouvelleComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformNewAgencyPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
+    path: 'demandes',
+    loadComponent: () => import('./demandes.component').then(m => m.DemandesComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformRequestsPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
     path: 'journal',
     loadComponent: () => import('./journal.component').then(m => m.JournalComponent),
     canActivate: [RoleGuard],
