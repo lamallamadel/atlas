@@ -12,6 +12,7 @@ import { CalendarViewComponent } from './components/calendar-view.component';
 import { SettingsPageComponent } from './components/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
 import { RoleGuard } from './guards/role.guard';
+import { captureReferral } from './pages/vitrine/shared/vitrine-referral';
 
 export const routes: Routes = [
   // ── Standalone pages ──────────────────────────────────────────
@@ -58,6 +59,8 @@ export const routes: Routes = [
       // Vitrine B2B (lazy-loaded)
       {
         path: 'biz',
+        // Lien de parrainage /biz?ref=CODE : gardé 90 jours, seulement quand le module est allumé.
+        canActivateChild: [captureReferral],
         loadChildren: () => import('./pages/vitrine/vitrine.routes').then(m => m.VITRINE_ROUTES)
       },
     ]
@@ -154,6 +157,17 @@ export const routes: Routes = [
               roles: ['ADMIN', 'MANAGER'],
               title: 'Abonnement',
               description: 'Votre offre, son paiement par carte ou par virement, et vos factures. L’administrateur choisit l’offre.'
+            }
+          },
+          {
+            // Parrainage (SF-14) : rubrique montrée seulement si environment.referral est allumé.
+            path: 'parrainage',
+            loadComponent: () => import('./pages/settings/referral-settings.component').then(m => m.ReferralSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'MANAGER'],
+              title: 'Parrainage',
+              description: 'Votre code, ce qu’il vous rapporte et les agences que vous avez recommandées. L’administrateur peut changer de code.'
             }
           },
           {
@@ -285,6 +299,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/billing/platform-billing.component').then(m => m.PlatformBillingComponent),
         canActivate: [RoleGuard],
         data: { animation: 'PlatformBillingPage', roles: ['SUPER_ADMIN'] }
+      },
+      {
+        // Parrainage (SF-14) : suivi par l'équipe Atlas ; le serveur répond 404 tant que le module est éteint.
+        path: 'parrainages',
+        loadComponent: () => import('./pages/referral/referral-admin.component').then(m => m.ReferralAdminComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'ReferralAdminPage', roles: ['SUPER_ADMIN'] }
       },
       {
         path: 'moderation',

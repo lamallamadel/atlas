@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import type { DsBadgeStatus } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
@@ -20,6 +20,7 @@ import {
   quote,
   MessageQuotaStatus,
 } from '../../services/billing-api.service';
+import { REFERRAL_ENABLED, ReferralApiService, ReferralSubscriptionInfo } from '../../services/referral-api.service';
 
 interface Badge { status: DsBadgeStatus; label: string }
 
@@ -48,7 +49,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
   selector: 'app-subscription-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent],
   template: `
     @if (loading()) {
       <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="text" width="60%"></ds-skeleton><ds-skeleton variant="text" width="40%"></ds-skeleton></ds-card>
@@ -57,6 +58,20 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
         <p class="sb-note sb-note--info" role="status">
           Paiement enregistré par Stripe. Votre abonnement s’active dès la confirmation de Stripe, en général en quelques secondes.
         </p>
+      }
+
+      @if (referral(); as r) {
+        @if (r.referralTrial && r.trialEndsAt) {
+          <p class="sb-note sb-note--info" role="status">
+            Essai de {{ r.referredBy ? 'parrainage, grâce à ' + r.referredBy : 'parrainage' }} : jusqu’au {{ date(r.trialEndsAt) }}.
+          </p>
+        }
+        @if (r.pendingCredits > 0) {
+          <p class="sb-note sb-note--info" role="status">
+            Parrainage : {{ r.pendingCredits }} mois offert{{ r.pendingCredits > 1 ? 's' : '' }} à déduire de vos prochaines factures.
+            <a routerLink="../parrainage">Voir le parrainage</a>
+          </p>
+        }
       }
 
       <ds-card [pad]="true" elevation="xs">
@@ -335,7 +350,11 @@ export class SubscriptionSettingsComponent implements OnDestroy {
   private readonly api = inject(BillingApiService);
   private readonly toast = inject(DsToastService);
   private readonly route = inject(ActivatedRoute);
+  private readonly referralApi = inject(ReferralApiService);
+  private readonly referralOn = inject(REFERRAL_ENABLED);
 
+  /** Parrainage (SF-14) : mois offerts en attente, essai de filleule. Null si le module est éteint. */
+  readonly referral = signal<ReferralSubscriptionInfo | null>(null);
   readonly loading = signal(true);
   readonly quota = signal<MessageQuotaStatus | null>(null);
   readonly loadError = signal<string | null>(null);
@@ -444,6 +463,9 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     this.load();
     // Lu une fois : une page sans compteur reste utilisable.
     this.api.messageQuota().subscribe({ next: (q) => this.quota.set(q), error: () => this.quota.set(null) });
+    if (this.referralOn) {
+      this.referralApi.subscriptionInfo().subscribe({ next: (r) => this.referral.set(r), error: () => this.referral.set(null) });
+    }
   }
 
   ngOnDestroy(): void {

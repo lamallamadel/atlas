@@ -29,6 +29,9 @@ import { ContactComponent } from './contact/contact.component';
 import { MarocBandComponent } from './shared/maroc-band.component';
 import { FEATURE_GROUPS } from './shared/fonctions';
 import { VITRINE_SELF_SERVICE_TRIAL } from './shared/vitrine-trial';
+import { ParrainageComponent } from './parrainage/parrainage.component';
+import { PartenairesComponent } from './partenaires/partenaires.component';
+import { ReferralApiService } from '../../services/referral-api.service';
 
 /** Champs qui ne sont pas du texte affiché : adresses, clés, fichiers, dates, icônes. */
 const NOT_TEXT = new Set([
@@ -61,6 +64,7 @@ describe('Vitrine en arabe', () => {
         { provide: VITRINE_SELF_SERVICE_TRIAL, useValue: false },
         { provide: PortailService, useValue: { getOverview: () => of({ listings: 12450, verifiedAgencies: 0 }) } },
         { provide: VitrineService, useValue: {} },
+        { provide: ReferralApiService, useValue: {} },
       ],
     });
     const i18n = TestBed.inject(PortalI18nService);
@@ -109,6 +113,8 @@ describe('Vitrine en arabe', () => {
       ...textsOf([outil.sources, outil.duplicates, outil.listingFields, outil.listingRules, outil.notYet]),
       ...textsOf([create(SecuriteComponent).blocks, create(SecuriteComponent).toPublish]),
       ...textsOf([create(IntegrationsComponent).items, create(IntegrationsComponent).notYet]),
+      ...textsOf([create(ParrainageComponent).steps, create(ParrainageComponent).rules]),
+      ...textsOf([create(PartenairesComponent).points, create(PartenairesComponent).statuses, create(PartenairesComponent).consentText]),
     ];
     const missing = texts.filter(t => /[A-Za-zÀ-ÿ]/.test(t) && !KEPT_NAMES.has(t) && !hasArabic(t));
     expect(missing).toEqual([]);

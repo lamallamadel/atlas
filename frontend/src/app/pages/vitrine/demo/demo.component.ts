@@ -6,6 +6,8 @@ import { DsSelectComponent } from '../../../design-system';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { translatedOptions } from '../../../i18n/translated-options';
+import { REFERRAL_ENABLED } from '../../../services/referral-api.service';
+import { readStoredReferral } from '../../../services/vitrine.service';
 
 @Component({
     selector: 'app-demo',
@@ -19,11 +21,14 @@ export class DemoComponent {
   errorMessage = '';
   readonly consentText = PUBLIC_CONTACT_CONSENT_TEXT;
   private readonly i18n = inject(PortalI18nService);
+  /** Champ « code de parrainage » : seulement quand le parrainage est allumé (SF-14). */
+  readonly referralOn = inject(REFERRAL_ENABLED);
 
   form: DemoFormData = {
     nom: '', email: '', tel: '', ville: '', actorType: '',
     teamSize: '', listingVolume: '', desiredPlan: '',
-    needs: [], message: '', consent: false
+    needs: [], message: '', consent: false,
+    referralCode: this.referralOn ? (readStoredReferral()?.code ?? '') : ''
   };
 
   readonly needOptions = [

@@ -6,6 +6,7 @@ import { DsIconComponent, PageHeaderComponent } from '../../design-system';
 import type { DsIconName } from '../../design-system';
 import { AuthService } from '../../services/auth.service';
 import { isManagerOrAdmin } from '../../services/agency-role';
+import { REFERRAL_ENABLED } from '../../services/referral-api.service';
 
 /** Une rubrique du menu des paramètres. */
 export interface SettingsLink {
@@ -21,9 +22,10 @@ export interface SettingsGroup {
 
 /**
  * Rubriques visibles selon le rôle : le compte pour tous, l'agence pour l'administrateur et les
- * managers (le serveur refuse de toute façon ce qui n'est pas permis).
+ * managers (le serveur refuse de toute façon ce qui n'est pas permis). {@code referral} : rubrique
+ * Parrainage, quand le module est allumé.
  */
-export function settingsGroups(manager: boolean, admin = false): SettingsGroup[] {
+export function settingsGroups(manager: boolean, admin = false, referral = false): SettingsGroup[] {
   const groups: SettingsGroup[] = [
     {
       label: 'Compte',
@@ -43,6 +45,8 @@ export function settingsGroups(manager: boolean, admin = false): SettingsGroup[]
         { path: 'agence', label: 'Informations', icon: 'building' },
         { path: 'equipe', label: 'Équipe', icon: 'users' },
         { path: 'abonnement', label: 'Abonnement', icon: 'coin' },
+        // Parrainage (SF-14) : seulement quand le module est allumé.
+        ...(referral ? [{ path: 'parrainage', label: 'Parrainage', icon: 'megaphone' }] : []),
         ...(admin ? [{ path: 'export', label: 'Export des données', icon: 'download' }] : []),
       ],
     });
@@ -140,7 +144,8 @@ export class SettingsShellComponent {
   private readonly auth = inject(AuthService);
 
   readonly manager = isManagerOrAdmin(this.auth);
-  readonly groups = settingsGroups(this.manager, this.auth.hasRole('ADMIN') || this.auth.hasRole('SUPER_ADMIN'));
+  readonly groups = settingsGroups(
+    this.manager, this.auth.hasRole('ADMIN') || this.auth.hasRole('SUPER_ADMIN'), inject(REFERRAL_ENABLED));
 
   private readonly data = signal<Record<string, unknown>>({});
   readonly title = computed(() => (this.data()['title'] as string | undefined) ?? '');
