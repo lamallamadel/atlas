@@ -6,13 +6,14 @@ import { Router, NavigationEnd, RouterLink, RouterOutlet } from '@angular/router
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { TRIAL_ROUTE, VITRINE_SELF_SERVICE_TRIAL } from '../../pages/vitrine/shared/vitrine-trial';
+import { PublicFooterComponent } from './public-footer.component';
 
 @Component({
     selector: 'app-public-layout',
     templateUrl: './public-layout.component.html',
     styleUrls: ['./public-layout.component.scss'],
     encapsulation: ViewEncapsulation.None,
-    imports: [RouterLink, RouterOutlet, TranslatePipe]
+    imports: [RouterLink, RouterOutlet, TranslatePipe, PublicFooterComponent]
 })
 export class PublicLayoutComponent implements OnInit, OnDestroy {
 

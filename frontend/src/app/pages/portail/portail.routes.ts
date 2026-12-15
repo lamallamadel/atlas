@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { PortailHomeComponent } from './home/portail-home.component';
 import { RechercheComponent } from './recherche/recherche.component';
 import { AnnonceDetailComponent } from './annonce-detail/annonce-detail.component';
-import { LegalPageComponent } from '../legal/legal-page.component';
+import { legalRoutes } from '../legal/legal.routes';
 import { ConsentementComponent } from './consentement/consentement.component';
 import { agencyDomainGuard } from './agency-domain.guard';
 import { ContactConversationComponent } from './contact-conversation/contact-conversation.component';
@@ -18,11 +18,8 @@ export const PORTAIL_ROUTES: Routes = [
   { path: 'programmes', loadComponent: () => import('./programmes/programmes-list.component').then(m => m.ProgrammesListComponent) },
   { path: 'programmes/:id', loadComponent: () => import('./programmes/programme-page.component').then(m => m.ProgrammePageComponent) },
   // Pages légales communes au portail et à la vitrine (brouillons tant que l'entité n'est pas créée).
-  { path: 'mentions-legales', component: LegalPageComponent, data: { doc: 'mentions-legales' } },
-  { path: 'confidentialite', component: LegalPageComponent, data: { doc: 'confidentialite' } },
-  { path: 'conditions-utilisation', component: LegalPageComponent, data: { doc: 'conditions-utilisation' } },
-  { path: 'conditions-abonnement', component: LegalPageComponent, data: { doc: 'conditions-abonnement' } },
-  { path: 'cookies', component: LegalPageComponent, data: { doc: 'cookies' } },
+  // La vitrine a les mêmes pages sous /biz (voir vitrine.routes.ts).
+  ...legalRoutes(''),
   { path: 'consentement/:token', component: ConsentementComponent },
   // Cas d'usage n°1 : le prospect suit son échange avec un propriétaire (lien reçu par WhatsApp ou e-mail).
   { path: 'contact/:token', component: ContactConversationComponent },
