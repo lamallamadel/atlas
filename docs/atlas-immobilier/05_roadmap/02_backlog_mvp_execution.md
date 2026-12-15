@@ -40,6 +40,9 @@ Les étapes 1 à 10 ci-dessus sont livrées. Ce qui reste avant le lancement de 
 | 18 | Specs manquantes | SF-03 (CRM) et SF-04 (pipeline démo) | J3 | À faire |
 | 19 | Pilote | 2 ou 3 agences en conditions réelles, retours traités | J3 | À faire |
 | 20 | Parrainage et affiliation (proposé) | Valider les décisions de SF-14 § 14, conditions et contrat relus par l'avocat, finalité ajoutée à la CNDP, pages vitrine derrière un drapeau ; puis parrainage client et suivi manuel des partenaires (phase 1) | J2 pour les textes, J4 pour la phase 1 | À faire : décisions à prendre |
+| 21 | Intégrations des utilisateurs, vague A | Socle commun des connexions (jetons chiffrés, renouvellement, état « à reconnecter »), écran unique Paramètres → Intégrations, agenda repris avec Meet et Teams ; démarches Google et Microsoft lancées dès le choix du domaine | J1 à J3 (janvier 2027) | À faire |
+| 22 | Intégrations des utilisateurs, vague B | Gmail et Outlook en lecture complète et en envoi, import des contacts, Drive et OneDrive ; lecture Gmail réservée à des testeurs jusqu'à la vérification Google et l'audit CASA | J3 (février 2027) | À faire |
+| 23 | API publique (CH-015) | EX-API-006, création de leads, événements leads, rendez-vous et annonces, limites par clé ; activer `addon.public_api` par défaut, remettre « Accès API » sur la vitrine | J4 (février à début mars 2027, peut glisser) | À faire |
 
 ## Décisions ouvertes (hors chemin critique)
 - WhatsApp : autoriser un pitch dans la fenêtre de 24 h d’un message client.

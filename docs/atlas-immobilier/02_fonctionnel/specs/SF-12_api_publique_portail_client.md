@@ -1,7 +1,7 @@
 # SF-12 API publique et espace client : ouvrir les données à l'agence et au client
 
 > **Type** : AS-IS  
-> **Statut** : Validé (décrit le code). API publique **masquée au lancement** : `addon.public_api` coupé par défaut depuis la PR #135 (décision produit du 2026-12-14). Espace client disponible.  
+> **Statut** : Validé (décrit le code). API publique **prévue au lancement (Should)** depuis la décision du 2026-12-15, pour Zapier et Make ; dans le code, `addon.public_api` reste coupé par défaut (PR #135) jusqu'à ce qu'elle soit prête. Espace client disponible.  
 > **Source de vérité** : Oui (API publique, flux de diffusion, espace client)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
@@ -78,3 +78,7 @@ Deux ouvertures distinctes :
 ## 6. Questions ouvertes
 
 - À quel palier (ou à quel prix) l'API publique sera-t-elle ouverte ?
+
+## 7. Évolution décidée le 2026-12-15
+
+L'API publique passe de *Won't* à *Should* pour que les agences relient Atlas à Zapier et Make (CH-015). Ce qui manque pour l'ouvrir, en plus d'EX-API-006 : la création de leads par l'API, des événements sur les leads, les rendez-vous et les annonces (aujourd'hui seulement `dossier.created`, `dossier.updated` et `dossier.status_changed`), des limites par clé, puis l'activation de `addon.public_api` par défaut et le retour d'« Accès API » sur la vitrine. Visée : février à début mars 2027, avec un risque de glisser juste après le lancement. Les exigences correspondantes seront numérotées ici quand le travail commencera.

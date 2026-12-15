@@ -1,10 +1,10 @@
 # Exigences fonctionnelles : backlog priorisé pour le lancement de mars 2027
 
 > **Type** : Pilotage du périmètre (AS-IS + priorités proposées)  
-> **Statut** : **Priorités validées par le produit le 2026-12-14** (« Oui, ça me va »), à partir des décisions du pilotage (lancement en mars 2027 ; marque blanche et IA visibles ; Coop, API publique et mobile masqués).  
+> **Statut** : **Priorités validées par le produit le 2026-12-14** (« Oui, ça me va »), à partir des décisions du pilotage (lancement en mars 2027 ; marque blanche et IA visibles ; Coop et mobile masqués). **Mise à jour le 2026-12-15** : API publique passée de *Won't* à *Should* pour Zapier et Make, et intégrations des utilisateurs (Gmail, Outlook, agenda, contacts, Drive, OneDrive) ajoutées avant le lancement (CH-015, CH-016).  
 > **Source de vérité** : Oui (identifiants et priorités des exigences ; le détail est dans chaque spec)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
+> **Dernière vérification** : 2026-12-15, sur `master` au commit `222454a`  
 > **Dépendances** : `specs/README.md` (index des specs), `02_regles_metier.md`, `../05_roadmap/00_etat_avancement_mvp.md`
 
 Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonctionnel/`).
@@ -31,11 +31,13 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Espace client | ECL | SF-12 | Should | EX-ECL-001 à 008 | — |
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
 | Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-005 (certificat à la demande), EX-MB-006 (envoi depuis l'adresse de l'agence) |
+| Intégrations des utilisateurs, vagues A et B : écran Paramètres → Intégrations, agenda Google et Outlook (avec Meet et Teams), Gmail et Outlook en lecture complète et en envoi, import des contacts, Drive et OneDrive | — | plan hors dépôt (pilotage) ; spec à écrire | Should (décidé le 2026-12-15) | non numérotées | Tout, sauf l'agenda (livré par membre, à reprendre dans l'écran unique) ; lecture Gmail réservée à des testeurs jusqu'à la vérification Google et l'audit CASA |
 | Parrainage et affiliation | PAR | SF-14 | Should proposé, à valider (parrainage client au lancement, partenaires à la main) | EX-PAR-001 à 021 | Tout : valider les décisions D-PAR-01 à 11, puis développer |
 | Neuf, closing, score de conversion, prochaines actions | — | SF-08, SF-10 | Could (module à activer) | EX-IA-008 à 010 | — |
 | Coop Habitat | — | SF-11 | Won't (masqué) | — | Gouvernance, FIFO, allocation |
-| API publique | API | SF-12 | Won't (masquée) | EX-API-001 à 006 | EX-API-006 |
+| API publique (pour Zapier, Make et les outils des agences) | API | SF-12 | Should (décidé le 2026-12-15 ; était Won't) | EX-API-001 à 006 | EX-API-006, création de leads et événements leads, rendez-vous et annonces, limites par clé, option `addon.public_api` à activer par défaut une fois prête, « Accès API » à remettre sur la vitrine |
 | Application mobile | — | — | Won't (masquée) | — | — |
+| Intégrations des utilisateurs, vague C : HubSpot (import puis envoi des nouveaux leads au fil de l'eau), Google Sheets, Slack, Teams, Notion, applications Zapier et Make | — | plan hors dépôt (pilotage) | Won't au lancement : prévues d'avril à juin 2027 (décidé le 2026-12-15) | — | — |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
 ## 3. Ce qui reste à faire avant le lancement
@@ -48,6 +50,8 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | EX-MB-005, 006 | Délivrer le certificat du domaine propre à la demande sur le serveur web, et envoyer les e-mails depuis l'adresse de l'agence ; couleurs, domaine et écran d'administration livrés (PR #143) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
+| EX-API-006 et suite | Ouvrir l'API publique : documentation, création de leads, événements, limites par clé ; puis activer `addon.public_api` par défaut et remettre « Accès API » sur la vitrine. Peut glisser juste après le lancement | Should | Développement |
+| Intégrations A et B | Socle commun des connexions et écran unique (janvier), puis Gmail et Outlook, contacts, Drive et OneDrive (février). Vérification Google, audit CASA et vérification d'éditeur Microsoft à lancer dès le choix du domaine | Should | Produit (démarches), puis développement |
 | EX-PAR-001 à 021 | Valider les onze décisions de SF-14 § 14, faire relire les conditions du programme et le contrat d'apporteur d'affaires par l'avocat, ajouter la finalité à la déclaration CNDP, puis développer la phase 1 | Should (proposé) | Produit, puis développement |
 
 ## 4. Traçabilité

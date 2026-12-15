@@ -1,3 +1,10 @@
+# Changelog — v0.74-documentation-api-integrations-2026-12-15
+
+**Documentation seulement : décisions produit du 2026-12-15 sur l'API publique et les intégrations des utilisateurs.** Aucun code, aucune migration.
+
+- **API publique** passée de *Won't* à *Should* pour Zapier et Make (CH-015) : exigences, SF-12 (statut et § 7 sur ce qui manque pour l'ouvrir), glossaire, jalons, backlog (étape 23), checklist de mise en production. Dans le code, `addon.public_api` reste coupé par défaut jusqu'à ce que l'API soit prête.
+- **Intégrations des utilisateurs** (CH-016) : vagues A et B avant le lancement (écran unique Paramètres → Intégrations, agenda avec Meet et Teams, Gmail et Outlook en lecture complète, contacts, Drive, OneDrive) en *Should* ; vague C d'avril à juin 2027 (HubSpot, Sheets, Slack, Teams, Notion, Zapier, Make). Exigences, jalons et backlog (étapes 21 et 22). Le plan détaillé reste dans le pilotage, hors dépôt.
+
 # Changelog — v0.73-documentation-parrainage-2026-12-15
 
 **Documentation seulement : module de parrainage et d'affiliation, à l'état de proposition.** Aucun code, aucune migration.
