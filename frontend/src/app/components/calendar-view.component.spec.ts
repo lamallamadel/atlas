@@ -9,7 +9,7 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import interactionPlugin from '@fullcalendar/interaction';
-import { CalendarViewComponent } from './calendar-view.component';
+import { CalendarViewComponent, statusClass } from './calendar-view.component';
 import {
   AppointmentApiService,
   AppointmentStatus,
@@ -20,11 +20,9 @@ import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { resolveDsToken } from '../design-system/chart-ds-colors';
 
 interface CalendarViewComponentPrivateApi {
   loadCalendarPlugins(): Promise<void>;
-  getStatusColor(status: AppointmentStatus): string;
   checkConflict(
     appointmentId: number,
     start: Date,
@@ -220,20 +218,10 @@ describe('CalendarViewComponent', () => {
       status: AppointmentStatus.SCHEDULED});
   });
 
-  it('should get correct status color', () => {
-    const scheduledColor = (
-      component as unknown as CalendarViewComponentPrivateApi
-    ).getStatusColor(AppointmentStatus.SCHEDULED);
-    const completedColor = (
-      component as unknown as CalendarViewComponentPrivateApi
-    ).getStatusColor(AppointmentStatus.COMPLETED);
-    const cancelledColor = (
-      component as unknown as CalendarViewComponentPrivateApi
-    ).getStatusColor(AppointmentStatus.CANCELLED);
-
-    expect(scheduledColor).toBe(resolveDsToken('--ds-marine-light'));
-    expect(completedColor).toBe(resolveDsToken('--ds-success'));
-    expect(cancelledColor).toBe(resolveDsToken('--ds-text-faint'));
+  it('marque chaque statut par une classe (couleur et ✓ / barré en CSS)', () => {
+    expect(statusClass(AppointmentStatus.SCHEDULED)).toBe('fc-event-scheduled');
+    expect(statusClass(AppointmentStatus.COMPLETED)).toBe('fc-event-completed');
+    expect(statusClass(AppointmentStatus.CANCELLED)).toBe('fc-event-cancelled');
   });
 
   it('should detect conflict between appointments', async () => {

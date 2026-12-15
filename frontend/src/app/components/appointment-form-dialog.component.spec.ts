@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { AppointmentFormDialogComponent } from './appointment-form-dialog.component';
 import { DatetimePickerComponent } from './datetime-picker.component';
@@ -19,6 +21,8 @@ describe('AppointmentFormDialogComponent', () => {
         AppointmentFormDialogComponent,
         DatetimePickerComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: DialogRef, useValue: mockDialogRef },
         { provide: DIALOG_DATA, useValue: { dossierId: 1 } }]}).compileComponents();
 

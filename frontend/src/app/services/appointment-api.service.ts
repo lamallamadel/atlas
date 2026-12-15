@@ -36,6 +36,10 @@ export interface AppointmentResponse {
   endTime: string;
   location?: string;
   assignedTo?: string;
+  /** Nom de l'agent assigné, quand le serveur le connaît. */
+  assignedToName?: string;
+  /** Nom du client du dossier. */
+  leadName?: string;
   notes?: string;
   status: AppointmentStatus;
   createdAt: string;

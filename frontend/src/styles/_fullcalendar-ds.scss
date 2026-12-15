@@ -23,7 +23,8 @@ app-task-list .fc {
   --fc-button-active-border-color: var(--ds-primary-hover);
   --fc-button-active-text-color: var(--ds-text-inverse);
 
-  --fc-non-business-color: color-mix(in oklab, var(--ds-text-muted) 35%, transparent);
+  /* Hors heures d'ouverture : à peine teinté, pour que les rendez-vous restent ce qu'on voit d'abord. */
+  --fc-non-business-color: color-mix(in oklab, var(--ds-surface-offset) 70%, transparent);
 }
 
 app-calendar-view .fc .fc-toolbar-title,
@@ -41,15 +42,60 @@ app-task-list .fc .fc-button {
   border-radius: var(--ds-radius-sm) !important;
 }
 
+/* Choix de vue (mois, semaine…) : contrôle segmenté, la vue choisie est pleine, les autres au trait. */
+app-calendar-view .fc .fc-toolbar-chunk:last-child .fc-button-primary,
+app-task-list .fc .fc-toolbar-chunk:last-child .fc-button-primary {
+  background: var(--ds-surface) !important;
+  border-color: var(--ds-divider) !important;
+  color: var(--ds-marine) !important;
+}
+
 app-calendar-view .fc .fc-button-primary:not(:disabled).fc-button-active,
 app-task-list .fc .fc-button-primary:not(:disabled).fc-button-active {
-  background: linear-gradient(
-    135deg,
-    var(--ds-primary),
-    var(--ds-primary-hover)
-  ) !important;
-  border-color: var(--ds-primary-hover) !important;
+  background: var(--ds-marine) !important;
+  border-color: var(--ds-marine) !important;
   color: var(--ds-text-inverse) !important;
+}
+
+/* Statut des rendez-vous : mêmes couleurs que les badges (ds-badge), et une marque en plus de la
+   couleur (✓ terminé, barré annulé) — WCAG 1.4.1. Classes posées par statusClass(). */
+app-calendar-view .fc .fc-event-custom {
+  border-width: 0 !important;
+  border-inline-start: 3px solid var(--fc-event-border-color) !important;
+}
+
+app-calendar-view .fc .fc-event-scheduled {
+  --fc-event-bg-color: var(--ds-marine-hl);
+  --fc-event-border-color: var(--ds-marine);
+  --fc-event-text-color: var(--ds-marine);
+}
+
+app-calendar-view .fc .fc-event-completed {
+  --fc-event-bg-color: var(--ds-success-hl);
+  --fc-event-border-color: var(--ds-success);
+  --fc-event-text-color: var(--ds-success);
+}
+
+app-calendar-view .fc .fc-event-cancelled {
+  --fc-event-bg-color: var(--ds-surface-offset);
+  --fc-event-border-color: var(--ds-text-faint);
+  --fc-event-text-color: var(--ds-text-muted);
+}
+
+/* Vue mois : les rendez-vous à l'heure sont une pastille + du texte, sans fond. */
+app-calendar-view .fc .fc-daygrid-dot-event.fc-event-custom {
+  border-inline-start-width: 0 !important;
+  background: transparent;
+  color: var(--fc-event-text-color);
+}
+
+app-calendar-view .fc .fc-event-completed :is(.fc-event-title, .fc-list-event-title a)::before {
+  content: '✓ ';
+  font-weight: 700;
+}
+
+app-calendar-view .fc .fc-event-cancelled :is(.fc-event-title, .fc-list-event-title a) {
+  text-decoration: line-through;
 }
 
 app-calendar-view .fc .fc-col-header-cell,
@@ -90,5 +136,9 @@ app-task-list .fc .fc-highlight {
   app-calendar-view .fc,
   app-task-list .fc {
     --fc-today-bg-color: color-mix(in oklab, var(--ds-primary-hl) 40%, transparent);
+  }
+
+  app-calendar-view .fc .fc-event-scheduled {
+    --fc-event-text-color: var(--ds-marine-light);
   }
 }

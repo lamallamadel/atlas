@@ -9,10 +9,19 @@ import { Component } from '@angular/core';
     </div>
   `,
   styles: [`
+    /* Maillon de la chaîne flex du panneau (styles.scss) : c'est ici que le dialogue défile. */
+    :host {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
     .ds-dialog-content {
       padding: var(--ds-space-6);
       overflow-y: auto;
       flex: 1;
+      min-height: 0;
       font-size: var(--ds-text-base);
       color: var(--ds-text);
       line-height: 1.6;

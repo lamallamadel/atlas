@@ -24,7 +24,7 @@ import {
   DsSelectOption,
   DsDialogService
 } from '../design-system';
-import { resolveDsToken } from '../design-system/chart-ds-colors';
+import { appointmentTitle, assigneeLabel } from '../utils/appointment-labels';
 import { CalendarListViewComponent } from './calendar-list-view.component';
 import { DsSkeletonComponent } from '../design-system/primitives/ds-skeleton/ds-skeleton.component';
 
@@ -33,8 +33,6 @@ interface CalendarEvent extends EventInput {
   title: string;
   start: Date | string;
   end: Date | string;
-  backgroundColor?: string;
-  borderColor?: string;
   extendedProps?: {
     appointmentId: number;
     dossierId: number;
@@ -53,6 +51,15 @@ export function hideToolbarIcons(root: HTMLElement | undefined): void {
       icon.setAttribute('aria-hidden', 'true');
     });
   });
+}
+
+/** Classe CSS du statut d'un rendez-vous dans l'agenda (couleur, ✓ ou barré). */
+export function statusClass(status: AppointmentStatus | undefined): string {
+  switch (status) {
+    case AppointmentStatus.COMPLETED: return 'fc-event-completed';
+    case AppointmentStatus.CANCELLED: return 'fc-event-cancelled';
+    default: return 'fc-event-scheduled';
+  }
 }
 
 @Component({
@@ -138,15 +145,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       minute: '2-digit',
       meridiem: false
     },
-    eventClassNames: (arg: any) => {
-      const classes = ['fc-event-custom'];
-      if (arg.event.extendedProps && arg.event.extendedProps['status'] === AppointmentStatus.CANCELLED) {
-        classes.push('fc-event-cancelled');
-      } else if (arg.event.extendedProps && arg.event.extendedProps['status'] === AppointmentStatus.COMPLETED) {
-        classes.push('fc-event-completed');
-      }
-      return classes;
-    }
+    // Couleur et marque du statut en CSS (tokens DS, thème clair et sombre) : calendar-view.component.css.
+    eventClassNames: (arg: any) => ['fc-event-custom', statusClass(arg.event.extendedProps?.['status'])]
   };
 
   appointments: AppointmentResponse[] = [];
@@ -162,10 +162,13 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     { value: AppointmentStatus.CANCELLED, label: 'Annulé' }
   ];
 
+  /** Nom affiché de chaque agent des rendez-vous chargés (identifiant si inconnu). */
+  private assigneeNames = new Map<string, string>();
+
   get assigneeOptions(): DsSelectOption[] {
     return [
       { value: null, label: 'Tous les assignés' },
-      ...this.availableAssignees.map(a => ({ value: a, label: a }))
+      ...this.availableAssignees.map(a => ({ value: a, label: this.assigneeNames.get(a) ?? a }))
     ];
   }
 
@@ -209,13 +212,16 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         { default: timeGridPlugin },
         { default: listPlugin },
         { default: interactionPlugin },
-        { default: iCalendarPlugin }
+        { default: iCalendarPlugin },
+        { default: frLocale }
       ] = await Promise.all([
         import('@fullcalendar/daygrid'),
         import('@fullcalendar/timegrid'),
         import('@fullcalendar/list'),
         import('@fullcalendar/interaction'),
-        import('@fullcalendar/icalendar')
+        import('@fullcalendar/icalendar'),
+        // Sans le pack de langue, FullCalendar garde ses boutons en anglais (today, month…).
+        import('@fullcalendar/core/locales/fr')
       ]);
 
       this.calendarOptions.plugins = [
@@ -225,6 +231,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         interactionPlugin,
         iCalendarPlugin
       ];
+      this.calendarOptions.locales = [frLocale];
 
       this.calendarLoaded = true;
       this.calendarLoading = false;
@@ -265,13 +272,12 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   }
 
   private extractAvailableAssignees(): void {
-    const assignees = new Set<string>();
-    this.appointments.forEach(apt => {
-      if (apt.assignedTo) {
-        assignees.add(apt.assignedTo);
-      }
-    });
-    this.availableAssignees = Array.from(assignees).sort();
+    this.assigneeNames = new Map();
+    for (const apt of this.appointments) {
+      if (apt.assignedTo) this.assigneeNames.set(apt.assignedTo, assigneeLabel(apt)!);
+    }
+    this.availableAssignees = [...this.assigneeNames.keys()]
+      .sort((a, b) => this.assigneeNames.get(a)!.localeCompare(this.assigneeNames.get(b)!, 'fr'));
   }
 
   public updateCalendarEvents(): void {
@@ -288,8 +294,6 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       title: this.getEventTitle(apt),
       start: apt.startTime,
       end: apt.endTime,
-      backgroundColor: this.getStatusColor(apt.status),
-      borderColor: this.getStatusColor(apt.status),
       extendedProps: {
         appointmentId: apt.id,
         dossierId: apt.dossierId,
@@ -304,28 +308,9 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   }
 
   private getEventTitle(appointment: AppointmentResponse): string {
-    let title = `RDV #${appointment.id}`;
-    if (appointment.assignedTo) {
-      title += ` - ${appointment.assignedTo}`;
-    }
-    if (appointment.location) {
-      title += ` (${appointment.location})`;
-    }
-    return title;
+    return appointment.location ? `${appointmentTitle(appointment)} · ${appointment.location}` : appointmentTitle(appointment);
   }
 
-  private getStatusColor(status: AppointmentStatus): string {
-    switch (status) {
-      case AppointmentStatus.SCHEDULED:
-        return resolveDsToken('--ds-marine-light');
-      case AppointmentStatus.COMPLETED:
-        return resolveDsToken('--ds-success');
-      case AppointmentStatus.CANCELLED:
-        return resolveDsToken('--ds-text-faint');
-      default:
-        return resolveDsToken('--ds-text-muted');
-    }
-  }
 
   handleDateSelect(selectInfo: any): void {
     const calendarApi = selectInfo.view.calendar;
@@ -373,6 +358,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
         endTime: appointment.endTime,
         location: appointment.location,
         assignedTo: appointment.assignedTo,
+        assignedToName: appointment.assignedToName,
         notes: appointment.notes,
         status: appointment.status
       }

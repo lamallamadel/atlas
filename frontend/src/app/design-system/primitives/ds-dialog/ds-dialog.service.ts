@@ -30,6 +30,9 @@ export class DsDialogService {
     const finalConfig: any = {
       width: '500px',
       maxWidth: '95vw',
+      // La CDK pose max-height: 100 % en style : sans ceci, le .ds-dialog-panel { max-height: 90vh }
+      // ne s'applique pas et un long formulaire colle aux bords haut et bas de l'écran.
+      maxHeight: '90vh',
       backdropClass: 'ds-dialog-backdrop',
       autoFocus: 'first-tabbable',
       ...cdkConfig,
