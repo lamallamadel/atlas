@@ -51,6 +51,8 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private ReferralAttributionRepository attributions;
     @Autowired private ReferralRewardRepository rewards;
     @Autowired private ReferralPayoutRepository payouts;
+    @Autowired private com.example.backend.billing.StripeClient stripeClient;
+    @Autowired private com.example.backend.billing.SubscriptionService subscriptionService;
     @Autowired private ReferralAttributionService attributionService;
     @Autowired private ReferralSettings settings;
     @Autowired private JdbcTemplate jdbc;
@@ -275,6 +277,101 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                                 .value(org.hamcrest.Matchers.startsWith("CREDIT_ALREADY_APPLIED")));
         assertThat(rewards.findById(reward.getId()).orElseThrow().getStatus())
                 .isEqualTo(Referral.RewardStatus.VERSEE);
+    }
+
+    @Test
+    void aCardPayingReferrerGetsItsMonthOffAsAStripeBalanceCredit() throws Exception {
+        String code = parrainCode();
+        lead(4343L, code, "Agence Filleule", "contact@filleule.ma", "0612345678");
+        agency(FILLEULE, "Agence Filleule", "contact@filleule.ma", "0612345678", "002222222000022");
+        attributionService.dailyRun();
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        ReferralAttributionEntity a = attributions.findByDossierId(4343L).get(0);
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isOk());
+
+        // Le parrain paie par carte (abonnement Stripe déjà en place).
+        as(PARRAIN, "ADMIN", get("/api/v1/billing/subscription")).andExpect(status().isOk());
+        var sub = subscriptions.findByOrgId(PARRAIN).orElseThrow();
+        sub.setPlan(com.example.backend.billing.Plan.ESSENTIEL);
+        sub.setBillingPeriod(BillingPeriod.MONTHLY);
+        sub.setPaymentMethod(com.example.backend.billing.PaymentMethod.CARD);
+        sub.setStripeCustomerId("cus_parrain");
+        sub.setStripeSubscriptionId("sub_parrain");
+        subscriptions.saveAndFlush(sub);
+
+        java.util.List<String> stripeCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.sun.net.httpserver.HttpServer fake =
+                com.sun.net.httpserver.HttpServer.create(
+                        new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        fake.createContext(
+                "/",
+                exchange -> {
+                    stripeCalls.add(
+                            exchange.getRequestURI().getPath()
+                                    + " "
+                                    + java.net.URLDecoder.decode(
+                                            new String(
+                                                    exchange.getRequestBody().readAllBytes(),
+                                                    java.nio.charset.StandardCharsets.UTF_8),
+                                            java.nio.charset.StandardCharsets.UTF_8)
+                                    + " key="
+                                    + exchange.getRequestHeaders().getFirst("Idempotency-Key"));
+                    byte[] out = "{\"id\":\"cbtxn_1\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().add("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, out.length);
+                    exchange.getResponseBody().write(out);
+                    exchange.close();
+                });
+        fake.start();
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                stripeClient, "baseUrl", "http://127.0.0.1:" + fake.getAddress().getPort());
+        try {
+            LocalDateTime start = LocalDateTime.now().plusDays(1).withNano(0);
+            com.example.backend.billing.Pricing.Quote base =
+                    com.example.backend.billing.Pricing.quote(
+                            com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.MONTHLY, 0, false);
+            long creditHt =
+                    ReferralCreditService.monthCreditCents(
+                            com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.MONTHLY, false);
+
+            // Brouillon de renouvellement : le mois offert part sur le solde client Stripe.
+            subscriptionService.onInvoiceCreated(
+                    "in_renew1", "sub_parrain", "subscription_cycle", "draft", start);
+            subscriptionService.onInvoiceCreated(
+                    "in_renew1", "sub_parrain", "subscription_cycle", "draft", start);
+            assertThat(stripeCalls).hasSize(1);
+            assertThat(stripeCalls.get(0))
+                    .startsWith("/v1/customers/cus_parrain/balance_transactions ")
+                    .contains("amount=-" + base.ttcCents())
+                    .contains("currency=mad")
+                    .contains("key=atlas-referral-in_renew1");
+            ReferralRewardEntity reward = rewards.findByAttributionId(a.getId()).orElseThrow();
+            assertThat(reward.getStatus()).isEqualTo(Referral.RewardStatus.VERSEE);
+            assertThat(reward.getInvoiceId()).isNull();
+
+            // Stripe déduit le solde : la facture payée est à 0, la facture Atlas porte le mois offert.
+            subscriptionService.onInvoicePaid(
+                    "in_renew1", "sub_parrain", 0, start, start.plusMonths(1));
+            AgencyInvoiceEntity invoice =
+                    invoices.findByOrgIdAndStatus(PARRAIN, InvoiceStatus.PAID).stream()
+                            .filter(i -> "in_renew1".equals(i.getStripeInvoiceId()))
+                            .findFirst()
+                            .orElseThrow();
+            assertThat(invoice.getAmountHtCents()).isEqualTo(base.htCents() - creditHt);
+            assertThat(rewards.findById(reward.getId()).orElseThrow().getInvoiceId())
+                    .isEqualTo(invoice.getId());
+
+            // Facture suivante sans mois offert : rien n'est crédité.
+            subscriptionService.onInvoiceCreated(
+                    "in_renew2", "sub_parrain", "subscription_cycle", "draft", start.plusMonths(1));
+            assertThat(stripeCalls).hasSize(1);
+        } finally {
+            fake.stop(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(
+                    stripeClient, "baseUrl", "http://127.0.0.1:9");
+        }
     }
 
     @Test

@@ -865,6 +865,49 @@ public class SubscriptionService {
         subscriptions.save(s);
     }
 
+    /**
+     * Brouillon de renouvellement par carte (SF-14) : les mois offerts du parrainage sont crédités
+     * sur le solde client Stripe, que Stripe déduit de cette facture quand il la finalise (après
+     * remise fondateur et TVA). Rejouable : clé d'idempotence par facture Stripe, et les mois
+     * crédités ne sont plus « acquis ».
+     */
+    @Transactional
+    public void onInvoiceCreated(
+            String stripeInvoiceId,
+            String subscriptionId,
+            String billingReason,
+            String status,
+            LocalDateTime periodStart) {
+        if (!"subscription_cycle".equals(billingReason) || !"draft".equals(status)) {
+            return;
+        }
+        AgencySubscriptionEntity s =
+                subscriptions.findByStripeSubscriptionId(subscriptionId).orElse(null);
+        if (s == null || s.getPlan() == null || s.getStripeCustomerId() == null) {
+            return;
+        }
+        Pricing.Quote base =
+                Pricing.quote(
+                        s.getPlan(),
+                        s.getBillingPeriod(),
+                        s.getExtraUsers(),
+                        founderAt(s, periodStart));
+        ReferralCreditService.Applied credits = referralCredits.forInvoice(s.getOrgId(), base);
+        long creditTtc = base.ttcCents() - credits.quote().ttcCents();
+        if (credits.isEmpty() || creditTtc <= 0) {
+            return;
+        }
+        int months = credits.rewardIds().size();
+        stripe.creditCustomerBalance(
+                s.getStripeCustomerId(),
+                creditTtc,
+                months == 1
+                        ? "Mois offert, parrainage Atlas Immobilier"
+                        : months + " mois offerts, parrainage Atlas Immobilier",
+                "atlas-referral-" + stripeInvoiceId);
+        referralCredits.markApplied(credits, null);
+    }
+
     /** Prélèvement réussi : facture Atlas payée, période couverte. Rejouable sans doublon. */
     @Transactional
     public void onInvoicePaid(
@@ -873,7 +916,7 @@ public class SubscriptionService {
             long amountPaidCents,
             LocalDateTime periodStart,
             LocalDateTime periodEnd) {
-        if (amountPaidCents <= 0 || invoices.findByStripeInvoiceId(stripeInvoiceId).isPresent()) {
+        if (invoices.findByStripeInvoiceId(stripeInvoiceId).isPresent()) {
             return;
         }
         AgencySubscriptionEntity s =
@@ -882,12 +925,20 @@ public class SubscriptionService {
             log.warn("Facture Stripe payée pour un abonnement inconnu");
             return;
         }
-        Pricing.Quote quote =
+        Pricing.Quote base =
                 Pricing.quote(
                         s.getPlan(),
                         s.getBillingPeriod(),
                         s.getExtraUsers(),
                         founderAt(s, periodStart));
+        // Mois offerts crédités sur le solde Stripe au brouillon : cette facture les consomme.
+        ReferralCreditService.Applied credited =
+                referralCredits.creditedAwaitingInvoice(s.getOrgId(), base);
+        // Facture à 0 sans mois offert (début d'essai) : rien à enregistrer.
+        if (amountPaidCents <= 0 && credited.isEmpty()) {
+            return;
+        }
+        Pricing.Quote quote = credited.quote();
         LocalDateTime now = now();
         AgencyInvoiceEntity i =
                 invoiceService.issue(
@@ -898,6 +949,7 @@ public class SubscriptionService {
         i.setStripeInvoiceId(stripeInvoiceId);
         i.setPaymentReference(stripeInvoiceId);
         invoices.save(i);
+        referralCredits.attachInvoice(credited, i.getId());
         cover(s, periodEnd);
         subscriptions.save(s);
         events.publishEvent(

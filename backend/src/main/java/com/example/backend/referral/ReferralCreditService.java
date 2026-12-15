@@ -103,19 +103,69 @@ public class ReferralCreditService {
         List<Long> ids = new ArrayList<>();
         List<Long> amounts = new ArrayList<>();
         for (ReferralRewardEntity r : waiting.subList(0, n)) {
-            lines.add(
-                    new Pricing.Line(
-                            "Mois offert, parrainage de " + refereeName(r.getAttributionId()),
-                            1,
-                            -amount,
-                            -amount));
+            lines.add(creditLine(r, amount));
             ids.add(r.getId());
             amounts.add(amount);
         }
         return new Applied(Pricing.withLines(quote, lines), ids, amounts);
     }
 
-    /** Facture émise : les mois offerts qu'elle porte sont appliqués. */
+    /**
+     * Paiement par carte : mois offerts déjà crédités sur le solde client Stripe (appliqués, sans
+     * facture Atlas) que la facture payée qui arrive consomme. Ils entrent dans son devis comme
+     * sur une facture par virement, au montant retenu quand ils ont été crédités.
+     */
+    @Transactional(readOnly = true)
+    public Applied creditedAwaitingInvoice(String orgId, Pricing.Quote quote) {
+        Optional<ReferralPartnerEntity> partner = partners.findByOrgId(orgId);
+        if (partner.isEmpty()) {
+            return new Applied(quote, List.of(), List.of());
+        }
+        List<Pricing.Line> lines = new ArrayList<>();
+        List<Long> ids = new ArrayList<>();
+        List<Long> amounts = new ArrayList<>();
+        for (ReferralRewardEntity r :
+                rewards.findByPartnerIdAndTypeAndStatusOrderByAcquiredAtAsc(
+                        partner.get().getId(),
+                        Referral.RewardType.AVOIR,
+                        Referral.RewardStatus.VERSEE)) {
+            if (r.getInvoiceId() == null && r.getAmountHtCents() > 0) {
+                lines.add(creditLine(r, r.getAmountHtCents()));
+                ids.add(r.getId());
+                amounts.add(r.getAmountHtCents());
+            }
+        }
+        return new Applied(Pricing.withLines(quote, lines), ids, amounts);
+    }
+
+    /** Facture Atlas émise pour des mois offerts crédités sur Stripe : elle les porte. */
+    @Transactional
+    public void attachInvoice(Applied applied, Long invoiceId) {
+        if (applied == null || applied.isEmpty()) {
+            return;
+        }
+        for (Long id : applied.rewardIds()) {
+            rewards.findById(id)
+                    .ifPresent(
+                            r -> {
+                                r.setInvoiceId(invoiceId);
+                                rewards.save(r);
+                            });
+        }
+    }
+
+    private Pricing.Line creditLine(ReferralRewardEntity r, long amount) {
+        return new Pricing.Line(
+                "Mois offert, parrainage de " + refereeName(r.getAttributionId()),
+                1,
+                -amount,
+                -amount);
+    }
+
+    /**
+     * Facture émise : les mois offerts qu'elle porte sont appliqués. {@code invoiceId} nul : mois
+     * crédités sur le solde Stripe, rattachés plus tard par {@link #attachInvoice}.
+     */
     @Transactional
     public void markApplied(Applied applied, Long invoiceId) {
         if (applied == null || applied.isEmpty()) {

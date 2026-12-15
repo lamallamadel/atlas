@@ -81,6 +81,20 @@ public class StripeClient {
         return post("/v1/coupons", p).path("id").asText();
     }
 
+    /**
+     * Crédit sur le solde client ({@code amountCents} positif, centimes TTC) : Stripe le déduit de
+     * la prochaine facture finalisée, après remise et TVA. {@code idempotencyKey} : un même crédit
+     * rejoué (webhook renvoyé) n'est compté qu'une fois.
+     */
+    public void creditCustomerBalance(
+            String customerId, long amountCents, String description, String idempotencyKey) {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("amount", String.valueOf(-amountCents));
+        p.put("currency", settings.stripeCurrency());
+        p.put("description", description);
+        post("/v1/customers/" + encode(customerId) + "/balance_transactions", p, idempotencyKey);
+    }
+
     public void setCancelAtPeriodEnd(String subscriptionId, boolean cancel) {
         post(
                 "/v1/subscriptions/" + encode(subscriptionId),
@@ -88,6 +102,10 @@ public class StripeClient {
     }
 
     private JsonNode post(String path, Map<String, String> params) {
+        return post(path, params, null);
+    }
+
+    private JsonNode post(String path, Map<String, String> params, String idempotencyKey) {
         String key = settings.stripeSecretKey();
         if (key == null) {
             throw new ResponseStatusException(
@@ -98,13 +116,15 @@ public class StripeClient {
                 params.entrySet().stream()
                         .map(e -> encode(e.getKey()) + "=" + encode(e.getValue()))
                         .collect(Collectors.joining("&"));
-        HttpRequest request =
+        HttpRequest.Builder builder =
                 HttpRequest.newBuilder(URI.create(baseUrl + path))
                         .timeout(Duration.ofSeconds(20))
                         .header("Authorization", "Bearer " + key)
-                        .header("Content-Type", "application/x-www-form-urlencoded")
-                        .POST(HttpRequest.BodyPublishers.ofString(body))
-                        .build();
+                        .header("Content-Type", "application/x-www-form-urlencoded");
+        if (idempotencyKey != null) {
+            builder.header("Idempotency-Key", idempotencyKey);
+        }
+        HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofString(body)).build();
         try {
             HttpResponse<String> response =
                     http.send(request, HttpResponse.BodyHandlers.ofString());
