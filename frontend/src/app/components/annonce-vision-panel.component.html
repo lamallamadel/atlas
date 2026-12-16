@@ -88,6 +88,7 @@
       </div>
     }
 
+    @if (!compact()) {
     <dl class="vp__facts" data-testid="vp-profile">
       @if (condition(); as c) {
         <div><dt>État apparent</dt>
@@ -154,6 +155,7 @@
           </ds-button>
         </div>
       </section>
+    }
     }
   }
 </ds-card>

@@ -1,132 +1,143 @@
-<div class="page-container ds-form-stack" style="padding: 32px; max-width: var(--ds-content-default); margin: 0 auto;">
-  <header class="page-header" style="margin-bottom: 32px;">
-    <h1 class="page-title" style="margin: 0; font-size: 28px; font-weight: 800; color: var(--ds-marine); font-family: var(--ds-font-display);">{{ isEditMode ? 'Modifier l\'annonce' : 'Créer une nouvelle annonce' }}</h1>
-    <p style="margin: 8px 0 0; color: var(--ds-text-muted);">Suivez les étapes pour publier votre bien sur la plateforme Atlas Immobilier.</p>
+<div class="nc">
+  <header class="nc-head">
+    <a class="nc-back" [routerLink]="isEditMode ? ['/pro/annonces', annonceId] : ['/pro/annonces']"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>{{ isEditMode ? 'Fiche' : 'Annonces' }}</a>
+    <h1>{{ isEditMode ? 'Modifier l’annonce' : 'Nouvelle annonce' }}</h1>
+    <p>{{ isEditMode ? 'Tout est sur cette page.' : 'Tout est sur cette page. Commencez par les photos, Atlas vous aide à remplir le reste.' }}</p>
   </header>
 
-  <div class="page-content">
-    @if (loading) {
-      <app-loading-skeleton variant="form" [rows]="8" aria-label="Chargement du formulaire"></app-loading-skeleton>
-    }
+  @if (loading) { <app-loading-skeleton variant="form" [rows]="8" aria-label="Chargement du formulaire"></app-loading-skeleton> }
+  @if (error && !loading) { <p class="nc-error" role="alert"><ds-icon name="alert-circle" [size]="16" aria-hidden="true"></ds-icon>{{ error }}</p> }
 
-    @if (error && !loading) {
-      <div class="ds-alert ds-alert--error" role="alert" aria-live="assertive" style="margin-bottom: 32px; background: var(--ds-error-hl); color: var(--ds-error); padding: 16px; border-radius: var(--ds-radius-md); display: flex; align-items: center; gap: 12px;">
-        <ds-icon name="info" [size]="24" aria-hidden="true"></ds-icon>
-        <span>{{ error }}</span>
-      </div>
-    }
-
-    @if (!loading) {
-      <div class="annonce-wizard ds-form-stack" style="gap: 32px;">
-        <!-- V2 Stage Stepper -->
-        <ds-stage-stepper [stages]="stages()"></ds-stage-stepper>
-
-        <!-- Step Content Area -->
-        <div class="step-container" style="min-height: 400px;">
-          
-          <!-- Step 1: Informations de base -->
-          @if (activeStepIndex() === 0) {
-            <form [formGroup]="step1FormGroup" class="step-form ds-form-stack" aria-labelledby="step1-title">
-              <h2 id="step1-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">1. Informations de base</h2>
-              
-              <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                <ds-select
-                  label="Catégorie"
-                  [options]="categoryOptions"
-                  formControlName="category"
-                  placeholder="Sélectionner une catégorie"
-                  [error]="getFieldError(step1FormGroup, 'category')"
-                  prefixIcon="folder">
-                </ds-select>
-
-                <ds-select
-                  label="Type d'annonce"
-                  [options]="typeOptions"
-                  formControlName="annonceType"
-                  placeholder="Sélectionner un type"
-                  [error]="getFieldError(step1FormGroup, 'annonceType')"
-                  prefixIcon="refresh">
-                </ds-select>
-              </div>
-
-              <ds-input
-                label="Titre de l'annonce"
-                formControlName="title"
-                placeholder="ex: Bel appartement 3 pièces au centre de Casablanca"
-                [error]="getFieldError(step1FormGroup, 'title')"
-                required="true">
-              </ds-input>
-
-              <div class="ds-field">
-                <label for="annonce-create-field-61" class="ds-field__label">Description</label>
-                <div class="ds-field__wrap">
-                  <textarea id="annonce-create-field-61"
-                    class="ds-field__input"
-                    formControlName="description"
-                    placeholder="Décrivez les points forts du bien, les équipements, etc."
-                    rows="8"
-                    style="height: auto; padding: 12px; line-height: 1.6;"></textarea>
-                </div>
-                @if (getFieldError(step1FormGroup, 'description')) {
-                  <p class="ds-field__error">{{ getFieldError(step1FormGroup, 'description') }}</p>
-                }
-              </div>
-
-              <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
-                <ds-button variant="ghost" size="md" (dsClick)="onCancel()">Annuler</ds-button>
-                <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>
-              </div>
-            </form>
+  @if (!loading) {
+    <div class="nc-grid">
+      <div class="nc-col">
+        @if (annonceId === null) {
+          <ds-card [pad]="true" elevation="xs">
+            <section class="nc-stack" aria-labelledby="nc-photos">
+              <h2 class="nc-title" id="nc-photos">1. Photos</h2>
+              <p class="nc-muted">L’IA lit vos photos et propose l’état, les équipements et un texte. Elle ne modifie pas les images.</p>
+              <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" multiple hidden aria-hidden="true" tabindex="-1" (change)="onPhotoFiles($event)" />
+              <ds-button appWriteAction variant="marine" size="md" prefixIcon="upload" [loading]="uploading" [disabled]="uploading" (dsClick)="photoInput.click()">Importer des photos</ds-button>
+              <p class="nc-muted">L’annonce est alors enregistrée en brouillon.</p>
+            </section>
+          </ds-card>
+        } @else {
+          <app-annonce-vision-panel class="nc-vision" [annonceId]="annonceId" [compact]="true" (profileChange)="onVisionProfile($event)"></app-annonce-vision-panel>
+          @if (hasSuggestions) {
+            <section class="nc-seen" aria-labelledby="nc-seen">
+              <h3 id="nc-seen">Vu sur les photos</h3>
+              <ul>
+                @for (code of suggestedFeatures; track code) { <li><ds-icon name="check" [size]="12" aria-hidden="true"></ds-icon>{{ featureLabel(code) }}</li> }
+                @if (suggestedCondition) { <li><ds-icon name="check" [size]="12" aria-hidden="true"></ds-icon>{{ conditionLabel(suggestedCondition) }}</li> }
+                @if (suggestedFurnished) { <li><ds-icon name="check" [size]="12" aria-hidden="true"></ds-icon>{{ suggestedFurnished === 'yes' ? 'Meublé' : 'Non meublé' }}</li> }
+              </ul>
+              <ds-button variant="marine" size="sm" (dsClick)="applySuggestions()">Ajouter à la fiche</ds-button>
+              <p class="nc-muted">Lecture automatique : vérifiez avant d’ajouter.</p>
+            </section>
           }
+        }
+      </div>
 
-          <!-- Step 2: Localisation et détails -->
-          @if (activeStepIndex() === 1) {
-            <form [formGroup]="step2FormGroup" class="step-form ds-form-stack" aria-labelledby="step2-title">
-              <h2 id="step2-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">2. Localisation et détails</h2>
-              
-              <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                <ds-input
-                  label="Prix (MAD)"
-                  type="number"
-                  formControlName="price"
-                  placeholder="0.00"
-                  [error]="getFieldError(step2FormGroup, 'price')"
-                  prefixIcon="coin">
-                </ds-input>
+      <ds-card class="nc-col" [pad]="true" elevation="xs">
+        <section class="nc-stack" aria-labelledby="nc-bien">
+          <h2 class="nc-title" id="nc-bien">2. Le bien</h2>
+          <div class="nc-two" [formGroup]="step1FormGroup">
+            <ds-select label="Type d’annonce" [options]="typeOptions" formControlName="annonceType" placeholder="Choisir" [error]="getFieldError(step1FormGroup, 'annonceType')"></ds-select>
+            <ds-select label="Catégorie" [options]="categoryOptions" formControlName="category" placeholder="Choisir" [error]="getFieldError(step1FormGroup, 'category')"></ds-select>
+            <ds-input class="nc-wide" label="Titre de l’annonce" formControlName="title" placeholder="ex : Appartement 3 pièces vue mer" [error]="getFieldError(step1FormGroup, 'title')"></ds-input>
+          </div>
+          <div class="nc-two" [formGroup]="step2FormGroup">
+            <ds-input [label]="isRent ? 'Loyer (MAD)' : 'Prix (MAD)'" type="number" formControlName="price" [error]="getFieldError(step2FormGroup, 'price')"></ds-input>
+            <ds-input label="Surface (m²)" type="number" formControlName="surface" [error]="getFieldError(step2FormGroup, 'surface')"></ds-input>
+            <ds-input label="Ville" formControlName="city" placeholder="ex : Tanger" [error]="getFieldError(step2FormGroup, 'city')"></ds-input>
+            <ds-input label="Quartier" formControlName="district" placeholder="ex : Malabata" [error]="getFieldError(step2FormGroup, 'district')"></ds-input>
+            <ds-input class="nc-wide" label="Adresse" formControlName="address" placeholder="Reste dans l’agence, sauf si vous publiez la position exacte" [error]="getFieldError(step2FormGroup, 'address')"></ds-input>
+          </div>
+          <div class="nc-two" [formGroup]="stepFeaturesGroup">
+            @if (showRooms) { <ds-input label="Pièces" type="number" formControlName="rooms" [error]="getFieldError(stepFeaturesGroup, 'rooms')"></ds-input> }
+            @if (showBedrooms) {
+              <ds-input label="Chambres" type="number" formControlName="bedrooms" [error]="getFieldError(stepFeaturesGroup, 'bedrooms')"></ds-input>
+              <ds-input label="Salles de bain" type="number" formControlName="bathrooms" [error]="getFieldError(stepFeaturesGroup, 'bathrooms')"></ds-input>
+            }
+            @if (showRooms) { <ds-input label="Étage" type="number" formControlName="floor" placeholder="0 = rez-de-chaussée" [error]="getFieldError(stepFeaturesGroup, 'floor')"></ds-input> }
+            @if (showLand) { <ds-input label="Surface du terrain (m²)" type="number" formControlName="landSurface" [error]="getFieldError(stepFeaturesGroup, 'landSurface')"></ds-input> }
+            @if (showFurnished) { <ds-select label="Ameublement" [options]="furnishedOptions" formControlName="furnished"></ds-select> }
+            <ds-select label="État du bien" [options]="conditionOptions" formControlName="propertyCondition"></ds-select>
+          </div>
+          <fieldset class="nc-features">
+            <legend>Équipements</legend>
+            @for (f of featureOptions; track f.value) {
+              <label><input type="checkbox" [checked]="isFeatureChecked(f.value)" (change)="toggleFeature(f.value, $any($event.target).checked)" />{{ f.label }}</label>
+            }
+          </fieldset>
+        </section>
+      </ds-card>
 
-                <ds-input
-                  label="Surface (m²)"
-                  type="number"
-                  formControlName="surface"
-                  placeholder="0"
-                  [error]="getFieldError(step2FormGroup, 'surface')"
-                  prefixIcon="maximize">
-                </ds-input>
+      <div class="nc-col">
+        <ds-card [pad]="true" elevation="xs">
+          <section class="nc-stack" aria-labelledby="nc-texte" [formGroup]="step1FormGroup">
+            <h2 class="nc-title" id="nc-texte">3. Description</h2>
+            <ds-textarea ariaLabelTextarea="Description" [rows]="7" [maxLength]="10000" formControlName="description" placeholder="Écrivez quelques mots, ou laissez l’IA proposer un texte." [error]="getFieldError(step1FormGroup, 'description')"></ds-textarea>
+            <div><ds-button appWriteAction variant="marine" size="md" prefixIcon="sparkle" [loading]="suggesting()" [disabled]="suggesting()" (dsClick)="suggestText()">Proposer un texte</ds-button></div>
+            <div aria-live="polite">
+              @if (suggestion(); as s) {
+                <div class="nc-seen">
+                  <h3>{{ s.ai ? 'Texte proposé par l’IA, à relire' : 'Texte proposé, à relire' }}</h3>
+                  <p class="nc-text">{{ s.text }}</p>
+                  <div class="nc-actions">
+                    <ds-button variant="copper" size="sm" (dsClick)="useSuggestion()">{{ step1FormGroup.value.description ? 'Remplacer mon texte' : 'Utiliser ce texte' }}</ds-button>
+                    <ds-button variant="ghost" size="sm" [disabled]="suggesting()" (dsClick)="suggestText(!brief)">{{ brief ? 'Plus long' : 'Plus court' }}</ds-button>
+                    <ds-button variant="ghost" size="sm" (dsClick)="suggestion.set(null)">Non merci</ds-button>
+                  </div>
+                  <p class="nc-muted">{{ s.ai ? 'Écrit à partir de la fiche et des photos analysées.' : 'Monté à partir de la fiche : le service d’IA n’est pas branché.' }}</p>
+                </div>
+              }
+            </div>
+          </section>
+        </ds-card>
+
+        <ds-card [pad]="true" elevation="xs">
+          <section class="nc-stack" aria-labelledby="nc-checks">
+            <h2 class="nc-title" id="nc-checks">Vérifications</h2>
+            <dl class="nc-checks" aria-live="polite" [class.nc-checks--busy]="checking()">
+              <div>
+                <dt>Risque de fraude</dt>
+                @if (checks()?.fraud; as f) {
+                  <dd><ds-badge [status]="f.statut === 'FRAUDULEUX' ? 'error' : f.statut === 'SUSPECT' ? 'warning' : 'success'" size="sm" [showDot]="false">{{ f.score }} sur 100</ds-badge></dd>
+                  <dd class="nc-why">{{ f.alertes[0] || thousands(f.pricePerM2) + ' MAD par m², rien à signaler' }}</dd>
+                } @else { <dd class="nc-why">{{ checks() && step2FormGroup.value.price && step2FormGroup.value.surface ? 'Service indisponible pour le moment' : 'Se calcule avec le prix et la surface' }}</dd> }
               </div>
+              <div>
+                <dt>Doublon</dt>
+                @if (checks()?.duplicate; as d) {
+                  @if (d.annonceId) {
+                    <dd><ds-badge [status]="duplicateBlocks ? 'error' : 'warning'" size="sm" [showDot]="false">{{ d.similarity | number: '1.0-0' }} %</ds-badge></dd>
+                    <dd class="nc-why">Ressemble à <a [routerLink]="['/pro/annonces', d.annonceId]" target="_blank" rel="noopener">{{ d.title || 'l’annonce' }}, n° {{ d.annonceId }}</a></dd>
+                  } @else { <dd><ds-badge status="success" size="sm" [showDot]="false">Aucun</ds-badge></dd> }
+                } @else { <dd class="nc-why">{{ checks() && (step1FormGroup.value.title || '').length >= 5 ? 'Service indisponible pour le moment' : 'Se cherche avec le titre' }}</dd> }
+              </div>
+            </dl>
+            @if (fraudBlocks || duplicateBlocks) {
+              <p class="nc-error">{{ fraudBlocks ? 'Publication bloquée : vérifiez le prix et la surface.' : 'Publication bloquée : ce bien semble déjà saisi.' }}</p>
+            }
+            <div class="nc-actions">
+              <ds-button appWriteAction variant="marine" size="md" [loading]="submitting" [disabled]="submitting || uploading" (dsClick)="onSubmit()">{{ status === 'DRAFT' ? 'Enregistrer le brouillon' : 'Enregistrer' }}</ds-button>
+              @if (canPublish && !fraudBlocks && !duplicateBlocks) {
+                <ds-button appWriteAction variant="copper" size="md" [disabled]="submitting || uploading" (dsClick)="onSubmit(true)">Enregistrer et publier</ds-button>
+              }
+              <ds-button variant="ghost" size="md" [disabled]="submitting" (dsClick)="onCancel()">Annuler</ds-button>
+            </div>
+          </section>
+        </ds-card>
+      </div>
+    </div>
 
-              <ds-input
-                label="Ville"
-                formControlName="city"
-                placeholder="ex: Casablanca"
-                [error]="getFieldError(step2FormGroup, 'city')"
-                prefixIcon="map-pin">
-              </ds-input>
-
-              <ds-input
-                label="Adresse"
-                formControlName="address"
-                placeholder="Saisir l'adresse complète"
-                [error]="getFieldError(step2FormGroup, 'address')">
-              </ds-input>
-
-              <ds-input
-                label="Quartier"
-                formControlName="district"
-                placeholder="ex : Maârif"
-                [error]="getFieldError(step2FormGroup, 'district')">
-              </ds-input>
-
-              <fieldset class="map-fieldset" style="border: 0; padding: 0; margin: 8px 0 0;">
+    <ds-card [pad]="true" elevation="xs">
+      <details class="nc-more" [open]="moreOpen">
+        <summary>Plus de détails : carte{{ isRent ? ', conditions de location' : '' }}, vidéo et visite 3D, liens de photos</summary>
+        <div class="nc-details">
+          <div class="nc-stack" [formGroup]="step2FormGroup">
+            <fieldset class="map-fieldset" style="border: 0; padding: 0; margin: 8px 0 0;">
                 <legend style="font-weight: 600; margin-bottom: 4px;">Position sur la carte</legend>
                 <p style="margin: 0 0 12px; font-size: 14px; color: var(--ds-text-muted);">Facultatif. Cliquez sur la carte ou déplacez le repère ; sans position, aucune carte n'est affichée.</p>
                 <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
@@ -151,7 +162,7 @@
                   [longitude]="step2FormGroup.value.longitude"
                   [label]="mapLabel"
                   (positionChange)="setPoint($event)"></app-listing-map>
-                <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px;">
+                <div class="nc-two">
                   <ds-input label="Latitude" type="number" formControlName="latitude" placeholder="ex : 33.5731" [error]="getFieldError(step2FormGroup, 'latitude')"></ds-input>
                   <ds-input label="Longitude" type="number" formControlName="longitude" placeholder="ex : -7.5898" [error]="getFieldError(step2FormGroup, 'longitude')"></ds-input>
                 </div>
@@ -159,60 +170,18 @@
                   <ds-select label="Précision publiée sur le portail" [options]="precisionOptions" formControlName="locationPrecision"></ds-select>
                 }
               </fieldset>
-
-              <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
-                <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
-                <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>
-              </div>
-            </form>
-          }
-
-          <!-- Step 3: Caractéristiques -->
-          @if (activeStepIndex() === 2) {
-            <form [formGroup]="stepFeaturesGroup" class="step-form ds-form-stack" aria-labelledby="stepf-title">
-              <h2 id="stepf-title" class="step-title" style="margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">3. Caractéristiques</h2>
-              <p style="margin: 0 0 24px; font-size: 14px; color: var(--ds-text-muted);">Tout est facultatif : ce que vous ne renseignez pas n'est pas affiché.</p>
-
-              <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                @if (showRooms) {
-                  <ds-input label="Pièces" type="number" formControlName="rooms" placeholder="ex : 4" [error]="getFieldError(stepFeaturesGroup, 'rooms')"></ds-input>
-                }
-                @if (showBedrooms) {
-                  <ds-input label="Chambres" type="number" formControlName="bedrooms" placeholder="ex : 2" [error]="getFieldError(stepFeaturesGroup, 'bedrooms')"></ds-input>
-                  <ds-input label="Salles de bain" type="number" formControlName="bathrooms" placeholder="ex : 1" [error]="getFieldError(stepFeaturesGroup, 'bathrooms')"></ds-input>
-                }
-                @if (showRooms) {
-                  <ds-input label="Étage" type="number" formControlName="floor" placeholder="0 = rez-de-chaussée" [error]="getFieldError(stepFeaturesGroup, 'floor')"></ds-input>
-                  <ds-input label="Étages de l'immeuble" type="number" formControlName="totalFloors" [error]="getFieldError(stepFeaturesGroup, 'totalFloors')"></ds-input>
-                  <ds-input label="Année de construction" type="number" formControlName="yearBuilt" placeholder="ex : 2015" [error]="getFieldError(stepFeaturesGroup, 'yearBuilt')"></ds-input>
-                }
-                @if (showLand) {
-                  <ds-input label="Surface du terrain (m²)" type="number" formControlName="landSurface" [error]="getFieldError(stepFeaturesGroup, 'landSurface')"></ds-input>
-                }
-                @if (showFurnished) {
-                  <ds-select label="Ameublement" [options]="furnishedOptions" formControlName="furnished"></ds-select>
-                }
-                <ds-select label="État du bien" [options]="conditionOptions" formControlName="propertyCondition"></ds-select>
-              </div>
-
-              <fieldset class="features-fieldset" style="border: 0; padding: 0; margin: 24px 0 0;">
-                <legend style="font-weight: 600; margin-bottom: 12px;">Équipements</legend>
-                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
-                  @for (f of featureOptions; track f.value) {
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                      <input type="checkbox" [checked]="isFeatureChecked(f.value)"
-                        (change)="toggleFeature(f.value, $any($event.target).checked)" />
-                      {{ f.label }}
-                    </label>
-                  }
-                </div>
-              </fieldset>
-
-              @if (isRent) {
-                <fieldset class="rules-fieldset" style="border: 0; padding: 0; margin: 32px 0 0;">
+            <div class="nc-two" [formGroup]="stepFeaturesGroup">
+              @if (showRooms) {
+                <ds-input label="Étages de l’immeuble" type="number" formControlName="totalFloors" [error]="getFieldError(stepFeaturesGroup, 'totalFloors')"></ds-input>
+                <ds-input label="Année de construction" type="number" formControlName="yearBuilt" placeholder="ex : 2015" [error]="getFieldError(stepFeaturesGroup, 'yearBuilt')"></ds-input>
+              }
+            </div>
+            @if (isRent) {
+              <div [formGroup]="stepFeaturesGroup">
+              <fieldset class="rules-fieldset" style="border: 0; padding: 0; margin: 32px 0 0;">
                   <legend style="font-weight: 600; margin-bottom: 4px;">Conditions de location</legend>
                   <p style="margin: 0 0 16px; font-size: 14px; color: var(--ds-text-muted);">Affichées sur l'annonce, seulement si vous les précisez.</p>
-                  <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                  <div class="nc-two">
                     <ds-select label="Animaux" [options]="triOptions" formControlName="petsAllowed"></ds-select>
                     <ds-select label="Fumeurs" [options]="triOptions" formControlName="smokingAllowed"></ds-select>
                     <ds-select label="Garant exigé" [options]="triOptions" formControlName="guarantorRequired"></ds-select>
@@ -223,57 +192,11 @@
                     <ds-input label="Disponible à partir du" type="date" formControlName="availableFrom"></ds-input>
                   </div>
                 </fieldset>
-              }
-
-              <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
-                <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
-                <ds-button variant="marine" size="md" (dsClick)="nextStep()">Suivant</ds-button>
               </div>
-            </form>
-          }
-
-          <!-- Step 4: Photos -->
-          @if (activeStepIndex() === 3) {
-            <form [formGroup]="step3FormGroup" class="step-form ds-form-stack" aria-labelledby="step3-title">
-              <h2 id="step3-title" class="step-title" style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">4. Photos et médias</h2>
-
-              <section class="media-section" aria-labelledby="media-title" style="margin-bottom: 32px;">
-                <h3 id="media-title" style="margin: 0 0 8px; font-size: 16px; font-weight: 700;">Importer des photos et les faire analyser</h3>
-                @if (annonceId === null) {
-                  <p style="margin: 0 0 16px; font-size: 14px; color: var(--ds-text-muted);">
-                    Pour importer vos fichiers et lancer la lecture des photos par l'IA (pièces, équipements, état), l'annonce doit d'abord exister en brouillon.
-                  </p>
-                  <ds-button appWriteAction variant="marine" size="md" [disabled]="submitting" (dsClick)="saveDraftForMedia()">
-                    Enregistrer le brouillon et importer des photos
-                  </ds-button>
-                } @else {
-                  <app-annonce-vision-panel
-                    [annonceId]="annonceId"
-                    (descriptionApplied)="onDescriptionApplied($event)"
-                    (profileChange)="onVisionProfile($event)"></app-annonce-vision-panel>
-
-                  @if (hasSuggestions) {
-                    <div class="vision-suggestions ds-card" role="region" aria-label="Détecté sur les photos" style="margin-top: 16px; padding: 16px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md);">
-                      <p style="margin: 0 0 8px; font-weight: 600;">Détecté sur les photos</p>
-                      <ul style="margin: 0 0 12px; padding-left: 20px;">
-                        @if (suggestedFeatures.length > 0) {
-                          <li>Équipements : @for (code of suggestedFeatures; track code; let last = $last) { <span>{{ featureLabel(code) }}{{ last ? '' : ', ' }}</span> }</li>
-                        }
-                        @if (suggestedCondition) {
-                          <li>État : {{ conditionLabel(suggestedCondition) }}</li>
-                        }
-                        @if (suggestedFurnished) {
-                          <li>{{ suggestedFurnished === 'yes' ? 'Bien meublé' : 'Bien non meublé' }}</li>
-                        }
-                      </ul>
-                      <p style="margin: 0 0 12px; font-size: 13px; color: var(--ds-text-muted);">Lecture automatique : vérifiez avant d'ajouter. Rien n'est coché sans votre accord.</p>
-                      <ds-button variant="ghost" size="sm" (dsClick)="applySuggestions()">Ajouter à la fiche</ds-button>
-                    </div>
-                  }
-                }
-              </section>
-
-              <section class="ds-card media-links" aria-labelledby="links-title" style="margin-bottom: 24px; padding: 16px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md);" [formGroup]="step3FormGroup">
+            }
+          </div>
+          <div class="nc-stack">
+            <section class="media-links" aria-labelledby="links-title" [formGroup]="step3FormGroup">
                 <h3 id="links-title" style="margin: 0 0 8px; font-size: 16px; font-weight: 700;">Vidéo et visite 3D</h3>
                 <p style="margin: 0 0 16px; color: var(--ds-text-muted); font-size: 13px;">Collez un lien YouTube ou Vimeo, et un lien de visite 3D (Matterport, Kuula, Momento360, CloudPano). Les fichiers vidéo ne sont pas importés dans Atlas.</p>
                 <div class="ds-form-stack">
@@ -289,8 +212,8 @@
                   }
                 </div>
               </section>
-
-              <div class="photos-section ds-form-stack">
+            <section aria-label="Photos par lien">
+<div class="photos-section ds-form-stack">
                 <!-- Drag and Drop Zone -->
                 <div class="drag-drop-zone"
                   [class.drag-active]="dragDropActive"
@@ -298,7 +221,7 @@
                   (dragover)="onDragOver($event)"
                   (dragleave)="onDragLeave($event)"
                   (drop)="onDrop($event)"
-                  style="border: 2px dashed var(--ds-border); border-radius: var(--ds-radius-lg); padding: 48px; text-align: center; background: var(--ds-bg-subtle); transition: all 0.2s ease;">
+                  style="border: 2px dashed var(--ds-border); border-radius: var(--ds-radius-lg); padding: 24px; text-align: center; background: var(--ds-bg-subtle); transition: all 0.2s ease;">
                   <ds-icon name="upload" [size]="24" style="color: var(--ds-text-faint); margin-bottom: 16px; opacity: 0.5;"></ds-icon>
                   <p style="font-weight: 600; font-size: 15px; margin-bottom: 4px;">Glissez-déposez un lien de photo ici</p>
                   <p style="font-size: 13px; color: var(--ds-text-muted);">ou utilisez le champ ci-dessous</p>
@@ -321,14 +244,6 @@
                     </ds-button>
                   </div>
                 </div>
-
-                <!-- Photo Thumbnails -->
-                @if (photos.length === 0) {
-                  <div class="empty-photos ds-card" style="margin-top: 32px; padding: 48px; text-align: center; border: 1px solid var(--ds-divider); background: var(--ds-surface-2); border-radius: var(--ds-radius-md);">
-                    <ds-icon name="image" [size]="48" style="opacity: 0.1; margin-bottom: 16px;"></ds-icon>
-                    <p style="font-weight: 600; color: var(--ds-text-faint);">Aucune photo ajoutée pour le moment</p>
-                  </div>
-                }
 
                 @if (photos.length > 0) {
                   <div class="photos-grid" cdkDropList (cdkDropListDropped)="dropPhoto($event)" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; margin-top: 32px;">
@@ -366,27 +281,10 @@
                   </div>
                 }
               </div>
-
-              <div class="step-actions" style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
-                <ds-button variant="ghost" size="md" (dsClick)="prevStep()">Retour</ds-button>
-                <ds-button
-                  variant="marine"
-                  size="md"
-                  (dsClick)="onSubmit()"
-                  [disabled]="submitting">
-                  @if (submitting) {
-                    <span class="spinner-small" style="margin-right: 8px; border-color: rgba(255,255,255,0.3); border-top-color: #fff;"></span>
-                  } @else {
-                    <ds-icon [name]="isEditMode ? 'check' : 'plus'" [size]="20" style="margin-right: 8px;"></ds-icon>
-                  }
-                  <span>{{ submitting ? (isEditMode || savedDraft ? 'Enregistrement...' : 'Création...') : (savedDraft ? 'Terminer' : isEditMode ? 'Modifier l\'annonce' : 'Créer l\'annonce') }}</span>
-                </ds-button>
-              </div>
-            </form>
-          }
-
+</section>
+          </div>
         </div>
-      </div>
-    }
-  </div>
+      </details>
+    </ds-card>
+  }
 </div>

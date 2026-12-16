@@ -1,6 +1,8 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, catchError, debounceTime, filter, map, merge, of, switchMap, tap } from 'rxjs';
 import { FormBuilder, FormGroup, Validators, FormArray, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDragDrop, CdkDropList, CdkDrag, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 import {
   AnnonceApiService,
@@ -8,10 +10,13 @@ import {
   AnnonceUpdateRequest,
   AnnonceStatus,
   AnnonceResponse,
-  GeocodeCandidate
+  GeocodeCandidate,
+  ListingChecks,
+  ListingDraft
 } from '../../services/annonce-api.service';
 import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-panel.component';
-import { VisionProfile } from '../../services/annonce-media-api.service';
+import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { AnnonceMediaApiService, VisionProfile } from '../../services/annonce-media-api.service';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ListingMapComponent, MapPoint, isValidPoint } from '../../components/listing-map/listing-map.component';
 import { MediaEmbedComponent, mediaLinkValidator } from '../../components/media-embed/media-embed.component';
@@ -23,9 +28,10 @@ import {
   DsButtonComponent,
   DsIconComponent,
   DsInputComponent,
-  DsToastService,
-  StageStepperComponent,
-  DsStage
+  DsBadgeComponent,
+  DsCardComponent,
+  DsTextareaComponent,
+  DsToastService
 } from '../../design-system';
 import {
   CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS, conditionLabel, featureCodeFromVisionLabel, featureLabel,
@@ -36,6 +42,8 @@ import {
 const CLEARABLE_FIELDS = [
   'rooms', 'bedrooms', 'bathrooms', 'floor', 'totalFloors', 'yearBuilt', 'landSurface', 'furnished', 'propertyCondition',
 ] as const;
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Component({
     selector: 'app-annonce-create',
@@ -54,7 +62,10 @@ const CLEARABLE_FIELDS = [
       DsButtonComponent,
       DsIconComponent,
       DsInputComponent,
-      StageStepperComponent,
+      RouterLink,
+      DsBadgeComponent,
+      DsCardComponent,
+      DsTextareaComponent,
       ListingMapComponent,
       MediaEmbedComponent,
       AnnonceVisionPanelComponent,
@@ -67,9 +78,9 @@ export class AnnonceCreateComponent implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private toastService = inject(DsToastService);
+  private mediaApi = inject(AnnonceMediaApiService);
+  private destroyRef = inject(DestroyRef);
 
-  activeStepIndex = signal(0);
-  
   step1FormGroup!: FormGroup;
   step2FormGroup!: FormGroup;
   step3FormGroup!: FormGroup;
@@ -86,15 +97,6 @@ export class AnnonceCreateComponent implements OnInit {
 
   AnnonceStatus = AnnonceStatus;
   
-  readonly statusOptions: DsSelectOption[] = [
-    // Suspendre ou archiver se fait depuis le bloc « Publication » de la fiche (raison exigée).
-    // Publier n'aboutit que si l'annonce est complète (description, surface, photos…).
-    { value: AnnonceStatus.DRAFT, label: 'Brouillon' },
-    { value: AnnonceStatus.PUBLISHED, label: 'En ligne (publier)' },
-    { value: AnnonceStatus.SUSPENDED, label: 'Suspendue' },
-    { value: AnnonceStatus.ARCHIVED, label: 'Archivée' }
-  ];
-
   readonly categoryOptions: DsSelectOption[] = CATEGORY_OPTIONS;
   readonly typeOptions: DsSelectOption[] = TYPE_OPTIONS;
   readonly featureOptions = FEATURE_OPTIONS;
@@ -114,21 +116,9 @@ export class AnnonceCreateComponent implements OnInit {
   previewUrls: { [key: number]: string } = {};
   photoLoadErrors: { [key: number]: boolean } = {};
 
-  readonly stages = computed<DsStage[]>(() => [
-    { label: 'Infos de base', state: this.getStageState(0) },
-    { label: 'Localisation', state: this.getStageState(1) },
-    { label: 'Caractéristiques', state: this.getStageState(2) },
-    { label: 'Photos', state: this.getStageState(3) }
-  ]);
-
-  private getStageState(index: number): 'done' | 'current' | 'upcoming' {
-    if (this.activeStepIndex() === index) return 'current';
-    if (this.isStepCompleted(index)) return 'done';
-    return 'upcoming';
-  }
-
   ngOnInit(): void {
     this.initForms();
+    this.watchChecks();
     this.checkEditMode();
   }
 
@@ -458,6 +448,7 @@ export class AnnonceCreateComponent implements OnInit {
 
     this.annonceApiService.getById(this.annonceId).subscribe({
       next: (annonce: AnnonceResponse) => {
+        this.status = annonce.status;
         this.step1FormGroup.patchValue({
           category: annonce.category || '',
           annonceType: annonce.type || '',
@@ -524,18 +515,121 @@ export class AnnonceCreateComponent implements OnInit {
     });
   }
 
-  /** Enregistre le brouillon (étapes 1 à 3 valides) sans quitter l'assistant. */
-  saveDraftForMedia(): void {
-    this.markAllFormGroupsTouched();
-    if (this.step1FormGroup.invalid || this.step2FormGroup.invalid || this.stepFeaturesGroup.invalid) {
-      this.toastService.error('Complétez d\'abord les champs obligatoires des étapes précédentes.');
-      return;
-    }
-    this.submitting = true;
-    this.error = null;
-    this.validationErrors = {};
-    this.createAnnonce(true);
+  // ── Photos d'abord : l'annonce existe en brouillon dès la première photo importée
+  uploading = false;
+
+  onPhotoFiles(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const files = Array.from(field.files ?? []).filter(f => PHOTO_TYPES.includes(f.type));
+    const refused = (field.files?.length ?? 0) - files.length;
+    field.value = '';
+    if (refused > 0) this.toastService.warning(`Formats acceptés : JPEG, PNG, WebP (${refused} fichier(s) ignoré(s))`);
+    if (!files.length || this.uploading) return;
+    this.uploading = true;
+    this.draftId().pipe(
+      switchMap(id => this.mediaApi.upload(id, files).pipe(map(() => id))),
+    ).subscribe({
+      next: id => {
+        this.uploading = false;
+        this.annonceId = id;
+        this.toastService.success(files.length > 1 ? `${files.length} photos importées` : 'Photo importée');
+      },
+      error: err => {
+        this.uploading = false;
+        // Le brouillon a pu être créé avant l'échec : le panneau des photos permet de réessayer.
+        if (this.savedDraft) this.annonceId = this.pendingDraft;
+        this.toastService.error(serverMessage(err, 'Les photos n’ont pas pu être importées'));
+      },
+    });
   }
+
+  private pendingDraft: number | null = null;
+
+  /** L'annonce en cours, créée en brouillon au besoin ; le titre se complète ensuite. */
+  private draftId(): Observable<number> {
+    if (this.annonceId !== null) return of(this.annonceId);
+    if (this.pendingDraft !== null) return of(this.pendingDraft);
+    const title = (this.step1FormGroup.value.title ?? '').trim() || `Nouvelle annonce du ${new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`;
+    return this.annonceApiService.create({ ...this.createRequest(), title }).pipe(
+      tap(created => {
+        this.pendingDraft = created.id;
+        this.savedDraft = true;
+        this.hadLocation = this.hasPoint;
+      }),
+      map(created => created.id),
+    );
+  }
+
+  // ── Vérifications et texte proposé pendant la saisie (rien n'est enregistré)
+  readonly checks = signal<ListingChecks | null>(null);
+  readonly checking = signal(false);
+  readonly suggestion = signal<{ text: string; ai: boolean } | null>(null);
+  readonly suggesting = signal(false);
+  brief = false;
+
+  private watchChecks(): void {
+    merge(this.step1FormGroup.valueChanges, this.step2FormGroup.valueChanges).pipe(
+      tap(() => this.checking.set(true)),
+      debounceTime(800),
+      map(() => this.draft()),
+      tap(d => { if (!this.checkable(d)) { this.checks.set(null); this.checking.set(false); } }),
+      filter(d => this.checkable(d)),
+      switchMap(d => this.annonceApiService.checks(d).pipe(catchError(() => of(null)))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(r => {
+      this.checks.set(r);
+      this.checking.set(false);
+    });
+  }
+
+  private checkable(d: ListingDraft): boolean {
+    return (!!d.price && !!d.surface) || (d.title ?? '').length >= 5;
+  }
+
+  /** Ce qui est déjà saisi, pour les vérifications et le texte proposé. */
+  private draft(): ListingDraft {
+    const one = this.step1FormGroup.value;
+    const two = this.step2FormGroup.value;
+    const { features, rooms, bedrooms, bathrooms, floor, totalFloors, yearBuilt, landSurface, furnished, propertyCondition } = this.featuresPayload();
+    return {
+      annonceId: this.annonceId ?? this.pendingDraft,
+      title: (one.title ?? '').trim() || undefined,
+      description: one.description || undefined,
+      category: one.category || undefined,
+      type: one.annonceType || undefined,
+      city: two.city || undefined,
+      district: two.district || undefined,
+      surface: this.numOrNull(two.surface),
+      price: this.numOrNull(two.price),
+      features, rooms, bedrooms, bathrooms, floor, totalFloors, yearBuilt, landSurface, furnished, propertyCondition,
+    };
+  }
+
+  suggestText(brief = false): void {
+    this.brief = brief;
+    this.suggesting.set(true);
+    this.annonceApiService.suggestDescription({ ...this.draft(), brief }).subscribe({
+      next: s => {
+        this.suggesting.set(false);
+        this.suggestion.set(s);
+      },
+      error: err => {
+        this.suggesting.set(false);
+        this.toastService.error(serverMessage(err, 'Le texte n’a pas pu être proposé. Réessayez plus tard.'));
+      },
+    });
+  }
+
+  useSuggestion(): void {
+    const s = this.suggestion();
+    if (!s) return;
+    this.step1FormGroup.patchValue({ description: s.text });
+    this.suggestion.set(null);
+  }
+
+  get fraudBlocks(): boolean { return this.checks()?.fraud?.statut === 'FRAUDULEUX'; }
+  get duplicateBlocks(): boolean { return this.checks()?.duplicate?.statut === 'DOUBLON_CERTAIN'; }
+  readonly thousands = (n: number): string => new Intl.NumberFormat('fr-FR').format(n);
 
   // ── Suggestions tirées de la lecture des photos (rien n'est coché sans l'accord de l'agent)
   visionProfile: VisionProfile | null = null;
@@ -580,47 +674,23 @@ export class AnnonceCreateComponent implements OnInit {
     if (this.suggestedCondition) patch['propertyCondition'] = this.suggestedCondition;
     if (this.suggestedFurnished) patch['furnished'] = this.suggestedFurnished;
     this.stepFeaturesGroup.patchValue(patch);
-    this.toastService.success('Suggestions ajoutées à l\'étape Caractéristiques');
+    this.toastService.success('Ajouté à la fiche');
   }
 
-  nextStep(): void {
-    const currentGroup = this.getCurrentFormGroup();
-    if (currentGroup.valid) {
-      this.activeStepIndex.update(i => i + 1);
-    } else {
-      this.markFormGroupTouched(currentGroup);
-      this.toastService.warning('Veuillez remplir correctement tous les champs obligatoires.');
-    }
+  /** Statut en base : « Publier » n'est proposé que pour une annonce hors ligne. */
+  status: AnnonceStatus = AnnonceStatus.DRAFT;
+  private publishAfter = false;
+
+  /** Les détails s'ouvrent seuls quand l'un de leurs champs est à corriger. */
+  moreOpen = false;
+
+  get canPublish(): boolean {
+    return this.status === AnnonceStatus.DRAFT || this.status === AnnonceStatus.SUSPENDED;
   }
 
-  prevStep(): void {
-    if (this.activeStepIndex() > 0) {
-      this.activeStepIndex.update(i => i - 1);
-    }
-  }
-
-  goToStep(index: number): void {
-    if (index < this.activeStepIndex()) {
-      this.activeStepIndex.set(index);
-    } else if (index > this.activeStepIndex()) {
-      // Logic for skipping steps could be added here
-      if (this.isStepCompleted(this.activeStepIndex())) {
-        this.activeStepIndex.set(index);
-      }
-    }
-  }
-
-  private getCurrentFormGroup(): FormGroup {
-    switch (this.activeStepIndex()) {
-      case 0: return this.step1FormGroup;
-      case 1: return this.step2FormGroup;
-      case 2: return this.stepFeaturesGroup;
-      case 3: return this.step3FormGroup;
-      default: return this.step1FormGroup;
-    }
-  }
-
-  onSubmit(): void {
+  onSubmit(publish = false): void {
+    this.publishAfter = publish;
+    if (this.annonceId === null) this.annonceId = this.pendingDraft;
     this.markAllFormGroupsTouched();
 
     if (
@@ -629,7 +699,9 @@ export class AnnonceCreateComponent implements OnInit {
       this.stepFeaturesGroup.invalid ||
       this.step3FormGroup.invalid
     ) {
-      this.toastService.error('Certaines étapes contiennent des erreurs.');
+      this.moreOpen = this.step3FormGroup.invalid || this.step2FormGroup.get('latitude')!.invalid || this.step2FormGroup.get('longitude')!.invalid
+        || ['totalFloors', 'yearBuilt', 'minLeaseMonths', 'depositMonths', 'monthlyCharges'].some(k => this.stepFeaturesGroup.get(k)!.invalid);
+      this.toastService.error('Complétez les champs en rouge.');
       return;
     }
 
@@ -644,11 +716,10 @@ export class AnnonceCreateComponent implements OnInit {
     }
   }
 
-  createAnnonce(stay = false): void {
+  private createRequest(): AnnonceCreateRequest {
     const step1Value = this.step1FormGroup.value;
     const step2Value = this.step2FormGroup.value;
-
-    const request: AnnonceCreateRequest = {
+    return {
       title: step1Value.title,
       description: step1Value.description || undefined,
       category: step1Value.category || undefined,
@@ -667,26 +738,39 @@ export class AnnonceCreateComponent implements OnInit {
       ...(this.isRent ? { rulesJson: this.rulesPayload() } : {}),
       meta: { source: 'wizard' }
     };
+  }
 
-    this.annonceApiService.create(request).subscribe({
-      next: (created) => {
-        this.submitting = false;
-        if (stay) {
-          // Brouillon enregistré : on reste dans l'assistant pour importer et analyser les photos.
-          this.annonceId = created.id;
-          this.savedDraft = true;
-          this.hadLocation = this.hasPoint;
-          this.toastService.success('Brouillon enregistré : vous pouvez importer vos photos');
-          return;
-        }
-        // Elle naît en brouillon : la suite (photos, publication) se fait sur sa fiche.
-        this.toastService.success('Annonce créée en brouillon');
-        this.router.navigate(['/pro/annonces', created.id]);
-      },
+  createAnnonce(): void {
+    this.annonceApiService.create(this.createRequest()).subscribe({
+      next: (created) => this.finish(created, 'Annonce enregistrée en brouillon'),
       error: (err) => {
         this.submitting = false;
         this.handleError(err);
       }
+    });
+  }
+
+  /** Publie si c'est demandé, puis ouvre la fiche. */
+  private finish(saved: AnnonceResponse, message: string): void {
+    const open = () => {
+      this.submitting = false;
+      this.router.navigate(['/pro/annonces', saved?.id ?? this.annonceId]);
+    };
+    if (!this.publishAfter) {
+      this.toastService.success(message);
+      open();
+      return;
+    }
+    this.annonceApiService.applyTransition(saved.id, 'ANN_T_PUBLISH').subscribe({
+      next: () => {
+        this.toastService.success('Annonce publiée sur le portail');
+        open();
+      },
+      error: err => {
+        // L'annonce est enregistrée : la fiche montre ce qui manque pour la publier.
+        this.toastService.warning(`Annonce enregistrée, pas encore publiée. ${serverMessage(err, 'Voyez ce qui manque sur sa fiche.')}`);
+        open();
+      },
     });
   }
 
@@ -716,16 +800,7 @@ export class AnnonceCreateComponent implements OnInit {
     };
 
     this.annonceApiService.update(this.annonceId, request).subscribe({
-      next: () => {
-        this.submitting = false;
-        if (this.savedDraft) {
-          this.toastService.success('Annonce enregistrée en brouillon');
-          this.router.navigate(['/pro/annonces', this.annonceId]);
-          return;
-        }
-        this.toastService.success('Annonce modifiée avec succès');
-        this.router.navigate(['/pro/annonces']);
-      },
+      next: (saved) => this.finish({ ...saved, id: this.annonceId! }, this.savedDraft ? 'Annonce enregistrée en brouillon' : 'Annonce modifiée'),
       error: (err) => {
         this.submitting = false;
         this.handleError(err);
@@ -759,7 +834,8 @@ export class AnnonceCreateComponent implements OnInit {
   }
 
   onCancel(): void {
-    this.router.navigate(['/pro/annonces']);
+    const id = this.annonceId ?? this.pendingDraft;
+    this.router.navigate(id ? ['/pro/annonces', id] : ['/pro/annonces']);
   }
 
   markAllFormGroupsTouched(): void {
@@ -844,20 +920,4 @@ export class AnnonceCreateComponent implements OnInit {
     const control = formGroup.get(fieldName);
     return !!(control && control.touched && (control.invalid || this.validationErrors[fieldName]));
   }
-
-  isStepCompleted(stepIndex: number): boolean {
-    switch (stepIndex) {
-      case 0:
-        return this.step1FormGroup.valid;
-      case 1:
-        return this.step2FormGroup.valid;
-      case 2:
-        return this.stepFeaturesGroup.valid;
-      case 3:
-        return this.step3FormGroup.valid;
-      default:
-        return false;
-    }
-  }
 }
-
