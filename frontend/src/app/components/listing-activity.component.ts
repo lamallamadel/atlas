@@ -84,7 +84,7 @@ export function requestText(message: string | undefined): string {
     .la-cap { display: block; }
     .la-message { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
     .la-muted { margin: 0; font-size: 13px; color: var(--ds-text-muted); }
-    .la-link { align-self: flex-start; min-height: 0; padding: 0; font-weight: 600; color: var(--ds-marine); }
+    .la-link { align-self: flex-start; min-height: 0 !important; padding: 0; font-weight: 600; color: var(--ds-marine); }
     dl { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
     dt { font-size: 12px; color: var(--ds-text-muted); }
     dd { margin: 0; font-size: 14px; font-weight: 600; }

@@ -31,7 +31,7 @@ div.nc-col { display: flex; flex-direction: column; gap: 18px; }
 .nc-checks dt { font-weight: 600; }
 .nc-checks dd { margin: 0; }
 .nc-why { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; color: var(--ds-text-muted); }
-.nc-why a { display: inline; min-height: 0; padding: 0; color: var(--ds-marine); font-weight: 600; }
+.nc-why a { display: inline; min-height: 0 !important; padding: 0; color: var(--ds-marine); font-weight: 600; }
 .nc-more summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; color: var(--ds-marine); cursor: pointer; }
 .nc-more summary:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
 .nc-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 16px; }
