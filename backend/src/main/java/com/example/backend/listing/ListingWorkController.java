@@ -24,6 +24,7 @@ public class ListingWorkController {
      * @param toNotify à qui le bien n'a pas encore été proposé
      * @param repliesToHandle ont répondu, sans visite planifiée
      * @param missing premier élément obligatoire manquant d'une annonce hors ligne
+     * @param photo photo importée à charger avec le jeton, si l'annonce n'a aucun lien de photo
      */
     public record Work(
             Long annonceId,
@@ -31,7 +32,8 @@ public class ListingWorkController {
             int toNotify,
             int repliesToHandle,
             LocalDateTime nextVisit,
-            String missing) {}
+            String missing,
+            String photo) {}
 
     public record Activity(List<Visit> visits, List<Request> requests, Mandate mandate) {}
 

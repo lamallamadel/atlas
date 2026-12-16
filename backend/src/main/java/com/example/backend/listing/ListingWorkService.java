@@ -2,6 +2,7 @@ package com.example.backend.listing;
 
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
+import com.example.backend.entity.AnnonceMedia;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AppointmentStatus;
@@ -12,8 +13,10 @@ import com.example.backend.listing.ListingWorkController.Visit;
 import com.example.backend.listing.ListingWorkController.Work;
 import com.example.backend.mandate.MandateLifecycleService;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
+import com.example.backend.repository.AnnonceMediaRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.service.AnnonceMediaService;
 import com.example.backend.service.AnnonceQualityService;
 import com.example.backend.service.AnnonceService;
 import com.example.backend.service.PublicLeadService;
@@ -58,6 +61,7 @@ public class ListingWorkService {
     private final AnnonceQualityService quality;
     private final AnnonceService annonceService;
     private final MandateLifecycleService mandates;
+    private final AnnonceMediaRepository media;
 
     public ListingWorkService(
             AnnonceRepository annonces,
@@ -66,7 +70,8 @@ public class ListingWorkService {
             DossierRepository dossiers,
             AnnonceQualityService quality,
             AnnonceService annonceService,
-            MandateLifecycleService mandates) {
+            MandateLifecycleService mandates,
+            AnnonceMediaRepository media) {
         this.annonces = annonces;
         this.matches = matches;
         this.visits = visits;
@@ -74,6 +79,7 @@ public class ListingWorkService {
         this.quality = quality;
         this.annonceService = annonceService;
         this.mandates = mandates;
+        this.media = media;
     }
 
     public List<Work> work(List<Long> ids) {
@@ -100,6 +106,21 @@ public class ListingWorkService {
         Map<Long, LocalDateTime> next = new HashMap<>();
         visits.upcoming(org, own, PLANNED, LocalDateTime.now())
                 .forEach(v -> next.merge(v.annonceId(), v.startTime(), ListingWorkService::first));
+        List<Long> withoutLink =
+                page.stream()
+                        .filter(a -> a.getPhotos() == null || a.getPhotos().isEmpty())
+                        .map(Annonce::getId)
+                        .toList();
+        Map<Long, String> photos = new HashMap<>();
+        if (!withoutLink.isEmpty()) {
+            media.findByAnnonceIdInAndSourceOrderByPositionAscIdAsc(
+                            withoutLink, AnnonceMedia.SOURCE_UPLOAD)
+                    .forEach(
+                            m ->
+                                    photos.putIfAbsent(
+                                            m.getAnnonceId(),
+                                            AnnonceMediaService.toResponse(m).url()));
+        }
         return page.stream()
                 .map(
                         a -> {
@@ -110,7 +131,8 @@ public class ListingWorkService {
                                     (int) b.stream().filter(ListingWorkService::toNotify).count(),
                                     (int) b.stream().filter(ListingWorkService::toAnswer).count(),
                                     next.get(a.getId()),
-                                    missing(a));
+                                    missing(a),
+                                    photos.get(a.getId()));
                         })
                 .toList();
     }

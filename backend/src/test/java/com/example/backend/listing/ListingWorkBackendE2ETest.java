@@ -10,6 +10,7 @@ import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
+import com.example.backend.entity.AnnonceMedia;
 import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AnnonceStatus;
@@ -164,6 +165,15 @@ class ListingWorkBackendE2ETest extends BaseBackendE2ETest {
     void compteLeTravailDUnePageDAnnonces() throws Exception {
         Annonce a = annonce(ORG, "Appartement vue mer");
         Annonce foreign = annonce(OTHER, "Ailleurs");
+        a.setPhotos(null);
+        AnnonceMedia photo = new AnnonceMedia();
+        photo.setOrgId(ORG);
+        photo.setAnnonceId(a.getId());
+        photo.setMediaType(AnnonceMedia.TYPE_PHOTO);
+        photo.setSource(AnnonceMedia.SOURCE_UPLOAD);
+        photo.setPosition(0);
+        photo.setAnalysisStatus(AnnonceMedia.STATUS_PENDING);
+        em.persist(photo);
         buyer(a, "Pas encore prévenu");
         AnnonceDossierMatch answered = buyer(a, "A répondu");
         answered.setPitchedAt(LocalDateTime.now().minusDays(1));
@@ -193,7 +203,15 @@ class ListingWorkBackendE2ETest extends BaseBackendE2ETest {
                         jsonPath(
                                 "$[0].nextVisit",
                                 org.hamcrest.Matchers.startsWith(start.substring(0, 16))))
-                .andExpect(jsonPath("$[0].missing").isNotEmpty());
+                .andExpect(jsonPath("$[0].missing").isNotEmpty())
+                .andExpect(
+                        jsonPath("$[0].photo")
+                                .value(
+                                        "/api/v1/annonces/"
+                                                + a.getId()
+                                                + "/media/"
+                                                + photo.getId()
+                                                + "/content"));
 
         as("AGENT", get("/api/v1/annonces/work").param("ids", "1,".repeat(51)))
                 .andExpect(status().isBadRequest());

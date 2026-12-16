@@ -102,6 +102,8 @@ export interface AnnonceResponse {
   fraudScore?: number;
   fraudStatut?: string;          // SAIN | SUSPECT | FRAUDULEUX
   fraudAlertes?: string[];
+  /** Doublon ou risque de fraude signalé, pas encore validé par un manager. */
+  toCheck?: boolean;
   duplicateOfId?: number;
   duplicateSimilarity?: number;  // en %
   duplicateStatut?: string;      // DOUBLON_PROBABLE | DOUBLON_CERTAIN
@@ -216,6 +218,60 @@ export interface Page<T> {
   empty: boolean;
 }
 
+/** Travail en cours sur une annonce (GET /api/v1/annonces/work). */
+export interface ListingWork {
+  annonceId: number;
+  buyers: number;
+  toNotify: number;
+  repliesToHandle: number;
+  nextVisit?: string | null;
+  missing?: string | null;
+  /** Photo importée, à charger avec le jeton. */
+  photo?: string | null;
+}
+
+/** GET /api/v1/annonces/{id}/activity */
+export interface ListingActivity {
+  visits: { appointmentId: number; dossierId: number; clientName?: string; startTime: string; location?: string }[];
+  requests: { dossierId: number; clientName?: string; message?: string; createdAt: string }[];
+  mandate?: {
+    id: number; ownerName?: string; mandateType?: string; status: string; endsAt?: string;
+    commissionKind?: string; commissionValue?: number; commissionPayer?: string;
+  } | null;
+}
+
+/** Ce que l'agent a déjà saisi ; tout est facultatif, rien n'est enregistré. */
+export interface ListingDraft {
+  annonceId?: number | null;
+  title?: string;
+  description?: string;
+  category?: string;
+  type?: string;
+  city?: string;
+  district?: string;
+  surface?: number | null;
+  price?: number | null;
+  rooms?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  floor?: number | null;
+  totalFloors?: number | null;
+  yearBuilt?: number | null;
+  landSurface?: number | null;
+  furnished?: boolean | null;
+  propertyCondition?: string;
+  features?: string[];
+  /** Texte court. */
+  brief?: boolean;
+}
+
+export interface ListingChecks {
+  /** Absent : prix ou surface manquant, ou service arrêté. */
+  fraud?: { score: number; statut: string; alertes: string[]; pricePerM2: number } | null;
+  /** Sans `annonceId` : aucune annonce ressemblante. */
+  duplicate?: { annonceId?: number | null; title?: string | null; similarity?: number | null; statut?: string | null } | null;
+}
+
 export interface AnnonceListParams {
   status?: AnnonceStatus;
   q?: string;
@@ -225,6 +281,8 @@ export interface AnnonceListParams {
   roomsMin?: number;
   priceMin?: number;
   priceMax?: number;
+  /** Seulement les annonces à vérifier (doublon, fraude). */
+  toCheck?: boolean;
   page?: number;
   size?: number;
   sort?: string;
@@ -292,6 +350,9 @@ export class AnnonceApiService {
     if (params.priceMax != null) {
       httpParams = httpParams.set('priceMax', params.priceMax.toString());
     }
+    if (params.toCheck) {
+      httpParams = httpParams.set('toCheck', 'true');
+    }
     if (params.page !== undefined) {
       httpParams = httpParams.set('page', params.page.toString());
     }
@@ -303,6 +364,33 @@ export class AnnonceApiService {
     }
 
     return this.http.get<Page<AnnonceResponse>>(this.apiUrl, { params: httpParams });
+  }
+
+  work(ids: number[]): Observable<ListingWork[]> {
+    return this.http.get<ListingWork[]>('/api/v1/annonces/work', {
+      params: new HttpParams().set('ids', ids.join(',')),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
+  }
+
+  activity(id: number): Observable<ListingActivity> {
+    return this.http.get<ListingActivity>(`/api/v1/annonces/${id}/activity`, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
+  }
+
+  /** Risque de fraude et doublon pendant la saisie. */
+  checks(draft: ListingDraft): Observable<ListingChecks> {
+    return this.http.post<ListingChecks>('/api/v1/annonces/assist/checks', draft, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
+  }
+
+  /** Texte proposé (503 sans service d'IA) ; `ai` faux : modèle de texte. */
+  suggestDescription(draft: ListingDraft): Observable<{ text: string; ai: boolean }> {
+    return this.http.post<{ text: string; ai: boolean }>('/api/v1/annonces/assist/description', draft, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   /** Points candidats pour une adresse (rien n'est enregistré). 503 si le service est indisponible. */

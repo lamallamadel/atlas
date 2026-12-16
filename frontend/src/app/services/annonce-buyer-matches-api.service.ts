@@ -97,8 +97,9 @@ export class AnnonceBuyerMatchesApiService {
   }
 
   /** Les correspondances NEW passent à SEEN côté serveur après cette lecture. */
-  list(annonceId: number): Observable<BuyerMatch[]> {
-    return this.http.get<BuyerMatch[]>(this.base(annonceId));
+  /** `markSeen` faux : simple aperçu, les nouveaux acheteurs restent « nouveaux ». */
+  list(annonceId: number, markSeen = true): Observable<BuyerMatch[]> {
+    return this.http.get<BuyerMatch[]>(this.base(annonceId), markSeen ? {} : { params: { markSeen: 'false' } });
   }
 
   /** Relance le calcul (HTTP 503 si le service IA est indisponible). */
