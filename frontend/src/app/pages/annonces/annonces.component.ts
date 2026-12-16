@@ -15,7 +15,7 @@ import { buyersLabel, listingTodo } from '../../utils/listing-todo';
 import {
   DsBadgeComponent, DsBadgeStatus, DsButtonComponent, DsCardComponent, DsDialogService, DsEmptyStateComponent,
   DsFilterOption, DsIconComponent, DsInputComponent, DsSelectComponent, DsSelectOption, DsSkeletonComponent,
-  FilterBarComponent, PageHeaderComponent,
+  FilterBarComponent,
 } from '../../design-system';
 
 export type ListingView = 'list' | 'cards';
@@ -45,7 +45,7 @@ function savedView(): ListingView {
   templateUrl: './annonces.component.html',
   styleUrls: ['./annonces.component.scss'],
   imports: [
-    FormsModule, RouterLink, WriteActionDirective, PageHeaderComponent, FilterBarComponent, DsBadgeComponent,
+    FormsModule, RouterLink, WriteActionDirective, FilterBarComponent, DsBadgeComponent,
     DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent,
     DsSkeletonComponent, AnnonceAiBadgesComponent, ListingPreviewComponent, ListingThumbComponent,
   ],

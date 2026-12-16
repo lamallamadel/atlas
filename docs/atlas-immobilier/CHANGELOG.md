@@ -1,3 +1,15 @@
+# Changelog — v0.83-annonces-poste-de-travail-2026-12-16
+
+**Les annonces refaites : liste avec aperçu ou cartes, « À vérifier », saisie sur une page, fiche en quatre onglets.** Migration V205.
+
+- **Liste** : deux affichages au choix, retenus sur l'appareil : liste avec aperçu (par défaut) ou cartes. Chaque bien dit ce qu'il reste à faire. Recherche aussi par quartier et par numéro ; filtres actifs retirables un par un ; filtre « À vérifier ».
+- **À vérifier** : doublon (les deux annonces côte à côte) et risque de fraude (raisons, score recalculé quand on corrige le prix). Un manager peut valider tout signal, avec une raison.
+- **Saisie** : une seule page au lieu de quatre étapes. Les photos d'abord (l'annonce est alors enregistrée en brouillon), un texte proposé par l'IA même sans photo, la fraude et le doublon vérifiés pendant la saisie, publication directe.
+- **Fiche** : Acheteurs, Le bien, Photos et description, Publication. Visites à venir et demandes du portail à côté des acheteurs. Une visite se planifie sans attendre une réponse écrite.
+- **Défauts corrigés** : un loyer était comparé aux prix de vente au m², donc jugé frauduleux et bloqué (V205 efface ces scores ; ils sont recalculés au prochain enregistrement) ; les analyses démarraient avant l'écriture de l'annonce en base et pouvaient ne rien calculer ; leur résultat restait caché par le cache de la fiche ; une annonce archivée bloquait encore son double.
+- Routes : `POST /api/v1/annonces/assist/checks`, `POST /api/v1/annonces/assist/description`, `GET /api/v1/annonces/work`, `GET /api/v1/annonces/{id}/activity`, `toCheck` dans `GET /api/v1/annonces` ; brain : `POST /api/vision/description`, `transaction` dans `POST /api/fraud/analyser` (déployer le brain avant le backend).
+- Tests : parcours 04 refait, parcours 24 (prix incohérent corrigé ou validé, loyer normal accepté).
+
 # Changelog — v0.82-dossier-suivi-2026-12-16
 
 **La fiche d'un dossier refaite autour de l'onglet « Suivi ».** Aucune migration.

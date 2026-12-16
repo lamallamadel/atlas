@@ -20,51 +20,49 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   await page.goto('/pro/annonces');
   await page.getByRole('button', { name: 'Nouvelle annonce' }).click();
 
-  // 1. Informations de base.
-  const infos = page.getByRole('form', { name: '1. Informations de base' });
-  await infos.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Appartement' });
-  await infos.getByRole('combobox', { name: "Type d'annonce" }).selectOption({ label: 'Vente' });
-  await infos.getByRole('textbox', { name: "Titre de l'annonce" }).fill(titre);
-  await infos.getByRole('textbox', { name: 'Description' }).fill(
-    'Trois pièces lumineux à Malabata, vue mer, cuisine équipée, deux chambres, parking en sous-sol et ascenseur.');
-  await infos.getByRole('button', { name: 'Suivant' }).click();
-
-  // 2. Localisation et détails.
-  const lieu = page.getByRole('form', { name: '2. Localisation et détails' });
-  await lieu.getByRole('spinbutton', { name: 'Prix (MAD)' }).fill('1150000');
-  await lieu.getByRole('spinbutton', { name: 'Surface (m²)' }).fill('82');
-  await lieu.getByRole('textbox', { name: 'Ville' }).fill('Tanger');
-  await lieu.getByRole('textbox', { name: 'Adresse' }).fill('Route de Malabata, Tanger');
-  await lieu.getByRole('button', { name: 'Suivant' }).click();
-
-  // 3. Caractéristiques déclarées : pièces et équipements.
-  const carac = page.getByRole('form', { name: '3. Caractéristiques' });
-  await carac.getByRole('spinbutton', { name: 'Pièces' }).fill('3');
-  await carac.getByRole('checkbox', { name: 'Ascenseur' }).check();
-  await carac.getByRole('checkbox', { name: 'Parking' }).check();
-  await carac.getByRole('button', { name: 'Suivant' }).click();
-
-  // 4. Photos et médias : les fichiers s'importent sur la fiche (ou depuis le brouillon enregistré) ;
-  // l'annonce se crée depuis cette étape.
-  await page.getByRole('form', { name: '4. Photos et médias' }).getByRole('button', { name: "Créer l'annonce" }).click();
-
-  // La fiche s'ouvre, en brouillon : publication impossible sans les 3 photos.
-  await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();
-  const id = Number(page.url().match(/annonces\/(\d+)/)?.[1]);
-  const publier = page.getByRole('button', { name: 'Publier', exact: true });
-  await expect(publier).toBeDisabled();
-  await expect(page.getByRole('main')).toContainText('Au moins 3 photos');
-
+  // 1. Les photos d'abord : l'annonce existe alors en brouillon.
+  await expect(page.getByRole('heading', { level: 1, name: 'Nouvelle annonce' })).toBeVisible();
   const [selecteur] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Importer des photos', exact: true }).click(),
   ]);
   await selecteur.setFiles(PHOTOS);
-  await expect(page.getByRole('main')).toContainText('3 photo(s) sur 3 demandées');
+  await expect(page.getByRole('button', { name: 'Supprimer la photo' })).toHaveCount(3);
 
-  await expect(publier).toBeEnabled();
-  await publier.click();
-  await expect(page.getByRole('main')).toContainText('En ligne');
+  // 2. Le bien.
+  const bien = page.getByRole('region', { name: '2. Le bien' });
+  await bien.getByRole('combobox', { name: 'Type d’annonce' }).selectOption({ label: 'Vente' });
+  await bien.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Appartement' });
+  await bien.getByRole('textbox', { name: 'Titre de l’annonce' }).fill(titre);
+  await bien.getByRole('spinbutton', { name: 'Prix (MAD)' }).fill('1150000');
+  await bien.getByRole('spinbutton', { name: 'Surface (m²)' }).fill('82');
+  await bien.getByRole('textbox', { name: 'Ville' }).fill('Tanger');
+  await bien.getByRole('textbox', { name: 'Quartier' }).fill('Malabata');
+  await bien.getByRole('textbox', { name: 'Adresse' }).fill('Route de Malabata, Tanger');
+  await bien.getByRole('spinbutton', { name: 'Pièces' }).fill('3');
+  await bien.getByRole('spinbutton', { name: 'Chambres' }).fill('2');
+  await bien.getByRole('checkbox', { name: 'Ascenseur' }).check();
+  await bien.getByRole('checkbox', { name: 'Parking' }).check();
+
+  // 3. Le texte proposé ne cite que la fiche ; l'agent le reprend et le complète.
+  const texte = page.getByRole('region', { name: '3. Description' });
+  await texte.getByRole('button', { name: 'Proposer un texte' }).click();
+  await expect(texte).toContainText('Malabata');
+  await texte.getByRole('button', { name: 'Utiliser ce texte' }).click();
+  const description = texte.getByRole('textbox', { name: 'Description' });
+  await expect(description).toHaveValue(/82 m².*Malabata.*3 pièces, 2 chambres.*ascenseur/s);
+  await description.fill(`${await description.inputValue()} Vue mer depuis le séjour.`);
+
+  // Vérifications en direct, puis enregistrement et publication.
+  const verifications = page.getByRole('region', { name: 'Vérifications' });
+  await expect(verifications).toContainText('0 sur 100');
+  await sansViolationAxe(page, 'main');
+  await verifications.getByRole('button', { name: 'Enregistrer et publier' }).click();
+
+  // La fiche s'ouvre sur les acheteurs du bien.
+  await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Acheteurs' })).toHaveAttribute('aria-selected', 'true');
+  const id = Number(page.url().match(/annonces\/(\d+)/)?.[1]);
   const annonce = await api.get(`/api/v1/annonces/${id}`);
   expect(annonce.status).toBe('PUBLISHED');
   expect(annonce.rooms).toBe(3);
@@ -73,5 +71,24 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   // Acheteurs compatibles : le lead créé plus haut.
   await page.getByRole('button', { name: 'Actualiser' }).click();
   await expect(page.getByRole('main')).toContainText(acheteur.leadName);
+  await sansViolationAxe(page, 'main');
+
+  // Les autres onglets de la fiche.
+  for (const [onglet, contenu] of [['Le bien', 'Caractéristiques'], ['Photos et description', 'Description en cours'], ['Publication', 'Risque de fraude']] as const) {
+    await page.getByRole('tab', { name: onglet }).click();
+    await expect(page.getByRole('main')).toContainText(contenu);
+    await sansViolationAxe(page, 'main');
+  }
+
+  // Dans la liste, l'annonce montre son aperçu ; les cartes sont au choix, et ce choix est retenu.
+  await page.goto('/pro/annonces');
+  await page.getByRole('searchbox').fill(titre);
+  await expect(page.getByRole('status').filter({ hasText: '1 annonce' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Aperçu de l’annonce' })).toContainText(/acheteurs? à prévenir/);
+  await sansViolationAxe(page, 'main');
+  await page.getByRole('button', { name: 'Cartes', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Cartes des annonces' })).toBeVisible();
   await sansViolationAxe(page, 'main');
 });

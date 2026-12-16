@@ -125,12 +125,7 @@ public class AnnonceService {
         if (searchService != null) {
             searchService.indexAnnonce(saved);
         }
-        if (brainScoringService != null) {
-            brainScoringService.triggerScoringAsync(saved.getId());
-            brainScoringService.triggerFraudAsync(saved.getId());
-            brainScoringService.triggerDuplicateCheckAsync(saved.getId());
-        }
-        triggerBuyerMatching(saved.getId());
+        triggerAnalyses(saved.getId());
         return annonceMapper.toResponse(saved);
     }
 
@@ -203,12 +198,7 @@ public class AnnonceService {
         if (searchService != null) {
             searchService.indexAnnonce(updated);
         }
-        if (brainScoringService != null) {
-            brainScoringService.triggerScoringAsync(updated.getId());
-            brainScoringService.triggerFraudAsync(updated.getId());
-            brainScoringService.triggerDuplicateCheckAsync(updated.getId());
-        }
-        triggerBuyerMatching(updated.getId());
+        triggerAnalyses(updated.getId());
         return annonceMapper.toResponse(updated);
     }
 
@@ -943,13 +933,21 @@ public class AnnonceService {
     }
 
     /**
-     * Acheteurs correspondant à l'annonce, calculés en arrière-plan une fois la transaction
-     * validée.
+     * Qualité, fraude, doublon et acheteurs compatibles, calculés en arrière-plan une fois
+     * l'annonce écrite en base : lancés plus tôt, ils ne la trouveraient pas.
      */
-    private void triggerBuyerMatching(Long annonceId) {
-        if (reverseMatchingService == null) {
-            return;
-        }
+    private void triggerAnalyses(Long annonceId) {
+        Runnable analyses =
+                () -> {
+                    if (brainScoringService != null) {
+                        brainScoringService.triggerScoringAsync(annonceId);
+                        brainScoringService.triggerFraudAsync(annonceId);
+                        brainScoringService.triggerDuplicateCheckAsync(annonceId);
+                    }
+                    if (reverseMatchingService != null) {
+                        reverseMatchingService.triggerAsync(annonceId);
+                    }
+                };
         if (org.springframework.transaction.support.TransactionSynchronizationManager
                 .isSynchronizationActive()) {
             org.springframework.transaction.support.TransactionSynchronizationManager
@@ -958,11 +956,11 @@ public class AnnonceService {
                                     .TransactionSynchronization() {
                                 @Override
                                 public void afterCommit() {
-                                    reverseMatchingService.triggerAsync(annonceId);
+                                    analyses.run();
                                 }
                             });
         } else {
-            reverseMatchingService.triggerAsync(annonceId);
+            analyses.run();
         }
     }
 }

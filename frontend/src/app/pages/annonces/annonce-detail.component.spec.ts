@@ -2,7 +2,7 @@ import type { Mock, MockedObject } from 'vitest';
 import { Component, Pipe, PipeTransform, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, of, throwError, EMPTY } from 'rxjs';
+import { Observable, Subject, of, throwError, EMPTY } from 'rxjs';
 
 import { AnnonceDetailComponent } from './annonce-detail.component';
 import {
@@ -37,10 +37,12 @@ describe('AnnonceDetailComponent', () => {
   let component: AnnonceDetailComponent;
   let fixture: ComponentFixture<AnnonceDetailComponent>;
   let mockAnnonceApiService: AngularVitestPartialMock<AnnonceApiService>;
+  let tab: string | null = null;
   let mockRouter: AngularVitestPartialMock<Router>;
   let mockActivatedRoute: {
     paramMap: Observable<unknown>;
     snapshot: {
+      queryParamMap: { get: () => string | null };
       paramMap: {
         get: Mock;
       };
@@ -65,6 +67,8 @@ describe('AnnonceDetailComponent', () => {
   beforeEach(async () => {
     mockAnnonceApiService = {
       getById: vi.fn().mockName('AnnonceApiService.getById'),
+      getPublication: vi.fn().mockReturnValue(of({ openReports: 2 })),
+      work: vi.fn().mockReturnValue(of([])),
       printableSheet: vi.fn().mockName('AnnonceApiService.printableSheet')};
     mockRouter = {
       navigate: vi.fn().mockName('Router.navigate'),
@@ -72,6 +76,7 @@ describe('AnnonceDetailComponent', () => {
     mockActivatedRoute = {
       paramMap: of(null),
       snapshot: {
+        queryParamMap: { get: () => tab },
         paramMap: {
           get: vi.fn().mockReturnValue('1')}}};
 
@@ -131,6 +136,41 @@ describe('AnnonceDetailComponent', () => {
     component.ngOnInit();
 
     expect(component.error).toBe('Annonce introuvable');
+  });
+
+  it('opens on the buyers when online, on the publication when not, and on the tab of the link', () => {
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+    expect(component.tab).toBe('acheteurs');
+    expect(component.tabs.find(t => t.value === 'publication')!.badge).toBe(2);
+
+    mockAnnonceApiService.getById.mockReturnValue(of({ ...mockAnnonce, id: 2, status: AnnonceStatus.DRAFT }));
+    mockActivatedRoute.snapshot.paramMap.get.mockReturnValue('2');
+    component.loadAnnonce();
+    expect(component.tab).toBe('publication');
+
+    tab = 'photos';
+    component.loadAnnonce();
+    expect(component.tab).toBe('photos');
+    tab = null;
+  });
+
+  it('stays on the same tab, without a loading screen, when the listing is read again', () => {
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+    component.tab = 'bien';
+    const pending = new Subject<AnnonceResponse>();
+    mockAnnonceApiService.getById.mockReturnValue(pending);
+    component.loadAnnonce();
+    expect(component.loading).toBe(false);
+    pending.next({ ...mockAnnonce, status: AnnonceStatus.SUSPENDED });
+    expect(component.tab).toBe('bien');
+  });
+
+  it('keeps the tab in the address', () => {
+    component.selectTab('photos');
+    expect(component.tab).toBe('photos');
+    expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { onglet: 'photos' } }));
   });
 
   it('should navigate to edit page', () => {

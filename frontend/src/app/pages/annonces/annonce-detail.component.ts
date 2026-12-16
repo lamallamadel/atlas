@@ -2,14 +2,16 @@ import { MediaEmbedComponent } from '../../components/media-embed/media-embed.co
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { DsToastService } from '../../design-system/index';
 import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus } from '../../services/annonce-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { DateFormatPipe } from '../../pipes/date-format.pipe';
 import { conditionSentences, isRentType, categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
 import { ListingMapComponent } from '../../components/listing-map/listing-map.component';
-import { PriceFormatPipe } from '../../pipes/price-format.pipe';
-import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
+import { ListingActivityComponent } from '../../components/listing-activity.component';
+import { ListingThumbComponent } from '../../components/listing-thumb.component';
+import { ListingTrustComponent } from '../../components/listing-trust.component';
+import { WriteActionDirective } from '../../directives/write-action.directive';
 import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-panel.component';
 import { AnnonceBuyerMatchesComponent } from '../../components/annonce-buyer-matches.component';
 import { AnnoncePublicationPanelComponent } from '../../components/annonce-publication-panel.component';
@@ -20,6 +22,11 @@ import {
   DsCardComponent,
   DsSkeletonComponent,
   DsEmptyStateComponent,
+  DsTabsComponent,
+  DsIconComponent,
+  DsTab,
+  DsBadgeStatus,
+  EntityDetailLayoutComponent,
 } from '../../design-system/index';
 
 @Component({
@@ -29,13 +36,19 @@ import {
   imports: [
     MediaEmbedComponent,
     DateFormatPipe,
-    PriceFormatPipe,
+    RouterLink,
+    DsTabsComponent,
+    DsIconComponent,
+    EntityDetailLayoutComponent,
+    WriteActionDirective,
+    ListingActivityComponent,
+    ListingThumbComponent,
+    ListingTrustComponent,
     DsButtonComponent,
     DsBadgeComponent,
     DsCardComponent,
     DsSkeletonComponent,
     DsEmptyStateComponent,
-    AnnonceAiBadgesComponent,
     AnnonceVisionPanelComponent,
     AnnonceBuyerMatchesComponent,
     AnnoncePublicationPanelComponent,
@@ -57,7 +70,11 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
 
   get mapLabel(): string {
     const a = this.annonce;
-    return a ? [a.address, a.district, a.city].filter(Boolean).join(', ') || 'Position du bien' : '';
+    if (!a) return '';
+    const address = a.address ?? '';
+    // Le quartier et la ville sont souvent déjà dans l'adresse.
+    const rest = [a.district, a.city].filter((x): x is string => !!x && !address.toLowerCase().includes(x.toLowerCase()));
+    return [address, ...rest].filter(Boolean).join(', ') || 'Position du bien';
   }
 
   /** Conditions de location renseignées (vide pour une vente). */
@@ -89,6 +106,51 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
     return out;
   }
 
+  /** Le nombre de signalements de visiteurs à traiter s'affiche sur « Publication ». */
+  tabs: DsTab[] = [
+    { value: 'acheteurs', label: 'Acheteurs' },
+    { value: 'bien', label: 'Le bien' },
+    { value: 'photos', label: 'Photos et description' },
+    { value: 'publication', label: 'Publication' },
+  ];
+  tab = '';
+
+  /** L'onglet reste dans l'adresse : un lien ou un retour y ramène. */
+  selectTab(tab: string): void {
+    this.tab = tab;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { onglet: tab }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** En ligne : ses acheteurs d'abord. Hors ligne : ce qui manque pour la publier. */
+  private openTab(a: AnnonceResponse, sameListing: boolean): void {
+    const asked = this.route.snapshot.queryParamMap?.get('onglet');
+    if (asked && this.tabs.some(t => t.value === asked)) this.tab = asked;
+    else if (!sameListing || !this.tab) this.tab = a.status === AnnonceStatus.PUBLISHED ? 'acheteurs' : 'publication';
+  }
+
+  get price(): string {
+    return formatAnnoncePrice(this.annonce) || 'Prix à remplir';
+  }
+
+  get badge(): DsBadgeStatus {
+    const s = this.annonce?.status;
+    return s === AnnonceStatus.PUBLISHED ? 'active' : s === AnnonceStatus.SUSPENDED ? 'paused' : s === AnnonceStatus.ARCHIVED ? 'archived' : 'draft';
+  }
+
+  /** L'essentiel du bien à côté des acheteurs. */
+  get summary(): { label: string; value: string }[] {
+    const a = this.annonce!;
+    const size = [a.surface ? `${a.surface} m²` : '', a.rooms ? `${a.rooms} pièces` : '', a.bedrooms ? `${a.bedrooms} chambres` : ''].filter(Boolean).join(', ');
+    return [
+      { label: 'Quartier', value: [a.district, a.city].filter(Boolean).join(', ') },
+      { label: 'Surface', value: size },
+      { label: 'Équipements', value: (a.features ?? []).map(f => featureLabel(f)).join(', ') },
+      { label: 'Référence', value: `n° ${a.id}` },
+    ].filter(x => x.value);
+  }
+
+  /** Photo importée, quand l'annonce n'a pas de lien de photo. */
+  photo: string | null = null;
   annonce: AnnonceResponse | null = null;
   loading = false;
   error: string | null = null;
@@ -119,13 +181,24 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
     const annonceId = parseInt(id, 10);
     if (isNaN(annonceId)) { this.error = 'ID d\'annonce invalide'; return; }
 
-    this.loading = true;
+    // Même annonce relue après une action : l'écran reste en place.
+    const same = this.annonce?.id === annonceId;
+    this.loading = !same;
     this.error = null;
 
     this.annonceApiService.getById(annonceId).subscribe({
       next: (response) => {
         this.annonce = response;
         this.loading = false;
+        this.openTab(response, same);
+        this.photo = null;
+        this.annonceApiService.getPublication(annonceId).subscribe({
+          next: p => (this.tabs = this.tabs.map(t => (t.value === 'publication' ? { ...t, badge: p.openReports || undefined } : t))),
+          error: () => undefined,
+        });
+        if (!response.photos?.length) {
+          this.annonceApiService.work([annonceId]).subscribe({ next: w => (this.photo = w[0]?.photo ?? null), error: () => undefined });
+        }
         this.recentNavigationService.addRecentItem({
           id: String(response.id),
           type: 'annonce',

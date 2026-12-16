@@ -1,10 +1,12 @@
 <div class="an">
-  <ds-page-header eyebrow="Espace Pro" titleBefore="Mes" titleAccent="annonces" description="Vos biens, ce qu’il reste à faire et les acheteurs qui correspondent.">
-    <ng-container slot="actions">
+  <header class="an-head">
+    <h1>Annonces</h1>
+    <p class="an-count" role="status">@if (!failed() && page(); as p) { {{ p.totalElements }} {{ p.totalElements > 1 ? 'annonces' : 'annonce' }} }</p>
+    <div class="an-tools">
       <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImport()">Importer depuis Excel</ds-button>
       <ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="create()">Nouvelle annonce</ds-button>
-    </ng-container>
-  </ds-page-header>
+    </div>
+  </header>
 
   <div class="an-bar">
     <ds-filter-bar label="des annonces" [filters]="scopes()" [activeFilter]="scope()" [searchValue]="search" searchPlaceholder="Ville, quartier, n° ou titre"
@@ -41,10 +43,6 @@
     </div>
   }
 
-  <p class="an-count" role="status">
-    @if (!failed() && page(); as p) { {{ p.totalElements }} {{ p.totalElements > 1 ? 'annonces' : 'annonce' }} }
-  </p>
-
   @if (failed()) {
     <div class="an-failed" role="alert">
       <p>Les annonces n’ont pas pu être chargées.</p>
@@ -72,7 +70,7 @@
                 <span class="an-row__main">
                   <strong>{{ a.title }}</strong>
                   <span class="an-muted">{{ place(a) }}</span>
-                  <app-annonce-ai-badges [annonce]="a" [compact]="true"></app-annonce-ai-badges>
+                  @if (a.toCheck) { <app-annonce-ai-badges [annonce]="a"></app-annonce-ai-badges> }
                 </span>
                 <strong class="an-row__price">{{ price(a) }}</strong>
                 <span class="an-row__status"><ds-badge [status]="badge(a.status)" size="sm" [showDot]="false">{{ statusLabel(a.status) }}</ds-badge></span>
@@ -98,7 +96,7 @@
             <strong class="an-card__price">{{ price(a) }}</strong>
             <a class="an-card__title" [routerLink]="['/pro/annonces', a.id]">{{ a.title }}</a>
             <span class="an-muted">{{ place(a) }}</span>
-            <app-annonce-ai-badges [annonce]="a" [compact]="true"></app-annonce-ai-badges>
+            @if (a.toCheck) { <app-annonce-ai-badges [annonce]="a"></app-annonce-ai-badges> }
             <span class="an-card__work"><strong>{{ buyers(a) }}</strong><span class="an-muted">{{ todo(a) }}</span></span>
           </div>
         </li>

@@ -25,6 +25,7 @@ test('Atlas suspend une annonce signalée que l’agence avait laissée en ligne
   // 2. L'agence l'écarte : l'annonce reste en ligne.
   await connecter(page, admin);
   await page.goto(`/pro/annonces/${annonce.id}`);
+  await page.getByRole('tab', { name: 'Publication 1' }).click();
   await page.getByRole('button', { name: 'Écarter' }).click();
   await expect(page.getByText('Écarté par')).toBeVisible();
   expect((await page.request.get(portail)).status()).toBe(200);

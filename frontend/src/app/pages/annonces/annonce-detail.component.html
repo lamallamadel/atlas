@@ -1,188 +1,143 @@
-<div class="ad-detail-page">
-
-  <!-- ── Header ── -->
-  <div class="ad-detail-header">
-    <button class="ad-back-btn" (click)="goBack()" aria-label="Retourner à la liste des annonces">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      Annonces
-    </button>
-
+@if (error && !annonce) {
+  <div class="ad-missing">
+    <ds-empty-state icon="home" [title]="error" [description]="error === 'Annonce introuvable' ? 'Elle n’existe pas ou a été supprimée.' : 'Réessayez dans un instant.'"></ds-empty-state>
+    <ds-button variant="marine" size="md" (dsClick)="goBack()">Retour aux annonces</ds-button>
+  </div>
+} @else {
+<ds-entity-detail-layout [rightSlot]="false" [leftSlot]="false" [breadcrumbSlot]="false">
+  <div slot="topbar" class="ad-line">
+    <a class="ad-back" routerLink="/pro/annonces"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Annonces</a>
     @if (annonce) {
-      <div class="ad-detail-header__actions">
-        <ds-button variant="ghost" size="sm" prefixIcon="file-pdf" [loading]="printing" [disabled]="printing"
-          (dsClick)="printSheet()">
-          Imprimer la fiche
-        </ds-button>
-        <ds-button variant="ghost" size="sm" (click)="editAnnonce()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          Modifier
-        </ds-button>
+      <h1 class="ad-name">{{ annonce.title }}</h1>
+      <ds-badge [status]="badge" size="sm" [showDot]="false">{{ statusLabel(annonce.status) }}</ds-badge>
+      <strong class="ad-price">{{ price }}</strong>
+      <div class="ad-end">
+        <ds-button variant="ghost" size="sm" prefixIcon="file-pdf" [loading]="printing" [disabled]="printing" (dsClick)="printSheet()">Imprimer la fiche</ds-button>
+        @if (annonce.status === AnnonceStatus.PUBLISHED) {
+          <a class="ad-btn" [routerLink]="['/annonces', annonce.id]" target="_blank" rel="noopener"><ds-icon name="eye" [size]="16" aria-hidden="true"></ds-icon>Voir sur le portail</a>
+        }
+        <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="edit" (dsClick)="editAnnonce()">Modifier</ds-button>
       </div>
     }
   </div>
 
-  <!-- ── Loading ── -->
-  @if (loading) {
-    <div class="ad-detail-skeleton">
-      <ds-skeleton variant="text" width="40%" height="28px"></ds-skeleton>
-      <ds-skeleton variant="text" width="20%" height="18px" style="margin-top:8px"></ds-skeleton>
-      <div class="ad-detail-grid" style="margin-top:24px">
-        @for (i of [1,2,3,4]; track i) {
-          <ds-skeleton variant="card" height="120px"></ds-skeleton>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- ── Erreur ── -->
-  @if (error && !loading) {
-    <ds-empty-state
-      icon="alert-circle"
-      title="Annonce introuvable"
-      [description]="error"
-      ctaLabel="Réessayer"
-      (ctaClick)="loadAnnonce()">
-    </ds-empty-state>
-  }
-
-  <!-- ── Contenu ── -->
-  @if (!loading && !error && annonce) {
-
-    <!-- Titre + statut -->
-    <div class="ad-detail-title-row">
-      <div>
-        <h1 class="ad-detail-title">{{ annonce.title }}</h1>
-        <p class="ad-detail-meta">
-          @if (annonce.city) { <span>{{ annonce.city }}</span> }
-          @if (annonce.city && annonce.category) { <span class="ad-sep">·</span> }
-          @if (annonce.category) { <span>{{ categoryLabel(annonce.category) }}</span> }
+  <div slot="center" class="ad-center">
+    @if (loading || !annonce) {
+      <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
+    } @else {
+      @if (annonce.toCheck) {
+        <p class="ad-check" role="status">
+          <ds-icon name="alert-circle" [size]="16" aria-hidden="true"></ds-icon>
+          <span>{{ annonce.duplicateOfId ? 'Cette annonce ressemble à une autre.' : 'Cette annonce présente un risque de fraude.' }}</span>
+          <a [routerLink]="['/pro/annonces/a-verifier']" [queryParams]="{ id: annonce.id }">Vérifier l’annonce</a>
         </p>
-      </div>
-      <ds-badge status="neutral">{{ statusLabel(annonce.status) }}</ds-badge>
-    </div>
+      }
+      <ds-tabs label="Parties de la fiche" [tabs]="tabs" [activeTab]="tab" (tabChange)="selectTab($event)"></ds-tabs>
 
-    <!-- ── Grid d'infos ── -->
-    <div class="ad-detail-grid">
-
-      <!-- Essentiel -->
-      <ds-card elevation="xs" class="ad-info-card">
-        <div class="ad-card-label">Prix</div>
-        <div class="ad-card-value ad-card-value--price">
-          {{ annonce.price !== undefined ? (annonce.price | priceFormat:annonce.currency) : '—' }}
+      @if (tab === 'acheteurs') {
+        <div class="ad-three">
+          <ds-card [pad]="true" elevation="xs">
+            <section aria-labelledby="ad-sum">
+              <h2 class="ad-title" id="ad-sum">Le bien</h2>
+              <app-listing-thumb class="ad-photo" [url]="annonce.photos?.[0]" [media]="photo"></app-listing-thumb>
+              <dl class="ad-facts ad-facts--one">
+                @for (f of summary; track f.label) { <div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div> }
+              </dl>
+            </section>
+          </ds-card>
+          <app-annonce-buyer-matches [annonceId]="annonce.id"></app-annonce-buyer-matches>
+          <app-listing-activity [annonceId]="annonce.id"></app-listing-activity>
         </div>
-      </ds-card>
+      }
 
-      <ds-card elevation="xs" class="ad-info-card">
-        <div class="ad-card-label">Référence</div>
-        <div class="ad-card-value">#{{ annonce.id }}</div>
-      </ds-card>
-
-      <ds-card elevation="xs" class="ad-info-card">
-        <div class="ad-card-label">Créé le</div>
-        <div class="ad-card-value">{{ annonce.createdAt | dateFormat }}</div>
-        <div class="ad-card-label" style="margin-top:12px">Créé par</div>
-        <div class="ad-card-value">{{ annonce.createdBy || '—' }}</div>
-      </ds-card>
-
-      <ds-card elevation="xs" class="ad-info-card">
-        <div class="ad-card-label">Modifié le</div>
-        <div class="ad-card-value">{{ annonce.updatedAt | dateFormat }}</div>
-        <div class="ad-card-label" style="margin-top:12px">Modifié par</div>
-        <div class="ad-card-value">{{ annonce.updatedBy || '—' }}</div>
-      </ds-card>
-
-    </div>
-
-    <!-- Caractéristiques déclarées -->
-    @if (facts.length > 0 || (annonce.features && annonce.features.length > 0)) {
-      <ds-card elevation="xs" class="ad-description-card">
-        <h2 class="ad-section-title">Caractéristiques</h2>
-        <dl class="ad-facts" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 24px;margin:0">
-          @for (f of facts; track f.label) {
-            <div><dt class="ad-card-label">{{ f.label }}</dt><dd class="ad-card-value" style="margin:0">{{ f.value }}</dd></div>
-          }
-        </dl>
-        @if (annonce.features && annonce.features.length > 0) {
-          <h3 class="ad-card-label" style="margin:20px 0 8px">Équipements</h3>
-          <ul style="display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0">
-            @for (code of annonce.features; track code) {
-              <li><ds-badge status="neutral">{{ featureLabel(code) }}</ds-badge></li>
+      @if (tab === 'bien') {
+        <div class="ad-cols">
+          <div class="ad-col">
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="ad-facts">
+                <h2 class="ad-title" id="ad-facts">Caractéristiques</h2>
+                <dl class="ad-facts">
+                  @if (annonce.category) { <div><dt>Catégorie</dt><dd>{{ categoryLabel(annonce.category) }}</dd></div> }
+                  @for (f of facts; track f.label) { <div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div> }
+                </dl>
+                @if (annonce.features?.length) {
+                  <h3 class="ad-sub">Équipements</h3>
+                  <ul class="ad-tags">@for (code of annonce.features; track code) { <li><ds-badge status="neutral" size="sm" [showDot]="false">{{ featureLabel(code) }}</ds-badge></li> }</ul>
+                }
+              </section>
+            </ds-card>
+            @if (conditions.length) {
+              <ds-card [pad]="true" elevation="xs">
+                <section aria-labelledby="ad-cond">
+                  <h2 class="ad-title" id="ad-cond">Conditions de location</h2>
+                  <ul class="ad-list">@for (c of conditions; track c) { <li>{{ c }}</li> }</ul>
+                </section>
+              </ds-card>
             }
-          </ul>
-        }
-      </ds-card>
-    }
-
-    @if (annonce.videoUrl) {
-      <ds-card elevation="xs" class="ad-description-card">
-        <h2 class="ad-section-title">Vidéo</h2>
-        <app-media-embed [url]="annonce.videoUrl" kind="video" title="Vidéo de l’annonce"></app-media-embed>
-      </ds-card>
-    }
-    @if (annonce.virtualTourUrl) {
-      <ds-card elevation="xs" class="ad-description-card">
-        <h2 class="ad-section-title">Visite 3D</h2>
-        <app-media-embed [url]="annonce.virtualTourUrl" kind="tour" title="Visite 3D de l’annonce"></app-media-embed>
-      </ds-card>
-    }
-
-    @if (hasPoint) {
-      <ds-card elevation="xs" class="ad-description-card">
-        <h2 class="ad-section-title">Localisation</h2>
-        <app-listing-map [latitude]="annonce.latitude!" [longitude]="annonce.longitude!" precision="EXACT" [label]="mapLabel"></app-listing-map>
-        <p class="ad-card-label" style="margin-top:8px">
-          {{ annonce.locationPrecision === 'EXACT'
-              ? 'Sur le portail : position exacte.'
-              : 'Sur le portail : zone approximative d’environ 300 m, le point exact n’est pas publié.' }}
-        </p>
-      </ds-card>
-    }
-
-    @if (conditions.length > 0) {
-      <ds-card elevation="xs" class="ad-description-card">
-        <h2 class="ad-section-title">Conditions de location</h2>
-        <ul style="margin:0;padding-left:20px;display:grid;gap:4px">
-          @for (c of conditions; track c) { <li>{{ c }}</li> }
-        </ul>
-      </ds-card>
-    }
-
-    <!-- Publication : qualité, doublon/fraude, publier · suspendre · archiver -->
-    <app-annonce-publication-panel #publication [annonceId]="annonce.id" (changed)="loadAnnonce()"></app-annonce-publication-panel>
-
-    <!-- Signalements des visiteurs du portail : écarter ou suspendre l'annonce -->
-    <app-annonce-reports-panel [annonceId]="annonce.id" (annonceSuspended)="loadAnnonce()"></app-annonce-reports-panel>
-
-    <!-- Analyse IA (score, fraude, doublon) -->
-    <app-annonce-ai-badges [annonce]="annonce"></app-annonce-ai-badges>
-
-    <!-- Photos : lecture par IA (pièces, équipements, mobilier, état…) et description proposée -->
-    <app-annonce-vision-panel [annonceId]="annonce.id" (descriptionApplied)="loadAnnonce()" (photosChanged)="publication.load()"></app-annonce-vision-panel>
-
-    <!-- Dossiers acheteurs dont les critères correspondent à ce bien -->
-    <app-annonce-buyer-matches [annonceId]="annonce.id"></app-annonce-buyer-matches>
-
-    <!-- Description -->
-    @if (annonce.description) {
-      <ds-card elevation="xs" class="ad-description-card">
-        <h2 class="ad-section-title">Description</h2>
-        <p class="ad-description">{{ annonce.description }}</p>
-      </ds-card>
-    }
-
-    <!-- Photos -->
-    @if (annonce.photos && annonce.photos.length > 0) {
-      <ds-card elevation="xs" class="ad-photos-card">
-        <h2 class="ad-section-title">Photos ({{ annonce.photos.length }})</h2>
-        <div class="ad-photos-grid">
-          @for (photo of annonce.photos; track photo) {
-            <div class="ad-photo-thumb">
-              <img [src]="photo" [alt]="'Photo de ' + annonce.title" loading="lazy" />
-            </div>
-          }
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="ad-media">
+                <h2 class="ad-title" id="ad-media">Vidéo et visite 3D</h2>
+                @if (annonce.videoUrl) { <app-media-embed [url]="annonce.videoUrl" kind="video" title="Vidéo de l’annonce"></app-media-embed> }
+                @if (annonce.virtualTourUrl) { <app-media-embed [url]="annonce.virtualTourUrl" kind="tour" title="Visite 3D de l’annonce"></app-media-embed> }
+                @if (!annonce.videoUrl && !annonce.virtualTourUrl) { <p class="ad-muted">Aucun lien. Ajoutez-en un avec « Modifier ».</p> }
+              </section>
+            </ds-card>
+          </div>
+          <div class="ad-col">
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="ad-place">
+                <h2 class="ad-title" id="ad-place">Emplacement</h2>
+                @if (annonce.address || annonce.district || annonce.city) { <p class="ad-strong">{{ mapLabel }}</p> }
+                @if (hasPoint) {
+                  <app-listing-map [latitude]="annonce.latitude!" [longitude]="annonce.longitude!" precision="EXACT" [label]="mapLabel"></app-listing-map>
+                  <p class="ad-muted">{{ annonce.locationPrecision === 'EXACT' ? 'Sur le portail : position exacte.' : 'Le portail montre une zone d’environ 300 m. Le point exact reste dans l’agence.' }}</p>
+                } @else { <p class="ad-muted">Pas de position sur la carte. Placez-la avec « Modifier ».</p> }
+              </section>
+            </ds-card>
+            <app-listing-activity [annonceId]="annonce.id" part="mandate"></app-listing-activity>
+          </div>
         </div>
-      </ds-card>
-    }
+      }
 
-  }
-</div>
+      @if (tab === 'photos') {
+        <div class="ad-cols">
+          <app-annonce-vision-panel [annonceId]="annonce.id" (descriptionApplied)="loadAnnonce()"></app-annonce-vision-panel>
+          <ds-card [pad]="true" elevation="xs">
+            <section aria-labelledby="ad-desc">
+              <h2 class="ad-title" id="ad-desc">Description en cours</h2>
+              @if (annonce.description) { <p class="ad-description">{{ annonce.description }}</p> }
+              @else { <p class="ad-muted">Pas encore de description. Analysez les photos, ou écrivez-la avec « Modifier » : l’IA peut proposer un texte.</p> }
+            </section>
+          </ds-card>
+        </div>
+      }
+
+      @if (tab === 'publication') {
+        <div class="ad-cols">
+          <div class="ad-col">
+            <app-annonce-publication-panel [annonceId]="annonce.id" (changed)="loadAnnonce()"></app-annonce-publication-panel>
+            <app-annonce-reports-panel [annonceId]="annonce.id" (annonceSuspended)="loadAnnonce()"></app-annonce-reports-panel>
+          </div>
+          <div class="ad-col">
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="ad-trust">
+                <h2 class="ad-title" id="ad-trust">Vérifications</h2>
+                <app-listing-trust [annonce]="annonce" [detailed]="true"></app-listing-trust>
+              </section>
+            </ds-card>
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="ad-hist">
+                <h2 class="ad-title" id="ad-hist">Suivi</h2>
+                <dl class="ad-facts ad-facts--one">
+                  <div><dt>Créée</dt><dd>{{ annonce.createdAt | dateFormat }}@if (annonce.createdBy) { <span class="ad-muted">par {{ annonce.createdBy }}</span> }</dd></div>
+                  <div><dt>Modifiée</dt><dd>{{ annonce.updatedAt | dateFormat }}@if (annonce.updatedBy) { <span class="ad-muted">par {{ annonce.updatedBy }}</span> }</dd></div>
+                </dl>
+              </section>
+            </ds-card>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</ds-entity-detail-layout>
+}

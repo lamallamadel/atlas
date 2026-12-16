@@ -1,165 +1,46 @@
-/* ====================================================================
-   ATLASIA DS — Annonce Detail (Phase 5)
-   100% tokens --ds-*, CSS plat (sans nesting SCSS).
-   ==================================================================== */
+:host { display: block; }
+.ad-missing { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-12) var(--ds-space-4); }
 
-.ad-detail-page {
-  max-width: var(--ds-content-md, 900px);
-  margin: 0 auto;
-  padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-12);
-}
+/* En-tête : le bien, son prix, son état, et quoi en faire. */
+.ad-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; width: 100%; min-width: 0; }
+.ad-back { padding: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--ds-text-muted); text-decoration: none; }
+.ad-back:hover { color: var(--ds-marine); }
+.ad-name { margin: 0; padding: 4px 0; line-height: 32px; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine); overflow-wrap: anywhere; }
+.ad-price { font-size: 16px; color: var(--ds-text); }
+.ad-end { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-marine); font-size: 13px; font-weight: 600; text-decoration: none; }
+.ad-btn:hover { background: var(--ds-surface-offset); }
+.ad-back:focus-visible, .ad-btn:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+.ad-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: var(--ds-radius-md); background: var(--ds-error-hl); font-size: 14px; color: var(--ds-text); }
+.ad-check ds-icon { color: var(--ds-error); }
+.ad-check a { min-height: 0; padding: 0; font-weight: 700; color: var(--ds-error); }
 
-/* ── En-tête ─────────────────────────────────────────────────────── */
-.ad-detail-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--ds-space-6);
-  flex-wrap: wrap;
-  gap: var(--ds-space-3);
-}
+.ad-center { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ad-three, .ad-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.ad-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ad-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--ds-marine); }
+.ad-sub { margin: 18px 0 8px; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
+.ad-photo { width: 100%; height: 150px; margin-bottom: 14px; }
+.ad-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 20px; }
+.ad-facts--one { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ad-facts dt { font-size: 12px; color: var(--ds-text-muted); }
+.ad-facts dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+.ad-facts dd .ad-muted { display: block; font-weight: 400; }
+.ad-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ad-list { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: 14px; }
+.ad-strong { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.ad-muted { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ds-text-muted); }
+.ad-description { margin: 0; font-size: 14px; line-height: 1.65; white-space: pre-line; color: var(--ds-text); overflow-wrap: anywhere; }
 
-.ad-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 0;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ds-text-muted);
-  transition: color var(--ds-transition-fast);
+/* Largeur réellement disponible (menu latéral déduit). Sur téléphone, les acheteurs d'abord. */
+@container ds-detail (max-width: 719px) { .ad-three > ds-card { order: 1; } }
+@container ds-detail (min-width: 720px) {
+  .ad-three { grid-template-columns: minmax(200px, 1fr) minmax(0, 2.2fr); }
+  .ad-three > app-listing-activity { grid-column: 2; }
 }
-.ad-back-btn:hover { color: var(--ds-marine); }
-.ad-back-btn:focus-visible {
-  outline: 2px solid var(--ds-marine);
-  outline-offset: 4px;
-  border-radius: 4px;
+@container ds-detail (min-width: 900px) { .ad-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+@container ds-detail (min-width: 1080px) {
+  .ad-three { grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) minmax(250px, 290px); }
+  .ad-three > app-listing-activity { grid-column: auto; }
 }
-
-.ad-detail-header__actions { display: flex; gap: var(--ds-space-2); }
-
-/* ── Skeleton ────────────────────────────────────────────────────── */
-.ad-detail-skeleton { display: flex; flex-direction: column; gap: var(--ds-space-3); }
-
-/* ── Titre + statut ──────────────────────────────────────────────── */
-.ad-detail-title-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ds-space-4);
-  margin-bottom: var(--ds-space-7);
-  flex-wrap: wrap;
-}
-
-.ad-detail-title {
-  font-family: var(--ds-font-display, var(--ds-font-body));
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--ds-text);
-  margin: 0 0 4px;
-  letter-spacing: -0.3px;
-  line-height: 1.25;
-}
-
-.ad-detail-meta {
-  font-size: 13.5px;
-  color: var(--ds-text-muted);
-  margin: 0;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.ad-sep { opacity: 0.4; }
-
-/* ── Grille d'infos ──────────────────────────────────────────────── */
-.ad-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--ds-space-3);
-  margin-bottom: var(--ds-space-5);
-}
-
-.ad-info-card {
-  padding: var(--ds-space-4) var(--ds-space-5);
-}
-
-.ad-card-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--ds-text-faint);
-  margin-bottom: 4px;
-}
-
-.ad-card-value {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ds-text);
-}
-.ad-card-value.ad-card-value--price {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ds-marine);
-}
-
-/* ── Description / Photos ────────────────────────────────────────── */
-.ad-description-card,
-.ad-photos-card {
-  padding: var(--ds-space-5);
-  margin-bottom: var(--ds-space-4);
-}
-
-.ad-section-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--ds-text-faint);
-  margin: 0 0 var(--ds-space-3);
-}
-
-.ad-description {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--ds-text);
-  margin: 0;
-  white-space: pre-line;
-}
-
-.ad-photos-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: var(--ds-space-2);
-}
-
-.ad-photo-thumb {
-  aspect-ratio: 4 / 3;
-  border-radius: var(--ds-radius-md, 8px);
-  overflow: hidden;
-  background: var(--ds-surface-offset);
-  border: 1px solid var(--ds-divider);
-  cursor: zoom-in;
-  transition: transform 150ms, box-shadow 150ms;
-}
-.ad-photo-thumb:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(13,44,74,.12); }
-.ad-photo-thumb img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* ── Mobile ──────────────────────────────────────────────────────── */
-@media (max-width: 640px) {
-  .ad-detail-page { padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-8); }
-  .ad-detail-title { font-size: 18px; }
-  .ad-detail-grid { grid-template-columns: 1fr 1fr; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ad-photo-thumb { transition: none; }
-}
+@media (max-width: 640px) { .ad-name { flex: 1 1 100%; } .ad-end { margin-inline-start: 0; } }

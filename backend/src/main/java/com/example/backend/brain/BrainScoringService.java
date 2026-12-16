@@ -17,7 +17,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class BrainScoringService {
@@ -43,18 +46,33 @@ public class BrainScoringService {
         this.cacheManager = cacheManager;
     }
 
-    /** La fiche lue juste après l'enregistrement est en cache sans ces résultats : on la retire. */
+    /** La fiche lue pendant le calcul est en cache sans ces résultats : on la retire. */
     private void save(Annonce annonce) {
         annonceRepository.save(annonce);
-        org.springframework.cache.Cache cache =
-                cacheManager != null ? cacheManager.getCache("annonce") : null;
-        if (cache != null) {
-            cache.evict(annonce.getId() + "_" + annonce.getOrgId());
+        Runnable evict =
+                () -> {
+                    org.springframework.cache.Cache cache =
+                            cacheManager != null ? cacheManager.getCache("annonce") : null;
+                    if (cache != null) {
+                        cache.evict(annonce.getId() + "_" + annonce.getOrgId());
+                    }
+                };
+        // Après l'écriture : retirée avant, elle serait relue et remise en cache à l'identique.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            evict.run();
+                        }
+                    });
+        } else {
+            evict.run();
         }
     }
 
     @Async("brainTaskExecutor")
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void triggerScoringAsync(Long annonceId) {
         try {
             Annonce annonce = annonceRepository.findById(annonceId).orElse(null);
@@ -104,7 +122,7 @@ public class BrainScoringService {
     }
 
     @Async("brainTaskExecutor")
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void triggerDuplicateCheckAsync(Long annonceId) {
         try {
             Annonce annonce = annonceRepository.findById(annonceId).orElse(null);
@@ -147,7 +165,7 @@ public class BrainScoringService {
     }
 
     @Async("brainTaskExecutor")
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void triggerFraudAsync(Long annonceId) {
         try {
             Annonce annonce = annonceRepository.findById(annonceId).orElse(null);

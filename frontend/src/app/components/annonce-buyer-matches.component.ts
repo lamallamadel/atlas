@@ -7,6 +7,7 @@ import {
   DsButtonComponent,
   DsCardComponent,
   DsEmptyStateComponent,
+  DsFilterChipComponent,
   DsIconComponent,
   DsSkeletonComponent,
   DsToastService,
@@ -37,8 +38,10 @@ export const REPLY_LABELS: Record<ReplyIntent, { label: string; status: DsBadgeS
 
 /** Une visite peut être planifiée tant que le client n'a pas refusé et qu'aucune n'existe. */
 export function canPlanVisit(m: BuyerMatch): boolean {
-  return !!m.replyIntent && m.replyIntent !== 'PAS_INTERESSE' && !m.visitAppointmentId;
+  return m.status !== 'DISMISSED' && m.replyIntent !== 'PAS_INTERESSE' && !m.visitAppointmentId;
 }
+
+export type BuyerScope = 'all' | 'replied' | 'toNotify';
 
 /** Ordre d'affichage : écartés en dernier, puis score décroissant. */
 export function sortMatches(list: BuyerMatch[]): BuyerMatch[] {
@@ -67,6 +70,7 @@ export function sortMatches(list: BuyerMatch[]): BuyerMatch[] {
     DsButtonComponent,
     DsCardComponent,
     DsEmptyStateComponent,
+    DsFilterChipComponent,
     DsIconComponent,
     DsSkeletonComponent,
   ],
@@ -100,6 +104,12 @@ export class AnnonceBuyerMatchesComponent implements OnInit {
   readonly canPlanVisit = canPlanVisit;
 
   readonly active = computed(() => this.matches().filter((m) => m.status !== 'DISMISSED'));
+  /** Acheteurs affichés : tous, ceux qui ont répondu, ou ceux à qui le bien n'a pas été proposé. */
+  readonly scope = signal<BuyerScope>('all');
+  readonly shown = computed(() => {
+    const scope = this.scope();
+    return this.active().filter((m) => scope === 'all' || (scope === 'replied' ? !!m.replyIntent : !m.pitchedAt && !m.replyIntent && !m.visitAppointmentId));
+  });
   readonly dismissed = computed(() => this.matches().filter((m) => m.status === 'DISMISSED'));
   readonly newCount = computed(() => this.matches().filter((m) => m.status === 'NEW').length);
   readonly scoreStatus = scoreStatus;

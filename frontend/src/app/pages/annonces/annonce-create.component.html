@@ -99,7 +99,7 @@
         <ds-card [pad]="true" elevation="xs">
           <section class="nc-stack" aria-labelledby="nc-checks">
             <h2 class="nc-title" id="nc-checks">Vérifications</h2>
-            <dl class="nc-checks" aria-live="polite" [class.nc-checks--busy]="checking()">
+            <dl class="nc-checks" aria-live="polite" [attr.aria-busy]="checking()">
               <div>
                 <dt>Risque de fraude</dt>
                 @if (checks()?.fraud; as f) {

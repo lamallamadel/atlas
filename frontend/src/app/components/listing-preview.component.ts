@@ -56,6 +56,7 @@ import { sortMatches } from './annonce-buyer-matches.component';
     .lp { display: flex; flex-direction: column; gap: 16px; }
     .lp-photo { width: 100%; height: 150px; }
     .lp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .lp-head ds-badge { flex: none; white-space: nowrap; }
     .lp-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.35; color: var(--ds-marine); overflow-wrap: anywhere; }
     .lp-price { display: block; margin-top: 4px; font-size: 16px; color: var(--ds-text); }
     .lp-muted { display: block; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ds-text-muted); }

@@ -45,7 +45,7 @@ export function fraudStatus(statut: string | null | undefined): DsBadgeStatus {
     .lt div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .lt dt { color: var(--ds-text-muted); }
     .lt dd { margin: 0; display: flex; align-items: center; gap: 8px; }
-    .lt a { font-weight: 600; color: var(--ds-marine); }
+    .lt a { min-height: 0; padding: 0; font-weight: 600; color: var(--ds-marine); }
     .lt-why { margin: 12px 0 0; padding-inline-start: 18px; font-size: 13px; line-height: 1.5; color: var(--ds-text); }
     .lt-muted { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ds-text-muted); }
     p.lt-muted { margin-top: 12px; }

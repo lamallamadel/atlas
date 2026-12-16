@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour le rattachement des tests aux domaines  
 > **Responsable** : Adel  
-> **Dernière vérification** : générée sur `master` au commit `42902ae7`  
+> **Dernière vérification** : générée sur `master` au commit `3a6be362`  
 > **Dépendances** :  
 - `02_fonctionnel/01_exigences.md` (priorités), `02_fonctionnel/specs/` (exigences et états)  
 - `02_criteres_acceptation.md` (critères reliés à un test précis)
@@ -23,7 +23,7 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 | Pipeline démo B2B | — | non numérotées | 1 classes, 4 cas | 1 | 0 |
 | Portail public | SF-01 | 12 / 12 | 5 classes, 19 cas | 9 | 2 |
 | Vitrine B2B | SF-02 | 6 / 6 | 0 classes, 0 cas | 8 | 0 |
-| Publication des annonces | SF-05 | 9 / 9 | 18 classes, 179 cas | 17 | 1 |
+| Publication des annonces | SF-05 | 13 / 13 | 21 classes, 193 cas | 20 | 1 |
 | Propriétaire et bourse aux mandats | SF-06 | non numérotées | 7 classes, 49 cas | 5 | 1 |
 | Document et signature du mandat | SF-07 | 10 / 11 | 12 classes, 59 cas | 12 | 3 |
 | Modules, paliers et abonnement | SF-08 | non numérotées | 5 classes, 26 cas | 4 | 2 |
@@ -126,10 +126,14 @@ Parcours Playwright : aucun.
 | EX-ANN-007 | Livré |
 | EX-ANN-008 | Livré |
 | EX-ANN-009 | Livré |
+| EX-ANN-010 | Livré |
+| EX-ANN-011 | Livré |
+| EX-ANN-012 | Livré |
+| EX-ANN-013 | Livré |
 
-Tests backend : `AnnonceConditionsTest` (4), `AnnonceFeaturesBackendE2ETest` (14), `PublicLocationTest` (4), `AnnonceBackendE2ETest` (45), `AnnonceBuyerMatchBackendE2ETest` (3), `AnnonceControllerTest` (17), `AnnonceMediaBackendE2ETest` (7), `AnnoncePitchBackendE2ETest` (5), `AnnoncePublicationBackendE2ETest` (6), `AnnonceReportBackendE2ETest` (5), `AnnonceTypeTest` (5), `ListingImportBackendE2ETest` (7), `ListingImportValuesTest` (4), `ReportedListingsBackendE2ETest` (9), `AnnonceRepositoryTest` (9), `AnnonceMediaServiceTest` (5), `AnnonceQualityServiceTest` (8), `AnnonceServiceTest` (22).
+Tests backend : `AnnonceConditionsTest` (4), `AnnonceFeaturesBackendE2ETest` (14), `PublicLocationTest` (4), `AnnonceBackendE2ETest` (45), `AnnonceBuyerMatchBackendE2ETest` (3), `AnnonceControllerTest` (17), `AnnonceMediaBackendE2ETest` (7), `AnnoncePitchBackendE2ETest` (5), `AnnoncePublicationBackendE2ETest` (6), `AnnonceReportBackendE2ETest` (5), `AnnonceTypeTest` (5), `ListingAnalysisBackendE2ETest` (1), `ListingAssistBackendE2ETest` (7), `ListingWorkBackendE2ETest` (6), `ListingImportBackendE2ETest` (7), `ListingImportValuesTest` (4), `ReportedListingsBackendE2ETest` (9), `AnnonceRepositoryTest` (9), `AnnonceMediaServiceTest` (5), `AnnonceQualityServiceTest` (8), `AnnonceServiceTest` (22).
 
-Specs Vitest : `annonce-ai-badges.component.spec.ts`, `annonce-api.service.spec.ts`, `annonce-bulk.service.spec.ts`, `annonce-buyer-matches.component.spec.ts`, `annonce-create.component.spec.ts`, `annonce-detail.component.spec.ts`, `annonce-format.spec.ts`, `annonce-pitch-composer.component.spec.ts`, `annonce-publication-panel.component.spec.ts`, `annonce-referentials.spec.ts`, `annonce-reports-panel.component.spec.ts`, `annonce-vision-panel.component.spec.ts`, `annonce-visit-planner.component.spec.ts`, `annonces.component.spec.ts`, `listing-import-dialog.component.spec.ts`, `listing-map.component.spec.ts`, `visit-booking-panel.component.spec.ts`.
+Specs Vitest : `annonce-ai-badges.component.spec.ts`, `annonce-api.service.spec.ts`, `annonce-bulk.service.spec.ts`, `annonce-buyer-matches.component.spec.ts`, `annonce-create.component.spec.ts`, `annonce-detail.component.spec.ts`, `annonce-format.spec.ts`, `annonce-pitch-composer.component.spec.ts`, `annonce-publication-panel.component.spec.ts`, `annonce-referentials.spec.ts`, `annonce-reports-panel.component.spec.ts`, `annonce-vision-panel.component.spec.ts`, `annonce-visit-planner.component.spec.ts`, `annonces-to-check.component.spec.ts`, `annonces.component.spec.ts`, `listing-activity.component.spec.ts`, `listing-import-dialog.component.spec.ts`, `listing-map.component.spec.ts`, `listing-todo.spec.ts`, `visit-booking-panel.component.spec.ts`.
 
 Parcours Playwright : `04-agent-annonce-publiee.spec`.
 
