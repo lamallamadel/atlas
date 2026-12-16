@@ -56,7 +56,7 @@ public class PublicLeadService {
             "J'accepte d'être recontacté(e) au sujet de ma demande, par téléphone, WhatsApp"
                     + " ou e-mail.";
 
-    static final String SOURCE_PORTAIL = "PORTAIL";
+    public static final String SOURCE_PORTAIL = "PORTAIL";
     static final String SOURCE_VITRINE = "VITRINE";
 
     private final AnnonceRepository annonceRepository;

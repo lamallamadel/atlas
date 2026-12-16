@@ -91,6 +91,20 @@ public class BrainVisionClient {
                 Map.of("analyses", analyses, "declared", declared, "languages", languages));
     }
 
+    /** Texte proposé à partir de la fiche, et des photos déjà lues s'il y en a. */
+    public Result describe(
+            Map<String, Object> declared, List<Map<String, Object>> analyses, boolean brief) {
+        return post(
+                "/api/vision/description",
+                Map.of(
+                        "declared",
+                        declared,
+                        "analyses",
+                        analyses,
+                        "length",
+                        brief ? "short" : "normal"));
+    }
+
     private Result post(String path, Map<String, Object> body) {
         BrainProperties.ServiceConfig cfg = properties.getVision();
         if (cfg.getBaseUrl() == null || cfg.getBaseUrl().isBlank()) {

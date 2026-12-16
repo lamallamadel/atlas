@@ -103,7 +103,8 @@ class BrainScoringServiceTest {
         a.setDuplicateOfId(7L);
         a.setDuplicateStatut("DOUBLON_CERTAIN");
         when(annonceRepository.findById(10L)).thenReturn(Optional.of(a));
-        when(annonceRepository.findTop50ByOrgIdOrderByCreatedAtDesc("org-1"))
+        when(annonceRepository.findTop50ByOrgIdAndStatusNotOrderByCreatedAtDesc(
+                        "org-1", com.example.backend.entity.enums.AnnonceStatus.ARCHIVED))
                 .thenReturn(List.of(a, annonce(7)));
         when(brainClientService.tryDetectDuplicates(anyList())).thenReturn(Optional.empty());
 
@@ -118,7 +119,8 @@ class BrainScoringServiceTest {
     void duplicateCheck_savesDetectedDuplicate() {
         Annonce a = annonce(10);
         when(annonceRepository.findById(10L)).thenReturn(Optional.of(a));
-        when(annonceRepository.findTop50ByOrgIdOrderByCreatedAtDesc("org-1"))
+        when(annonceRepository.findTop50ByOrgIdAndStatusNotOrderByCreatedAtDesc(
+                        "org-1", com.example.backend.entity.enums.AnnonceStatus.ARCHIVED))
                 .thenReturn(List.of(a, annonce(7)));
         when(brainClientService.tryDetectDuplicates(anyList()))
                 .thenReturn(Optional.of(List.of(doublon(10, 7, 91.0, "DOUBLON_PROBABLE"))));

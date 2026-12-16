@@ -50,6 +50,11 @@ public enum PropertyCategory {
         return Set.of(v);
     }
 
+    /** Nom français, en minuscules. */
+    public String getLabel() {
+        return labels.get(0);
+    }
+
     /** Logement : pièces et chambres sont attendues. */
     public boolean isResidential() {
         return residential;

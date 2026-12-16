@@ -249,6 +249,11 @@ public class AnnonceController {
                     java.math.BigDecimal priceMin,
             @Parameter(description = "Maximum price") @RequestParam(required = false)
                     java.math.BigDecimal priceMax,
+            @Parameter(
+                            description =
+                                    "Only listings flagged as duplicate or fraud, not yet reviewed")
+                    @RequestParam(defaultValue = "false")
+                    boolean toCheck,
             @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0")
                     int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size,
@@ -263,12 +268,13 @@ public class AnnonceController {
                 (category != null && !category.isBlank())
                         || roomsMin != null
                         || priceMin != null
-                        || priceMax != null;
+                        || priceMax != null
+                        || toCheck;
         Page<AnnonceResponse> response =
                 refined
                         ? annonceService.list(
                                 status, q, city, type, category, roomsMin, priceMin, priceMax,
-                                pageable)
+                                toCheck, pageable)
                         : annonceService.list(status, q, city, type, pageable);
         return ResponseEntity.ok(response);
     }

@@ -234,3 +234,56 @@ def test_profile_avec_moteur(monkeypatch):
     data = client.post("/api/vision/profile", json=body, headers=HEADERS).json()
     assert data["descriptions"] == {"fr": "Description fr", "en": "Description en"}
     assert data["description_engine"] == "openai"
+
+
+# ─── Description proposée pendant la saisie, avec ou sans photos ─────────────
+
+DECLARED = {
+    "title": "Appartement avec terrasse", "category": "appartement", "type": "à vendre", "city": "Tanger",
+    "district": "Marshan", "surface": 112, "rooms": 4, "bedrooms": 3, "bathrooms": 2, "floor": 2,
+    "condition": "bon_etat", "furnished": False, "features": ["terrasse", "parking"],
+}
+
+
+def test_description_sans_photo_ni_moteur_ne_cite_que_la_fiche():
+    r = client.post("/api/vision/description", json={"declared": DECLARED}, headers=HEADERS)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["engine"] == "template"
+    texte = data["description"]
+    for fait in ["Appartement à vendre de 112 m²", "Marshan, Tanger", "4 pièces", "3 chambres", "2 salles de bain",
+                 "2e étage", "terrasse", "parking", "Non meublé", "bon état"]:
+        assert fait in texte, (fait, texte)
+    assert "None" not in texte
+
+
+def test_description_courte():
+    long = client.post("/api/vision/description", json={"declared": DECLARED}, headers=HEADERS).json()["description"]
+    court = client.post("/api/vision/description", json={"declared": DECLARED, "length": "short"}, headers=HEADERS)
+    assert len(court.json()["description"]) < len(long)
+
+
+def test_description_fiche_presque_vide():
+    r = client.post("/api/vision/description", json={"declared": {"category": "villa"}}, headers=HEADERS)
+    assert r.json()["description"] == "Villa."
+
+
+def test_description_avec_moteur_recoit_les_faits(monkeypatch):
+    recu = {}
+
+    async def redige(facts, lang, short=False):
+        recu.update(facts=facts, short=short)
+        return "Texte rédigé.", "openai"
+
+    monkeypatch.setattr(vision_router, "generate_description", redige)
+    r = client.post("/api/vision/description", json={"declared": DECLARED, "length": "short"}, headers=HEADERS)
+    assert r.json() == {"description": "Texte rédigé.", "engine": "openai"}
+    assert recu["facts"]["district"] == "Marshan"
+    assert recu["facts"]["etat"] == "bon état"
+    assert recu["short"] is True
+
+
+def test_description_cite_aussi_ce_que_montrent_les_photos():
+    body = {"declared": {"category": "appartement"}, "analyses": [photo(view="vue mer", equipments=["climatisation"]).model_dump()]}
+    texte = client.post("/api/vision/description", json=body, headers=HEADERS).json()["description"]
+    assert "climatisation" in texte

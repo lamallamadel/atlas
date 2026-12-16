@@ -200,4 +200,11 @@ public interface DossierRepository
                     + " com.example.backend.entity.enums.DossierStatus.LOST)"
                     + " group by d.assignedTo")
     List<Object[]> countOpenByAssignee();
+
+    /** Demandes reçues pour une annonce, les plus récentes d'abord. */
+    java.util.List<Dossier> findByOrgIdAndAnnonceIdAndLeadSourceOrderByCreatedAtDesc(
+            String orgId,
+            Long annonceId,
+            String leadSource,
+            org.springframework.data.domain.Pageable page);
 }

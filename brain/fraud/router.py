@@ -25,6 +25,8 @@ class FraudRequest(BaseModel):
     surface: float
     ville: Optional[str] = None
     type_bien: Optional[str] = None
+    # SALE, RENT… : un loyer ne se compare pas à un prix de vente au m²
+    transaction: Optional[str] = None
     vendeur_nouveau: Optional[bool] = False
 
     @field_validator("prix")
@@ -64,6 +66,14 @@ PRIX_M2_SUSPECT_GLOBAL = 2000  # En dessous de ce seuil n'importe où → suspec
 PRIX_M2_FRAUDE_GLOBALE = 500  # En dessous → très probablement frauduleux
 
 
+LOCATIONS = {"RENT", "RENTAL", "LEASE", "SEASONAL"}
+
+
+def est_location(req: FraudRequest) -> bool:
+    # type_bien : ancien champ où le backend mettait l'opération
+    return any((v or "").strip().upper() in LOCATIONS for v in (req.transaction, req.type_bien))
+
+
 # ─── Algorithme de détection de fraude ───────────────────────────────────────
 
 
@@ -75,8 +85,13 @@ def analyser_fraude(req: FraudRequest) -> FraudResponse:
     prix_m2 = req.prix / req.surface
     details["prix_m2"] = round(prix_m2, 2)
 
+    location = est_location(req)
+
+    # Les seuils au m² sont des prix de vente : ils ne disent rien d'un loyer.
     # 1. Prix anormalement bas (seuils globaux)
-    if prix_m2 < PRIX_M2_FRAUDE_GLOBALE:
+    if location:
+        pass
+    elif prix_m2 < PRIX_M2_FRAUDE_GLOBALE:
         score_fraude += 60
         alertes.append(
             f"Prix/m² extrêmement bas ({prix_m2:.0f} MAD/m²) — possible fraude"
@@ -90,7 +105,7 @@ def analyser_fraude(req: FraudRequest) -> FraudResponse:
         details["alerte_prix"] = "Prix bien en dessous du minimum national"
 
     # 2. Incohérence prix/ville
-    if req.ville:
+    if req.ville and not location:
         ville_lower = req.ville.lower().strip()
         seuil_ville = PRIX_M2_MIN_MARCHE.get(ville_lower)
         if seuil_ville and prix_m2 < seuil_ville * 0.4:
@@ -122,7 +137,7 @@ def analyser_fraude(req: FraudRequest) -> FraudResponse:
             details["alerte_surface"] = "Surface anormalement grande pour ce type"
 
     # 5. Prix suspicieusement rond (indicateur de test ou saisie fictive)
-    if req.prix in (1.0, 10.0, 100.0, 1000.0, 10000.0):
+    if not location and req.prix in (1.0, 10.0, 100.0, 1000.0, 10000.0):
         score_fraude += 10
         alertes.append("Prix anormalement rond — possible saisie fictive")
         details["alerte_prix_rond"] = str(req.prix)

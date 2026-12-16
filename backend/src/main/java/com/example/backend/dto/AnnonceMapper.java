@@ -177,6 +177,10 @@ public class AnnonceMapper {
         response.setAiScoreDetails(annonce.getAiScoreDetails());
         response.setFraudScore(annonce.getFraudScore());
         response.setFraudStatut(annonce.getFraudStatut());
+        // Calculé ici : la colonne n'est à jour qu'après l'écriture en base.
+        response.setToCheck(
+                annonce.getStatus() != AnnonceStatus.ARCHIVED
+                        && com.example.backend.entity.TrustSignals.unreviewed(annonce));
         response.setFraudAlertes(annonce.getFraudAlertes());
         response.setDuplicateOfId(annonce.getDuplicateOfId());
         response.setDuplicateSimilarity(annonce.getDuplicateSimilarity());

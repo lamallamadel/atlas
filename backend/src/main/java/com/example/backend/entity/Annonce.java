@@ -192,6 +192,23 @@ public class Annonce extends BaseEntity {
     @Column(name = "district")
     private String district;
 
+    /**
+     * Doublon ou risque de fraude signalé, que personne n'a encore validé. Tenu par {@link
+     * #refreshToCheck()} à chaque enregistrement : jamais écrit à la main.
+     */
+    @Column(name = "to_check", nullable = false)
+    private boolean toCheck;
+
+    @jakarta.persistence.PrePersist
+    @jakarta.persistence.PreUpdate
+    void refreshToCheck() {
+        toCheck = status != AnnonceStatus.ARCHIVED && TrustSignals.unreviewed(this);
+    }
+
+    public boolean isToCheck() {
+        return toCheck;
+    }
+
     public Long getId() {
         return id;
     }

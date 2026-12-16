@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 import sys
@@ -134,3 +135,42 @@ def test_surface_nulle():
         headers=HEADERS,
     )
     assert resp.status_code == 422
+
+
+# ─── Locations : un loyer n'est pas un prix de vente ─────────────────────────
+
+
+def _analyser(**corps):
+    resp = client.post("/api/fraud/analyser", json=corps, headers=HEADERS)
+    assert resp.status_code == 200
+    return resp.json()
+
+
+@pytest.mark.parametrize("operation", ["RENT", "RENTAL", "LEASE", "SEASONAL", "rent"])
+def test_loyer_normal_n_est_pas_une_fraude(operation):
+    data = _analyser(titre="Studio meublé", prix=4500, surface=38, ville="Tanger", transaction=operation)
+    assert data["statut"] == "SAIN"
+    assert data["score_fraude"] == 0
+    assert data["alertes"] == []
+
+
+def test_loyer_rond_de_10000_n_est_pas_suspect():
+    data = _analyser(titre="Villa à louer", prix=10_000, surface=200, ville="Tanger", transaction="RENT")
+    assert data["score_fraude"] == 0
+
+
+def test_operation_envoyee_dans_l_ancien_champ():
+    """Un backend pas encore à jour met l'opération dans type_bien."""
+    data = _analyser(titre="Studio meublé", prix=4500, surface=38, ville="Tanger", type_bien="RENT")
+    assert data["statut"] == "SAIN"
+
+
+def test_vente_au_meme_prix_reste_frauduleuse():
+    data = _analyser(titre="Riad", prix=300_000, surface=180, ville="Tanger", transaction="SALE")
+    assert data["statut"] == "FRAUDULEUX"
+    assert data["score_fraude"] == 60
+
+
+def test_location_garde_les_controles_de_surface():
+    data = _analyser(titre="Studio", prix=5000, surface=75, ville="Tanger", transaction="RENT", type_bien="STUDIO")
+    assert data["score_fraude"] == 15
