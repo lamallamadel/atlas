@@ -24,6 +24,7 @@ test('agent : conditions particulières rédigées par l’IA, relues et reprise
     expect(brain.points[0]).toContain('cuisine équipée laissée');
 
     await propositions.getByRole('button', { name: 'Garder' }).first().click();
+    await expect(propositions.getByRole('listitem')).toHaveCount(1);
     await propositions.getByRole('button', { name: 'Garder' }).click();
     const clause2 = page.getByLabel('Texte de la clause 2');
     await expect(page.getByText('À vérifier : 3 ne figure pas dans vos points.')).toBeVisible();

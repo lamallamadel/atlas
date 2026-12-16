@@ -216,13 +216,17 @@ export class DossierCallsComponent implements OnChanges {
     this.error.set(null);
     const duration = this.form.outcome === 'ANSWERED' && this.form.duration !== null && `${this.form.duration}` !== ''
       ? Number(this.form.duration) : null;
+    // Heure proposée non modifiée : le serveur date l'appel, même si le fuseau de l'appareil est faux.
+    const untouched = this.form.calledAt === localDateTime(new Date(this.form.openedAt));
+    const chosen = !untouched && !!this.form.calledAt;
     this.api.log(this.dossierId, {
       outcome: this.form.outcome,
       direction: this.form.direction,
       channel: this.form.channel,
       durationMinutes: duration,
       note: this.form.note.trim() || null,
-      calledAt: this.form.calledAt || null,
+      calledAt: chosen ? this.form.calledAt : null,
+      minutesAgo: untouched ? Math.max(0, Math.floor((Date.now() - this.form.openedAt) / 60_000)) : null,
       callbackAt: this.form.callback && this.form.callbackAt ? this.form.callbackAt : null,
     }).subscribe({
       next: c => {
@@ -291,6 +295,7 @@ export class DossierCallsComponent implements OnChanges {
   }
 
   private emptyForm(channel: CallChannel) {
+    const opened = new Date();
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(10, 0, 0, 0);
@@ -298,7 +303,8 @@ export class DossierCallsComponent implements OnChanges {
       outcome: null as CallOutcome | null,
       direction: 'OUTBOUND' as CallDirection,
       channel,
-      calledAt: localDateTime(new Date()),
+      openedAt: opened.getTime(),
+      calledAt: localDateTime(opened),
       duration: null as number | string | null,
       note: '',
       callback: false,

@@ -1,3 +1,12 @@
+# Changelog — v0.81-parcours-verts-2026-12-16
+
+**Parcours Playwright de nouveau verts, et trois défauts corrigés.** Aucune migration.
+
+- **Noter un appel** : un appareil dont le fuseau n'est pas à jour (retour du Maroc à UTC+0 le 20 septembre 2026) était refusé (« l'appel ne peut pas être dans le futur »). Si l'agent ne change pas l'heure proposée, le serveur date l'appel (`minutesAgo`).
+- **En-tête du portail** : il débordait entre 901 et 1 200 px ; les liens passent dans le menu dès 1 239 px.
+- **Date et heure obligatoires** : l'obligation est annoncée aux lecteurs d'écran, l'astérisque ne l'est plus.
+- Tests : parcours 04, 08 (prix fondateur, dates non figées) et 18 alignés.
+
 # Changelog — v0.80-console-plateforme-lot4-2026-12-15
 
 **Console de la plateforme, lot 4 (SF-26) : à traiter et réglages.** Aucune migration.

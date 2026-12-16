@@ -27,7 +27,9 @@ export interface CallLogRequest {
   channel: CallChannel;
   durationMinutes: number | null;
   note: string | null;
+  /** Heure choisie par l'agent ; null : `minutesAgo` compté par le serveur (fuseau de l'appareil pas toujours à jour). */
   calledAt: string | null;
+  minutesAgo: number | null;
   callbackAt: string | null;
 }
 

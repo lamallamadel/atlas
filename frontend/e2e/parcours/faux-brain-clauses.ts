@@ -31,6 +31,6 @@ export async function fauxBrainClauses(port = 8096): Promise<FauxBrain> {
       json(404, {});
     });
   });
-  await new Promise<void>((ok) => server.listen(port, 'localhost', ok));
+  await new Promise<void>((ok) => server.listen(port, ok));
   return { points, close: () => new Promise<void>((ok) => server.close(() => ok())) };
 }

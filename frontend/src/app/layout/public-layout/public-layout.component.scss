@@ -105,6 +105,7 @@
   text-decoration: none;
   padding-block: var(--ds-space-1);
   border-bottom: 2px solid transparent;
+  white-space: nowrap;
   transition: color var(--ds-transition-fast), border-color var(--ds-transition-fast);
 }
 
@@ -303,15 +304,19 @@
    Liens + boutons + thème + langue ne tiennent sur une ligne qu'à partir de 1 340 px (mesuré sur la
    vitrine) : en dessous, les liens passent dans le menu (burger) et les boutons restent visibles tant
    qu'il y a la place. « Portail annonces » n'est que dans le menu et le pied de page. */
-/* La vitrine a 7 liens + 3 boutons : burger dès 1 339 px. Le portail (4 liens) tient jusqu'à 900 px. */
+/* Vitrine (7 liens + 3 boutons) : burger dès 1 339 px. Portail (4 liens, 2 boutons, thème et langue) :
+   il lui faut 1 200 px sur une ligne, burger dès 1 239 px pour garder une marge. */
 @media (max-width: 1339px) {
   .pub-nav--vitrine .pub-nav-links { display: none; }
   .pub-nav--vitrine .pub-mobile-btn { display: flex; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1239px) {
   .pub-nav-links { display: none; }
   .pub-header-actions .pub-mobile-btn { display: flex; }
+}
+
+@media (max-width: 900px) {
   .pub-header-actions .at-btn-secondary { display: none; }
 }
 

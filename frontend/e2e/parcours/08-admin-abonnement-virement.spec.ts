@@ -18,9 +18,10 @@ test('admin : essai → offre → virement → paiement marqué par la plateform
   await choisir(abonnement, 'Palier', 'Essentiel', false);
   await abonnement.getByRole('button', { name: 'Un utilisateur de plus' }).click();
   await expect(abonnement.getByRole('spinbutton', { name: 'Utilisateurs en plus' })).toHaveValue('1');
-  // (690 × 12 + 99 × 12) × 0,8 = 7 574,40 HT ; TVA 20 % → 9 089,28 TTC
-  await expect(abonnement).toContainText('7 574,40 MAD');
-  await expect(abonnement).toContainText('9 089,28 MAD TTC');
+  // (690 × 12 + 99 × 12) × 0,8 = 7 574,40 HT ; prix fondateur −50 % → 3 787,20 ; TVA 20 % → 4 544,64 TTC
+  await expect(abonnement).toContainText('Prix fondateur −50 %');
+  await expect(abonnement).toContainText('3 787,20 MAD');
+  await expect(abonnement).toContainText('4 544,64 MAD TTC');
   await abonnement.getByRole('button', { name: 'Recevoir la facture' }).click();
 
   const facture = abonnement.getByRole('heading', { name: /^Facture ATL-\d{4}-\d{5} à régler$/ });
@@ -33,7 +34,7 @@ test('admin : essai → offre → virement → paiement marqué par la plateform
   const avant = await api.get('/api/v1/billing/subscription');
   expect(avant).toMatchObject({ state: 'TRIAL', plan: 'ESSENTIEL', period: 'ANNUAL', method: 'TRANSFER', extraUsers: 1, seats: 4 });
   const ouverte = (await api.get('/api/v1/billing/invoices')).find((f: any) => f.number === numero);
-  expect(ouverte).toMatchObject({ status: 'OPEN', amountTtcCents: 908928, method: 'TRANSFER' });
+  expect(ouverte).toMatchObject({ status: 'OPEN', amountTtcCents: 454464, method: 'TRANSFER' });
 
   // L'agence ne peut pas se déclarer payée elle-même.
   expect((await api.raw('POST', `/api/v1/admin/billing/invoices/${ouverte.id}/paid`, {})).status()).toBe(403);
@@ -55,12 +56,15 @@ test('admin : essai → offre → virement → paiement marqué par la plateform
   const apres = await api.get('/api/v1/billing/subscription');
   expect(apres.state).toBe('ACTIVE');
   expect(apres.openInvoice).toBeNull();
-  expect(apres.coveredUntil).toMatch(/^2027-12-2/);
+  // Un an payé, à la suite de l'essai.
+  const fin = new Date(avant.trialEndsAt);
+  fin.setFullYear(fin.getFullYear() + 1);
+  expect(Math.abs(new Date(apres.coveredUntil).getTime() - fin.getTime())).toBeLessThan(2 * 86_400_000);
   expect((await api.get('/api/v1/billing/invoices')).find((f: any) => f.number === numero).status).toBe('PAID');
 
   // L'agence voit l'abonnement payé et la facture réglée.
   await page.reload();
-  await expect(abonnement).toContainText(/Abonnement Essentiel payé jusqu’au \d+ décembre 2027/);
+  await expect(abonnement).toContainText(new RegExp(`Abonnement Essentiel payé jusqu’au \\d+\\S* \\S+ ${fin.getFullYear()}`));
   await expect(abonnement.getByRole('table', { name: 'Factures de l’abonnement' }).getByRole('row', { name: new RegExp(numero) }))
     .toContainText('Payée');
   await sansViolationAxe(page, 'main');

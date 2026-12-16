@@ -72,6 +72,31 @@ describe('DossierCallsComponent', () => {
     expect(text(fixture.nativeElement)).toContain('Rappel prévu le');
   });
 
+  it('laisse le serveur dater l’appel quand l’heure proposée n’est pas modifiée', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T10:00:00Z') });
+    try {
+      const c = create('0611223344', []).componentInstance;
+      c.startCall('PHONE');
+      vi.setSystemTime(new Date('2026-12-16T10:12:30Z'));
+      c.form.outcome = 'ANSWERED';
+      c.save();
+      expect(httpMock.expectOne('/api/v1/dossiers/7/calls').request.body)
+        .toEqual(expect.objectContaining({ calledAt: null, minutesAgo: 12 }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('envoie l’heure que l’agent a choisie', () => {
+    const c = create('0611223344', []).componentInstance;
+    c.open();
+    c.form.outcome = 'BUSY';
+    c.form.calledAt = '2026-12-15T09:30';
+    c.save();
+    expect(httpMock.expectOne('/api/v1/dossiers/7/calls').request.body)
+      .toEqual(expect.objectContaining({ calledAt: '2026-12-15T09:30', minutesAgo: null }));
+  });
+
   it('shows the server reason when the call is refused', () => {
     const fixture = create();
     const c = fixture.componentInstance;

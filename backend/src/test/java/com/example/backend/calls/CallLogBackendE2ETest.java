@@ -150,6 +150,32 @@ class CallLogBackendE2ETest extends BaseBackendE2ETest {
         }
     }
 
+    /** L'heure vient du serveur : un appareil dont le fuseau n'est pas à jour note quand même. */
+    @Test
+    void anUntouchedTimeIsCountedBackFromTheServerClock() throws Exception {
+        LocalDateTime now = LocalDateTime.now().plusHours(3);
+
+        CallView v = calls.log(dossier.getId(), ago(10), now);
+
+        assertThat(v.calledAt()).isEqualTo(now.minusMinutes(10));
+        for (int wrong : new int[] {-2, 7 * 24 * 60 + 1}) {
+            assertThatThrownBy(() -> calls.log(dossier.getId(), ago(wrong), now))
+                    .hasMessageContaining("INVALID_TIME");
+        }
+        TenantContext.clear();
+        mockMvc.perform(
+                        post("/api/v1/dossiers/" + dossier.getId() + "/calls")
+                                .header(TENANT_HEADER, ORG)
+                                .with(jwtWithRoles(ORG, "PRO"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"outcome\":\"BUSY\",\"minutesAgo\":0}"))
+                .andExpect(status().isCreated());
+    }
+
+    private CallRequest ago(int minutes) {
+        return new CallRequest("ANSWERED", null, null, 2, null, null, null, minutes);
+    }
+
     @Test
     void refusesWhatCannotBeACall() {
         LocalDateTime now = LocalDateTime.now();
