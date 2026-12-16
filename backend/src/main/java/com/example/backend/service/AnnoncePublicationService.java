@@ -53,6 +53,12 @@ public class AnnoncePublicationService {
                     "MOD_DUPLICATE_LISTING",
                     "MOD_OTHER");
 
+    /** Auteur montré à l'annonceur pour une décision de la plateforme (SF-26). */
+    public static final String ATLAS_TEAM = "Équipe Atlas";
+
+    /** Blocage posé par l'équipe Atlas : aucune dérogation de l'agence ne le lève. */
+    public static final String PLATFORM_HOLD = "PLATFORM_HOLD";
+
     static final String DUPLICATE_CERTAIN = "DOUBLON_CERTAIN";
     static final String FRAUD_CONFIRMED = "FRAUDULEUX";
     static final String META_TRUST_OVERRIDE = "trustOverride";
@@ -176,6 +182,13 @@ public class AnnoncePublicationService {
     /** Ce qui empêche de publier l'annonce dans son état actuel. */
     public List<Blocker> publicationBlockers(Annonce annonce) {
         List<Blocker> blockers = new ArrayList<>();
+        if (annonce.getPlatformHeldAt() != null) {
+            blockers.add(
+                    new Blocker(
+                            PLATFORM_HOLD,
+                            "Annonce suspendue par l'équipe Atlas : corrigez-la, puis"
+                                    + " contactez-nous"));
+        }
         AnnonceQualityService.Quality quality = qualityService.evaluate(annonce);
         for (AnnonceQualityService.Criterion c : quality.blockingMissing()) {
             blockers.add(new Blocker("MISSING_" + c.code(), "Manque : " + c.label()));
@@ -198,6 +211,28 @@ public class AnnoncePublicationService {
             }
         }
         return blockers;
+    }
+
+    /**
+     * Pose le blocage de l'équipe Atlas sur une annonce déjà hors ligne : elle ne peut plus être
+     * publiée. Le message est lu par l'annonceur ; l'auteur affiché est l'équipe, pas la personne.
+     */
+    public void hold(Annonce annonce, String reasonCode, String message) {
+        LocalDateTime now = LocalDateTime.now();
+        annonce.setPlatformHeldAt(now);
+        annonce.setPlatformHoldMessage(message);
+        Map<String, Object> suspension = new LinkedHashMap<>();
+        suspension.put("reasonCode", reasonCode);
+        suspension.put("comment", message);
+        suspension.put("by", ATLAS_TEAM);
+        suspension.put("at", now.toString());
+        meta(annonce).put(META_SUSPENSION, suspension);
+    }
+
+    /** Lève le blocage ; l'annonce reste hors ligne jusqu'à sa republication. */
+    public void release(Annonce annonce) {
+        annonce.setPlatformHeldAt(null);
+        annonce.setPlatformHoldMessage(null);
     }
 
     /** Vrai si un signal de confiance bloquant existe (doublon certain ou fraude). */

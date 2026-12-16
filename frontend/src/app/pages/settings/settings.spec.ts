@@ -19,6 +19,7 @@ import { UserPreferencesService } from '../../services/user-preferences.service'
 import { ThemeService } from '../../services/theme.service';
 import { AgencyThemeService } from '../../services/agency-theme.service';
 import { NotificationService } from '../../services/notification.service';
+import { REFERRAL_ENABLED } from '../../services/referral-api.service';
 import { DEFAULT_PREFERENCES } from '../../models/user-preferences.model';
 
 const SAMIRA: Account = {
@@ -83,6 +84,7 @@ describe('Paramètres — menu des rubriques', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: authAs(roles) },
+        { provide: REFERRAL_ENABLED, useValue: false },
         provideRouter([
           {
             path: 'p',

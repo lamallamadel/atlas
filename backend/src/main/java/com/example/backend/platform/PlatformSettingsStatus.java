@@ -1,0 +1,107 @@
+package com.example.backend.platform;
+
+import com.example.backend.billing.BillingSettings;
+import com.example.backend.calendar.CalendarProvider;
+import com.example.backend.referral.ReferralSettings;
+import java.util.ArrayList;
+import java.util.List;
+import org.keycloak.admin.client.Keycloak;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * État des réglages du serveur (EX-PLT-014) : présent ou absent, avec le nom du réglage à remplir.
+ * Jamais sa valeur, et sans appeler le service concerné : « présent » ne veut pas dire « testé ».
+ */
+@Component
+public class PlatformSettingsStatus {
+
+    /**
+     * @param ready rempli ; faux : la fonction n'est pas proposée ou ne marche pas
+     * @param settings réglages du serveur à remplir
+     */
+    public record Setting(String key, boolean ready, List<String> settings) {}
+
+    private final BillingSettings billing;
+    private final List<CalendarProvider> calendars;
+    private final ReferralSettings referral;
+    private final ObjectProvider<Keycloak> keycloak;
+    private final boolean mockAuth;
+    private final String ownerTemplate;
+    private final String docusignKey;
+
+    public PlatformSettingsStatus(
+            BillingSettings billing,
+            List<CalendarProvider> calendars,
+            ReferralSettings referral,
+            ObjectProvider<Keycloak> keycloak,
+            @Value("${atlas.security.mock-auth-enabled:false}") boolean mockAuth,
+            @Value("${atlas.owner.alerts.owner-whatsapp-template:}") String ownerTemplate,
+            @Value("${docusign.connect.hmac-key:${DOCUSIGN_CONNECT_HMAC_KEY:}}")
+                    String docusignKey) {
+        this.billing = billing;
+        this.calendars = calendars;
+        this.referral = referral;
+        this.keycloak = keycloak;
+        this.mockAuth = mockAuth;
+        this.ownerTemplate = ownerTemplate;
+        this.docusignKey = docusignKey;
+    }
+
+    public List<Setting> list() {
+        List<Setting> out = new ArrayList<>();
+        String url = billing.publicBaseUrl();
+        out.add(
+                new Setting(
+                        "PUBLIC_URL",
+                        url.startsWith("https://") && !url.contains("localhost"),
+                        List.of("PUBLIC_BASE_URL")));
+        out.add(
+                new Setting(
+                        "DIRECTORY",
+                        !mockAuth && keycloak.getIfAvailable() != null,
+                        List.of("KEYCLOAK_ADMIN_USERNAME", "KEYCLOAK_ADMIN_PASSWORD")));
+        BillingSettings.Seller s = billing.seller();
+        out.add(
+                new Setting(
+                        "SELLER",
+                        s.name() != null && s.address() != null && s.ice() != null,
+                        List.of(
+                                "atlas.billing.seller.name",
+                                "atlas.billing.seller.address",
+                                "atlas.billing.seller.ice")));
+        out.add(
+                new Setting(
+                        "TRANSFER",
+                        billing.bank().configured(),
+                        List.of("atlas.billing.bank.holder", "atlas.billing.bank.rib")));
+        out.add(
+                new Setting(
+                        "CARD",
+                        billing.cardAvailable() && billing.cardConfirmationReady(),
+                        List.of("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")));
+        out.add(
+                new Setting(
+                        "OWNER_ALERTS",
+                        ownerTemplate != null && !ownerTemplate.isBlank(),
+                        List.of("OWNER_ALERT_WHATSAPP_TEMPLATE")));
+        for (CalendarProvider c : calendars) {
+            String id = c.id().toLowerCase(java.util.Locale.ROOT);
+            out.add(
+                    new Setting(
+                            "CALENDAR_" + c.id().toUpperCase(java.util.Locale.ROOT),
+                            c.configured(),
+                            List.of(
+                                    "atlas.calendar." + id + ".client-id",
+                                    "atlas.calendar." + id + ".client-secret")));
+        }
+        out.add(
+                new Setting(
+                        "SIGNATURE",
+                        docusignKey != null && !docusignKey.isBlank(),
+                        List.of("DOCUSIGN_CONNECT_HMAC_KEY")));
+        out.add(new Setting("REFERRAL", referral.enabled(), List.of("atlas.referral.enabled")));
+        return out;
+    }
+}

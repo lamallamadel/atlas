@@ -81,7 +81,7 @@ public class AgencyBrandService {
         }
         return organizations
                 .findByPublicKey(key)
-                .filter(o -> !o.isOwner())
+                .filter(o -> !o.isOwner() && !o.isSuspended())
                 .map(o -> toBrand(o, directory.agencyName(o.getOrgId())));
     }
 
@@ -91,7 +91,7 @@ public class AgencyBrandService {
         }
         return organizations
                 .findByPublicKey(key)
-                .filter(o -> !o.isOwner() && o.getLogoPath() != null)
+                .filter(o -> !o.isOwner() && !o.isSuspended() && o.getLogoPath() != null)
                 .flatMap(this::read);
     }
 

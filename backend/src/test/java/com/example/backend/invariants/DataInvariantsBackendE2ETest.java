@@ -60,6 +60,20 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void listingHeldByAtlasButOnline() {
+        Long id =
+                testDataBuilder
+                        .annonceBuilder()
+                        .withOrgId(ORG)
+                        .withStatus(com.example.backend.entity.enums.AnnonceStatus.PUBLISHED)
+                        .persist()
+                        .getId();
+        entityManager.flush();
+        jdbc.update("UPDATE annonce SET platform_held_at = ? WHERE id = ?", now, id);
+        assertThat(violated()).contains("annonce-bloquee-hors-ligne");
+    }
+
+    @Test
     void historyOfAnotherAgency() {
         Dossier d = dossier(DossierStatus.QUALIFIED);
         jdbc.update(

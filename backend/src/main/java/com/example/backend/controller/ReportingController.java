@@ -8,7 +8,6 @@ import com.example.backend.dto.PipelineSummaryResponse;
 import com.example.backend.dto.RevenueForecastResponse;
 import com.example.backend.service.ObservabilityService;
 import com.example.backend.service.ReportingService;
-import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -679,9 +678,6 @@ public class ReportingController {
         String tenant = TenantContext.getTenantId();
         if (requested == null || requested.isBlank() || requested.equals(tenant)) {
             return tenant;
-        }
-        if (CurrentUser.hasAnyRole("SUPER_ADMIN")) {
-            return requested;
         }
         throw new AccessDeniedException("Organisation non autorisée");
     }

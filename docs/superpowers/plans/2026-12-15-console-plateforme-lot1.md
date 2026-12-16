@@ -277,5 +277,5 @@ it('montre un état vide et un état d’erreur avec « Réessayer »')
 ## Mise en production
 
 1. Vérifier la version Flyway, puis appliquer `V202`.
-2. Créer les rôles `SUPER_ADMIN` et `MODERATOR` dans le realm de production s'ils manquent (l'export du dépôt ne modifie pas un realm existant), avec un second facteur pour ces comptes.
+2. Créer les rôles `SUPER_ADMIN` et `MODERATOR` dans le realm de production s'ils manquent (l'export du dépôt ne modifie pas un realm existant), avec un second facteur pour ces comptes. Comme tout compte sauf `SUPER_ADMIN`, un modérateur doit porter l'attribut `orgId` : celui de l'organisation de la plateforme.
 3. Retour arrière : l'ancienne version ignore la colonne et la table ; réactiver d'abord les organisations suspendues, car elle ne les bloquerait plus.

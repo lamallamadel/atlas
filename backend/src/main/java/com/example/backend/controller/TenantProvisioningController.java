@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import com.example.backend.entity.TenantProvisioningEntity;
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.service.TenantProvisioningService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +26,7 @@ public class TenantProvisioningController {
 
     @PostMapping("/initiate")
     @Operation(summary = "Initiate tenant provisioning")
+    @PlatformAction(value = "AGENCY_PROVISIONING_STARTED", org = "#request['orgId']")
     public ResponseEntity<TenantProvisioningEntity> initiateProvisioning(
             @RequestBody Map<String, Object> request) {
 
@@ -55,6 +57,7 @@ public class TenantProvisioningController {
 
     @PostMapping("/{orgId}/provision")
     @Operation(summary = "Execute tenant provisioning")
+    @PlatformAction(value = "AGENCY_PROVISIONED", org = "#orgId")
     public ResponseEntity<Map<String, String>> provisionTenant(@PathVariable String orgId) {
         provisioningService.provisionTenant(orgId);
         return ResponseEntity.ok(Map.of("message", "Provisioning started", "orgId", orgId));

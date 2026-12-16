@@ -9,9 +9,10 @@ import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-b
  * Motif du refus, passé en paramètre `raison` :
  * - `role` : la route demande un rôle que le compte n'a pas (RoleGuard) ;
  * - `agence` : le serveur refuse le compte, sans agence dans le jeton (403 ORG_CLAIM_MISSING) ;
- * - `agence-differente` : l'agence demandée n'est pas celle du compte (403 ORG_MISMATCH).
+ * - `agence-differente` : l'agence demandée n'est pas celle du compte (403 ORG_MISMATCH) ;
+ * - `suspendue` : l'équipe Atlas a suspendu l'organisation (403 ORG_SUSPENDED).
  */
-export type AccessDeniedReason = 'role' | 'agence' | 'agence-differente' | 'autre';
+export type AccessDeniedReason = 'role' | 'agence' | 'agence-differente' | 'suspendue' | 'autre';
 
 @Component({
   selector: 'app-access-denied',
@@ -28,7 +29,7 @@ export class AccessDeniedComponent {
 
   readonly reason = computed<AccessDeniedReason>(() => {
     const raw = this.params().get('raison');
-    return raw === 'role' || raw === 'agence' || raw === 'agence-differente' ? raw : 'autre';
+    return raw === 'role' || raw === 'agence' || raw === 'agence-differente' || raw === 'suspendue' ? raw : 'autre';
   });
 
   /** Page demandée (RoleGuard), sans paramètres. */
@@ -47,6 +48,7 @@ export class AccessDeniedComponent {
     switch (this.reason()) {
       case 'agence': return 'Votre compte n’est rattaché à aucune agence';
       case 'agence-differente': return 'Cette agence n’est pas la vôtre';
+      case 'suspendue': return 'Le compte de votre organisation est suspendu';
       case 'role': return 'Cette page ne fait pas partie de vos droits';
       default: return 'Accès refusé';
     }

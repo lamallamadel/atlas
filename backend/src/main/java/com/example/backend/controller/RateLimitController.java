@@ -2,6 +2,7 @@ package com.example.backend.controller;
 
 import com.example.backend.dto.RateLimitStatsDto;
 import com.example.backend.dto.RateLimitTierDto;
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.service.RateLimitService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -58,6 +59,7 @@ public class RateLimitController {
     @Operation(
             summary = "Create rate limit",
             description = "Create a new rate limit configuration for an organization")
+    @PlatformAction(value = "RATE_LIMIT_CREATED", org = "#dto.orgId")
     public ResponseEntity<RateLimitTierDto> createRateLimit(
             @Valid @RequestBody RateLimitTierDto dto) {
         RateLimitTierDto created = rateLimitService.createRateLimit(dto);
@@ -69,6 +71,7 @@ public class RateLimitController {
     @Operation(
             summary = "Update rate limit",
             description = "Update rate limit configuration for an organization")
+    @PlatformAction(value = "RATE_LIMIT_UPDATED", org = "#orgId")
     public ResponseEntity<RateLimitTierDto> updateRateLimit(
             @PathVariable String orgId, @Valid @RequestBody RateLimitTierDto dto) {
         RateLimitTierDto updated = rateLimitService.updateRateLimit(orgId, dto);
@@ -80,6 +83,7 @@ public class RateLimitController {
     @Operation(
             summary = "Delete rate limit",
             description = "Delete rate limit configuration for an organization")
+    @PlatformAction(value = "RATE_LIMIT_DELETED", org = "#orgId")
     public ResponseEntity<Void> deleteRateLimit(@PathVariable String orgId) {
         rateLimitService.deleteRateLimit(orgId);
         return ResponseEntity.noContent().build();
@@ -91,6 +95,7 @@ public class RateLimitController {
             summary = "Reset rate limit bucket for organization",
             description =
                     "Clear the rate limit bucket for an organization, allowing immediate new requests")
+    @PlatformAction(value = "RATE_LIMIT_RESET", org = "#orgId")
     public ResponseEntity<Map<String, String>> resetRateLimitBucketForOrg(
             @Parameter(description = "Organization ID to reset") @PathVariable String orgId) {
         rateLimitService.clearBucket(orgId);
@@ -104,6 +109,7 @@ public class RateLimitController {
             summary = "Reset rate limit bucket for IP address",
             description =
                     "Clear the rate limit bucket for a specific IP address, allowing immediate new requests")
+    @PlatformAction("RATE_LIMIT_IP_RESET")
     public ResponseEntity<Map<String, String>> resetRateLimitBucketForIp(
             @Parameter(description = "IP address to reset (e.g., 192.168.1.1)") @PathVariable
                     String ipAddress) {

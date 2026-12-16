@@ -280,7 +280,7 @@ public class PortalPublicController {
             summary = "Report a public annonce",
             description =
                     "Motif REPORT_FRAUD, REPORT_INCORRECT_INFO, REPORT_DUPLICATE, REPORT_SPAM ou"
-                            + " REPORT_OTHER. Transmis à l'agence de l'annonce")
+                            + " REPORT_OTHER. Traité par l'agence, ou par Atlas pour un particulier")
     public ResponseEntity<Map<String, String>> reportAnnonce(
             @PathVariable Long id,
             @Valid @RequestBody PortalReportRequest request,

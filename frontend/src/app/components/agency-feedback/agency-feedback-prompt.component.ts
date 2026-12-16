@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { supportSession } from '../../services/support-access';
 import { AuthService } from '../../services/auth.service';
 import { AgencyFeedbackApiService } from '../../services/agency-feedback-api.service';
 import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-button.component';
@@ -33,8 +34,8 @@ export class AgencyFeedbackPromptComponent implements OnInit {
   consent = false;
 
   ngOnInit(): void {
-    // Seul l'administrateur de l'agence donne l'avis.
-    if (!this.auth.hasRole('ADMIN')) return;
+    // Seul l'administrateur de l'agence donne l'avis, pas l'équipe Atlas en accès support.
+    if (!this.auth.hasRole('ADMIN') || supportSession()) return;
     this.api.prompt().subscribe({
       next: p => {
         if (p.due) {

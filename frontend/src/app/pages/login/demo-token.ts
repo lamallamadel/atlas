@@ -24,7 +24,7 @@ export function demoToken(account: DemoAccount, nowSeconds = Math.floor(Date.now
 /** Page d'arrivée selon le profil. */
 export function demoLanding(account: DemoAccount): string {
   if (account.roles.includes('OWNER')) return '/proprietaire';
-  if (account.roles.includes('SUPER_ADMIN')) return '/pro/moderation';
+  if (account.roles.includes('SUPER_ADMIN') || account.roles.includes('MODERATOR')) return '/plateforme/moderation';
   return '/dashboard';
 }
 

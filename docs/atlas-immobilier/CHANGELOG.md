@@ -1,3 +1,43 @@
+# Changelog — v0.80-console-plateforme-lot4-2026-12-15
+
+**Console de la plateforme, lot 4 (SF-26) : à traiter et réglages.** Aucune migration.
+
+- **À traiter** (`/plateforme/a-traiter`, nouvel accueil de la console) : vérifications, annonces à modérer, signalements, demandes d'agences, virements et essais qui expirent, du plus ancien au plus récent. Chacun ne voit que ce qu'il peut traiter.
+- **Fiche d'une agence** : compte d'envoi des messages, packs payés et limite de requêtes par minute. Les messages d'une agence sur ses propres comptes ne sont plus montrés comme un quota.
+- **Réglages du serveur** (`/plateforme/reglages`) : ce qui est rempli et ce qui manque, sans aucune valeur.
+- Routes : `GET /api/v1/admin/todo`, `GET /api/v1/admin/settings-status`, `PUT /api/v1/admin/agencies/{orgId}/request-limit`.
+
+# Changelog — v0.79-console-plateforme-lot3-2026-12-15
+
+**Console de la plateforme, lot 3 (SF-26) : annonces signalées.** Migration V204.
+
+- **File des annonces signalées** (`/plateforme/signalements`), pour le super-administrateur et le modérateur. Les signalements d'annonces de particuliers, que personne ne recevait, y sont traités.
+- **Suspension par Atlas** : possible même si l'agence a écarté le signalement ; l'annonceur lit le message et ne peut pas republier seul. Une agence attend la levée par Atlas, un particulier repasse par la modération.
+- **Alertes** : l'agence (notification, e-mail) ou le propriétaire (WhatsApp, SMS) est prévenu de la suspension et de sa levée.
+- L'annonceur voit « Équipe Atlas » comme auteur ; la personne reste au journal.
+- Routes : `GET /api/v1/admin/reported-listings`, `POST .../{annonceId}/suspend|dismiss|release`.
+
+# Changelog — v0.78-console-plateforme-lot2-2026-12-15
+
+**Console de la plateforme, lot 2 (SF-26) : agences et accès support.** Migration V203 (`agency_request`, `platform_support_access`).
+
+- **Créer une agence** (`/plateforme/agences/nouvelle`) : organisation, référentiels, réglages, essai et compte Keycloak de l'administrateur, ou rien. Si l'e-mail d'invitation ne part pas, l'écran le dit et permet de le renvoyer.
+- **Demandes d'agences** : `/signup` envoie une vraie demande, sans mot de passe ; l'équipe la reprend ou la refuse dans `/plateforme/demandes`. L'ancienne inscription simulée est retirée.
+- **Fiche d'une agence** (`/plateforme/organisations/:orgId`) : coordonnées, vérification, abonnement, usage, messages, membres, modules, suspension et dernières actions.
+- **Accès support** : un super-administrateur ne lit plus une agence en changeant d'organisation. Il ouvre un accès motivé de 60 minutes, en lecture seule, inscrit au journal ; un bandeau le rappelle dans l'espace Pro.
+- **Changement** : le paramètre `orgId` des rapports n'ouvre plus une autre agence au super-administrateur ; il passe par l'accès support.
+- Routes : `POST /api/v1/admin/agencies`, `GET /api/v1/admin/agencies/{orgId}`, `POST .../members/{userId}/invitation`, `POST /api/v1/portal/agency-requests`, `/api/v1/admin/agency-requests/**`, `/api/v1/admin/support-access/**`.
+
+# Changelog — v0.77-console-plateforme-lot1-2026-12-15
+
+**Console de la plateforme, lot 1 (SF-26).** Migration V202 (`platform_journal`, `organization.suspended_at`).
+
+- **Espace `/plateforme`** pour l'équipe Atlas : modération, organisations, zones, usage, abonnements, parrainages, journal. Les anciennes adresses `/pro/...` redirigent.
+- **Rôle `MODERATOR`** : vérifications des comptes et des titres, modération des annonces de particuliers, rien d'autre. Compte de démo `demo-moderateur`.
+- **Journal de la plateforme** : chaque écriture réussie de l'équipe Atlas laisse une ligne (auteur, date, action, organisation, objet, motif), dans la même transaction (`@PlatformAction`). Un test échoue si une route d'écriture l'oublie.
+- **Suspendre et réactiver une organisation**, motif obligatoire et interne : accès fermé à la requête suivante (403 `ORG_SUSPENDED`, clés d'API comprises), annonces, programmes, page d'agence et flux retirés du portail, demandes retirées de la bourse aux mandats, messages en file en échec. Les statuts ne changent pas : la réactivation rétablit tout. L'abonnement n'est pas modifié.
+- Routes : `GET /api/v1/admin/organizations`, `POST /api/v1/admin/organizations/{orgId}/suspend|reactivate`, `GET /api/v1/admin/journal` (super-administrateur).
+
 # Changelog — v0.76-documentation-spec-comptabilite-2026-12-15
 
 **Documentation seulement : spécification du module comptable des agences.** Aucun code, aucune migration.

@@ -4,6 +4,7 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.service.AnnoncePublicationService;
 import com.example.backend.service.AnnonceQualityService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -15,7 +16,11 @@ public record AnnoncePublicationResponse(
         Trust trust,
         List<AnnoncePublicationService.TransitionOption> transitions,
         Map<String, Object> suspension,
-        long openReports) {
+        long openReports,
+        /** Suspendue par l'équipe Atlas : message à l'annonceur ; null sinon. */
+        PlatformHold platformHold) {
+
+    public record PlatformHold(LocalDateTime since, String message) {}
 
     public record Quality(int score, int photoCount, int minPhotos, List<Missing> missing) {}
 
@@ -62,6 +67,9 @@ public record AnnoncePublicationResponse(
                 trust,
                 transitions,
                 suspension instanceof Map<?, ?> m ? (Map<String, Object>) m : null,
-                openReports);
+                openReports,
+                a.getPlatformHeldAt() == null
+                        ? null
+                        : new PlatformHold(a.getPlatformHeldAt(), a.getPlatformHoldMessage()));
     }
 }

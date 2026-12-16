@@ -2,6 +2,7 @@ package com.example.backend.controller;
 
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entity.*;
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.service.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,6 +43,7 @@ public class WhiteLabelAdminController {
 
     @PutMapping("/{orgId}")
     @Operation(summary = "Update white-label configuration")
+    @PlatformAction(value = "WHITE_LABEL_UPDATED", org = "#orgId")
     public ResponseEntity<WhiteLabelConfigEntity> updateConfig(
             @PathVariable String orgId, @Valid @RequestBody WhiteLabelConfigEntity config) {
         WhiteLabelConfigEntity updated = whiteLabelService.createOrUpdate(orgId, config);
@@ -72,6 +74,10 @@ public class WhiteLabelAdminController {
 
     @PutMapping("/{orgId}/features/{featureKey}")
     @Operation(summary = "Toggle feature flag")
+    @PlatformAction(
+            value = "FEATURE_TOGGLED",
+            org = "#orgId",
+            target = "#featureKey + ':' + #enabled")
     public ResponseEntity<FeatureFlagEntity> toggleFeature(
             @PathVariable String orgId,
             @PathVariable String featureKey,
@@ -84,6 +90,7 @@ public class WhiteLabelAdminController {
 
     @PutMapping("/{orgId}/ssl")
     @Operation(summary = "Update SSL certificate status")
+    @PlatformAction(value = "WHITE_LABEL_SSL", org = "#orgId")
     public ResponseEntity<Void> updateSslStatus(
             @PathVariable String orgId, @RequestBody Map<String, Object> sslInfo) {
         // État posé par la plateforme une fois le certificat réellement émis (lot T4) : valeurs

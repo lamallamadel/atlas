@@ -45,7 +45,7 @@ Le portail montre les annonces publiées de toutes les agences et des particulie
 | EX-POR-007 | Une alerte WhatsApp exige ville, transaction et un consentement explicite dont le texte est conservé ; au plus un message toutes les 20 h, 5 alertes par numéro, arrêt par STOP | Livré |
 | EX-POR-008 | La carte des prix doit afficher des prix demandés (jamais « vendus »), une annonce par bien, un quartier à partir de 3 annonces | Livré |
 | EX-POR-009 | La page `/verifie/<id>` doit dire ce qu'Atlas a contrôlé et si l'annonce est encore en ligne | Livré |
-| EX-POR-010 | Un visiteur doit pouvoir signaler une annonce avec un motif `REPORT_*` ; le signalement va à l'annonceur | Livré |
+| EX-POR-010 | Un visiteur doit pouvoir signaler une annonce avec un motif `REPORT_*` ; le signalement va à l'agence, et à Atlas (qui traite ceux des particuliers, SF-26) | Livré |
 | EX-POR-011 | La page d'une agence doit montrer ses seules annonces et ce qu'elle a choisi de publier ; une agence inconnue ne montre aucune annonce | Livré |
 | EX-POR-012 | Les pages publiques (accueil, recherche, fiche, alertes, prix, vérification) doivent exister en arabe | Livré |
 

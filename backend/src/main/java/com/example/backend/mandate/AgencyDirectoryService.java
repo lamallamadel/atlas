@@ -206,7 +206,7 @@ public class AgencyDirectoryService {
     public boolean isVerified(String orgId) {
         return organizations
                 .findByOrgId(orgId)
-                .filter(o -> !o.isOwner())
+                .filter(o -> !o.isOwner() && !o.isSuspended())
                 .map(OrganizationEntity::isVerified)
                 .orElse(false);
     }

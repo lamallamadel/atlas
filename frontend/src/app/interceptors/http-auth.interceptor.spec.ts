@@ -7,6 +7,7 @@ import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
 import { HttpAuthInterceptor } from './http-auth.interceptor';
+import { clearSupport, startSupport } from '../services/support-access';
 import { AuthService } from '../services/auth.service';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 
@@ -52,6 +53,21 @@ describe('HttpAuthInterceptor', () => {
       `Bearer ${testToken}`
     );
     req.flush({});
+  });
+
+  it('accès support : envoie l’agence suivie, sans passer par le cache du service worker', () => {
+    localStorage.setItem('org_id', 'DEMO-PLATFORM');
+    startSupport({ orgId: 'AG-A', agencyName: 'Agence A', openedAt: '', expiresAt: '', remainingSeconds: 60 });
+    httpClient.get('/api/v1/dossiers').subscribe();
+    httpClient.get('/api/v1/admin/journal').subscribe();
+
+    const agency = httpMock.expectOne('/api/v1/dossiers').request.headers;
+    expect(agency.get('X-Org-Id')).toBe('AG-A');
+    expect(agency.has('ngsw-bypass')).toBe(true);
+    const platform = httpMock.expectOne('/api/v1/admin/journal').request.headers;
+    expect(platform.get('X-Org-Id')).toBe('DEMO-PLATFORM');
+    expect(platform.has('ngsw-bypass')).toBe(false);
+    clearSupport();
   });
 
   it('should attach X-Org-Id header when org_id exists in localStorage', () => {

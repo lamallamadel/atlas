@@ -26,6 +26,11 @@
           Reconnectez-vous pour repartir sur votre agence.
         </p>
       }
+      @case ('suspendue') {
+        <p class="denied__text">
+          Vos données sont conservées. Contactez l’équipe Atlas pour en savoir plus.
+        </p>
+      }
       @case ('role') {
         <p class="denied__text">
           @if (page()) { La page <code>{{ page() }}</code> } @else { Cette page }

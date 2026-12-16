@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { SubscriptionSettingsComponent } from './subscription-settings.component';
 import { BillingStatus, MessageQuotaStatus, SubscriptionView, founderApplies, mad, quote } from '../../services/billing-api.service';
+import { REFERRAL_ENABLED } from '../../services/referral-api.service';
 import { bannerMessage } from '../../components/subscription-banner.component';
 
 const PLANS = [
@@ -35,6 +36,7 @@ describe('SubscriptionSettingsComponent', () => {
       imports: [SubscriptionSettingsComponent],
       providers: [
         provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: REFERRAL_ENABLED, useValue: false },
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
       ],
     });

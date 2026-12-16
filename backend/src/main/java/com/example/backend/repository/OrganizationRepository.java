@@ -3,6 +3,8 @@ package com.example.backend.repository;
 import com.example.backend.entity.OrganizationEntity;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -29,4 +31,25 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
     boolean existsByOwnerPhone(String ownerPhone);
 
     long countByOrgTypeAndVerifiedTrue(String orgType);
+
+    boolean existsByOrgIdAndSuspendedAtIsNotNull(String orgId);
+
+    @Query("select o.orgId from OrganizationEntity o where o.suspendedAt is not null")
+    java.util.Set<String> findSuspendedOrgIds();
+
+    /** Liste de l'équipe Atlas ; {@code pattern} en minuscules, caractère d'échappement « ! ». */
+    @Query(
+            "select o from OrganizationEntity o where (:pattern is null"
+                    + " or lower(o.displayName) like :pattern escape '!'"
+                    + " or lower(o.orgId) like :pattern escape '!')"
+                    + " and (:type is null or o.orgType = :type)"
+                    + " and (:suspended is null"
+                    + " or (:suspended = true and o.suspendedAt is not null)"
+                    + " or (:suspended = false and o.suspendedAt is null))"
+                    + " order by lower(o.displayName), o.orgId")
+    Page<OrganizationEntity> searchForPlatform(
+            @Param("pattern") String pattern,
+            @Param("type") String type,
+            @Param("suspended") Boolean suspended,
+            Pageable page);
 }

@@ -542,6 +542,44 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.publisherKind").value("AGENCY"));
     }
 
+    /** SF-26 : la demande d'un propriétaire suspendu quitte la bourse, et y revient ensuite. */
+    @Test
+    void suspendedOwnerLeavesTheMarketplace_andComesBack() throws Exception {
+        Long id = openRequest(List.of("SIMPLE"));
+        suspendOwner(java.time.LocalDateTime.now());
+
+        mockMvc.perform(agent(get("/api/v1/marketplace/requests"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(agent(get("/api/v1/marketplace/requests/" + id), A))
+                .andExpect(status().isNotFound());
+        json(
+                        agent(post("/api/v1/marketplace/requests/" + id + "/proposals"), A),
+                        Map.of("mandateType", "SIMPLE"))
+                .andExpect(status().isNotFound());
+
+        suspendOwner(null);
+
+        mockMvc.perform(agent(get("/api/v1/marketplace/requests"), A))
+                .andExpect(jsonPath("$[0].id").value(id));
+    }
+
+    @Test
+    void directRequestOfASuspendedOwnerIsHiddenToo() throws Exception {
+        directRequest(A);
+        suspendOwner(java.time.LocalDateTime.now());
+
+        mockMvc.perform(agent(get("/api/v1/marketplace/direct-requests"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private void suspendOwner(java.time.LocalDateTime since) {
+        OrganizationEntity owner = organizations.findByOrgId(OWNER).orElseThrow();
+        owner.setSuspendedAt(since);
+        organizations.saveAndFlush(owner);
+    }
+
     // ------------------------------------------------------------------ PB-8
 
     @Test

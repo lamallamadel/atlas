@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import com.example.backend.mandate.AgencyDirectoryService;
+import com.example.backend.platform.PlatformAction;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -13,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/v1/admin")
-@PreAuthorize("hasRole('SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','MODERATOR')")
 @Tag(name = "Admin agencies", description = "Vérification des agences")
 public class AdminAgencyVerificationController {
 
@@ -37,6 +38,7 @@ public class AdminAgencyVerificationController {
 
     /** Liquidité de la bourse par ville : critère d'ouverture et signaux de tenue de promesse. */
     @GetMapping("/marketplace/liquidity")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public com.example.backend.mandate.MarketplaceLiquidityService.Liquidity liquidity() {
         return liquidity.liquidity();
     }
@@ -50,6 +52,11 @@ public class AdminAgencyVerificationController {
 
     /** Valide l'agence ou refuse sa demande ({@code note} obligatoire, montrée à l'agence). */
     @PutMapping("/agencies/{orgId}/verification")
+    @PlatformAction(
+            value = "AGENCY_VERIFICATION",
+            org = "#orgId",
+            target = "#body?.verified()",
+            reason = "#body?.note()")
     public ResponseEntity<Map<String, Object>> verify(
             @PathVariable String orgId, @RequestBody VerificationBody body) {
         agencyVerification.decide(
@@ -58,6 +65,7 @@ public class AdminAgencyVerificationController {
     }
 
     @PutMapping("/owners/{orgId}/verification")
+    @PlatformAction(value = "OWNER_VERIFICATION", org = "#orgId", target = "#body?.verified()")
     public ResponseEntity<Map<String, Object>> verifyOwner(
             @PathVariable String orgId, @RequestBody VerificationBody body) {
         boolean v = body != null && body.verified();
@@ -72,6 +80,7 @@ public class AdminAgencyVerificationController {
     }
 
     @PutMapping("/properties/{id}/verification")
+    @PlatformAction(value = "PROPERTY_VERIFICATION", target = "#id + ':' + #body?.verified()")
     public ResponseEntity<Map<String, Object>> verifyProperty(
             @PathVariable Long id, @RequestBody VerificationBody body) {
         boolean v = body != null && body.verified();

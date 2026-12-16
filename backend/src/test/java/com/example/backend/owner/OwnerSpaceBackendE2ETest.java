@@ -322,6 +322,40 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         assertThat(published.get("status").asText()).isEqualTo("PUBLISHED");
     }
 
+    private void moderate(Long annonceId, String path) throws Exception {
+        mockMvc.perform(
+                        as(post("/api/v1/admin/" + path), "ORG-001", "SUPER_ADMIN")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"reason\":\"Photos d'un autre bien\"}"))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    /** SF-26, R-PLT-26 : la confiance déjà acquise ne suffit plus après une suspension. */
+    @Test
+    void aListingSuspendedByAtlasComesBackOnlyThroughModeration() throws Exception {
+        String org = signup("0661223344");
+        Long first = publish(org, readyListing(org, "Villa Achakar")).get("id").asLong();
+        moderate(first, "moderation/owner-annonces/" + first + "/approve");
+        Long property = readyListing(org, "Studio centre-ville");
+        Long annonceId = publish(org, property).get("id").asLong();
+        mockMvc.perform(
+                        post("/api/v1/portal/annonces/" + annonceId + "/reports")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"reasonCode\":\"REPORT_FRAUD\"}"))
+                .andExpect(status().isCreated());
+        moderate(annonceId, "reported-listings/" + annonceId + "/suspend");
+        mockMvc.perform(get("/api/v1/portal/annonces/" + annonceId))
+                .andExpect(status().isNotFound());
+
+        JsonNode again = publish(org, property);
+        assertThat(again.get("status").asText()).isEqualTo("SUSPENDED");
+        assertThat(again.get("moderationStatus").asText()).isEqualTo("MOD_PENDING");
+
+        moderate(annonceId, "moderation/owner-annonces/" + annonceId + "/approve");
+        mockMvc.perform(get("/api/v1/portal/annonces/" + annonceId)).andExpect(status().isOk());
+        assertThat(annonces.findById(annonceId).orElseThrow().getPlatformHeldAt()).isNull();
+    }
+
     @Test
     void incompleteListingCannotBeSubmitted_andRejectionNeedsANote() throws Exception {
         String org = signup("0661223344");

@@ -35,7 +35,7 @@ python3 scripts/docs/generer_index_api.py > docs/atlas-immobilier/03_architectur
 |---|---|---|---|
 | Espace Pro | `/api/v1/**` | Frontend, membres d'agence | Jeton JWT + en-tête `X-Org-Id` |
 | Espace propriétaire | `/api/v1/owner/**` | Frontend, propriétaires | Jeton JWT, rôle `OWNER` |
-| Administration | `/api/v1/admin/**` | Équipe Atlas | Jeton JWT, `SUPER_ADMIN` |
+| Administration | `/api/v1/admin/**` | Équipe Atlas | Jeton JWT, `SUPER_ADMIN` (`MODERATOR` pour les vérifications et la modération) |
 | Portail et vitrine | `/api/v1/portal/**`, `/api/v1/public/consent/**` | Public | Aucune ; limites par IP |
 | API publique | `/api/public/v1/**` | Outils des agences, Mubawab, Avito | Clé d'API `X-API-Key` ; dossiers et webhooks soumis au module `addon.public_api`, coupé par défaut |
 | Webhooks entrants | `/api/v1/webhooks/**` | Meta, Twilio, Stripe, DocuSign | Signature du prestataire |

@@ -148,6 +148,8 @@ final class MarkedRows {
                 value = overrides.get(name);
             } else if (name.equals("id")) {
                 value = id;
+            } else if (name.equals("suspended_at") || name.equals("platform_held_at")) {
+                continue; // date remplie = suspendue par Atlas, tout serait refusé (SF-26)
             } else if (name.equals("org_id") || name.endsWith("_org_id")) {
                 value = orgId;
             } else if (references.containsKey(name)) {

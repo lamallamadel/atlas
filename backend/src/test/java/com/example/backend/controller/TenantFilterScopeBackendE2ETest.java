@@ -90,12 +90,13 @@ class TenantFilterScopeBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void un_super_admin_peut_viser_une_autre_agence() throws Exception {
+    void un_super_admin_ne_vise_une_autre_agence_que_par_un_acces_support() throws Exception {
         mockMvc.perform(
                         get("/api/v1/dossiers")
                                 .header("X-Org-Id", "ORG2")
                                 .with(jwtWithRoles("ORG1", "ADMIN", "SUPER_ADMIN")))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SUPPORT_ACCESS_REQUIRED"));
     }
 
     @Test

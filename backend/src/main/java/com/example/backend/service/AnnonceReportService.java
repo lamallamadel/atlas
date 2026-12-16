@@ -38,7 +38,7 @@ public class AnnonceReportService {
                     "REPORT_OTHER");
 
     /** Raison de suspension de l'annonce selon la raison du signalement. */
-    static final Map<String, String> SUSPEND_REASON_BY_REPORT =
+    public static final Map<String, String> SUSPEND_REASON_BY_REPORT =
             Map.of(
                     "REPORT_FRAUD", "MOD_SUSPECT_FRAUD",
                     "REPORT_DUPLICATE", "MOD_DUPLICATE_LISTING",

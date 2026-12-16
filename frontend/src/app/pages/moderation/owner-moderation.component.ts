@@ -122,6 +122,7 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
                   <ds-badge size="sm" [status]="a.overTarget ? 'error' : 'neutral'" [attr.title]="'Délai cible : 4 heures ouvrées'">{{ waiting(a.waitingBusinessMinutes) }}{{ a.overTarget ? ' · délai dépassé' : '' }}</ds-badge>
                 </div>
               </header>
+              @if (a.holdMessage) { <p class="om-desc"><strong>Suspendue après un signalement :</strong> {{ a.holdMessage }} Valider lève la suspension.</p> }
               <ul class="om-photos" role="list">
                 @for (id of a.photoIds; track id) {
                   <li>@if (photos()[a.id + '-' + id]; as url) { <img [src]="url" [alt]="'Photo de ' + a.title"> } @else { <ds-skeleton variant="rect" width="100%" height="100%"></ds-skeleton> }</li>

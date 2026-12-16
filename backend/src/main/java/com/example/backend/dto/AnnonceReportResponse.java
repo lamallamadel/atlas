@@ -1,6 +1,7 @@
 package com.example.backend.dto;
 
 import com.example.backend.entity.AnnonceReport;
+import com.example.backend.service.AnnoncePublicationService;
 import java.time.LocalDateTime;
 
 /** Signalement vu par l'agence (sans l'IP ni le navigateur du visiteur). */
@@ -27,7 +28,8 @@ public record AnnonceReportResponse(
                 r.getStatus(),
                 r.getResolution(),
                 r.getResolutionComment(),
-                r.getClosedBy(),
+                // L'agence sait qu'Atlas a décidé, pas qui dans l'équipe.
+                r.isClosedByPlatform() ? AnnoncePublicationService.ATLAS_TEAM : r.getClosedBy(),
                 r.getClosedAt(),
                 r.getCreatedAt());
     }

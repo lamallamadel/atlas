@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import com.example.backend.dto.*;
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.service.SystemConfigService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -88,6 +89,7 @@ public class SystemConfigController {
                         description = "Access denied - Super Admin role required"),
                 @ApiResponse(responseCode = "401", description = "User is not authenticated")
             })
+    @PlatformAction(value = "CONFIG_UPDATED", target = "#key")
     public ResponseEntity<SystemConfigResponse> updateSystemConfigByKey(
             @Parameter(description = "Configuration parameter key", required = true)
                     @PathVariable
@@ -135,6 +137,7 @@ public class SystemConfigController {
                         description = "Access denied - Super Admin role required"),
                 @ApiResponse(responseCode = "401", description = "User is not authenticated")
             })
+    @PlatformAction("CONFIG_RELOADED")
     public ResponseEntity<SystemConfigResponse.ConfigReloadResponse> reloadConfiguration() {
         String userId = extractUserId();
         logger.info(
@@ -240,6 +243,7 @@ public class SystemConfigController {
                         description = "Access denied - Super Admin role required"),
                 @ApiResponse(responseCode = "401", description = "User is not authenticated")
             })
+    @PlatformAction("CONFIG_LEGACY_UPDATED")
     public ResponseEntity<SystemConfigResponse> updateLegacySystemConfig(
             @Valid @RequestBody SystemConfigUpdateRequest request) {
         logger.debug("PUT /api/v1/system/config/legacy - Updating legacy system configuration");
@@ -292,6 +296,7 @@ public class SystemConfigController {
                         responseCode = "403",
                         description = "Access denied - Super Admin role required")
             })
+    @PlatformAction("CONFIG_NETWORK_UPDATED")
     public ResponseEntity<NetworkSettingsDto> updateNetworkSettings(
             @Valid @RequestBody NetworkSettingsDto settings) {
         logger.debug("PUT /api/v1/system/config/network - Updating network settings");
@@ -346,6 +351,7 @@ public class SystemConfigController {
                         responseCode = "403",
                         description = "Access denied - Super Admin role required")
             })
+    @PlatformAction("CONFIG_SECURITY_UPDATED")
     public ResponseEntity<SecuritySettingsDto> updateSecuritySettings(
             @Valid @RequestBody SecuritySettingsDto settings) {
         logger.debug("PUT /api/v1/system/config/security - Updating security settings");
@@ -399,6 +405,7 @@ public class SystemConfigController {
                         responseCode = "403",
                         description = "Access denied - Super Admin role required")
             })
+    @PlatformAction("CONFIG_PERFORMANCE_UPDATED")
     public ResponseEntity<PerformanceSettingsDto> updatePerformanceSettings(
             @Valid @RequestBody PerformanceSettingsDto settings) {
         logger.debug("PUT /api/v1/system/config/performance - Updating performance settings");
@@ -421,6 +428,7 @@ public class SystemConfigController {
                         responseCode = "403",
                         description = "Access denied - Super Admin role required")
             })
+    @PlatformAction("CONFIG_RESET")
     public ResponseEntity<Void> resetToDefaults() {
         logger.info(
                 "POST /api/v1/system/config/reset - Resetting system configuration to defaults");

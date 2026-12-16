@@ -12,6 +12,7 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.observability.MetricsService;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
@@ -44,6 +45,8 @@ public class AnnonceService {
     private final AnnonceQualityService qualityService;
     private final com.example.backend.repository.AnnonceReportRepository annonceReportRepository;
 
+    private final SuspendedOrganizations suspended;
+
     public AnnonceService(
             AnnonceRepository annonceRepository,
             AnnonceMapper annonceMapper,
@@ -55,7 +58,9 @@ public class AnnonceService {
             @Autowired(required = false) @Nullable ReverseMatchingService reverseMatchingService,
             AnnoncePublicationService publicationService,
             AnnonceQualityService qualityService,
-            com.example.backend.repository.AnnonceReportRepository annonceReportRepository) {
+            com.example.backend.repository.AnnonceReportRepository annonceReportRepository,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.annonceReportRepository = annonceReportRepository;
         this.publicationService = publicationService;
         this.qualityService = qualityService;
@@ -701,20 +706,38 @@ public class AnnonceService {
             }
         }
 
+        // Recherche publique : sans les organisations suspendues par l'équipe Atlas (SF-26).
+        // Presque toujours aucune : on évite alors un « not in » vide.
+        final java.util.Set<String> hidden =
+                portal != null || onePerProperty ? suspended.orgIds() : java.util.Set.of();
+        if (!hidden.isEmpty()) {
+            spec = spec.and((root, query, cb) -> cb.not(root.get("orgId").in(hidden)));
+        }
+
         if (onePerProperty) {
             spec =
                     spec.and(
                             (root, query, cb) -> {
                                 var sub = query.subquery(Long.class);
                                 var other = sub.from(Annonce.class);
-                                sub.select(cb.min(other.<Long>get("id")))
-                                        .where(
+                                var sameProperty =
+                                        cb.and(
                                                 cb.equal(
                                                         other.get("propertyId"),
                                                         root.get("propertyId")),
                                                 cb.equal(
                                                         other.get("status"),
                                                         AnnonceStatus.PUBLISHED));
+                                // La carte du bien n'est jamais celle d'un annonceur masqué.
+                                sub.select(cb.min(other.<Long>get("id")))
+                                        .where(
+                                                hidden.isEmpty()
+                                                        ? sameProperty
+                                                        : cb.and(
+                                                                sameProperty,
+                                                                cb.not(
+                                                                        other.get("orgId")
+                                                                                .in(hidden))));
                                 return cb.or(
                                         cb.isNull(root.get("propertyId")),
                                         cb.equal(root.get("id"), sub));

@@ -15,6 +15,7 @@ export interface DemoAccount {
 
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   { group: 'Plateforme', label: 'Super-admin Atlas', sub: 'demo-superadmin', name: 'Équipe Atlas', roles: ['SUPER_ADMIN', 'ADMIN'], orgId: 'DEMO-PLATFORM', email: 'admin@atlas.demo' },
+  { group: 'Plateforme', label: 'Modérateur Atlas', sub: 'demo-moderateur', name: 'Nadia Filali', roles: ['MODERATOR'], orgId: 'DEMO-PLATFORM', email: 'moderation@atlas.demo' },
   { group: 'Agence du Détroit', label: 'Directeur', sub: 'demo-detroit-directeur', name: 'Hassan Amrani', roles: ['ADMIN'], orgId: 'DEMO-DETROIT', email: 'hassan.amrani@detroit.demo' },
   { group: 'Agence du Détroit', label: 'Manager', sub: 'demo-detroit-manager', name: 'Samira Bennis', roles: ['MANAGER'], orgId: 'DEMO-DETROIT', email: 'samira.bennis@detroit.demo' },
   { group: 'Agence du Détroit', label: 'Agent', sub: 'demo-detroit-agent1', name: 'Yassine Alaoui', roles: ['AGENT'], orgId: 'DEMO-DETROIT', email: 'yassine.alaoui@detroit.demo' },

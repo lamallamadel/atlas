@@ -295,7 +295,7 @@ export class OwnerPropertyComponent implements OnInit, OnDestroy {
     const a = this.annonce();
     if (!a) return 'Rédigez l’annonce et ajoutez 3 photos, puis publiez.';
     if (a.status === 'PUBLISHED') return 'Votre annonce est visible sur le portail. Les contacts arrivent dans votre espace.';
-    if (a.moderationStatus === 'MOD_PENDING') return 'Atlas vérifie votre première annonce, en général sous 4 heures ouvrées.';
+    if (a.moderationStatus === 'MOD_PENDING') return 'Atlas vérifie votre annonce, en général sous 4 heures ouvrées.';
     if (a.moderationStatus === 'MOD_REJECTED') return 'Corrigez l’annonce selon le message ci-dessous, puis renvoyez-la.';
     if (a.status === 'SUSPENDED') return 'Votre annonce est retirée du portail. Republiez-la quand vous voulez.';
     return 'Brouillon : invisible sur le portail tant que vous ne publiez pas.';
