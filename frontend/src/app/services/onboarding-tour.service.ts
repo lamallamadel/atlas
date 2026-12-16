@@ -690,7 +690,7 @@ export class OnboardingTourService {
       id: 'messages',
       title: '💬 Messagerie',
       text: `
-        <p>L'onglet Messages centralise tous les échanges avec le prospect.</p>
+        <p>La colonne « Échanges » centralise tous les échanges avec le prospect.</p>
         <p>Vous pouvez envoyer des emails, SMS ou messages WhatsApp directement depuis cette interface.</p>
       `,
       attachTo: {

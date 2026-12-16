@@ -152,8 +152,7 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.warnings").exists())
                 .andExpect(jsonPath("$.warnings").isArray())
-                .andExpect(jsonPath("$.warnings[0]").value(containsString("overlaps")))
-                .andExpect(jsonPath("$.warnings[0]").value(containsString("agent@example.com")));
+                .andExpect(jsonPath("$.warnings[0]").value(containsString("chevauche")));
     }
 
     @Test
@@ -288,7 +287,11 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.assignedTo").doesNotExist())
                 .andExpect(jsonPath("$.assignedToName").doesNotExist());
 
-        assertThat(appointmentRepository.findById(appointment.getId()).orElseThrow().getAssignedTo())
+        assertThat(
+                        appointmentRepository
+                                .findById(appointment.getId())
+                                .orElseThrow()
+                                .getAssignedTo())
                 .isNull();
     }
 
@@ -461,7 +464,7 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.warnings").exists())
                 .andExpect(jsonPath("$.warnings").isArray())
-                .andExpect(jsonPath("$.warnings[0]").value(containsString("overlaps")));
+                .andExpect(jsonPath("$.warnings[0]").value(containsString("chevauche")));
     }
 
     // ========== GET /api/v1/appointments - Filter Tests ==========

@@ -1,4 +1,4 @@
-import { choisir, connecter, expect, sansViolationAxe, test } from './support';
+import { choisir, connecter, expect, sansViolationAxe, test, etapeEnCours } from './support';
 
 /**
  * Parcours 1 — Agent : nouveau lead → appel noté → qualification → visite planifiée → gagné.
@@ -33,9 +33,9 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
 
   // 3. Qualification.
   await statut.getByRole('button', { name: 'En qualification' }).click();
-  await expect(statut).toContainText('En qualification');
+  await expect(etapeEnCours(page)).toContainText('En qualification');
   await statut.getByRole('button', { name: 'Qualifié', exact: true }).click();
-  await expect(statut).toContainText('Qualifié');
+  await expect(etapeEnCours(page)).toContainText('Qualifié');
 
   // 4. Visite planifiée : un rendez-vous dans l'onglet Rendez-vous, puis le statut.
   const visite = new Date(Date.now() + 3 * 86_400_000);
@@ -52,7 +52,7 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await expect(rdv).toBeHidden();
   await expect(page.getByRole('main').getByText('Résidence Malabata, Tanger')).toBeVisible();
   await statut.getByRole('button', { name: 'Visite planifiée' }).click();
-  await expect(statut).toContainText('Visite planifiée');
+  await expect(etapeEnCours(page)).toContainText('Visite planifiée');
 
   // 5. Gagné.
   await statut.getByRole('button', { name: 'Gagné' }).click();

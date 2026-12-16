@@ -1,3 +1,15 @@
+# Changelog — v0.82-dossier-suivi-2026-12-16
+
+**La fiche d'un dossier refaite autour de l'onglet « Suivi ».** Aucune migration.
+
+- **En-tête** : le nom, les boutons d'appel et la ligne des étapes du dossier. L'étape en cours est marquée, les étapes permises sont des boutons, « Perdu » est à part. La colonne de gauche et le fil d'Ariane ont disparu.
+- **Cinq onglets au lieu de dix** : Suivi, Rendez-vous, Compromis et documents, Client et accords, Activité. Les anciens liens (`?onglet=messages`…) mènent à la bonne vue.
+- **Suivi** : à gauche le projet du client, le prochain rendez-vous, le contact et les notes ; au centre les échanges ; à droite les biens qui lui correspondent, avec « Envoyer » et « Visite » sans quitter le dossier. Sur téléphone, une partie à la fois. Un mandat ou une demande de démo n'affiche ni projet ni biens.
+- **Activité** : le fil vertical est gardé, regroupé par jour, filtrable, avec une note à écrire sur place et les messages reçus du client. Les textes sont en français (plus de « Status changed from CRM_NEW… »).
+- **Défauts corrigés** : les notes du dossier n'étaient pas enregistrées ; choisir une puce dans les critères envoyait le formulaire à chaque clic ; un collègue connu de l'agence s'affichait « Utilisateur supprimé » dans l'activité ; une visite planifiée sans proposition perdait son lien avec le bien quand les critères changeaient.
+- Routes : `PATCH /api/v1/dossiers/{id}/notes`, `POST /api/v1/dossiers/{dossierId}/matches/{annonceId}` ; `steps` dans `GET /api/v1/dossiers/{id}/transitions`, `link` dans `GET /api/v1/dossiers/{dossierId}/matches`.
+- Tests : parcours 23 (projet, bien, visite, note, chronologie).
+
 # Changelog — v0.81-parcours-verts-2026-12-16
 
 **Parcours Playwright de nouveau verts, et trois défauts corrigés.** Aucune migration.

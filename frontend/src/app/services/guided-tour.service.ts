@@ -159,7 +159,7 @@ export class GuidedTourService {
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });
     t.addStep({ id: 'parties', title: '👥 Parties prenantes',
-      text: `<p>Ajoutez acheteurs, vendeurs et notaires via l'onglet <strong>Parties prenantes</strong>. Chacun reçoit les notifications adaptées.</p>`,
+      text: `<p>Ajoutez acheteurs, vendeurs et notaires via l'onglet <strong>Client et accords</strong> du dossier. Chacun reçoit les notifications adaptées.</p>`,
       buttons: [this.makeBtnBack(t), this.makeBtnFinish(t)],
     });
 
@@ -187,7 +187,7 @@ export class GuidedTourService {
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });
     t.addStep({ id: 'outbox', title: '📤 File d\'envoi',
-      text: `<p>Les messages non distribués sont mis en <strong>file avec retry auto</strong>. L'onglet "Messages sortants" affiche l'état en temps réel.</p>`,
+      text: `<p>Les messages non distribués sont mis en <strong>file avec retry auto</strong>. Dans un dossier, « Envois et statuts » affiche l'état en temps réel.</p>`,
       attachTo: { element: '[data-tour="outbound"]', on: 'bottom' as const },
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });

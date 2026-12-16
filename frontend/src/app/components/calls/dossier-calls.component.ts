@@ -1,10 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, effect, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { VoiceApiService, VoiceAvailability, VoiceCall } from '../../services/voice-api.service';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  DsBadgeComponent,
   DsButtonComponent,
   DsCheckboxComponent,
   DsInputComponent,
@@ -12,7 +10,7 @@ import {
   DsTextareaComponent,
   DsToastService,
 } from '../../design-system';
-import type { DsBadgeStatus, DsRadioOption } from '../../design-system';
+import type { DsRadioOption } from '../../design-system';
 import {
   CALL_OUTCOMES,
   CallChannel,
@@ -37,9 +35,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [WriteActionDirective, RouterLink, 
-    DatePipe,
     FormsModule,
-    DsBadgeComponent,
     DsButtonComponent,
     DsCheckboxComponent,
     DsInputComponent,
@@ -98,26 +94,6 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
         } @else {
           <ds-button appWriteAction variant="ghost" size="md" (dsClick)="open()">Noter un appel</ds-button>
         }
-
-        @if (calls().length) {
-          <ul class="ca-list" aria-label="Derniers appels">
-            @for (c of calls().slice(0, 1); track c.id) {
-              <li class="ca-item">
-                <div class="ca-item__head">
-                  <span class="ca-muted">Dernier appel</span>
-                  <ds-badge [status]="badge(c.outcome)">{{ c.outcomeLabel }}</ds-badge>
-                  <span class="ca-muted">{{ c.direction === 'INBOUND' ? 'Reçu' : 'Sortant' }}{{ c.channel === 'WHATSAPP' ? ' · WhatsApp' : '' }}{{ c.durationMinutes !== null ? ' · ' + c.durationMinutes + ' min' : '' }}</span>
-                </div>
-                <span class="ca-muted">{{ c.calledAt | date: "d MMM 'à' HH'h'mm" }}{{ c.by ? ' · ' + c.by : '' }}</span>
-                @if (c.note) { <p class="ca-note">{{ c.note }}</p> }
-                @if (c.callbackAt) { <span class="ca-muted">Rappel prévu le {{ c.callbackAt | date: "d MMM 'à' HH'h'mm" }}</span> }
-              </li>
-            }
-          </ul>
-          @if (calls().length > 1) {
-            <p class="ca-muted ca-more">Et {{ calls().length - 1 }} appel{{ calls().length > 2 ? 's' : '' }} plus ancien{{ calls().length > 2 ? 's' : '' }} dans l'activité du dossier.</p>
-          }
-        }
       </section>
   `,
   styles: [`
@@ -125,8 +101,8 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     /* Fiche d'appel ouverte : elle prend sa propre ligne sous le statut. */
     :host(.ca-host--open) { flex: 1 1 100%; }
     .ca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-    .ca-form, .ca-list, .ca-live { flex: 1 1 100%; }
-    .ca-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
+    .ca-form, .ca-live { flex: 1 1 100%; }
+    .ca-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .ca-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
     .ca-link {
       display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 var(--ds-space-4);
@@ -141,11 +117,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     .ca-form__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--ds-space-2); }
     .ca-live { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); font-size: var(--ds-text-sm); color: var(--ds-text); }
     .ca-error { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-error); }
-    .ca-list { list-style: none; margin: 0; padding: 0; }
-    .ca-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-    .ca-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .ca-muted { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
-    .ca-note { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text); white-space: pre-line; }
   `],
 })
 export class DossierCallsComponent implements OnChanges {
@@ -164,6 +136,8 @@ export class DossierCallsComponent implements OnChanges {
   @Input() phone: string | null = null;
 
   readonly calls = signal<CallLog[]>([]);
+  /** Appels du dossier : le dernier s'affiche dans la carte « Contact ». */
+  readonly callsChange = output<CallLog[]>();
   readonly formOpen = signal(false);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
@@ -234,7 +208,7 @@ export class DossierCallsComponent implements OnChanges {
       next: c => {
         this.saving.set(false);
         this.formOpen.set(false);
-        this.calls.set([c, ...this.calls()]);
+        this.show([c, ...this.calls()]);
         this.toast.success(c.taskId ? 'Appel noté, rappel ajouté à vos tâches' : 'Appel noté');
       },
       error: err => {
@@ -278,21 +252,16 @@ export class DossierCallsComponent implements OnChanges {
     }, 3000);
   }
 
-  badge(outcome: CallOutcome): DsBadgeStatus {
-    switch (outcome) {
-      case 'ANSWERED': return 'success';
-      case 'WRONG_NUMBER': return 'error';
-      case 'NO_ANSWER':
-      case 'BUSY': return 'warning';
-      default: return 'neutral';
-    }
+  private show(list: CallLog[]): void {
+    this.calls.set(list);
+    this.callsChange.emit(list);
   }
 
   private load(): void {
     if (!this.dossierId) return;
     this.api.list(this.dossierId).subscribe({
-      next: list => this.calls.set(list),
-      error: () => this.calls.set([]),
+      next: list => this.show(list),
+      error: () => this.show([]),
     });
   }
 

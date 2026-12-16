@@ -41,7 +41,7 @@ test('admin relie Twilio, agent appelle depuis le dossier, appel noté', async (
     await appels.getByRole('button', { name: 'Appeler avec le numéro de l’agence' }).click();
     await expect(appels.getByRole('status')).toHaveText('Votre téléphone sonne : décrochez pour joindre le client.');
     await expect(appels.getByRole('status')).toHaveText('Appel terminé et noté dans le dossier.', { timeout: 20000 });
-    const dernier = appels.getByRole('list', { name: 'Derniers appels' }).getByRole('listitem').first();
+    const dernier = agentPage.getByRole('list', { name: 'Derniers appels' }).getByRole('listitem').first();
     await expect(dernier).toContainText('Joint');
     await expect(dernier).toContainText('3 min');
     await sansViolationAxe(agentPage, 'main');

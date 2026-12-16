@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { choisir, connecter, expect, sansViolationAxe, test } from './support';
+import { choisir, connecter, expect, sansViolationAxe, test, etapeEnCours } from './support';
 
 /**
  * Parcours 10 — Agent sur téléphone (390 px) : barre du bas → dossier → appel (lien tel: puis appel
@@ -40,11 +40,13 @@ test('agent mobile : dossier, appel, statut, menu Plus', async ({ page, apiPour 
   const appel = page.getByRole('form', { name: "Noter l'appel" });
   await choisir(appel, 'Issue', 'Pas de réponse');
   await appel.getByRole('button', { name: "Enregistrer l'appel" }).tap();
+  // Sur téléphone, « Suivi » montre une partie à la fois.
+  await page.getByRole('group', { name: 'Partie affichée' }).getByRole('button', { name: 'Client' }).tap();
   await expect(page.getByRole('list', { name: 'Derniers appels' })).toContainText('Pas de réponse');
 
   const statut = page.getByRole('region', { name: 'Statut' });
   await statut.getByRole('button', { name: 'En qualification' }).tap();
-  await expect(statut).toContainText('En qualification');
+  await expect(etapeEnCours(page)).toContainText('En qualification');
   await sansDefilementHorizontal(page);
   await sansViolationAxe(page, 'main');
 

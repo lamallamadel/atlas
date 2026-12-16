@@ -1,4 +1,4 @@
-import { connecter, expect, sansViolationAxe, test } from './support';
+import { connecter, expect, sansViolationAxe, test, etapeEnCours } from './support';
 
 /**
  * Parcours 7 — Agent : compromis signé → conditions suspensives créées → une condition levée →
@@ -15,10 +15,10 @@ test('agent : compromis signé, conditions suspensives, brouillon de compromis',
   await page.goto(`/pro/dossiers/${lead.id}`);
   const statut = page.getByRole('region', { name: 'Statut' });
   await statut.getByRole('button', { name: 'Compromis signé' }).click();
-  await expect(statut).toContainText('Compromis signé');
+  await expect(etapeEnCours(page)).toContainText('Compromis signé');
 
   // Les conditions suspensives sont posées à la signature (après validation de la transaction).
-  await page.getByRole('tab', { name: 'Compromis et acte' }).click();
+  await page.getByRole('tab', { name: 'Compromis et documents' }).click();
   const conditions = page.getByRole('list', { name: 'Conditions suspensives et étapes jusqu’à l’acte' });
   await expect(conditions.getByRole('listitem')).toHaveCount(7);
   const certificat = 'Certificat de propriété récent (conservation foncière)';
@@ -32,10 +32,10 @@ test('agent : compromis signé, conditions suspensives, brouillon de compromis',
 
   // Brouillon : prix en lettres, rien d'inventé, puis rangé dans les documents.
   await page.getByRole('button', { name: 'Enregistrer dans les documents' }).click();
-  await expect(page.getByText(/enregistré : onglet Documents/).first()).toBeVisible();
+  await expect(page.getByText(/enregistré dans les documents/).first()).toBeVisible();
   const documents = await api.get(`/api/v1/documents/dossier/${lead.id}`);
   expect(JSON.stringify(documents)).toMatch(/[Cc]ompromis/);
-  await page.getByRole('tab', { name: 'Documents' }).click();
-  await expect(page.getByRole('main')).toContainText(/[Cc]ompromis/);
+  // La liste des documents, à côté, se met à jour.
+  await expect(page.locator('app-document-list')).toContainText(/[Cc]ompromis/);
   await sansViolationAxe(page, 'main');
 });

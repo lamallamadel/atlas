@@ -28,6 +28,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class UserService {
 
+    /** Nom affiché quand le compte n\'existe plus ou que l\'annuaire ne répond pas. */
+    public static final String UNKNOWN_USER = "Utilisateur supprimé";
+
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
     private static final int MAX_CACHE_SIZE = 1000;
 
@@ -220,7 +223,7 @@ public class UserService {
 
     private String buildDisplayName(UserRepresentation user) {
         if (user == null) {
-            return "Utilisateur supprimé";
+            return UNKNOWN_USER;
         }
 
         String firstName = user.getFirstName();
@@ -243,7 +246,7 @@ public class UserService {
             return email;
         }
 
-        return "Utilisateur supprimé";
+        return UNKNOWN_USER;
     }
 
     private String getFallbackDisplayName(String userId) {
@@ -251,7 +254,7 @@ public class UserService {
             return userId;
         }
 
-        return "Utilisateur supprimé";
+        return UNKNOWN_USER;
     }
 
     public void clearCache() {

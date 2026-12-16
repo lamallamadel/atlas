@@ -103,10 +103,9 @@ describe('DossierClosingComponent', () => {
     req.flush(LIST);
   });
 
-  it('previews the draft, highlighting what is missing, when the header button asks for it', () => {
+  it('previews the draft, highlighting what is missing, on demand', () => {
     const fixture = create(LIST);
-    fixture.componentRef.setInput('draftRequest', 1);
-    fixture.detectChanges();
+    fixture.componentInstance.preview();
     httpMock.expectOne(r => r.url === '/api/v1/dossiers/5/closing/draft' && r.params.get('depositPercent') === '10').flush(DRAFT);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;

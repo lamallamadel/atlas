@@ -68,6 +68,7 @@
     <ds-button
       variant="marine"
       size="md"
+      ariaLabel="Envoyer le message WhatsApp"
       [disabled]="!canSend()"
       (dsClick)="onSend()"
       [class.sending]="sending()"

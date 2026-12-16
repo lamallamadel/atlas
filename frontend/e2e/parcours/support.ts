@@ -111,6 +111,11 @@ export class Api {
   }
 }
 
+/** Étape en cours d'un dossier, dans la ligne des étapes de l'en-tête (région « Statut »). */
+export function etapeEnCours(zone: Page): Locator {
+  return zone.getByRole('list', { name: 'Étapes du dossier' }).locator('[aria-current="step"]');
+}
+
 /**
  * Code de confirmation envoyé au propriétaire : sans fournisseur SMS/WhatsApp, le backend des
  * parcours l'écrit dans son journal (atlas.owner.otp.log-codes) ; PARCOURS_BACKEND_LOG en donne le

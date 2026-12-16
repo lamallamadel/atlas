@@ -8,7 +8,7 @@ import { DossierConversionScoreComponent } from '../../components/conversion-sco
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, viewChild, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DossierApiService, DossierResponse, DossierStatus, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
 import { PartiePrenanteApiService } from '../../services/partie-prenante-api.service';
 import { MessageApiService, MessageResponse, MessageChannel, MessageDirection, MessageDeliveryStatus } from '../../services/message-api.service';
@@ -18,7 +18,13 @@ import { AuditEventApiService, AuditEventResponse, AuditEntityType, AuditAction 
 import { PartiePrenanteFormDialogComponent, PartiePrenanteFormData } from '../../components/partie-prenante-form-dialog.component';
 import { MessageFormDialogComponent } from '../../components/message-form-dialog.component';
 import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
-import { DossierMatchingComponent } from '../../components/dossier-matching.component';
+import { DossierProjectComponent } from '../../components/dossier-workspace/dossier-project.component';
+import { DossierPropertiesComponent } from '../../components/dossier-workspace/dossier-properties.component';
+import { DossierNotesComponent } from '../../components/dossier-workspace/dossier-notes.component';
+import { LastCallComponent } from '../../components/calls/last-call.component';
+import { CallLog } from '../../services/calls-api.service';
+import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
+import { dayLabel, time } from '../../utils/activity-view';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { CollaborationService, CollaborationEdit } from '../../services/collaboration.service';
@@ -45,7 +51,7 @@ import {
   DsFilterChipComponent
 } from '../../design-system';
 import { QuickActionsComponent } from '../../components/quick-actions.component';
-import { ActivityTimelineComponent } from '../../components/activity-timeline.component';
+import { ActivityTimelineComponent, ReceivedMessage } from '../../components/activity-timeline.component';
 import { DocumentListComponent } from '../../components/document-list.component';
 import { WhatsappMessagingContainerComponent } from '../../components/whatsapp-messaging-container.component';
 import { OutboundMessageApiService, DossierOutboundMessage } from '../../services/outbound-message-api.service';
@@ -97,7 +103,11 @@ export interface WhatsAppTemplate {
         DossierClosingComponent,
         DossierClientSpaceComponent,
       CommonModule,
-      DossierMatchingComponent,
+      RouterLink,
+      DossierProjectComponent,
+      DossierPropertiesComponent,
+      DossierNotesComponent,
+      LastCallComponent,
       FormsModule, 
       DsTabsComponent, 
       DsCardComponent, 
@@ -147,7 +157,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   currentUserId = 'user-' + Math.random().toString(36).substr(2, 9);
   currentUsername = 'Current User';
   private collaborationSubscriptions: Subscription[] = [];
-  private noteEditTimeout: any;
 
   selectedStatus: DossierStatus | null = null;
   updatingStatus = false;
@@ -162,31 +171,76 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   leadError: string | null = null;
   leadSuccessMessage: string | null = null;
 
-  activeTab = 'informations';
-  /** 10 onglets : les messages (3 vues) et l'activité (2 vues) sont regroupés. */
+  activeTab = 'suivi';
   dossierTabs: DsTab[] = [
-    { value: 'informations',    label: 'Informations' },
-    { value: 'matching',        label: 'Biens correspondants' },
-    { value: 'parties',         label: 'Parties prenantes' },
-    { value: 'echanges',        label: 'Échanges' },
-    { value: 'rendezvous',      label: 'Rendez-vous' },
-    { value: 'consentements',   label: 'Consentements' },
-    { value: 'compromis',       label: 'Compromis et acte' },
-    { value: 'documents',       label: 'Documents' },
-    { value: 'espace-client',   label: 'Espace client' },
-    { value: 'activite',        label: 'Activité' },
+    { value: 'suivi',      label: 'Suivi' },
+    { value: 'rendezvous', label: 'Rendez-vous' },
+    { value: 'compromis',  label: 'Compromis et documents' },
+    { value: 'client',     label: 'Client et accords' },
+    { value: 'activite',   label: 'Activité' },
   ];
-  /** Incrémenté par « Générer compromis » : l'onglet Compromis et acte ouvre l'aperçu. */
-  draftRequest = 0;
+  /** Colonne de « Suivi » affichée sur téléphone. */
+  pane: 'echanges' | 'biens' | 'client' = 'echanges';
+  /** Critères du client ; undefined tant qu'ils ne sont pas lus. */
+  criteria: DossierSearchCriteria | null | undefined = undefined;
+  calls: CallLog[] = [];
 
-  /** Vue de l'onglet Échanges : conversation WhatsApp, tous les canaux, ou envois et leur statut. */
+  readonly exchangeOptions: DsSelectOption[] = [
+    { value: 'whatsapp', label: 'WhatsApp' },
+    { value: 'messages', label: 'Tous les canaux' },
+    { value: 'messages-sortants', label: 'Envois et statuts' },
+  ];
+
+  /** Un client qui achète ou loue : projet et biens à proposer. Pas un mandat, ni une demande de démo. */
+  get seeksProperty(): boolean {
+    const type = this.dossier?.caseType ?? '';
+    return !type.includes('MANDATE') && !type.includes('B2B');
+  }
+
+  get upcomingAppointments(): AppointmentResponse[] {
+    return this.appointments.filter(a => this.isUpcoming(a)).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }
+
+  get pastAppointments(): AppointmentResponse[] {
+    return this.appointments.filter(a => !this.isUpcoming(a));
+  }
+
+  /** Prévu et pas encore commencé, ou prévu et à marquer terminé : encore à traiter. */
+  private isUpcoming(a: AppointmentResponse): boolean {
+    return a.status === AppointmentStatus.SCHEDULED;
+  }
+
+  /** « Jeudi 17 décembre à 15:00 ». */
+  appointmentWhen(a: AppointmentResponse): string {
+    return `${dayLabel(a.startTime)} à ${time(a.startTime)}`;
+  }
+
+  get whatsAppConsentLabel(): string {
+    const c = this.latestConsent(ConsentementChannel.WHATSAPP, 'TRANSACTIONNEL') ?? this.latestConsent(ConsentementChannel.WHATSAPP, 'MARKETING');
+    return c ? this.getConsentementStatusLabel(c.status) : 'Non renseigné';
+  }
+
+  /** Messages du client, ajoutés à la chronologie. */
+  private receivedFrom: MessageResponse[] | null = null;
+  private receivedCache: ReceivedMessage[] = [];
+  get receivedMessages(): ReceivedMessage[] {
+    if (this.receivedFrom !== this.messages) {
+      this.receivedFrom = this.messages;
+      this.receivedCache = this.messages
+        .filter(m => m.direction === MessageDirection.INBOUND)
+        .map(m => ({ id: m.id, content: m.content, at: m.timestamp || m.createdAt, channelLabel: this.getChannelLabel(m.channel) }));
+    }
+    return this.receivedCache;
+  }
+
+  /** Vue des échanges (« Suivi ») : conversation WhatsApp, tous les canaux, ou envois et leur statut. */
   exchangeView: 'whatsapp' | 'messages' | 'messages-sortants' = 'whatsapp';
   /** Vue de l'onglet Activité : chronologie lisible ou journal d'audit filtrable. */
   activityView: 'chronologie' | 'historique' = 'chronologie';
 
-  /** Pastille de l'onglet « Espace client » : messages du client non lus. */
+  /** Pastille de l'onglet « Client et accords » : messages du client non lus. */
   setClientSpaceUnread(unread: number): void {
-    const tab = this.dossierTabs.find(t => t.value === 'espace-client');
+    const tab = this.dossierTabs.find(t => t.value === 'client');
     if (tab && tab.badge !== (unread || undefined)) {
       tab.badge = unread || undefined;
       this.dossierTabs = [...this.dossierTabs];
@@ -200,15 +254,28 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       case 'messages':
       case 'messages-sortants':
         this.exchangeView = tab;
-        this.activeTab = 'echanges';
+        this.pane = 'echanges';
+        this.activeTab = 'suivi';
         break;
       case 'chronologie':
       case 'historique':
         this.activityView = tab;
         this.activeTab = 'activite';
         break;
+      case 'documents':
+        this.activeTab = 'compromis';
+        break;
+      case 'parties':
+      case 'consentements':
+      case 'espace-client':
+        this.activeTab = 'client';
+        break;
+      case 'matching':
+        this.pane = 'biens';
+        this.activeTab = 'suivi';
+        break;
       default:
-        this.activeTab = tab;
+        this.activeTab = this.dossierTabs.some(t => t.value === tab) ? tab : 'suivi';
     }
   }
 
@@ -376,15 +443,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  onNotesInput(event: any): void {
-    if (!this.collaborationEnabled || !this.dossier) return;
-    const cursorPosition = event.target.selectionStart;
-    this.collaborationService.updateCursor('notes', cursorPosition);
-    if (this.noteEditTimeout) clearTimeout(this.noteEditTimeout);
-    this.noteEditTimeout = setTimeout(() => this.broadcastNotesEdit(), 1000);
-  }
-
-  private broadcastNotesEdit(): void {
+  /** Notes enregistrées : les collègues qui ont le dossier ouvert les voient. */
+  broadcastNotesEdit(): void {
     if (!this.collaborationEnabled || !this.dossier) return;
     this.collaborationService.broadcastEdit('notes', this.dossier.notes, this.dossier.notes);
   }
@@ -392,7 +452,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.collaborationSubscriptions.forEach(sub => sub.unsubscribe());
     this.collaborationService.leaveDossier();
-    if (this.noteEditTimeout) clearTimeout(this.noteEditTimeout);
   }
 
   loadDossier(): void {
@@ -777,13 +836,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
         this.toastService.error(err.error?.message || 'Erreur de mise à jour');
       }
     });
-  }
-
-  /** Projet de compromis marocain (dirhams), pré-rempli et à faire relire : onglet Compromis et acte. */
-  generateContract(): void {
-    if (!this.dossier) return;
-    this.selectTab('compromis');
-    this.draftRequest++;
   }
 
   openPartiePrenanteDialog(partie?: PartiePrenanteResponse): void {

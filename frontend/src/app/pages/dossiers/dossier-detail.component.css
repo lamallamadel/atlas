@@ -466,7 +466,7 @@ ds-card.collab-notes-card > .ds-card {
 .dd-error { margin: 8px 0 0; font-size: 13px; color: var(--ds-error); overflow-wrap: anywhere; }
 .dd-notice { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--ds-text-muted); }
 .dd-consent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.dd-whatsapp { display: block; height: min(640px, calc(100vh - 300px)); min-height: 360px; }
+.dd-whatsapp { display: block; height: min(720px, calc(100vh - 400px)); min-height: 420px; }
 .dd-intro { margin: 0 0 16px; line-height: 1.5; }
 .dd-subtitle--flush { margin-top: 0; }
 .dd-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; margin: 12px 0; }
@@ -474,7 +474,7 @@ ds-card.collab-notes-card > .ds-card {
 .dd-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .dd-consent-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
 .dd-consent-src { margin: 2px 0 0; font-size: 12px; }
-.dd-subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.dd-subnav { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .dd-missing {
   display: flex;
@@ -484,15 +484,63 @@ ds-card.collab-notes-card > .ds-card {
   padding: var(--ds-space-12) var(--ds-space-4);
 }
 
-/* En-tête du dossier, sur deux lignes : qui (nom, source, agent, actions), puis statut et appels. */
+/* En-tête du dossier : qui et comment l'appeler, puis la ligne des étapes. */
 .dd-top { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
-.dd-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; }
-.dd-name { margin: 0; line-height: 40px; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine); }
-.dd-fact { display: flex; gap: 8px; margin: 0; line-height: 40px; font-size: 14px; color: var(--ds-text); }
-.dd-fact span { color: var(--ds-text-muted); }
-.dd-end { display: flex; flex-wrap: wrap; gap: 12px; margin-inline-start: auto; }
+.dd-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; }
+.dd-name { margin: 0; padding: 4px 0; line-height: 32px; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine); }
+.dd-back { padding: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--ds-text-muted); text-decoration: none; }
+.dd-back:hover { color: var(--ds-marine); }
+.dd-back:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+.dd-end { margin-inline-start: auto; }
+.dd-center { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* Sans suggestion ni score, rien ne prend de place. */
+app-dossier-next-actions:empty, app-dossier-conversion-score:empty { display: none; }
+
+/* Suivi : le client | les échanges | les biens. */
+.sv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.sv-col { min-width: 0; }
+.sv-client { display: flex; flex-direction: column; gap: 16px; }
+.sv-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--ds-marine); }
+.sv-client .sv-title { margin-bottom: 8px; }
+.sv-strong { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--ds-text); }
+.sv-under { display: inline-block; margin-top: 8px; }
+.sv-facts { display: flex; flex-direction: column; gap: 10px; margin: 0 0 8px; }
+.sv-facts dt { font-size: 12px; color: var(--ds-text-muted); }
+.sv-facts dd { margin: 0; font-size: 14px; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+.sv-chat__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sv-chat__head ds-select { flex: 0 1 190px; }
+.sv-switch { display: flex; gap: 8px; }
+
+/* Deux colonnes : l'essentiel | ce qui l'accompagne. */
+.dd-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.dd-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dd-panel__title--alone { margin-bottom: 16px; }
+.dd-more { margin-top: 16px; }
+.dd-more summary { min-height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--ds-marine); cursor: pointer; }
+.dd-more summary:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+
+/* Largeur réellement disponible (menu latéral déduit). */
+@container ds-detail (max-width: 719px) {
+  .sv[data-pane='echanges'] > :not(.sv-chat),
+  .sv[data-pane='biens'] > :not(.sv-goods),
+  .sv[data-pane='client'] > :not(.sv-client) { display: none; }
+}
+@container ds-detail (min-width: 720px) {
+  .sv-switch { display: none; }
+  .sv, .sv--two { grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); }
+  .sv-goods { grid-column: 1 / -1; }
+}
+@container ds-detail (min-width: 960px) {
+  .dd-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .dd-cols--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container ds-detail (min-width: 1080px) {
+  .sv { grid-template-columns: minmax(230px, 270px) minmax(0, 1fr) minmax(290px, 340px); }
+  .sv--two { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); }
+  .sv-goods { grid-column: auto; }
+}
 
 @media (max-width: 640px) {
+  .dd-name { flex: 1 1 60%; }
   .dd-end { margin-inline-start: 0; }
-  .dd-fact { line-height: 1.5; }
 }

@@ -78,7 +78,7 @@ describe('Carte statut : passage soumis à validation', () => {
 
   it('tells the agent the move needs a manager, then shows the pending request and lets them withdraw it', () => {
     const { fixture, api, approvals, el } = setup({ manager: false });
-    expect(text(el)).toContain('Validé par un manager avant de s’appliquer');
+    expect(text(el)).toContain('validé par un manager avant de s’appliquer');
     const changed = vi.fn();
     fixture.componentInstance.changed.subscribe(changed);
     button(el, 'Qualifié').click();

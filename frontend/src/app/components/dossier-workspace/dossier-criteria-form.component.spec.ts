@@ -4,23 +4,23 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
-  DossierMatchingComponent,
+  DossierCriteriaFormComponent,
   criteriaToForm,
   emptyForm,
   exclusionSummary,
   formToCriteria,
   mergeSuggestion,
+  projectSummary,
   scoreStatus,
   suggestionLines,
   validateCriteria,
-} from './dossier-matching.component';
+} from './dossier-criteria-form.component';
 import {
   CriteriaSuggestion,
-  DossierMatchesResponse,
   DossierMatchingApiService,
   DossierSearchCriteria,
-} from '../services/dossier-matching-api.service';
-import { DsToastService } from '../design-system';
+} from '../../services/dossier-matching-api.service';
+import { DsToastService } from '../../design-system';
 
 const CRITERIA: DossierSearchCriteria = {
   transactionTypes: ['SALE'], categories: ['APARTMENT'], cities: ['Tanger', 'Tétouan'],
@@ -28,18 +28,6 @@ const CRITERIA: DossierSearchCriteria = {
   furnished: true, equipments: ['piscine'], acceptedConditions: ['neuf'],
   roomsMin: null, bedroomsMin: null, petsRequired: null, districts: [],
   centerLat: null, centerLng: null, maxDistanceKm: null,
-};
-
-const RESULT: DossierMatchesResponse = {
-  scope: 'ALL',
-  totalCandidates: 12,
-  excluded: { ville: 3, budget: 2, 'catégorie': 0 },
-  criteriaUpdatedAt: null,
-  matches: [{
-    annonceId: 42, title: 'Appartement vue mer', city: 'Tanger', price: 1000000, currency: 'MAD',
-    surface: 95, status: 'DRAFT', photoUrl: 'https://cdn.ma/a.jpg', score: 85,
-    reasons: ['Dans le budget (1 000 000 MAD)'], alerts: ['Piscine : non trouvé'], photosAnalyzed: false,
-  }],
 };
 
 describe('conversion des critères', () => {
@@ -104,6 +92,23 @@ const SUGGESTION: CriteriaSuggestion = {
   messagesUsed: 3,
 };
 
+describe('projet du client en quelques lignes', () => {
+  it('ne montre que ce qui est renseigné', () => {
+    const lines = projectSummary({ ...CRITERIA, roomsMin: 3, districts: ['Malabata'], petsRequired: true });
+    const flat = lines.map((l) => `${l.label} : ${l.value}`.replace(/\s/g, ' '));
+    expect(flat).toEqual([
+      'Budget : 800 000 à 1 200 000 MAD',
+      'Bien : Appartement, 3 pièces et plus, À partir de 80 m²',
+      'Projet : Achat',
+      'Villes : Tanger, Tétouan',
+      'Quartiers : Malabata',
+      'Souhaits : Piscine, Meublé, Animal accepté',
+      'État accepté : Neuf',
+    ]);
+    expect(projectSummary(formToCriteria(emptyForm()))).toEqual([]);
+  });
+});
+
 describe('suggestion de critères', () => {
   it('lignes lisibles avec la citation du client', () => {
     const lines = suggestionLines(SUGGESTION);
@@ -126,8 +131,8 @@ describe('suggestion de critères', () => {
   });
 });
 
-describe('DossierMatchingComponent', () => {
-  let fixture: ComponentFixture<DossierMatchingComponent>;
+describe('DossierCriteriaFormComponent', () => {
+  let fixture: ComponentFixture<DossierCriteriaFormComponent>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
   let toast: Record<string, ReturnType<typeof vi.fn>>;
 
@@ -135,19 +140,18 @@ describe('DossierMatchingComponent', () => {
     api = {
       getCriteria: vi.fn().mockReturnValue(of(criteria)),
       saveCriteria: vi.fn().mockImplementation((_id, c) => of(c)),
-      matches: vi.fn().mockReturnValue(of(RESULT)),
       suggestCriteria: vi.fn().mockReturnValue(of(SUGGESTION)),
     };
     toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
     await TestBed.configureTestingModule({
-      imports: [DossierMatchingComponent],
+      imports: [DossierCriteriaFormComponent],
       providers: [
         provideRouter([]),
         { provide: DossierMatchingApiService, useValue: api },
         { provide: DsToastService, useValue: toast },
       ],
     }).compileComponents();
-    fixture = TestBed.createComponent(DossierMatchingComponent);
+    fixture = TestBed.createComponent(DossierCriteriaFormComponent);
     fixture.componentRef.setInput('dossierId', 5);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -155,25 +159,9 @@ describe('DossierMatchingComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('sans critère : formulaire vide, pas de recherche', async () => {
-    const el = await create(null);
-    expect(api['matches']).not.toHaveBeenCalled();
-    expect(el.querySelector('[data-testid="dm-matches"]')).toBeNull();
-  });
-
-  it('avec critères : recherche et affiche les biens avec raisons et alertes', async () => {
-    const el = await create(CRITERIA);
-    expect(api['matches']).toHaveBeenCalledWith(5, 'ALL');
+  it('avec critères : formulaire prérempli', async () => {
+    await create(CRITERIA);
     expect(fixture.componentInstance.form.cities).toBe('Tanger, Tétouan');
-    const list = el.querySelector('[data-testid="dm-matches"]')?.textContent ?? '';
-    expect(list).toContain('Appartement vue mer');
-    expect(list).toContain('85/100');
-    expect(list).toContain('Dans le budget');
-    expect(list).toContain('Piscine : non trouvé');
-    expect(list).toContain('hors marché');
-    expect(list).toContain('Photos non analysées');
-    expect(el.querySelector('[data-testid="dm-matches"] a')?.getAttribute('href')).toBe('/pro/annonces/42');
-    expect(el.querySelector('[data-testid="dm-summary"]')?.textContent).toContain('Écartés : 3 (ville), 2 (budget)');
   });
 
   it('refuse un formulaire vide sans appeler le serveur', async () => {
@@ -183,31 +171,25 @@ describe('DossierMatchingComponent', () => {
     expect(api['saveCriteria']).not.toHaveBeenCalled();
   });
 
-  it('enregistre puis recherche', async () => {
+  it('choisir une puce ne valide pas le formulaire', async () => {
+    const el = await create(null);
+    const puce = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes('Appartement'))!;
+    puce.click();
+    expect(fixture.componentInstance.form.categories).toEqual(['APARTMENT']);
+    expect(puce.type).toBe('button');
+    expect(api['saveCriteria']).not.toHaveBeenCalled();
+  });
+
+  it('enregistre puis prévient la fiche', async () => {
     await create(null);
     const c = fixture.componentInstance;
     c.toggle(c.form.categories, 'HOUSE');
     c.form.budgetMax = '900000';
+    const saved = vi.fn();
+    c.saved.subscribe(saved);
     c.saveAndSearch();
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ budgetMax: 900000 }));
     expect(api['saveCriteria']).toHaveBeenCalledWith(5, expect.objectContaining({ categories: ['HOUSE'], budgetMax: 900000 }));
-    expect(api['matches']).toHaveBeenCalledWith(5, 'ALL');
-    expect(c.hasCriteria()).toBe(true);
-  });
-
-  it('changer de périmètre relance la recherche', async () => {
-    await create(CRITERIA);
-    fixture.componentInstance.setScope('OFF_MARKET');
-    expect(api['matches']).toHaveBeenLastCalledWith(5, 'OFF_MARKET');
-  });
-
-  it('service indisponible', async () => {
-    await create(null);
-    api['matches'].mockReturnValue(throwError(() => ({ status: 503 })));
-    fixture.componentInstance.hasCriteria.set(true);
-    fixture.componentInstance.search();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.unavailable()).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="dm-unavailable"]')).not.toBeNull();
   });
 
   it('suggère, affiche les citations puis applique sans enregistrer', async () => {

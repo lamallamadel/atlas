@@ -10,6 +10,7 @@ import {
 import {
   DsBadgeComponent,
   DsButtonComponent,
+  DsIconComponent,
   DsSelectComponent,
   DsToastService,
 } from '../design-system';
@@ -44,36 +45,44 @@ export function transitionErrorMessage(err: unknown): string {
   selector: 'app-dossier-status-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WriteActionDirective, FormsModule, DsBadgeComponent, DsButtonComponent, DsSelectComponent],
+  imports: [WriteActionDirective, FormsModule, DsBadgeComponent, DsButtonComponent, DsIconComponent, DsSelectComponent],
   template: `
     <section class="st" aria-labelledby="st-title">
       @if (state(); as s) {
         <div class="st-line">
           <h2 class="st-title" id="st-title">Statut</h2>
-          <ds-badge [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge>
-          @if (!pending() && s.transitions.length) {
-            <div class="st-actions" role="group" aria-label="Étapes suivantes">
-              @for (t of s.transitions; track t.statusCode) {
-                <span class="st-action">
-                  <ds-button appWriteAction size="sm" [variant]="variant(t)" [disabled]="busy()" (dsClick)="choose(t)">
-                    {{ t.label }}
-                  </ds-button>
-                  @if (t.requires.includes('appointment')) {
-                    <span class="st-hint">Nécessite un rendez-vous planifié</span>
+          @if (steps().length) {
+            <ol class="st-steps" aria-label="Étapes du dossier">
+              @for (p of steps(); track p.statusCode; let i = $index) {
+                <li class="st-step" [class.st-step--done]="p.done" [class.st-step--now]="p.now" [class.st-step--next]="!!p.move" [attr.aria-current]="p.now ? 'step' : null">
+                  @if (p.move; as t) {
+                    <button type="button" appWriteAction class="st-go" [disabled]="busy()" (click)="choose(t)">
+                      <span class="st-num" aria-hidden="true">{{ i + 1 }}</span>{{ p.label }}
+                    </button>
+                  } @else {
+                    <span class="st-num" aria-hidden="true">@if (p.done) { <ds-icon name="check" [size]="12"></ds-icon> } @else { {{ i + 1 }} }</span>
+                    <span>{{ p.label }}@if (p.done) { <span class="st-sr"> (passée)</span> }</span>
                   }
-                  @if (t.requires.includes('completedAppointment')) {
-                    <span class="st-hint">Nécessite un rendez-vous marqué effectué</span>
-                  }
-                  @if (t.needsApproval) {
-                    <span class="st-hint">Validé par un manager avant de s’appliquer</span>
-                  }
-                </span>
+                </li>
+              }
+            </ol>
+          }
+          @if (!onLine()) { <ds-badge [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge> }
+          @if (!pending() && others().length) {
+            <div class="st-actions" role="group" aria-label="Autres issues">
+              @for (t of others(); track t.statusCode) {
+                <button type="button" appWriteAction class="st-go st-go--out" [class.st-go--lost]="t.stage === 'LOST'" [disabled]="busy()" (click)="choose(t)">{{ t.label }}</button>
               }
             </div>
           } @else if (!s.transitions.length) {
             <p class="st-final">Dossier clôturé.</p>
           }
         </div>
+        @if (hints().length) {
+          <ul class="st-hints">
+            @for (h of hints(); track h) { <li>{{ h }}</li> }
+          </ul>
+        }
 
         @if (approval(); as a) {
           <div class="st-approval" role="status">
@@ -119,12 +128,30 @@ export function transitionErrorMessage(err: unknown): string {
     </section>
   `,
   styles: [`
-    .st { display: flex; flex-direction: column; gap: 12px; }
+    .st { display: flex; flex-direction: column; gap: 8px; }
+    .st-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
+    .st-step { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 0; font-size: 14px; font-weight: 500; color: var(--ds-text-muted); }
+    .st-step--done { color: var(--ds-marine); }
+    .st-step--now { color: var(--ds-marine); font-weight: 700; }
+    .st-step--next { padding: 0 8px 0 0; }
+    .st-num { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 22px; height: 22px; border: 1px solid var(--ds-border-strong, var(--ds-text-faint)); border-radius: 50%; font-size: 12px; background: var(--ds-surface); }
+    .st-step--done .st-num, .st-step--now .st-num { background: var(--ds-marine); border-color: var(--ds-marine); color: var(--ds-text-inverse); }
+    .st-go { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 8px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-marine); font: inherit; font-weight: 600; cursor: pointer; }
+    .st-go:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--ds-marine); }
+    .st-go:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    .st-go:disabled, .st-go[aria-disabled='true'] { cursor: not-allowed; color: var(--ds-text-muted); }
+    .st-go--out { padding: 0 12px; font-size: 13px; }
+    .st-go--lost { color: var(--ds-error); }
+    .st-go--lost:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--ds-error); }
+    .st-hints { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 12px; color: var(--ds-text-muted); }
+    .st-title, .st-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    /* Téléphone : l'étape en cours et celles qu'on peut choisir ; le reste n'aide pas à décider. */
+    @media (max-width: 640px) {
+      .st-step:not(.st-step--now):not(.st-step--next) { display: none; }
+      .st-step--now { padding-left: 0; }
+    }
     .st-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; }
-    .st-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
     .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .st-action { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-    .st-hint { font-size: 12px; color: var(--ds-text-muted); }
     .st-reason { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
     .st-reason__actions { display: flex; justify-content: flex-end; gap: 8px; }
     .st-final { margin: 0; font-size: 13px; color: var(--ds-text-muted); }
@@ -160,6 +187,27 @@ export class DossierStatusCardComponent {
   /** Recharge les transitions quand le dossier ou son statut change. */
   private readonly key = computed(() => `${this.dossier().id}:${this.dossier().statusCode ?? this.dossier().status}`);
 
+  /** Ligne des étapes : faite, en cours, permise maintenant (bouton) ou à venir. */
+  readonly steps = computed(() => {
+    const s = this.state();
+    const list = s?.steps ?? [];
+    const current = list.findIndex(x => x.statusCode === s?.statusCode);
+    const moves = this.pending() ? [] : s?.transitions ?? [];
+    return list.map((x, i) => ({ ...x, now: i === current, done: i < current, move: moves.find(t => t.statusCode === x.statusCode) ?? null }));
+  });
+  /** L'étape en cours est sur la ligne (un dossier perdu n'y est plus). */
+  readonly onLine = computed(() => this.steps().some(x => x.now));
+  /** Passages hors de la ligne : « Perdu », ou une étape propre à l'agence. */
+  readonly others = computed(() => {
+    const codes = new Set(this.steps().map(x => x.statusCode));
+    return (this.state()?.transitions ?? []).filter(t => !codes.has(t.statusCode));
+  });
+  readonly hints = computed(() => (this.pending() ? [] : this.state()?.transitions ?? []).flatMap(t => [
+    ...(t.requires.includes('appointment') ? [`${t.label} : nécessite un rendez-vous planifié`] : []),
+    ...(t.requires.includes('completedAppointment') ? [`${t.label} : nécessite un rendez-vous marqué effectué`] : []),
+    ...(t.needsApproval ? [`${t.label} : validé par un manager avant de s’appliquer`] : []),
+  ]));
+
   constructor() {
     effect(() => {
       this.key();
@@ -169,11 +217,6 @@ export class DossierStatusCardComponent {
 
   badge(stage: string | null): 'success' | 'error' | 'active' {
     return stage === 'WON' ? 'success' : stage === 'LOST' ? 'error' : 'active';
-  }
-
-  variant(t: DossierTransitionOption): 'danger' | 'ghost' | 'marine' {
-    if (t.stage === 'LOST') return 'danger';
-    return t.stage === 'WON' ? 'marine' : 'ghost';
   }
 
   reasonOptions(t: DossierTransitionOption): DsSelectOption[] {

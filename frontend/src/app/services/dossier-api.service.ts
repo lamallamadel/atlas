@@ -111,6 +111,14 @@ export interface DossierTransitions {
   statusLabel: string;
   stage: 'OPEN' | 'WON' | 'LOST' | null;
   transitions: DossierTransitionOption[];
+  /** Étapes du type de dossier dans l'ordre, sans « perdu ». */
+  steps?: DossierStep[];
+}
+
+export interface DossierStep {
+  statusCode: string;
+  label: string;
+  stage: 'OPEN' | 'WON';
 }
 
 /** Changement de statut par code (ADR 0004). */
@@ -280,6 +288,11 @@ export class DossierApiService {
   patchLead(id: number, leadName: string, leadPhone: string): Observable<DossierResponse> {
     const request: DossierLeadPatchRequest = { leadName, leadPhone };
     return this.http.patch<DossierResponse>(`${this.apiUrl}/${id}/lead`, request);
+  }
+
+  /** Notes libres du dossier ; un texte vide les efface. */
+  updateNotes(id: number, notes: string): Observable<DossierResponse> {
+    return this.http.patch<DossierResponse>(`/api/v1/dossiers/${id}/notes`, { notes });
   }
 
   checkDuplicates(phone: string): Observable<DossierResponse[]> {

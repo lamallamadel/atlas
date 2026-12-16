@@ -88,8 +88,8 @@ première requête (`INSERT … ON CONFLICT`) :
    laquelle Atlas peut vous écrire librement. Sans ce premier message, WhatsApp n'accepte que des
    modèles validés par Meta, et la proposition serait refusée (« fenêtre de 24 h fermée »).
 2. **Accord marketing** : exécuter la requête « TEST UNIQUEMENT » du script pour votre dossier
-   (l'onglet Consentements ne sait pas encore enregistrer un accord marketing complet).
-3. **Critères** : dans votre dossier → « Biens correspondants » → saisir des critères (ville,
+   (l'onglet « Client et accords » ne sait pas encore enregistrer un accord marketing complet).
+3. **Critères** : dans votre dossier → « Suivi » → « Décrire son projet » → saisir des critères (ville,
    budget…), ou « Suggérer depuis la conversation ».
 4. **Annonce** : créer ou modifier une annonce qui correspond, avec 1 ou 2 photos JPEG/PNG.
    Votre dossier apparaît dans « Acheteurs potentiels » (notification à l'agent).

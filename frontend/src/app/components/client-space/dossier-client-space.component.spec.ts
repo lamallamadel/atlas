@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -19,14 +20,15 @@ describe('DossierClientSpaceComponent', () => {
   const button = (el: HTMLElement, label: string) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.includes(label))!;
 
-  function create() {
+  function create(part: 'space' | 'requests' = 'space') {
     const fixture = TestBed.createComponent(DossierClientSpaceComponent);
     fixture.componentRef.setInput('dossierId', 12);
     fixture.componentRef.setInput('clientName', 'Salma Idrissi');
+    fixture.componentRef.setInput('part', part);
     fixture.detectChanges();
     httpMock.expectOne('/api/v1/dossiers/12/client-space').flush(NO_ACCESS);
-    // Ouvrir l'onglet marque les messages du client comme lus.
-    httpMock.expectOne('/api/v1/dossiers/12/client-space/messages/read').flush({ ...NO_ACCESS, unread: 0 });
+    // Ouvrir l'onglet marque les messages du client comme lus ; voir ses demandes, non.
+    if (part === 'space') httpMock.expectOne('/api/v1/dossiers/12/client-space/messages/read').flush({ ...NO_ACCESS, unread: 0 });
     fixture.detectChanges();
     return fixture;
   }
@@ -59,7 +61,9 @@ describe('DossierClientSpaceComponent', () => {
   });
 
   it('accepts a pending appointment request', () => {
-    const fixture = create();
+    const fixture = create('requests');
+    const accepted = vi.fn();
+    fixture.componentInstance.accepted.subscribe(accepted);
     const el: HTMLElement = fixture.nativeElement;
     expect(text(el)).toContain('« Pour le mandat »');
     button(el, 'Accepter').click();
@@ -67,10 +71,11 @@ describe('DossierClientSpaceComponent', () => {
     req.flush({ ...NO_ACCESS, unread: 0, requests: [{ ...NO_ACCESS.requests[0], status: 'ACCEPTED', appointmentId: 30 }] });
     fixture.detectChanges();
     expect(text(el)).toContain('Acceptée');
+    expect(accepted).toHaveBeenCalled();
   });
 
   it('declines with a message for the client', () => {
-    const fixture = create();
+    const fixture = create('requests');
     const el: HTMLElement = fixture.nativeElement;
     button(el, 'Refuser').click();
     fixture.detectChanges();

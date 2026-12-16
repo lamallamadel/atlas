@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { BuyerMatch } from './annonce-buyer-matches-api.service';
 
 export interface DossierSearchCriteria {
   transactionTypes: string[];
@@ -42,6 +43,8 @@ export interface DossierMatch {
   reasons: string[];
   alerts: string[];
   photosAnalyzed: boolean;
+  /** Suivi de ce bien pour ce client : proposition, réponse, visite. null = rien encore. */
+  link?: BuyerMatch | null;
 }
 
 export interface DossierMatchesResponse {
@@ -83,6 +86,11 @@ export class DossierMatchingApiService {
   /** N'enregistre rien : la suggestion est à relire puis appliquer au formulaire. */
   suggestCriteria(dossierId: number): Observable<CriteriaSuggestion> {
     return this.http.post<CriteriaSuggestion>(`${this.base(dossierId)}/search-criteria/suggest`, null);
+  }
+
+  /** Retient un bien pour ce client (n'envoie rien) : donne la correspondance à proposer ou à visiter. */
+  choose(dossierId: number, annonceId: number): Observable<BuyerMatch> {
+    return this.http.post<BuyerMatch>(`/api/v1/dossiers/${dossierId}/matches/${annonceId}`, null);
   }
 
   matches(dossierId: number, scope: MatchScope = 'ALL', limit = 20): Observable<DossierMatchesResponse> {
