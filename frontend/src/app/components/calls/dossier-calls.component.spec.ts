@@ -45,6 +45,14 @@ describe('DossierCallsComponent', () => {
     expect(text(el)).toContain('Intéressé par le T3.');
   });
 
+  it('tient sur une ligne : pas de carte, et seulement le dernier appel', () => {
+    const el: HTMLElement = create('0611223344', [CALL, { ...CALL, id: 8, note: 'Ancien appel' }]).nativeElement;
+    expect(el.querySelector('ds-card')).toBeNull();
+    expect(el.querySelectorAll('.ca-item').length).toBe(1);
+    expect(text(el)).not.toContain('Ancien appel');
+    expect(text(el)).toContain('Et 1 appel plus ancien');
+  });
+
   it('opens the call sheet when the agent dials, then logs the call with a callback', () => {
     const fixture = create('0611223344', []);
     const c = fixture.componentInstance;

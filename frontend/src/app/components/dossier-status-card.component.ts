@@ -10,7 +10,6 @@ import {
 import {
   DsBadgeComponent,
   DsButtonComponent,
-  DsCardComponent,
   DsSelectComponent,
   DsToastService,
 } from '../design-system';
@@ -45,13 +44,36 @@ export function transitionErrorMessage(err: unknown): string {
   selector: 'app-dossier-status-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WriteActionDirective, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSelectComponent],
+  imports: [WriteActionDirective, FormsModule, DsBadgeComponent, DsButtonComponent, DsSelectComponent],
   template: `
-    <ds-card [pad]="true" elevation="xs">
-      <section aria-labelledby="st-title">
-      <h3 class="st-title" id="st-title">Statut</h3>
+    <section class="st" aria-labelledby="st-title">
       @if (state(); as s) {
-        <ds-badge class="st-current" [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge>
+        <div class="st-line">
+          <h2 class="st-title" id="st-title">Statut</h2>
+          <ds-badge [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge>
+          @if (!pending() && s.transitions.length) {
+            <div class="st-actions" role="group" aria-label="Étapes suivantes">
+              @for (t of s.transitions; track t.statusCode) {
+                <span class="st-action">
+                  <ds-button appWriteAction size="sm" [variant]="variant(t)" [disabled]="busy()" (dsClick)="choose(t)">
+                    {{ t.label }}
+                  </ds-button>
+                  @if (t.requires.includes('appointment')) {
+                    <span class="st-hint">Nécessite un rendez-vous planifié</span>
+                  }
+                  @if (t.requires.includes('completedAppointment')) {
+                    <span class="st-hint">Nécessite un rendez-vous marqué effectué</span>
+                  }
+                  @if (t.needsApproval) {
+                    <span class="st-hint">Validé par un manager avant de s’appliquer</span>
+                  }
+                </span>
+              }
+            </div>
+          } @else if (!s.transitions.length) {
+            <p class="st-final">Dossier clôturé.</p>
+          }
+        </div>
 
         @if (approval(); as a) {
           <div class="st-approval" role="status">
@@ -74,58 +96,46 @@ export function transitionErrorMessage(err: unknown): string {
         @if (pending(); as p) {
           <div class="st-reason">
             <ds-select
-              [label]="'Raison — ' + p.label"
-              placeholder="Choisir une raison"
-              [options]="reasonOptions(p)"
-              [(ngModel)]="reason"
-              [disabled]="busy()">
+                [label]="'Raison — ' + p.label"
+                placeholder="Choisir une raison"
+                [options]="reasonOptions(p)"
+                [(ngModel)]="reason"
+                [disabled]="busy()">
             </ds-select>
             <div class="st-reason__actions">
               <ds-button size="sm" variant="ghost" [disabled]="busy()" (dsClick)="cancel()">Annuler</ds-button>
               <ds-button size="sm" [variant]="p.stage === 'LOST' ? 'danger' : 'marine'"
-                [disabled]="busy() || !reason" (dsClick)="confirm(p)">Confirmer</ds-button>
+                  [disabled]="busy() || !reason" (dsClick)="confirm(p)">Confirmer</ds-button>
             </div>
           </div>
-        } @else if (s.transitions.length) {
-          <div class="st-actions">
-            @for (t of s.transitions; track t.statusCode) {
-              <ds-button appWriteAction size="sm" [variant]="variant(t)" [disabled]="busy()" (dsClick)="choose(t)">
-                {{ t.label }}
-              </ds-button>
-              @if (t.requires.includes('appointment')) {
-                <span class="st-hint">Nécessite un rendez-vous planifié</span>
-              }
-              @if (t.requires.includes('completedAppointment')) {
-                <span class="st-hint">Nécessite un rendez-vous marqué effectué</span>
-              }
-              @if (t.needsApproval) {
-                <span class="st-hint">Validé par un manager avant de s’appliquer</span>
-              }
-            }
-          </div>
-        } @else {
-          <p class="st-final">Dossier clôturé.</p>
         }
-      } @else if (failed()) {
-        <p class="st-final">Statut indisponible.</p>
+      } @else {
+        <div class="st-line">
+          <h2 class="st-title" id="st-title">Statut</h2>
+          @if (label()) { <ds-badge status="active">{{ label() }}</ds-badge> }
+          @if (failed()) { <p class="st-final">Étapes suivantes indisponibles.</p> }
+        </div>
       }
-      </section>
-    </ds-card>
+    </section>
   `,
   styles: [`
-    .st-title { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
-    .st-current { display: inline-block; margin-bottom: 12px; }
-    .st-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-    .st-hint { margin-top: -4px; font-size: 12px; color: var(--ds-text-muted); }
-    .st-reason { display: flex; flex-direction: column; gap: 8px; }
+    .st { display: flex; flex-direction: column; gap: 12px; }
+    .st-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; }
+    .st-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
+    .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .st-action { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+    .st-hint { font-size: 12px; color: var(--ds-text-muted); }
+    .st-reason { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
     .st-reason__actions { display: flex; justify-content: flex-end; gap: 8px; }
     .st-final { margin: 0; font-size: 13px; color: var(--ds-text-muted); }
-    .st-approval { display: grid; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); }
+    .st-approval { display: grid; gap: 8px; max-width: 640px; padding: 10px 12px; border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); }
     .st-approval__text { margin: 0; font-size: 13px; color: var(--ds-text); }
   `],
 })
 export class DossierStatusCardComponent {
   readonly dossier = input.required<DossierResponse>();
+  /** Statut déjà connu de la page, affiché tant que les étapes ne sont pas chargées. */
+  readonly label = input<string | null>(null);
   /** Émis avec le dossier à jour après un changement de statut. */
   readonly changed = output<DossierResponse>();
 

@@ -60,6 +60,25 @@ describe('DossierStatusCardComponent', () => {
     expect(text(el)).toContain('Nécessite un rendez-vous planifié');
   });
 
+  it('met le statut et les étapes suivantes sur une même ligne, sans carte', () => {
+    const el: HTMLElement = create().nativeElement;
+    expect(el.querySelector('ds-card')).toBeNull();
+    const line = el.querySelector('.st-line')!;
+    expect(text(line as HTMLElement)).toContain('Qualifiée');
+    expect(line.querySelectorAll('.st-actions ds-button').length).toBe(2);
+  });
+
+  it('garde le statut affiché quand les étapes ne se chargent pas', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', DOSSIER);
+    fixture.componentRef.setInput('label', 'Qualifiée');
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush(null, { status: 500, statusText: 'KO' });
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Qualifiée');
+    expect(text(fixture.nativeElement)).toContain('Étapes suivantes indisponibles.');
+  });
+
   it('announces a visit that needs a completed appointment (mandates)', () => {
     const fixture = TestBed.createComponent(DossierStatusCardComponent);
     fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });

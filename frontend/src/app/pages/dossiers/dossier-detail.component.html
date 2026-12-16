@@ -7,8 +7,9 @@
     <ds-button variant="marine" size="md" (dsClick)="goBack()">Retour aux dossiers</ds-button>
   </div>
 } @else {
-<!-- Pas de colonne de droite : les actions rapides sont un bouton flottant -->
-<ds-entity-detail-layout [rightSlot]="false">
+<!-- Ni colonne de gauche ni colonne de droite : tout est en haut, le contenu prend la largeur.
+     Les actions rapides sont un bouton flottant. -->
+<ds-entity-detail-layout [rightSlot]="false" [leftSlot]="false">
   <!-- Breadcrumb -->
   <div slot="breadcrumb" style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
     <a href="javascript:void(0)" (click)="goBack()" style="color: var(--ds-text-faint); text-decoration: none;">Dossiers</a>
@@ -17,59 +18,39 @@
   </div>
 
   <!-- Topbar -->
-  <div slot="topbar" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-    <div style="display: flex; align-items: center; gap: 16px;">
-      <h1 style="margin: 0; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine);">
-        {{ dossier?.leadName || 'Dossier #' + dossier?.id }}
-      </h1>
-      <ds-badge [status]="dossier?.status === 'WON' ? 'success' : dossier?.status === 'LOST' ? 'error' : 'active'">
-        {{ statusLabel }}
-      </ds-badge>
-    </div>
-
-    <div style="display: flex; gap: 12px;">
-      <ds-button appWriteAction variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="loading">
-        <ds-icon name="edit" [size]="20" style="margin-right: 8px;"></ds-icon>
-        Générer compromis
-      </ds-button>
-      <ds-button appWriteAction variant="marine" size="md" (dsClick)="openMessageDialog()" [disabled]="loading">
-        <ds-icon name="mail" [size]="20" style="margin-right: 8px;"></ds-icon>
-        Nouveau message
-      </ds-button>
-    </div>
-  </div>
-
-  <!-- Left Sidebar (Essentials) -->
-  <div slot="left" class="ds-form-stack" style="gap: 20px;">
-    <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
-    @if (dossier) {
-      <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
-    }
-
-    <ds-card [pad]="true" elevation="xs">
-      <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 700; color: var(--ds-marine);">Coordonnées</h3>
-      <div class="ds-form-stack" style="gap: 12px;">
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-          <span style="font-size: 11px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase;">Téléphone</span>
-          <span style="font-weight: 600; font-size: 14px;">{{ dossier?.leadPhone || '—' }}</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-          <span style="font-size: 11px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase;">Source</span>
-          <span style="font-weight: 600; font-size: 14px;">{{ dossier ? (sourceLabel(dossier) ?? '—') : '—' }}</span>
-        </div>
+  <div slot="topbar" class="dd-top">
+    <div class="dd-line">
+      <h1 class="dd-name">{{ dossier?.leadName || 'Dossier #' + dossier?.id }}</h1>
+      @if (dossier) {
+        <p class="dd-fact"><span>Source</span> <strong>{{ sourceLabel(dossier) ?? '—' }}</strong></p>
+        <app-dossier-assignee-card [dossier]="dossier" (changed)="onAssigneeChanged($event)"></app-dossier-assignee-card>
+      }
+      <div class="dd-end">
+        <ds-button appWriteAction variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="loading">
+          <ds-icon name="edit" [size]="20" style="margin-right: 8px;"></ds-icon>
+          Générer compromis
+        </ds-button>
+        <ds-button appWriteAction variant="marine" size="md" (dsClick)="openMessageDialog()" [disabled]="loading">
+          <ds-icon name="mail" [size]="20" style="margin-right: 8px;"></ds-icon>
+          Nouveau message
+        </ds-button>
       </div>
-    </ds-card>
-
+    </div>
     @if (dossier) {
-      <app-dossier-calls [dossierId]="dossier.id" [phone]="dossier.leadPhone ?? null"></app-dossier-calls>
-      <app-dossier-status-card [dossier]="dossier" (changed)="onStatusChanged($event)"></app-dossier-status-card>
-      <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
-      <app-dossier-assignee-card [dossier]="dossier" (changed)="onAssigneeChanged($event)"></app-dossier-assignee-card>
+      <div class="dd-line">
+        <app-dossier-status-card [dossier]="dossier" [label]="statusLabel" (changed)="onStatusChanged($event)"></app-dossier-status-card>
+        <app-dossier-calls class="dd-end" [dossierId]="dossier.id" [phone]="dossier.leadPhone ?? null"></app-dossier-calls>
+      </div>
     }
   </div>
 
   <!-- Center Content (Tabs) -->
   <div slot="center" class="ds-form-stack">
+    @if (dossier) {
+      <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
+      <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
+      <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
+    }
     <ds-tabs [tabs]="dossierTabs" [activeTab]="activeTab" (tabChange)="selectTab($event)" style="margin-bottom: 24px;"></ds-tabs>
 
     @if (loading) {

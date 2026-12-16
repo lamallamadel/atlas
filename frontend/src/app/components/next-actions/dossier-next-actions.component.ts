@@ -26,14 +26,19 @@ const ICONS: Record<string, string> = {
   template: `
     @if (actions().length) {
       <ds-card [pad]="true" elevation="xs" class="na-card">
-        <h3 class="na-title" id="na-title">À faire maintenant</h3>
+        <div class="na-head">
+          <h3 class="na-title" id="na-title">À faire maintenant</h3>
+          <p class="na-note">D’après les dossiers clos de l’agence sur 12 mois.</p>
+        </div>
         <ul class="na-list" aria-labelledby="na-title">
           @for (a of actions(); track a.id) {
             <li class="na-item">
               <span class="na-icon" aria-hidden="true"><ds-icon [name]="icon(a)" [size]="16"></ds-icon></span>
               <div class="na-body">
+                <div class="na-text">
                 <p class="na-item__title">{{ a.title }}</p>
                 <p class="na-item__text">{{ a.message }}</p>
+                </div>
                 <div class="na-actions">
                   <ds-button size="sm" variant="marine" [disabled]="busy() === a.id" (dsClick)="answer(a, 'DONE')"
                     [ariaLabel]="'C’est fait : ' + a.title">C’est fait</ds-button>
@@ -44,21 +49,23 @@ const ICONS: Record<string, string> = {
             </li>
           }
         </ul>
-        <p class="na-note">D’après les dossiers clos de l’agence sur 12 mois.</p>
       </ds-card>
     }
   `,
   styles: [`
     :host { display: block; }
     .na-card { display: block; border-inline-start: 3px solid var(--ds-primary); }
-    .na-title { margin: 0 0 var(--ds-space-3); font-size: var(--ds-text-sm); font-weight: 700; color: var(--ds-marine); }
+    .na-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-1) var(--ds-space-4); margin-bottom: var(--ds-space-2); }
+    .na-title { margin: 0; font-size: var(--ds-text-sm); font-weight: 700; color: var(--ds-marine); }
     .na-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-4); }
-    .na-item { display: grid; grid-template-columns: 32px 1fr; gap: var(--ds-space-3); align-items: start; }
+    .na-item { display: grid; grid-template-columns: 32px 1fr; gap: var(--ds-space-3); align-items: center; }
+    .na-body { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-6); }
+    .na-text { flex: 1 1 320px; min-width: 0; }
     .na-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--ds-radius-md); background: var(--ds-primary-subtle); color: var(--ds-primary); }
     .na-item__title { margin: 0; font-weight: 600; color: var(--ds-text); font-size: var(--ds-text-sm); }
-    .na-item__text { margin: var(--ds-space-1) 0 var(--ds-space-2); color: var(--ds-text-muted); font-size: var(--ds-text-sm); line-height: 1.5; }
+    .na-item__text { margin: var(--ds-space-1) 0 0; color: var(--ds-text-muted); font-size: var(--ds-text-sm); line-height: 1.5; }
     .na-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-    .na-note { margin: var(--ds-space-3) 0 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+    .na-note { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
   `],
 })
 export class DossierNextActionsComponent implements OnChanges {

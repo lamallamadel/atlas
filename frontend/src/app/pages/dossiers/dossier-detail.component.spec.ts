@@ -232,6 +232,19 @@ describe('DossierDetailComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('n’a plus de colonne de gauche : le contenu prend toute la largeur', () => {
+    dossierApiService.getById.mockReturnValue(of(mockDossier));
+    messageApiService.list.mockReturnValue(of(mockMessagesPage));
+    appointmentApiService.list.mockReturnValue(of(mockAppointmentsPage));
+    consentementApiService.list.mockReturnValue(of(mockConsentementsPage));
+    auditEventApiService.listByDossier.mockReturnValue(of(mockAuditEventsPage));
+
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.ds-detail__left')).toBeNull();
+    expect(el.querySelector('.ds-detail--wide .ds-detail__center')).not.toBeNull();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

@@ -6,7 +6,6 @@ import { FormsModule } from '@angular/forms';
 import {
   DsBadgeComponent,
   DsButtonComponent,
-  DsCardComponent,
   DsCheckboxComponent,
   DsInputComponent,
   DsRadioGroupComponent,
@@ -42,14 +41,13 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     FormsModule,
     DsBadgeComponent,
     DsButtonComponent,
-    DsCardComponent,
     DsCheckboxComponent,
     DsInputComponent,
     DsRadioGroupComponent,
     DsTextareaComponent,
   ],
+  host: { '[class.ca-host--open]': 'formOpen()' },
   template: `
-    <ds-card [pad]="true" elevation="xs">
       <section class="ca" aria-labelledby="ca-title">
         <h3 class="ca-title" id="ca-title">Appels</h3>
         @if (tel && voice()?.enabled) {
@@ -103,9 +101,10 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 
         @if (calls().length) {
           <ul class="ca-list" aria-label="Derniers appels">
-            @for (c of calls().slice(0, 5); track c.id) {
+            @for (c of calls().slice(0, 1); track c.id) {
               <li class="ca-item">
                 <div class="ca-item__head">
+                  <span class="ca-muted">Dernier appel</span>
                   <ds-badge [status]="badge(c.outcome)">{{ c.outcomeLabel }}</ds-badge>
                   <span class="ca-muted">{{ c.direction === 'INBOUND' ? 'Reçu' : 'Sortant' }}{{ c.channel === 'WHATSAPP' ? ' · WhatsApp' : '' }}{{ c.durationMinutes !== null ? ' · ' + c.durationMinutes + ' min' : '' }}</span>
                 </div>
@@ -115,15 +114,18 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
               </li>
             }
           </ul>
-          @if (calls().length > 5) {
-            <p class="ca-muted">Et {{ calls().length - 5 }} appel{{ calls().length - 5 > 1 ? 's' : '' }} plus ancien{{ calls().length - 5 > 1 ? 's' : '' }} dans l'activité du dossier.</p>
+          @if (calls().length > 1) {
+            <p class="ca-muted ca-more">Et {{ calls().length - 1 }} appel{{ calls().length > 2 ? 's' : '' }} plus ancien{{ calls().length > 2 ? 's' : '' }} dans l'activité du dossier.</p>
           }
         }
       </section>
-    </ds-card>
   `,
   styles: [`
-    .ca { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+    :host { display: block; min-width: 0; }
+    /* Fiche d'appel ouverte : elle prend sa propre ligne sous le statut. */
+    :host(.ca-host--open) { flex: 1 1 100%; }
+    .ca { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .ca-form, .ca-list, .ca-live { flex: 1 1 100%; }
     .ca-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
     .ca-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
     .ca-link {
@@ -133,14 +135,14 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
     }
     .ca-link:hover { border-color: var(--ds-marine); }
     .ca-link:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
-    .ca-link--primary { flex: 1 1 auto; background: var(--ds-marine); border-color: var(--ds-marine); color: var(--ds-text-inverse); }
-    .ca-form { display: flex; flex-direction: column; gap: var(--ds-space-3); padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border); }
+    .ca-link--primary { background: var(--ds-marine); border-color: var(--ds-marine); color: var(--ds-text-inverse); }
+    .ca-form { box-sizing: border-box; max-width: 720px; display: flex; flex-direction: column; gap: var(--ds-space-3); padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border); }
     .ca-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--ds-space-3); }
     .ca-form__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--ds-space-2); }
     .ca-live { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); font-size: var(--ds-text-sm); color: var(--ds-text); }
     .ca-error { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-error); }
-    .ca-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-3); }
-    .ca-item { display: flex; flex-direction: column; gap: 2px; padding-top: var(--ds-space-3); border-top: 1px solid var(--ds-border); }
+    .ca-list { list-style: none; margin: 0; padding: 0; }
+    .ca-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
     .ca-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .ca-muted { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .ca-note { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text); white-space: pre-line; }
