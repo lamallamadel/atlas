@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { DossierCallsComponent } from './dossier-calls.component';
+import { LastCallComponent } from './last-call.component';
 import { VoiceApiService } from '../../services/voice-api.service';
 import { CallLog, CallsApiService, telLink, whatsAppLink } from '../../services/calls-api.service';
 
@@ -35,14 +36,36 @@ describe('DossierCallsComponent', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('calls from the phone or WhatsApp and lists the last calls', () => {
+  it('calls from the phone or WhatsApp', () => {
     const el: HTMLElement = create().nativeElement;
     const links = el.querySelectorAll<HTMLAnchorElement>('.ca-link');
     expect(links[0].getAttribute('href')).toBe('tel:0611223344');
     expect(links[1].getAttribute('href')).toBe('https://wa.me/212611223344');
+  });
+
+  it('tient sur une ligne et donne les appels à la fiche', () => {
+    const fixture = TestBed.createComponent(DossierCallsComponent);
+    let given: CallLog[] = [];
+    fixture.componentInstance.callsChange.subscribe(l => (given = l));
+    fixture.componentRef.setInput('dossierId', 7);
+    fixture.componentRef.setInput('phone', '0611223344');
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/calls').flush([CALL]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('ds-card')).toBeNull();
+    expect(given).toEqual([CALL]);
+  });
+
+  it('le dernier appel seulement, les autres sont dans l’activité', () => {
+    const fixture = TestBed.createComponent(LastCallComponent);
+    fixture.componentRef.setInput('calls', [CALL, { ...CALL, id: 8, note: 'Ancien appel' }]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
     expect(text(el)).toContain('Joint');
     expect(text(el)).toContain('Sortant · 6 min');
     expect(text(el)).toContain('Intéressé par le T3.');
+    expect(text(el)).not.toContain('Ancien appel');
+    expect(text(el)).toContain('Et 1 appel plus ancien');
   });
 
   it('opens the call sheet when the agent dials, then logs the call with a callback', () => {
@@ -69,7 +92,7 @@ describe('DossierCallsComponent', () => {
     fixture.detectChanges();
     expect(c.formOpen()).toBe(false);
     expect(c.calls()[0].id).toBe(10);
-    expect(text(fixture.nativeElement)).toContain('Rappel prévu le');
+    expect(c.calls()[0].callbackAt).toBeTruthy();
   });
 
   it('laisse le serveur dater l’appel quand l’heure proposée n’est pas modifiée', () => {

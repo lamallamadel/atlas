@@ -28,16 +28,19 @@ public class ActivityService {
     private final DossierRepository dossierRepository;
     private final ActivityMapper activityMapper;
     private final UserService userService;
+    private final TeamDirectoryService team;
 
     public ActivityService(
             ActivityRepository activityRepository,
             DossierRepository dossierRepository,
             ActivityMapper activityMapper,
-            UserService userService) {
+            UserService userService,
+            TeamDirectoryService team) {
         this.activityRepository = activityRepository;
         this.dossierRepository = dossierRepository;
         this.activityMapper = activityMapper;
         this.userService = userService;
+        this.team = team;
     }
 
     @Transactional
@@ -75,7 +78,8 @@ public class ActivityService {
 
         ActivityEntity saved = activityRepository.save(activity);
         ActivityResponse response = activityMapper.toResponse(saved);
-        response.setCreatedByName(userService.getUserDisplayName(saved.getCreatedBy()));
+        response.setCreatedByName(
+                authorName(saved, userService.getUserDisplayName(saved.getCreatedBy())));
         return response;
     }
 
@@ -99,7 +103,8 @@ public class ActivityService {
         }
 
         ActivityResponse response = activityMapper.toResponse(activity);
-        response.setCreatedByName(userService.getUserDisplayName(activity.getCreatedBy()));
+        response.setCreatedByName(
+                authorName(activity, userService.getUserDisplayName(activity.getCreatedBy())));
         return response;
     }
 
@@ -153,6 +158,17 @@ public class ActivityService {
         return Page.empty(pageable);
     }
 
+    /** Compte introuvable dans Keycloak : l'équipe de l'agence connaît souvent son nom. */
+    private String authorName(ActivityEntity activity, String name) {
+        if (activity.getCreatedBy() == null || !UserService.UNKNOWN_USER.equals(name)) {
+            return name;
+        }
+        return team.team(activity.getOrgId())
+                .find(activity.getCreatedBy())
+                .map(m -> m.name())
+                .orElse(name);
+    }
+
     private Page<ActivityResponse> enrichWithUserNames(Page<ActivityEntity> activities) {
         List<ActivityEntity> content = activities.getContent();
 
@@ -173,9 +189,12 @@ public class ActivityService {
                     ActivityResponse response = activityMapper.toResponse(activity);
                     String displayName = displayNames.get(activity.getCreatedBy());
                     response.setCreatedByName(
-                            displayName != null
-                                    ? displayName
-                                    : userService.getUserDisplayName(activity.getCreatedBy()));
+                            authorName(
+                                    activity,
+                                    displayName != null
+                                            ? displayName
+                                            : userService.getUserDisplayName(
+                                                    activity.getCreatedBy())));
                     return response;
                 });
     }
@@ -226,7 +245,8 @@ public class ActivityService {
         activity.setUpdatedAt(LocalDateTime.now());
         ActivityEntity updated = activityRepository.save(activity);
         ActivityResponse response = activityMapper.toResponse(updated);
-        response.setCreatedByName(userService.getUserDisplayName(updated.getCreatedBy()));
+        response.setCreatedByName(
+                authorName(updated, userService.getUserDisplayName(updated.getCreatedBy())));
         return response;
     }
 

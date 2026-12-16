@@ -543,7 +543,17 @@ public class DossierService {
                 current,
                 statusCodeValidationService.label("CASE_STATUS", current),
                 currentState.map(st -> st.stage().name()).orElse(null),
-                options);
+                options,
+                workflow.map(DossierWorkflow::states).orElse(List.of()).stream()
+                        .filter(st -> st.stage() != DossierWorkflow.Stage.LOST)
+                        .map(
+                                st ->
+                                        new DossierTransitionsResponse.Step(
+                                                st.code(),
+                                                statusCodeValidationService.label(
+                                                        "CASE_STATUS", st.code()),
+                                                st.stage().name()))
+                        .toList());
     }
 
     /** Le passage attendra la validation d'un manager (l'utilisateur n'en est pas un). */
@@ -606,6 +616,27 @@ public class DossierService {
 
         dossier.setLeadName(request.getLeadName());
         dossier.setLeadPhone(request.getLeadPhone());
+        dossier.setUpdatedAt(LocalDateTime.now());
+        Dossier updated = dossierRepository.save(dossier);
+        if (searchService != null) {
+            searchService.indexDossier(updated);
+        }
+        return dossierMapper.toResponse(updated);
+    }
+
+    /** Notes libres du dossier ; un texte vide les efface. */
+    @Transactional
+    public DossierResponse updateNotes(Long id, String notes) {
+        String orgId = TenantContext.getOrgId();
+        Dossier dossier =
+                dossierRepository
+                        .findById(id)
+                        .filter(d -> d.getOrgId().equals(orgId))
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Dossier not found with id: " + id));
+        dossier.setNotes(notes == null || notes.isBlank() ? null : notes.strip());
         dossier.setUpdatedAt(LocalDateTime.now());
         Dossier updated = dossierRepository.save(dossier);
         if (searchService != null) {

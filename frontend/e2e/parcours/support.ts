@@ -111,6 +111,11 @@ export class Api {
   }
 }
 
+/** Étape en cours d'un dossier, dans la ligne des étapes de l'en-tête (région « Statut »). */
+export function etapeEnCours(zone: Page): Locator {
+  return zone.getByRole('list', { name: 'Étapes du dossier' }).locator('[aria-current="step"]');
+}
+
 /**
  * Code de confirmation envoyé au propriétaire : sans fournisseur SMS/WhatsApp, le backend des
  * parcours l'écrit dans son journal (atlas.owner.otp.log-codes) ; PARCOURS_BACKEND_LOG en donne le
@@ -144,6 +149,11 @@ export async function sansViolationAxe(page: Page, zone?: string): Promise<void>
   // coupées pour qu'axe lise les couleurs finales.
   const sombreAuDepart = await page.evaluate(() => document.body.classList.contains('dark-theme'));
   const style = await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
+  // Le fondu d'arrivée sur une page est joué par Angular (Web Animations) : le style ci-dessus ne
+  // l'arrête pas, et axe mesurerait un texte encore à moitié transparent.
+  await page.evaluate(() => document.getAnimations().forEach(a => {
+    if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+  }));
   try {
     for (const sombre of [false, true]) {
       await page.evaluate(d => document.body.classList.toggle('dark-theme', d), sombre);

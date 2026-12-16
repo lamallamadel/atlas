@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, ou
 import { FormsModule } from '@angular/forms';
 import {
   DsButtonComponent,
-  DsCardComponent,
   DsSelectComponent,
   DsToastService,
 } from '../design-system';
@@ -24,33 +23,33 @@ export const UNASSIGNED = '__unassigned__';
   selector: 'app-dossier-assignee-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsButtonComponent, DsCardComponent, DsSelectComponent],
+  imports: [FormsModule, DsButtonComponent, DsSelectComponent],
   template: `
-    <ds-card [pad]="true" elevation="xs">
-      <h3 class="asg-title">Agent</h3>
-      <p class="asg-name" [class.asg-name--none]="!dossier().assignedTo">
-        {{ dossier().assignedTo ? (dossier().assignedToName || dossier().assignedTo) : 'À attribuer' }}
-      </p>
-      @if (!dossier().assignedTo) {
-        <ds-button variant="marine" size="sm" [disabled]="busy()" (dsClick)="claim()">Je prends ce dossier</ds-button>
-      }
+    <div class="asg">
+      <span class="asg-title">Agent</span>
       @if (canReassign) {
         <ds-select
-          class="asg-select"
-          label="Réassigner"
+          ariaLabelSelect="Réassigner l'agent"
           [options]="options()"
           [ngModel]="dossier().assignedTo || unassigned"
           (ngModelChange)="reassign($event)"
           [disabled]="busy()">
         </ds-select>
+      } @else {
+        <strong class="asg-name" [class.asg-name--none]="!dossier().assignedTo">
+          {{ dossier().assignedTo ? (dossier().assignedToName || dossier().assignedTo) : 'À attribuer' }}
+        </strong>
       }
-    </ds-card>
+      @if (!dossier().assignedTo) {
+        <ds-button variant="marine" size="sm" [disabled]="busy()" (dsClick)="claim()">Je prends ce dossier</ds-button>
+      }
+    </div>
   `,
   styles: [`
-    .asg-title { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
-    .asg-name { margin: 0 0 12px; font-weight: 600; font-size: 14px; }
+    .asg { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+    .asg ds-select { flex: 0 1 200px; min-width: 150px; }
+    .asg-title { color: var(--ds-text-muted); }
     .asg-name--none { color: var(--ds-text-muted); font-style: italic; }
-    .asg-select { display: block; margin-top: 12px; }
   `],
 })
 export class DossierAssigneeCardComponent implements OnInit {

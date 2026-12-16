@@ -21,6 +21,12 @@ const TRANSITIONS: DossierTransitions = {
       reasons: [{ code: 'B2B_LOST_TIMING', label: 'Pas le bon moment' }, { code: 'B2B_LOST_OTHER', label: 'Autre' }],
     },
   ],
+  steps: [
+    { statusCode: 'B2B_NEW', label: 'Nouvelle demande', stage: 'OPEN' },
+    { statusCode: 'B2B_QUALIFIED', label: 'Qualifiée', stage: 'OPEN' },
+    { statusCode: 'B2B_SCHEDULED', label: 'Démo planifiée', stage: 'OPEN' },
+    { statusCode: 'B2B_WON', label: 'Gagnée', stage: 'WON' },
+  ],
 };
 
 describe('DossierStatusCardComponent', () => {
@@ -57,7 +63,41 @@ describe('DossierStatusCardComponent', () => {
     expect(text(el)).toContain('Qualifiée');
     expect(text(el)).toContain('Démo planifiée');
     expect(text(el)).toContain('Perdue');
-    expect(text(el)).toContain('Nécessite un rendez-vous planifié');
+    expect(text(el)).toContain('nécessite un rendez-vous planifié');
+  });
+
+  it('dessine la ligne des étapes : faites, en cours, permises (boutons), à venir ; « Perdue » à part', () => {
+    const el: HTMLElement = create().nativeElement;
+    expect(el.querySelector('ds-card')).toBeNull();
+    const steps = [...el.querySelectorAll<HTMLElement>('ol[aria-label="Étapes du dossier"] > li')];
+    expect(steps.map(li => text(li).trim().replace(/^\d ?/, ''))).toEqual(
+      ['Nouvelle demande (passée)', 'Qualifiée', 'Démo planifiée', 'Gagnée']);
+    expect(steps.map(li => li.getAttribute('aria-current'))).toEqual([null, 'step', null, null]);
+    // Seule l'étape que le serveur permet est un bouton.
+    expect(steps.map(li => !!li.querySelector('button'))).toEqual([false, false, true, false]);
+    expect(text(el.querySelector<HTMLElement>('.st-actions')!)).toContain('Perdue');
+  });
+
+  it('dossier perdu : la raison de ne plus avancer est visible, aucune étape en cours', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'B2B_LOST' });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush({ ...TRANSITIONS, statusCode: 'B2B_LOST', statusLabel: 'Perdue', stage: 'LOST', transitions: [] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-current]')).toBeNull();
+    expect(text(fixture.nativeElement)).toContain('Perdue');
+    expect(text(fixture.nativeElement)).toContain('Dossier clôturé.');
+  });
+
+  it('garde le statut affiché quand les étapes ne se chargent pas', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', DOSSIER);
+    fixture.componentRef.setInput('label', 'Qualifiée');
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush(null, { status: 500, statusText: 'KO' });
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Qualifiée');
+    expect(text(fixture.nativeElement)).toContain('Étapes suivantes indisponibles.');
   });
 
   it('announces a visit that needs a completed appointment (mandates)', () => {
@@ -69,7 +109,7 @@ describe('DossierStatusCardComponent', () => {
       transitions: [{ statusCode: 'CRM_VISIT_DONE', label: 'Visite faite', stage: 'OPEN', requires: ['completedAppointment'], reasons: [] }],
     });
     fixture.detectChanges();
-    expect(text(fixture.nativeElement)).toContain('Nécessite un rendez-vous marqué effectué');
+    expect(text(fixture.nativeElement)).toContain('nécessite un rendez-vous marqué effectué');
   });
 
   it('moves to a status that needs nothing more', () => {

@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour le rattachement des tests aux domaines  
 > **Responsable** : Adel  
-> **Dernière vérification** : générée sur `master` au commit `ebe2d7d9`  
+> **Dernière vérification** : générée sur `master` au commit `42902ae7`  
 > **Dépendances** :  
 - `02_fonctionnel/01_exigences.md` (priorités), `02_fonctionnel/specs/` (exigences et états)  
 - `02_criteres_acceptation.md` (critères reliés à un test précis)
@@ -19,20 +19,20 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 
 | Domaine | Spec | Exigences (livrées / total) | Tests backend (classes, cas) | Specs Vitest | Parcours Playwright |
 |---|---|---|---|---|---|
-| Dossiers et CRM de l'agence | — | non numérotées | 49 classes, 356 cas | 28 | 8 |
+| Dossiers et CRM de l'agence | — | non numérotées | 50 classes, 363 cas | 29 | 8 |
 | Pipeline démo B2B | — | non numérotées | 1 classes, 4 cas | 1 | 0 |
 | Portail public | SF-01 | 12 / 12 | 5 classes, 19 cas | 9 | 2 |
 | Vitrine B2B | SF-02 | 6 / 6 | 0 classes, 0 cas | 8 | 0 |
-| Publication des annonces | SF-05 | 9 / 9 | 17 classes, 170 cas | 17 | 1 |
-| Propriétaire et bourse aux mandats | SF-06 | non numérotées | 7 classes, 46 cas | 5 | 1 |
-| Document et signature du mandat | SF-07 | 10 / 11 | 12 classes, 57 cas | 12 | 3 |
+| Publication des annonces | SF-05 | 9 / 9 | 18 classes, 179 cas | 17 | 1 |
+| Propriétaire et bourse aux mandats | SF-06 | non numérotées | 7 classes, 49 cas | 5 | 1 |
+| Document et signature du mandat | SF-07 | 10 / 11 | 12 classes, 59 cas | 12 | 3 |
 | Modules, paliers et abonnement | SF-08 | non numérotées | 5 classes, 26 cas | 4 | 2 |
 | Messagerie WhatsApp et SMS | SF-09 | 12 / 14 | 30 classes, 299 cas | 9 | 0 |
 | Assistants IA | SF-10 | 12 / 12 | 11 classes, 50 cas | 2 | 1 |
 | Coop Habitat | SF-11 | non numérotées | 2 classes, 7 cas | 1 | 0 |
 | API publique et espace client | SF-12 | 13 / 14 | 8 classes, 37 cas | 2 | 1 |
 | Marque blanche | SF-13 | 5 / 7 | 4 classes, 20 cas | 3 | 0 |
-| Parrainage et affiliation | SF-14 | 0 / 21 | 0 classes, 0 cas | 0 | 0 |
+| Parrainage et affiliation | SF-14 | 0 / 21 | 1 classes, 8 cas | 1 | 0 |
 | Socle des intégrations | SF-15 | 0 / 17 | 0 classes, 0 cas | 1 | 0 |
 | Agenda Google et Outlook | SF-16 | 4 / 11 | 2 classes, 3 cas | 2 | 0 |
 | E-mail Gmail et Outlook | SF-17 | 0 / 16 | 0 classes, 0 cas | 0 | 0 |
@@ -57,9 +57,9 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 
 Exigences non numérotées (spec à écrire ou parcours UC dans la spec).
 
-Tests backend : `AppointmentBackendE2ETest` (27), `AppointmentReminderIntegrationTest` (2), `CompleteWorkflowBackendE2ETest` (4), `DossierBackendE2ETest` (19), `DossierCaseTypeWorkflowBackendE2ETest` (7), `LeadActivityBackendE2ETest` (2), `TaskAndActivityActionsBackendE2ETest` (3), `CallLogBackendE2ETest` (6), `ClosingBackendE2ETest` (5), `CompromisClausesBackendE2ETest` (4), `MontantEnLettresTest` (3), `AppointmentControllerTest` (27), `DossierAssignmentBackendE2ETest` (5), `DossierControllerTest` (19), `DossierListFilterBackendE2ETest` (4), `DossierMatchingBackendE2ETest` (7), `DossierScopeBackendE2ETest` (6), `DossierWhatsAppReplyBackendE2ETest` (6), `PartiePrenanteControllerTest` (24), `DocumentWorkflowActionsBackendE2ETest` (4), `DossierAndAiActionsBackendE2ETest` (3), `DossierLossReasonBackendE2ETest` (2), `DossierStatusActorBackendE2ETest` (1), `DossierSourceTest` (5), `PartiePrenanteRoleTest` (5), `DataInvariantsBackendE2ETest` (12), `DossierOutcomeBackendE2ETest` (5), `DossierOutcomeClosedTest` (1), `AppointmentReminderReplyBackendE2ETest` (2), `DossierRepositoryCountOptimizationIntegrationTest` (8), `DossierRepositoryTest` (21), `DossierScopeGuardTest` (4), `DossierMatchingServiceTest` (13), `DossierServiceTest` (30), `ScheduledWorkflowActionServiceTest` (2), `VisitBookingBackendE2ETest` (14), `AgencyWorkflowEditorBackendE2ETest` (3), `DossierWorkflowCatalogTest` (5), `ReferentialAdminActionsBackendE2ETest` (7), `StatusChangeApprovalBackendE2ETest` (4), `SystemTransitionGuardTest` (3), `TransitionEffectsBackendE2ETest` (3), `TransitionMatrixBackendE2ETest` (2), `WorkflowActionDispatcherTest` (2), `WorkflowDefinitionActionsBackendE2ETest` (9), `WorkflowGraphEditorBackendE2ETest` (3), `CreateTaskActionHandlerTest` (1), `ScheduleActionHandlerTest` (1), `SendEmailActionHandlerTest` (1).
+Tests backend : `AppointmentBackendE2ETest` (27), `AppointmentReminderIntegrationTest` (2), `CompleteWorkflowBackendE2ETest` (4), `DossierBackendE2ETest` (19), `DossierCaseTypeWorkflowBackendE2ETest` (7), `LeadActivityBackendE2ETest` (2), `TaskAndActivityActionsBackendE2ETest` (3), `CallLogBackendE2ETest` (7), `ClosingBackendE2ETest` (5), `CompromisClausesBackendE2ETest` (4), `MontantEnLettresTest` (3), `AppointmentControllerTest` (27), `DossierAssignmentBackendE2ETest` (5), `DossierControllerTest` (19), `DossierListFilterBackendE2ETest` (4), `DossierMatchingBackendE2ETest` (9), `DossierScopeBackendE2ETest` (6), `DossierWhatsAppReplyBackendE2ETest` (6), `PartiePrenanteControllerTest` (24), `DocumentWorkflowActionsBackendE2ETest` (4), `DossierAndAiActionsBackendE2ETest` (3), `DossierLossReasonBackendE2ETest` (2), `DossierStatusActorBackendE2ETest` (1), `DossierWorkspaceBackendE2ETest` (3), `DossierSourceTest` (5), `PartiePrenanteRoleTest` (5), `DataInvariantsBackendE2ETest` (13), `DossierOutcomeBackendE2ETest` (5), `DossierOutcomeClosedTest` (1), `AppointmentReminderReplyBackendE2ETest` (2), `DossierRepositoryCountOptimizationIntegrationTest` (8), `DossierRepositoryTest` (21), `DossierScopeGuardTest` (4), `DossierMatchingServiceTest` (13), `DossierServiceTest` (30), `ScheduledWorkflowActionServiceTest` (2), `VisitBookingBackendE2ETest` (14), `AgencyWorkflowEditorBackendE2ETest` (3), `DossierWorkflowCatalogTest` (5), `ReferentialAdminActionsBackendE2ETest` (7), `StatusChangeApprovalBackendE2ETest` (4), `SystemTransitionGuardTest` (3), `TransitionEffectsBackendE2ETest` (3), `TransitionMatrixBackendE2ETest` (2), `WorkflowActionDispatcherTest` (2), `WorkflowDefinitionActionsBackendE2ETest` (9), `WorkflowGraphEditorBackendE2ETest` (3), `CreateTaskActionHandlerTest` (1), `ScheduleActionHandlerTest` (1), `SendEmailActionHandlerTest` (1).
 
-Specs Vitest : `activity-timeline.component.spec.ts`, `appointment-api.service.spec.ts`, `appointment-form-dialog.component.spec.ts`, `appointment-labels.spec.ts`, `dossier-api.service.spec.ts`, `dossier-assignee-card.component.spec.ts`, `dossier-bulk.service.spec.ts`, `dossier-calls-voice.spec.ts`, `dossier-calls.component.spec.ts`, `dossier-client-space.component.spec.ts`, `dossier-closing.component.spec.ts`, `dossier-conversion-score.component.spec.ts`, `dossier-create-dialog.component.spec.ts`, `dossier-create.component.spec.ts`, `dossier-detail.component.spec.ts`, `dossier-filter-api.service.spec.ts`, `dossier-matching.component.spec.ts`, `dossier-next-actions.component.spec.ts`, `dossier-status-card.component.spec.ts`, `dossiers.component.spec.ts`, `kanban-board.component.spec.ts`, `line-break.pipe.spec.ts`, `messaging-tab.component.spec.ts`, `outbound-message-form.component.spec.ts`, `outbound-message-list.component.spec.ts`, `template-editor.component.spec.ts`, `workflow-rules.spec.ts`, `workflow-stepper.component.spec.ts`.
+Specs Vitest : `activity-timeline.component.spec.ts`, `appointment-api.service.spec.ts`, `appointment-form-dialog.component.spec.ts`, `appointment-labels.spec.ts`, `dossier-api.service.spec.ts`, `dossier-assignee-card.component.spec.ts`, `dossier-bulk.service.spec.ts`, `dossier-calls-voice.spec.ts`, `dossier-calls.component.spec.ts`, `dossier-client-space.component.spec.ts`, `dossier-closing.component.spec.ts`, `dossier-conversion-score.component.spec.ts`, `dossier-create-dialog.component.spec.ts`, `dossier-create.component.spec.ts`, `dossier-criteria-form.component.spec.ts`, `dossier-detail.component.spec.ts`, `dossier-filter-api.service.spec.ts`, `dossier-next-actions.component.spec.ts`, `dossier-status-card.component.spec.ts`, `dossier-workspace.spec.ts`, `dossiers.component.spec.ts`, `kanban-board.component.spec.ts`, `line-break.pipe.spec.ts`, `messaging-tab.component.spec.ts`, `outbound-message-form.component.spec.ts`, `outbound-message-list.component.spec.ts`, `template-editor.component.spec.ts`, `workflow-rules.spec.ts`, `workflow-stepper.component.spec.ts`.
 
 Parcours Playwright : `01-agent-lead-gagne.spec`, `02-agent-perdu-gagnes-perdus.spec`, `03-manager-reattribution-mes-dossiers.spec`, `07-agent-compromis.spec`, `13-admin-regles-dossiers.spec`, `15-validation-manager.spec`, `16-agenda-google.spec`, `17-appel-telephonie.spec`.
 
@@ -127,7 +127,7 @@ Parcours Playwright : aucun.
 | EX-ANN-008 | Livré |
 | EX-ANN-009 | Livré |
 
-Tests backend : `AnnonceConditionsTest` (4), `AnnonceFeaturesBackendE2ETest` (14), `PublicLocationTest` (4), `AnnonceBackendE2ETest` (45), `AnnonceBuyerMatchBackendE2ETest` (3), `AnnonceControllerTest` (17), `AnnonceMediaBackendE2ETest` (7), `AnnoncePitchBackendE2ETest` (5), `AnnoncePublicationBackendE2ETest` (6), `AnnonceReportBackendE2ETest` (5), `AnnonceTypeTest` (5), `ListingImportBackendE2ETest` (7), `ListingImportValuesTest` (4), `AnnonceRepositoryTest` (9), `AnnonceMediaServiceTest` (5), `AnnonceQualityServiceTest` (8), `AnnonceServiceTest` (22).
+Tests backend : `AnnonceConditionsTest` (4), `AnnonceFeaturesBackendE2ETest` (14), `PublicLocationTest` (4), `AnnonceBackendE2ETest` (45), `AnnonceBuyerMatchBackendE2ETest` (3), `AnnonceControllerTest` (17), `AnnonceMediaBackendE2ETest` (7), `AnnoncePitchBackendE2ETest` (5), `AnnoncePublicationBackendE2ETest` (6), `AnnonceReportBackendE2ETest` (5), `AnnonceTypeTest` (5), `ListingImportBackendE2ETest` (7), `ListingImportValuesTest` (4), `ReportedListingsBackendE2ETest` (9), `AnnonceRepositoryTest` (9), `AnnonceMediaServiceTest` (5), `AnnonceQualityServiceTest` (8), `AnnonceServiceTest` (22).
 
 Specs Vitest : `annonce-ai-badges.component.spec.ts`, `annonce-api.service.spec.ts`, `annonce-bulk.service.spec.ts`, `annonce-buyer-matches.component.spec.ts`, `annonce-create.component.spec.ts`, `annonce-detail.component.spec.ts`, `annonce-format.spec.ts`, `annonce-pitch-composer.component.spec.ts`, `annonce-publication-panel.component.spec.ts`, `annonce-referentials.spec.ts`, `annonce-reports-panel.component.spec.ts`, `annonce-vision-panel.component.spec.ts`, `annonce-visit-planner.component.spec.ts`, `annonces.component.spec.ts`, `listing-import-dialog.component.spec.ts`, `listing-map.component.spec.ts`, `visit-booking-panel.component.spec.ts`.
 
@@ -137,7 +137,7 @@ Parcours Playwright : `04-agent-annonce-publiee.spec`.
 
 Exigences non numérotées (spec à écrire ou parcours UC dans la spec).
 
-Tests backend : `ContactMaskerTest` (2), `MandateFollowUpBackendE2ETest` (12), `MandateMarketplaceBackendE2ETest` (13), `BusinessHoursTest` (4), `OwnerConversationBackendE2ETest` (5), `OwnerSpaceBackendE2ETest` (7), `PlatformAlertSenderTest` (3).
+Tests backend : `ContactMaskerTest` (2), `MandateFollowUpBackendE2ETest` (12), `MandateMarketplaceBackendE2ETest` (15), `BusinessHoursTest` (4), `OwnerConversationBackendE2ETest` (5), `OwnerSpaceBackendE2ETest` (8), `PlatformAlertSenderTest` (3).
 
 Specs Vitest : `agency-verification-panel.spec.ts`, `marketplace-api.service.spec.ts`, `marketplace.spec.ts`, `owner-api.service.spec.ts`, `owner-conversation.spec.ts`.
 
@@ -159,7 +159,7 @@ Parcours Playwright : `06-proprietaire-mandat.spec`.
 | EX-MAN-010 | Livré |
 | EX-MAN-011 | À faire |
 
-Tests backend : `DocumentUploadBackendE2ETest` (1), `DocumentWorkflowActionsBackendE2ETest` (4), `DocuSignWebhookBackendE2ETest` (3), `ESignatureActionsBackendE2ETest` (2), `AgencyAlertSenderTest` (3), `AgencyVerificationBackendE2ETest` (3), `ContactMaskerTest` (2), `MandateDocumentServiceTest` (3), `MandateFollowUpBackendE2ETest` (12), `MandateMarketplaceBackendE2ETest` (13), `MandateMatchingServiceTest` (4), `MandateSignatureBackendE2ETest` (7).
+Tests backend : `DocumentUploadBackendE2ETest` (1), `DocumentWorkflowActionsBackendE2ETest` (4), `DocuSignWebhookBackendE2ETest` (3), `ESignatureActionsBackendE2ETest` (2), `AgencyAlertSenderTest` (3), `AgencyVerificationBackendE2ETest` (3), `ContactMaskerTest` (2), `MandateDocumentServiceTest` (3), `MandateFollowUpBackendE2ETest` (12), `MandateMarketplaceBackendE2ETest` (15), `MandateMatchingServiceTest` (4), `MandateSignatureBackendE2ETest` (7).
 
 Specs Vitest : `button-contrast.spec.ts`, `chart-ds-colors.spec.ts`, `ds-button.component.spec.ts`, `ds-input.component.spec.ts`, `ds-select.component.spec.ts`, `ds-table.component.spec.ts`, `ds-tabs.component.spec.ts`, `ds-textarea.component.spec.ts`, `ds-toast.service.spec.ts`, `mandate-api.service.spec.ts`, `mandate-signature-panel.spec.ts`, `tokens.spec.ts`.
 
@@ -302,9 +302,9 @@ Parcours Playwright : aucun.
 | EX-PAR-020 | À faire |
 | EX-PAR-021 | À faire |
 
-Tests backend : aucun rattaché.
+Tests backend : `ReferralBackendE2ETest` (8).
 
-Specs Vitest : aucune rattachée.
+Specs Vitest : `referral.spec.ts`.
 
 Parcours Playwright : aucun.
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Input, OnChanges, SimpleChanges, ViewChild, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   DsBadgeComponent,
@@ -41,7 +41,7 @@ function today(): string {
 }
 
 /**
- * Onglet « Compromis et acte » : conditions suspensives et étapes jusqu'à l'acte (tâche de l'agent,
+ * Onglet « Compromis et documents » : conditions suspensives et étapes jusqu'à l'acte (tâche de l'agent,
  * rappels au client) et projet de compromis pré-rempli, à faire relire par le notaire ou l'adoul.
  */
 @Component({
@@ -157,7 +157,6 @@ function today(): string {
       <app-compromis-clauses [dossierId]="dossierId" (saved)="clausesSaved()"></app-compromis-clauses>
 
       <ds-card [pad]="true" elevation="xs">
-        <div #draftAnchor tabindex="-1" class="cl-anchor"></div>
         <h2 class="cl-title" id="cl-draft">Projet de compromis</h2>
         <p class="cl-hint">Brouillon pré-rempli depuis le dossier : parties, bien et titre foncier, offre acceptée, honoraires du mandat et conditions ci-dessus, prix en dirhams et en lettres. Rien n’est inventé : ce qui manque reste « à compléter ». À faire relire par le notaire ou l’adoul avant toute signature.</p>
         <div class="cl-draft__form">
@@ -213,7 +212,6 @@ function today(): string {
     .cl-muted { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .cl-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-space-3); align-items: end; padding: var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
     .cl-add__actions { display: flex; gap: var(--ds-space-2); }
-    .cl-anchor { outline: none; }
     .cl-draft { margin-top: var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .cl-notice { margin: 0; padding: var(--ds-space-3); border: 1px solid var(--ds-primary); border-radius: var(--ds-radius-md); background: var(--ds-primary-subtle); color: var(--ds-text); font-size: var(--ds-text-sm); }
     .cl-warning { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); color: var(--ds-text); font-size: var(--ds-text-sm); }
@@ -230,10 +228,8 @@ function today(): string {
 })
 export class DossierClosingComponent implements OnChanges {
   @Input({ required: true }) dossierId!: number;
-  /** Incrémenté par la fiche (bouton « Générer compromis ») pour ouvrir l'aperçu. */
-  @Input() draftRequest = 0;
-
-  @ViewChild('draftAnchor') draftAnchor?: ElementRef<HTMLElement>;
+  /** Projet rangé dans les documents : la liste voisine se recharge. */
+  readonly documentSaved = output<void>();
 
   private readonly api = inject(ClosingApiService);
   private readonly toast = inject(DsToastService);
@@ -262,9 +258,6 @@ export class DossierClosingComponent implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['dossierId'] && this.dossierId) {
       this.load();
-    }
-    if (changes['draftRequest'] && this.draftRequest > 0) {
-      this.preview(true);
     }
   }
 
@@ -305,13 +298,12 @@ export class DossierClosingComponent implements OnChanges {
     );
   }
 
-  preview(scroll = false): void {
+  preview(): void {
     this.drafting.set(true);
     this.api.draft(this.dossierId, this.deposit).subscribe({
       next: d => {
         this.draft.set(d);
         this.drafting.set(false);
-        if (scroll) setTimeout(() => this.draftAnchor?.nativeElement.focus());
       },
       error: () => { this.drafting.set(false); this.toast.error('Projet de compromis indisponible.'); },
     });
@@ -325,7 +317,7 @@ export class DossierClosingComponent implements OnChanges {
   saveDraft(): void {
     this.saving.set(true);
     this.api.saveDraft(this.dossierId, this.deposit).subscribe({
-      next: doc => { this.saving.set(false); this.toast.success(`« ${doc.fileName} » enregistré : onglet Documents, pour l’imprimer ou l’envoyer en signature.`); },
+      next: doc => { this.saving.set(false); this.documentSaved.emit(); this.toast.success(`« ${doc.fileName} » enregistré dans les documents, pour l’imprimer ou l’envoyer en signature.`); },
       error: () => { this.saving.set(false); this.toast.error('Enregistrement impossible.'); },
     });
   }

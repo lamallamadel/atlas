@@ -1,29 +1,22 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { ListingMapComponent, MapPoint } from './listing-map/listing-map.component';
-import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { ListingMapComponent, MapPoint } from '../listing-map/listing-map.component';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import {
-  DsBadgeComponent,
   DsBadgeStatus,
   DsButtonComponent,
-  DsCardComponent,
-  DsEmptyStateComponent,
   DsFilterChipComponent,
-  DsIconComponent,
   DsInputComponent,
   DsRadioGroupComponent,
   DsRadioOption,
   DsSkeletonComponent,
   DsToastService,
-} from '../design-system';
+} from '../../design-system';
 import {
   CriteriaSuggestion,
-  DossierMatchesResponse,
   DossierMatchingApiService,
   DossierSearchCriteria,
-  MatchScope,
-} from '../services/dossier-matching-api.service';
+} from '../../services/dossier-matching-api.service';
+import { WriteActionDirective } from '../../directives/write-action.directive';
 
 export interface ChoiceOption {
   value: string;
@@ -254,34 +247,59 @@ export function exclusionSummary(excluded: Record<string, number>): string | nul
   return parts.length ? `Écartés : ${parts.join(', ')}` : null;
 }
 
-/**
- * Critères de recherche d'un acheteur ou locataire, et biens correspondants avec leur score,
- * ce qui correspond et ce qui ne correspond pas (ou n'a pas pu être vérifié).
- */
+const n = (v: number) => new Intl.NumberFormat('fr-FR').format(v);
+
+/** Projet du client en quelques lignes, pour la fiche du dossier (seulement ce qui est renseigné). */
+export function projectSummary(c: DossierSearchCriteria): { label: string; value: string }[] {
+  const range = (min: number | null, max: number | null, unit: string) =>
+    min !== null && max !== null ? `${n(min)} à ${n(max)} ${unit}`
+      : max !== null ? `Jusqu'à ${n(max)} ${unit}`
+        : min !== null ? `À partir de ${n(min)} ${unit}` : null;
+  const labels = (options: ChoiceOption[], v: string[]) => v.map((x) => optionLabel(options, x));
+  const lines: [string, (string | null)[]][] = [
+    ['Budget', [range(c.budgetMin, c.budgetMax, 'MAD')]],
+    ['Bien', [
+      ...labels(CATEGORY_OPTIONS, c.categories ?? []),
+      c.roomsMin ? `${c.roomsMin} pièce${c.roomsMin > 1 ? 's' : ''} et plus` : null,
+      c.bedroomsMin ? `${c.bedroomsMin} chambre${c.bedroomsMin > 1 ? 's' : ''} et plus` : null,
+      range(c.surfaceMin, c.surfaceMax, 'm²'),
+    ]],
+    ['Projet', labels(TRANSACTION_OPTIONS, c.transactionTypes ?? [])],
+    ['Villes', c.cities ?? []],
+    ['Quartiers', [...(c.districts ?? []), c.maxDistanceKm ? `secteur de ${n(c.maxDistanceKm)} km` : null]],
+    ['Souhaits', [
+      ...labels(EQUIPMENT_OPTIONS, c.equipments ?? []),
+      c.furnished === true ? 'Meublé' : c.furnished === false ? 'Non meublé' : null,
+      c.petsRequired ? 'Animal accepté' : null,
+    ]],
+    ['État accepté', labels(CONDITION_OPTIONS, c.acceptedConditions ?? [])],
+  ];
+  return lines
+    .map(([label, parts]) => ({ label, value: parts.filter(Boolean).join(', ') }))
+    .filter((l) => l.value);
+}
+
+/** Critères de recherche d'un acheteur ou locataire (formulaire, et suggestion depuis les échanges). */
 @Component({
-  selector: 'app-dossier-matching',
+  selector: 'app-dossier-criteria-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DecimalPipe,
     FormsModule,
-    RouterLink,
-    DsBadgeComponent,
     DsButtonComponent,
-    DsCardComponent,
-    DsEmptyStateComponent,
     DsFilterChipComponent,
-    DsIconComponent,
     DsInputComponent,
     DsRadioGroupComponent,
     DsSkeletonComponent,
     ListingMapComponent,
+    WriteActionDirective,
   ],
-  templateUrl: './dossier-matching.component.html',
-  styleUrls: ['./dossier-matching.component.scss'],
+  templateUrl: './dossier-criteria-form.component.html',
+  styleUrls: ['./dossier-criteria-form.component.scss'],
 })
-export class DossierMatchingComponent implements OnInit {
+export class DossierCriteriaFormComponent implements OnInit {
   readonly dossierId = input.required<number>();
+  readonly saved = output<DossierSearchCriteria>();
 
   private readonly api = inject(DossierMatchingApiService);
   private readonly toast = inject(DsToastService);
@@ -311,20 +329,9 @@ export class DossierMatchingComponent implements OnInit {
   get sectorLat(): number | null { const n = Number(this.form.centerLat); return this.form.centerLat !== '' && Number.isFinite(n) ? n : null; }
   get sectorLng(): number | null { const n = Number(this.form.centerLng); return this.form.centerLng !== '' && Number.isFinite(n) ? n : null; }
   clearSector(): void { this.form.centerLat = ''; this.form.centerLng = ''; this.form.maxDistanceKm = ''; this.showSectorMap = false; }
-  readonly hasCriteria = signal(false);
   readonly loadingCriteria = signal(true);
   readonly saving = signal(false);
-  readonly searching = signal(false);
   readonly formError = signal<string | null>(null);
-  readonly unavailable = signal(false);
-  readonly scope = signal<MatchScope>('ALL');
-  readonly result = signal<DossierMatchesResponse | null>(null);
-  readonly exclusion = computed(() => {
-    const r = this.result();
-    return r ? exclusionSummary(r.excluded) : null;
-  });
-
-  readonly scoreStatus = scoreStatus;
 
   readonly suggesting = signal(false);
   readonly suggestion = signal<CriteriaSuggestion | null>(null);
@@ -372,8 +379,6 @@ export class DossierMatchingComponent implements OnInit {
         this.loadingCriteria.set(false);
         if (c) {
           this.form = criteriaToForm(c);
-          this.hasCriteria.set(true);
-          this.search();
         }
       },
       error: () => {
@@ -403,37 +408,11 @@ export class DossierMatchingComponent implements OnInit {
       next: (saved) => {
         this.saving.set(false);
         this.form = criteriaToForm(saved);
-        this.hasCriteria.set(true);
-        this.search();
+        this.saved.emit(saved);
       },
       error: (err) => {
         this.saving.set(false);
         this.formError.set(err?.error?.message || err?.error?.detail || "Les critères n'ont pas pu être enregistrés");
-      },
-    });
-  }
-
-  setScope(scope: MatchScope): void {
-    if (this.scope() === scope) return;
-    this.scope.set(scope);
-    if (this.hasCriteria()) this.search();
-  }
-
-  search(): void {
-    this.searching.set(true);
-    this.unavailable.set(false);
-    this.api.matches(this.dossierId(), this.scope()).subscribe({
-      next: (r) => {
-        this.searching.set(false);
-        this.result.set(r);
-      },
-      error: (err) => {
-        this.searching.set(false);
-        if (err?.status === 503) {
-          this.unavailable.set(true);
-        } else {
-          this.toast.error('La recherche de biens a échoué');
-        }
       },
     });
   }

@@ -7,6 +7,7 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <button
+      type="button"
       [class]="classes"
       [attr.aria-pressed]="active"
       (click)="toggle()">

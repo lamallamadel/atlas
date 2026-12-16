@@ -7,395 +7,402 @@
     <ds-button variant="marine" size="md" (dsClick)="goBack()">Retour aux dossiers</ds-button>
   </div>
 } @else {
-<!-- Pas de colonne de droite : les actions rapides sont un bouton flottant -->
-<ds-entity-detail-layout [rightSlot]="false">
-  <!-- Breadcrumb -->
-  <div slot="breadcrumb" style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
-    <a href="javascript:void(0)" (click)="goBack()" style="color: var(--ds-text-faint); text-decoration: none;">Dossiers</a>
-    <ds-icon name="chevron-right" [size]="16" style="color: var(--ds-divider);"></ds-icon>
-    <span style="color: var(--ds-marine); font-weight: 600;">{{ dossier?.leadName || 'Détails' }}</span>
-  </div>
-
-  <!-- Topbar -->
-  <div slot="topbar" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-    <div style="display: flex; align-items: center; gap: 16px;">
-      <h1 style="margin: 0; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine);">
-        {{ dossier?.leadName || 'Dossier #' + dossier?.id }}
-      </h1>
-      <ds-badge [status]="dossier?.status === 'WON' ? 'success' : dossier?.status === 'LOST' ? 'error' : 'active'">
-        {{ statusLabel }}
-      </ds-badge>
+<!-- Ni colonne de gauche ni colonne de droite : le contenu prend la largeur. -->
+<ds-entity-detail-layout [rightSlot]="false" [leftSlot]="false" [breadcrumbSlot]="false">
+  <!-- Qui, l'appeler, où on en est. Le reste est dans les onglets. -->
+  <div slot="topbar" class="dd-top">
+    <div class="dd-line">
+      <a class="dd-back" routerLink="/pro/dossiers"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Dossiers</a>
+      <h1 class="dd-name">{{ dossier?.leadName || 'Dossier #' + dossier?.id }}</h1>
+      @if (dossier) {
+        <app-dossier-calls class="dd-end" [dossierId]="dossier.id" [phone]="dossier.leadPhone ?? null" (callsChange)="calls = $event"></app-dossier-calls>
+      }
     </div>
-
-    <div style="display: flex; gap: 12px;">
-      <ds-button appWriteAction variant="ghost" size="md" (dsClick)="generateContract()" [disabled]="loading">
-        <ds-icon name="edit" [size]="20" style="margin-right: 8px;"></ds-icon>
-        Générer compromis
-      </ds-button>
-      <ds-button appWriteAction variant="marine" size="md" (dsClick)="openMessageDialog()" [disabled]="loading">
-        <ds-icon name="mail" [size]="20" style="margin-right: 8px;"></ds-icon>
-        Nouveau message
-      </ds-button>
-    </div>
-  </div>
-
-  <!-- Left Sidebar (Essentials) -->
-  <div slot="left" class="ds-form-stack" style="gap: 20px;">
-    <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
     @if (dossier) {
-      <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
-    }
-
-    <ds-card [pad]="true" elevation="xs">
-      <h3 style="margin: 0 0 16px; font-size: 14px; font-weight: 700; color: var(--ds-marine);">Coordonnées</h3>
-      <div class="ds-form-stack" style="gap: 12px;">
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-          <span style="font-size: 11px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase;">Téléphone</span>
-          <span style="font-weight: 600; font-size: 14px;">{{ dossier?.leadPhone || '—' }}</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-          <span style="font-size: 11px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase;">Source</span>
-          <span style="font-weight: 600; font-size: 14px;">{{ dossier ? (sourceLabel(dossier) ?? '—') : '—' }}</span>
-        </div>
-      </div>
-    </ds-card>
-
-    @if (dossier) {
-      <app-dossier-calls [dossierId]="dossier.id" [phone]="dossier.leadPhone ?? null"></app-dossier-calls>
-      <app-dossier-status-card [dossier]="dossier" (changed)="onStatusChanged($event)"></app-dossier-status-card>
-      <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
-      <app-dossier-assignee-card [dossier]="dossier" (changed)="onAssigneeChanged($event)"></app-dossier-assignee-card>
+      <app-dossier-status-card [dossier]="dossier" [label]="statusLabel" (changed)="onStatusChanged($event)"></app-dossier-status-card>
     }
   </div>
 
-  <!-- Center Content (Tabs) -->
-  <div slot="center" class="ds-form-stack">
-    <ds-tabs [tabs]="dossierTabs" [activeTab]="activeTab" (tabChange)="selectTab($event)" style="margin-bottom: 24px;"></ds-tabs>
+  <div slot="center" class="dd-center">
+    <ds-tabs [tabs]="dossierTabs" [activeTab]="activeTab" (tabChange)="selectTab($event)"></ds-tabs>
 
     @if (loading) {
-      <div style="padding: 48px 0;">
-        <ds-skeleton variant="rect" width="100%" height="400px" [animate]="true"></ds-skeleton>
-      </div>
-    } @else {
-      <div class="tab-panels">
-        @if (activeTab === 'informations') {
-          <ds-card [pad]="true" elevation="sm">
-            <h2 style="margin: 0 0 24px; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Notes du dossier</h2>
-            <div class="ds-field">
-              <div class="ds-field__wrap">
-                <textarea
-                  class="ds-field__input"
-                  [ngModel]="dossier?.notes" (ngModelChange)="dossier && (dossier.notes = $event)"
-                  (input)="onNotesInput($event)"
-                  placeholder="Prenez vos notes ici..."
-                  rows="12"
-                  style="height: auto; padding: 16px; line-height: 1.6;"></textarea>
-              </div>
-            </div>
-          </ds-card>
-        }
-
-        @if (activeTab === 'matching' && dossier) {
-          <app-dossier-matching [dossierId]="dossier.id"></app-dossier-matching>
-        }
-
-        @if (activeTab === 'parties') {
-          <div class="ds-form-stack">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-              <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Parties prenantes</h2>
-              <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="openPartiePrenanteDialog()">
-                <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Ajouter
-              </ds-button>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
-              @for (p of dossier?.parties; track p.id) {
-                <ds-card [pad]="true" elevation="xs" [hover]="true">
-                  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                    <ds-badge [status]="getRoleBadgeClass(p.role) === 'role-buyer' ? 'active' : 'neutral'" size="sm">
-                      {{ getRoleLabel(p.role) }}
-                    </ds-badge>
-                    <div style="display: flex; gap: 4px;">
-                      <ds-button appWriteAction variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                      <ds-button appWriteAction variant="icon" ariaLabel="Supprimer la partie prenante" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
-                    </div>
-                  </div>
-                  <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">{{ p.firstName }} {{ p.lastName }}</div>
-                  <div class="ds-form-stack" style="gap: 4px; font-size: 13px; color: var(--ds-text-muted);">
-                    @if (p.phone) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="phone" [size]="16"></ds-icon> {{ p.phone }}</div> }
-                    @if (p.email) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="mail" [size]="16"></ds-icon> {{ p.email }}</div> }
-                  </div>
-                </ds-card>
-              }
-            </div>
-          </div>
-        }
-
-        @if (activeTab === 'echanges') {
-          <div class="dd-subnav" role="group" aria-label="Vue des échanges">
-            <ds-filter-chip [active]="exchangeView === 'whatsapp'" (toggled)="exchangeView = 'whatsapp'">Conversation WhatsApp</ds-filter-chip>
-            <ds-filter-chip [active]="exchangeView === 'messages'" [count]="messages.length || null" (toggled)="exchangeView = 'messages'">Tous les canaux</ds-filter-chip>
-            <ds-filter-chip [active]="exchangeView === 'messages-sortants'" [count]="outboundMessages.length || null" (toggled)="exchangeView = 'messages-sortants'">Envois et statuts</ds-filter-chip>
-          </div>
-        }
-
-        @if (activeTab === 'echanges' && exchangeView === 'messages') {
-          <div class="ds-form-stack">
-            <div class="dd-panel__head">
-              <h2 class="dd-panel__title">Messages</h2>
-              <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openMessageDialog()">Consigner un échange</ds-button>
-            </div>
-            @if (loadingMessages) {
-              <ds-skeleton variant="rect" width="100%" height="160px" [animate]="true"></ds-skeleton>
-            } @else if (messages.length === 0) {
-              <ds-empty-state icon="inbox" title="Aucun message"
-                description="Les messages reçus et envoyés sur tous les canaux (WhatsApp, SMS, e-mail) apparaîtront ici."></ds-empty-state>
-            } @else {
-              <ul class="dd-list" data-testid="dd-messages">
-                @for (m of messages; track m.id) {
-                  <li class="dd-msg" [class.dd-msg--in]="m.direction === 'INBOUND'">
-                    <div class="dd-msg__meta">
-                      <ds-badge [status]="m.direction === 'INBOUND' ? 'info' : 'neutral'" size="sm" [showDot]="false">
-                        {{ m.direction === 'INBOUND' ? 'Reçu' : 'Envoyé' }} · {{ getChannelLabel(m.channel) }}
-                      </ds-badge>
-                      <span class="dd-muted">{{ formatMessageTimestamp(m.timestamp || m.createdAt) }}</span>
-                    </div>
-                    <p class="dd-msg__body">{{ m.content }}</p>
-                  </li>
-                }
-              </ul>
+      <ds-skeleton variant="rect" width="100%" height="400px" [animate]="true"></ds-skeleton>
+    } @else if (dossier) {
+      @if (activeTab === 'suivi') {
+        <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
+        <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
+        <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
+        <!-- Téléphone : une colonne à la fois. -->
+        <div class="sv-switch" role="group" aria-label="Partie affichée">
+          <ds-filter-chip [active]="pane === 'echanges'" (toggled)="pane = 'echanges'">Échanges</ds-filter-chip>
+          @if (seeksProperty) { <ds-filter-chip [active]="pane === 'biens'" (toggled)="pane = 'biens'">Biens</ds-filter-chip> }
+          <ds-filter-chip [active]="pane === 'client'" (toggled)="pane = 'client'">Client</ds-filter-chip>
+        </div>
+        <div class="sv" [class.sv--two]="!seeksProperty" [attr.data-pane]="pane">
+          <div class="sv-col sv-client">
+            @if (seeksProperty) {
+              <app-dossier-project [dossierId]="dossier.id" (criteriaChange)="criteria = $event"></app-dossier-project>
             }
-          </div>
-        }
-
-        @if (activeTab === 'echanges' && exchangeView === 'whatsapp' && dossier) {
-          <ds-card [pad]="true" elevation="xs">
-            @if (!canReplyOnWhatsApp()) {
-              <p class="dd-notice" data-testid="dd-wa-consent">
-                <ds-icon name="alert-circle" [size]="16"></ds-icon>
-                Le client a refusé ou retiré son accord pour être contacté sur WhatsApp : vous ne pouvez plus lui écrire.
-              </p>
-            } @else {
-              <p class="dd-muted dd-intro">Les messages partent réellement sur WhatsApp. Vous pouvez répondre librement pendant 24 h après le dernier message du client ; au-delà, WhatsApp refuse les messages libres.</p>
-            }
-            <app-whatsapp-messaging-container
-              class="dd-whatsapp"
-              [dossierId]="dossier.id"
-              [consentGranted]="canReplyOnWhatsApp()"
-              [leadName]="dossier.leadName || ''"
-              [templates]="whatsappTemplates">
-            </app-whatsapp-messaging-container>
-          </ds-card>
-        }
-
-        @if (activeTab === 'echanges' && exchangeView === 'messages-sortants') {
-          <div class="ds-form-stack">
-            <div class="dd-panel__head">
-              <h2 class="dd-panel__title">Messages sortants</h2>
-              <ds-button variant="ghost" size="sm" prefixIcon="refresh" [loading]="loadingOutbound" (dsClick)="loadOutboundMessages()">Actualiser</ds-button>
-            </div>
-            @if (loadingOutbound && outboundMessages.length === 0) {
-              <ds-skeleton variant="rect" width="100%" height="160px" [animate]="true"></ds-skeleton>
-            } @else if (outboundMessages.length === 0) {
-              <ds-empty-state icon="send" title="Aucun envoi"
-                description="Les propositions et relances envoyées par Atlas (WhatsApp, SMS, e-mail) et leur statut de livraison apparaîtront ici."></ds-empty-state>
-            } @else {
-              <ul class="dd-list" data-testid="dd-outbound">
-                @for (o of outboundMessages; track o.id) {
-                  <li class="dd-msg">
-                    <div class="dd-msg__meta">
-                      <ds-badge [status]="outboundStatusBadge(o.status)" size="sm">{{ outboundStatusLabel(o.status) }}</ds-badge>
-                      <span class="dd-muted">{{ getChannelLabel($any(o.channel)) }} → {{ o.to }}</span>
-                      <span class="dd-muted dd-push">{{ formatDate(o.createdAt) }}</span>
-                    </div>
-                    <p class="dd-msg__body">{{ outboundText(o) }}</p>
-                    @if (o.status === 'FAILED' || o.errorMessage) {
-                      <p class="dd-error">
-                        {{ o.errorCode || 'Erreur' }} — {{ o.errorMessage || 'raison inconnue' }}
-                        @if (o.status !== 'SENT' && o.status !== 'DELIVERED') { · essai {{ o.attemptCount }}/{{ o.maxAttempts }} }
-                      </p>
-                    }
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-        }
-
-        @if (activeTab === 'rendezvous') {
-          <div class="ds-form-stack">
-            <div class="dd-panel__head">
-              <h2 class="dd-panel__title">Rendez-vous</h2>
-              <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
-            </div>
-            @if (loadingAppointments) {
-              <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
-            } @else if (appointments.length === 0) {
-              <ds-empty-state icon="calendar" title="Aucun rendez-vous"
-                description="Les visites planifiées depuis une proposition ou ajoutées à la main apparaîtront ici."></ds-empty-state>
-            } @else {
-              <ul class="dd-list" data-testid="dd-appointments">
-                @for (a of appointments; track a.id) {
-                  <li class="dd-msg">
-                    <div class="dd-msg__meta">
-                      <ds-badge [status]="appointmentBadge(a.status)" size="sm">{{ getAppointmentStatusLabel(a.status) }}</ds-badge>
-                      <strong>{{ formatDate(a.startTime) }}</strong>
-                      <span class="dd-push dd-actions">
-                        @if (a.status === 'SCHEDULED') {
-                          <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
-                        }
-                        <ds-button appWriteAction variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                        <ds-button appWriteAction variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
-                      </span>
-                    </div>
-                    @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
-                    @if (a.notes) { <p class="dd-muted">{{ a.notes }}</p> }
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-        }
-
-        @if (activeTab === 'consentements') {
-          <div class="ds-form-stack">
-            <div class="dd-panel__head">
-              <h2 class="dd-panel__title">Consentements</h2>
-              <span class="dd-actions">
-                <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="edit" (dsClick)="openConsentPanel('record')" data-testid="dd-consent-record">Noter un accord</ds-button>
-                <ds-button appWriteAction variant="marine" size="sm" prefixIcon="send" (dsClick)="openConsentPanel('link')" data-testid="dd-consent-link">Lien de confirmation</ds-button>
-              </span>
-            </div>
-            <p class="dd-muted dd-intro">
-              <strong>Suivi du dossier</strong> : répondre à un client qui vous a écrit ne demande pas d'accord ; l'agent peut aussi noter un accord donné à l'oral.
-              <strong>Prospection</strong> (propositions de biens) : le client doit confirmer lui-même, par le lien de confirmation.
-            </p>
-
-            @if (consentPanel === 'record') {
-              <ds-card [pad]="true" elevation="sm" data-testid="dd-consent-form">
-                <h3 class="dd-subtitle dd-subtitle--flush">Noter l'accord du client</h3>
-                <div class="dd-form-grid">
-                  <ds-select label="Canal" [options]="channelOptions" [(ngModel)]="recordForm.channel"></ds-select>
-                  <ds-select label="Pour" [options]="purposeOptions" [(ngModel)]="recordForm.purpose"></ds-select>
-                  <ds-select label="Réponse du client" [options]="decisionOptions" [(ngModel)]="recordForm.decision"></ds-select>
-                  <ds-select label="Comment il l'a dit" [options]="methodOptions" [(ngModel)]="recordForm.method"></ds-select>
-                </div>
-                <div class="ds-field dd-note">
-                  <label class="ds-field__label" for="dd-consent-note">Précision (facultatif)</label>
-                  <div class="ds-field__wrap">
-                    <input id="dd-consent-note" class="ds-field__input" [(ngModel)]="recordForm.note" maxlength="300"
-                           placeholder="Ex. : appel du 20/11, d'accord pour être recontacté sur WhatsApp" />
-                  </div>
-                </div>
-                @if (recordForm.purpose === 'MARKETING' && recordForm.decision === 'GRANTED') {
-                  <p class="dd-notice"><ds-icon name="alert-circle" [size]="16"></ds-icon>
-                    L'accord sera noté, mais les propositions resteront bloquées tant que le client ne l'a pas confirmé par le lien.</p>
-                }
-                <div class="dd-form-actions">
-                  <ds-button variant="ghost" size="sm" (dsClick)="consentPanel = 'none'">Annuler</ds-button>
-                  <ds-button variant="marine" size="sm" [loading]="savingConsent" (dsClick)="saveAgentConsent()" data-testid="dd-consent-save">Enregistrer</ds-button>
-                </div>
-              </ds-card>
-            }
-
-            @if (consentPanel === 'link') {
-              <ds-card [pad]="true" elevation="sm" data-testid="dd-consent-link-panel">
-                <h3 class="dd-subtitle dd-subtitle--flush">Faire confirmer le client</h3>
-                <p class="dd-muted">Le client ouvre le lien, lit ce qu'il accepte et répond lui-même. Sa réponse, l'heure et son adresse IP servent de preuve. Lien valable 7 jours, une seule réponse.</p>
-                <div class="dd-form-grid">
-                  <ds-select label="Canal" [options]="channelOptions" [(ngModel)]="linkForm.channel"></ds-select>
-                  <ds-select label="Pour" [options]="purposeOptions" [(ngModel)]="linkForm.purpose"></ds-select>
-                </div>
-                @if (!generatedLink) {
-                  <div class="dd-form-actions">
-                    <ds-button variant="marine" size="sm" [loading]="generatingLink" (dsClick)="generateConsentLink()" data-testid="dd-consent-generate">Générer le lien</ds-button>
-                  </div>
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="sv-visit">
+                <h2 class="sv-title" id="sv-visit">Prochain rendez-vous</h2>
+                @if (upcomingAppointments[0]; as next) {
+                  <p class="sv-strong">{{ appointmentWhen(next) }}</p>
+                  @if (next.location) { <p class="dd-muted">{{ next.location }}</p> }
+                  @if (next.notes) { <p class="dd-muted">{{ next.notes }}</p> }
                 } @else {
-                  <div class="ds-field dd-note">
-                    <label class="ds-field__label" for="dd-consent-url">Lien à envoyer au client</label>
-                    <div class="ds-field__wrap">
-                      <input id="dd-consent-url" class="ds-field__input" [value]="generatedLink.url" readonly data-testid="dd-consent-url" />
-                    </div>
-                  </div>
-                  <div class="dd-form-actions">
-                    <ds-button variant="ghost" size="sm" prefixIcon="copy" (dsClick)="copyConsentLink()">Copier</ds-button>
-                    <ds-button variant="marine" size="sm" prefixIcon="whatsapp" [loading]="sendingLink" (dsClick)="sendConsentLinkOnWhatsApp()">Envoyer par WhatsApp</ds-button>
-                  </div>
-                  <p class="dd-muted">L'envoi par WhatsApp est possible si le client vous a écrit dans les dernières 24 h. Sinon, copiez le lien et transmettez-le autrement.</p>
+                  <p class="dd-muted">{{ seeksProperty ? 'Aucun. Choisissez un bien, puis «\u00a0Visite\u00a0».' : 'Aucun.' }}</p>
+                  <ds-button appWriteAction class="sv-under" variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
                 }
-              </ds-card>
-            }
+              </section>
+            </ds-card>
+            <ds-card [pad]="true" elevation="xs">
+              <section aria-labelledby="sv-contact">
+                <h2 class="sv-title" id="sv-contact">Contact</h2>
+                <dl class="sv-facts">
+                  <div><dt>Téléphone</dt><dd>{{ dossier.leadPhone || 'Non renseigné' }}</dd></div>
+                  <div><dt>Vient de</dt><dd>{{ sourceLabel(dossier) ?? 'Non renseigné' }}</dd></div>
+                  <div><dt>Accord WhatsApp</dt><dd>{{ whatsAppConsentLabel }}</dd></div>
+                </dl>
+                <app-dossier-assignee-card [dossier]="dossier" (changed)="onAssigneeChanged($event)"></app-dossier-assignee-card>
+                <app-last-call [calls]="calls"></app-last-call>
+              </section>
+            </ds-card>
+            <app-dossier-notes [dossierId]="dossier.id" [notes]="dossier.notes" (notesChange)="dossier.notes = $event" (saved)="broadcastNotesEdit()"></app-dossier-notes>
+          </div>
 
-            @if (consentementsLoading) {
-              <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
-            } @else {
-              <div class="dd-consent-grid" data-testid="dd-consents">
-                @for (ch of consentChannels; track ch) {
-                  <ds-card [pad]="true" elevation="xs">
-                    <strong>{{ getChannelLabel(ch) }}</strong>
-                    @for (p of consentPurposes; track p) {
-                      <div class="dd-consent-row">
-                        <span>{{ consentTypeLabel(p) }}</span>
-                        @if (latestConsent(ch, p); as c) {
-                          <ds-badge class="dd-push" [status]="p === 'MARKETING' && needsClientConfirmation(ch) ? 'warning' : consentBadge(c.status)" size="sm">
-                            {{ p === 'MARKETING' && needsClientConfirmation(ch) ? 'À confirmer' : getConsentementStatusLabel(c.status) }}
-                          </ds-badge>
-                        } @else {
-                          <ds-badge class="dd-push" status="neutral" size="sm">Non renseigné</ds-badge>
-                        }
-                      </div>
-                      @if (latestConsent(ch, p); as c) {
-                        <p class="dd-muted dd-consent-src">{{ consentSourceLabel(c) || 'mis à jour' }} · {{ getConsentDate(c) }}</p>
-                      }
-                    }
-                  </ds-card>
-                }
+          <ds-card class="sv-col sv-chat" [pad]="true" elevation="xs">
+            <section class="sv-chat__in" aria-labelledby="sv-chat">
+              <div class="sv-chat__head">
+                <h2 class="sv-title" id="sv-chat">Échanges</h2>
+                <ds-select ariaLabelSelect="Échanges affichés" [options]="exchangeOptions" [(ngModel)]="exchangeView"></ds-select>
               </div>
-              @if (consentements.length > 0) {
-                <h3 class="dd-subtitle">Historique</h3>
-                <ul class="dd-list">
-                  @for (c of consentements; track c.id) {
+              @switch (exchangeView) {
+                @case ('whatsapp') {
+                  @if (!canReplyOnWhatsApp()) {
+                    <p class="dd-notice" data-testid="dd-wa-consent">
+                      <ds-icon name="alert-circle" [size]="16"></ds-icon>
+                      Le client a refusé ou retiré son accord pour être contacté sur WhatsApp : vous ne pouvez plus lui écrire.
+                    </p>
+                  } @else {
+                    <p class="dd-muted dd-intro">Réponse libre pendant 24 h après son dernier message ; ensuite, WhatsApp la refuse.</p>
+                  }
+                  <app-whatsapp-messaging-container
+                    class="dd-whatsapp"
+                    [dossierId]="dossier.id"
+                    [consentGranted]="canReplyOnWhatsApp()"
+                    [leadName]="dossier.leadName || ''"
+                    [templates]="whatsappTemplates">
+                  </app-whatsapp-messaging-container>
+                }
+                @case ('messages') {
+                  <div class="ds-form-stack">
+                    <div class="dd-panel__head">
+                      <span class="dd-muted">Reçus et envoyés, tous canaux.</span>
+                      <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openMessageDialog()">Consigner un échange</ds-button>
+                    </div>
+                    @if (loadingMessages) {
+                      <ds-skeleton variant="rect" width="100%" height="160px" [animate]="true"></ds-skeleton>
+                    } @else if (messages.length === 0) {
+                      <ds-empty-state icon="inbox" title="Aucun message"
+                        description="Les messages reçus et envoyés sur tous les canaux (WhatsApp, SMS, e-mail) apparaîtront ici."></ds-empty-state>
+                    } @else {
+                      <ul class="dd-list" data-testid="dd-messages">
+                        @for (m of messages; track m.id) {
+                          <li class="dd-msg" [class.dd-msg--in]="m.direction === 'INBOUND'">
+                            <div class="dd-msg__meta">
+                              <ds-badge [status]="m.direction === 'INBOUND' ? 'info' : 'neutral'" size="sm" [showDot]="false">
+                                {{ m.direction === 'INBOUND' ? 'Reçu' : 'Envoyé' }} · {{ getChannelLabel(m.channel) }}
+                              </ds-badge>
+                              <span class="dd-muted">{{ formatMessageTimestamp(m.timestamp || m.createdAt) }}</span>
+                            </div>
+                            <p class="dd-msg__body">{{ m.content }}</p>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                }
+                @case ('messages-sortants') {
+                  <div class="ds-form-stack">
+                    <div class="dd-panel__head">
+                      <span class="dd-muted">Ce qu’Atlas a envoyé, et si c’est arrivé.</span>
+                      <ds-button variant="ghost" size="sm" prefixIcon="refresh" [loading]="loadingOutbound" (dsClick)="loadOutboundMessages()">Actualiser</ds-button>
+                    </div>
+                    @if (loadingOutbound && outboundMessages.length === 0) {
+                      <ds-skeleton variant="rect" width="100%" height="160px" [animate]="true"></ds-skeleton>
+                    } @else if (outboundMessages.length === 0) {
+                      <ds-empty-state icon="send" title="Aucun envoi"
+                        description="Les propositions et relances envoyées par Atlas (WhatsApp, SMS, e-mail) et leur statut de livraison apparaîtront ici."></ds-empty-state>
+                    } @else {
+                      <ul class="dd-list" data-testid="dd-outbound">
+                        @for (o of outboundMessages; track o.id) {
+                          <li class="dd-msg">
+                            <div class="dd-msg__meta">
+                              <ds-badge [status]="outboundStatusBadge(o.status)" size="sm">{{ outboundStatusLabel(o.status) }}</ds-badge>
+                              <span class="dd-muted">{{ getChannelLabel($any(o.channel)) }} → {{ o.to }}</span>
+                              <span class="dd-muted dd-push">{{ formatDate(o.createdAt) }}</span>
+                            </div>
+                            <p class="dd-msg__body">{{ outboundText(o) }}</p>
+                            @if (o.status === 'FAILED' || o.errorMessage) {
+                              <p class="dd-error">
+                                {{ o.errorCode || 'Erreur' }} — {{ o.errorMessage || 'raison inconnue' }}
+                                @if (o.status !== 'SENT' && o.status !== 'DELIVERED') { · essai {{ o.attemptCount }}/{{ o.maxAttempts }} }
+                              </p>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                }
+              }
+            </section>
+          </ds-card>
+
+          @if (seeksProperty) {
+            <app-dossier-properties class="sv-col sv-goods" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" [criteria]="criteria"
+              (visitPlanned)="loadAppointments()" (sent)="loadOutboundMessages()"></app-dossier-properties>
+          }
+        </div>
+      }
+
+      @if (activeTab === 'rendezvous') {
+        <div class="dd-cols">
+          <div class="dd-col">
+            <ds-card [pad]="true" elevation="xs">
+              <div class="dd-panel__head">
+                <h2 class="dd-panel__title">Rendez-vous à venir</h2>
+                <ds-button appWriteAction variant="marine" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
+              </div>
+              @if (loadingAppointments) {
+                <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
+              } @else if (!upcomingAppointments.length) {
+                <p class="dd-muted">Aucun. {{ seeksProperty ? 'Planifiez une visite depuis « Suivi », ou créez un rendez-vous ici.' : 'Créez un rendez-vous ici.' }}</p>
+              } @else {
+                <ul class="dd-list" data-testid="dd-appointments">
+                  @for (a of upcomingAppointments; track a.id) {
                     <li class="dd-msg">
                       <div class="dd-msg__meta">
-                        <ds-badge [status]="consentBadge(c.status)" size="sm">{{ getConsentementStatusLabel(c.status) }}</ds-badge>
-                        <span>{{ getChannelLabel(c.channel) }} · {{ consentTypeLabel(c.consentType) }}</span>
-                        <span class="dd-muted dd-push">{{ formatDate(c.updatedAt) }}</span>
+                        <ds-badge [status]="appointmentBadge(a.status)" size="sm">{{ getAppointmentStatusLabel(a.status) }}</ds-badge>
+                        <strong>{{ appointmentWhen(a) }}</strong>
+                        <span class="dd-push dd-actions">
+                          @if (a.status === 'SCHEDULED') {
+                            <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
+                          }
+                          <ds-button appWriteAction variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                          <ds-button appWriteAction variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                        </span>
                       </div>
-                      @if (consentSourceLabel(c) || c.meta?.['note']) {
-                        <p class="dd-muted">{{ consentSourceLabel(c) }}@if (c.meta?.['note']) { — « {{ c.meta?.['note'] }} » }</p>
-                      }
+                      @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
+                      @if (a.notes) { <p class="dd-muted">{{ a.notes }}</p> }
                     </li>
                   }
                 </ul>
               }
+            </ds-card>
+            @if (pastAppointments.length) {
+              <ds-card [pad]="true" elevation="xs">
+                <h2 class="dd-panel__title dd-panel__title--alone">Passés</h2>
+                <ul class="dd-list" data-testid="dd-appointments-past">
+                  @for (a of pastAppointments; track a.id) {
+                    <li class="dd-msg">
+                      <div class="dd-msg__meta">
+                        <ds-badge [status]="appointmentBadge(a.status)" size="sm">{{ getAppointmentStatusLabel(a.status) }}</ds-badge>
+                        <strong>{{ appointmentWhen(a) }}</strong>
+                        <span class="dd-push dd-actions">
+                          @if (a.status === 'SCHEDULED') {
+                            <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
+                          }
+                          <ds-button appWriteAction variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                          <ds-button appWriteAction variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                        </span>
+                      </div>
+                      @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
+                      @if (a.notes) { <p class="dd-muted">{{ a.notes }}</p> }
+                    </li>
+                  }
+                </ul>
+              </ds-card>
             }
           </div>
-        }
-
-        @if (activeTab === 'compromis' && dossier) {
-          <app-dossier-closing [dossierId]="dossier.id" [draftRequest]="draftRequest"></app-dossier-closing>
-        }
-
-        @if (activeTab === 'documents' && dossier) {
-          <app-document-list [dossierId]="dossier.id"></app-document-list>
-        }
-
-        @if (activeTab === 'espace-client' && dossier) {
-          <app-dossier-client-space [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
-        }
-
-        @if (activeTab === 'activite') {
-          <div class="dd-subnav" role="group" aria-label="Vue de l'activité">
-            <ds-filter-chip [active]="activityView === 'chronologie'" (toggled)="activityView = 'chronologie'">Chronologie</ds-filter-chip>
-            <ds-filter-chip [active]="activityView === 'historique'" (toggled)="activityView = 'historique'">Journal détaillé</ds-filter-chip>
+          <div class="dd-col">
+            <app-dossier-client-space part="requests" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (accepted)="loadAppointments()"></app-dossier-client-space>
           </div>
-        }
+        </div>
+      }
 
-        @if (activeTab === 'activite' && activityView === 'chronologie' && dossier) {
-          <app-activity-timeline [dossierId]="dossier.id"></app-activity-timeline>
-        }
+      @if (activeTab === 'compromis') {
+        <div class="dd-cols">
+          <app-dossier-closing class="dd-col" [dossierId]="dossier.id" (documentSaved)="documents.loadDocuments()"></app-dossier-closing>
+          <ds-card class="dd-col" [pad]="true" elevation="xs"><app-document-list #documents [dossierId]="dossier.id"></app-document-list></ds-card>
+        </div>
+      }
 
-        @if (activeTab === 'activite' && activityView === 'historique') {
+      @if (activeTab === 'client') {
+        <div class="dd-cols dd-cols--even">
+          <div class="dd-col">
+            <ds-card [pad]="true" elevation="xs">
+              <div class="ds-form-stack">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                  <h2 class="dd-panel__title">Personnes du dossier</h2>
+                  <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="openPartiePrenanteDialog()">
+                    <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Ajouter
+                  </ds-button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+                  @for (p of dossier.parties; track p.id) {
+                    <ds-card [pad]="true" elevation="xs">
+                      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                        <ds-badge [status]="getRoleBadgeClass(p.role) === 'role-buyer' ? 'active' : 'neutral'" size="sm">
+                          {{ getRoleLabel(p.role) }}
+                        </ds-badge>
+                        <div style="display: flex; gap: 4px;">
+                          <ds-button appWriteAction variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                          <ds-button appWriteAction variant="icon" ariaLabel="Supprimer la partie prenante" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                        </div>
+                      </div>
+                      <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">{{ p.firstName }} {{ p.lastName }}</div>
+                      <div class="ds-form-stack" style="gap: 4px; font-size: 13px; color: var(--ds-text-muted);">
+                        @if (p.phone) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="phone" [size]="16"></ds-icon> {{ p.phone }}</div> }
+                        @if (p.email) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="mail" [size]="16"></ds-icon> {{ p.email }}</div> }
+                      </div>
+                    </ds-card>
+                  } @empty { <p class="dd-muted">Personne pour l’instant : ajoutez l’acheteur, le vendeur ou le notaire.</p> }
+                </div>
+              </div>
+            </ds-card>
+            <ds-card [pad]="true" elevation="xs">
+              <div class="ds-form-stack">
+                <div class="dd-panel__head">
+                  <h2 class="dd-panel__title">Ses accords</h2>
+                  <span class="dd-actions">
+                    <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="edit" (dsClick)="openConsentPanel('record')" data-testid="dd-consent-record">Noter un accord</ds-button>
+                    <ds-button appWriteAction variant="marine" size="sm" prefixIcon="send" (dsClick)="openConsentPanel('link')" data-testid="dd-consent-link">Lien de confirmation</ds-button>
+                  </span>
+                </div>
+                <p class="dd-muted dd-intro">
+                  <strong>Suivi du dossier</strong> : répondre à un client qui vous a écrit ne demande pas d'accord ; l'agent peut aussi noter un accord donné à l'oral.
+                  <strong>Prospection</strong> (propositions de biens) : le client doit confirmer lui-même, par le lien de confirmation.
+                </p>
+
+                @if (consentPanel === 'record') {
+                  <ds-card [pad]="true" elevation="sm" data-testid="dd-consent-form">
+                    <h3 class="dd-subtitle dd-subtitle--flush">Noter l'accord du client</h3>
+                    <div class="dd-form-grid">
+                      <ds-select label="Canal" [options]="channelOptions" [(ngModel)]="recordForm.channel"></ds-select>
+                      <ds-select label="Pour" [options]="purposeOptions" [(ngModel)]="recordForm.purpose"></ds-select>
+                      <ds-select label="Réponse du client" [options]="decisionOptions" [(ngModel)]="recordForm.decision"></ds-select>
+                      <ds-select label="Comment il l'a dit" [options]="methodOptions" [(ngModel)]="recordForm.method"></ds-select>
+                    </div>
+                    <div class="ds-field dd-note">
+                      <label class="ds-field__label" for="dd-consent-note">Précision (facultatif)</label>
+                      <div class="ds-field__wrap">
+                        <input id="dd-consent-note" class="ds-field__input" [(ngModel)]="recordForm.note" maxlength="300"
+                               placeholder="Ex. : appel du 20/11, d'accord pour être recontacté sur WhatsApp" />
+                      </div>
+                    </div>
+                    @if (recordForm.purpose === 'MARKETING' && recordForm.decision === 'GRANTED') {
+                      <p class="dd-notice"><ds-icon name="alert-circle" [size]="16"></ds-icon>
+                        L'accord sera noté, mais les propositions resteront bloquées tant que le client ne l'a pas confirmé par le lien.</p>
+                    }
+                    <div class="dd-form-actions">
+                      <ds-button variant="ghost" size="sm" (dsClick)="consentPanel = 'none'">Annuler</ds-button>
+                      <ds-button variant="marine" size="sm" [loading]="savingConsent" (dsClick)="saveAgentConsent()" data-testid="dd-consent-save">Enregistrer</ds-button>
+                    </div>
+                  </ds-card>
+                }
+
+                @if (consentPanel === 'link') {
+                  <ds-card [pad]="true" elevation="sm" data-testid="dd-consent-link-panel">
+                    <h3 class="dd-subtitle dd-subtitle--flush">Faire confirmer le client</h3>
+                    <p class="dd-muted">Le client ouvre le lien, lit ce qu'il accepte et répond lui-même. Sa réponse, l'heure et son adresse IP servent de preuve. Lien valable 7 jours, une seule réponse.</p>
+                    <div class="dd-form-grid">
+                      <ds-select label="Canal" [options]="channelOptions" [(ngModel)]="linkForm.channel"></ds-select>
+                      <ds-select label="Pour" [options]="purposeOptions" [(ngModel)]="linkForm.purpose"></ds-select>
+                    </div>
+                    @if (!generatedLink) {
+                      <div class="dd-form-actions">
+                        <ds-button variant="marine" size="sm" [loading]="generatingLink" (dsClick)="generateConsentLink()" data-testid="dd-consent-generate">Générer le lien</ds-button>
+                      </div>
+                    } @else {
+                      <div class="ds-field dd-note">
+                        <label class="ds-field__label" for="dd-consent-url">Lien à envoyer au client</label>
+                        <div class="ds-field__wrap">
+                          <input id="dd-consent-url" class="ds-field__input" [value]="generatedLink.url" readonly data-testid="dd-consent-url" />
+                        </div>
+                      </div>
+                      <div class="dd-form-actions">
+                        <ds-button variant="ghost" size="sm" prefixIcon="copy" (dsClick)="copyConsentLink()">Copier</ds-button>
+                        <ds-button variant="marine" size="sm" prefixIcon="whatsapp" [loading]="sendingLink" (dsClick)="sendConsentLinkOnWhatsApp()">Envoyer par WhatsApp</ds-button>
+                      </div>
+                      <p class="dd-muted">L'envoi par WhatsApp est possible si le client vous a écrit dans les dernières 24 h. Sinon, copiez le lien et transmettez-le autrement.</p>
+                    }
+                  </ds-card>
+                }
+
+                @if (consentementsLoading) {
+                  <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
+                } @else {
+                  <div class="dd-consent-grid" data-testid="dd-consents">
+                    @for (ch of consentChannels; track ch) {
+                      <ds-card [pad]="true" elevation="xs">
+                        <strong>{{ getChannelLabel(ch) }}</strong>
+                        @for (p of consentPurposes; track p) {
+                          <div class="dd-consent-row">
+                            <span>{{ consentTypeLabel(p) }}</span>
+                            @if (latestConsent(ch, p); as c) {
+                              <ds-badge class="dd-push" [status]="p === 'MARKETING' && needsClientConfirmation(ch) ? 'warning' : consentBadge(c.status)" size="sm">
+                                {{ p === 'MARKETING' && needsClientConfirmation(ch) ? 'À confirmer' : getConsentementStatusLabel(c.status) }}
+                              </ds-badge>
+                            } @else {
+                              <ds-badge class="dd-push" status="neutral" size="sm">Non renseigné</ds-badge>
+                            }
+                          </div>
+                          @if (latestConsent(ch, p); as c) {
+                            <p class="dd-muted dd-consent-src">{{ consentSourceLabel(c) || 'mis à jour' }} · {{ getConsentDate(c) }}</p>
+                          }
+                        }
+                      </ds-card>
+                    }
+                  </div>
+                  @if (consentements.length > 0) {
+                    <details class="dd-more">
+                      <summary>Historique des accords ({{ consentements.length }})</summary>
+                    <ul class="dd-list">
+                      @for (c of consentements; track c.id) {
+                        <li class="dd-msg">
+                          <div class="dd-msg__meta">
+                            <ds-badge [status]="consentBadge(c.status)" size="sm">{{ getConsentementStatusLabel(c.status) }}</ds-badge>
+                            <span>{{ getChannelLabel(c.channel) }} · {{ consentTypeLabel(c.consentType) }}</span>
+                            <span class="dd-muted dd-push">{{ formatDate(c.updatedAt) }}</span>
+                          </div>
+                          @if (consentSourceLabel(c) || c.meta?.['note']) {
+                            <p class="dd-muted">{{ consentSourceLabel(c) }}@if (c.meta?.['note']) { — « {{ c.meta?.['note'] }} » }</p>
+                          }
+                        </li>
+                      }
+                    </ul>
+                    </details>
+                  }
+                }
+              </div>
+            </ds-card>
+          </div>
+          <app-dossier-client-space class="dd-col" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
+        </div>
+      }
+
+      @if (activeTab === 'activite') {
+        <div class="dd-subnav" role="group" aria-label="Vue de l'activité">
+          <ds-filter-chip [active]="activityView === 'chronologie'" (toggled)="activityView = 'chronologie'">Chronologie</ds-filter-chip>
+          <ds-filter-chip [active]="activityView === 'historique'" (toggled)="activityView = 'historique'">Journal détaillé</ds-filter-chip>
+        </div>
+        @if (activityView === 'chronologie') {
+          <app-activity-timeline [dossierId]="dossier.id" [received]="receivedMessages" [clientName]="dossier.leadName || 'Le client'"></app-activity-timeline>
+        } @else {
           <div class="ds-form-stack">
             <div class="historique-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
               <div style="display: flex; gap: 16px; flex: 1; min-width: 300px;">
@@ -441,7 +448,7 @@
                 [showPagination]="true"
                 [paginationData]="auditPaginationData"
                 (paginationChange)="onAuditPageChange($event)">
-                
+
                 <ng-template dsCell="createdAt" let-event>
                   <span style="font-size: 13px; font-weight: 500;">{{ event.createdAt | date:'short' }}</span>
                 </ng-template>
@@ -489,11 +496,9 @@
             }
           </div>
         }
-      </div>
+      }
     }
   </div>
-
-  <!-- Right Sidebar -->
 </ds-entity-detail-layout>
 <app-quick-actions [dossier]="dossier!"></app-quick-actions>
 }

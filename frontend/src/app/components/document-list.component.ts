@@ -1,4 +1,4 @@
-import { Component, OnInit, input, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, input, inject } from '@angular/core';
 import { DocumentApiService, DocumentResponse } from '../services/document-api.service';
 import { ConfirmDeleteDialogComponent } from './confirm-delete-dialog.component';
 import { DocumentPreviewDialogComponent } from './document-preview-dialog.component';
@@ -42,6 +42,7 @@ export class DocumentListComponent implements OnInit {
   /** Document dont le partage avec le client est en cours d'enregistrement. */
   sharing: number | null = null;
 
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly dossierId = input.required<number>();
 
   readonly documentAiAnalysisHint =
@@ -65,10 +66,12 @@ export class DocumentListComponent implements OnInit {
     this.documentApiService.listByDossier(dossierId, 0, 100)
       .subscribe({
         next: (response) => {
+          this.cdr.markForCheck();
           this.documents = response.content;
           this.loading = false;
         },
         error: (err) => {
+          this.cdr.markForCheck();
           this.error = 'Échec du chargement des documents';
           this.loading = false;
           console.error('Error loading documents:', err);

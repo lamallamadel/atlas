@@ -1,0 +1,81 @@
+<ds-card [pad]="true" elevation="xs">
+  <section aria-labelledby="pr-title">
+    <div class="pr-head">
+      <h2 class="pr-title" id="pr-title">{{ title() }}</h2>
+      @if (criteria()) {
+        <div class="pr-chips" role="group" aria-label="Biens cherchés">
+          <ds-filter-chip [active]="scope() === 'ALL'" (toggled)="scope.set('ALL')">Tous</ds-filter-chip>
+          <ds-filter-chip [active]="scope() === 'OFF_MARKET'" (toggled)="scope.set('OFF_MARKET')">Hors marché</ds-filter-chip>
+        </div>
+      }
+    </div>
+
+    @if (searching() || criteria() === undefined) {
+      <ds-skeleton variant="rect" width="100%" height="160px"></ds-skeleton>
+    } @else if (criteria() === null) {
+      <p class="pr-muted">Décrivez d’abord son projet : les biens de l’agence qui lui correspondent s’afficheront ici.</p>
+    } @else if (failure()) {
+      <p class="pr-muted" role="alert">{{ failure() }}</p>
+      <ds-button variant="ghost" size="sm" (dsClick)="retry()">Réessayer</ds-button>
+    } @else if (result(); as r) {
+      @if (!r.matches.length) {
+        <p class="pr-muted">Aucun bien ne correspond parmi les {{ r.totalCandidates }} examinés. Élargissez le budget, les villes ou la catégorie.</p>
+      }
+      <ul class="pr-list" data-testid="dm-matches">
+        @for (m of shown(); track m.annonceId) {
+          <li class="pr-item">
+            <div class="pr-top">
+              <div class="pr-thumb">
+                @if (m.photoUrl) { <img [src]="m.photoUrl" alt="" loading="lazy" /> } @else { <ds-icon name="home" [size]="24"></ds-icon> }
+              </div>
+              <div class="pr-main">
+                <div class="pr-line">
+                  <a class="pr-link" [routerLink]="['/pro/annonces', m.annonceId]">{{ m.title }}</a>
+                  <ds-badge [status]="scoreStatus(m.score)" size="sm" [showDot]="false"><span class="pr-sr">Score </span>{{ m.score }}<span class="pr-sr"> sur 100</span></ds-badge>
+                </div>
+                @if (m.price) { <strong class="pr-price">{{ m.price | number: '1.0-0' }} {{ m.currency || 'MAD' }}</strong> }
+                <span class="pr-muted">{{ m.city || '—' }}@if (m.surface) { · {{ m.surface }} m² }@if (m.status === 'DRAFT') { · hors marché }</span>
+              </div>
+            </div>
+            <ul class="pr-why">
+              @for (x of m.reasons.slice(0, maxReasons); track x) { <li class="pr-ok"><ds-icon name="check" [size]="12"></ds-icon><span>{{ x }}</span></li> }
+              @if (m.reasons.length > maxReasons) { <li class="pr-muted" [title]="m.reasons.slice(maxReasons).join(', ')">et {{ m.reasons.length - maxReasons }} autre{{ m.reasons.length > maxReasons + 1 ? 's' : '' }} point{{ m.reasons.length > maxReasons + 1 ? 's' : '' }} qui {{ m.reasons.length > maxReasons + 1 ? 'conviennent' : 'convient' }}</li> }
+              @for (x of m.alerts; track x) { <li class="pr-warn"><ds-icon name="alert-circle" [size]="12"></ds-icon><span>{{ x }}</span></li> }
+              @if (!m.photosAnalyzed) { <li class="pr-muted">Photos non analysées</li> }
+            </ul>
+            @if (m.link; as l) {
+              @if (l.pitchedAt || l.visitAppointmentId || l.replyIntent) {
+                <div class="pr-state">
+                  @if (l.pitchedAt) { <ds-badge status="success" size="sm" [showDot]="false">Envoyé le {{ l.pitchedAt | date: 'd MMM' }}</ds-badge> }
+                  @if (l.replyIntent) { <ds-badge [status]="replyLabels[l.replyIntent].status" size="sm" [showDot]="false">{{ replyLabels[l.replyIntent].label }}</ds-badge> }
+                  @if (l.visitAppointmentId) { <ds-badge status="info" size="sm" [showDot]="false">Visite planifiée</ds-badge> }
+                </div>
+              }
+            }
+            <div class="pr-actions">
+              <ds-button appWriteAction size="sm" [variant]="m.link?.pitchedAt ? 'ghost' : 'marine'" prefixIcon="send" [loading]="busy() === 'pitch:' + m.annonceId"
+                [disabled]="!!busy()" [ariaLabel]="(m.link?.pitchedAt ? 'Renvoyer ' : 'Envoyer ') + m.title" (dsClick)="open(m, 'pitch')">{{ m.link?.pitchedAt ? 'Renvoyer' : 'Envoyer' }}</ds-button>
+              @if (!m.link?.visitAppointmentId) {
+                <ds-button appWriteAction size="sm" variant="ghost" prefixIcon="calendar" [loading]="busy() === 'visit:' + m.annonceId"
+                  [disabled]="!!busy()" [ariaLabel]="'Visite de ' + m.title" (dsClick)="open(m, 'visit')">Visite</ds-button>
+              }
+            </div>
+            @if (panel(); as p) {
+              @if (p.annonceId === m.annonceId) {
+                @if (p.kind === 'pitch') {
+                  <app-annonce-pitch-composer [annonceId]="m.annonceId" [match]="p.match" (sent)="onSent(m, $event)" (closed)="panel.set(null)"></app-annonce-pitch-composer>
+                } @else {
+                  <app-annonce-visit-planner [annonceId]="m.annonceId" [match]="p.match" (planned)="onPlanned(m, $event)" (closed)="panel.set(null)"></app-annonce-visit-planner>
+                }
+              }
+            }
+          </li>
+        }
+      </ul>
+      @if (r.matches.length > shown().length) {
+        <ds-button variant="ghost" size="sm" (dsClick)="all.set(true)">Voir les {{ r.matches.length }} biens</ds-button>
+      }
+      @if (exclusion()) { <p class="pr-muted pr-foot" data-testid="dm-summary">@if (r.matches.length) { {{ r.totalCandidates }} biens examinés. }{{ exclusion() }}.</p> }
+    }
+  </section>
+</ds-card>

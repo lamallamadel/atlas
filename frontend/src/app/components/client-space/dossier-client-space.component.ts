@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -23,8 +23,8 @@ import { serverMessage } from '../annonce-publication-panel.component';
 import { ConversationThreadComponent } from '../../pages/owner/conversation-thread.component';
 
 /**
- * Onglet « Espace client » du dossier : envoyer le lien au client (WhatsApp, e-mail ou à copier),
- * le retirer, lui répondre, traiter ses demandes de rendez-vous et lui demander un avis.
+ * Espace client du dossier : envoyer le lien au client (WhatsApp, e-mail ou à copier), le retirer, lui
+ * répondre et lui demander un avis ; ses demandes de rendez-vous sont à part, dans « Rendez-vous ».
  */
 @Component({
   selector: 'app-dossier-client-space',
@@ -33,6 +33,41 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
   imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTextareaComponent, ConversationThreadComponent],
   template: `
     @if (view(); as v) {
+      @if (part() === 'requests') {
+        <ds-card [pad]="true" elevation="xs">
+          <h2 class="dcs-title dcs-title--alone">Demandes du client</h2>
+          @if (v.requests.length) {
+            <ul class="dcs-list" role="list">
+              @for (r of v.requests; track r.id) {
+                <li class="dcs-item">
+                  <div class="dcs-item__row">
+                    <span class="dcs-strong">{{ r.start | date: 'EEE d MMM, HH:mm' }} – {{ r.end | date: 'HH:mm' }}</span>
+                    <ds-badge [status]="requestBadge(r.status)" size="sm">{{ requestLabel(r.status) }}</ds-badge>
+                  </div>
+                  @if (r.notes) { <p class="dcs-muted">« {{ r.notes }} »</p> }
+                  @if (r.agentResponse) { <p class="dcs-muted">Votre réponse : {{ r.agentResponse }}</p> }
+                  @if (r.status === 'PENDING') {
+                    @if (declining() === r.id) {
+                      <ds-textarea label="Message au client (facultatif)" [name]="'decline' + r.id" [rows]="2" [maxLength]="1000" [(ngModel)]="declineMessage"></ds-textarea>
+                      <div class="dcs-actions">
+                        <ds-button variant="ghost" size="sm" (dsClick)="declining.set(null)">Annuler</ds-button>
+                        <ds-button variant="marine" size="sm" [loading]="busy() === 'decline'" [disabled]="!!busy()" (dsClick)="decline(r)">Refuser la demande</ds-button>
+                      </div>
+                    } @else {
+                      <div class="dcs-actions">
+                        <ds-button variant="ghost" size="sm" [disabled]="!!busy()" (dsClick)="declining.set(r.id); declineMessage = ''">Refuser</ds-button>
+                        <ds-button variant="marine" size="sm" prefixIcon="check" [loading]="busy() === 'accept'" [disabled]="!!busy()" (dsClick)="accept(r)">Accepter</ds-button>
+                      </div>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="dcs-muted">{{ v.link.active ? 'Aucune demande.' : 'Le client pourra demander un rendez-vous depuis son espace : envoyez-lui l’accès dans « Client et accords ».' }}</p>
+          }
+        </ds-card>
+      } @else {
       <div class="dcs">
         <ds-card [pad]="true" elevation="xs">
           <div class="dcs-head">
@@ -86,40 +121,6 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
 
           <div class="dcs-col">
             <ds-card [pad]="true" elevation="xs">
-              <h3 class="dcs-title">Demandes de rendez-vous</h3>
-              @if (v.requests.length) {
-                <ul class="dcs-list" role="list">
-                  @for (r of v.requests; track r.id) {
-                    <li class="dcs-item">
-                      <div class="dcs-item__row">
-                        <span class="dcs-strong">{{ r.start | date: 'EEE d MMM, HH:mm' }} – {{ r.end | date: 'HH:mm' }}</span>
-                        <ds-badge [status]="requestBadge(r.status)" size="sm">{{ requestLabel(r.status) }}</ds-badge>
-                      </div>
-                      @if (r.notes) { <p class="dcs-muted">« {{ r.notes }} »</p> }
-                      @if (r.agentResponse) { <p class="dcs-muted">Votre réponse : {{ r.agentResponse }}</p> }
-                      @if (r.status === 'PENDING') {
-                        @if (declining() === r.id) {
-                          <ds-textarea label="Message au client (facultatif)" [name]="'decline' + r.id" [rows]="2" [maxLength]="1000" [(ngModel)]="declineMessage"></ds-textarea>
-                          <div class="dcs-actions">
-                            <ds-button variant="ghost" size="sm" (dsClick)="declining.set(null)">Annuler</ds-button>
-                            <ds-button variant="marine" size="sm" [loading]="busy() === 'decline'" [disabled]="!!busy()" (dsClick)="decline(r)">Refuser la demande</ds-button>
-                          </div>
-                        } @else {
-                          <div class="dcs-actions">
-                            <ds-button variant="ghost" size="sm" [disabled]="!!busy()" (dsClick)="declining.set(r.id); declineMessage = ''">Refuser</ds-button>
-                            <ds-button variant="marine" size="sm" prefixIcon="check" [loading]="busy() === 'accept'" [disabled]="!!busy()" (dsClick)="accept(r)">Accepter</ds-button>
-                          </div>
-                        }
-                      }
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="dcs-muted">Aucune demande.</p>
-              }
-            </ds-card>
-
-            <ds-card [pad]="true" elevation="xs">
               <div class="dcs-head">
                 <h3 class="dcs-title">Avis du client</h3>
                 <ds-button variant="ghost" size="sm" prefixIcon="star" [disabled]="!!busy() || waitingSurvey(v) || !v.link.active" [loading]="busy() === 'survey'" (dsClick)="askSurvey()">Demander un avis</ds-button>
@@ -143,12 +144,13 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
               <h3 class="dcs-title">Documents partagés</h3>
               <p class="dcs-muted">
                 {{ v.sharedDocuments ? v.sharedDocuments + ' document' + (v.sharedDocuments > 1 ? 's visibles' : ' visible') + ' par le client.' : 'Aucun document visible par le client.' }}
-                Choisissez-les dans l'onglet Documents (« Visible par le client »).
+                Choisissez-les dans « Compromis et documents » (« Visible par le client »).
               </p>
             </ds-card>
           </div>
         </div>
       </div>
+      }
     } @else if (error()) {
       <p class="dcs-muted" role="alert">{{ error() }}</p>
     } @else {
@@ -157,10 +159,10 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
   `,
   styles: [`
     .dcs { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-    .dcs-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--ds-space-4); align-items: start; }
+    .dcs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-4); align-items: start; }
     .dcs-col { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
     .dcs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); margin-bottom: var(--ds-space-3); }
-    .dcs-title { margin: 0; font-size: var(--ds-text-md); font-weight: 600; color: var(--ds-text); }
+    .dcs-title { margin: 0; font-size: var(--ds-text-md); font-weight: 700; color: var(--ds-marine); }
     .dcs-col .dcs-title, .dcs-grid > ds-card > .dcs-title { margin-bottom: var(--ds-space-3); }
     .dcs-head .dcs-title { margin-bottom: 0; }
     .dcs-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
@@ -176,7 +178,7 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
     .dcs-item__row { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); flex-wrap: wrap; }
     .dcs-survey { padding: var(--ds-space-3) 0; border-top: 1px solid var(--ds-divider); }
     .dcs-survey:first-of-type { border-top: 0; padding-top: 0; }
-    @media (max-width: 960px) { .dcs-grid { grid-template-columns: 1fr; } }
+    .dcs-title--alone { margin-bottom: var(--ds-space-3); }
   `],
 })
 export class DossierClientSpaceComponent implements OnChanges {
@@ -185,6 +187,10 @@ export class DossierClientSpaceComponent implements OnChanges {
 
   @Input({ required: true }) dossierId!: number;
   @Input() clientName: string | null = null;
+  /** « requests » : seulement ses demandes de rendez-vous (onglet Rendez-vous). */
+  readonly part = input<'space' | 'requests'>('space');
+  /** Une demande acceptée a créé un rendez-vous. */
+  readonly accepted = output<void>();
   /** Messages non lus : pastille de l'onglet. */
   @Output() unreadChange = new EventEmitter<number>();
 
@@ -205,7 +211,7 @@ export class DossierClientSpaceComponent implements OnChanges {
       next: v => {
         this.set(v);
         // Ouvrir l'onglet vaut lecture des messages du client.
-        if (v.unread) this.api.markRead(this.dossierId).subscribe({ next: x => this.set(x), error: () => undefined });
+        if (v.unread && this.part() === 'space') this.api.markRead(this.dossierId).subscribe({ next: x => this.set(x), error: () => undefined });
       },
       error: err => this.error.set(serverMessage(err, "L'espace client n'a pas pu être chargé.")),
     });
@@ -243,7 +249,7 @@ export class DossierClientSpaceComponent implements OnChanges {
   }
 
   accept(r: ClientSpaceAppointmentRequest): void {
-    this.run('accept', this.api.accept(this.dossierId, r.id, {}), 'Rendez-vous créé et confirmé au client.');
+    this.run('accept', this.api.accept(this.dossierId, r.id, {}), 'Rendez-vous créé et confirmé au client.', () => this.accepted.emit());
   }
 
   decline(r: ClientSpaceAppointmentRequest): void {
@@ -288,7 +294,7 @@ export class DossierClientSpaceComponent implements OnChanges {
   private set(v: ClientSpacePro): void {
     if (v.link.url !== this.view()?.link.url) this.manualUrl.set(null);
     this.view.set(v);
-    this.unreadChange.emit(v.unread);
+    if (this.part() === 'space') this.unreadChange.emit(v.unread);
   }
 
   private writeClipboard(url: string): void {

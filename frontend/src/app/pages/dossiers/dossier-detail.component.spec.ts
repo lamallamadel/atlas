@@ -232,6 +232,19 @@ describe('DossierDetailComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('n’a plus de colonne de gauche : le contenu prend toute la largeur', () => {
+    dossierApiService.getById.mockReturnValue(of(mockDossier));
+    messageApiService.list.mockReturnValue(of(mockMessagesPage));
+    appointmentApiService.list.mockReturnValue(of(mockAppointmentsPage));
+    consentementApiService.list.mockReturnValue(of(mockConsentementsPage));
+    auditEventApiService.listByDossier.mockReturnValue(of(mockAuditEventsPage));
+
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.ds-detail__left')).toBeNull();
+    expect(el.querySelector('.ds-detail--wide .ds-detail__center')).not.toBeNull();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -461,17 +474,44 @@ describe('DossierDetailComponent', () => {
     });
   });
   describe('onglets regroupés', () => {
-    it('10 onglets, et les anciens noms ouvrent la bonne vue', () => {
-      expect(component.dossierTabs.map(t => t.value)).toEqual(
-        ['informations', 'matching', 'parties', 'echanges', 'rendezvous', 'consentements', 'compromis', 'documents', 'espace-client', 'activite']);
+    it('5 onglets, et les anciens noms ouvrent la bonne vue', () => {
+      expect(component.dossierTabs.map(t => t.value)).toEqual(['suivi', 'rendezvous', 'compromis', 'client', 'activite']);
       component.selectTab('messages-sortants');
-      expect(component.activeTab).toBe('echanges');
+      expect(component.activeTab).toBe('suivi');
       expect(component.exchangeView).toBe('messages-sortants');
       component.selectTab('historique');
       expect(component.activeTab).toBe('activite');
       expect(component.activityView).toBe('historique');
-      component.selectTab('documents');
-      expect(component.activeTab).toBe('documents');
+      for (const [ancien, nouveau] of [['informations', 'suivi'], ['echanges', 'suivi'], ['matching', 'suivi'], ['documents', 'compromis'],
+        ['compromis', 'compromis'], ['parties', 'client'], ['consentements', 'client'], ['espace-client', 'client'], ['rendezvous', 'rendezvous'], ['inconnu', 'suivi']]) {
+        component.selectTab(ancien);
+        expect([ancien, component.activeTab]).toEqual([ancien, nouveau]);
+      }
+    });
+
+    it('projet et biens seulement pour un client qui cherche', () => {
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_BUY' };
+      expect(component.seeksProperty).toBe(true);
+      component.dossier = { ...mockDossier, caseType: 'CRM_MANDATE_SALE' };
+      expect(component.seeksProperty).toBe(false);
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_B2B_DEMO' };
+      expect(component.seeksProperty).toBe(false);
+    });
+
+    it('rendez-vous : prévus du plus proche au plus lointain, les autres à part', () => {
+      const rdv = (id: number, startTime: string, status: string) => ({ id, startTime, status }) as any;
+      component.appointments = [rdv(3, '2026-12-20T10:00:00', 'SCHEDULED'), rdv(2, '2026-12-17T15:00:00', 'SCHEDULED'), rdv(1, '2026-12-14T11:00:00', 'COMPLETED')];
+      expect(component.upcomingAppointments.map(a => a.id)).toEqual([2, 3]);
+      expect(component.pastAppointments.map(a => a.id)).toEqual([1]);
+    });
+
+    it('la chronologie reçoit les messages du client, pas les nôtres', () => {
+      component.messages = [
+        { id: 1, direction: 'INBOUND', channel: 'WHATSAPP', content: 'Bonjour', timestamp: '2026-12-14T10:40:00' },
+        { id: 2, direction: 'OUTBOUND', channel: 'WHATSAPP', content: 'Oui', timestamp: '2026-12-14T10:52:00' },
+      ] as any;
+      expect(component.receivedMessages).toEqual([{ id: 1, content: 'Bonjour', at: '2026-12-14T10:40:00', channelLabel: 'WhatsApp' }]);
+      expect(component.receivedMessages).toBe(component.receivedMessages);
     });
   });
 });

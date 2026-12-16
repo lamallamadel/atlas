@@ -42,6 +42,7 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private DossierRepository dossierRepository;
     @Autowired private AnnonceRepository annonceRepository;
+    @Autowired private com.example.backend.service.ReverseMatchingService reverseMatching;
     @MockitoBean private BrainClientService brainClientService;
 
     private Long dossierId;
@@ -137,6 +138,88 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
                         jsonPath("$.matches[0].reasons[0]").value("Dans le budget (1 000 000 MAD)"))
                 .andExpect(jsonPath("$.matches[0].alerts[0]").value("Piscine : non trouvé"))
                 .andExpect(jsonPath("$.matches[0].photosAnalyzed").value(false));
+    }
+
+    private void brainReturns(int score) {
+        MatchResponse brain = new MatchResponse();
+        brain.setMatches(
+                List.of(
+                        Map.of(
+                                "bien_id",
+                                annonceId,
+                                "score_match",
+                                score,
+                                "raisons",
+                                List.of("Dans le budget"),
+                                "alertes",
+                                List.of())));
+        brain.setExclus(Map.of());
+        when(brainClientService.calculateMatch(any())).thenReturn(Optional.of(brain));
+    }
+
+    /** Proposer un bien ou planifier sa visite depuis le dossier, et non depuis l'annonce. */
+    @Test
+    void choisir_un_bien_depuis_le_dossier() throws Exception {
+        saveCriteria();
+        brainReturns(62);
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(jsonPath("$.matches[0].link").isEmpty());
+
+        String choose = base() + "/matches/" + annonceId;
+        String body =
+                mockMvc.perform(withTenantHeaders(post(choose), ORG1))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.dossierId").value(dossierId))
+                        .andExpect(jsonPath("$.score").value(62))
+                        .andExpect(jsonPath("$.status").value("SEEN"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        int matchId = com.jayway.jsonpath.JsonPath.read(body, "$.id");
+        // Deuxième clic : la même correspondance, sans doublon.
+        mockMvc.perform(withTenantHeaders(post(choose), ORG1))
+                .andExpect(jsonPath("$.id").value(matchId));
+
+        String start = java.time.LocalDateTime.now().plusDays(2).withNano(0).toString();
+        String end = java.time.LocalDateTime.now().plusDays(2).plusMinutes(45).withNano(0) + "";
+        mockMvc.perform(
+                        withTenantHeaders(
+                                        post(
+                                                "/api/v1/annonces/"
+                                                        + annonceId
+                                                        + "/buyer-matches/"
+                                                        + matchId
+                                                        + "/visit"),
+                                        ORG1)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"startTime\":\""
+                                                + start
+                                                + "\",\"endTime\":\""
+                                                + end
+                                                + "\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(jsonPath("$.matches[0].link.id").value(matchId))
+                .andExpect(jsonPath("$.matches[0].link.visitAppointmentId").isNumber());
+
+        // La visite garde son lien quand les critères changent et que le bien ne convient plus.
+        reverseMatching.recompute(annonceId);
+        mockMvc.perform(withTenantHeaders(post(choose), ORG1))
+                .andExpect(jsonPath("$.id").value(matchId));
+    }
+
+    @Test
+    void choisir_un_bien_qui_ne_correspond_pas_ou_d_une_autre_agence() throws Exception {
+        saveCriteria();
+        brainReturns(80);
+        mockMvc.perform(withTenantHeaders(post(base() + "/matches/999999"), ORG1))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(withTenantHeaders(post(base() + "/matches/" + annonceId), ORG2))
+                .andExpect(status().isNotFound());
+        when(brainClientService.calculateMatch(any())).thenReturn(Optional.empty());
+        mockMvc.perform(withTenantHeaders(post(base() + "/matches/" + annonceId), ORG1))
+                .andExpect(status().isServiceUnavailable());
     }
 
     @Test

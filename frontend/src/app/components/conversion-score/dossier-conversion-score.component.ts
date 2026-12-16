@@ -42,8 +42,9 @@ const SHOWN = new Set(['READY', 'TOO_EARLY', 'UNAVAILABLE']);
                 </div>
                 <p class="cs-muted">Moyenne des dossiers comparables : {{ outOfTen(s.baseRate) }}.</p>
               }
+              <details class="cs-details">
+              <summary>Ce qui pèse pour ce dossier</summary>
               @if (s.factors.length) {
-                <h4 class="cs-sub">Ce qui pèse pour ce dossier</h4>
                 <ul class="cs-factors">
                   @for (f of s.factors; track f.feature) {
                     <li class="cs-factor" [class.cs-factor--down]="f.direction === 'DOWN'">
@@ -58,6 +59,7 @@ const SHOWN = new Set(['READY', 'TOO_EARLY', 'UNAVAILABLE']);
                 Estimation du modèle commun Atlas, appris sur les dossiers clos de la plateforme@if (s.modelTrainedAt) { (mis à jour le {{ s.modelTrainedAt | date: 'd MMM y' }})}.
                 À croiser avec ce que vous savez du client.
               </p>
+              </details>
             }
             @case ('TOO_EARLY') {
               <p class="cs-muted">Disponible le {{ s.availableAt | date: "d MMM 'à' HH'h'mm" }} : la note s'appuie sur les 72 premières heures du dossier.</p>
@@ -71,7 +73,11 @@ const SHOWN = new Set(['READY', 'TOO_EARLY', 'UNAVAILABLE']);
     }
   `,
   styles: [`
-    .cs { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+    .cs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-6); }
+    .cs-meter { flex: 0 1 180px; }
+    .cs-details { flex: 1 1 100%; font-size: var(--ds-text-sm); }
+    .cs-details summary { cursor: pointer; min-height: 32px; display: list-item; color: var(--ds-marine); font-weight: 600; }
+    .cs-details > * + * { margin-top: var(--ds-space-2); }
     .cs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
     .cs-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
     .cs-value { margin: 0; font-size: var(--ds-text-lg); color: var(--ds-text); }
@@ -80,7 +86,6 @@ const SHOWN = new Set(['READY', 'TOO_EARLY', 'UNAVAILABLE']);
     .cs-meter__fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 4px; background: var(--ds-marine); }
     .cs-meter__mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-inline-start: -1px; background: var(--ds-text); }
     .cs-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
-    .cs-sub { margin: var(--ds-space-1) 0 0; font-size: var(--ds-text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ds-text-muted); }
     .cs-factors { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
     .cs-factor { display: grid; grid-template-columns: 1rem 1fr; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text); }
     .cs-factor__icon { font-size: 10px; line-height: 1.7; color: var(--ds-chart-won); }

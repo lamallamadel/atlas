@@ -6,17 +6,21 @@ import { CommonModule } from '@angular/common';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="ds-detail" [class.ds-detail--full]="!rightSlot">
-      <div class="ds-detail__breadcrumb">
-        <ng-content select="[slot=breadcrumb]"></ng-content>
-      </div>
+    <div class="ds-detail" [class.ds-detail--full]="!rightSlot" [class.ds-detail--wide]="!leftSlot">
+      @if (breadcrumbSlot) {
+        <div class="ds-detail__breadcrumb">
+          <ng-content select="[slot=breadcrumb]"></ng-content>
+        </div>
+      }
       <div class="ds-detail__topbar">
         <ng-content select="[slot=topbar]"></ng-content>
       </div>
       <div class="ds-detail__body">
-        <aside class="ds-detail__left">
-          <ng-content select="[slot=left]"></ng-content>
-        </aside>
+        @if (leftSlot) {
+          <aside class="ds-detail__left">
+            <ng-content select="[slot=left]"></ng-content>
+          </aside>
+        }
         <div class="ds-detail__center">
           <ng-content select="[slot=center]"></ng-content>
         </div>
@@ -32,4 +36,8 @@ import { CommonModule } from '@angular/common';
 })
 export class EntityDetailLayoutComponent {
   @Input() rightSlot = true;
+  /** Faux : pas de colonne de gauche, le contenu prend toute la largeur. */
+  @Input() leftSlot = true;
+  /** Faux : le retour à la liste est dans l'en-tête, sans ligne à part. */
+  @Input() breadcrumbSlot = true;
 }

@@ -395,7 +395,7 @@ public class PropertyPitchService {
                             + "l'accord du client a été noté par un agent, mais les propositions par "
                             + label(channel)
                             + " exigent qu'il le confirme lui-même. Envoyez-lui le lien de"
-                            + " confirmation depuis l'onglet Consentements du dossier.");
+                            + " confirmation depuis l'onglet Client et accords du dossier.");
         } else if (!"GRANTED".equals(consent)) {
             blockers.add(
                     CONSENT_PREFIX
@@ -403,7 +403,7 @@ public class PropertyPitchService {
                             + label(channel)
                             + " ("
                             + consentLabel(consent)
-                            + "). Envoyez-lui le lien de confirmation depuis l'onglet Consentements"
+                            + "). Envoyez-lui le lien de confirmation depuis l'onglet Client et accords"
                             + " du dossier.");
         }
 

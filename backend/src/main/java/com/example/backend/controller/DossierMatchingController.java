@@ -69,6 +69,27 @@ public class DossierMatchingController {
                                                                 + " momentanément indisponible")));
     }
 
+    @PostMapping("/matches/{annonceId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Choisir un bien pour ce client",
+            description =
+                    "Ouvre le suivi de ce bien pour le dossier (proposition, visite). N'envoie"
+                            + " rien. 404 si le bien ne correspond pas aux critères.")
+    public ResponseEntity<?> choose(@PathVariable Long dossierId, @PathVariable Long annonceId) {
+        return matchingService
+                .choose(dossierId, annonceId)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(
+                        () ->
+                                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                                        .body(
+                                                Map.of(
+                                                        "message",
+                                                        "Le service de matching est"
+                                                                + " momentanément indisponible")));
+    }
+
     @GetMapping("/matches")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @Operation(

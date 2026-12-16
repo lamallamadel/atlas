@@ -72,8 +72,8 @@ export const STATUS_LABELS: Record<ClosingStatus, string> = {
 };
 
 export const REMINDER_ISSUES: Record<ReminderIssue, string> = {
-  NO_CONSENT: 'Rappel non envoyé : le client n’a pas donné son accord au suivi du dossier (onglet Consentements).',
-  NO_CONTACT: 'Rappel non envoyé : ni téléphone ni e-mail pour cette partie (onglet Parties prenantes).',
+  NO_CONSENT: 'Rappel non envoyé : le client n’a pas donné son accord au suivi du dossier (onglet Client et accords).',
+  NO_CONTACT: 'Rappel non envoyé : ni téléphone ni e-mail pour cette partie (onglet Client et accords).',
   SEND_FAILED: 'Rappel non envoyé : erreur d’envoi, il sera retenté au prochain rappel.',
 };
 

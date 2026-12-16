@@ -304,10 +304,11 @@ public class AppointmentService {
 
         if (!overlapping.isEmpty()) {
             warnings.add(
-                    "This appointment overlaps with "
-                            + overlapping.size()
-                            + " existing appointment(s) for "
-                            + assignedTo);
+                    overlapping.size() == 1
+                            ? "Ce rendez-vous en chevauche un autre du même agent."
+                            : "Ce rendez-vous en chevauche "
+                                    + overlapping.size()
+                                    + " autres du même agent.");
         }
 
         return warnings;

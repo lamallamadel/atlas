@@ -22,7 +22,7 @@ import {
 } from '../services/annonce-buyer-matches-api.service';
 import { AnnonceVisitPlannerComponent } from './annonce-visit-planner.component';
 import { AnnoncePitchComposerComponent } from './annonce-pitch-composer.component';
-import { scoreStatus } from './dossier-matching.component';
+import { scoreStatus } from './dossier-workspace/dossier-criteria-form.component';
 import type { DsBadgeStatus } from '../design-system';
 
 /** Libellé et couleur de la réponse du client. */

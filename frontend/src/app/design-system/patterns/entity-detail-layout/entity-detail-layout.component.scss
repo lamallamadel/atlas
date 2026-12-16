@@ -106,3 +106,7 @@
     overflow-y: auto;
   }
 }
+
+/* Sans colonne de gauche : une seule colonne, quelle que soit la largeur. */
+.ds-detail--wide .ds-detail__body { grid-template-columns: minmax(0, 1fr); }
+.ds-detail--wide .ds-detail__center { grid-column: 1; grid-row: auto; }

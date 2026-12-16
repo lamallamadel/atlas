@@ -289,7 +289,7 @@ public class CallLogService {
             return null;
         }
         String name = users.getUserDisplayName(id);
-        if (name != null && !name.isBlank() && !"Utilisateur supprimé".equals(name)) {
+        if (name != null && !name.isBlank() && !UserService.UNKNOWN_USER.equals(name)) {
             return name;
         }
         return team.team(a.getOrgId()).find(id).map(m -> m.name()).orElse(null);
