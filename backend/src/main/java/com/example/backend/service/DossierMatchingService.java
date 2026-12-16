@@ -3,15 +3,18 @@ package com.example.backend.service;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.brain.dto.MatchRequest;
 import com.example.backend.brain.dto.MatchResponse;
+import com.example.backend.dto.BuyerMatchResponse;
 import com.example.backend.dto.CriteriaSuggestionResponse;
 import com.example.backend.dto.DossierMatchesResponse;
 import com.example.backend.dto.DossierSearchCriteria;
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.enums.AnnonceFeature;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.MessageDirection;
+import com.example.backend.repository.AnnonceDossierMatchRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.MessageRepository;
@@ -55,6 +58,9 @@ public class DossierMatchingService {
         }
     }
 
+    /** Tous les biens classés : un bien affiché doit toujours pouvoir être retenu. */
+    private static final int MAX_RESULTS = 200;
+
     static final Set<String> TRANSACTION_TYPES =
             Set.of("SALE", "RENT", "RENTAL", "LEASE", "EXCHANGE");
     static final Set<String> CONDITIONS = Set.of("neuf", "bon_etat", "a_rafraichir", "a_renover");
@@ -63,6 +69,7 @@ public class DossierMatchingService {
     private final AnnonceRepository annonceRepository;
     private final MessageRepository messageRepository;
     private final BrainClientService brainClientService;
+    private final AnnonceDossierMatchRepository matchRepository;
     private final ObjectMapper objectMapper;
 
     public DossierMatchingService(
@@ -70,12 +77,14 @@ public class DossierMatchingService {
             AnnonceRepository annonceRepository,
             MessageRepository messageRepository,
             @Autowired(required = false) @Nullable BrainClientService brainClientService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AnnonceDossierMatchRepository matchRepository) {
         this.dossierRepository = dossierRepository;
         this.annonceRepository = annonceRepository;
         this.messageRepository = messageRepository;
         this.brainClientService = brainClientService;
         this.objectMapper = objectMapper;
+        this.matchRepository = matchRepository;
     }
 
     private Dossier requireDossier(Long dossierId) {
@@ -144,6 +153,15 @@ public class DossierMatchingService {
 
         Map<Long, Annonce> byId =
                 candidates.stream().collect(Collectors.toMap(Annonce::getId, Function.identity()));
+        Map<Long, AnnonceDossierMatch> links =
+                matchRepository
+                        .findByOrgIdAndDossierIdOrderByScoreDescIdAsc(dossier.getOrgId(), dossierId)
+                        .stream()
+                        .collect(
+                                Collectors.toMap(
+                                        AnnonceDossierMatch::getAnnonceId,
+                                        Function.identity(),
+                                        (x, y) -> x));
         List<DossierMatchesResponse.Match> matches = new ArrayList<>();
         for (Map<String, Object> m : brain.get().getMatches()) {
             Annonce a = byId.get(asLong(m.get("bien_id")));
@@ -165,7 +183,10 @@ public class DossierMatchingService {
                             asInt(m.get("score_match")),
                             asStringList(m.get("raisons")),
                             asStringList(m.get("alertes")),
-                            visionProfile(a) != null));
+                            visionProfile(a) != null,
+                            Optional.ofNullable(links.get(a.getId()))
+                                    .map(l -> ReverseMatchingService.view(l, dossier))
+                                    .orElse(null)));
         }
         return Optional.of(
                 new DossierMatchesResponse(
@@ -174,6 +195,44 @@ public class DossierMatchingService {
                         brain.get().getExclus() != null ? brain.get().getExclus() : Map.of(),
                         matches,
                         dossier.getSearchCriteriaUpdatedAt()));
+    }
+
+    /**
+     * L'agent retient un bien pour ce client : la correspondance (la même que sur la fiche de
+     * l'annonce) est créée si elle n'existe pas. Vide si le brain est indisponible.
+     */
+    @Transactional
+    public Optional<BuyerMatchResponse> choose(Long dossierId, Long annonceId) {
+        Dossier dossier = requireDossier(dossierId);
+        Optional<AnnonceDossierMatch> existing =
+                matchRepository.findByOrgIdAndDossierIdAndAnnonceId(
+                        dossier.getOrgId(), dossierId, annonceId);
+        if (existing.isPresent()) {
+            AnnonceDossierMatch m = existing.get();
+            m.setStatus(AnnonceDossierMatch.STATUS_SEEN);
+            return Optional.of(ReverseMatchingService.view(matchRepository.save(m), dossier));
+        }
+        Optional<DossierMatchesResponse> found = findMatches(dossierId, Scope.ALL, MAX_RESULTS);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        DossierMatchesResponse.Match match =
+                found.get().matches().stream()
+                        .filter(x -> annonceId.equals(x.annonceId()))
+                        .findFirst()
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Ce bien ne correspond pas aux critères du client"));
+        AnnonceDossierMatch m = new AnnonceDossierMatch();
+        m.setOrgId(dossier.getOrgId());
+        m.setAnnonceId(annonceId);
+        m.setDossierId(dossierId);
+        m.setScore(match.score());
+        m.setReasons(match.reasons());
+        m.setAlerts(match.alerts());
+        m.setStatus(AnnonceDossierMatch.STATUS_SEEN);
+        return Optional.of(ReverseMatchingService.view(matchRepository.save(m), dossier));
     }
 
     /**

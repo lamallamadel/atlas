@@ -4,7 +4,7 @@
 - Source de vérité : le code (`backend/src/main/java`) ; contrat détaillé : OpenAPI sur `/v3/api-docs`
 - Généré par : `python3 scripts/docs/generer_index_api.py`
 
-135 contrôleurs, 760 points d'accès.
+135 contrôleurs, 762 points d'accès.
 
 ## API publique (clé d'API) (1)
 
@@ -90,9 +90,9 @@
 | `/api/v1/data-export` | [DataExportController](../../../backend/src/main/java/com/example/backend/controller/DataExportController.java) | GET 3 POST 1 | — | — |
 | `/api/v1/developer` | [DeveloperPortalController](../../../backend/src/main/java/com/example/backend/controller/DeveloperPortalController.java) | DELETE 2 GET 7 PATCH 1 POST 2 | ADMIN, SUPER_ADMIN | par méthode : ADDON_PUBLIC_API |
 | `/api/v1/documents` | [DocumentController](../../../backend/src/main/java/com/example/backend/controller/DocumentController.java) | DELETE 1 GET 3 PATCH 1 POST 1 | — | — |
-| `/api/v1/dossiers` | [DossierController](../../../backend/src/main/java/com/example/backend/controller/DossierController.java) | DELETE 1 GET 7 PATCH 2 POST 7 | — | — |
+| `/api/v1/dossiers` | [DossierController](../../../backend/src/main/java/com/example/backend/controller/DossierController.java) | DELETE 1 GET 7 PATCH 3 POST 7 | — | — |
 | `/api/v1/dossiers (…)` | [CallLogController](../../../backend/src/main/java/com/example/backend/calls/CallLogController.java) | GET 1 POST 1 | — | — |
-| `/api/v1/dossiers/{dossierId}` | [DossierMatchingController](../../../backend/src/main/java/com/example/backend/controller/DossierMatchingController.java) | GET 2 POST 1 PUT 1 | — | — |
+| `/api/v1/dossiers/{dossierId}` | [DossierMatchingController](../../../backend/src/main/java/com/example/backend/controller/DossierMatchingController.java) | GET 2 POST 2 PUT 1 | — | — |
 | `/api/v1/dossiers/{dossierId}/client-space` | [ClientSpaceProController](../../../backend/src/main/java/com/example/backend/clientspace/ClientSpaceProController.java) | DELETE 1 GET 1 POST 6 | ADMIN, PRO | — |
 | `/api/v1/dossiers/{dossierId}/whatsapp` | [DossierWhatsAppController](../../../backend/src/main/java/com/example/backend/controller/DossierWhatsAppController.java) | POST 1 | — | — |
 | `/api/v1/esignature` | [ESignatureController](../../../backend/src/main/java/com/example/backend/controller/ESignatureController.java) | DELETE 1 GET 4 POST 3 PUT 1 | — | ADDON_ESIGN |

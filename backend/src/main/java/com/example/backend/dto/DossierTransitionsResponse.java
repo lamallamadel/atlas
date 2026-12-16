@@ -12,7 +12,11 @@ public record DossierTransitionsResponse(
         String statusCode,
         String statusLabel,
         String stage,
-        List<Option> transitions) {
+        List<Option> transitions,
+        List<Step> steps) {
+
+    /** Étape du type de dossier, dans l'ordre du workflow ; « perdu » n'en fait pas partie. */
+    public record Step(String statusCode, String label, String stage) {}
 
     /**
      * Une transition possible. {@code reasons} : valeurs acceptées pour la raison exigée ({@code

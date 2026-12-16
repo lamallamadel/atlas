@@ -18,6 +18,8 @@ public record DossierMatchesResponse(
      * @param alerts ce qui ne correspond pas ou n'a pas pu être vérifié
      * @param photosAnalyzed false si l'état, le mobilier et les équipements n'ont pas été vérifiés
      *     sur les photos
+     * @param link suivi de ce bien pour ce client (proposition, réponse, visite) ; null s'il n'a
+     *     encore rien été fait
      */
     public record Match(
             Long annonceId,
@@ -33,5 +35,6 @@ public record DossierMatchesResponse(
             int score,
             List<String> reasons,
             List<String> alerts,
-            boolean photosAnalyzed) {}
+            boolean photosAnalyzed,
+            BuyerMatchResponse link) {}
 }

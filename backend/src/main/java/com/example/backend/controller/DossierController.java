@@ -361,6 +361,19 @@ public class DossierController {
         return ResponseEntity.ok(response);
     }
 
+    public record NotesBody(
+            @jakarta.validation.constraints.Size(
+                            max = 10_000,
+                            message = "10 000 caractères au plus")
+                    String notes) {}
+
+    @PatchMapping("/{id}/notes")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Notes du dossier (vide : effacées)")
+    public DossierResponse updateNotes(@PathVariable Long id, @Valid @RequestBody NotesBody body) {
+        return dossierService.updateNotes(id, body.notes());
+    }
+
     @GetMapping("/{id}/status-history")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @Operation(

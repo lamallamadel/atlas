@@ -224,11 +224,12 @@ public class ReverseMatchingService {
 
     private void deleteUnlessDismissed(List<AnnonceDossierMatch> existing, Set<Long> kept) {
         for (AnnonceDossierMatch m : existing) {
-            // Une correspondance déjà proposée au client garde son historique (proposition,
+            // Une correspondance proposée au client ou visitée garde son historique (proposition,
             // réponse, visite, relance) même si les critères ne collent plus.
             if (!kept.contains(m.getDossierId())
                     && !AnnonceDossierMatch.STATUS_DISMISSED.equals(m.getStatus())
-                    && m.getPitchedAt() == null) {
+                    && m.getPitchedAt() == null
+                    && m.getVisitAppointmentId() == null) {
                 matchRepository.delete(m);
             }
         }
@@ -269,26 +270,7 @@ public class ReverseMatchingService {
         List<BuyerMatchResponse> out = new ArrayList<>();
         for (AnnonceDossierMatch m : matches) {
             Dossier d = dossiers.get(m.getDossierId());
-            out.add(
-                    new BuyerMatchResponse(
-                            m.getId(),
-                            m.getDossierId(),
-                            d != null ? d.getLeadName() : null,
-                            d != null && d.getStatus() != null ? d.getStatus().name() : null,
-                            m.getScore(),
-                            nullToEmpty(m.getReasons()),
-                            nullToEmpty(m.getAlerts()),
-                            m.getStatus(),
-                            m.getCreatedAt(),
-                            m.getPitchedAt(),
-                            m.getPitchChannel(),
-                            m.getReplyIntent(),
-                            m.getReplyExcerpt(),
-                            m.getReplyAt(),
-                            m.getProposedStart(),
-                            m.getProposedEnd(),
-                            m.getVisitAppointmentId(),
-                            m.isFollowUpPending() ? m.getFollowUpKind() : null));
+            out.add(view(m, d));
             if (markSeen && AnnonceDossierMatch.STATUS_NEW.equals(m.getStatus())) {
                 m.setStatus(AnnonceDossierMatch.STATUS_SEEN);
                 matchRepository.save(m);
@@ -300,6 +282,28 @@ public class ReverseMatchingService {
                                 AnnonceDossierMatch.STATUS_DISMISSED.equals(a.status()),
                                 AnnonceDossierMatch.STATUS_DISMISSED.equals(b.status())));
         return out;
+    }
+
+    static BuyerMatchResponse view(AnnonceDossierMatch m, Dossier d) {
+        return new BuyerMatchResponse(
+                m.getId(),
+                m.getDossierId(),
+                d != null ? d.getLeadName() : null,
+                d != null && d.getStatus() != null ? d.getStatus().name() : null,
+                m.getScore(),
+                nullToEmpty(m.getReasons()),
+                nullToEmpty(m.getAlerts()),
+                m.getStatus(),
+                m.getCreatedAt(),
+                m.getPitchedAt(),
+                m.getPitchChannel(),
+                m.getReplyIntent(),
+                m.getReplyExcerpt(),
+                m.getReplyAt(),
+                m.getProposedStart(),
+                m.getProposedEnd(),
+                m.getVisitAppointmentId(),
+                m.isFollowUpPending() ? m.getFollowUpKind() : null);
     }
 
     /** Recalcul à la demande (bouton « Actualiser »). */
