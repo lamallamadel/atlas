@@ -1,0 +1,155 @@
+# SF-26 Console plateforme : l'équipe Atlas administre les organisations, modère et garde la trace de ses actions
+
+> **Type** : TO-BE  
+> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Rien n'est livré.  
+> **Source de vérité** : Oui (espace `/plateforme`, journal de la plateforme, suspension d'une organisation, rôle `MODERATOR`)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-15, sur `master` au commit `507fe6d`  
+> **Dépendances** :  
+- `docs/atlas-immobilier/03_technique/10_rbac_permissions.md` (rôles ; `MODERATOR` y est prévu)  
+- `docs/atlas-immobilier/03_technique/19_inventaire_ecrans.md` § 5 (« future console plateforme »)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md`, `SF-05`, `SF-06`, `SF-08`, `SF-14` (écrans existants repris)
+
+## 1. En bref
+
+L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, parrainages), rangés dans l'espace Pro des agences, et des API sans écran. La console les réunit dans un espace `/plateforme` et ajoute ce qui manque : un journal des actions, la suspension d'une organisation, la création complète d'une agence, le traitement des signalements par Atlas et une file de travail unique.
+
+| Lot | Contenu | Échéance proposée | État |
+|---|---|---|---|
+| 1 | Espace `/plateforme`, rôle `MODERATOR`, journal, suspension et réactivation | Avant mars 2027 | À faire |
+| 2 | Création complète d'une agence, fiche agence, accès support | Avant mars 2027 | À faire |
+| 3 | Signalements traités par Atlas | Après le lot 2 | À faire |
+| 4 | Accueil « À traiter », réglages réunis | Après le lot 3 | À faire |
+
+## 2. Acteurs
+
+| Acteur | Rôle technique | Ce qu'il fait ici |
+|---|---|---|
+| Responsable de la plateforme | `SUPER_ADMIN` | Tout |
+| Modérateur Atlas | `MODERATOR` (nouveau) | Vérifie les comptes et les titres, modère les annonces, traite les signalements |
+| Agence, propriétaire | `ADMIN`, `MANAGER`, `AGENT`, `OWNER` | Aucun accès ; voient un message clair si leur organisation est suspendue |
+
+## 3. Périmètre
+
+**Inclus :** les quatre lots ci-dessus, dans l'application Angular et le backend existants.
+
+**Exclu :**
+
+- Support par tickets, MRR et churn détaillés, hiérarchie réseau et succursales : à revoir quand le nombre d'agences le justifie.
+- Rôles internes Finance, Support et Conformité séparés : deux rôles suffisent au lancement.
+- Connexion à la place d'un utilisateur : remplacée par l'accès support du lot 2.
+- Conservation des pièces d'identité : elles sont contrôlées, pas stockées (règle déjà appliquée aux propriétaires).
+
+## 4. Exigences
+
+| ID | Lot | Exigence |
+|---|---|---|
+| EX-PLT-001 | 1 | Les écrans de l'équipe Atlas doivent se trouver sous `/plateforme` ; les anciennes adresses `/pro/...` doivent rediriger. |
+| EX-PLT-002 | 1 | Un compte `MODERATOR` doit accéder aux vérifications et à la modération, et à rien d'autre sur la plateforme. |
+| EX-PLT-003 | 1 | Toute écriture réussie de l'administration de la plateforme doit créer une ligne de journal, dans la même transaction. |
+| EX-PLT-004 | 1 | Le journal doit donner l'auteur, la date, l'action, l'organisation, l'objet et le motif, et se filtrer par organisation et par action. |
+| EX-PLT-005 | 1 | `SUPER_ADMIN` doit pouvoir suspendre puis réactiver une agence ou un propriétaire, avec un motif obligatoire. |
+| EX-PLT-006 | 1 | Une organisation suspendue ne doit plus accéder à Atlas, ni être visible sur le portail, ni envoyer de message ; la réactivation doit tout rétablir sans ressaisie. |
+| EX-PLT-007 | 2 | Créer une agence doit produire l'organisation, ses réglages, son essai et l'invitation de son premier administrateur, ou ne rien produire. |
+| EX-PLT-008 | 2 | L'inscription publique d'une agence doit créer une vraie demande. |
+| EX-PLT-009 | 2 | Une fiche par agence doit réunir identité, vérification, abonnement, usage, modules, quota de messages, membres et journal. |
+| EX-PLT-010 | 2 | L'équipe Atlas ne doit lire les données d'une agence que par un accès support : motif, lecture seule, 60 minutes, journalisé. |
+| EX-PLT-011 | 3 | Atlas doit voir tous les signalements, et traiter lui-même ceux des annonces de particuliers. |
+| EX-PLT-012 | 3 | Atlas doit pouvoir suspendre une annonce même si l'agence a écarté le signalement. |
+| EX-PLT-013 | 4 | L'accueil doit réunir vérifications, annonces, signalements, virements et essais qui expirent, du plus ancien au plus récent. |
+
+## 5. Règles métier (lot 1)
+
+| ID | Règle |
+|---|---|
+| R-PLT-01 | Le journal s'écrit et se lit ; aucune route ne modifie ni ne supprime une ligne. |
+| R-PLT-02 | Une action refusée ou en erreur ne crée pas de ligne. |
+| R-PLT-03 | Le journal ne contient jamais le corps d'une requête : seulement l'organisation, l'objet et le motif désignés par la route. |
+| R-PLT-04 | Motif de suspension et de réactivation : 3 à 500 caractères après suppression des espaces. Il est interne et n'est jamais envoyé à l'organisation. |
+| R-PLT-05 | Une organisation de type `PLATFORM` et l'organisation de l'auteur ne peuvent pas être suspendues. |
+| R-PLT-06 | La suspension ne change pas le statut des annonces, des programmes ni des mandats : ils sont masqués pendant la suspension, et réapparaissent à la réactivation. |
+| R-PLT-07 | Un message en file au moment de son envoi, pour une organisation suspendue, échoue avec `ORG_SUSPENDED`, sans nouvel essai : la réactivation ne déclenche pas d'envoi en retard. |
+| R-PLT-08 | La suspension ne touche pas à l'abonnement : arrêter un renouvellement ou rembourser reste une décision séparée. |
+| R-PLT-09 | L'espace client déjà ouvert par un acquéreur reste lisible : il n'est pas responsable de la suspension. |
+
+## 6. Modèle de données (lot 1)
+
+Migration `V202__Platform_console.sql`, portable H2 et PostgreSQL. `V200` et `V201` sont déjà pris dans `migration-h2/`.
+
+- `organization` : `suspended_at TIMESTAMP NULL`. Suspendue = colonne remplie.
+- `platform_journal` : `id`, `occurred_at`, `actor_id` (255), `actor_name` (255), `action` (64), `org_id` (255, vide possible), `target` (255, vide possible), `reason` (500, vide possible). Index sur `(org_id, occurred_at)` et `(occurred_at)`.
+
+Le journal est une table à part : `audit_event` appartient à l'agence, est visible d'elle, et n'accepte que des identifiants numériques.
+
+## 7. Rôles et droits
+
+| Action | SUPER_ADMIN | MODERATOR | Autres |
+|---|---|---|---|
+| Vérifier une agence, un propriétaire, un titre foncier | Oui | Oui | Non |
+| Modérer les annonces de particuliers | Oui | Oui | Non |
+| Lister, suspendre, réactiver une organisation | Oui | Non | Non |
+| Lire le journal | Oui | Non | Non |
+| Zones, usage, abonnements, parrainages, modules, quotas, configuration | Oui | Non | Non |
+
+## 8. API (lot 1)
+
+| Méthode | Route | Rôle | Réponses |
+|---|---|---|---|
+| GET | `/api/v1/admin/organizations?q=&type=&suspended=&page=&size=` | `SUPER_ADMIN` | 200, page |
+| POST | `/api/v1/admin/organizations/{orgId}/suspend` `{reason}` | `SUPER_ADMIN` | 200 ; 400 `REASON_REQUIRED` ; 404 `ORG_NOT_FOUND` ; 409 `ALREADY_SUSPENDED`, `ORG_PROTECTED` |
+| POST | `/api/v1/admin/organizations/{orgId}/reactivate` `{reason}` | `SUPER_ADMIN` | 200 ; 400 `REASON_REQUIRED` ; 404 `ORG_NOT_FOUND` ; 409 `NOT_SUSPENDED` |
+| GET | `/api/v1/admin/journal?orgId=&action=&page=&size=` | `SUPER_ADMIN` | 200, page, plus récent d'abord |
+
+Toute requête d'un membre d'une organisation suspendue reçoit **403 `ORG_SUSPENDED`**, sauf `GET /api/v1/me`. Les clés de l'API publique reçoivent la même réponse.
+
+## 9. Écrans
+
+| Route Angular | Lot | Rôle | Contenu |
+|---|---|---|---|
+| `/plateforme/moderation` | 1 | Les deux | Écran existant, déplacé |
+| `/plateforme/organisations` | 1 | `SUPER_ADMIN` | Liste, recherche, filtre « suspendues », suspendre, réactiver |
+| `/plateforme/journal` | 1 | `SUPER_ADMIN` | Tableau, filtres organisation et action |
+| `/plateforme/zones`, `usage-agences`, `abonnements`, `parrainages` | 1 | `SUPER_ADMIN` | Écrans existants, déplacés |
+| `/plateforme/organisations/:orgId` | 2 | `SUPER_ADMIN` | Fiche agence |
+| `/plateforme/signalements` | 3 | Les deux | File des signalements |
+| `/plateforme` | 4 | Les deux | Accueil « À traiter » ; redirige vers `moderation` d'ici là |
+
+Message vu par un membre suspendu : titre « Le compte de votre organisation est suspendu », texte « Vos données sont conservées. Contactez l'équipe Atlas pour en savoir plus. »
+
+## 10. Notifications
+
+Aucune au lot 1 : l'équipe prévient l'organisation elle-même. Un e-mail automatique sera étudié avec le juriste.
+
+## 11. Conformité et sécurité
+
+- Loi 09-08 : le journal contient des données de l'équipe Atlas et des identifiants d'organisations. Sa durée de conservation est à fixer avec le juriste (Q-PLT-2).
+- Les données d'une organisation suspendue sont conservées ; une demande d'accès ou d'export passe par l'équipe Atlas.
+- Les comptes `SUPER_ADMIN` et `MODERATOR` doivent utiliser un second facteur dans Keycloak.
+
+## 12. Critères d'acceptation (lot 1)
+
+| ID | Exigence | Critère |
+|---|---|---|
+| CA-PLT-001-1 | EX-PLT-001 | Quand un super-admin ouvre `/pro/abonnements`, alors il arrive sur `/plateforme/abonnements`. |
+| CA-PLT-002-1 | EX-PLT-002 | Quand un modérateur approuve une annonce, alors 204 ; quand il lit les abonnements, alors 403. |
+| CA-PLT-003-1 | EX-PLT-003 | Étant donné une route d'écriture de la plateforme sans code de journal, alors la suite de tests échoue. |
+| CA-PLT-003-2 | EX-PLT-003 | Quand un virement est validé, alors une ligne `INVOICE_PAID` porte l'agence, la facture et l'auteur. |
+| CA-PLT-005-1 | EX-PLT-005 | Quand le motif est vide, alors 400 `REASON_REQUIRED` et l'organisation reste active. |
+| CA-PLT-006-1 | EX-PLT-006 | Étant donné une agence suspendue, alors ses membres reçoivent 403 `ORG_SUSPENDED` et son annonce publiée répond 404 sur le portail. |
+| CA-PLT-006-2 | EX-PLT-006 | Quand elle est réactivée, alors l'annonce est de nouveau visible, au statut qu'elle avait. |
+
+## 13. Indicateurs
+
+Délai médian entre une demande de vérification et sa décision ; part des écritures de la plateforme journalisées (100 % attendu).
+
+## 14. Décisions et questions ouvertes
+
+| ID | Question | Décision | Date | Par |
+|---|---|---|---|---|
+| D-PLT-1 | Nouvel espace ou application séparée ? | Espace `/plateforme` dans la même application Angular : écrans, design system et connexion déjà là. Une application séparée ajouterait un déploiement ; tout laisser dans `/pro` mélange les rôles. | 2026-12-15 | Adel |
+| D-PLT-2 | Ordre des lots | Journal et suspension, agence, signalements, accueil | 2026-12-15 | Adel |
+| D-PLT-3 | Rôle `MODERATOR` dès le lot 1 | Oui, proposé | | |
+| D-PLT-4 | Un modérateur peut-il suspendre une organisation ? | Non, proposé : réservé à `SUPER_ADMIN` | | |
+| D-PLT-5 | Le motif est-il montré à l'organisation ? | Non, proposé | | |
+| Q-PLT-1 | Que devient l'abonnement payé d'une agence suspendue ? | Ouverte ; R-PLT-08 en attendant | | Juriste |
+| Q-PLT-2 | Durée de conservation du journal | Ouverte | | Juriste |
