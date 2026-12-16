@@ -61,7 +61,12 @@ public class CallLogService {
         INBOUND
     }
 
-    /** Un appel noté par l'agent. Heure de l'appel par défaut : maintenant. */
+    /**
+     * Un appel noté par l'agent. Heure de l'appel par défaut : maintenant.
+     *
+     * @param minutesAgo début de l'appel en minutes avant maintenant, quand l'agent n'a pas choisi
+     *     d'heure ({@code calledAt} vide) : ne dépend pas du fuseau de son appareil
+     */
     public record CallRequest(
             String outcome,
             String direction,
@@ -69,7 +74,20 @@ public class CallLogService {
             Integer durationMinutes,
             String note,
             LocalDateTime calledAt,
-            LocalDateTime callbackAt) {}
+            LocalDateTime callbackAt,
+            Integer minutesAgo) {
+
+        public CallRequest(
+                String outcome,
+                String direction,
+                String channel,
+                Integer durationMinutes,
+                String note,
+                LocalDateTime calledAt,
+                LocalDateTime callbackAt) {
+            this(outcome, direction, channel, durationMinutes, note, calledAt, callbackAt, null);
+        }
+    }
 
     public record CallView(
             Long id,
@@ -137,7 +155,9 @@ public class CallLogService {
             duration = null;
         }
         LocalDateTime calledAt =
-                in.calledAt() == null ? now : in.calledAt().truncatedTo(ChronoUnit.MINUTES);
+                in.calledAt() != null
+                        ? in.calledAt().truncatedTo(ChronoUnit.MINUTES)
+                        : in.minutesAgo() != null ? now.minusMinutes(in.minutesAgo()) : now;
         if (calledAt.isAfter(now.plusMinutes(1))) {
             throw bad("INVALID_TIME", "l'appel ne peut pas être dans le futur.");
         }

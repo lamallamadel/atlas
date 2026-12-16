@@ -57,7 +57,7 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
 
   const [selecteur] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Importer des photos' }).click(),
+    page.getByRole('button', { name: 'Importer des photos', exact: true }).click(),
   ]);
   await selecteur.setFiles(PHOTOS);
   await expect(page.getByRole('main')).toContainText('3 photo(s) sur 3 demandées');

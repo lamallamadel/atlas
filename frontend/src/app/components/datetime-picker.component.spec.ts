@@ -45,6 +45,25 @@ describe('DatetimePickerComponent', () => {
     });
   });
 
+  describe('Champ obligatoire', () => {
+    it('cache l’astérisque aux lecteurs d’écran et annonce l’obligation sur les deux champs', () => {
+      fixture.componentRef.setInput('label', 'Début');
+      fixture.componentRef.setInput('required', true);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(el.querySelector('label span')?.getAttribute('aria-hidden')).toBe('true');
+      expect(Array.from(el.querySelectorAll('input')).map((i) => i.getAttribute('aria-required'))).toEqual(['true', 'true']);
+    });
+
+    it('n’annonce rien quand le champ est facultatif', () => {
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(Array.from(el.querySelectorAll('input')).map((i) => i.getAttribute('aria-required'))).toEqual([null, null]);
+    });
+  });
+
   describe('Form Initialization', () => {
     it('should initialize form on ngOnInit', () => {
       expect(component.form).toBeUndefined();
