@@ -13,6 +13,7 @@ import com.example.backend.entity.enums.ProgramStatus;
 import com.example.backend.entity.enums.ReservationStatus;
 import com.example.backend.mandate.AgencyAlert;
 import com.example.backend.mandate.OrgScope;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.LotReservationRepository;
 import com.example.backend.repository.ProgramLotRepository;
 import com.example.backend.repository.RealEstateProgramRepository;
@@ -90,6 +91,8 @@ public class ProgramPublicService {
     private final OrgScope orgScope;
     private final ApplicationEventPublisher events;
 
+    private final SuspendedOrganizations suspended;
+
     public ProgramPublicService(
             RealEstateProgramRepository programs,
             ProgramLotRepository lots,
@@ -98,7 +101,9 @@ public class ProgramPublicService {
             PublicLeadService leads,
             AgencyBrandService brands,
             OrgScope orgScope,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.programs = programs;
         this.lots = lots;
         this.reservations = reservations;
@@ -111,8 +116,10 @@ public class ProgramPublicService {
 
     @Transactional(readOnly = true)
     public List<PublicProgram> listPublished() {
+        java.util.Set<String> hidden = suspended.orgIds();
         return programs.findAll().stream()
                 .filter(p -> p.getStatus() == ProgramStatus.ACTIVE)
+                .filter(p -> !hidden.contains(p.getOrgId()))
                 .sorted(Comparator.comparing(RealEstateProgram::getId).reversed())
                 .map(p -> view(p, false))
                 .toList();
@@ -215,6 +222,7 @@ public class ProgramPublicService {
     private RealEstateProgram published(Long id) {
         return programs.findById(id)
                 .filter(p -> p.getStatus() == ProgramStatus.ACTIVE)
+                .filter(p -> !suspended.isSuspended(p.getOrgId()))
                 .orElseThrow(() -> notFound("PROGRAM_NOT_FOUND: ce programme n'est pas en ligne."));
     }
 

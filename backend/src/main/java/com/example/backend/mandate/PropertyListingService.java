@@ -4,6 +4,7 @@ import com.example.backend.dto.PublicAnnonceResponse.Publisher;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.MandateEntity;
 import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.MandateRepository;
 import java.util.List;
@@ -25,11 +26,15 @@ public class PropertyListingService {
     private final AgencyDirectoryService agencies;
     private final com.example.backend.repository.PropertyRepository properties;
 
+    private final SuspendedOrganizations suspended;
+
     public PropertyListingService(
             AnnonceRepository annonces,
             MandateRepository mandates,
             AgencyDirectoryService agencies,
-            com.example.backend.repository.PropertyRepository properties) {
+            com.example.backend.repository.PropertyRepository properties,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.properties = properties;
         this.annonces = annonces;
         this.mandates = mandates;
@@ -48,6 +53,7 @@ public class PropertyListingService {
                                 x ->
                                         AnnonceStatus.normalize(x.getStatus())
                                                 == AnnonceStatus.PUBLISHED)
+                        .filter(x -> !suspended.isSuspended(x.getOrgId()))
                         .toList();
         if (published.size() < 2) {
             return List.of();
@@ -89,7 +95,8 @@ public class PropertyListingService {
                         x ->
                                 x != null
                                         && AnnonceStatus.normalize(x.getStatus())
-                                                == AnnonceStatus.PUBLISHED)
+                                                == AnnonceStatus.PUBLISHED
+                                        && !suspended.isSuspended(x.getOrgId()))
                 .map(Annonce::getId)
                 .findFirst();
     }

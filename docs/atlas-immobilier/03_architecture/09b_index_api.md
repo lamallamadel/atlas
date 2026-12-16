@@ -4,7 +4,7 @@
 - Source de vérité : le code (`backend/src/main/java`) ; contrat détaillé : OpenAPI sur `/v3/api-docs`
 - Généré par : `python3 scripts/docs/generer_index_api.py`
 
-123 contrôleurs, 710 points d'accès.
+135 contrôleurs, 760 points d'accès.
 
 ## API publique (clé d'API) (1)
 
@@ -12,17 +12,24 @@
 |---|---|---|---|---|
 | `/api/public/v1` | [PublicApiV1Controller](../../../backend/src/main/java/com/example/backend/controller/PublicApiV1Controller.java) | GET 4 POST 1 | — | — |
 
-## Administration (9)
+## Administration (16)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
-| `/api/v1/admin` | [AdminAgencyVerificationController](../../../backend/src/main/java/com/example/backend/controller/AdminAgencyVerificationController.java) | GET 3 PUT 3 | SUPER_ADMIN | — |
+| `/api/v1/admin` | [AdminAgencyVerificationController](../../../backend/src/main/java/com/example/backend/controller/AdminAgencyVerificationController.java) | GET 3 PUT 3 | SUPER_ADMIN, MODERATOR | — |
+| `/api/v1/admin (…)` | [PlatformHomeController](../../../backend/src/main/java/com/example/backend/platform/PlatformHomeController.java) | GET 2 | — | — |
 | `/api/v1/admin/adoption` | [PlatformAdoptionController](../../../backend/src/main/java/com/example/backend/adoption/PlatformAdoptionController.java) | GET 2 | SUPER_ADMIN | — |
+| `/api/v1/admin/agencies` | [PlatformAgencyController](../../../backend/src/main/java/com/example/backend/platform/PlatformAgencyController.java) | GET 1 POST 2 PUT 1 | SUPER_ADMIN | — |
 | `/api/v1/admin/billing` | [PlatformBillingController](../../../backend/src/main/java/com/example/backend/billing/PlatformBillingController.java) | GET 2 POST 1 PUT 1 | SUPER_ADMIN | — |
-| `/api/v1/admin/moderation/owner-annonces` | [OwnerModerationController](../../../backend/src/main/java/com/example/backend/controller/OwnerModerationController.java) | GET 2 POST 2 | SUPER_ADMIN | — |
+| `/api/v1/admin/journal` | [PlatformJournalController](../../../backend/src/main/java/com/example/backend/platform/PlatformJournalController.java) | GET 1 | SUPER_ADMIN | — |
+| `/api/v1/admin/moderation/owner-annonces` | [OwnerModerationController](../../../backend/src/main/java/com/example/backend/controller/OwnerModerationController.java) | GET 2 POST 2 | SUPER_ADMIN, MODERATOR | — |
 | `/api/v1/admin/organization/settings` | [OrganizationSettingsAdminController](../../../backend/src/main/java/com/example/backend/controller/OrganizationSettingsAdminController.java) | GET 2 POST 1 PUT 1 | — | — |
+| `/api/v1/admin/organizations` | [PlatformOrganizationController](../../../backend/src/main/java/com/example/backend/platform/PlatformOrganizationController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/provisioning` | [TenantProvisioningController](../../../backend/src/main/java/com/example/backend/controller/TenantProvisioningController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/rate-limits` | [RateLimitController](../../../backend/src/main/java/com/example/backend/controller/RateLimitController.java) | DELETE 1 GET 3 POST 3 PUT 1 | — | — |
+| `/api/v1/admin/referral` | [ReferralAdminController](../../../backend/src/main/java/com/example/backend/referral/ReferralAdminController.java) | GET 7 PATCH 1 POST 8 | SUPER_ADMIN | — |
+| `/api/v1/admin/reported-listings` | [ReportedListingController](../../../backend/src/main/java/com/example/backend/platform/ReportedListingController.java) | GET 1 POST 3 | SUPER_ADMIN, MODERATOR | — |
+| `/api/v1/admin/support-access` | [SupportAccessController](../../../backend/src/main/java/com/example/backend/platform/SupportAccessController.java) | GET 1 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/whatsapp` | [WhatsAppDiagnosticsController](../../../backend/src/main/java/com/example/backend/controller/WhatsAppDiagnosticsController.java) | GET 4 POST 2 | SUPER_ADMIN | — |
 | `/api/v1/admin/white-label` | [WhiteLabelAdminController](../../../backend/src/main/java/com/example/backend/controller/WhiteLabelAdminController.java) | GET 4 PUT 3 | SUPER_ADMIN | — |
 
@@ -32,7 +39,7 @@
 |---|---|---|---|---|
 | `(chemins par méthode)` | [CollaborationController](../../../backend/src/main/java/com/example/backend/controller/CollaborationController.java) | GET 3 POST 1 | — | — |
 
-## Espace Pro (agences) (95)
+## Espace Pro (agences) (98)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
@@ -54,13 +61,15 @@
 | `/api/v1 (…)` | [LearningDataController](../../../backend/src/main/java/com/example/backend/controller/LearningDataController.java) | GET 3 POST 1 | — | par méthode : MODULE_WIN_LOSS |
 | `/api/v1 (…)` | [IntegrationsController](../../../backend/src/main/java/com/example/backend/integrations/IntegrationsController.java) | DELETE 1 GET 3 POST 1 | — | — |
 | `/api/v1 (…)` | [ConversionScoreController](../../../backend/src/main/java/com/example/backend/learning/ConversionScoreController.java) | GET 2 PUT 1 | — | MODULE_CONVERSION_SCORE |
+| `/api/v1 (…)` | [MessageQuotaController](../../../backend/src/main/java/com/example/backend/messagequota/MessageQuotaController.java) | GET 2 POST 1 PUT 1 | — | — |
+| `/api/v1 (…)` | [AgencyRequestController](../../../backend/src/main/java/com/example/backend/platform/AgencyRequestController.java) | GET 2 POST 2 | — | — |
 | `/api/v1 (…)` | [VoiceController](../../../backend/src/main/java/com/example/backend/voice/VoiceController.java) | DELETE 1 GET 3 POST 1 PUT 1 | — | — |
 | `/api/v1/activities` | [ActivityController](../../../backend/src/main/java/com/example/backend/controller/ActivityController.java) | DELETE 1 GET 2 POST 1 PUT 1 | — | — |
 | `/api/v1/agency` | [AgencyIdentityController](../../../backend/src/main/java/com/example/backend/account/AgencyIdentityController.java) | DELETE 1 GET 4 PUT 2 | ADMIN, PRO, MANAGER, SUPER_ADMIN | — |
 | `/api/v1/agency-feedback` | [AgencyFeedbackController](../../../backend/src/main/java/com/example/backend/adoption/AgencyFeedbackController.java) | GET 1 POST 2 | ADMIN | — |
 | `/api/v1/agency/marketplace-profile` | [AgencyMarketplaceProfileController](../../../backend/src/main/java/com/example/backend/controller/AgencyMarketplaceProfileController.java) | GET 3 POST 1 PUT 3 | ADMIN, PRO | MODULE_MANDATE_MARKETPLACE |
 | `/api/v1/analytics` | [AnalyticsController](../../../backend/src/main/java/com/example/backend/controller/AnalyticsController.java) | GET 6 POST 2 | — | — |
-| `/api/v1/annonces` | [AnnonceController](../../../backend/src/main/java/com/example/backend/controller/AnnonceController.java) | DELETE 1 GET 5 POST 8 PUT 1 | — | — |
+| `/api/v1/annonces` | [AnnonceController](../../../backend/src/main/java/com/example/backend/controller/AnnonceController.java) | DELETE 1 GET 5 POST 9 PUT 1 | — | — |
 | `/api/v1/annonces (…)` | [ListingSheetController](../../../backend/src/main/java/com/example/backend/branding/ListingSheetController.java) | GET 1 | — | — |
 | `/api/v1/annonces/import` | [ListingImportController](../../../backend/src/main/java/com/example/backend/listingimport/ListingImportController.java) | POST 2 | — | — |
 | `/api/v1/annonces/{annonceId}` | [AnnonceMediaController](../../../backend/src/main/java/com/example/backend/controller/AnnonceMediaController.java) | DELETE 1 GET 3 POST 3 | — | — |
@@ -109,6 +118,7 @@
 | `/api/v1/performance` | [PerformanceController](../../../backend/src/main/java/com/example/backend/controller/PerformanceController.java) | GET 2 POST 1 | — | — |
 | `/api/v1/programs` | [RealEstateProgramController](../../../backend/src/main/java/com/example/backend/controller/RealEstateProgramController.java) | GET 3 PATCH 1 POST 3 | — | MODULE_NEUF |
 | `/api/v1/programs/{programId}/lots` | [ProgramLotController](../../../backend/src/main/java/com/example/backend/controller/ProgramLotController.java) | GET 1 PATCH 1 POST 1 | — | MODULE_NEUF |
+| `/api/v1/referral` | [ReferralController](../../../backend/src/main/java/com/example/backend/referral/ReferralController.java) | GET 2 POST 1 PUT 1 | — | — |
 | `/api/v1/reports` | [ReportingController](../../../backend/src/main/java/com/example/backend/controller/ReportingController.java) | GET 14 POST 1 | — | — |
 | `/api/v1/reports/appointment-reminders` | [AppointmentReminderReportController](../../../backend/src/main/java/com/example/backend/controller/AppointmentReminderReportController.java) | GET 5 | — | — |
 | `/api/v1/reports/consent-audit` | [ConsentAuditReportController](../../../backend/src/main/java/com/example/backend/controller/ConsentAuditReportController.java) | GET 2 | — | — |
@@ -139,7 +149,7 @@
 | `/api/v1/owner` | [OwnerMandateController](../../../backend/src/main/java/com/example/backend/controller/OwnerMandateController.java) | GET 10 POST 15 | OWNER | — |
 | `/api/v1/owner` | [OwnerSpaceController](../../../backend/src/main/java/com/example/backend/controller/OwnerSpaceController.java) | DELETE 2 GET 7 POST 7 PUT 3 | OWNER | — |
 
-## Portail et accès publics (sans compte) (10)
+## Portail et accès publics (sans compte) (12)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
@@ -148,10 +158,12 @@
 | `/api/v1/portal/agences` | [PortalAgencyController](../../../backend/src/main/java/com/example/backend/branding/PortalAgencyController.java) | GET 2 | — | — |
 | `/api/v1/portal/alerts` | [PortalAlertController](../../../backend/src/main/java/com/example/backend/portal/PortalAlertController.java) | DELETE 1 GET 2 POST 1 | — | — |
 | `/api/v1/portal/conversation` | [PortalConversationController](../../../backend/src/main/java/com/example/backend/controller/PortalConversationController.java) | GET 1 POST 2 | — | — |
+| `/api/v1/portal/domaines` | [PortalDomainController](../../../backend/src/main/java/com/example/backend/branding/PortalDomainController.java) | GET 2 | — | — |
 | `/api/v1/portal/espace-client` | [ClientSpaceController](../../../backend/src/main/java/com/example/backend/clientspace/ClientSpaceController.java) | GET 2 POST 6 | — | — |
 | `/api/v1/portal/owner/signup` | [OwnerSignupController](../../../backend/src/main/java/com/example/backend/controller/OwnerSignupController.java) | POST 2 | — | — |
 | `/api/v1/portal/prices` | [PortalPricesController](../../../backend/src/main/java/com/example/backend/portal/PortalPricesController.java) | GET 1 | — | — |
 | `/api/v1/portal/programmes` | [PortalProgramController](../../../backend/src/main/java/com/example/backend/neuf/PortalProgramController.java) | GET 2 POST 1 | — | — |
+| `/api/v1/portal/referral` | [ReferralPublicController](../../../backend/src/main/java/com/example/backend/referral/ReferralPublicController.java) | GET 1 POST 1 | — | — |
 | `/api/v1/portal/verification` | [PortalVerificationController](../../../backend/src/main/java/com/example/backend/portal/PortalVerificationController.java) | GET 1 | — | — |
 
 ## Rappels de prestataires (webhooks entrants) (5)

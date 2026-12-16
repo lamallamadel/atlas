@@ -1,6 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import { RoleSource } from './agency-role';
 import { BillingStatus } from './billing-api.service';
+import { supportSession } from './support-access';
 
 /** Pourquoi une action d'écriture est indisponible, avec ce que la personne peut faire selon son rôle. */
 export function readOnlyReason(auth: RoleSource): string {
@@ -24,9 +25,13 @@ export class AgencyAccessService {
   /** Statut d'abonnement ; null tant qu'il n'est pas connu (ou sans abonnement : propriétaire, plateforme). */
   readonly status = this.state.asReadonly();
 
-  readonly readOnly = computed(() => this.state()?.state === 'READ_ONLY');
+  /** Abonnement échu, ou accès support de l'équipe Atlas (SF-26). */
+  readonly readOnly = computed(() => supportSession() !== null || this.state()?.state === 'READ_ONLY');
 
-  readonly reason = computed(() => (this.readOnly() ? readOnlyReason(this.role()) : ''));
+  readonly reason = computed(() => {
+    if (supportSession()) return 'Accès support en lecture seule : vous consultez cette agence sans pouvoir la modifier.';
+    return this.readOnly() ? readOnlyReason(this.role()) : '';
+  });
 
   set(status: BillingStatus | null, auth: RoleSource): void {
     this.role.set(auth);

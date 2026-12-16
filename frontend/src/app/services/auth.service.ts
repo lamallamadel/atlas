@@ -1,3 +1,5 @@
+import { clearSupport } from './support-access';
+import { isPlatformOnly } from './agency-role';
 import { Injectable } from '@angular/core';
 import { OAuthService, AuthConfig } from 'angular-oauth2-oidc';
 import { Router } from '@angular/router';
@@ -152,6 +154,7 @@ export class AuthService {
    * This is the safest option to break infinite redirect loops on 401.
    */
   logoutLocal(): void {
+    clearSupport();
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.AUTH_MODE_KEY);
 
@@ -275,8 +278,9 @@ export class AuthService {
     }
   }
 
-  /** Espace d'accueil du compte : l'espace propriétaire pour un OWNER, sinon l'espace pro. */
+  /** Espace d'accueil du compte : propriétaire, plateforme (modérateur) ou espace pro. */
   homeUrl(): string {
+    if (isPlatformOnly(this)) return '/plateforme';
     return this.hasRole('OWNER') && !this.hasRole('ADMIN') && !this.hasRole('SUPER_ADMIN')
       ? '/proprietaire'
       : '/pro/dashboard';

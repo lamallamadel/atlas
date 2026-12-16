@@ -58,8 +58,9 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 
 Configuration système (13), limites de débit (8), provisionnement (3), marque blanche et SSL (7),
 performance et caches (3), régions et réplication (5), diagnostics WhatsApp (6), latence (2).
-Proposition : une future « console plateforme ». D'ici là, ces routes restent réservées à
-`SUPER_ADMIN`, sans écran.
+La console plateforme existe (`/plateforme`, SF-26) ; les modules, messages et
+limites d’une agence se règlent depuis sa fiche. Les autres routes restent réservées à `SUPER_ADMIN`, sans écran. La
+configuration système n’aura pas d’écran en l’état : aucun code ne lit ces valeurs (SF-26 § 9 quater).
 
 ## 6. Pas d'écran attendu
 

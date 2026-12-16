@@ -973,7 +973,8 @@ with open(OUT, "w", encoding="utf-8") as f:
     f.write("\n".join(L))
 
 # Comptes démo (pour la page de connexion et la doc)
-accounts = [dict(group="Plateforme", label="Super-admin Atlas", sub="demo-superadmin", name="Équipe Atlas", roles=["SUPER_ADMIN", "ADMIN"], org="DEMO-PLATFORM", email="admin@atlas.demo")]
+accounts = [dict(group="Plateforme", label="Super-admin Atlas", sub="demo-superadmin", name="Équipe Atlas", roles=["SUPER_ADMIN", "ADMIN"], org="DEMO-PLATFORM", email="admin@atlas.demo"),
+            dict(group="Plateforme", label="Modérateur Atlas", sub="demo-moderateur", name="Nadia Filali", roles=["MODERATOR"], org="DEMO-PLATFORM", email="moderation@atlas.demo")]
 for a in AGENCIES:
     for s, usr in a["u"].items():
         accounts.append(dict(group=a["name"], label={"directeur": "Directeur", "manager": "Manager"}.get(s, "Agent"), sub=usr["sub"], name=usr["name"],

@@ -1,5 +1,6 @@
 package com.example.backend.referral;
 
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.util.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -57,6 +58,7 @@ public class ReferralAdminController {
     @PostMapping("/attributions")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Déclaration ou réclamation (preuve obligatoire)")
+    @PlatformAction("REFERRAL_DECLARED")
     public ReferralAdminService.AttributionRow declare(
             @RequestBody ReferralAdminService.Declaration body) {
         referrals.requireEnabled();
@@ -65,6 +67,7 @@ public class ReferralAdminController {
 
     @PostMapping("/attributions/{id}/agency")
     @Operation(summary = "Rattacher l'agence filleule créée")
+    @PlatformAction(value = "REFERRAL_LINKED", target = "#id")
     public ReferralAdminService.AttributionRow link(
             @PathVariable Long id, @RequestBody ReferralAdminService.LinkRequest body) {
         referrals.requireEnabled();
@@ -73,6 +76,7 @@ public class ReferralAdminController {
 
     @PostMapping("/attributions/{id}/validate")
     @Operation(summary = "Valider : mois offert ou prime acquise")
+    @PlatformAction(value = "REFERRAL_VALIDATED", target = "#id")
     public ReferralAdminService.AttributionRow validate(@PathVariable Long id) {
         referrals.requireEnabled();
         return admin.validate(id, actor());
@@ -80,6 +84,7 @@ public class ReferralAdminController {
 
     @PostMapping("/attributions/{id}/reject")
     @Operation(summary = "Rejeter (motif obligatoire)")
+    @PlatformAction(value = "REFERRAL_REJECTED", target = "#id", reason = "#body?.motif()")
     public ReferralAdminService.AttributionRow reject(
             @PathVariable Long id, @RequestBody ReferralAdminService.ReasonRequest body) {
         referrals.requireEnabled();
@@ -96,6 +101,7 @@ public class ReferralAdminController {
     @PostMapping("/partners")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Saisir un partenaire rencontré hors du site (candidat)")
+    @PlatformAction("PARTNER_CREATED")
     public ReferralAdminService.PartnerRow createPartner(
             @RequestBody ReferralAdminService.PartnerCreate body) {
         referrals.requireEnabled();
@@ -104,6 +110,7 @@ public class ReferralAdminController {
 
     @PatchMapping("/partners/{id}")
     @Operation(summary = "Accepter, refuser, suspendre, réactiver ou clore")
+    @PlatformAction(value = "PARTNER_UPDATED", target = "#id")
     public ReferralAdminService.PartnerRow updatePartner(
             @PathVariable Long id, @RequestBody ReferralAdminService.PartnerUpdate body) {
         referrals.requireEnabled();
@@ -119,6 +126,7 @@ public class ReferralAdminController {
 
     @PostMapping("/rewards/{id}/reclaim")
     @Operation(summary = "Reprendre une récompense (motif obligatoire)")
+    @PlatformAction(value = "REWARD_RECLAIMED", target = "#id", reason = "#body?.motif()")
     public ReferralAdminService.RewardRow reclaim(
             @PathVariable Long id, @RequestBody ReferralAdminService.ReasonRequest body) {
         referrals.requireEnabled();
@@ -134,6 +142,7 @@ public class ReferralAdminController {
 
     @PostMapping("/payouts")
     @Operation(summary = "Préparer les versements du trimestre (aucun virement n'est fait)")
+    @PlatformAction("PAYOUTS_PREPARED")
     public ReferralAdminService.PayoutRun prepare(
             @RequestBody ReferralAdminService.PayoutRequest body) {
         referrals.requireEnabled();
@@ -142,6 +151,7 @@ public class ReferralAdminController {
 
     @PostMapping("/payouts/{id}/paid")
     @Operation(summary = "Virement fait à la main : référence et date obligatoires")
+    @PlatformAction(value = "PAYOUT_PAID", target = "#id")
     public ReferralAdminService.PayoutRow paid(
             @PathVariable Long id, @RequestBody ReferralAdminService.PaidRequest body) {
         referrals.requireEnabled();

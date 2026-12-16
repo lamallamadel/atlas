@@ -42,12 +42,12 @@ class ReportingAccessBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void laPlateformePeutLireUneAgence() throws Exception {
+    void laPlateformePasseParUnAccesSupport_pasParLeParametre() throws Exception {
         mockMvc.perform(
                         get("/api/v1/reports/observability/metrics")
                                 .param("orgId", OTHER)
                                 .header("X-Org-Id", ORG)
                                 .with(jwtAs(ORG, "super-1", "SUPER_ADMIN")))
-                .andExpect(status().isOk());
+                .andExpect(status().isForbidden());
     }
 }

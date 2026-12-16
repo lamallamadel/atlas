@@ -534,3 +534,6 @@ rollback-backups/
 # Docker BuildKit cache (infra/docker-compose local mounts)
 infra/build-cache/
 
+
+# Fichiers déposés en local et par les tests
+backend/uploads/

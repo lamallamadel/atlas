@@ -33,6 +33,7 @@ public class OwnerModerationService {
     private final com.example.backend.service.AnnonceService annonceService;
     private final AnnonceMediaService mediaService;
     private final AuditEventService audit;
+    private final AnnoncePublicationService publicationService;
 
     public OwnerModerationService(
             EntityManager entityManager,
@@ -40,13 +41,15 @@ public class OwnerModerationService {
             OrganizationRepository organizations,
             com.example.backend.service.AnnonceService annonceService,
             AnnonceMediaService mediaService,
-            AuditEventService audit) {
+            AuditEventService audit,
+            AnnoncePublicationService publicationService) {
         this.entityManager = entityManager;
         this.annonces = annonces;
         this.organizations = organizations;
         this.annonceService = annonceService;
         this.mediaService = mediaService;
         this.audit = audit;
+        this.publicationService = publicationService;
     }
 
     public record PendingAnnonce(
@@ -64,7 +67,9 @@ public class OwnerModerationService {
             List<Long> photoIds,
             LocalDateTime requestedAt,
             long waitingBusinessMinutes,
-            boolean overTarget) {}
+            boolean overTarget,
+            /** Message d'Atlas si l'annonce a été suspendue après un signalement, sinon null. */
+            String holdMessage) {}
 
     /**
      * Délai cible de la modération d'une première annonce (spec 13, Q6) : 4 heures ouvrées de
@@ -85,6 +90,8 @@ public class OwnerModerationService {
     @Transactional
     public void approve(Long annonceId, String note) {
         Annonce annonce = requirePending(annonceId);
+        // Suspendue après un signalement (SF-26) : la validation lève aussi ce blocage.
+        publicationService.release(annonce);
         // Mêmes règles que toute publication (qualité, quota, indexation de la recherche).
         withOrg(
                 annonce.getOrgId(),
@@ -176,7 +183,8 @@ public class OwnerModerationService {
                 photos,
                 a.getUpdatedAt(),
                 waiting,
-                waiting > TARGET_BUSINESS_MINUTES);
+                waiting > TARGET_BUSINESS_MINUTES,
+                a.getPlatformHoldMessage());
     }
 
     private void acrossOrganizations() {

@@ -69,6 +69,17 @@ describe('AuthGuard', () => {
     expect(router.createUrlTree).toHaveBeenCalledWith(['/proprietaire']);
   });
 
+  it('sends a moderator without agency role from the Pro space to the platform space', () => {
+    authService.isAuthenticated.mockReturnValue(true);
+    authService.hasRole.mockImplementation((r: string) => r === 'MODERATOR');
+
+    expect(guard.canActivate(mockRoute, { url: '/pro/dashboard' } as RouterStateSnapshot)).toBe(mockUrlTree);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/plateforme']);
+    router.createUrlTree.mockClear();
+    expect(guard.canActivate(mockRoute, { url: '/plateforme/moderation' } as RouterStateSnapshot)).toBe(true);
+    expect(router.createUrlTree).not.toHaveBeenCalled();
+  });
+
   it('lets an owner into /proprietaire, which also starts with « /pro »', () => {
     authService.isAuthenticated.mockReturnValue(true);
     authService.hasRole.mockImplementation((r: string) => r === 'OWNER');

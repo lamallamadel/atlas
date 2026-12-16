@@ -22,6 +22,14 @@
       {
         "name": "AGENT",
         "description": "Agent : ses dossiers et ceux à attribuer"
+      },
+      {
+        "name": "SUPER_ADMIN",
+        "description": "Équipe Atlas : administration de la plateforme"
+      },
+      {
+        "name": "MODERATOR",
+        "description": "Équipe Atlas : vérifications et modération"
       }
     ]
   },

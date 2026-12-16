@@ -1,3 +1,5 @@
+import { supportSession } from './support-access';
+import { isPlatformOnly } from './agency-role';
 import { Injectable } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -78,7 +80,8 @@ export class OnboardingTourService {
   }
 
   private syncWithBackend(): void {
-    if (this.syncInProgress) {
+    // Accès support : lecture seule, la progression reste dans ce navigateur.
+    if (this.syncInProgress || supportSession()) {
       return;
     }
 
@@ -131,7 +134,8 @@ export class OnboardingTourService {
 
   /** Sujet du jeton courant ; null hors connexion (aucune synchronisation serveur). */
   private getUserId(): string | null {
-    if (!this.authService.isAuthenticated()) {
+    // Les guides présentent l'espace des agences : rien à synchroniser pour un modérateur Atlas.
+    if (!this.authService.isAuthenticated() || isPlatformOnly(this.authService)) {
       return null;
     }
     return this.authService.getUserId();

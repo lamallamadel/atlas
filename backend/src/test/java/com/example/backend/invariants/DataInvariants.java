@@ -31,6 +31,11 @@ public final class DataInvariants {
     public static final List<Rule> RULES =
             List.of(
                     new Rule(
+                            "annonce-bloquee-hors-ligne",
+                            "une annonce suspendue par l'équipe Atlas n'est pas en ligne (SF-26)",
+                            "SELECT id FROM annonce WHERE platform_held_at IS NOT NULL AND status ="
+                                    + " 'PUBLISHED'"),
+                    new Rule(
                             "historique-meme-agence",
                             "une ligne d'historique de statut porte l'org_id de son dossier",
                             "SELECT h.id FROM dossier_status_history h JOIN dossier d ON d.id ="

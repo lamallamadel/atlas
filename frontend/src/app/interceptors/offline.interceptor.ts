@@ -6,6 +6,7 @@ import { OfflineService } from '../services/offline.service';
 import { OfflineQueueService, QueuedActionType } from '../services/offline-queue.service';
 import { OfflineStorageService } from '../services/offline-storage.service';
 import { NotificationService } from '../services/notification.service';
+import { activeSupport } from '../services/support-access';
 
 @Injectable()
 export class OfflineInterceptor implements HttpInterceptor {
@@ -17,7 +18,8 @@ export class OfflineInterceptor implements HttpInterceptor {
   ) {}
 
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    if (this.shouldBypassOfflineHandling(request)) {
+    // Accès support : une écriture mise en file serait rejouée plus tard dans une autre organisation.
+    if (this.shouldBypassOfflineHandling(request) || activeSupport()) {
       return next.handle(request);
     }
 

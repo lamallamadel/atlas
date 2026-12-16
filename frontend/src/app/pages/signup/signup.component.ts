@@ -1,193 +1,100 @@
-import { Component, OnInit } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
-import { trigger, transition, style, animate } from '@angular/animations';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { DsButtonComponent, DsCheckboxComponent, DsInputComponent, DsSelectComponent, DsTextareaComponent } from '../../design-system';
+import type { DsSelectOption } from '../../design-system';
 import { AuthHeroComponent } from '../../design-system/patterns/auth-hero/auth-hero.component';
-import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-button.component';
-import { CommonModule } from '@angular/common';
+import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { AgencyRequestForm, PlatformApiService } from '../../services/platform-api.service';
+import { FieldErrors, missingFields } from '../../utils/form-checks';
 
-export type SignupStep = 'email' | 'otp' | 'role' | 'org';
+type Field = keyof AgencyRequestForm;
 
-export type UserRole = 'agent' | 'manager' | 'admin' | 'promoteur';
+const REQUIRED: Partial<Record<Field, string>> = {
+  agencyName: 'Indiquez le nom de l’agence.',
+  city: 'Indiquez la ville.',
+  firstName: 'Indiquez votre prénom.',
+  lastName: 'Indiquez votre nom.',
+  email: 'Indiquez une adresse e-mail valide.',
+  phone: 'Indiquez votre téléphone.',
+};
 
-const ROLE_OPTIONS: Array<{ value: UserRole; label: string; description: string; icon: string }> = [
-  { value: 'agent',     label: 'Agent immobilier',   description: 'Gérez vos prospects et dossiers en autonomie', icon: '🏠' },
-  { value: 'manager',   label: 'Manager d\'agence',  description: 'Supervisez votre équipe et pilotez les résultats', icon: '📊' },
-  { value: 'admin',     label: 'Administrateur',     description: 'Configurez la plateforme pour toute l\'organisation', icon: '⚙️' },
-  { value: 'promoteur', label: 'Promoteur',          description: 'Gérez vos programmes et ventes en VEFA', icon: '🏗️' },
-];
-
-const slideAnimation = trigger('slide', [
-  transition(':enter', [
-    style({ opacity: 0, transform: 'translateX(32px)' }),
-    animate('280ms cubic-bezier(0.25,0.8,0.25,1)', style({ opacity: 1, transform: 'translateX(0)' })),
-  ]),
-  transition(':leave', [
-    animate('200ms cubic-bezier(0.25,0.8,0.25,1)', style({ opacity: 0, transform: 'translateX(-32px)' })),
-  ]),
-]);
-
+/**
+ * Inscription d'une agence (SF-26, EX-PLT-008) : une demande que l'équipe Atlas étudie. Aucun mot
+ * de passe ici ; il se choisit depuis l'e-mail d'invitation, une fois l'agence créée.
+ */
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, AuthHeroComponent, DsButtonComponent],
-  templateUrl: './signup.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, RouterLink, AuthHeroComponent, DsButtonComponent, DsCheckboxComponent, DsInputComponent, DsSelectComponent, DsTextareaComponent],
   styleUrls: ['./signup.component.scss'],
-  animations: [slideAnimation],
-})
-export class SignupComponent implements OnInit {
-  /* ── State ── */
-  step: SignupStep = 'email';
-  isLoading = false;
-  errorMessage = '';
-  resendCooldown = 0;
-  resendTimer?: ReturnType<typeof setInterval>;
-
-  /* ── Forms ── */
-  emailForm!: FormGroup;
-  otpForm!: FormGroup;
-  orgForm!: FormGroup;
-
-  /* ── Selections ── */
-  selectedRole: UserRole | null = null;
-  readonly roleOptions = ROLE_OPTIONS;
-
-  /* ── Steps meta ── */
-  readonly steps: SignupStep[] = ['email', 'otp', 'role', 'org'];
-  get stepIndex(): number { return this.steps.indexOf(this.step); }
-  get progressPct(): number { return ((this.stepIndex + 1) / this.steps.length) * 100; }
-
-  /* ── Hero meta per step ── */
-  get heroConfig() {
-    const map: Record<SignupStep, { eyebrow: string; titleBefore: string; titleAccent: string; subtitle: string }> = {
-      email: { eyebrow: 'Inscription — Étape 1/4', titleBefore: 'Créez votre', titleAccent: 'compte',      subtitle: 'Commencez avec votre adresse e-mail professionnelle.' },
-      otp:   { eyebrow: 'Inscription — Étape 2/4', titleBefore: 'Vérifiez votre', titleAccent: 'identité',  subtitle: 'Un code à 6 chiffres a été envoyé à votre e-mail.' },
-      role:  { eyebrow: 'Inscription — Étape 3/4', titleBefore: 'Choisissez votre', titleAccent: 'profil',  subtitle: 'Votre rôle détermine les fonctionnalités disponibles.' },
-      org:   { eyebrow: 'Inscription — Étape 4/4', titleBefore: 'Votre', titleAccent: 'organisation',       subtitle: 'Configurez votre espace de travail Atlas Immobilier.' },
-    };
-    return map[this.step];
-  }
-
-  constructor(private fb: FormBuilder, private router: Router) {}
-
-  ngOnInit(): void {
-    this.emailForm = this.fb.group({
-      email:    ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(8), this.strongPassword]],
-    });
-    this.otpForm = this.fb.group({
-      code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]]
-    });
-    this.orgForm = this.fb.group({
-      orgName:  ['', [Validators.required, Validators.minLength(2)]],
-      orgId:    ['', [Validators.required, Validators.pattern(/^[A-Z0-9-]{3,20}$/)]],
-      phone:    ['', []],
-      city:     ['', []],
-    });
-    /* Auto-generate orgId from orgName */
-    this.orgForm.get('orgName')?.valueChanges.subscribe((name: string) => {
-      const slug = (name || '').toUpperCase().replace(/[^A-Z0-9]/g, '-').replace(/-+/g, '-').slice(0, 16);
-      this.orgForm.get('orgId')?.setValue(slug, { emitEvent: false });
-    });
-  }
-
-  /* ── Step navigation ── */
-  submitEmail(): void {
-    if (this.emailForm.invalid) { this.emailForm.markAllAsTouched(); return; }
-    this.isLoading = true;
-    this.errorMessage = '';
-    /* Simulate API call */
-    setTimeout(() => {
-      this.isLoading = false;
-      this.step = 'otp';
-      this.startResendCooldown();
-    }, 800);
-  }
-
-  submitOtp(): void {
-    if (this.otpForm.invalid) { this.otpForm.markAllAsTouched(); return; }
-    this.isLoading = true;
-    this.errorMessage = '';
-    setTimeout(() => {
-      this.isLoading = false;
-      /* Simulate wrong code for demo */
-      if (this.otpForm.value.code === '000000') {
-        this.errorMessage = 'Code invalide. Veuillez réessayer.';
-      } else {
-        this.step = 'role';
+  template: `
+    <ds-auth-hero eyebrow="Agences" titleBefore="Ouvrez votre" titleAccent="agence"
+      subtitle="Laissez vos coordonnées. L’équipe Atlas étudie votre demande et vous recontacte."
+      heroDisplay="Vos annonces, vos clients et vos visites au même endroit." heroSub="Essai gratuit de 14 jours, sans carte bancaire.">
+      @if (sent()) {
+        <div class="su-form" role="status">
+          <h2 class="su-title">Votre demande est envoyée</h2>
+          <p class="su-text">L’équipe Atlas vous recontacte à {{ form.email }} ou au {{ form.phone }}. Une fois l’agence créée, vous recevrez un e-mail pour choisir votre mot de passe.</p>
+          <p class="su-text"><a routerLink="/">Retour à l’accueil</a></p>
+        </div>
+      } @else {
+        <form class="su-form" (ngSubmit)="submit()" novalidate>
+          <ds-input label="Nom de l’agence" name="agencyName" autocomplete="organization" [(ngModel)]="form.agencyName" [error]="errors().agencyName ?? null"></ds-input>
+          <ds-input label="Ville" name="city" autocomplete="address-level2" [(ngModel)]="form.city" [error]="errors().city ?? null"></ds-input>
+          <div class="su-row">
+            <ds-input label="Prénom" name="firstName" autocomplete="given-name" [(ngModel)]="form.firstName" [error]="errors().firstName ?? null"></ds-input>
+            <ds-input label="Nom" name="lastName" autocomplete="family-name" [(ngModel)]="form.lastName" [error]="errors().lastName ?? null"></ds-input>
+          </div>
+          <ds-input label="E-mail professionnel" type="email" name="email" autocomplete="email" [(ngModel)]="form.email" [error]="errors().email ?? null"></ds-input>
+          <ds-input label="Téléphone" type="tel" name="phone" autocomplete="tel" placeholder="06 12 34 56 78" [(ngModel)]="form.phone" [error]="errors().phone ?? null"></ds-input>
+          <ds-select label="Taille de l’équipe (facultatif)" name="teamSize" [options]="sizes" [(ngModel)]="form.teamSize"></ds-select>
+          <ds-textarea label="Votre message (facultatif)" name="message" [rows]="3" [maxLength]="2000" [(ngModel)]="form.message"></ds-textarea>
+          <ds-checkbox name="consent" [(ngModel)]="form.consent" [error]="errors().consent ?? null"
+            label="J’accepte que l’équipe Atlas Immobilier utilise ces informations pour étudier ma demande et me recontacter."></ds-checkbox>
+          <p class="su-text"><a routerLink="/confidentialite">Politique de confidentialité</a></p>
+          @if (error()) { <p class="su-error" role="alert">{{ error() }}</p> }
+          <ds-button variant="marine" nativeType="submit" [loading]="busy()" [disabled]="busy()">Envoyer ma demande</ds-button>
+          <p class="su-text">Déjà un compte ? <a routerLink="/login">Se connecter</a></p>
+          <p class="su-text">Vous vendez ou louez votre bien ? <a routerLink="/proprietaire/inscription">Espace propriétaire</a></p>
+        </form>
       }
-    }, 700);
-  }
+    </ds-auth-hero>
+  `,
+})
+export class SignupComponent {
+  private readonly api = inject(PlatformApiService);
 
-  selectRole(role: UserRole): void {
-    this.selectedRole = role;
-  }
+  readonly sizes: DsSelectOption[] = [
+    { value: '', label: 'Non précisée' },
+    { value: '1-2', label: '1 à 2 personnes' },
+    { value: '3-10', label: '3 à 10 personnes' },
+    { value: '11-30', label: '11 à 30 personnes' },
+    { value: '30+', label: 'Plus de 30 personnes' },
+  ];
+  readonly form: AgencyRequestForm = {
+    agencyName: '', city: '', firstName: '', lastName: '', email: '', phone: '', teamSize: '', message: '', consent: false,
+  };
+  readonly errors = signal<FieldErrors<Field>>({});
+  readonly error = signal<string | null>(null);
+  readonly busy = signal(false);
+  readonly sent = signal(false);
 
-  submitRole(): void {
-    if (!this.selectedRole) { this.errorMessage = 'Veuillez sélectionner un rôle.'; return; }
-    this.errorMessage = '';
-    this.step = 'org';
-  }
-
-  submitOrg(): void {
-    if (this.orgForm.invalid) { this.orgForm.markAllAsTouched(); return; }
-    this.isLoading = true;
-    this.errorMessage = '';
-    setTimeout(() => {
-      this.isLoading = false;
-      /* Provision org and redirect */
-      const orgId = this.orgForm.value.orgId || 'ORG-001';
-      localStorage.setItem('org_id', orgId);
-      this.router.navigate(['/login'], { queryParams: { registered: 'true' } });
-    }, 1200);
-  }
-
-  resendCode(): void {
-    if (this.resendCooldown > 0) return;
-    this.startResendCooldown();
-  }
-
-  back(): void {
-    const prev: Record<SignupStep, SignupStep | null> = { email: null, otp: 'email', role: 'otp', org: 'role' };
-    const p = prev[this.step];
-    if (p) this.step = p;
-  }
-
-  /* ── Helpers ── */
-  get emailError(): string {
-    const c = this.emailForm.get('email');
-    if (c?.touched && c.errors?.['required']) return 'L\'e-mail est requis.';
-    if (c?.touched && c.errors?.['email']) return 'Adresse e-mail invalide.';
-    return '';
-  }
-
-  get passwordError(): string {
-    const c = this.emailForm.get('password');
-    if (c?.touched && c.errors?.['required']) return 'Le mot de passe est requis.';
-    if (c?.touched && c.errors?.['minlength']) return 'Minimum 8 caractères.';
-    if (c?.touched && c.errors?.['strongPassword']) return 'Doit contenir majuscule, chiffre et symbole.';
-    return '';
-  }
-
-  get maskedEmail(): string {
-    const raw = this.emailForm.value.email as string || '';
-    const [user, domain] = raw.split('@');
-    if (!user || !domain) return raw;
-    return `${user.slice(0, 2)}***@${domain}`;
-  }
-
-  private strongPassword(c: AbstractControl): ValidationErrors | null {
-    const v = c.value as string || '';
-    if (/^(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9])/.test(v)) return null;
-    return { strongPassword: true };
-  }
-
-  private startResendCooldown(): void {
-    clearInterval(this.resendTimer);
-    this.resendCooldown = 60;
-    this.resendTimer = setInterval(() => {
-      this.resendCooldown--;
-      if (this.resendCooldown <= 0) clearInterval(this.resendTimer);
-    }, 1000);
+  submit(): void {
+    const errors = missingFields<Field>(this.form, REQUIRED, ['email']);
+    if (!this.form.consent) errors.consent = 'Cochez la case pour que nous puissions vous répondre.';
+    this.errors.set(errors);
+    this.error.set(null);
+    if (Object.keys(errors).length || this.busy()) return;
+    this.busy.set(true);
+    const f = this.form;
+    this.api.submitRequest({
+      ...f, agencyName: f.agencyName.trim(), city: f.city.trim(), firstName: f.firstName.trim(), lastName: f.lastName.trim(),
+      email: f.email.trim(), phone: f.phone.trim(), message: f.message.trim(),
+    }).subscribe({
+      next: () => { this.busy.set(false); this.sent.set(true); },
+      error: (err) => { this.busy.set(false); this.error.set(serverMessage(err, 'La demande n’est pas partie. Vérifiez la connexion, puis recommencez.')); },
+    });
   }
 }

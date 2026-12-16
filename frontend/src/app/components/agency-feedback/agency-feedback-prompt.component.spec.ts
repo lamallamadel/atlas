@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { AgencyFeedbackPromptComponent } from './agency-feedback-prompt.component';
 import { AgencyFeedbackApiService, AgencyFeedbackPrompt } from '../../services/agency-feedback-api.service';
+import { clearSupport, startSupport } from '../../services/support-access';
 import { AuthService } from '../../services/auth.service';
 
 const CONSENT = 'J’accepte la publication.';
@@ -52,6 +53,13 @@ describe('AgencyFeedbackPromptComponent', () => {
     const el = await render({ due: true, consentText: CONSENT, review: null });
     expect(api.prompt).not.toHaveBeenCalled();
     expect(el.querySelector('.afb')).toBeNull();
+  });
+
+  it('ne demande rien à l’équipe Atlas entrée par un accès support', async () => {
+    startSupport({ orgId: 'AG-A', agencyName: 'A', openedAt: '', expiresAt: '', remainingSeconds: 60 });
+    await render({ due: true, consentText: CONSENT, review: null });
+    expect(api.prompt).not.toHaveBeenCalled();
+    clearSupport();
   });
 
   it('needs a rating before sending', async () => {

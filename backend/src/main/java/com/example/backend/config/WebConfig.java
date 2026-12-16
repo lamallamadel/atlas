@@ -17,15 +17,22 @@ public class WebConfig implements WebMvcConfigurer {
     private final ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider;
     private final ObjectProvider<com.example.backend.billing.SubscriptionGuard>
             subscriptionGuardProvider;
+    private final ObjectProvider<com.example.backend.platform.SuspensionGuard>
+            suspensionGuardProvider;
+    private final ObjectProvider<com.example.backend.platform.SupportAccessGuard>
+            supportGuardProvider;
 
     public WebConfig(
             ObjectProvider<HibernateFilterInterceptor> interceptorProvider,
             ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider,
-            ObjectProvider<com.example.backend.billing.SubscriptionGuard>
-                    subscriptionGuardProvider) {
+            ObjectProvider<com.example.backend.billing.SubscriptionGuard> subscriptionGuardProvider,
+            ObjectProvider<com.example.backend.platform.SuspensionGuard> suspensionGuardProvider,
+            ObjectProvider<com.example.backend.platform.SupportAccessGuard> supportGuardProvider) {
         this.interceptorProvider = interceptorProvider;
         this.featureInterceptorProvider = featureInterceptorProvider;
         this.subscriptionGuardProvider = subscriptionGuardProvider;
+        this.suspensionGuardProvider = suspensionGuardProvider;
+        this.supportGuardProvider = supportGuardProvider;
     }
 
     @Override
@@ -39,6 +46,18 @@ public class WebConfig implements WebMvcConfigurer {
         RequiresFeatureInterceptor features = featureInterceptorProvider.getIfAvailable();
         if (features != null) {
             registry.addInterceptor(features);
+        }
+        // Équipe Atlas dans une agence : accès support ouvert, en lecture seule.
+        com.example.backend.platform.SupportAccessGuard support =
+                supportGuardProvider.getIfAvailable();
+        if (support != null) {
+            registry.addInterceptor(support).order(Ordered.LOWEST_PRECEDENCE);
+        }
+        // Organisation suspendue par l'équipe Atlas : 403, avant toute autre règle de l'agence.
+        com.example.backend.platform.SuspensionGuard suspension =
+                suspensionGuardProvider.getIfAvailable();
+        if (suspension != null) {
+            registry.addInterceptor(suspension).order(Ordered.LOWEST_PRECEDENCE);
         }
         // Abonnement : lecture seule (402) après l'essai et le délai de grâce, une fois l'agence
         // vérifiée par l'intercepteur précédent.

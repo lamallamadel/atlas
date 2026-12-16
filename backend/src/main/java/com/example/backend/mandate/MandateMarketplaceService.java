@@ -26,6 +26,7 @@ import com.example.backend.mandate.MarketplaceViews.Thread;
 import com.example.backend.mandate.MarketplaceViews.ThreadMessage;
 import com.example.backend.owner.OwnerContext;
 import com.example.backend.owner.PlatformAlert;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.MandateProposalRepository;
 import com.example.backend.repository.MandateRepository;
 import com.example.backend.repository.MandateRequestRepository;
@@ -94,6 +95,8 @@ public class MandateMarketplaceService {
     private final MandateMatchingService matching;
     private final com.example.backend.repository.MandateInvitationRepository invitations;
 
+    private final SuspendedOrganizations suspended;
+
     public MandateMarketplaceService(
             OwnerContext ownerContext,
             MandateRequestRepository requests,
@@ -109,7 +112,9 @@ public class MandateMarketplaceService {
             ApplicationEventPublisher events,
             MandateMatchingService matching,
             com.example.backend.repository.MandateInvitationRepository invitations,
-            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl) {
+            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.matching = matching;
         this.invitations = invitations;
         this.ownerContext = ownerContext;
@@ -445,10 +450,12 @@ public class MandateMarketplaceService {
     @Transactional(readOnly = true)
     public List<AgencyRequest> market() {
         String agency = requireVerifiedAgency();
+        java.util.Set<String> hidden = suspended.orgIds();
         return requests
                 .findByStatusAndVisibilityOrderByOpenedAtDesc(MREQ_OPEN, MREQ_OPEN_MARKET)
                 .stream()
                 .filter(r -> !r.getExpiresAt().isBefore(LocalDateTime.now()))
+                .filter(r -> !hidden.contains(r.getOwnerOrgId()))
                 .filter(r -> agencies.covers(agency, r.getCity()))
                 .map(r -> views.agencyRequest(r, agency))
                 // Invitations d'abord, puis par pertinence (§ 5.1).
@@ -463,7 +470,9 @@ public class MandateMarketplaceService {
     @Transactional(readOnly = true)
     public List<AgencyRequest> directRequests() {
         String agency = requireVerifiedAgency();
+        java.util.Set<String> hidden = suspended.orgIds();
         return requests.findByTargetAgencyOrgIdOrderByCreatedAtDesc(agency).stream()
+                .filter(r -> !hidden.contains(r.getOwnerOrgId()))
                 .map(r -> views.agencyRequest(r, agency))
                 .toList();
     }
@@ -668,7 +677,9 @@ public class MandateMarketplaceService {
                 MREQ_OPEN_MARKET.equals(r.getVisibility())
                         && MREQ_OPEN.equals(r.getStatus())
                         && agencies.covers(agency, r.getCity());
-        if (!target && !proposed && !market) {
+        // Propriétaire suspendu (SF-26) : seule une agence déjà engagée garde la demande.
+        boolean hidden = !proposed && suspended.isSuspended(r.getOwnerOrgId());
+        if (hidden || (!target && !proposed && !market)) {
             throw notFound("Demande introuvable");
         }
         return r;

@@ -306,6 +306,21 @@ public class SubscriptionService {
                         });
     }
 
+    /** Ouvre l'essai d'une agence qui vient d'être créée par l'équipe Atlas. */
+    @Transactional
+    public void openTrial(String orgId) {
+        subscription(orgId);
+    }
+
+    /** Ligne d'une agence dans le suivi de la plateforme ; null si elle n'est pas facturable. */
+    @Transactional(readOnly = true)
+    public PlatformRow platformRow(String orgId) {
+        return platformRows().stream()
+                .filter(r -> r.orgId().equals(orgId))
+                .findFirst()
+                .orElse(null);
+    }
+
     private LocalDateTime trialEnd(OrganizationEntity org) {
         LocalDateTime start = org.getCreatedAt() != null ? org.getCreatedAt() : now();
         return start.plusDays(settings.trialDays());

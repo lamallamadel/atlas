@@ -7,6 +7,7 @@ import com.example.backend.entity.OutboundMessageEntity;
 import com.example.backend.entity.WhatsAppSessionWindow;
 import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.entity.enums.OutboundMessageStatus;
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.OutboundAttemptRepository;
 import com.example.backend.repository.OutboundMessageRepository;
@@ -254,6 +255,7 @@ public class WhatsAppDiagnosticsController {
                         description = "Access denied - Admin role required"),
                 @ApiResponse(responseCode = "401", description = "User is not authenticated")
             })
+    @PlatformAction("WHATSAPP_DRY_RUN")
     public ResponseEntity<WhatsAppDryRunResponse> dryRunSend(
             @Parameter(
                             description = "Dry run request with phone number and template",
@@ -543,6 +545,7 @@ public class WhatsAppDiagnosticsController {
                         description = "Access denied - Admin role required"),
                 @ApiResponse(responseCode = "401", description = "User is not authenticated")
             })
+    @PlatformAction(value = "WHATSAPP_QUOTA_TIER", org = "#orgId", target = "#tier")
     public ResponseEntity<Map<String, Object>> updateQuotaTier(
             @Parameter(description = "Organization ID", required = true) @RequestParam String orgId,
             @Parameter(description = "Quota tier (1-4)", required = true) @RequestParam

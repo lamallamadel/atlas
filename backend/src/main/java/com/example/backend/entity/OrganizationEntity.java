@@ -96,6 +96,10 @@ public class OrganizationEntity {
     @Column(name = "public_key", length = 16, unique = true)
     private String publicKey;
 
+    /** Suspendue par l'équipe Atlas depuis cette date (SF-26) ; vide = active. */
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -138,6 +142,18 @@ public class OrganizationEntity {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public LocalDateTime getSuspendedAt() {
+        return suspendedAt;
+    }
+
+    public void setSuspendedAt(LocalDateTime suspendedAt) {
+        this.suspendedAt = suspendedAt;
+    }
+
+    public boolean isSuspended() {
+        return suspendedAt != null;
     }
 
     public boolean isOwner() {

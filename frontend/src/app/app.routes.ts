@@ -66,6 +66,15 @@ export const routes: Routes = [
     ]
   },
 
+  // ── CONSOLE PLATEFORME — équipe Atlas (SF-26) ─────────────────
+  {
+    path: 'plateforme',
+    component: AppLayoutComponent,
+    canActivate: [AuthGuard, RoleGuard],
+    data: { roles: ['SUPER_ADMIN', 'MODERATOR'] },
+    loadChildren: () => import('./pages/plateforme/plateforme.routes').then(m => m.PLATEFORME_ROUTES)
+  },
+
   // ── ESPACE PRO — authenticated layout ─────────────────────────
   {
     path: 'pro',
@@ -284,38 +293,11 @@ export const routes: Routes = [
         canActivate: [RoleGuard],
         data: { animation: 'JourneyPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
       },
-      {
-        path: 'zones',
-        loadComponent: () => import('./pages/zones/marketplace-zones.component').then(m => m.MarketplaceZonesComponent),
-        canActivate: [RoleGuard],
-        data: { animation: 'ZonesPage', roles: ['SUPER_ADMIN'] }
-      },
-      {
-        path: 'usage-agences',
-        loadComponent: () => import('./pages/platform-adoption/platform-adoption.component').then(m => m.PlatformAdoptionComponent),
-        canActivate: [RoleGuard],
-        data: { animation: 'PlatformAdoptionPage', roles: ['SUPER_ADMIN'] }
-      },
-      {
-        path: 'abonnements',
-        loadComponent: () => import('./pages/billing/platform-billing.component').then(m => m.PlatformBillingComponent),
-        canActivate: [RoleGuard],
-        data: { animation: 'PlatformBillingPage', roles: ['SUPER_ADMIN'] }
-      },
-      {
-        // Parrainage (SF-14) : suivi par l'équipe Atlas ; le serveur répond 404 tant que le module est éteint.
-        path: 'parrainages',
-        loadComponent: () => import('./pages/referral/referral-admin.component').then(m => m.ReferralAdminComponent),
-        canMatch: [referralPagesOn],
-        canActivate: [RoleGuard],
-        data: { animation: 'ReferralAdminPage', roles: ['SUPER_ADMIN'] }
-      },
-      {
-        path: 'moderation',
-        loadComponent: () => import('./pages/moderation/owner-moderation.component').then(m => m.OwnerModerationComponent),
-        canActivate: [RoleGuard],
-        data: { animation: 'ModerationPage', roles: ['SUPER_ADMIN'] }
-      },
+      { path: 'zones', redirectTo: '/plateforme/zones', pathMatch: 'full' },
+      { path: 'usage-agences', redirectTo: '/plateforme/usage-agences', pathMatch: 'full' },
+      { path: 'abonnements', redirectTo: '/plateforme/abonnements', pathMatch: 'full' },
+      { path: 'parrainages', redirectTo: '/plateforme/parrainages', pathMatch: 'full' },
+      { path: 'moderation', redirectTo: '/plateforme/moderation', pathMatch: 'full' },
       {
         path: 'annonces',
         loadChildren: () => import('./pages/annonces/annonces.routes').then(m => m.ANNONCES_ROUTES),

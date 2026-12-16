@@ -170,8 +170,7 @@ public class OwnerAnnonceService {
                 || MOD_PENDING.equals(annonce.getModerationStatus())) {
             return toView(annonce);
         }
-        List<AnnoncePublicationService.Blocker> blockers =
-                publicationService.publicationBlockers(annonce);
+        List<AnnoncePublicationService.Blocker> blockers = ownerBlockers(annonce);
         if (!blockers.isEmpty()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -186,7 +185,10 @@ public class OwnerAnnonceService {
                 annonces.existsByOrgIdAndModerationStatus(annonce.getOrgId(), MOD_APPROVED);
         boolean suspicious =
                 annonce.getFraudScore() != null && annonce.getFraudScore() >= fraudThreshold;
-        if (trusted && !suspicious) {
+        // Suspendue par Atlas : la confiance acquise ne suffit plus, la modération relit
+        // (R-PLT-26).
+        boolean held = annonce.getPlatformHeldAt() != null;
+        if (trusted && !suspicious && !held) {
             annonceService.applyTransition(
                     annonce.getId(), AnnoncePublicationService.T_PUBLISH, null, null);
             annonce = annonces.findById(annonce.getId()).orElseThrow();
@@ -245,7 +247,7 @@ public class OwnerAnnonceService {
         List<String> blockers =
                 AnnonceStatus.normalize(a.getStatus()) == AnnonceStatus.PUBLISHED
                         ? List.of()
-                        : publicationService.publicationBlockers(a).stream()
+                        : ownerBlockers(a).stream()
                                 .map(AnnoncePublicationService.Blocker::message)
                                 .toList();
         return new OwnerAnnonceView(
@@ -260,6 +262,13 @@ public class OwnerAnnonceService {
                 a.getModerationNote(),
                 blockers,
                 mediaService.list(a.getId()));
+    }
+
+    /** Le blocage d'Atlas n'empêche pas de redemander : c'est la modération qui le lève. */
+    private List<AnnoncePublicationService.Blocker> ownerBlockers(Annonce annonce) {
+        return publicationService.publicationBlockers(annonce).stream()
+                .filter(b -> !AnnoncePublicationService.PLATFORM_HOLD.equals(b.code()))
+                .toList();
     }
 
     private static String text(String value, String fallback) {

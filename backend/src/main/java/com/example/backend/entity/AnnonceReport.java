@@ -66,6 +66,10 @@ public class AnnonceReport {
     @Column(name = "closed_by")
     private String closedBy;
 
+    /** Clos par l'équipe Atlas, et non par l'agence (SF-26). */
+    @Column(name = "closed_by_platform", nullable = false)
+    private boolean closedByPlatform;
+
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
 
@@ -162,6 +166,14 @@ public class AnnonceReport {
 
     public void setClosedBy(String closedBy) {
         this.closedBy = closedBy;
+    }
+
+    public boolean isClosedByPlatform() {
+        return closedByPlatform;
+    }
+
+    public void setClosedByPlatform(boolean closedByPlatform) {
+        this.closedByPlatform = closedByPlatform;
     }
 
     public LocalDateTime getClosedAt() {

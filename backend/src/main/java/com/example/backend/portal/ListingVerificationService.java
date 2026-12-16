@@ -5,6 +5,7 @@ import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.mandate.AgencyDirectoryService;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.mandate.PropertyListingService;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.AnnonceRepository;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -29,12 +30,16 @@ public class ListingVerificationService {
     private final OrgScope orgScope;
     private final String publicBaseUrl;
 
+    private final SuspendedOrganizations suspended;
+
     public ListingVerificationService(
             AnnonceRepository annonces,
             AgencyDirectoryService agencies,
             PropertyListingService listings,
             OrgScope orgScope,
-            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl) {
+            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.annonces = annonces;
         this.agencies = agencies;
         this.listings = listings;
@@ -62,6 +67,7 @@ public class ListingVerificationService {
     public PublicVerification check(Long annonceId) {
         Annonce a =
                 orgScope.unfiltered(() -> annonces.findById(annonceId))
+                        .filter(x -> !suspended.isSuspended(x.getOrgId()))
                         .orElseThrow(
                                 () ->
                                         new ResponseStatusException(

@@ -24,6 +24,14 @@ export function agencyRoleOf(auth: RoleSource): AgencyRole | null {
   return null;
 }
 
+/**
+ * Équipe Atlas sans rôle d'agence (modérateur, SF-26) : ni dossiers, ni abonnement, ni équipe. Les
+ * routes d'agence lui répondent 403, l'écran ne les appelle donc pas.
+ */
+export function isPlatformOnly(auth: RoleSource): boolean {
+  return auth.hasRole('MODERATOR') && agencyRoleOf(auth) === null;
+}
+
 export function isManagerOrAdmin(auth: RoleSource): boolean {
   const role = agencyRoleOf(auth);
   return role === 'ADMIN' || role === 'MANAGER';

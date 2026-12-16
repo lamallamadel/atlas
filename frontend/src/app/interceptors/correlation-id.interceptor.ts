@@ -1,10 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { AgencyAccessService } from '../services/agency-access.service';
 import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent, HttpErrorResponse, HttpContextToken } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { PAGE_LOADER, agencySheetUrl, clearSupport, supportSession } from '../services/support-access';
 import { NotificationService } from '../services/notification.service';
 import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
 
@@ -31,9 +32,17 @@ export function forbiddenMessage(detail?: string | null): string {
   return 'Votre rôle ne permet pas cette action. Demandez à un responsable de l’agence si vous en avez besoin.';
 }
 
+/** Refus qui touchent tout le compte : code du serveur → motif de la page d'accès refusé. */
+const ORG_REFUSALS: Readonly<Record<string, string>> = {
+  ORG_CLAIM_MISSING: 'agence',
+  ORG_MISMATCH: 'agence-differente',
+  ORG_SUSPENDED: 'suspendue',
+};
+
 @Injectable()
 export class CorrelationIdInterceptor implements HttpInterceptor {
   private pendingRequests = new Map<string, HttpRequest<any>>();
+  private readonly loadPage = inject(PAGE_LOADER);
 
   constructor(
     private notificationService: NotificationService,
@@ -108,13 +117,29 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         break;
 
       case 403: {
-        // Compte sans agence dans le jeton, ou agence différente : chaque écran serait refusé.
+        // Compte sans agence, agence différente ou organisation suspendue : tout écran serait refusé.
         // Une seule page qui explique, au lieu d'un avis « Accès refusé » à chaque requête.
         const code = typeof problemDetail?.['code'] === 'string' ? problemDetail['code'] : null;
-        if (code === 'ORG_CLAIM_MISSING' || code === 'ORG_MISMATCH') {
+        if (code === 'SUPPORT_READ_ONLY') {
+          this.toasts.blocked('Accès support en lecture seule : rien n’a été modifié dans cette agence.');
+          break;
+        }
+        const support = supportSession();
+        if (code === 'SUPPORT_ACCESS_REQUIRED' && support) {
+          // Accès expiré ou fermé ailleurs : tout l'écran serait refusé, on revient à la fiche.
+          clearSupport();
+          this.loadPage(agencySheetUrl(support.orgId, true));
+          break;
+        }
+        if (code === 'SUPPORT_ACCESS_REQUIRED') {
+          this.toasts.blocked('Ouvrez un accès support depuis la fiche de l’agence pour consulter ses données.');
+          break;
+        }
+        const reason = code ? ORG_REFUSALS[code] : undefined;
+        if (reason) {
           if (!this.router.url.startsWith('/access-denied')) {
             this.router.navigate(['/access-denied'], {
-              queryParams: { raison: code === 'ORG_CLAIM_MISSING' ? 'agence' : 'agence-differente' },
+              queryParams: { raison: reason },
               replaceUrl: true
             });
           }

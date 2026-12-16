@@ -1,0 +1,45 @@
+/* Tableaux de la console plateforme (SF-26) : organisations et journal. */
+.pf-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-space-3); align-items: end; }
+.pf-wrap { overflow-x: auto; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: var(--ds-text-sm); }
+.pf-table th,
+.pf-table td { text-align: start; vertical-align: top; padding: var(--ds-space-3) var(--ds-space-2); border-bottom: 1px solid var(--ds-border); color: var(--ds-text); }
+.pf-table thead th { font-size: var(--ds-text-xs); font-weight: 600; color: var(--ds-text-muted); white-space: nowrap; }
+.pf-name { display: block; font-weight: 600; }
+.pf-id { display: block; font-size: var(--ds-text-xs); font-weight: 400; color: var(--ds-text-muted); overflow-wrap: anywhere; }
+.pf-nowrap { white-space: nowrap; }
+.pf-decide { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 280px; }
+.pf-decide p { margin: 0; color: var(--ds-text-muted); }
+.pf-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); align-items: center; }
+.pf-pager { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); margin-top: var(--ds-space-3); color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Fiche d'agence, création et demandes (lot 2). */
+.pf-filters--top { align-items: start; }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--ds-space-4); }
+.pf-section { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.pf-section h2,
+.pf-modules legend { margin: 0; padding: 0; font-size: var(--ds-text-lg); font-weight: 700; color: var(--ds-text); }
+.pf-section p,
+.pf-modules p { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); max-width: 70ch; }
+.pf-modules { display: flex; flex-direction: column; gap: var(--ds-space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.pf-dl { margin: 0; display: grid; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text); }
+.pf-dl div { display: flex; justify-content: space-between; gap: var(--ds-space-3); }
+.pf-dl dt { color: var(--ds-text-muted); }
+.pf-dl dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+.pf-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text); }
+.pf-note { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); color: var(--ds-text); font-size: var(--ds-text-sm); }
+.pf-error { margin: 0; color: var(--ds-error); font-size: var(--ds-text-sm); }
+/* Lien dans le texte : sans la zone de 44 px centrée que le style global donne aux liens isolés. */
+.pf-link { align-self: flex-start; min-height: 24px !important; padding: 0 !important; color: var(--ds-text); font-size: var(--ds-text-sm); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pf-link:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
+.pf-block { display: block; font-weight: 400; overflow-wrap: anywhere; }
+.pf-message { display: block; max-width: 40ch; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Accueil « À traiter » (lot 4). */
+.pf-todo { margin: 0; padding: 0; list-style: none; }
+.pf-todo li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-4); padding: var(--ds-space-3) 0; border-bottom: 1px solid var(--ds-border); }
+.pf-todo li:last-child { border-bottom: 0; }
+.pf-todo__text { flex: 1 1 260px; min-width: 0; }
+.pf-todo__age { flex: 0 0 170px; font-size: var(--ds-text-sm); color: var(--ds-text-muted); text-align: end; }
+@media (max-width: 640px) { .pf-todo__age { flex-basis: auto; text-align: start; } }

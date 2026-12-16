@@ -53,6 +53,14 @@ describe('AccessDeniedComponent', () => {
     expect(el.textContent).not.toContain('Aller à mon espace');
   });
 
+  it('explique la suspension sans proposer l’espace de travail', () => {
+    const el: HTMLElement = create({ raison: 'suspendue' }).nativeElement;
+
+    expect(el.querySelector('h1')?.textContent).toContain('Le compte de votre organisation est suspendu');
+    expect(el.textContent).toContain('Vos données sont conservées. Contactez l’équipe Atlas pour en savoir plus.');
+    expect(el.textContent).not.toContain('Aller à mon espace');
+  });
+
   it('nomme la page et les rôles exigés, et le bouton mène à l’espace du compte', () => {
     const fixture = create({ raison: 'role', page: '/pro/reports?x=1', roles: 'ADMIN,MANAGER' },
       { username: 'agent1', roles: ['AGENT'], orgId: 'ORG-001' });

@@ -1,12 +1,15 @@
 package com.example.backend.messagequota;
 
+import com.example.backend.platform.PlatformAction;
 import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-/** Messages inclus : l'agence lit son compteur ; l'équipe Atlas pose le mode et ajoute les packs. */
+/**
+ * Messages inclus : l'agence lit son compteur ; l'équipe Atlas pose le mode et ajoute les packs.
+ */
 @RestController
 @Tag(name = "Messages inclus", description = "Quota mensuel des messages WhatsApp et SMS")
 public class MessageQuotaController {
@@ -37,6 +40,7 @@ public class MessageQuotaController {
     @PutMapping("/api/v1/admin/message-quota/{orgId}/mode")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(summary = "Compte de l'agence (hors quota) ou compte Atlas (quota du palier)")
+    @PlatformAction(value = "MESSAGE_QUOTA_MODE", org = "#orgId")
     public MessageQuotaService.Status mode(
             @PathVariable String orgId, @RequestBody ModeRequest body) {
         return quota.setModes(
@@ -46,6 +50,7 @@ public class MessageQuotaController {
     @PostMapping("/api/v1/admin/message-quota/{orgId}/packs")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Operation(summary = "Pack payé : 500 messages de plus ce mois (paiement non branché)")
+    @PlatformAction(value = "MESSAGE_QUOTA_PACK", org = "#orgId")
     public MessageQuotaService.Status packs(
             @PathVariable String orgId, @RequestBody(required = false) PackRequest body) {
         return quota.addPacks(orgId, body == null || body.count() == null ? 1 : body.count());

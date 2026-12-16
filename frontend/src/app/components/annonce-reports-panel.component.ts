@@ -53,7 +53,7 @@ import { serverMessage } from './annonce-publication-panel.component';
               } @else {
                 <p class="rep-muted">
                   {{ r.resolution === 'ANNONCE_SUSPENDED' ? 'Annonce suspendue' : 'Écarté' }}
-                  @if (r.closedBy) { par {{ r.closedBy }} }
+                  @if (r.closedBy) { par {{ r.closedBy === 'Équipe Atlas' ? 'l’équipe Atlas' : r.closedBy }} }
                   @if (r.closedAt) { le {{ r.closedAt | date:'dd/MM/yyyy' }} }
                 </p>
               }

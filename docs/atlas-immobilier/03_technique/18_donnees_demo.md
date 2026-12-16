@@ -49,7 +49,7 @@ Le seed ne touche pas aux organisations existantes (ORG-001, ORG-002, `default`)
 
 ## Se connecter
 
-Page `/login`, bloc **Comptes démo**, visible hors build de production. Il contient cinq boutons rapides (agent, manager et directeur de l'Agence du Détroit, propriétaire Nadia I., super-admin), plus une liste de tous les comptes. Le propriétaire arrive sur `/proprietaire`, le super-admin sur `/pro/moderation`, les autres sur le tableau de bord.
+Page `/login`, bloc **Comptes démo**, visible hors build de production. Il contient cinq boutons rapides (agent, manager et directeur de l'Agence du Détroit, propriétaire Nadia I., super-admin), plus une liste de tous les comptes. Le propriétaire arrive sur `/proprietaire`, le super-admin et le modérateur sur `/plateforme/moderation`, les autres sur le tableau de bord.
 
 Le bouton fabrique un jeton `mock-demo-<en-tête base64url>.<charge base64url>.demo`. La charge porte `sub`, `roles`, `org_id`, `name`, `email`. Le backend ne l'accepte qu'**en mode mock** (`issuer-uri` vide ou `mock`) : avec Keycloak, il est rejeté comme n'importe quel jeton invalide. Seuls `sub`, `roles`, `org_id`, `name`, `given_name`, `family_name`, `preferred_username`, `email` et `phone_number` sont repris ; le jeton expire 8 h après l'appel. Les anciens boutons « Mock User » / « Mock Admin » (ORG-001) sont inchangés.
 
@@ -59,7 +59,7 @@ Organisations `DEMO-*`. Chaque agence a un directeur (`ADMIN`), un manager (`MAN
 
 | Agence | Comptes |
 | --- | --- |
-| Plateforme (`DEMO-PLATFORM`) | Super-admin Atlas : Équipe Atlas (`demo-superadmin`) |
+| Plateforme (`DEMO-PLATFORM`) | Super-admin Atlas : Équipe Atlas (`demo-superadmin`) ; Modérateur Atlas : Nadia Filali (`demo-moderateur`) |
 | Agence du Détroit (`DEMO-DETROIT`) | Directeur : Hassan Amrani (`demo-detroit-directeur`) ; Manager : Samira Bennis (`demo-detroit-manager`) ; Agent : Yassine Alaoui (`demo-detroit-agent1`) ; Agent : Imane Zerouali (`demo-detroit-agent2`) |
 | Tanger Immo Conseil (`DEMO-TANGERIMMO`) | Directeur : Mustapha El Khattabi (`demo-tangerimmo-directeur`) ; Manager : Khadija Ouazzani (`demo-tangerimmo-manager`) ; Agent : Anas Bakkali (`demo-tangerimmo-agent1`) ; Agent : Houda Rifi (`demo-tangerimmo-agent2`) |
 | Iberia Habitat (`DEMO-IBERIA`) | Directeur : Driss Benmoussa (`demo-iberia-directeur`) ; Manager : Najat El Amrani (`demo-iberia-manager`) ; Agent : Mehdi Ouahbi (`demo-iberia-agent1`) ; Agent : Sara Tahiri (`demo-iberia-agent2`) |

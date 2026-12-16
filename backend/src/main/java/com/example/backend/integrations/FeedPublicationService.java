@@ -4,6 +4,7 @@ import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.integrations.IntegrationFeedEntity.Kind;
+import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.service.SyndicationService;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -35,12 +36,16 @@ public class FeedPublicationService {
     private final ZoneId zone;
     private final String publicBaseUrl;
 
+    private final SuspendedOrganizations suspended;
+
     public FeedPublicationService(
             IntegrationFeedRepository feeds,
             SyndicationService syndication,
             EntityManager em,
             @Value("${atlas.visits.zone:Africa/Casablanca}") String zone,
-            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl) {
+            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
+            SuspendedOrganizations suspended) {
+        this.suspended = suspended;
         this.feeds = feeds;
         this.syndication = syndication;
         this.em = em;
@@ -59,6 +64,9 @@ public class FeedPublicationService {
             return Optional.empty();
         }
         IntegrationFeedEntity feed = found.get();
+        if (suspended.isSuspended(feed.getOrgId())) {
+            return Optional.empty();
+        }
         FeedContent content =
                 switch (feed.getKind()) {
                     case MUBAWAB ->
