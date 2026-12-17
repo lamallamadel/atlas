@@ -74,9 +74,8 @@ public class OwnerSignupService {
         if (isBlank(request.firstName()) || isBlank(request.lastName())) {
             throw bad("NAME_REQUIRED: indiquez votre prénom et votre nom.");
         }
-        if (request.password() == null || request.password().length() < 8) {
-            throw bad("PASSWORD_TOO_SHORT: 8 caractères au moins.");
-        }
+        // Mêmes règles que le realm : sinon Keycloak refuserait le compte après la vérification.
+        OwnerPasswords.check(request.password(), phone.substring(1), request.email());
         if (organizations.existsByOwnerPhone(phone)) {
             throw alreadyRegistered();
         }

@@ -75,6 +75,10 @@ public class KeycloakOwnerDirectory implements OwnerDirectory {
                         HttpStatus.CONFLICT,
                         "ACCOUNT_EXISTS: un compte existe déjà pour ce numéro.");
             }
+            if (response.getStatus() == 400) {
+                // Politique de mot de passe du realm (longueur, historique…) : à dire à la personne.
+                throw OwnerPasswords.rejected();
+            }
             if (response.getStatus() != 201) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY, "DIRECTORY_ERROR: création du compte impossible.");
@@ -100,6 +104,35 @@ public class KeycloakOwnerDirectory implements OwnerDirectory {
                     HttpStatus.BAD_GATEWAY, "DIRECTORY_ERROR: création du compte impossible.");
         }
         return userId;
+    }
+
+    @Override
+    public void resetPassword(String userId, String password) {
+        Keycloak client = keycloak.getIfAvailable();
+        if (client == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "DIRECTORY_UNAVAILABLE: annuaire indisponible.");
+        }
+        CredentialRepresentation credential = new CredentialRepresentation();
+        credential.setType(CredentialRepresentation.PASSWORD);
+        credential.setValue(password);
+        credential.setTemporary(false);
+        var user = client.realm(realm).users().get(userId);
+        try {
+            user.resetPassword(credential);
+        } catch (jakarta.ws.rs.BadRequestException e) {
+            throw OwnerPasswords.rejected();
+        } catch (NotFoundException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY, "DIRECTORY_ERROR: compte introuvable dans l'annuaire.");
+        }
+        try {
+            // Toutes les sessions du compte : un appareil perdu ou prêté n'y a plus accès.
+            user.logout();
+        } catch (RuntimeException e) {
+            log.warn("Sessions du compte {} non fermées après le changement de mot de passe", userId, e);
+        }
     }
 
     private static RoleRepresentation ownerRole(RealmResource realm) {

@@ -12,6 +12,7 @@ import { TaskListComponent } from './components/task-list.component';
 import { CalendarViewComponent } from './components/calendar-view.component';
 import { SettingsPageComponent } from './components/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
+import { onboardingGuard } from './guards/onboarding.guard';
 import { RoleGuard } from './guards/role.guard';
 import { captureReferral, referralPagesOn } from './pages/vitrine/shared/vitrine-referral';
 
@@ -44,6 +45,11 @@ export const routes: Routes = [
       {
         path: 'proprietaire/inscription',
         loadComponent: () => import('./pages/owner/owner-signup.component').then(m => m.OwnerSignupComponent)
+      },
+      // Mot de passe oublié d'un propriétaire : code par SMS (son identifiant est son téléphone).
+      {
+        path: 'proprietaire/mot-de-passe',
+        loadComponent: () => import('./pages/owner/owner-password-reset.component').then(m => m.OwnerPasswordResetComponent)
       },
       {
         path: 'proprietaire',
@@ -81,12 +87,19 @@ export const routes: Routes = [
     path: 'pro',
     component: AppLayoutComponent,
     canActivate: [AuthGuard],
+    // Mise en route : une étape bloquante (coordonnées de l'agence, téléphone) passe avant le reste.
+    canActivateChild: [onboardingGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       {
         path: 'dashboard',
         loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent),
         data: { animation: 'DashboardPage' }
+      },
+      {
+        path: 'mise-en-route',
+        loadComponent: () => import('./pages/mise-en-route/mise-en-route.component').then(m => m.MiseEnRouteComponent),
+        data: { animation: 'MiseEnRoutePage' }
       },
       // Bienvenue de l'essai : liste de démarrage et ressources (ouverte depuis la carte de l'accueil).
       {

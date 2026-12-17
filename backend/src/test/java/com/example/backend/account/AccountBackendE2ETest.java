@@ -49,9 +49,14 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private UserProfileRepository profiles;
     @Autowired private DossierRepository dossiers;
     @Autowired private BackendE2ETestDataBuilder testDataBuilder;
+    @Autowired private com.example.backend.voice.VoiceProviderConfigRepository voiceConfigs;
+    @Autowired private com.example.backend.billing.AgencySubscriptionRepository subscriptions;
+    @Autowired private com.example.backend.support.AgencyStates agencyStates;
 
     @AfterEach
     void cleanUp() {
+        voiceConfigs.findByOrgId(ORG).ifPresent(voiceConfigs::delete);
+        subscriptions.findByOrgId(ORG).ifPresent(subscriptions::delete);
         organizations.findByOrgId(ORG).ifPresent(organizations::delete);
         profiles.deleteAll(profiles.findByOrgId(ORG));
     }
@@ -69,6 +74,68 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
             String url, byte[] bytes, String type) {
         return multipart(HttpMethod.PUT, url)
                 .file(new MockMultipartFile("file", "image", type, bytes));
+    }
+
+    // ── Mise en route (docs/PLAN_AUTH_ONBOARDING.md, phase 2) ─────────────────────
+
+    @Test
+    void anAdminWithoutCityOrPhoneIsAskedForTheAgencyInformationUntilTheyAreSaved()
+            throws Exception {
+        agency(false);
+
+        mockMvc.perform(as(get("/api/v1/me"), "u-admin", "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.onboarding.persona").value("AGENCY_ADMIN"))
+                .andExpect(jsonPath("$.onboarding.pending[0]").value("AGENCY_INFO"))
+                .andExpect(jsonPath("$.onboarding.next").value("/pro/mise-en-route"));
+        // Un agent de la même agence n'a rien à faire : l'étape est celle de l'administrateur.
+        mockMvc.perform(as(get("/api/v1/me"), "u-agent", "PRO"))
+                .andExpect(jsonPath("$.onboarding.persona").value("AGENCY_MEMBER"))
+                .andExpect(jsonPath("$.onboarding.pending").isEmpty());
+
+        json(
+                        as(put("/api/v1/agency/identity"), "u-admin", "ADMIN"),
+                        "{\"name\":\"Agence du Port\",\"city\":\"Tanger\","
+                                + "\"phone\":\"+212 5 39 00 00 00\"}")
+                .andExpect(status().isOk());
+
+        mockMvc.perform(as(get("/api/v1/me"), "u-admin", "ADMIN"))
+                .andExpect(jsonPath("$.onboarding.pending").isEmpty())
+                .andExpect(jsonPath("$.onboarding.next").doesNotExist());
+    }
+
+    @Test
+    void withTwilioCallsAMemberWithoutAPhoneMustGiveOne() throws Exception {
+        agency(false);
+        com.example.backend.voice.VoiceProviderConfig voice =
+                new com.example.backend.voice.VoiceProviderConfig();
+        voice.setOrgId(ORG);
+        voice.setAccountSid("AC00000000000000000000000000000000");
+        voice.setAuthToken("secret");
+        voice.setCallerNumber("+212500000000");
+        voice.setEnabled(true);
+        voiceConfigs.save(voice);
+
+        mockMvc.perform(as(get("/api/v1/me"), "u-agent", "PRO"))
+                .andExpect(jsonPath("$.onboarding.pending[0]").value("PROFILE_PHONE"));
+
+        json(as(put("/api/v1/me"), "u-agent", "PRO"), "{\"phone\":\"+212 6 61 23 45 67\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.onboarding.pending").isEmpty());
+    }
+
+    @Test
+    void aReadOnlyAgencyOrTheAtlasTeamIsNeverHeldByTheOnboarding() throws Exception {
+        agency(false);
+        agencyStates.readOnly(ORG);
+
+        // Lecture seule : l'étape ne pourrait pas être enregistrée (402), elle n'est pas imposée.
+        mockMvc.perform(as(get("/api/v1/me"), "u-admin", "ADMIN"))
+                .andExpect(jsonPath("$.onboarding.persona").value("AGENCY_ADMIN"))
+                .andExpect(jsonPath("$.onboarding.pending").isEmpty());
+        mockMvc.perform(as(get("/api/v1/me"), "u-atlas", "SUPER_ADMIN"))
+                .andExpect(jsonPath("$.onboarding.persona").value("PLATFORM"))
+                .andExpect(jsonPath("$.onboarding.pending").isEmpty());
     }
 
     @Test

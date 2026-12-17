@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class PhoneVerificationService {
 
     public static final String PURPOSE_OWNER_SIGNUP = "OWNER_SIGNUP";
+    public static final String PURPOSE_OWNER_PASSWORD_RESET = "OWNER_PASSWORD_RESET";
 
     private static final SecureRandom RANDOM = new SecureRandom();
 

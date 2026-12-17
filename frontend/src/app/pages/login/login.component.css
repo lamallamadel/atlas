@@ -203,3 +203,15 @@
   flex: 1;
   min-width: 0;
 }
+
+.login-owner-help {
+  margin: var(--ds-space-3, 12px) 0 0;
+  text-align: center;
+  font-size: var(--ds-text-sm, 0.875rem);
+  color: var(--ds-text-muted);
+}
+
+.login-owner-help a {
+  color: var(--ds-marine);
+  text-decoration: underline;
+}

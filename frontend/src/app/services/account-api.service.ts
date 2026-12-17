@@ -24,6 +24,18 @@ export interface Account {
   /** Couleurs de marque de l'agence (SF-13) ; null : celles d'Atlas. */
   brandColor?: string | null;
   accentColor?: string | null;
+  /** Mise en route : étapes bloquantes calculées par le serveur (vide : rien à faire). */
+  onboarding?: Onboarding | null;
+}
+
+/** Étape bloquante de la mise en route (docs/PLAN_AUTH_ONBOARDING.md, phase 2). */
+export type OnboardingStep = 'AGENCY_INFO' | 'PROFILE_PHONE';
+
+export interface Onboarding {
+  persona: 'AGENCY_ADMIN' | 'AGENCY_MEMBER' | 'PLATFORM';
+  pending: OnboardingStep[];
+  /** Écran de l'étape en cours ; null quand rien n'attend. */
+  next: string | null;
 }
 
 /** L'écran affiche lui-même l'erreur : pas de seconde notification globale. */

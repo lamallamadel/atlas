@@ -117,6 +117,7 @@ services:
     volumes:
       - ./scripts/keycloak-stage-setup.sh:/opt/atlas/keycloak-stage-setup.sh:ro
       - ./scripts/keycloak-realm-hardening.sh:/opt/atlas/keycloak-realm-hardening.sh:ro
+      - ./keycloak/user-profile.json:/opt/atlas/user-profile.json:ro
     depends_on:
       keycloak:
         condition: service_healthy

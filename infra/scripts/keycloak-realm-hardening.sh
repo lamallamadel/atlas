@@ -16,6 +16,8 @@
 #   SMTP_HOST, SMTP_PORT, SMTP_FROM, SMTP_USER, SMTP_PASSWORD, SMTP_STARTTLS, SMTP_SSL
 #                       envoi des e-mails (invitations, mot de passe oublié) ; rien n'est changé si
 #                       SMTP_HOST est vide
+#   USER_PROFILE_FILE   profil utilisateur du realm (défaut : /opt/atlas/user-profile.json, copie de
+#                       infra/keycloak/user-profile.json) ; ignoré s'il est absent
 set -euo pipefail
 
 KCADM=/opt/keycloak/bin/kcadm.sh
@@ -127,6 +129,15 @@ log "Client ${CLIENT_ID} : code + PKCE S256 seulement, adresses exactes (${APP_U
     -s "webOrigins=${origin_json}" \
     -s 'attributes."pkce.code.challenge.method"=S256' \
     -s "attributes.\"post.logout.redirect.uris\"=${logout_attr}"
+
+# Profil utilisateur (Keycloak 24) : l'e-mail n'est pas obligatoire. Un propriétaire s'inscrit avec
+# son téléphone, l'e-mail est facultatif (plan, décision 4) ; obligatoire, Keycloak bloquerait sa
+# connexion (« Account is not fully set up ») ou lui imposerait un e-mail.
+PROFILE_FILE="${USER_PROFILE_FILE:-/opt/atlas/user-profile.json}"
+if [ -f "$PROFILE_FILE" ]; then
+    log "Profil utilisateur : e-mail facultatif."
+    "$KCADM" update users/profile -r "$REALM" -f "$PROFILE_FILE" >/dev/null
+fi
 
 # OWNER est créé par le backend à la première inscription d'un propriétaire : sans lui ici, il
 # manquerait à la liste des rôles autorisés dans le jeton.

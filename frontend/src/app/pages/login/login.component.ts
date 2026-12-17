@@ -1,5 +1,5 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 import { AuthHeroComponent } from '../../design-system/patterns/auth-hero/auth-hero.component';
@@ -12,7 +12,7 @@ import { sessionNotice } from '../../utils/auth-session';
     selector: 'app-login',
     templateUrl: './login.component.html',
     styleUrls: ['./login.component.css'],
-    imports: [FormsModule, ReactiveFormsModule, AuthHeroComponent]
+    imports: [FormsModule, ReactiveFormsModule, RouterLink, AuthHeroComponent]
 })
 export class LoginComponent implements OnInit {
   loginForm: FormGroup;

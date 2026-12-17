@@ -54,14 +54,14 @@ type Step = 'phone' | 'details' | 'done';
                 <ds-input label="Nom" name="lastName" [(ngModel)]="lastName" required></ds-input>
               </div>
               <ds-input label="E-mail (facultatif)" type="email" name="email" prefixIcon="mail" [(ngModel)]="email" email></ds-input>
-              <ds-input label="Mot de passe (8 caractères au moins)" type="password" name="password" prefixIcon="lock" [(ngModel)]="password" required minlength="8"></ds-input>
+              <ds-input label="Mot de passe (10 caractères au moins)" type="password" name="password" prefixIcon="lock" [(ngModel)]="password" required minlength="10"></ds-input>
               <ds-checkbox [checked]="acceptTerms" (checkedChange)="acceptTerms = $event"
                 label="J'accepte les conditions d'utilisation et la politique de confidentialité"></ds-checkbox>
               <p class="os-legal">Vos coordonnées ne sont jamais affichées sur le portail. Elles ne sont transmises à une agence que si vous acceptez sa proposition.
                 <a routerLink="/confidentialite">Confidentialité</a></p>
               @if (error()) { <p class="os-error" role="alert">{{ error() }}</p> }
               <ds-button variant="marine" nativeType="submit" [loading]="busy()"
-                [disabled]="busy() || !!fd.invalid || !acceptTerms || password.length < 8">Créer mon compte</ds-button>
+                [disabled]="busy() || !!fd.invalid || !acceptTerms || password.length < 10">Créer mon compte</ds-button>
             </form>
           }
           @case ('done') {
@@ -76,7 +76,8 @@ type Step = 'phone' | 'details' | 'done';
       </ds-card>
 
       @if (step() !== 'done') {
-        <p class="os-footnote">Déjà inscrit ? <button type="button" class="os-link" (click)="login()">Se connecter</button></p>
+        <p class="os-footnote">Déjà inscrit ? <button type="button" class="os-link" (click)="login()">Se connecter</button>
+          · <a class="os-link" routerLink="/proprietaire/mot-de-passe">Mot de passe oublié</a></p>
       }
     </div>
   `,

@@ -65,7 +65,8 @@ public class AccountService {
             String agencyName,
             boolean agencyVerified,
             String brandColor,
-            String accentColor) {}
+            String accentColor,
+            OnboardingState.Onboarding onboarding) {}
 
     public record ProfileUpdate(String phone, String bio) {}
 
@@ -105,6 +106,13 @@ public class AccountService {
     private final DossierRepository dossiers;
     private final com.example.backend.repository.AgencyProfileRepository agencyProfiles;
     private com.example.backend.branding.AgencyBrandService brands;
+
+    private OnboardingState onboarding;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOnboarding(OnboardingState onboarding) {
+        this.onboarding = onboarding;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     void setBrands(com.example.backend.branding.AgencyBrandService brands) {
@@ -181,7 +189,8 @@ public class AccountService {
                 agencyName(org, orgId),
                 org != null && org.isVerified(),
                 org == null ? null : org.getBrandColor(),
-                org == null ? null : org.getAccentColor());
+                org == null ? null : org.getAccentColor(),
+                onboarding == null ? null : onboarding.of(org, orgId, phone));
     }
 
     @Transactional

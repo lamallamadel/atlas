@@ -9,6 +9,13 @@ public interface OwnerDirectory {
      */
     String createOwner(OwnerAccount account);
 
+    /**
+     * Remplace le mot de passe du compte et ferme toutes ses sessions (un appareil volé ou prêté
+     * perd l'accès). Lève 400 {@code PASSWORD_REJECTED} si la politique de l'annuaire le refuse
+     * (par exemple un des derniers mots de passe).
+     */
+    void resetPassword(String userId, String password);
+
     record OwnerAccount(
             String username,
             String phone,

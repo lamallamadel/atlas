@@ -235,15 +235,22 @@ w("""-- ========================================================================
 
 w("-- Organisations : agences, propriétaires, plateforme")
 rows = []
-for a in AGENCIES:
+# Ville et téléphone de contact : sans eux, l'administrateur passerait d'abord par la mise en route
+# (docs/PLAN_AUTH_ONBOARDING.md, phase 2). Numéros fictifs, indicatif fixe de la ville.
+CITY_DIAL = {"Tanger": "5 39", "Casablanca": "5 22", "Rabat": "5 37", "Marrakech": "5 24"}
+for i, a in enumerate(AGENCIES, start=1):
+    city = a["zones"][0][0]
     rows.append(dict(org_id=q(a["org"]), org_type=q("AGENCY"), display_name=q(a["name"]), verified=q(a["verified"]),
+                     city=q(city), contact_phone=q(f"+212 {CITY_DIAL.get(city, '5 22')} 00 00 {i:02d}"),
                      owner_user_id="NULL", owner_phone="NULL", terms_version="NULL", terms_accepted_at="NULL",
                      created_at=ago(400 if a["verified"] else 20), updated_at=ago(1)))
 for n, o in OWN.items():
     rows.append(dict(org_id=q(o["org"]), org_type=q("OWNER"), display_name=q(o["display"]), verified=q(n in ("01", "03", "05", "07")),
+                     city="NULL", contact_phone="NULL",
                      owner_user_id=q(o["sub"]), owner_phone=q(o["phone"]), terms_version=q("2026-11-25"),
                      terms_accepted_at=ago(60 - int(n)), created_at=ago(60 - int(n)), updated_at=ago(1)))
 rows.append(dict(org_id=q("DEMO-PLATFORM"), org_type=q("AGENCY"), display_name=q("Atlas — équipe plateforme"), verified=q(True),
+                 city="NULL", contact_phone="NULL",
                  owner_user_id="NULL", owner_phone="NULL", terms_version="NULL", terms_accepted_at="NULL", created_at=ago(500), updated_at=ago(1)))
 insert("organization", rows)
 w("-- Kech Immo Nouvelle (non vérifiée) a déposé sa demande de vérification : elle attend l'équipe Atlas")

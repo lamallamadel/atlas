@@ -2,6 +2,8 @@ package com.example.backend.owner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -260,6 +262,108 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
                                 "password", "motdepasse-solide",
                                 "acceptTerms", false))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- Mot de passe oublié par SMS (PLAN_AUTH_ONBOARDING, phase 2) ----------
+
+    private static final String RESET = "/api/v1/portal/owner/password-reset";
+
+    @Test
+    void anOwnerResetsTheirPasswordWithASmsCode_andAllSessionsAreClosed() throws Exception {
+        signup("0661223344");
+        sentCodes.clear();
+
+        postJson(RESET + "/start", Map.of("phone", "06 61 22 33 44"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("CODE_SENT_IF_ACCOUNT"));
+        assertThat(sentCodes).hasSize(1);
+
+        // Règle locale non suivie : refusé avant le code, qui reste utilisable.
+        postJson(
+                        RESET + "/complete",
+                        Map.of("phone", "0661223344", "code", sentCodes.get(0), "password", "court"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("10")));
+        postJson(
+                        RESET + "/complete",
+                        Map.of(
+                                "phone", "0661223344",
+                                "code", sentCodes.get(0),
+                                "password", "212661223344"))
+                .andExpect(status().isBadRequest());
+        verify(ownerDirectory, never()).resetPassword(any(), any());
+
+        postJson(
+                        RESET + "/complete",
+                        Map.of(
+                                "phone", "0661223344",
+                                "code", sentCodes.get(0),
+                                "password", "nouveau-mot-de-passe"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PASSWORD_CHANGED"));
+        verify(ownerDirectory).resetPassword("kc-owner-1", "nouveau-mot-de-passe");
+
+        // Le code ne sert qu'une fois.
+        postJson(
+                        RESET + "/complete",
+                        Map.of(
+                                "phone", "0661223344",
+                                "code", sentCodes.get(0),
+                                "password", "encore-un-autre-mdp"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anUnknownNumberGetsTheSameAnswerButNoCode() throws Exception {
+        postJson(RESET + "/start", Map.of("phone", "0699887766"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("CODE_SENT_IF_ACCOUNT"));
+        assertThat(sentCodes).isEmpty();
+
+        postJson(
+                        RESET + "/complete",
+                        Map.of("phone", "0699887766", "code", "123456", "password", "nouveau-mdp-123"))
+                .andExpect(status().isBadRequest());
+        postJson(RESET + "/start", Map.of("phone", "12")).andExpect(status().isBadRequest());
+        verify(ownerDirectory, never()).resetPassword(any(), any());
+    }
+
+    @Test
+    void aPasswordRefusedByTheDirectoryIsReportedAsSuch() throws Exception {
+        signup("0661223344");
+        sentCodes.clear();
+        org.mockito.Mockito.doThrow(OwnerPasswords.rejected())
+                .when(ownerDirectory)
+                .resetPassword(any(), any());
+
+        postJson(RESET + "/start", Map.of("phone", "0661223344")).andExpect(status().isAccepted());
+        postJson(
+                        RESET + "/complete",
+                        Map.of(
+                                "phone", "0661223344",
+                                "code", sentCodes.get(0),
+                                "password", "un-ancien-mot-de-passe"))
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(org.hamcrest.Matchers.containsString("PASSWORD_REJECTED")));
+    }
+
+    @Test
+    void signupAppliesTheSamePasswordRulesAsTheDirectory() throws Exception {
+        postJson("/api/v1/portal/owner/signup/start", Map.of("phone", "0612345678"))
+                .andExpect(status().isAccepted());
+        postJson(
+                        "/api/v1/portal/owner/signup/complete",
+                        Map.of(
+                                "phone", "0612345678",
+                                "code", sentCodes.get(0),
+                                "firstName", "Nadia",
+                                "lastName", "Idrissi",
+                                "password", "neufcarac",
+                                "acceptTerms", true))
+                .andExpect(status().isBadRequest());
+        verify(ownerDirectory, never()).createOwner(any());
     }
 
     // ---------- PA-2 ----------

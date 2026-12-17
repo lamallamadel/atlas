@@ -217,6 +217,15 @@ export class OwnerApiService {
     return this.http.post<{ status: string; username: string }>('/api/v1/portal/owner/signup/complete', request);
   }
 
+  /** Mot de passe oublié : même réponse qu'un compte existe ou non pour ce numéro. */
+  startPasswordReset(phone: string): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>('/api/v1/portal/owner/password-reset/start', { phone });
+  }
+
+  completePasswordReset(request: { phone: string; code: string; password: string }): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>('/api/v1/portal/owner/password-reset/complete', request);
+  }
+
   // ── Espace propriétaire ──
   me(): Observable<OwnerProfile> {
     return this.http.get<OwnerProfile>(`${this.base}/me`);

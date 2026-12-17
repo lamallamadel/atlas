@@ -30,6 +30,9 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
 
     boolean existsByOwnerPhone(String ownerPhone);
 
+    /** Organisation personnelle du propriétaire inscrit avec ce numéro (E.164). */
+    Optional<OrganizationEntity> findFirstByOwnerPhone(String ownerPhone);
+
     long countByOrgTypeAndVerifiedTrue(String orgType);
 
     boolean existsByOrgIdAndSuspendedAtIsNotNull(String orgId);
