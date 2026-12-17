@@ -17,7 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @BackendE2ETest
 @WithMockUser(roles = {"ADMIN"})
@@ -27,7 +27,7 @@ public class InitializationOrderBackendE2ETest extends BaseBackendE2ETest {
             LoggerFactory.getLogger(InitializationOrderBackendE2ETest.class);
 
     @Autowired(required = false)
-    private PostgreSQLContainer<?> postgresContainer;
+    private PostgreSQLContainer postgresContainer;
 
     @Autowired private DataSource dataSource;
 
@@ -93,18 +93,14 @@ public class InitializationOrderBackendE2ETest extends BaseBackendE2ETest {
                 }
             }
 
-            assertThat(tableCount)
-                    .as("Flyway schema history table should exist")
-                    .isEqualTo(1);
+            assertThat(tableCount).as("Flyway schema history table should exist").isEqualTo(1);
 
             log.info("✓ Flyway schema history table exists");
         }
 
         MigrationInfoService info = flyway.info();
         MigrationInfo[] applied = info.applied();
-        assertThat(applied)
-                .as("At least one migration should have been executed")
-                .isNotEmpty();
+        assertThat(applied).as("At least one migration should have been executed").isNotEmpty();
 
         log.info("Applied migrations:");
         for (MigrationInfo m : applied) {

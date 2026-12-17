@@ -1,3 +1,11 @@
+# Changelog — v0.87-backend-majeures-2026-12-17
+
+**Trois grosses mises à jour du backend.** Aucune migration.
+
+- **Journaux** : logstash-logback-encoder 9.0. Mêmes champs pour Kibana, comparés avant et après sur un démarrage `staging` et figés par `JsonLogFormatTest`.
+- **Préférences** : json-schema-validator 3.0.9. Mêmes règles ; un champ obligatoire absent est signalé sur l'objet qui le contient (« $.recherche: required property 'keys' not found »). Le contrôle n'avait pas de test : `UserPreferencesValidationTest`.
+- **Tests PostgreSQL** : Testcontainers 2.0.5 (modules renommés `testcontainers-postgresql`, `testcontainers-junit-jupiter`).
+
 # Changelog — v0.86-mises-a-jour-groupees-2026-12-17
 
 **Les petites mises à jour en attente, prises ensemble.** Aucune migration.
