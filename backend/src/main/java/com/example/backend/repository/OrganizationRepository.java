@@ -37,6 +37,21 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
 
     boolean existsByOrgIdAndSuspendedAtIsNotNull(String orgId);
 
+    @Query(
+            "select count(o) from OrganizationEntity o where o.orgType = :type"
+                    + " and o.suspendedAt is null and o.createdAt < :before")
+    long countActiveCreatedBefore(
+            @Param("type") String type, @Param("before") java.time.LocalDateTime before);
+
+    /** Parmi elles, celles dont la ville ou le téléphone manque (étape AGENCY_INFO). */
+    @Query(
+            "select count(o) from OrganizationEntity o where o.orgType = :type"
+                    + " and o.suspendedAt is null and o.createdAt < :before"
+                    + " and (o.city is null or trim(o.city) = ''"
+                    + " or o.contactPhone is null or trim(o.contactPhone) = '')")
+    long countWithoutContactCreatedBefore(
+            @Param("type") String type, @Param("before") java.time.LocalDateTime before);
+
     @Query("select o.orgId from OrganizationEntity o where o.suspendedAt is not null")
     java.util.Set<String> findSuspendedOrgIds();
 

@@ -156,8 +156,7 @@ de métier dans le jeton (mise en route, abonnement, modules) : ces états reste
 - Limite : le refus par rôle ne peut pas se faire avant la liaison (le compte n'est que repéré, la
   condition de rôle ne s'y évalue pas). Un compte de l'équipe Atlas qui donne son mot de passe peut
   donc être lié, mais chaque connexion par ce fournisseur est refusée.
-- Le message en anglais de Keycloak pour une adresse inconnue (« User … does not exist ») sera
-  remplacé par le thème Atlas (phase 3).
+- Les messages de refus viennent du thème Atlas (phase 3), en français, arabe et anglais.
 - Stage : faux fournisseur « Fournisseur de test » (realm `atlas-sso-test`,
   `infra/scripts/keycloak-stage-sso-test.sh`), comptes `sso-manager` (lié à `manager`),
   `sso-admin` (e-mail de `superadmin` : refusé), `sso-inconnu` (refusé), mot de passe
@@ -234,14 +233,44 @@ refresh, déconnexion, reconnexion qui redemande le mot de passe).
 
 ### Phase 3 — Expérience et suivi
 
-1. Thème Keycloak Atlas (connexion, mot de passe oublié, OTP, e-mails) en français et en arabe.
-2. Après déconnexion : page privée → `/login?deconnecte=1` ; portail public → même page publique ;
-   expiration → `/login?expiree=1` avec `returnUrl`.
-3. Événements Keycloak en JSON vers ELK ; tableau Kibana : connexions, `LOGIN_ERROR` par motif,
-   `REFRESH_TOKEN_ERROR` (`invalid_grant` = rotation ou réutilisation), invitations sans
-   `UPDATE_PASSWORD` sous 72 h, liaisons Google / Microsoft.
-4. Abandons de la mise en route : un événement d'audit par étape franchie ; taux lu sur les comptes
-   dont `pending` n'est pas vide après N jours.
+1. **Thème Atlas** (`infra/keycloak-atlas/themes/atlas`, connexion et e-mails), en français et en
+   arabe (droite à gauche), anglais en secours. Il hérite du thème `keycloak` ; seule page recopiée :
+   `login-reset-password.ftl`, pour le lien « Réinitialiser par SMS » des propriétaires (à comparer
+   avec l'original à chaque montée de version). Posé par `keycloak-realm-hardening.sh`, qui fixe
+   aussi `baseUrl` du client (« Revenir à l'application », lien SMS).
+2. **Après déconnexion** : fait en phase 1 (`/login?state=deconnecte|inactivite|expiree`, adresse
+   courante gardée à l'expiration). Le portail public n'a pas de bouton de déconnexion.
+3. **Événements Keycloak vers ELK** : journal JSON lu par Filebeat ; Logstash écrit les événements
+   dans `atlas-auth-*` avec les seuls champs `type`, `error`, `clientId`, `userId`, `ipAddress`,
+   `realmId`, `identity_provider`, `operationType`, `resourceType`, `resourcePath` — jamais
+   l'identifiant saisi ni l'e-mail. Recherches Kibana (KQL) :
+   - échecs de connexion par motif : `auth.type : "LOGIN_ERROR"`, réparti par `auth.error` ;
+   - rotation ou réutilisation : `auth.type : "REFRESH_TOKEN_ERROR"` ;
+   - invitations envoyées : `auth.operationType : "ACTION" and auth.resourcePath : *execute-actions-email` ;
+   - mots de passe choisis : `auth.type : "UPDATE_PASSWORD"` ;
+   - Google / Microsoft : `auth.type : IDENTITY_PROVIDER_*`.
+
+   **Reste à faire** : le tableau de bord Kibana lui-même. « Invitation sans mot de passe sous
+   72 h » demande de rapprocher deux événements : Kibana ne le fait pas seul.
+4. **Abandons de la mise en route** (`account/OnboardingFunnel`, tableau Grafana « Atlas Business
+   KPIs ») : `onboarding_step_done_total{step}` et `onboarding_agencies{state}` (agences de plus de
+   7 jours, coordonnées complètes ou non). `PROFILE_PHONE` n'a que le compteur : Atlas n'a pas la
+   liste des membres, qui est dans Keycloak.
+
+**Production — avant toute recréation du conteneur Keycloak.** Dans `docker-compose.yml`, les
+comptes sont dans une base H2 à l'intérieur du conteneur, sans volume : le recréer les efface. Le
+thème et le journal sont donc dans un fichier à part, `docker-compose.keycloak-atlas.yml` :
+
+1. `infra/scripts/keycloak-data-to-volume.sh` copie les données dans le volume `keycloak_data` et
+   garde une archive ;
+2. `docker compose -f docker-compose.yml -f docker-compose.keycloak-atlas.yml up -d`, les deux
+   fichiers ensemble à chaque fois ;
+3. `keycloak-realm-hardening.sh`, après lecture de l'export du realm (§ 7).
+
+`infra/keycloak/` est le dossier d'import : Keycloak lit chaque `.json` comme un realm et ne démarre
+pas s'il en trouve un autre. Le reste va dans `infra/keycloak-atlas/`. La politique de mot de passe
+n'est pas dans `realm-export.json` (les comptes de démo, mot de passe `demo`, feraient échouer
+l'import) : le script la pose.
 
 ## 5. Séquences
 

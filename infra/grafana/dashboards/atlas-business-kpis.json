@@ -63,6 +63,35 @@
           "legendFormat": "{{type}} / {{status}}"
         }
       ]
+    },
+    {
+      "type": "stat",
+      "title": "Mise en route : agences de plus de 7 jours",
+      "gridPos": {"x": 0, "y": 14, "w": 12, "h": 6},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(onboarding_agencies{state=\"pending\"})",
+          "legendFormat": "coordonnées manquantes"
+        },
+        {
+          "refId": "B",
+          "expr": "max(onboarding_agencies{state=\"complete\"})",
+          "legendFormat": "complètes"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Mise en route : étapes franchies (24 h)",
+      "gridPos": {"x": 12, "y": 14, "w": 12, "h": 6},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(onboarding_step_done_total[1d])) by (step)",
+          "legendFormat": "{{step}}"
+        }
+      ]
     }
   ]
 }
