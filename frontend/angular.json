@@ -52,7 +52,8 @@
               "src/assets",
               "src/service-worker.js",
               "src/manifest.json",
-              "src/browserconfig.xml"
+              "src/browserconfig.xml",
+              "src/robots.txt"
             ],
             "styles": [
               "node_modules/leaflet/dist/leaflet.css",

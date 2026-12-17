@@ -38,7 +38,7 @@
 </section>
 
 <!-- ─── VILLES POPULAIRES (chiffres lus en base) ─── -->
-@if (cities.length) {
+@if (cities === null || cities.length) {
 <section class="at-section" style="background:var(--ds-surface-2);">
   <div class="at-container">
     <div class="at-section-header--flex at-reveal">
@@ -49,7 +49,11 @@
       <a routerLink="/recherche" class="at-btn at-btn-ghost at-btn-sm">{{ 'Toutes les villes →' | t }}</a>
     </div>
     <div class="ph-cities-grid at-reveal">
-      @for (city of cities; track city.name; let i = $index) {
+      @if (cities === null) {
+        <!-- Place gardée en attendant les chiffres : la page ne saute pas quand ils arrivent. -->
+        @for (n of placeholders; track n) { <div class="ph-city-card ph-city-card--waiting" aria-hidden="true"></div> }
+      }
+      @for (city of cities ?? []; track city.name; let i = $index) {
         <a class="ph-city-card animate-slide-up stagger-delay-{{ (i % 5) + 1 }}"
           routerLink="/recherche" [queryParams]="{ville: city.name}">
           <div class="ph-city-icon">{{city.icon}}</div>
@@ -75,11 +79,7 @@
     <div class="ph-listings-grid at-reveal">
       @for (listing of recentListings; track listing.id; let i = $index) {
         <article
-          class="ph-listing-card animate-slide-up stagger-delay-{{ (i % 4) + 1 }}"
-          (click)="navigateToDetail(listing)"
-          role="button" tabindex="0"
-          [attr.aria-label]="listing.title"
-          (keydown.enter)="navigateToDetail(listing)">
+          class="ph-listing-card animate-slide-up stagger-delay-{{ (i % 4) + 1 }}">
           <div class="ph-listing-img">
             <img [src]="listing.imgs && listing.imgs.length > 0 ? listing.imgs[0] : 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80'" [alt]="listing.title" loading="lazy" width="400" height="250"/>
             <span class="ph-tx-badge" [class.tx-vente]="listing.tx==='vente'" [class.tx-location]="listing.tx==='location'">
@@ -96,7 +96,7 @@
           </div>
           <div class="ph-listing-body">
             <div class="ph-price">{{formatPrice(listing.price, listing.tx)}}</div>
-            <div class="ph-title">{{listing.title}}</div>
+            <h3 class="ph-title"><a class="ph-listing-link" [routerLink]="['/annonces', listing.id]">{{listing.title}}</a></h3>
             <div class="ph-location">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               {{listing.zone}}, {{ listing.city | t }}

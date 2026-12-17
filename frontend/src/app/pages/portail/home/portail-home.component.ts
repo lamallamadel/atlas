@@ -32,7 +32,9 @@ export const MIN_AGENCIES_SHOWN = 10;
     ]
 })
 export class PortailHomeComponent implements OnInit, AfterViewInit {
-  cities: City[] = [];
+  /** Villes qui ont des annonces ; null tant que l'API n'a pas répondu. */
+  cities: City[] | null = null;
+  readonly placeholders = [1, 2, 3, 4, 5, 6];
   /** Annonces publiées (null tant que l'API n'a pas répondu, ou si elle échoue). */
   listingCount: number | null = null;
   agencyCount: number | null = null;
@@ -135,10 +137,6 @@ export class PortailHomeComponent implements OnInit, AfterViewInit {
     const q: any = {};
     if (ville) q['ville'] = ville;
     this.router.navigate(['/recherche'], { queryParams: q });
-  }
-
-  navigateToDetail(listing: Listing): void {
-    this.router.navigate(['/annonces', listing.id]);
   }
 
   formatPrice(p: number, tx: 'vente' | 'location'): string { return this.portailService.formatPrice(p, tx); }

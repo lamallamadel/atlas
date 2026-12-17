@@ -303,10 +303,10 @@ Each violation includes:
 
 ### Lighthouse CI Reports
 
-Lighthouse reports are saved to `frontend/.lighthouseci/`:
+Lighthouse reports are saved to `frontend/lighthouse-reports/`:
 
 ```
-frontend/.lighthouseci/
+frontend/lighthouse-reports/
 ├── manifest.json
 ├── lhr-*.json           # Lighthouse results
 └── lhr-*.html          # HTML reports

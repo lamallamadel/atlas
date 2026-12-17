@@ -18,6 +18,8 @@ const app = express();
 app.use(compression());
 app.use(createProxyMiddleware({ pathFilter: '/api', target: backend, changeOrigin: true }));
 app.use(express.static(root, { index: false, maxAge: '1h' }));
+// Comme infra/nginx.conf : sans langue dans l'adresse, les fichiers du français (robots.txt, service-worker.js…).
+app.use(express.static(path.join(root, defaultLocale), { index: false, maxAge: '1h' }));
 app.use((req, res) => {
   const first = req.path.split('/')[1];
   const locale = locales.includes(first) ? first : defaultLocale;
