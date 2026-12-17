@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Atlas Immobilier CRM — a full-stack real estate CRM monorepo. Services:
-- **`backend/`** — Spring Boot 4.0.3 (Java 25), the primary REST API
+- **`backend/`** — Spring Boot 4.0.10 (Java 25), the primary REST API
 - **`frontend/`** — Angular 21, Pro Space UI + Design System (`src/app/design-system/`)
 - **`ml-service/`** — Python Flask service for the won/lost conversion model (ADR 0006; `infra` profile `ml`)
 - **`brain/`** — Python agent service (`agent/`, `match/`, `nego/`, `fraud/`, `dupli/`, `document/`); see `brain/AGENT_CONTEXT.md`
@@ -264,6 +264,15 @@ Playwright tests live in `frontend/e2e/parcours/` (config `playwright.parcours.c
 - `support.ts`: `connecter(page, sub | account)` (demo token in localStorage, guided tours marked seen), `apiPour(...)` → `Api` (`get`, `send`, `raw`, `nouveauLead`, `annoncePubliee`), `agenceNeuve(prefix)` (fresh non-`DEMO-` agency, on trial), `choisir(zone, group, option)` (radiogroup or fieldset), `sansViolationAxe(page, zone)` (WCAG 2.1 AA, light **and** dark), `codeOtp`. Seed `db/e2e/V903` = agency `PARC-LECTURE` in read-only.
 - Rules: role/label selectors only, no `if (await …isVisible())`; act on screen, then re-read the state through the API; axe on every final screen; journeys replay without cleanup (timestamped names, fresh agency).
 - CI: `.github/workflows/frontend-e2e-tests.yml` (Chromium on every PR, Firefox/WebKit nightly). `npm run e2e` (Chromium), `npm run e2e:ui`, `npm run e2e:a11y`.
+
+## CI checks
+
+- Maven in CI goes through `.github/maven/settings.xml` (Google mirror of Central, which blocks GitHub runners for 30 minutes); `MAVEN_ARGS` uses a path relative to `backend/`.
+- `security-scan.yml`: Trivy (Java, Python, secrets) and `npm audit --omit=dev` fail on a known HIGH/CRITICAL flaw. An accepted one goes in `.trivyignore` with its reason. CodeQL results are refused by GitHub while the repository's default CodeQL setup is on.
+- Backend coverage thresholds are in `backend/pom.xml` (`mvn jacoco:check`); Lighthouse thresholds in `frontend/lighthouserc.json`.
+- The production build puts each language in `dist/frontend/browser/<lang>`; after a change to `infra/nginx.conf` or the output path, run `scripts/tests/nginx_site.sh`.
+- Keep `@angular/build` / `@angular/cli` at 21.2.9 until a newer one lets `ng test --watch=false` exit (21.2.33 hangs).
+- Routes are lazy (`loadComponent`): never import a page statically in `app.routes.ts`.
 
 ## Serialization Conventions
 
