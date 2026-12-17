@@ -29,8 +29,10 @@ public interface MessageRepository
             "SELECT m FROM MessageEntity m LEFT JOIN FETCH m.dossier WHERE m.dossier.id = :dossierId "
                     + "AND (:channel IS NULL OR m.channel = :channel) "
                     + "AND (:direction IS NULL OR m.direction = :direction) "
-                    + "AND (:startDate IS NULL OR m.timestamp >= :startDate) "
-                    + "AND (:endDate IS NULL OR m.timestamp <= :endDate)")
+                    // COALESCE plutôt que « :startDate IS NULL » : PostgreSQL ne sait pas typer
+                    // un paramètre date nul (« could not determine data type of parameter »).
+                    + "AND m.timestamp >= COALESCE(:startDate, m.timestamp) "
+                    + "AND m.timestamp <= COALESCE(:endDate, m.timestamp)")
     List<MessageEntity> findByDossierIdWithFiltersUnpaged(
             @Param("dossierId") Long dossierId,
             @Param("channel") MessageChannel channel,

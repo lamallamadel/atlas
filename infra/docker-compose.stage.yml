@@ -1,0 +1,334 @@
+# Stage Stack - like docker-compose.local.yml, but with PostgreSQL and a real Keycloak
+# (no H2, no mock tokens).
+# Starts: Frontend (Angular), Backend (Spring), Brain (FastAPI unified), PostgreSQL, Keycloak,
+#         Redis, Adminer, Nginx
+#
+# Usage:
+#   cd backend ; mvn clean package -DskipTests -Dspotless.check.skip=true   (JDK 25)
+#   cd ../infra ; docker compose -f docker-compose.stage.yml up -d --build
+#   (le backend est construit à partir de backend/target/*.jar : reconstruire le JAR après
+#    chaque modification Java, puis relancer avec --build)
+#   Base neuve : docker compose -f docker-compose.stage.yml down -v
+#
+# Variables (toutes facultatives, préfixées STAGE_ pour ne pas reprendre les valeurs de
+# production de infra/.env) : STAGE_POSTGRES_PASSWORD, STAGE_KEYCLOAK_ADMIN_PASSWORD,
+# STAGE_SPRING_PROFILES, STAGE_KEYCLOAK_URL…
+#
+# Access:
+#   Frontend: http://localhost (Angular app) ou http://localhost:4200
+#   Backend API: http://localhost:8080
+#   Keycloak: http://localhost:8081 (console admin : admin / STAGE_KEYCLOAK_ADMIN_PASSWORD)
+#             realm « myrealm » : demo / manager / agent (agence ORG-001), superadmin
+#             (SUPER_ADMIN + ADMIN) et moderateur (MODERATOR), mot de passe « demo »
+#   PostgreSQL: localhost:5432 (base atlas, utilisateur atlas)
+#   Adminer: http://localhost:8082
+#   Brain Services: localhost:8000 (unified FastAPI)
+#   llama.cpp: localhost:8008 (optional, add --profile llama)
+
+# Projet distinct : volumes propres (postgres, keycloak…) sans toucher à ceux de la pile locale.
+name: atlas-stage
+
+services:
+  # ========== DATABASE & CACHE ==========
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres_stage
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: atlas
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: ${STAGE_POSTGRES_PASSWORD:-atlas-stage}
+      KEYCLOAK_DB_NAME: keycloak
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${STAGE_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Crée la base « keycloak » au premier démarrage (volume vide)
+      - ./scripts/postgres-init-keycloak.sh:/docker-entrypoint-initdb.d/10-keycloak.sh:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U atlas -d atlas" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.5
+    container_name: keycloak_stage
+    restart: unless-stopped
+    # Le realm « myrealm » (clients, rôles, comptes de démo) est importé s'il n'existe pas encore.
+    command: [ "start-dev", "--import-realm" ]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${STAGE_KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: atlas
+      KC_DB_PASSWORD: ${STAGE_POSTGRES_PASSWORD:-atlas-stage}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Adresse vue par le navigateur : elle fixe le champ « iss » des jetons, que le backend
+      # compare à son issuer-uri. Le backend, lui, joint Keycloak par http://keycloak:8080.
+      KC_HOSTNAME_URL: ${STAGE_KEYCLOAK_URL:-http://localhost:8081}
+      KC_HOSTNAME_ADMIN_URL: ${STAGE_KEYCLOAK_URL:-http://localhost:8081}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_BACKCHANNEL: "false"
+    ports:
+      - "127.0.0.1:${STAGE_KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo ok >/dev/null" ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 90s
+
+  # Comptes du realm « myrealm » (scripts/keycloak-stage-setup.sh), une fois Keycloak prêt :
+  #   superadmin / moderateur : équipe Atlas (SUPER_ADMIN + ADMIN, MODERATOR), org DEMO-PLATFORM
+  #   atlas-service           : client d'administration du backend (realm-admin)
+  # Relancer : docker compose -f docker-compose.stage.yml run --rm keycloak-setup
+  keycloak-setup:
+    image: quay.io/keycloak/keycloak:24.0.5
+    container_name: keycloak_stage_setup
+    restart: "no"
+    entrypoint: [ "/bin/bash", "/opt/atlas/keycloak-stage-setup.sh" ]
+    environment:
+      KC_ADMIN_USER: admin
+      KC_ADMIN_PASSWORD: ${STAGE_KEYCLOAK_ADMIN_PASSWORD:-admin}
+      SERVICE_USER: ${STAGE_KEYCLOAK_SERVICE_USER:-atlas-service}
+      SERVICE_PASSWORD: ${STAGE_KEYCLOAK_SERVICE_PASSWORD:-atlas-service-stage}
+      SUPERADMIN_PASSWORD: ${STAGE_SUPERADMIN_PASSWORD:-demo}
+      MODERATOR_PASSWORD: ${STAGE_MODERATOR_PASSWORD:-demo}
+    volumes:
+      - ./scripts/keycloak-stage-setup.sh:/opt/atlas/keycloak-stage-setup.sh:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  adminer:
+    image: adminer
+    container_name: adminer_stage
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "127.0.0.1:${STAGE_ADMINER_PORT:-8082}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis_cache
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ========== BRAIN SERVICES (Single unified FastAPI app) ==========
+  brain:
+    build:
+      context: ../brain
+      dockerfile: Dockerfile
+    container_name: brain_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      API_KEY: local-dev
+      OLLAMA_ENABLED: ${OLLAMA_ENABLED:-false}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
+      OPENAI_ENABLED: ${OPENAI_ENABLED:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_VISION_MODEL: ${OPENAI_VISION_MODEL:-}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-llava:7b}
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
+      interval: 15s
+      timeout: 5s
+      retries: 2
+      start_period: 180s
+
+  # ========== BACKEND API ==========
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+      # Pas de cache_from/cache_to « local » : non pris en charge par le moteur Docker par
+      # défaut de Docker Desktop (« Cache export is not supported for the docker driver »).
+    container_name: backend_app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      keycloak-setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      brain:
+        condition: service_healthy
+    environment:
+      # PostgreSQL : profil « staging » (datasource DB_*, Flyway db/migration + migration-postgres,
+      # ddl-auto validate). « dev » avant « staging » n'apporte que les données de démonstration
+      # (ORG-001/ORG-002 et agences DEMO-*) : staging, lu en dernier, garde la main sur la base.
+      # Sans données de démo : STAGE_SPRING_PROFILES=staging
+      SPRING_PROFILES_ACTIVE: ${STAGE_SPRING_PROFILES:-dev,staging}
+      DB_URL: jdbc:postgresql://postgres:5432/atlas
+      DB_USERNAME: atlas
+      DB_PASSWORD: ${STAGE_POSTGRES_PASSWORD:-atlas-stage}
+      # « dev » fixe hibernate.dialect à H2 : SPRING_APPLICATION_JSON passe avant les fichiers YAML.
+      SPRING_APPLICATION_JSON: '{"spring":{"jpa":{"properties":{"hibernate":{"dialect":"org.hibernate.dialect.PostgreSQLDialect"}}}}}'
+      IMMO_MOCK_ENABLED: "true"
+      # Parrainage (SF-14) : éteint par défaut ; ATLAS_REFERRAL_ENABLED=true dans infra/.env pour l'allumer.
+      ATLAS_REFERRAL_ENABLED: ${ATLAS_REFERRAL_ENABLED:-false}
+
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+
+      CORS_ALLOWED_ORIGINS: "http://localhost:4200,http://localhost"
+
+      # Brain unified service — all endpoints on a single host
+      BRAIN_SCORING_URL: http://brain:8000
+      BRAIN_DUPLI_URL: http://brain:8000
+      BRAIN_FRAUD_URL: http://brain:8000
+      BRAIN_MATCH_URL: http://brain:8000
+      BRAIN_PROPOSAL_URL: http://brain:8000
+      BRAIN_NEGO_URL: http://brain:8000
+      BRAIN_AGENT_URL: http://brain:8000
+      BRAIN_DOCUMENT_URL: http://brain:8000
+      BRAIN_VISION_URL: http://brain:8000
+      BRAIN_API_KEY: local-dev
+
+      # Keycloak réel : jetons validés (signature, émetteur), jetons fictifs refusés.
+      # L'émetteur est l'adresse publique de Keycloak (champ « iss »), les clés sont lues
+      # par le réseau Docker.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${STAGE_KEYCLOAK_URL:-http://localhost:8081}/realms/myrealm
+      APP_SECURITY_JWT_JWK_SET_URI: http://keycloak:8080/realms/myrealm/protocol/openid-connect/certs
+      ATLAS_SECURITY_MOCK_AUTH_ENABLED: "false"
+      ELASTICSEARCH_ENABLED: "false"
+
+      # Client d'administration Keycloak (annuaire de l'équipe, création d'agences et de comptes
+      # propriétaires) : il s'authentifie dans « myrealm » avec admin-cli, avec le compte
+      # realm-admin créé par keycloak-setup.
+      KEYCLOAK_ADMIN_SERVERURL: http://keycloak:8080
+      KEYCLOAK_ADMIN_REALM: myrealm
+      KEYCLOAK_ADMIN_CLIENTID: admin-cli
+      KEYCLOAK_ADMIN_USERNAME: ${STAGE_KEYCLOAK_SERVICE_USER:-atlas-service}
+      KEYCLOAK_ADMIN_PASSWORD: ${STAGE_KEYCLOAK_SERVICE_PASSWORD:-atlas-service-stage}
+
+      # Clé de chiffrement des secrets des agences : à ne plus changer une fois des secrets enregistrés.
+      JASYPT_ENCRYPTOR_PASSWORD: ${STAGE_JASYPT_ENCRYPTOR_PASSWORD:-atlas-stage-jasypt}
+
+      APP_ENV: stage
+      JAVA_OPTS: "-Xmx1g -Xms512m"
+
+      # Heure du Maroc : créneaux de visite, réception des messages WhatsApp
+      TZ: ${TZ:-Africa/Casablanca}
+      # WhatsApp (test) : même valeur que « Verify token » dans Meta > WhatsApp > Configuration
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-atlas-local}
+    volumes:
+      - backend_logs:/var/log/atlas
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/liveness || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  # ========== FRONTEND (Angular) ==========
+  frontend:
+    image: node:22-alpine
+    container_name: frontend_dev
+    restart: unless-stopped
+    ports:
+      - "4200:4200"
+    working_dir: /app
+    volumes:
+      - ../frontend:/app
+      # Volumes Docker (disque Linux) : bien plus rapides que le montage Windows,
+      # et conservés entre deux `up` / `down` (pas de volume anonyme ici : il
+      # masquerait le volume nommé et forcerait un npm install complet à chaque fois).
+      - frontend_node_modules:/app/node_modules
+      - frontend_angular_cache:/app/.angular
+      - frontend_npm_cache:/root/.npm
+      - ./scripts/frontend-dev-entrypoint.sh:/usr/local/bin/frontend-dev-entrypoint.sh:ro
+    command: [ "sh", "/usr/local/bin/frontend-dev-entrypoint.sh" ]
+    environment:
+      NODE_ENV: development
+      NG_CLI_ANALYTICS: "false"
+      # Sondage des fichiers (ms) : les modifications faites sous Windows ne génèrent
+      # pas d'événement dans le conteneur, sans lui le rechargement à chaud ne voit rien.
+      # Vider la valeur sous Linux/Mac (événements natifs, moins de CPU).
+      NG_POLL: "1500"
+    healthcheck:
+      test: [ "CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:4200" ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  # ========== NGINX REVERSE PROXY ==========
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx_local
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx-local.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ========== LOCAL LLM (Optional) ==========
+  llama-cpp:
+    image: ghcr.io/ggerganov/llama.cpp:server-latest
+    container_name: llama_cpp_server
+    restart: unless-stopped
+    ports:
+      - "8008:8000"
+    volumes:
+      - ./models:/models
+    environment:
+      N_GPU_LAYERS: 0
+      N_THREADS: 4
+    command: >
+      -m /models/model.gguf --host 0.0.0.0 --port 8000 -n 256 --ctx-size 1024 -t 4
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    profiles: [ "llama" ]
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_logs:
+  frontend_node_modules:
+  frontend_angular_cache:
+  frontend_npm_cache:
