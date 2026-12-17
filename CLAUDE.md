@@ -272,6 +272,7 @@ Playwright tests live in `frontend/e2e/parcours/` (config `playwright.parcours.c
 - Backend coverage thresholds are in `backend/pom.xml` (`mvn jacoco:check`); Lighthouse thresholds in `frontend/lighthouserc.json`.
 - The production build puts each language in `dist/frontend/browser/<lang>`; after a change to `infra/nginx.conf` or the output path, run `scripts/tests/nginx_site.sh`.
 - Keep `@angular/build` / `@angular/cli` at 21.2.9 until a newer one lets `ng test --watch=false` exit (21.2.33 hangs).
+- Keep `shepherd.js` at 13.x (MIT): 15.x is AGPL-3.0, refused by `dependency-review`.
 - Routes are lazy (`loadComponent`): never import a page statically in `app.routes.ts`.
 
 ## Serialization Conventions

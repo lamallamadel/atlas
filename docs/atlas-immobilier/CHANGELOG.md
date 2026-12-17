@@ -4,8 +4,9 @@
 
 - **Mise en ligne** : `infra/nginx.conf` ne trouvait plus les pages du site (le build range chaque langue dans `browser/<langue>`) ; toutes les adresses auraient répondu 403 ou 500. Corrigé, et vérifié en CI par `scripts/tests/nginx_site.sh`.
 - **Sécurité** : Trivy s'arrêtait sans rapport et Snyk n'avait pas de clé. 88 failles graves ou critiques dans les dépendances du backend, 13 dans celles du site livré, 4 côté Python : Spring Boot 4.0.3 → 4.0.10 (Tomcat, Spring Security, Thymeleaf, Jackson, Netty), client HTTP, client Keycloak aligné sur le serveur (24.0.5), Angular 21.2.27, jsPDF 4, `xlsx` retiré, `sentence-transformers` 5.6, `gunicorn` 23. Une seule acceptée, avec sa raison, dans `.trivyignore`.
-- **Contrôles** : Snyk retiré (jamais configuré), remplacé par Trivy et `npm audit` sur ce qui est livré, bloquants. Dépendances Maven lues sur le miroir Google de Maven Central (Central bloque 30 minutes les machines GitHub). Seuils de couverture du backend : 70 % des lignes, 53 % des branches. Lighthouse : des seuils tenables, lus à un seul endroit, et un rapport conservé.
+- **Contrôles** : Snyk retiré (jamais configuré), remplacé par Trivy et `npm audit` sur ce qui est livré, bloquants. Dépendances Maven lues sur le miroir Google de Maven Central (Central bloque 30 minutes les machines GitHub). Seuils de couverture du backend : 68 % des lignes, 50 % des branches. Lighthouse : des seuils tenables, lus à un seul endroit, et un rapport conservé.
 - **Accueil du portail** : la page ne saute plus quand les villes arrivent, chaque annonce est un vrai lien, `robots.txt` ajouté, les écrans de l'espace Pro se chargent à la demande (540 → 444 ko au premier chargement).
+- **Licence** : `shepherd.js` (visites guidées) était en AGPL-3.0 depuis la version 15, que le contrôle des dépendances interdit ; retour à la 13.0.3 (MIT). Le titre des visites, blanc sur fond clair, est de nouveau lisible.
 - À garder : `@angular/build` et `@angular/cli` restent en 21.2.9. En 21.2.33, `ng test` ne rend plus la main.
 
 # Changelog — v0.84-bourse-poste-de-travail-2026-12-17
