@@ -1,0 +1,255 @@
+/* Couleurs et formes du design system d'Atlas (frontend, jetons --ds-*), recopiées ici : Keycloak ne
+   charge pas les styles de l'application. Pas de police distante : celles du système. */
+:root {
+    --atlas-marine: #0d2c4a;
+    --atlas-marine-hover: #07203a;
+    --atlas-marine-hl: #dce8f2;
+    --atlas-primary: #b55126;
+    --atlas-bg: #f8f7f4;
+    --atlas-surface: #ffffff;
+    --atlas-surface-offset: #f2f0eb;
+    --atlas-border: #d4d0c8;
+    --atlas-text: #18160f;
+    --atlas-text-muted: #605c52;
+    --atlas-error: #c62828;
+}
+
+.login-pf body {
+    background: var(--atlas-bg);
+    color: var(--atlas-text);
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', -apple-system, 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Keycloak 24 ne pose pas dir="rtl" : le sens d'écriture vient de la langue de la page. */
+html[lang^="ar"] body {
+    direction: rtl;
+    text-align: right;
+}
+
+/* En-tête */
+.login-pf-page {
+    padding: 48px 16px;
+}
+
+#kc-header {
+    color: var(--atlas-marine);
+    text-align: center;
+}
+
+#kc-header-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 0 0 24px;
+    color: var(--atlas-marine);
+    font-family: 'Playfair Display', 'Noto Kufi Arabic', Georgia, serif;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+#kc-header-wrapper::before {
+    content: 'A';
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--atlas-marine);
+    color: #ffffff;
+    font-size: 20px;
+}
+
+/* Carte */
+.login-pf-page .card-pf {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 28px 32px 32px;
+    border: 1px solid var(--atlas-border);
+    border-top: 1px solid var(--atlas-border);
+    border-radius: 18px;
+    background: var(--atlas-surface);
+    box-shadow: 0 6px 20px rgba(24, 22, 15, .08);
+}
+
+h1#kc-page-title {
+    color: var(--atlas-text);
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* Champs et boutons */
+.login-pf-page .pf-c-form__label {
+    color: var(--atlas-text-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.login-pf-page .pf-c-form-control {
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--atlas-border);
+    border-radius: 10px;
+    color: var(--atlas-text);
+    font-size: 15px;
+}
+
+.login-pf-page .pf-c-form-control:focus {
+    border-color: var(--atlas-marine);
+    outline: 2px solid var(--atlas-marine);
+    outline-offset: 1px;
+}
+
+.login-pf-page .pf-c-form-control[aria-invalid="true"] {
+    border-color: var(--atlas-error);
+    background-image: none;
+}
+
+.login-pf-page .pf-c-input-group {
+    gap: 6px;
+}
+
+.login-pf-page .pf-c-input-group .pf-c-button.pf-m-control {
+    min-width: 44px;
+    border: 1px solid var(--atlas-border);
+    border-radius: 10px;
+    color: var(--atlas-text-muted);
+}
+
+.login-pf-page .pf-c-button.pf-m-control::after {
+    border: 0;
+}
+
+.login-pf-page .pf-c-button.pf-m-primary {
+    min-height: 48px;
+    border-radius: 10px;
+    background: var(--atlas-marine);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.login-pf-page .pf-c-button.pf-m-primary:hover,
+.login-pf-page .pf-c-button.pf-m-primary:focus {
+    background: var(--atlas-marine-hover);
+}
+
+.login-pf-page .pf-c-button:focus-visible,
+.login-pf-page a:focus-visible,
+#kc-locale-dropdown button:focus-visible {
+    outline: 2px solid var(--atlas-marine);
+    outline-offset: 2px;
+}
+
+.login-pf-page a,
+.login-pf-page .pf-c-button.pf-m-control.kc-social-item {
+    color: var(--atlas-marine);
+}
+
+.login-pf-page #kc-content a:not(.pf-c-button) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.login-pf a:hover {
+    color: var(--atlas-primary);
+}
+
+/* Google / Microsoft */
+.login-pf-page .kc-social-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 1px solid var(--atlas-border);
+    border-radius: 10px;
+    background: var(--atlas-surface);
+}
+
+.login-pf-page .kc-social-item:hover {
+    background: var(--atlas-surface-offset);
+}
+
+.kc-social-section h2,
+.kc-social-gray {
+    color: var(--atlas-text-muted);
+}
+
+/* Aide sous le formulaire */
+#kc-info {
+    margin: 20px 0 0;
+}
+
+#kc-info-wrapper {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--atlas-surface-offset);
+    color: var(--atlas-text);
+}
+
+#kc-info-wrapper p {
+    margin: 0;
+    color: var(--atlas-text);
+}
+
+#atlas-owner-sms a {
+    white-space: nowrap;
+}
+
+#kc-info-wrapper p + p {
+    margin-top: 10px;
+}
+
+/* Langue : le texte gris clair d'origine était sous 4,5:1 */
+#kc-locale-dropdown button,
+#kc-locale-dropdown a {
+    color: var(--atlas-text-muted);
+}
+
+html[lang^="ar"] #kc-locale,
+html[lang^="ar"] #kc-locale-dropdown a {
+    text-align: left;
+}
+
+.kc-social-item .kc-social-icon-text {
+    left: 0;
+}
+
+/* Le code secret se lit de gauche à droite, même en arabe */
+html[lang^="ar"] #kc-totp-secret-key,
+html[lang^="ar"] input[type="email"],
+html[lang^="ar"] #otp {
+    direction: ltr;
+}
+
+@media (max-width: 767px) {
+    .login-pf body {
+        background: var(--atlas-bg);
+    }
+
+    .login-pf-page {
+        padding: 24px 12px;
+    }
+
+    #kc-header-wrapper {
+        padding: 0 0 16px;
+        color: var(--atlas-marine);
+        font-size: 20px;
+    }
+
+    .login-pf-page .card-pf {
+        padding: 20px;
+    }
+
+    /* Placé en haut de l'écran par Keycloak, il recouvrirait le nom d'Atlas. */
+    #kc-locale {
+        position: static;
+        width: auto;
+        text-align: right;
+    }
+}

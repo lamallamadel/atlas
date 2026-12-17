@@ -114,6 +114,13 @@ public class AccountService {
         this.onboarding = onboarding;
     }
 
+    private OnboardingFunnel funnel;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setFunnel(OnboardingFunnel funnel) {
+        this.funnel = funnel;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     void setBrands(com.example.backend.branding.AgencyBrandService brands) {
         this.brands = brands;
@@ -196,6 +203,9 @@ public class AccountService {
     @Transactional
     public AccountView updateProfile(ProfileUpdate update) {
         UserProfileEntity profile = profileForUpdate();
+        String orgId = profile.getOrgId();
+        boolean phoneWasMissing =
+                onboarding != null && onboarding.missingPhone(orgId, me().phone());
         profile.setPhone(phone(update.phone(), "Le téléphone"));
         String bio = blankToNull(update.bio());
         if (bio != null && bio.length() > BIO_MAX) {
@@ -204,6 +214,9 @@ public class AccountService {
         }
         profile.setBio(bio);
         profiles.save(profile);
+        if (phoneWasMissing && funnel != null && !onboarding.missingPhone(orgId, me().phone())) {
+            funnel.done(OnboardingState.PROFILE_PHONE, orgId);
+        }
         return me();
     }
 
@@ -301,6 +314,7 @@ public class AccountService {
                             p.setDisplayName(name);
                             agencyProfiles.save(p);
                         });
+        boolean contactWasMissing = !org.isOwner() && OnboardingState.missingContact(org);
         org.setAddressLine(limit(update.addressLine(), 255, "L'adresse"));
         org.setCity(limit(update.city(), 120, "La ville"));
         org.setContactPhone(phone(update.phone(), "Le téléphone de l'agence"));
@@ -309,6 +323,9 @@ public class AccountService {
         org.setBrandColor(brandColor);
         org.setAccentColor(accentColor);
         organizations.save(org);
+        if (contactWasMissing && funnel != null && !OnboardingState.missingContact(org)) {
+            funnel.done(OnboardingState.AGENCY_INFO, org.getOrgId());
+        }
         return agency();
     }
 

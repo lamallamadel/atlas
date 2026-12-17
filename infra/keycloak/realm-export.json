@@ -17,7 +17,6 @@
   "waitIncrementSeconds": 60,
   "maxFailureWaitSeconds": 900,
   "maxDeltaTimeSeconds": 43200,
-  "passwordPolicy": "length(10) and notUsername and notEmail and passwordHistory(3)",
   "actionTokenGeneratedByAdminLifespan": 259200,
   "internationalizationEnabled": true,
   "supportedLocales": [

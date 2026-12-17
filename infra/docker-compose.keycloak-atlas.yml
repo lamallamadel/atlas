@@ -1,0 +1,47 @@
+# Thème Atlas, journal des connexions vers ELK et données conservées pour le Keycloak de
+# docker-compose.yml (docs/PLAN_AUTH_ONBOARDING.md, phase 3).
+#
+#   ATTENTION, à lire avant la première application. Dans docker-compose.yml, les comptes Keycloak
+#   sont dans une base H2 à l'intérieur du conteneur, sans volume : recréer ce conteneur les efface.
+#   Ce fichier le fait recréer. Copier d'abord ses données dans le volume :
+#
+#     infra/scripts/keycloak-data-to-volume.sh
+#
+#   Puis, à chaque « up » (les deux fichiers, toujours ensemble) :
+#
+#     docker compose -f docker-compose.yml -f docker-compose.keycloak-atlas.yml up -d
+services:
+  # Un volume neuf appartient à root ; Keycloak tourne en utilisateur 1000.
+  keycloak-logs-init:
+    image: quay.io/keycloak/keycloak:24.0.5
+    container_name: keycloak_logs_init
+    restart: "no"
+    user: root
+    entrypoint: [ "/bin/bash", "-c", "chown 1000:0 /var/log/keycloak" ]
+    volumes:
+      - keycloak_logs:/var/log/keycloak
+
+  keycloak:
+    environment:
+      KC_LOG: console,file
+      KC_LOG_FILE: /var/log/keycloak/keycloak.json
+      KC_LOG_FILE_OUTPUT: json
+      # Connexions réussies aussi (par défaut, seulement les échecs).
+      KC_SPI_EVENTS_LISTENER_JBOSS_LOGGING_SUCCESS_LEVEL: info
+    volumes:
+      - ./keycloak-atlas/themes/atlas:/opt/keycloak/themes/atlas:ro
+      - keycloak_data:/opt/keycloak/data
+      - keycloak_logs:/var/log/keycloak
+    depends_on:
+      keycloak-logs-init:
+        condition: service_completed_successfully
+
+  filebeat:
+    volumes:
+      - keycloak_logs:/var/log/keycloak:ro
+
+volumes:
+  keycloak_data:
+    name: keycloak_data
+  keycloak_logs:
+    name: keycloak_logs

@@ -67,14 +67,23 @@ public class OnboardingState {
             return Onboarding.none(persona);
         }
         List<String> pending = new ArrayList<>();
-        if (role == AgencyRole.ADMIN && (blank(org.getCity()) || blank(org.getContactPhone()))) {
+        if (role == AgencyRole.ADMIN && missingContact(org)) {
             pending.add(AGENCY_INFO);
         }
-        if (blank(phone)
-                && voice.findByOrgId(orgId).map(v -> v.isEnabled()).orElse(false)) {
+        if (missingPhone(orgId, phone)) {
             pending.add(PROFILE_PHONE);
         }
         return new Onboarding(persona, List.copyOf(pending), pending.isEmpty() ? null : ROUTE);
+    }
+
+    /** Étape AGENCY_INFO à faire : la ville ou le téléphone de l'agence manque. */
+    static boolean missingContact(OrganizationEntity org) {
+        return blank(org.getCity()) || blank(org.getContactPhone());
+    }
+
+    /** Étape PROFILE_PHONE à faire : l'agence appelle par Twilio et le membre n'a pas de numéro. */
+    boolean missingPhone(String orgId, String phone) {
+        return blank(phone) && voice.findByOrgId(orgId).map(v -> v.isEnabled()).orElse(false);
     }
 
     private static boolean blank(String s) {

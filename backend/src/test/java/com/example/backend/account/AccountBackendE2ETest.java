@@ -1,5 +1,6 @@
 package com.example.backend.account;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -52,6 +53,10 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private com.example.backend.voice.VoiceProviderConfigRepository voiceConfigs;
     @Autowired private com.example.backend.billing.AgencySubscriptionRepository subscriptions;
     @Autowired private com.example.backend.support.AgencyStates agencyStates;
+
+    @Autowired private OnboardingFunnel funnel;
+    @Autowired private io.micrometer.core.instrument.MeterRegistry meters;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @AfterEach
     void cleanUp() {
@@ -122,6 +127,44 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
         json(as(put("/api/v1/me"), "u-agent", "PRO"), "{\"phone\":\"+212 6 61 23 45 67\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.onboarding.pending").isEmpty());
+    }
+
+    /** Abandons : étape comptée une fois ; une agence de 10 jours incomplète est « pending ». */
+    @Test
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void theAgencyStepIsCountedOnceAndOldIncompleteAgenciesArePending() throws Exception {
+        agency(false);
+        jdbc.update(
+                "update organization set created_at = ? where org_id = ?",
+                java.time.LocalDateTime.now().minusDays(10),
+                ORG);
+        funnel.refresh();
+        double pending = agencies("pending");
+        double complete = agencies("complete");
+        double done = stepDone();
+
+        String body =
+                "{\"name\":\"Agence du Port\",\"city\":\"Tanger\",\"phone\":\"+212539000000\"}";
+        json(as(put("/api/v1/agency/identity"), "u-admin", "ADMIN"), body)
+                .andExpect(status().isOk());
+        json(as(put("/api/v1/agency/identity"), "u-admin", "ADMIN"), body)
+                .andExpect(status().isOk());
+        funnel.refresh();
+
+        assertThat(stepDone()).isEqualTo(done + 1);
+        assertThat(agencies("pending")).isEqualTo(pending - 1);
+        assertThat(agencies("complete")).isEqualTo(complete + 1);
+    }
+
+    private double agencies(String state) {
+        return meters.get("onboarding_agencies").tag("state", state).gauge().value();
+    }
+
+    private double stepDone() {
+        io.micrometer.core.instrument.Counter counter =
+                meters.find("onboarding_step_done_total").tag("step", "AGENCY_INFO").counter();
+        return counter == null ? 0 : counter.count();
     }
 
     @Test

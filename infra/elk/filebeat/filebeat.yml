@@ -8,14 +8,30 @@ filebeat.inputs:
       - ndjson:
           target: ""
           overwrite_keys: true
+    processors:
+      - add_fields:
+          target: ""
+          fields:
+            service: "atlas-backend"
+
+  # Keycloak en JSON (docker-compose.keycloak-atlas.yml) ; dossier absent : rien n'est lu.
+  - type: filestream
+    id: keycloak-json
+    enabled: true
+    paths:
+      - /var/log/keycloak/keycloak.json
+    parsers:
+      - ndjson:
+          target: "kc"
+    processors:
+      - add_fields:
+          target: ""
+          fields:
+            service: "keycloak"
 
 processors:
   - add_host_metadata: {}
   - add_docker_metadata: {}
-  - add_fields:
-      target: ""
-      fields:
-        service: "atlas-backend"
 
 output.logstash:
   hosts: ["logstash:5044"]

@@ -6,6 +6,9 @@
 # Lancé par keycloak-setup dans docker-compose.stage.yml. Pour un autre environnement : à lancer
 # dans l'image Keycloak (kcadm.sh), après lecture de l'export du realm visé (plan, § 7).
 #
+# Le thème « atlas » (infra/keycloak-atlas/themes/atlas) doit être monté dans Keycloak, sous
+# /opt/keycloak/themes/atlas ; sans lui, Keycloak garde son écran d'origine.
+#
 # Variables :
 #   KC_SERVER, KC_ADMIN_USER, KC_ADMIN_PASSWORD   connexion admin (realm master)
 #   KC_REALM            realm visé (défaut : myrealm)
@@ -25,7 +28,7 @@
 #                       atlas-sso-test créé par keycloak-stage-sso-test.sh), adresse vue du
 #                       navigateur et adresse vue de Keycloak
 #   USER_PROFILE_FILE   profil utilisateur du realm (défaut : /opt/atlas/user-profile.json, copie de
-#                       infra/keycloak/user-profile.json) ; ignoré s'il est absent
+#                       infra/keycloak-atlas/user-profile.json) ; ignoré s'il est absent
 set -euo pipefail
 
 KCADM=/opt/keycloak/bin/kcadm.sh
@@ -66,6 +69,10 @@ log "Durées, rotation des jetons, protection contre les essais répétés."
     -s actionTokenGeneratedByAdminLifespan=259200 \
     -s registrationAllowed=false \
     -s resetPasswordAllowed=true \
+    -s "displayName=Atlas Immobilier" \
+    -s "displayNameHtml=Atlas Immobilier" \
+    -s loginTheme=atlas \
+    -s emailTheme=atlas \
     -s internationalizationEnabled=true \
     -s 'supportedLocales=["fr","ar","en"]' \
     -s defaultLocale=fr
@@ -78,7 +85,7 @@ log "Événements de connexion et d'administration (30 jours)."
     -s adminEventsEnabled=true \
     -s adminEventsDetailsEnabled=false \
     -s 'eventsListeners=["jboss-logging"]' \
-    -s 'enabledEventTypes=["LOGIN","LOGIN_ERROR","CODE_TO_TOKEN","CODE_TO_TOKEN_ERROR","REFRESH_TOKEN","REFRESH_TOKEN_ERROR","LOGOUT","LOGOUT_ERROR","UPDATE_PASSWORD","VERIFY_EMAIL","EXECUTE_ACTIONS","EXECUTE_ACTIONS_ERROR","UPDATE_TOTP","REMOVE_TOTP","RESET_PASSWORD","RESET_PASSWORD_ERROR","IDENTITY_PROVIDER_LINK_ACCOUNT","IDENTITY_PROVIDER_FIRST_LOGIN"]'
+    -s 'enabledEventTypes=["LOGIN","LOGIN_ERROR","CODE_TO_TOKEN","CODE_TO_TOKEN_ERROR","REFRESH_TOKEN","REFRESH_TOKEN_ERROR","LOGOUT","LOGOUT_ERROR","UPDATE_PASSWORD","VERIFY_EMAIL","EXECUTE_ACTIONS","EXECUTE_ACTIONS_ERROR","UPDATE_TOTP","REMOVE_TOTP","SEND_RESET_PASSWORD","SEND_RESET_PASSWORD_ERROR","RESET_PASSWORD","RESET_PASSWORD_ERROR","IDENTITY_PROVIDER_LINK_ACCOUNT","IDENTITY_PROVIDER_FIRST_LOGIN","IDENTITY_PROVIDER_FIRST_LOGIN_ERROR","IDENTITY_PROVIDER_POST_LOGIN","IDENTITY_PROVIDER_POST_LOGIN_ERROR"]'
 
 # ---------------------------------------------------------------- SMTP
 if [ -n "${SMTP_HOST:-}" ]; then
@@ -108,6 +115,9 @@ if [ -z "$app_id" ]; then
     exit 1
 fi
 
+# Première adresse d'APP_URLS : « Revenir à l'application » et lien SMS du thème Atlas.
+app_home="${APP_URLS%% *}"
+app_home="${app_home%/}/"
 redirects=()
 origins=()
 logout_uris=()
@@ -133,6 +143,7 @@ log "Client ${CLIENT_ID} : code + PKCE S256 seulement, adresses exactes (${APP_U
     -s serviceAccountsEnabled=false \
     -s frontchannelLogout=true \
     -s fullScopeAllowed=false \
+    -s "baseUrl=${app_home}" \
     -s "redirectUris=${redirect_json}" \
     -s "webOrigins=${origin_json}" \
     -s 'attributes."pkce.code.challenge.method"=S256' \
@@ -275,7 +286,8 @@ fi
 #     propriétaires, OTP demandé à qui l'a configuré (sinon Google le contournerait).
 FIRST_BROKER_FLOW="atlas first broker login"
 POST_BROKER_FLOW="atlas post broker login"
-DENY_MESSAGE="Connexion par Google ou Microsoft réservée aux membres d'agence : utilisez votre identifiant et votre mot de passe."
+# Clé de texte du thème Atlas (messages_fr / ar / en), donc dans la langue de la page.
+DENY_MESSAGE="atlasBrokerDenied"
 
 top_flow() {
     "$KCADM" create authentication/flows -r "$REALM" -s "alias=$1" -s providerId=basic-flow \

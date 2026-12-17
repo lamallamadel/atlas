@@ -75,10 +75,14 @@ services:
       KC_HOSTNAME_ADMIN_URL: ${STAGE_KEYCLOAK_URL:-http://localhost:8081}
       KC_HOSTNAME_STRICT: "false"
       KC_HOSTNAME_STRICT_BACKCHANNEL: "false"
+      # Connexions réussies dans les logs aussi (par défaut, seulement les échecs).
+      KC_SPI_EVENTS_LISTENER_JBOSS_LOGGING_SUCCESS_LEVEL: info
     ports:
       - "127.0.0.1:${STAGE_KEYCLOAK_PORT:-8081}:8080"
     volumes:
+      # Dossier d'import : Keycloak y lit tous les .json comme des realms, n'y mettre rien d'autre.
       - ./keycloak:/opt/keycloak/data/import:ro
+      - ./keycloak-atlas/themes/atlas:/opt/keycloak/themes/atlas:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -127,7 +131,7 @@ services:
     volumes:
       - ./scripts/keycloak-stage-setup.sh:/opt/atlas/keycloak-stage-setup.sh:ro
       - ./scripts/keycloak-realm-hardening.sh:/opt/atlas/keycloak-realm-hardening.sh:ro
-      - ./keycloak/user-profile.json:/opt/atlas/user-profile.json:ro
+      - ./keycloak-atlas/user-profile.json:/opt/atlas/user-profile.json:ro
       - ./scripts/keycloak-stage-sso-test.sh:/opt/atlas/keycloak-stage-sso-test.sh:ro
     depends_on:
       keycloak:
