@@ -238,6 +238,22 @@ describe('AuthService', () => {
     });
   });
 
+  describe('départ vers Keycloak', () => {
+    it('Keycloak répond : passe en mode Keycloak et lance le code flow', async () => {
+      await expect(service.loginWithKeycloak()).resolves.toBe(true);
+      expect(oauthService.initCodeFlow).toHaveBeenCalled();
+      expect(localStorage.getItem('auth_mode')).toBe('oidc');
+    });
+
+    it('Keycloak injoignable : false, sans navigation (la page affiche le message)', async () => {
+      oauthService.loadDiscoveryDocument.mockRejectedValue(new Error('réseau'));
+
+      await expect(service.loginWithKeycloak()).resolves.toBe(false);
+      expect(oauthService.initCodeFlow).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('retour de Keycloak (/auth/callback)', () => {
     const at = (pathname: string, search: string) =>
       vi.spyOn(service as any, 'browserLocation').mockReturnValue({ pathname, search });

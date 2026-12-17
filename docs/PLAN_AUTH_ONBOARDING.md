@@ -143,6 +143,26 @@ de métier dans le jeton (mise en route, abonnement, modules) : ces états reste
 - Réservé aux membres d'agence : refusé pour `SUPER_ADMIN` / `MODERATOR` (mot de passe + OTP) et
   pour les propriétaires.
 
+**Réalisé** (`keycloak-realm-hardening.sh`, essayé sur la pile stage) :
+
+- Un fournisseur n'est créé que si ses deux valeurs sont fournies (`IDP_GOOGLE_CLIENT_ID/SECRET`,
+  `IDP_MICROSOFT_CLIENT_ID/SECRET` ; sur stage `STAGE_GOOGLE_*`, `STAGE_MICROSOFT_*`). Adresse de
+  retour à déclarer chez Google / Microsoft : `<keycloak>/realms/myrealm/broker/<google|microsoft>/endpoint`.
+- Flux « atlas first broker login » : compte existant de même e-mail (sinon refus, aucun compte
+  créé), mot de passe Atlas pour confirmer la liaison, OTP si la personne en a un.
+- Flux « atlas post broker login », à chaque connexion : refus avec message pour `SUPER_ADMIN`,
+  `MODERATOR`, `OWNER` ; OTP si configuré ; « Allow access » en dernier (sans lui, un flux dont
+  aucune étape ne s'applique compte comme un échec).
+- Limite : le refus par rôle ne peut pas se faire avant la liaison (le compte n'est que repéré, la
+  condition de rôle ne s'y évalue pas). Un compte de l'équipe Atlas qui donne son mot de passe peut
+  donc être lié, mais chaque connexion par ce fournisseur est refusée.
+- Le message en anglais de Keycloak pour une adresse inconnue (« User … does not exist ») sera
+  remplacé par le thème Atlas (phase 3).
+- Stage : faux fournisseur « Fournisseur de test » (realm `atlas-sso-test`,
+  `infra/scripts/keycloak-stage-sso-test.sh`), comptes `sso-manager` (lié à `manager`),
+  `sso-admin` (e-mail de `superadmin` : refusé), `sso-inconnu` (refusé), mot de passe
+  `sso-test-2026`.
+
 ## 4. Plan par phases
 
 ### Phase 1 — SPA durcie
@@ -203,8 +223,9 @@ refresh, déconnexion, reconnexion qui redemande le mot de passe).
    - Équipe Atlas : rien côté Atlas.
 3. Étapes idempotentes (`PUT` sur `/me`, `/organization`), étape suivante recalculée par le serveur
    (reprise naturelle), bouton désactivé pendant l'envoi.
-4. Après un changement de rôle ou d'organisation : `refreshToken()` (Keycloak relit les mappers),
-   `reconnect()` en recours.
+4. Après un changement de rôle ou d'organisation : pas de code dédié. Keycloak relit rôles et
+   mappers à chaque renouvellement (jeton de 5 min), donc le changement est pris en compte en
+   5 minutes au plus ; `reconnect()` reste le recours immédiat.
 5. Mot de passe oublié des propriétaires par SMS : page `/proprietaire/mot-de-passe` (téléphone →
    code → nouveau mot de passe), `PhoneVerificationService` avec l'objet `OWNER_PASSWORD_RESET` et
    ses limites, `resetPassword` puis fermeture de toutes les sessions de l'utilisateur

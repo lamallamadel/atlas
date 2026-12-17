@@ -114,10 +114,21 @@ services:
       SMTP_PORT: "1025"
       SMTP_FROM: no-reply@atlas.stage
       SMTP_STARTTLS: "false"
+      # Faux fournisseur « Google » (realm atlas-sso-test, bouton « Fournisseur de test ») ;
+      # vides par défaut : les vrais Google / Microsoft ne sont créés qu'avec leurs identifiants.
+      IDP_TEST_CLIENT_SECRET: ${STAGE_IDP_TEST_SECRET:-stage-sso-test-secret}
+      IDP_TEST_PUBLIC_URL: ${STAGE_KEYCLOAK_URL:-http://localhost:8081}/realms/atlas-sso-test
+      IDP_TEST_INTERNAL_URL: http://keycloak:8080/realms/atlas-sso-test
+      KC_PUBLIC_URL: ${STAGE_KEYCLOAK_URL:-http://localhost:8081}
+      IDP_GOOGLE_CLIENT_ID: ${STAGE_GOOGLE_CLIENT_ID:-}
+      IDP_GOOGLE_CLIENT_SECRET: ${STAGE_GOOGLE_CLIENT_SECRET:-}
+      IDP_MICROSOFT_CLIENT_ID: ${STAGE_MICROSOFT_CLIENT_ID:-}
+      IDP_MICROSOFT_CLIENT_SECRET: ${STAGE_MICROSOFT_CLIENT_SECRET:-}
     volumes:
       - ./scripts/keycloak-stage-setup.sh:/opt/atlas/keycloak-stage-setup.sh:ro
       - ./scripts/keycloak-realm-hardening.sh:/opt/atlas/keycloak-realm-hardening.sh:ro
       - ./keycloak/user-profile.json:/opt/atlas/user-profile.json:ro
+      - ./scripts/keycloak-stage-sso-test.sh:/opt/atlas/keycloak-stage-sso-test.sh:ro
     depends_on:
       keycloak:
         condition: service_healthy

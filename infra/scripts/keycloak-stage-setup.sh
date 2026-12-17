@@ -94,6 +94,12 @@ ensure_user moderateur "$MODERATOR_PASSWORD" "moderation@atlas.stage" "Modérati
 
 # Réglages de sécurité après les comptes : leurs mots de passe de démonstration sont posés avant
 # la politique de mot de passe.
+# Faux fournisseur « Google » (realm atlas-sso-test), branché par le durcissement ci-dessous.
+if [ -n "${IDP_TEST_CLIENT_SECRET:-}" ] && [ -f /opt/atlas/keycloak-stage-sso-test.sh ]; then
+    KC_SERVER="$SERVER" KC_REALM="$REALM" KC_ADMIN_USER="$KC_ADMIN_USER" \
+        KC_ADMIN_PASSWORD="$KC_ADMIN_PASSWORD" /bin/bash /opt/atlas/keycloak-stage-sso-test.sh
+fi
+
 if [ -f /opt/atlas/keycloak-realm-hardening.sh ]; then
     KC_SERVER="$SERVER" KC_REALM="$REALM" KC_ADMIN_USER="$KC_ADMIN_USER" \
         KC_ADMIN_PASSWORD="$KC_ADMIN_PASSWORD" /bin/bash /opt/atlas/keycloak-realm-hardening.sh

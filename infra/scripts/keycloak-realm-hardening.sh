@@ -16,6 +16,14 @@
 #   SMTP_HOST, SMTP_PORT, SMTP_FROM, SMTP_USER, SMTP_PASSWORD, SMTP_STARTTLS, SMTP_SSL
 #                       envoi des e-mails (invitations, mot de passe oublié) ; rien n'est changé si
 #                       SMTP_HOST est vide
+#   IDP_GOOGLE_CLIENT_ID, IDP_GOOGLE_CLIENT_SECRET
+#   IDP_MICROSOFT_CLIENT_ID, IDP_MICROSOFT_CLIENT_SECRET
+#                       connexion Google / Microsoft des membres d'agence (plan, § 3.5) ; un
+#                       fournisseur sans ses deux valeurs n'est pas créé (ni modifié)
+#   IDP_TEST_PUBLIC_URL, IDP_TEST_INTERNAL_URL, IDP_TEST_CLIENT_SECRET
+#                       fournisseur OIDC de test « test-sso » (pile stage seulement : realm
+#                       atlas-sso-test créé par keycloak-stage-sso-test.sh), adresse vue du
+#                       navigateur et adresse vue de Keycloak
 #   USER_PROFILE_FILE   profil utilisateur du realm (défaut : /opt/atlas/user-profile.json, copie de
 #                       infra/keycloak/user-profile.json) ; ignoré s'il est absent
 set -euo pipefail
@@ -258,5 +266,107 @@ else
     set_requirement "$moderator_flow" "$(add_execution "$moderator_flow" auth-otp-form)" REQUIRED
 fi
 "$KCADM" update "realms/${REALM}" -s "browserFlow=${FLOW}"
+
+# ---------------------------------------------------------------- Google / Microsoft (plan, § 3.5)
+# Réservé aux membres d'agence qui ont déjà un compte :
+#   - première connexion : le compte Atlas de même e-mail est retrouvé, puis la personne le confirme
+#     avec son mot de passe (et son code OTP si elle en a un). Aucun compte n'est créé ;
+#   - à chaque connexion : refus pour l'équipe Atlas (mot de passe + OTP imposés) et les
+#     propriétaires, OTP demandé à qui l'a configuré (sinon Google le contournerait).
+FIRST_BROKER_FLOW="atlas first broker login"
+POST_BROKER_FLOW="atlas post broker login"
+DENY_MESSAGE="Connexion par Google ou Microsoft réservée aux membres d'agence : utilisez votre identifiant et votre mot de passe."
+
+top_flow() {
+    "$KCADM" create authentication/flows -r "$REALM" -s "alias=$1" -s providerId=basic-flow \
+        -s topLevel=true -s builtIn=false -s "description=$2" >/dev/null
+}
+
+otp_if_configured() {
+    local sub="$1 - OTP si configure"
+    add_subflow "$1" "$sub" "Code OTP pour qui l'a configuré"
+    set_requirement "$sub" "$(add_execution "$sub" conditional-user-configured)" REQUIRED
+    set_requirement "$sub" "$(add_execution "$sub" auth-otp-form)" REQUIRED
+}
+
+# refus (avec message) pour l'équipe Atlas et les propriétaires, en sous-flux du flux <alias>
+deny_roles() {
+    local flow="$1" role sub deny_id
+    for role in SUPER_ADMIN MODERATOR OWNER; do
+        sub="${flow} refus ${role}"
+        add_subflow "$flow" "$sub" "Refus pour ${role}"
+        add_role_condition "$sub" "$role" false
+        deny_id="$(add_execution "$sub" deny-access-authenticator)"
+        set_requirement "$sub" "$deny_id" REQUIRED
+        "$KCADM" create "authentication/executions/${deny_id}/config" -r "$REALM" \
+            -s "alias=${sub} - message" -s "config.denyErrorMessage=${DENY_MESSAGE}" >/dev/null
+    done
+}
+
+if flow_exists "$FIRST_BROKER_FLOW"; then
+    log "Flux « ${FIRST_BROKER_FLOW} » déjà présent."
+else
+    log "Flux « ${FIRST_BROKER_FLOW} » : liaison à un compte existant seulement."
+    top_flow "$FIRST_BROKER_FLOW" "Google / Microsoft : retrouve le compte de même e-mail, sans en créer"
+    set_requirement "$FIRST_BROKER_FLOW" \
+        "$(add_execution "$FIRST_BROKER_FLOW" idp-detect-existing-broker-user)" REQUIRED
+    # Pas de refus par rôle ici : le compte n'est que repéré, pas encore authentifié, et la
+    # condition de rôle ne s'y applique pas. Le refus est dans le flux d'après chaque connexion.
+    set_requirement "$FIRST_BROKER_FLOW" \
+        "$(add_execution "$FIRST_BROKER_FLOW" idp-username-password-form)" REQUIRED
+    otp_if_configured "$FIRST_BROKER_FLOW"
+fi
+
+if flow_exists "$POST_BROKER_FLOW"; then
+    log "Flux « ${POST_BROKER_FLOW} » déjà présent."
+else
+    log "Flux « ${POST_BROKER_FLOW} » : refus équipe Atlas et propriétaires, OTP si configuré."
+    top_flow "$POST_BROKER_FLOW" "Après chaque connexion Google / Microsoft"
+    deny_roles "$POST_BROKER_FLOW"
+    otp_if_configured "$POST_BROKER_FLOW"
+fi
+# Un flux dont aucune étape ne s'applique (ni refus ni OTP : le cas normal) compte pour Keycloak
+# comme une authentification ratée : « Allow access » le termine. Ajouté aussi à un flux existant.
+if [ -z "$(execution_id "$POST_BROKER_FLOW" "Allow access")" ]; then
+    set_requirement "$POST_BROKER_FLOW" \
+        "$(add_execution "$POST_BROKER_FLOW" allow-access-authenticator)" REQUIRED
+fi
+
+# fournisseur <alias> <providerId> <nom affiché> <client id> <secret> [-s clé=valeur…]
+idp_upsert() {
+    local alias="$1" provider="$2" name="$3" client="$4" secret="$5"
+    shift 5
+    local common=(-s "alias=${alias}" -s "providerId=${provider}" -s "displayName=${name}"
+        -s enabled=true -s trustEmail=false -s storeToken=false -s linkOnly=false
+        -s "firstBrokerLoginFlowAlias=${FIRST_BROKER_FLOW}"
+        -s "postBrokerLoginFlowAlias=${POST_BROKER_FLOW}"
+        -s "config.clientId=${client}" -s "config.clientSecret=${secret}"
+        -s config.syncMode=IMPORT -s config.guiOrder=1 "$@")
+    if "$KCADM" get "identity-provider/instances/${alias}" -r "$REALM" >/dev/null 2>&1; then
+        "$KCADM" update "identity-provider/instances/${alias}" -r "$REALM" "${common[@]}"
+    else
+        "$KCADM" create identity-provider/instances -r "$REALM" "${common[@]}" >/dev/null
+    fi
+    log "Fournisseur « ${name} » (${alias}) : liaison à un compte existant seulement."
+}
+
+if [ -n "${IDP_GOOGLE_CLIENT_ID:-}" ] && [ -n "${IDP_GOOGLE_CLIENT_SECRET:-}" ]; then
+    idp_upsert google google Google "$IDP_GOOGLE_CLIENT_ID" "$IDP_GOOGLE_CLIENT_SECRET"
+fi
+if [ -n "${IDP_MICROSOFT_CLIENT_ID:-}" ] && [ -n "${IDP_MICROSOFT_CLIENT_SECRET:-}" ]; then
+    idp_upsert microsoft microsoft Microsoft "$IDP_MICROSOFT_CLIENT_ID" "$IDP_MICROSOFT_CLIENT_SECRET"
+fi
+if [ -n "${IDP_TEST_PUBLIC_URL:-}" ] && [ -n "${IDP_TEST_CLIENT_SECRET:-}" ]; then
+    internal="${IDP_TEST_INTERNAL_URL:-$IDP_TEST_PUBLIC_URL}"
+    idp_upsert test-sso oidc "Fournisseur de test" atlas-broker "$IDP_TEST_CLIENT_SECRET" \
+        -s "config.issuer=${IDP_TEST_PUBLIC_URL}" \
+        -s "config.authorizationUrl=${IDP_TEST_PUBLIC_URL}/protocol/openid-connect/auth" \
+        -s "config.tokenUrl=${internal}/protocol/openid-connect/token" \
+        -s "config.jwksUrl=${internal}/protocol/openid-connect/certs" \
+        -s "config.userInfoUrl=${internal}/protocol/openid-connect/userinfo" \
+        -s config.validateSignature=true -s config.useJwksUrl=true -s config.pkceEnabled=true \
+        -s config.pkceMethod=S256 -s config.clientAuthMethod=client_secret_post \
+        -s "config.defaultScope=openid email profile"
+fi
 
 log "Terminé."

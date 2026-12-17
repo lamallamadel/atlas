@@ -187,9 +187,13 @@ export class AuthService implements OnDestroy {
    * Connexion Keycloak (Authorization Code + PKCE S256). L'agence n'est pas choisie ici : elle
    * vient du jeton (claim `org_id`).
    */
-  loginWithKeycloak(): void {
+  /**
+   * Part vers l'écran de connexion Keycloak. `false` si Keycloak ne répond pas : à l'écran de le
+   * dire (une navigation vers /login?erreur= depuis /login réutiliserait la page sans rien afficher).
+   */
+  async loginWithKeycloak(): Promise<boolean> {
     if (!environment.oidc.enabled) {
-      return;
+      return false;
     }
 
     // Clear any manual token to avoid mixing modes.
@@ -197,13 +201,13 @@ export class AuthService implements OnDestroy {
     this.storage.clear();
     localStorage.setItem(this.AUTH_MODE_KEY, 'oidc');
 
-    if (this.discoveryLoaded) {
-      this.oauthService.initCodeFlow();
-      return;
+    try {
+      await this.loadDiscovery();
+    } catch {
+      return false;
     }
-    this.loadDiscovery()
-      .then(() => this.oauthService.initCodeFlow())
-      .catch(() => this.router.navigate(['/login'], { queryParams: { erreur: 'indisponible' }, replaceUrl: true }));
+    this.oauthService.initCodeFlow();
+    return true;
   }
 
   /**
@@ -504,7 +508,11 @@ export class AuthService implements OnDestroy {
     const oidc = environment.oidc.enabled && this.isOidcMode();
     this.logoutLocal();
     if (oidc) {
-      this.loginWithKeycloak();
+      void this.loginWithKeycloak().then(started => {
+        if (!started) {
+          void this.router.navigate(['/login'], { queryParams: { erreur: 'indisponible' }, replaceUrl: true });
+        }
+      });
       return;
     }
     this.router.navigate(['/login'], { replaceUrl: true });

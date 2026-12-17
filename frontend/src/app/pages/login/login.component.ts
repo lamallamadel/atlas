@@ -79,16 +79,15 @@ export class LoginComponent implements OnInit {
     return this.loginForm.get('token');
   }
 
-  loginWithKeycloak(): void {
+  async loginWithKeycloak(): Promise<void> {
     this.errorMessage = '';
+    this.noticeMessage = '';
     this.isLoading = true;
-
-    try {
-      // L'agence vient du jeton Keycloak (claim org_id), pas de ce formulaire.
-      this.authService.loginWithKeycloak();
-    } catch {
+    // L'agence vient du jeton Keycloak (claim org_id), pas de ce formulaire.
+    const started = await this.authService.loginWithKeycloak().catch(() => false);
+    if (!started) {
       this.isLoading = false;
-      this.errorMessage = 'Erreur lors de la redirection vers Keycloak';
+      this.errorMessage = sessionNotice('indisponible')?.text ?? 'Connexion impossible pour le moment.';
     }
   }
 
