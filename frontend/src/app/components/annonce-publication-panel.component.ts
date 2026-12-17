@@ -115,7 +115,7 @@ export function serverMessage(err: unknown, fallback: string): string {
         }
 
         @if (p.openReports) {
-          <p class="pub-muted pub-reports">{{ p.openReports }} signalement(s) de visiteurs à traiter, voir plus bas.</p>
+          <p class="pub-muted pub-reports">{{ p.openReports }} signalement(s) de visiteurs à traiter.</p>
         }
 
         @if (p.platformHold; as hold) {
@@ -158,7 +158,7 @@ export function serverMessage(err: unknown, fallback: string): string {
     </ds-card>
   `,
   styles: [`
-    .pub-card { display: block; margin-top: var(--ds-space-4); }
+    .pub-card { display: block; }
     .pub-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); margin-bottom: var(--ds-space-3); }
     .pub-title { font-size: var(--ds-text-base); font-weight: 600; margin: 0; }
     .pub-quality__row { display: flex; justify-content: space-between; font-size: var(--ds-text-sm); margin-bottom: var(--ds-space-2); }

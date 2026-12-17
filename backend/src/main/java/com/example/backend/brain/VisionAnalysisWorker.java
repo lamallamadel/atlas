@@ -182,16 +182,7 @@ public class VisionAnalysisWorker {
     }
 
     static Map<String, Object> declared(Annonce a) {
-        Map<String, Object> d = new HashMap<>();
-        putIfPresent(d, "title", a.getTitle());
-        putIfPresent(d, "description", a.getDescription());
-        putIfPresent(d, "category", a.getCategory());
-        putIfPresent(d, "type", a.getType() != null ? a.getType().name() : null);
-        putIfPresent(d, "city", a.getCity());
-        putIfPresent(d, "surface", a.getSurface());
-        putIfPresent(d, "price", a.getPrice() != null ? a.getPrice().doubleValue() : null);
-        putIfPresent(d, "currency", a.getCurrency());
-        return d;
+        return ListingFacts.of(a).declared();
     }
 
     static String guessContentType(String url) {

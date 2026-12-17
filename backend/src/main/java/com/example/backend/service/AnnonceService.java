@@ -125,12 +125,7 @@ public class AnnonceService {
         if (searchService != null) {
             searchService.indexAnnonce(saved);
         }
-        if (brainScoringService != null) {
-            brainScoringService.triggerScoringAsync(saved.getId());
-            brainScoringService.triggerFraudAsync(saved.getId());
-            brainScoringService.triggerDuplicateCheckAsync(saved.getId());
-        }
-        triggerBuyerMatching(saved.getId());
+        triggerAnalyses(saved.getId());
         return annonceMapper.toResponse(saved);
     }
 
@@ -199,15 +194,11 @@ public class AnnonceService {
 
         annonce.setUpdatedAt(LocalDateTime.now());
         Annonce updated = annonceRepository.save(annonce);
+        releaseDuplicatesOf(updated);
         if (searchService != null) {
             searchService.indexAnnonce(updated);
         }
-        if (brainScoringService != null) {
-            brainScoringService.triggerScoringAsync(updated.getId());
-            brainScoringService.triggerFraudAsync(updated.getId());
-            brainScoringService.triggerDuplicateCheckAsync(updated.getId());
-        }
-        triggerBuyerMatching(updated.getId());
+        triggerAnalyses(updated.getId());
         return annonceMapper.toResponse(updated);
     }
 
@@ -242,6 +233,32 @@ public class AnnonceService {
             java.math.BigDecimal priceMin,
             java.math.BigDecimal priceMax,
             Pageable pageable) {
+        return list(
+                requestedStatus,
+                q,
+                city,
+                type,
+                category,
+                roomsMin,
+                priceMin,
+                priceMax,
+                false,
+                pageable);
+    }
+
+    /** {@code toCheck} : seulement les doublons et risques de fraude pas encore validés. */
+    @Transactional(readOnly = true)
+    public Page<AnnonceResponse> list(
+            AnnonceStatus requestedStatus,
+            String q,
+            String city,
+            String type,
+            String category,
+            Integer roomsMin,
+            java.math.BigDecimal priceMin,
+            java.math.BigDecimal priceMax,
+            boolean toCheck,
+            Pageable pageable) {
         // ?status=ACTIVE des anciens clients
         final AnnonceStatus status = AnnonceStatus.normalize(requestedStatus);
 
@@ -260,8 +277,13 @@ public class AnnonceService {
                                     criteriaBuilder.equal(root.get("status"), status));
         }
 
+        if (toCheck) {
+            spec = spec.and((root, query, cb) -> cb.isTrue(root.get("toCheck")));
+        }
+
         if (q != null && !q.trim().isEmpty()) {
-            String searchPattern = "%" + q.toLowerCase() + "%";
+            String searchPattern = "%" + q.trim().toLowerCase() + "%";
+            Long reference = reference(q);
             spec =
                     spec.and(
                             (root, query, criteriaBuilder) ->
@@ -277,7 +299,14 @@ public class AnnonceService {
                                                     searchPattern),
                                             criteriaBuilder.like(
                                                     criteriaBuilder.lower(root.get("city")),
-                                                    searchPattern)));
+                                                    searchPattern),
+                                            criteriaBuilder.like(
+                                                    criteriaBuilder.lower(root.get("district")),
+                                                    searchPattern),
+                                            reference == null
+                                                    ? criteriaBuilder.disjunction()
+                                                    : criteriaBuilder.equal(
+                                                            root.get("id"), reference)));
         }
 
         if (city != null && !city.trim().isEmpty()) {
@@ -333,6 +362,12 @@ public class AnnonceService {
 
         Page<Annonce> annonces = annonceRepository.findAll(spec, pageable);
         return annonces.map(annonceMapper::toResponse);
+    }
+
+    /** Numéro d'annonce cherché (« 142 » ou « #142 »), sinon null. */
+    private static Long reference(String q) {
+        String digits = q.trim().replaceFirst("^#", "");
+        return digits.matches("\\d{1,15}") ? Long.valueOf(digits) : null;
     }
 
     @Transactional(readOnly = true)
@@ -407,6 +442,7 @@ public class AnnonceService {
 
                 annonce.setUpdatedAt(LocalDateTime.now());
                 annonceRepository.save(annonce);
+                releaseDuplicatesOf(annonce);
                 successCount++;
             } catch (Exception e) {
                 failureCount++;
@@ -443,6 +479,24 @@ public class AnnonceService {
                 null);
     }
 
+    /**
+     * Une annonce archivée n'est plus le double de personne : celles qui la désignaient ne sont
+     * plus bloquées.
+     */
+    private void releaseDuplicatesOf(Annonce archived) {
+        if (archived.getStatus() != AnnonceStatus.ARCHIVED) {
+            return;
+        }
+        for (Annonce other :
+                annonceRepository.findByOrgIdAndDuplicateOfId(
+                        archived.getOrgId(), archived.getId())) {
+            other.setDuplicateOfId(null);
+            other.setDuplicateSimilarity(null);
+            other.setDuplicateStatut(null);
+            annonceRepository.save(other);
+        }
+    }
+
     /** Transitions possibles, qualité et signaux de confiance de l'annonce. */
     @Transactional(readOnly = true)
     public com.example.backend.dto.AnnoncePublicationResponse getPublication(Long id) {
@@ -472,6 +526,7 @@ public class AnnonceService {
         publicationService.apply(annonce, transitionCode, reasonCode, comment);
         annonce.setUpdatedAt(LocalDateTime.now());
         Annonce saved = annonceRepository.save(annonce);
+        releaseDuplicatesOf(saved);
         if (searchService != null) {
             searchService.indexAnnonce(saved);
         }
@@ -878,13 +933,21 @@ public class AnnonceService {
     }
 
     /**
-     * Acheteurs correspondant à l'annonce, calculés en arrière-plan une fois la transaction
-     * validée.
+     * Qualité, fraude, doublon et acheteurs compatibles, calculés en arrière-plan une fois
+     * l'annonce écrite en base : lancés plus tôt, ils ne la trouveraient pas.
      */
-    private void triggerBuyerMatching(Long annonceId) {
-        if (reverseMatchingService == null) {
-            return;
-        }
+    private void triggerAnalyses(Long annonceId) {
+        Runnable analyses =
+                () -> {
+                    if (brainScoringService != null) {
+                        brainScoringService.triggerScoringAsync(annonceId);
+                        brainScoringService.triggerFraudAsync(annonceId);
+                        brainScoringService.triggerDuplicateCheckAsync(annonceId);
+                    }
+                    if (reverseMatchingService != null) {
+                        reverseMatchingService.triggerAsync(annonceId);
+                    }
+                };
         if (org.springframework.transaction.support.TransactionSynchronizationManager
                 .isSynchronizationActive()) {
             org.springframework.transaction.support.TransactionSynchronizationManager
@@ -893,11 +956,11 @@ public class AnnonceService {
                                     .TransactionSynchronization() {
                                 @Override
                                 public void afterCommit() {
-                                    reverseMatchingService.triggerAsync(annonceId);
+                                    analyses.run();
                                 }
                             });
         } else {
-            reverseMatchingService.triggerAsync(annonceId);
+            analyses.run();
         }
     }
 }

@@ -4,7 +4,7 @@
 - Source de vérité : le code (`backend/src/main/java`) ; contrat détaillé : OpenAPI sur `/v3/api-docs`
 - Généré par : `python3 scripts/docs/generer_index_api.py`
 
-135 contrôleurs, 762 points d'accès.
+137 contrôleurs, 766 points d'accès.
 
 ## API publique (clé d'API) (1)
 
@@ -39,7 +39,7 @@
 |---|---|---|---|---|
 | `(chemins par méthode)` | [CollaborationController](../../../backend/src/main/java/com/example/backend/controller/CollaborationController.java) | GET 3 POST 1 | — | — |
 
-## Espace Pro (agences) (98)
+## Espace Pro (agences) (100)
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
@@ -70,7 +70,9 @@
 | `/api/v1/agency/marketplace-profile` | [AgencyMarketplaceProfileController](../../../backend/src/main/java/com/example/backend/controller/AgencyMarketplaceProfileController.java) | GET 3 POST 1 PUT 3 | ADMIN, PRO | MODULE_MANDATE_MARKETPLACE |
 | `/api/v1/analytics` | [AnalyticsController](../../../backend/src/main/java/com/example/backend/controller/AnalyticsController.java) | GET 6 POST 2 | — | — |
 | `/api/v1/annonces` | [AnnonceController](../../../backend/src/main/java/com/example/backend/controller/AnnonceController.java) | DELETE 1 GET 5 POST 9 PUT 1 | — | — |
+| `/api/v1/annonces` | [ListingWorkController](../../../backend/src/main/java/com/example/backend/listing/ListingWorkController.java) | GET 2 | ADMIN, PRO | — |
 | `/api/v1/annonces (…)` | [ListingSheetController](../../../backend/src/main/java/com/example/backend/branding/ListingSheetController.java) | GET 1 | — | — |
+| `/api/v1/annonces/assist` | [ListingAssistController](../../../backend/src/main/java/com/example/backend/listing/ListingAssistController.java) | POST 2 | ADMIN, PRO | — |
 | `/api/v1/annonces/import` | [ListingImportController](../../../backend/src/main/java/com/example/backend/listingimport/ListingImportController.java) | POST 2 | — | — |
 | `/api/v1/annonces/{annonceId}` | [AnnonceMediaController](../../../backend/src/main/java/com/example/backend/controller/AnnonceMediaController.java) | DELETE 1 GET 3 POST 3 | — | — |
 | `/api/v1/annonces/{annonceId}/buyer-matches` | [AnnonceBuyerMatchController](../../../backend/src/main/java/com/example/backend/controller/AnnonceBuyerMatchController.java) | DELETE 1 GET 1 POST 6 | — | — |

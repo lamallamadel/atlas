@@ -23,7 +23,12 @@ public interface AnnonceRepository
 
     List<Annonce> findTop10ByOrgIdOrderByCreatedAtDesc(String orgId);
 
-    List<Annonce> findTop50ByOrgIdOrderByCreatedAtDesc(String orgId);
+    /** Annonces récentes à comparer : une annonce archivée n'est le double de personne. */
+    List<Annonce> findTop50ByOrgIdAndStatusNotOrderByCreatedAtDesc(
+            String orgId, AnnonceStatus status);
+
+    /** Annonces signalées comme doubles de celle-ci. */
+    List<Annonce> findByOrgIdAndDuplicateOfId(String orgId, Long duplicateOfId);
 
     List<Annonce> findByStatusAndOrgId(AnnonceStatus status, String orgId);
 

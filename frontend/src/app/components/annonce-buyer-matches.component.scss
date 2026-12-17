@@ -1,4 +1,4 @@
-.bm { display: block; margin-top: var(--ds-space-4); }
+.bm { display: block; }
 .bm__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
 .bm__title {
   display: flex; align-items: center; gap: var(--ds-space-2);
@@ -13,7 +13,7 @@
 .bm__item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
 .bm__badges { display: flex; align-items: center; gap: var(--ds-space-2); }
 .bm__link {
-  font-size: 14px; font-weight: 600; color: var(--ds-marine);
+  min-height: 0 !important; padding: 0; font-size: 14px; font-weight: 600; color: var(--ds-marine);
   &:hover { color: var(--ds-marine-hover); }
 }
 .bm__reasons, .bm__alerts {
@@ -45,3 +45,4 @@
   > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
   ds-icon { color: var(--ds-warning); }
 }
+.bm__scopes { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }

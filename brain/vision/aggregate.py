@@ -174,7 +174,10 @@ def find_inconsistencies(profile: dict, declared: dict) -> list[str]:
 
 def build_facts(profile: dict, declared: dict) -> dict:
     """Faits transmis au rédacteur : uniquement déclaré ou observé, sans estimations chiffrées."""
-    facts: dict = {k: v for k, v in declared.items() if k != "description" and v not in (None, "")}
+    skipped = ("description", "condition")
+    facts: dict = {k: v for k, v in declared.items() if k not in skipped and v not in (None, "", [])}
+    if declared.get("condition") in CONDITION_LABELS:
+        facts["etat"] = CONDITION_LABELS[declared["condition"]]
     facts["pieces_photographiees"] = [p["label"] for p in profile["pieces"] if p["room_type"] != "autre"]
     facts["equipements_visibles"] = [e["label"] for e in profile["equipements"]]
     facts["materiaux_visibles"] = [f"{m['material']} ({m['surface']})" for m in profile["materiaux"]]
@@ -189,33 +192,66 @@ def build_facts(profile: dict, declared: dict) -> dict:
     return facts
 
 
-def template_description(profile: dict, declared: dict) -> str:
+def _count(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def _layout(declared: dict) -> str | None:
+    """« 4 pièces, 3 chambres, 2 salles de bain, 2e étage », d'après la fiche."""
+    parts = []
+    if declared.get("rooms"):
+        parts.append(_count(declared["rooms"], "pièce", "pièces"))
+    if declared.get("bedrooms"):
+        parts.append(_count(declared["bedrooms"], "chambre", "chambres"))
+    if declared.get("bathrooms"):
+        parts.append(_count(declared["bathrooms"], "salle de bain", "salles de bain"))
+    floor = declared.get("floor")
+    if floor is not None and floor >= 0:
+        parts.append("rez-de-chaussée" if floor == 0 else f"{floor}{'er' if floor == 1 else 'e'} étage")
+    return ", ".join(parts) or None
+
+
+def template_description(profile: dict, declared: dict, short: bool = False) -> str:
     """Description de secours, sans modèle, à partir des seuls faits."""
     category = declared.get("category") or "Bien"
-    city = declared.get("city")
     surface = declared.get("surface")
+    place = ", ".join(x for x in (declared.get("district"), declared.get("city")) if x)
 
-    first = category
+    first = category[0].upper() + category[1:]
+    if declared.get("type") and str(declared["type"]).startswith("à "):
+        first += f" {declared['type']}"
     if surface:
         first += f" de {surface:g} m²"
-    if city:
-        first += f" situé à {city}"
+    if place:
+        first += f" situé à {place}"
     sentences = [first + "."]
+
+    layout = _layout(declared)
+    if layout:
+        sentences.append(layout[0].upper() + layout[1:] + ".")
+    equipments = list(dict.fromkeys(
+        [*(declared.get("features") or []), *(e["label"] for e in profile["equipements"][:6])]))
+    if short:
+        if equipments:
+            sentences.append("Équipements : " + ", ".join(equipments[:4]) + ".")
+        return " ".join(sentences)
 
     pieces = [p["label"] for p in profile["pieces"] if p["room_type"] not in ("autre", "vue", "facade")]
     if pieces:
         sentences.append("Il comprend notamment : " + ", ".join(pieces) + ".")
-    equipments = [e["label"] for e in profile["equipements"][:6]]
     if equipments:
         sentences.append("Équipements : " + ", ".join(equipments) + ".")
     materials = [m["material"] for m in profile["materiaux"][:4]]
     if materials:
         sentences.append("Finitions : " + ", ".join(dict.fromkeys(materials)) + ".")
-    if profile["meuble"] is True:
+    furnished = declared.get("furnished") if declared.get("furnished") is not None else profile["meuble"]
+    if furnished is True:
         sentences.append("Le bien est proposé meublé.")
+    elif declared.get("furnished") is False:
+        sentences.append("Non meublé.")
     if profile["vues"]:
         sentences.append("Vue : " + ", ".join(profile["vues"]) + ".")
-    etat = profile["etat_general"]
-    if etat in ("neuf", "bon_etat"):
+    etat = declared.get("condition") or profile["etat_general"]
+    if etat in ("neuf", "bon_etat") or (declared.get("condition") in ("a_rafraichir", "a_renover")):
         sentences.append(f"État : {CONDITION_LABELS[etat]}.")
     return " ".join(sentences)

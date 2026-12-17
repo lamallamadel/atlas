@@ -1,0 +1,119 @@
+<div class="tc">
+  <header class="tc-head">
+    <a class="tc-back" routerLink="/pro/annonces"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Annonces</a>
+    <h1>À vérifier</h1>
+    <p>Doublons et risques de fraude trouvés par Atlas.</p>
+  </header>
+
+  @if (failed()) {
+    <div class="tc-failed" role="alert"><p>Les annonces n’ont pas pu être chargées.</p><ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button></div>
+  } @else if (!list()) {
+    <ds-skeleton variant="rect" width="100%" height="380px" [animate]="true"></ds-skeleton>
+  } @else if (current(); as a) {
+    <div class="tc-grid">
+      <ds-card class="tc-list" [pad]="false" elevation="xs">
+        <section aria-labelledby="tc-list-title">
+          <h2 class="tc-title tc-title--pad" id="tc-list-title">{{ list()!.length }} {{ list()!.length > 1 ? 'annonces' : 'annonce' }} à vérifier</h2>
+          <ul>
+            @for (x of list(); track x.id) {
+              <li>
+                <button type="button" class="tc-row" [class.tc-row--on]="x.id === a.id" [attr.aria-pressed]="x.id === a.id" (click)="choose(x)">
+                  <strong>{{ x.title }}</strong>
+                  <span class="tc-muted">{{ place(x) }}</span>
+                  <strong>{{ priceOf(x) }}</strong>
+                  @for (s of signals(x); track s) { <ds-badge status="error" size="sm" [showDot]="false">{{ s }}</ds-badge> }
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      </ds-card>
+
+      <div class="tc-main">
+        @if (hasDuplicate()) {
+          <ds-card [pad]="true" elevation="xs">
+            <section class="tc-stack" aria-labelledby="tc-dup">
+              <div class="tc-line"><h2 class="tc-title" id="tc-dup">{{ a.duplicateStatut === 'DOUBLON_CERTAIN' ? 'Presque la même annonce existe déjà' : 'Une annonce ressemble à celle-ci' }}</h2><strong class="tc-score tc-score--error">{{ similarity(a) }} %</strong></div>
+              <ds-progress-bar label="Ressemblance" [value]="similarity(a)" variant="error"></ds-progress-bar>
+              <p class="tc-muted">Le titre et la description se ressemblent à {{ similarity(a) }} %. À partir de 95 %, la publication est bloquée.</p>
+              @if (twin(); as t) {
+                <div class="tc-photos">
+                  <app-listing-thumb [url]="a.photos?.[0]" [media]="work()[a.id]?.photo"></app-listing-thumb>
+                  <app-listing-thumb [url]="t.photos?.[0]" [media]="work()[t.id]?.photo"></app-listing-thumb>
+                </div>
+                <div class="tc-scroll">
+                  <table>
+                    <thead><tr><td></td><th scope="col">Cette annonce, n° {{ a.id }}</th><th scope="col">L’autre, n° {{ t.id }}</th></tr></thead>
+                    <tbody>
+                      @for (r of compare(a, t); track r.label) {
+                        <tr><th scope="row">{{ r.label }}</th><td>{{ r.mine }}</td><td [class.tc-differs]="r.differs">{{ r.other }}@if (r.differs) { <span class="tc-sr">, différent</span> }</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else if (twin() === null) {
+                <p>L’autre annonce n’existe plus. Enregistrez celle-ci pour relancer la vérification.</p>
+              } @else {
+                <ds-skeleton variant="rect" width="100%" height="180px" [animate]="true"></ds-skeleton>
+              }
+            </section>
+          </ds-card>
+        }
+
+        @if (flaggedFraud()) {
+          <ds-card [pad]="true" elevation="xs">
+            <section class="tc-stack" aria-labelledby="tc-fraud">
+              <div class="tc-line"><h2 class="tc-title" id="tc-fraud">Risque de fraude</h2><strong class="tc-score" [class]="'tc-score--' + fraudStatus(fraud().statut)">{{ fraud().score }} sur 100</strong></div>
+              <ds-progress-bar label="Risque de fraude" [value]="fraud().score" [variant]="fraudStatus(fraud().statut) === 'success' ? 'success' : fraudStatus(fraud().statut) === 'warning' ? 'warning' : 'error'"></ds-progress-bar>
+              <p aria-live="polite">{{ fraudText() }}</p>
+              @if (fraud().alertes.length) {
+                <ul class="tc-alerts">
+                  @for (x of fraud().alertes; track x) { <li><ds-icon name="alert-circle" [size]="16" aria-hidden="true"></ds-icon>{{ x }}</li> }
+                </ul>
+              }
+              <h3 class="tc-sub">Corriger les chiffres</h3>
+              <p class="tc-muted">Il manque peut-être un chiffre. Le score se recalcule quand vous les changez.</p>
+              <div class="tc-fields">
+                <ds-input [label]="isRent(a.type) ? 'Loyer (MAD)' : 'Prix (MAD)'" type="number" [(ngModel)]="price" (ngModelChange)="onEdit()"></ds-input>
+                <ds-input label="Surface (m²)" type="number" [(ngModel)]="surface" (ngModelChange)="onEdit()"></ds-input>
+              </div>
+              @if (fraud().perM2; as m) { <p class="tc-muted">Soit <strong>{{ thousands(m) }} MAD par m²</strong>.</p> }
+              <div><ds-button appWriteAction variant="copper" size="md" [loading]="busy()" [disabled]="busy() || !changed" (dsClick)="saveFigures()">Enregistrer</ds-button></div>
+            </section>
+          </ds-card>
+        }
+      </div>
+
+      <div class="tc-side">
+        <ds-card [pad]="true" elevation="xs">
+          <section class="tc-stack" aria-labelledby="tc-do">
+            <h2 class="tc-title" id="tc-do">Que faire ?</h2>
+            @if (hasDuplicate()) {
+              <p class="tc-muted">Si le bien est saisi deux fois, gardez une seule annonce.</p>
+              <ds-button appWriteAction variant="copper" size="md" [disabled]="busy() || !twin()" (dsClick)="archive()">Archiver celle-ci, garder l’autre</ds-button>
+              <a class="tc-btn" [routerLink]="['/pro/annonces', a.duplicateOfId]">Ouvrir l’autre annonce</a>
+            } @else {
+              <p class="tc-muted">À partir de 60, la publication est bloquée. De 25 à 59, l’annonce est seulement signalée.</p>
+            }
+            <a class="tc-btn" [routerLink]="['/pro/annonces', a.id, 'edit']">Modifier l’annonce</a>
+            <a class="tc-btn" [routerLink]="['/pro/annonces', a.id]">Ouvrir la fiche</a>
+          </section>
+        </ds-card>
+        <ds-card [pad]="true" elevation="xs">
+          <section class="tc-stack" aria-labelledby="tc-ok">
+            <h2 class="tc-title" id="tc-ok">Ce n’est pas une erreur ?</h2>
+            @if (isManager) {
+              <p class="tc-muted">Validez l’annonce : elle sort de cette liste et peut être publiée. La raison reste dans l’historique.</p>
+              <ds-textarea label="Raison (obligatoire)" [rows]="3" [maxLength]="1000" [(ngModel)]="reason"></ds-textarea>
+              <ds-button appWriteAction variant="marine" size="md" [disabled]="busy() || !reason.trim()" (dsClick)="approve()">Valider malgré tout</ds-button>
+            } @else {
+              <p class="tc-muted">Un manager peut la valider, en donnant la raison.</p>
+            }
+          </section>
+        </ds-card>
+      </div>
+    </div>
+  } @else {
+    <ds-empty-state icon="check" title="Rien à vérifier" description="Aucun doublon ni risque de fraude en attente."></ds-empty-state>
+  }
+</div>

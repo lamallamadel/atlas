@@ -1,6 +1,7 @@
 package com.example.backend.service;
 
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.TrustSignals;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.security.AccessPolicy;
 import java.time.LocalDateTime;
@@ -9,7 +10,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -61,7 +61,6 @@ public class AnnoncePublicationService {
 
     static final String DUPLICATE_CERTAIN = "DOUBLON_CERTAIN";
     static final String FRAUD_CONFIRMED = "FRAUDULEUX";
-    static final String META_TRUST_OVERRIDE = "trustOverride";
     static final String META_SUSPENSION = "suspension";
 
     /** Une transition proposée à l'écran, avec ce qui l'empêche le cas échéant. */
@@ -242,9 +241,9 @@ public class AnnoncePublicationService {
     }
 
     /**
-     * Dérogation d'un manager : l'annonce peut être publiée malgré le doublon ou la fraude
-     * signalés. Elle vaut pour les signaux présents au moment de la dérogation ; un nouveau signal
-     * (autre doublon, fraude apparue ensuite) la rend caduque.
+     * Un manager a vérifié le doublon ou la fraude signalés : l'annonce sort de « À vérifier » et
+     * peut être publiée. Elle vaut pour les signaux présents au moment de la dérogation ; un
+     * nouveau signal (autre doublon, fraude apparue ensuite) la rend caduque.
      */
     public void overrideTrust(Annonce annonce, String reason) {
         AccessPolicy.requireCanOverrideTrust();
@@ -252,7 +251,7 @@ public class AnnoncePublicationService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "REASON_REQUIRED: indiquez pourquoi vous dérogez.");
         }
-        if (!hasBlockingTrustSignal(annonce)) {
+        if (!TrustSignals.any(annonce)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "NOTHING_TO_OVERRIDE: aucun doublon ni fraude signalé.");
         }
@@ -263,32 +262,15 @@ public class AnnoncePublicationService {
         override.put("reason", reason.trim());
         override.put("by", currentUser());
         override.put("at", LocalDateTime.now().toString());
-        meta(annonce).put(META_TRUST_OVERRIDE, override);
+        meta(annonce).put(TrustSignals.META_TRUST_OVERRIDE, override);
     }
 
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> trustOverride(Annonce annonce) {
-        Object o = annonce.getMeta() == null ? null : annonce.getMeta().get(META_TRUST_OVERRIDE);
-        return o instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+        return TrustSignals.override(annonce);
     }
 
     static boolean trustOverridden(Annonce annonce) {
-        Map<String, Object> o = trustOverride(annonce);
-        if (o == null) {
-            return false;
-        }
-        boolean sameDuplicate =
-                !DUPLICATE_CERTAIN.equals(annonce.getDuplicateStatut())
-                        || Objects.equals(
-                                asLong(o.get("duplicateOfId")), annonce.getDuplicateOfId());
-        boolean sameFraud =
-                !FRAUD_CONFIRMED.equals(annonce.getFraudStatut())
-                        || FRAUD_CONFIRMED.equals(o.get("fraudStatut"));
-        return sameDuplicate && sameFraud;
-    }
-
-    private static Long asLong(Object o) {
-        return o instanceof Number n ? n.longValue() : null;
+        return TrustSignals.override(annonce) != null && !TrustSignals.unreviewed(annonce);
     }
 
     private static Map<String, Object> meta(Annonce annonce) {

@@ -20,14 +20,14 @@ describe('computeAiAlertBadges', () => {
       fraudAlertes: ['Prix/m² très bas', 'Vendeur sans historique'],
     });
     expect(badges).toHaveLength(1);
-    expect(badges[0]).toMatchObject({ kind: 'fraud', status: 'warning', label: 'Suspecte' });
+    expect(badges[0]).toMatchObject({ kind: 'fraud', status: 'warning', label: 'Suspecte, 35 sur 100' });
     expect(badges[0].tooltip).toContain('35/100');
     expect(badges[0].tooltip).toContain('Vendeur sans historique');
   });
 
   it('signale une fraude probable en erreur', () => {
     const [badge] = computeAiAlertBadges({ fraudStatut: 'FRAUDULEUX', fraudScore: 80 });
-    expect(badge).toMatchObject({ status: 'error', label: 'Fraude probable' });
+    expect(badge).toMatchObject({ status: 'error', label: 'Fraude probable, 80 sur 100' });
   });
 
   it('signale un doublon avec l’annonce d’origine et la similarité', () => {
@@ -36,7 +36,7 @@ describe('computeAiAlertBadges', () => {
       duplicateOfId: 42,
       duplicateSimilarity: 96.4,
     });
-    expect(badge).toMatchObject({ kind: 'duplicate', status: 'error', label: 'Doublon' });
+    expect(badge).toMatchObject({ kind: 'duplicate', status: 'error', label: 'Doublon, 96 %' });
     expect(badge.tooltip).toBe("Ressemble à l'annonce #42 (96 % similaire)");
   });
 
@@ -57,9 +57,8 @@ describe('computeAiAlertBadges', () => {
 describe('AnnonceAiBadgesComponent', () => {
   let fixture: ComponentFixture<AnnonceAiBadgesComponent>;
 
-  function render(annonce: AnnonceAiFields, compact = false): HTMLElement {
+  function render(annonce: AnnonceAiFields): HTMLElement {
     fixture.componentRef.setInput('annonce', annonce);
-    fixture.componentRef.setInput('compact', compact);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -72,42 +71,15 @@ describe('AnnonceAiBadgesComponent', () => {
     fixture = TestBed.createComponent(AnnonceAiBadgesComponent);
   });
 
-  it('mode compact : rien pour une annonce saine', () => {
-    const el = render({ fraudStatut: 'SAIN' }, true);
+  it('rien pour une annonce saine', () => {
+    const el = render({ fraudStatut: 'SAIN' });
     expect(el.querySelector('[data-testid="annonce-ai-badges"]')).toBeNull();
   });
 
-  it('mode compact : badges de risque', () => {
-    const el = render({ fraudStatut: 'FRAUDULEUX', duplicateStatut: 'DOUBLON_CERTAIN', duplicateOfId: 3 }, true);
+  it('badges de risque', () => {
+    const el = render({ fraudStatut: 'FRAUDULEUX', duplicateStatut: 'DOUBLON_CERTAIN', duplicateOfId: 3 });
     const text = el.querySelector('[data-testid="annonce-ai-badges"]')?.textContent ?? '';
     expect(text).toContain('Fraude probable');
     expect(text).toContain('Doublon');
-  });
-
-  it('mode détaillé : analyse en attente si rien n’a encore été calculé', () => {
-    const el = render({});
-    expect(el.textContent).toContain('Analyse en attente');
-  });
-
-  it('mode détaillé : score, alertes et lien vers le doublon', () => {
-    const el = render({
-      aiScore: 80,
-      fraudStatut: 'SUSPECT',
-      fraudScore: 35,
-      fraudAlertes: ['Prix/m² très bas'],
-      duplicateStatut: 'DOUBLON_PROBABLE',
-      duplicateOfId: 42,
-      duplicateSimilarity: 88,
-    });
-    expect(el.textContent).toContain('80');
-    expect(el.querySelector('[data-testid="ai-fraud"]')?.textContent).toContain('Prix/m² très bas');
-    const link = el.querySelector('[data-testid="ai-duplicate"] a') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe('/pro/annonces/42');
-    expect(el.querySelector('[data-testid="ai-duplicate"]')?.textContent).toContain('88 % similaire');
-  });
-
-  it('mode détaillé : aucun doublon détecté', () => {
-    const el = render({ fraudStatut: 'SAIN' });
-    expect(el.querySelector('[data-testid="ai-duplicate"]')?.textContent).toContain('Aucun doublon détecté');
   });
 });

@@ -2,6 +2,7 @@
 
   POST /api/vision/analyze  -> analyse structurée d'UNE photo
   POST /api/vision/profile  -> profil agrégé de l'annonce + incohérences + description proposée
+  POST /api/vision/description -> texte proposé à partir de la fiche, avec ou sans photos
 """
 
 import base64
@@ -68,12 +69,34 @@ class Declared(BaseModel):
     surface: float | None = None
     price: float | None = None
     currency: str | None = None
+    district: str | None = None
+    rooms: int | None = None
+    bedrooms: int | None = None
+    bathrooms: int | None = None
+    floor: int | None = None
+    total_floors: int | None = None
+    year_built: int | None = None
+    land_surface: float | None = None
+    furnished: bool | None = None
+    condition: str | None = None
+    features: list[str] = []
 
 
 class ProfileRequest(BaseModel):
     analyses: list[PhotoAnalysis] = Field(max_length=200)
     declared: Declared = Declared()
     languages: list[Literal["fr", "ar", "en"]] = ["fr"]
+
+
+class DescriptionRequest(BaseModel):
+    declared: Declared
+    analyses: list[PhotoAnalysis] = Field(default=[], max_length=200)
+    length: Literal["normal", "short"] = "normal"
+
+
+class DescriptionResponse(BaseModel):
+    description: str
+    engine: str
 
 
 class ProfileResponse(BaseModel):
@@ -117,3 +140,14 @@ async def profile(req: ProfileRequest, api_key: str = Depends(verify_api_key)):
     return ProfileResponse(
         profile=prof, inconsistencies=issues, descriptions=descriptions, description_engine=engine
     )
+
+
+@router.post("/api/vision/description", response_model=DescriptionResponse)
+async def describe(req: DescriptionRequest, api_key: str = Depends(verify_api_key)):
+    declared = req.declared.model_dump()
+    prof = build_profile(req.analyses)
+    short = req.length == "short"
+    generated = await generate_description(build_facts(prof, declared), "fr", short=short)
+    if generated:
+        return DescriptionResponse(description=generated[0], engine=generated[1])
+    return DescriptionResponse(description=template_description(prof, declared, short=short), engine="template")

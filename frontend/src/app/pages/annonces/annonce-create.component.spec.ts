@@ -4,10 +4,11 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AnnonceCreateComponent } from './annonce-create.component';
 import { AnnonceApiService } from '../../services/annonce-api.service';
+import { AnnonceMediaApiService } from '../../services/annonce-media-api.service';
 import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
@@ -61,26 +62,46 @@ describe('AnnonceCreateComponent', () => {
     expect(component.isEditMode).toBe(false);
   });
 
-  it('has no step asking agents to type JSON: four steps, and the photos step creates the listing', () => {
-    expect(component.stages().map(st => st.label)).toEqual(['Infos de base', 'Localisation', 'Caractéristiques', 'Photos']);
+  it('keeps everything on one page, without asking agents to type JSON', () => {
+    const titles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent!.trim());
+    expect(titles).toEqual(['1. Photos', '2. Le bien', '3. Description', 'Vérifications']);
     expect(fixture.nativeElement.textContent).not.toContain('JSON');
 
     component.step1FormGroup.patchValue({ title: 'Appartement Malabata', description: 'Trois pièces lumineux, vue mer.', category: 'APARTMENT', annonceType: 'SALE' });
     component.step2FormGroup.patchValue({ city: 'Tanger', address: 'Malabata', surface: 82, price: 1150000 });
-    component.activeStepIndex.set(3);
     fixture.detectChanges();
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    const create = buttons.find(b => (b.textContent ?? '').includes('Créer l\'annonce'));
-    expect(create).toBeTruthy();
-    create!.click();
+    buttons.find(b => (b.textContent ?? '').includes('Enregistrer le brouillon'))!.click();
 
     expect(annonceApiService.create).toHaveBeenCalledTimes(1);
-    const request = annonceApiService.create.mock.calls[0][0];
-    expect(request).not.toHaveProperty('rulesJson');
+    expect(annonceApiService.create.mock.calls[0][0]).not.toHaveProperty('rulesJson');
   });
 });
 
 describe('AnnonceCreateComponent features step', () => {
+  /** Formulaire neuf, serveur simulé (l'annonce créée porte le n° 11). */
+  async function setup() {
+    const create = vi.fn().mockReturnValue(of({ id: 11 } as any));
+    const update = vi.fn().mockReturnValue(of({ id: 11 } as any));
+    const checks = vi.fn().mockReturnValue(of({}));
+    const suggest = vi.fn();
+    const transition = vi.fn().mockReturnValue(of({} as any));
+    const upload = vi.fn().mockReturnValue(of([]));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update, checks, suggestDescription: suggest, applyTransition: transition, geocode: vi.fn() } },
+        { provide: AnnonceMediaApiService, useValue: { upload, status: vi.fn().mockReturnValue(of({ status: 'EMPTY', media: [], total: 0, done: 0, failed: 0, rejected: 0, result: null })) } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    const c = f.componentInstance;
+    const navigate = vi.spyOn((c as any).router, 'navigate').mockResolvedValue(true);
+    f.detectChanges();
+    return { f, c, create, update, checks, suggest, transition, upload, navigate };
+  }
+
   it('sends only the declared features and hides rooms for land', async () => {
     const create = vi.fn().mockReturnValue(of({ id: 1 } as any));
     await TestBed.configureTestingModule({
@@ -195,36 +216,98 @@ describe('AnnonceCreateComponent features step', () => {
     expect(create.mock.calls[2][0].locationPrecision).toBe('EXACT');
   });
 
-  it('saves a draft without leaving the wizard so photos can be imported, then finishes on the sheet', async () => {
-    const create = vi.fn().mockReturnValue(of({ id: 11 } as any));
-    const update = vi.fn().mockReturnValue(of({ id: 11 } as any));
-    TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
-      imports: [RouterTestingModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, AnnonceCreateComponent],
-      providers: [
-        { provide: AnnonceApiService, useValue: { getById: vi.fn(), create, update, geocode: vi.fn() } },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => null } } } },
-        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
-    const f = TestBed.createComponent(AnnonceCreateComponent);
-    const c = f.componentInstance;
-    const navigate = vi.spyOn((c as any).router, 'navigate').mockResolvedValue(true);
-    f.detectChanges();
+  it('saves a draft with the first photos, even without a title, then finishes on the same listing', async () => {
+    const { c, create, update, upload, navigate } = await setup();
+    const files = [new File(['a'], 'salon.jpg', { type: 'image/jpeg' }), new File(['b'], 'plan.pdf', { type: 'application/pdf' })];
+    c.onPhotoFiles({ target: { files, value: 'x' } } as unknown as Event);
 
-    // étapes incomplètes : rien n'est enregistré
-    c.saveDraftForMedia();
-    expect(create).not.toHaveBeenCalled();
-
-    c.step1FormGroup.patchValue({ title: 'Villa avec piscine', category: 'VILLA', annonceType: 'SALE' });
-    c.saveDraftForMedia();
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0].title).toMatch(/^Nouvelle annonce du /);
+    expect(upload).toHaveBeenCalledWith(11, [files[0]]);
     expect(c.annonceId).toBe(11);
-    expect(c.savedDraft).toBe(true);
     expect(navigate).not.toHaveBeenCalled();
 
-    // la suite met à jour le même brouillon et ouvre la fiche
+    // Sans titre, rien n'est terminé.
     c.onSubmit();
-    expect(update).toHaveBeenCalledWith(11, expect.any(Object));
+    expect(update).not.toHaveBeenCalled();
+    c.step1FormGroup.patchValue({ title: 'Villa avec piscine', category: 'VILLA', annonceType: 'SALE' });
+    c.onSubmit();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(11, expect.objectContaining({ title: 'Villa avec piscine' }));
     expect(navigate).toHaveBeenCalledWith(['/pro/annonces', 11]);
+  });
+
+  it('does not create a second draft when the photos fail to upload', async () => {
+    const { c, create, upload } = await setup();
+    upload.mockReturnValue(throwError(() => ({ error: { detail: 'FILE_TOO_BIG: photo trop lourde' } })));
+    const event = () => ({ target: { files: [new File(['a'], 'salon.jpg', { type: 'image/jpeg' })], value: 'x' } }) as unknown as Event;
+    c.onPhotoFiles(event());
+    expect(c.uploading).toBe(false);
+    expect(c.annonceId).toBe(11);
+    c.onPhotoFiles(event());
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks fraud and duplicates while typing, and blocks publishing when they say so', async () => {
+    vi.useFakeTimers();
+    const { c, f, checks } = await setup();
+    const text = () => (f.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+    checks.mockReturnValue(of({ fraud: { score: 60, statut: 'FRAUDULEUX', alertes: ['Prix au m² très bas'], pricePerM2: 150 }, duplicate: { annonceId: null } }));
+    c.step1FormGroup.patchValue({ title: 'Appartement Marshan', annonceType: 'SALE', category: 'APARTMENT' });
+    c.step2FormGroup.patchValue({ price: 16800, surface: 112, city: 'Tanger' });
+    vi.advanceTimersByTime(800);
+    f.detectChanges();
+    expect(checks).toHaveBeenCalledTimes(1);
+    expect(checks).toHaveBeenCalledWith(expect.objectContaining({ price: 16800, surface: 112, type: 'SALE', category: 'APARTMENT', city: 'Tanger' }));
+    expect(text()).toContain('60 sur 100');
+    expect(text()).toContain('Publication bloquée : vérifiez le prix');
+    expect(text()).not.toContain('Enregistrer et publier');
+
+    checks.mockReturnValue(of({ fraud: { score: 0, statut: 'SAIN', alertes: [], pricePerM2: 15000 }, duplicate: { annonceId: 38, title: 'Appartement 4 pièces', similarity: 88, statut: 'DOUBLON_PROBABLE' } }));
+    c.step2FormGroup.patchValue({ price: 1680000 });
+    vi.advanceTimersByTime(800);
+    f.detectChanges();
+    expect(text()).toContain('MAD par m², rien à signaler');
+    expect(text()).toContain('Appartement 4 pièces, n° 38');
+    expect(text()).toContain('Enregistrer et publier');
+
+    // Service arrêté : la saisie continue, la vérification se dit indisponible.
+    checks.mockReturnValue(of({ fraud: null, duplicate: null }));
+    c.step2FormGroup.patchValue({ price: 1700000 });
+    vi.advanceTimersByTime(800);
+    f.detectChanges();
+    expect(text()).toContain('Service indisponible pour le moment');
+    vi.useRealTimers();
+  });
+
+  it('proposes a text and never replaces what the agent wrote without a click', async () => {
+    const { c, f, suggest } = await setup();
+    suggest.mockReturnValue(of({ text: 'À Marshan, appartement de 112 m².', ai: true }));
+    c.step1FormGroup.patchValue({ description: 'Mon texte' });
+    c.toggleFeature('terrasse', true);
+    c.suggestText();
+    f.detectChanges();
+    expect(suggest).toHaveBeenCalledWith(expect.objectContaining({ description: 'Mon texte', features: ['terrasse'], brief: false }));
+    expect(c.step1FormGroup.value.description).toBe('Mon texte');
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Remplacer mon texte');
+    c.suggestText(true);
+    expect(suggest).toHaveBeenLastCalledWith(expect.objectContaining({ brief: true }));
+    c.useSuggestion();
+    expect(c.step1FormGroup.value.description).toBe('À Marshan, appartement de 112 m².');
+    expect(c.suggestion()).toBeNull();
+    suggest.mockReturnValue(throwError(() => ({ status: 503 })));
+    c.suggestText();
+    expect(c.suggesting()).toBe(false);
+  });
+
+  it('saves then publishes, and still opens the sheet when something is missing', async () => {
+    const { c, transition, navigate } = await setup();
+    c.step1FormGroup.patchValue({ title: 'Villa avec piscine', category: 'VILLA', annonceType: 'SALE' });
+    c.onSubmit(true);
+    expect(transition).toHaveBeenCalledWith(11, 'ANN_T_PUBLISH');
+    transition.mockReturnValue(throwError(() => ({ error: { detail: 'PUBLICATION_BLOCKED: Manque : Au moins 3 photos' } })));
+    c.onSubmit(true);
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(c.submitting).toBe(false);
   });
 
   it('names the emptied characteristics on update so the server clears them, and empties the district', async () => {
@@ -243,9 +326,11 @@ describe('AnnonceCreateComponent features step', () => {
     f.detectChanges();
     c.step1FormGroup.patchValue({ title: 'Appartement', category: 'APARTMENT', annonceType: 'SALE' });
     c.stepFeaturesGroup.patchValue({ rooms: 4, furnished: 'yes' });
-    c.saveDraftForMedia();
+    c.createAnnonce();
     expect(create.mock.calls[0][0].clearFields).toBeUndefined();
 
+    c.annonceId = 12;
+    c.savedDraft = true;
     c.stepFeaturesGroup.patchValue({ rooms: null, furnished: '' });
     c.step2FormGroup.patchValue({ district: '' });
     c.onSubmit();

@@ -8,6 +8,9 @@ public interface AnnonceDossierMatchRepository extends JpaRepository<AnnonceDoss
 
     List<AnnonceDossierMatch> findByAnnonceIdOrderByScoreDescIdAsc(Long annonceId);
 
+    List<AnnonceDossierMatch> findByOrgIdAndAnnonceIdIn(
+            String orgId, java.util.Collection<Long> annonceIds);
+
     /**
      * Clients qui ont répondu (visite, intérêt, prix, question) avant {@code before} sans visite
      * planifiée, et dont cette réponse n'a pas encore été examinée pour relance.

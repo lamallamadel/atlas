@@ -1,5 +1,6 @@
 package com.example.backend.brain.dto;
 
+import com.example.backend.brain.ListingFacts;
 import com.example.backend.entity.Annonce;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -16,15 +17,32 @@ public class FraudRequest {
     @JsonProperty("vendeur_nouveau")
     private Boolean vendeurNouveau = false;
 
+    /** Opération (SALE, RENT…) : un loyer ne se compare pas à un prix de vente au m². */
+    private String transaction;
+
     public static FraudRequest from(Annonce annonce) {
+        return of(ListingFacts.of(annonce));
+    }
+
+    public static FraudRequest of(ListingFacts facts) {
         FraudRequest req = new FraudRequest();
-        req.titre = annonce.getTitle();
-        req.prix = annonce.getPrice() != null ? annonce.getPrice().doubleValue() : null;
-        req.surface = annonce.getSurface();
-        req.ville = annonce.getCity();
-        req.typeBien = annonce.getType() != null ? annonce.getType().name() : null;
+        req.titre = facts.title() != null ? facts.title() : "";
+        req.prix = facts.price() != null ? facts.price().doubleValue() : null;
+        req.surface = facts.surface();
+        req.ville = facts.city();
+        String category = ListingFacts.categoryLabel(facts.category());
+        req.typeBien = category != null ? category.toUpperCase(java.util.Locale.ROOT) : null;
+        req.transaction = facts.type() != null ? facts.type().name() : null;
         req.vendeurNouveau = false;
         return req;
+    }
+
+    public String getTransaction() {
+        return transaction;
+    }
+
+    public void setTransaction(String transaction) {
+        this.transaction = transaction;
     }
 
     public String getTitre() {

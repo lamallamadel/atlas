@@ -64,7 +64,8 @@ import { serverMessage } from './annonce-publication-panel.component';
     }
   `,
   styles: [`
-    .rep-card { display: block; margin-top: var(--ds-space-4); }
+    :host:empty { display: none; }
+    .rep-card { display: block; }
     .rep-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); margin-bottom: var(--ds-space-3); }
     .rep-title { font-size: var(--ds-text-base); font-weight: 600; margin: 0; }
     .rep-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-3); }

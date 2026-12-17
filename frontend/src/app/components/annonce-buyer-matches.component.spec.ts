@@ -63,7 +63,22 @@ describe('AnnonceBuyerMatchesComponent', () => {
     expect(text).toContain('Ville recherchée (Tanger)');
     expect(text).toContain('Piscine : non trouvé');
     expect(el.querySelector('[data-testid="bm-new-count"]')?.textContent).toContain('1');
-    expect(el.querySelector('a')?.getAttribute('href')).toBe('/dossiers/10');
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/pro/dossiers/10');
+  });
+
+  it('compte les acheteurs et filtre ceux qui ont répondu ou restent à prévenir', () => {
+    const el = create([
+      match({ id: 1, leadName: 'À prévenir' }),
+      match({ id: 2, leadName: 'Intéressé', pitchedAt: '2026-12-15T10:00:00', replyIntent: 'INTERESSE' }),
+      match({ id: 3, leadName: 'Sans réponse', pitchedAt: '2026-12-15T10:00:00' }),
+      match({ id: 4, leadName: 'Écarté', status: 'DISMISSED' }),
+    ]);
+    expect(el.textContent).toContain('3 acheteurs pour ce bien');
+    const c = fixture.componentInstance;
+    c.scope.set('replied');
+    expect(c.shown().map((m) => m.id)).toEqual([2]);
+    c.scope.set('toNotify');
+    expect(c.shown().map((m) => m.id)).toEqual([1]);
   });
 
   it('état vide', () => {
@@ -170,7 +185,9 @@ describe('AnnonceBuyerMatchesComponent', () => {
 describe('canPlanVisit', () => {
   const m = (p: Partial<BuyerMatch>) => ({ id: 1, visitAppointmentId: null, replyIntent: null, ...p }) as BuyerMatch;
   it('selon la réponse', () => {
-    expect(canPlanVisit(m({}))).toBe(false);
+    // Le client a appelé : la visite se planifie sans attendre une réponse écrite.
+    expect(canPlanVisit(m({}))).toBe(true);
+    expect(canPlanVisit(m({ status: 'DISMISSED' }))).toBe(false);
     expect(canPlanVisit(m({ replyIntent: 'VISITE' }))).toBe(true);
     expect(canPlanVisit(m({ replyIntent: 'NEGOCIATION' }))).toBe(true);
     expect(canPlanVisit(m({ replyIntent: 'PAS_INTERESSE' }))).toBe(false);

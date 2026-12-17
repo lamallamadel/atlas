@@ -37,7 +37,7 @@
   &--draft          { background: var(--ds-surface-offset); color: var(--ds-text-muted); }
   &--active         { background: var(--ds-success-hl);   color: var(--ds-success); }
   &--paused         { background: var(--ds-warning-hl);   color: var(--ds-warning); }
-  &--archived       { background: var(--ds-surface-dynamic); color: var(--ds-text-faint); }
+  &--archived       { background: var(--ds-surface-dynamic); color: var(--ds-text-muted); }
   &--success        { background: var(--ds-success-hl);   color: var(--ds-success); }
   &--warning        { background: var(--ds-warning-hl);   color: var(--ds-warning); }
   &--error          { background: var(--ds-error-hl);     color: var(--ds-error); }

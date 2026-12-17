@@ -28,6 +28,10 @@ public class AnnonceResponse {
     private String aiScoreDetails;
     private Integer fraudScore;
     private String fraudStatut;
+
+    /** Doublon ou risque de fraude signalé, pas encore validé par un manager. */
+    private boolean toCheck;
+
     private List<String> fraudAlertes;
     private Long duplicateOfId;
     private Double duplicateSimilarity;
@@ -212,6 +216,14 @@ public class AnnonceResponse {
 
     public void setFraudScore(Integer fraudScore) {
         this.fraudScore = fraudScore;
+    }
+
+    public boolean isToCheck() {
+        return toCheck;
+    }
+
+    public void setToCheck(boolean toCheck) {
+        this.toCheck = toCheck;
     }
 
     public String getFraudStatut() {

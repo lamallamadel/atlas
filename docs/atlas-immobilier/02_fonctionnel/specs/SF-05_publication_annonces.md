@@ -51,6 +51,10 @@ Une transition inexistante depuis le statut courant répond 409 ; une transition
 | EX-ANN-007 | Le badge « Vérifié Atlas » doit être ajouté au texte des flux seulement si l'agence est vérifiée | Livré |
 | EX-ANN-008 | Créer, modifier ou analyser les photos d'une annonce doit chercher les acquéreurs compatibles et prévenir l'agent du dossier une seule fois par couple annonce et acquéreur | Livré |
 | EX-ANN-009 | Une fiche annonce imprimable doit porter l'en-tête de l'agence | Livré (SF-13) |
+| EX-ANN-010 | La fraude et le doublon doivent être vérifiés pendant la saisie, sans rien enregistrer ; un loyer n'est jamais comparé à un prix de vente au m² | Livré |
+| EX-ANN-011 | Un texte de description doit pouvoir être proposé avec ou sans photos, à partir des seuls faits déclarés ou vus ; il ne remplace rien sans l'accord de l'agent | Livré |
+| EX-ANN-012 | Les doublons et risques de fraude non validés doivent se retrouver sur un écran qui les explique et permet de corriger, d'archiver ou de valider | Livré |
+| EX-ANN-013 | La liste doit s'afficher avec aperçu (par défaut) ou en cartes, au choix de l'utilisateur, et dire ce qu'il reste à faire sur chaque bien | Livré |
 
 ## 5. Règles métier
 
@@ -62,6 +66,9 @@ Une transition inexistante depuis le statut courant répond 409 ; une transition
 | R-ANN-04 | Import | `ListingImportService` |
 | R-ANN-05 | Diffusion | `SyndicationService`, `GET /api/public/v1/syndication/{mubawab,avito}` |
 | R-ANN-06 | Acquéreurs compatibles | `ReverseMatchingService` |
+| R-ANN-07 | Signaux à vérifier et leur validation | `TrustSignals`, colonne `annonce.to_check` |
+| R-ANN-08 | Aide à la saisie | `ListingAssistService`, brain `fraud/`, `dupli/`, `vision/` |
+| R-ANN-09 | Ce qu'il reste à faire | `ListingWorkService`, `utils/listing-todo.ts` |
 
 ## 6. Rôles et droits
 
@@ -73,7 +80,7 @@ Une transition inexistante depuis le statut courant répond 409 ; une transition
 
 ## 7. Écrans
 
-`/pro/annonces` (liste), `/pro/annonces/new`, `/pro/annonces/:id`, `/pro/annonces/:id/edit`.
+`/pro/annonces` (liste avec aperçu ou cartes), `/pro/annonces/a-verifier`, `/pro/annonces/new`, `/pro/annonces/:id` (onglets `?onglet=acheteurs|bien|photos|publication`), `/pro/annonces/:id/edit`.
 
 ## 8. Critères d'acceptation et tests
 

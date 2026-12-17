@@ -1,261 +1,264 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
-import { Router } from '@angular/router';
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { AnnonceApiService, AnnonceResponse, AnnonceStatus, Page } from '../../services/annonce-api.service';
-import { listStaggerAnimation, itemAnimation } from '../../animations/list-animations';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
-import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
-import { CATEGORY_OPTIONS, TYPE_OPTIONS } from '../../utils/annonce-referentials';
-import { MobileFilterSheetComponent, FilterConfig } from '../../components/mobile-filter-sheet.component';
-import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { Router, RouterLink } from '@angular/router';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { AnnonceApiService, AnnonceResponse, AnnonceStatus, ListingWork, Page } from '../../services/annonce-api.service';
 import { ListingImportResult } from '../../services/listing-import-api.service';
-import { 
-  PageHeaderComponent, 
-  FilterBarComponent, 
-  DsFilterOption,
-  DsButtonComponent, 
-  DsBadgeComponent, 
-  DsBadgeStatus,
-  DsEmptyStateComponent, 
-  DsSkeletonComponent,
-  DsCardComponent, 
-  DsTableComponent, 
-  DsCellDirective,
-  DsColumn, 
-  DsRowAction,
-  DsIconComponent,
-  DsSelectComponent, 
-  DsSelectOption, 
-  DsToastService,
-  DsDialogService
+import { AnnonceAiBadgesComponent } from '../../components/annonce-ai-badges.component';
+import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { ListingPreviewComponent } from '../../components/listing-preview.component';
+import { ListingThumbComponent } from '../../components/listing-thumb.component';
+import { WriteActionDirective } from '../../directives/write-action.directive';
+import { CATEGORY_OPTIONS, TYPE_OPTIONS, categoryLabel, typeLabel } from '../../utils/annonce-referentials';
+import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
+import { buyersLabel, listingTodo } from '../../utils/listing-todo';
+import {
+  DsBadgeComponent, DsBadgeStatus, DsButtonComponent, DsCardComponent, DsDialogService, DsEmptyStateComponent,
+  DsFilterOption, DsIconComponent, DsInputComponent, DsSelectComponent, DsSelectOption, DsSkeletonComponent,
+  FilterBarComponent,
 } from '../../design-system';
 
-import { WriteActionDirective } from '../../directives/write-action.directive';
+export type ListingView = 'list' | 'cards';
+
+/** Valeur du filtre « À vérifier », à côté des statuts. */
+export const TO_CHECK = 'TO_CHECK';
+const VIEW_KEY = 'atlas.annonces.affichage';
+const NO_FILTERS = { city: '', type: '', category: '', roomsMin: '', priceMin: '', priceMax: '' };
+type FilterKey = keyof typeof NO_FILTERS;
+
+/** Vue choisie par l'utilisateur sur cet appareil ; la liste avec aperçu par défaut. */
+function savedView(): ListingView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+
+/**
+ * Annonces de l'agence : recherche et filtres, puis une liste avec aperçu (par défaut) ou des
+ * cartes, au choix de l'utilisateur. Chaque bien dit la première chose qu'il reste à faire.
+ */
 @Component({
-    selector: 'app-annonces',
-    standalone: true,
-    templateUrl: './annonces.component.html',
-    styleUrls: ['./annonces.component.scss'],
-    animations: [listStaggerAnimation, itemAnimation],
-    imports: [WriteActionDirective, 
-      CommonModule,
-      FormsModule,
-      PageHeaderComponent, FilterBarComponent,
-      DsButtonComponent, DsBadgeComponent, DsEmptyStateComponent, DsSkeletonComponent,
-      DsCardComponent, DsTableComponent, DsCellDirective, DsIconComponent, DsSelectComponent,
-      AnnonceAiBadgesComponent,
-    ]
+  selector: 'app-annonces',
+  standalone: true,
+  templateUrl: './annonces.component.html',
+  styleUrls: ['./annonces.component.scss'],
+  imports: [
+    FormsModule, RouterLink, WriteActionDirective, FilterBarComponent, DsBadgeComponent,
+    DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent,
+    DsSkeletonComponent, AnnonceAiBadgesComponent, ListingPreviewComponent, ListingThumbComponent,
+  ],
 })
 export class AnnoncesComponent implements OnInit {
-  private annonceApiService = inject(AnnonceApiService);
-  private router = inject(Router);
-  private toastService = inject(DsToastService);
-  private dsDialogService = inject(DsDialogService);
-  private breakpointObserver = inject(BreakpointObserver);
+  private readonly api = inject(AnnonceApiService);
+  private readonly router = inject(Router);
+  private readonly dialog = inject(DsDialogService);
 
-  annonces: AnnonceResponse[] = [];
-  page: Page<AnnonceResponse> | null = null;
-  loading = false;
-  error: string | null = null;
+  readonly page = signal<Page<AnnonceResponse> | null>(null);
+  readonly annonces = computed(() => this.page()?.content ?? []);
+  readonly work = signal<Record<number, ListingWork>>({});
+  readonly loading = signal(false);
+  readonly failed = signal(false);
 
-  viewMode: 'cards' | 'list' = 'cards';
-  selectedStatus: AnnonceStatus | '' = '';
-  searchQuery = '';
-  currentPage = 0;
-  pageSize = 10;
-  filterPanelExpanded = false;
-  isMobile = false;
-  
-  selectedCity = '';
-  selectedType = '';
-  selectedCategory = '';
-  roomsMin: number | null = null;
-  minPrice: number | null = null;
-  maxPrice: number | null = null;
-  appliedFilters: any[] = [];
+  readonly view = signal<ListingView>(savedView());
+  /** Assez de place pour l'aperçu à côté de la liste. */
+  readonly wide = signal(false);
+  private readonly selectedId = signal<number | null>(null);
+  readonly selected = computed(() => this.annonces().find(a => a.id === this.selectedId()) ?? this.annonces()[0] ?? null);
 
-  readonly statusFilters: DsFilterOption[] = [
-    { value: 'DRAFT', label: 'Brouillons' },
-    { value: 'PUBLISHED', label: 'En ligne' },
-    { value: 'SUSPENDED', label: 'Suspendues' },
-    { value: 'ARCHIVED', label: 'Archivées' }
-  ];
+  /** Statut choisi, ou `TO_CHECK`. */
+  readonly scope = signal<string>('');
+  readonly toCheckCount = signal(0);
+  readonly scopes = computed<DsFilterOption[]>(() => [
+    { value: '', label: 'Tous' },
+    { value: AnnonceStatus.PUBLISHED, label: 'En ligne' },
+    { value: AnnonceStatus.DRAFT, label: 'Brouillons' },
+    { value: AnnonceStatus.SUSPENDED, label: 'Suspendues' },
+    { value: AnnonceStatus.ARCHIVED, label: 'Archivées' },
+    { value: TO_CHECK, label: 'À vérifier', count: this.toCheckCount() || undefined },
+  ]);
 
-  readonly cityOptions: DsSelectOption[] = [
-    { value: '', label: 'Toutes les villes' },
-    { value: 'Tanger', label: 'Tanger' },
-    { value: 'Tétouan', label: 'Tétouan' },
-    { value: 'Casablanca', label: 'Casablanca' },
-    { value: 'Rabat', label: 'Rabat' },
-    { value: 'Marrakech', label: 'Marrakech' },
-    { value: 'Fès', label: 'Fès' },
-    { value: 'Agadir', label: 'Agadir' }
-  ];
+  search = '';
+  filters = { ...NO_FILTERS };
+  readonly panelOpen = signal(false);
+  pageIndex = 0;
+  readonly pageSize = 10;
+  private requested = 0;
+  private searchTimer?: ReturnType<typeof setTimeout>;
 
-  readonly typeOptions: DsSelectOption[] = [{ value: '', label: 'Tous les types' }, ...TYPE_OPTIONS];
+  readonly cityOptions = signal<DsSelectOption[]>([{ value: '', label: 'Toutes' }]);
+  readonly typeOptions: DsSelectOption[] = [{ value: '', label: 'Tous' }, ...TYPE_OPTIONS];
+  readonly categoryOptions: DsSelectOption[] = [{ value: '', label: 'Toutes' }, ...CATEGORY_OPTIONS];
 
-  readonly categoryOptions: DsSelectOption[] = [{ value: '', label: 'Toutes les catégories' }, ...CATEGORY_OPTIONS];
-
-  dsTableColumns: DsColumn<any>[] = [
-    { key: 'id', header: 'ID', width: '80px' },
-    { key: 'title', header: 'Titre' },
-    { key: 'city', header: 'Ville' },
-    { key: 'price', header: 'Prix', cell: (a) => formatAnnoncePrice(a) },
-    { key: 'status', header: 'Statut', cell: (a) => annonceStatusLabel(a.status) },
-    { key: 'ai', header: 'Alertes IA' }
-  ];
-
-  dsTableRowActions: DsRowAction<any>[] = [
-    { icon: 'eye', label: 'Voir', action: 'view', ariaLabel: 'Voir l\'annonce' },
-    { icon: 'edit', label: 'Modifier', action: 'edit', ariaLabel: 'Modifier l\'annonce' }
-  ];
-
-  get annoncesAsTableRows(): any[] { return this.annonces; }
+  constructor() {
+    inject(BreakpointObserver).observe('(min-width: 1100px)').subscribe(r => this.wide.set(r.matches));
+  }
 
   ngOnInit(): void {
-    this.loadAnnonces();
-    this.breakpointObserver.observe([Breakpoints.Handset])
-      .subscribe(result => { this.isMobile = result.matches; });
+    this.load();
+    this.countToCheck();
+    this.api.getDistinctCities().subscribe({
+      next: cities => this.cityOptions.set([{ value: '', label: 'Toutes' }, ...cities.filter(Boolean).map(c => ({ value: c, label: c }))]),
+      error: () => undefined,
+    });
   }
 
-  loadAnnonces(): void {
-    this.loading = true;
-    this.annonceApiService.list({
-      page: this.currentPage,
+  load(): void {
+    const ticket = ++this.requested;
+    const number = (v: string): number | undefined => (`${v ?? ''}`.trim() === '' ? undefined : Number(v));
+    this.loading.set(true);
+    this.failed.set(false);
+    const scope = this.scope();
+    this.api.list({
+      page: this.pageIndex,
       size: this.pageSize,
-      q: this.searchQuery || undefined,
-      status: this.selectedStatus || undefined,
-      city: this.selectedCity || undefined,
-      type: this.selectedType || undefined,
-      category: this.selectedCategory || undefined,
-      roomsMin: this.roomsMin && this.roomsMin > 0 ? this.roomsMin : undefined,
-      priceMin: this.minPrice != null && `${this.minPrice}` !== '' ? Number(this.minPrice) : undefined,
-      priceMax: this.maxPrice != null && `${this.maxPrice}` !== '' ? Number(this.maxPrice) : undefined
+      sort: 'id,desc',
+      q: this.search.trim() || undefined,
+      status: scope && scope !== TO_CHECK ? (scope as AnnonceStatus) : undefined,
+      toCheck: scope === TO_CHECK || undefined,
+      city: this.filters.city || undefined,
+      type: this.filters.type || undefined,
+      category: this.filters.category || undefined,
+      roomsMin: number(this.filters.roomsMin),
+      priceMin: number(this.filters.priceMin),
+      priceMax: number(this.filters.priceMax),
     }).subscribe({
-      next: (response) => {
-        this.page = response;
-        this.annonces = response.content;
-        this.loading = false;
+      next: page => {
+        // Réponse d'une recherche dépassée : la suivante est déjà partie.
+        if (ticket !== this.requested) return;
+        this.page.set(page);
+        this.loading.set(false);
+        this.loadWork(page.content.map(a => a.id));
       },
       error: () => {
-        this.error = 'Erreur lors du chargement des annonces';
-        this.loading = false;
-        this.toastService.error(this.error!);
-      }
+        if (ticket !== this.requested) return;
+        this.failed.set(true);
+        this.loading.set(false);
+      },
     });
   }
 
-  onStatusChange(status: any): void {
-    this.selectedStatus = status;
-    this.loadAnnonces();
+  private loadWork(ids: number[]): void {
+    this.work.set({});
+    if (!ids.length) return;
+    const ticket = this.requested;
+    this.api.work(ids).subscribe({
+      next: rows => {
+        if (ticket === this.requested) this.work.set(Object.fromEntries(rows.map(w => [w.annonceId, w])));
+      },
+      error: () => undefined,
+    });
   }
 
-  onSearchChange(query: string): void {
-    this.searchQuery = query;
-    this.loadAnnonces();
+  private countToCheck(): void {
+    this.api.list({ toCheck: true, size: 1 }).subscribe({ next: p => this.toCheckCount.set(p.totalElements), error: () => undefined });
   }
 
-  applyFilters(): void {
-    this.currentPage = 0;
-    this.loadAnnonces();
-  }
-
-  toggleFilters(): void {
-    if (this.isMobile) {
-      this.openMobileFilters();
-    } else {
-      this.filterPanelExpanded = !this.filterPanelExpanded;
+  setView(view: ListingView): void {
+    this.view.set(view);
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // Stockage refusé par le navigateur : le choix vaut pour cette visite.
     }
   }
 
-  openMobileFilters(): void {
-    const dialogRef = this.dsDialogService.open<any>(MobileFilterSheetComponent, {
-      panelClass: 'ds-dialog-panel--bottom-sheet',
-      data: {
-        filters: {
-          city: this.selectedCity,
-          type: this.selectedType,
-          minPrice: this.minPrice,
-          maxPrice: this.maxPrice
-        },
-        config: [
-          { key: 'city', label: 'Ville', type: 'select', options: this.cityOptions },
-          { key: 'type', label: 'Type', type: 'select', options: this.typeOptions },
-          { key: 'minPrice', label: 'Prix min', type: 'text', placeholder: '0' },
-          { key: 'maxPrice', label: 'Prix max', type: 'text', placeholder: 'Sans limite' }
-        ] as FilterConfig[]
-      }
-    });
-
-    dialogRef.closed.subscribe(result => {
-      if (result?.action === 'apply') {
-        this.selectedCity = result.filters.city;
-        this.selectedType = result.filters.type;
-        this.minPrice = result.filters.minPrice;
-        this.maxPrice = result.filters.maxPrice;
-        this.applyFilters();
-      } else if (result?.action === 'reset') {
-        this.resetFilters();
-      }
-    });
+  onScope(scope: string): void {
+    this.scope.set(scope);
+    this.apply();
   }
 
-  resetFilters(): void {
-    this.selectedCity = '';
-    this.selectedType = '';
-    this.selectedCategory = '';
-    this.roomsMin = null;
-    this.minPrice = null;
-    this.maxPrice = null;
-    this.applyFilters();
+  onSearch(text: string): void {
+    this.search = text;
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.apply(), 300);
   }
 
-  removeFilter(_filter: any): void { /* ... */ }
+  apply(): void {
+    this.pageIndex = 0;
+    this.load();
+  }
 
-  createAnnonce(): void { this.router.navigate(['/pro/annonces/new']); }
+  /** Filtres en cours, en clair ; chacun se retire seul. */
+  get active(): { key: FilterKey; label: string }[] {
+    const f = this.filters;
+    const price = (v: string) => `${new Intl.NumberFormat('fr-FR').format(Number(v))} MAD`;
+    const labels: Record<FilterKey, (v: string) => string> = {
+      city: v => v,
+      type: v => typeLabel(v),
+      category: v => categoryLabel(v),
+      roomsMin: v => `${v} pièces et plus`,
+      priceMin: v => `Dès ${price(v)}`,
+      priceMax: v => `Jusqu’à ${price(v)}`,
+    };
+    return (Object.keys(labels) as FilterKey[]).filter(k => `${f[k] ?? ''}` !== '').map(key => ({ key, label: labels[key](`${f[key]}`) }));
+  }
 
-  /** Import depuis Excel ou CSV (vague 3) : la liste est relue si des annonces ont été créées. */
+  remove(key: FilterKey): void {
+    this.filters = { ...this.filters, [key]: '' };
+    this.apply();
+  }
+
+  reset(): void {
+    this.filters = { ...NO_FILTERS };
+    this.apply();
+  }
+
+  get narrowed(): boolean {
+    return !!this.search.trim() || !!this.scope() || this.active.length > 0;
+  }
+
+  clearAll(): void {
+    this.search = '';
+    this.scope.set('');
+    this.reset();
+  }
+
+  /** À côté de l'aperçu, une ligne se choisit ; sans la place, elle ouvre la fiche. */
+  choose(a: AnnonceResponse): void {
+    if (this.wide()) this.selectedId.set(a.id);
+    else this.router.navigate(['/pro/annonces', a.id]);
+  }
+
+  selectedIs(a: AnnonceResponse): boolean {
+    return this.selected() === a;
+  }
+
+  create(): void {
+    this.router.navigate(['/pro/annonces/new']);
+  }
+
+  /** Import depuis Excel ou CSV : la liste est relue si des annonces ont été créées. */
   openImport(): void {
-    const ref = this.dsDialogService.open<ListingImportResult | null>(ListingImportDialogComponent, {
-      width: '760px'
-    });
+    const ref = this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px' });
     ref.closed.subscribe(result => {
-      if (result && result.listingsCreated > 0) {
-        this.currentPage = 0;
-        this.loadAnnonces();
-      }
+      if (result && result.listingsCreated > 0) this.apply();
     });
   }
-  goToAnnonce(id: number): void { this.router.navigate(['/pro/annonces', id]); }
 
-  onDsTableRowClick(row: any): void { this.goToAnnonce(row.id); }
-  onDsTableRowAction(event: { action: string; row: any }): void {
-    if (event.action === 'view') this.goToAnnonce(event.row.id);
-    if (event.action === 'edit') this.router.navigate(['/pro/annonces', event.row.id, 'edit']);
+  goTo(delta: number): void {
+    this.pageIndex += delta;
+    this.load();
   }
 
-  getAnnonceBadgeStatus(status: string): DsBadgeStatus {
-    switch (status) {
-      case 'PUBLISHED':
-      case 'ACTIVE': return 'active';
-      case 'DRAFT': return 'draft';
-      case 'SUSPENDED':
-      case 'PAUSED': return 'paused';
-      case 'ARCHIVED': return 'archived';
-      default: return 'neutral';
-    }
+  badge(status: string): DsBadgeStatus {
+    return status === 'PUBLISHED' ? 'active' : status === 'SUSPENDED' ? 'paused' : status === 'ARCHIVED' ? 'archived' : 'draft';
   }
 
-  countByStatus(...statuses: string[]): number {
-    return this.annonces.filter(a => statuses.includes(a.status)).length;
+  place(a: AnnonceResponse): string {
+    return [a.district || a.city, a.surface ? `${a.surface} m²` : '', `n° ${a.id}`].filter(Boolean).join(' · ');
   }
 
-  statusLabel(status: string): string { return annonceStatusLabel(status); }
-  formatPrice(a: AnnonceResponse): string { return formatAnnoncePrice(a); }
+  todo(a: AnnonceResponse): string | null {
+    return listingTodo(a, this.work()[a.id]);
+  }
 
-  trackByAnnonceId(index: number, a: AnnonceResponse): number { return a.id; }
-  previousPage(): void { if (this.currentPage > 0) { this.currentPage--; this.loadAnnonces(); } }
-  nextPage(): void { if (this.page && !this.page.last) { this.currentPage++; this.loadAnnonces(); } }
+  buyers(a: AnnonceResponse): string {
+    const w = this.work()[a.id];
+    return w ? buyersLabel(w.buyers) : '';
+  }
+
+  readonly statusLabel = annonceStatusLabel;
+  readonly price = (a: AnnonceResponse): string => formatAnnoncePrice(a) || 'Prix à remplir';
 }

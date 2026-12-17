@@ -117,10 +117,10 @@ DESCRIPTION_SCHEMA = {
 LANG_NAMES = {"fr": "français", "ar": "arabe", "en": "anglais"}
 
 
-def description_prompt(facts: dict, lang: str) -> str:
+def description_prompt(facts: dict, lang: str, short: bool = False) -> str:
     return (
         f"Rédige la description d'une annonce immobilière en {LANG_NAMES.get(lang, lang)}, "
-        "en 120 à 200 mots, ton professionnel et sobre.\n"
+        f"en {'40 à 70' if short else '120 à 200'} mots, ton professionnel et sobre.\n"
         "Utilise UNIQUEMENT les faits ci-dessous (déclarés par l'agent ou observés sur les photos). "
         "N'invente aucune caractéristique, aucune distance, aucun chiffre absent. "
         "Les surfaces estimées par l'analyse photo ne sont pas des mesures : ne les cite pas. "
@@ -129,9 +129,9 @@ def description_prompt(facts: dict, lang: str) -> str:
     )
 
 
-async def generate_description(facts: dict, lang: str) -> tuple[str, str] | None:
+async def generate_description(facts: dict, lang: str, short: bool = False) -> tuple[str, str] | None:
     """Renvoie (texte, moteur) ou None si aucun moteur n'est disponible."""
-    prompt = description_prompt(facts, lang)
+    prompt = description_prompt(facts, lang, short)
     for engine in engines_enabled():
         try:
             if engine == "openai":

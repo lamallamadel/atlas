@@ -8,6 +8,9 @@ public interface AnnonceMediaRepository extends JpaRepository<AnnonceMedia, Long
 
     List<AnnonceMedia> findByAnnonceIdOrderByPositionAscIdAsc(Long annonceId);
 
+    List<AnnonceMedia> findByAnnonceIdInAndSourceOrderByPositionAscIdAsc(
+            java.util.Collection<Long> annonceIds, String source);
+
     long countByAnnonceId(Long annonceId);
 
     long countByAnnonceIdAndMediaType(Long annonceId, String mediaType);

@@ -1,8 +1,7 @@
 <ds-card elevation="xs" class="bm" data-testid="annonce-buyer-matches">
   <header class="bm__head">
     <h2 class="bm__title">
-      <ds-icon name="users" [size]="16"></ds-icon>
-      Acheteurs potentiels
+      {{ active().length ? active().length + (active().length > 1 ? ' acheteurs' : ' acheteur') + ' pour ce bien' : 'Acheteurs pour ce bien' }}
       @if (newCount()) {
         <ds-badge status="info" size="sm" [showDot]="false" data-testid="bm-new-count">{{ newCount() }} nouveau(x)</ds-badge>
       }
@@ -24,8 +23,14 @@
                     description="Les dossiers dont les critères de recherche correspondent à ce bien apparaîtront ici."
                     data-testid="bm-empty"></ds-empty-state>
   } @else {
+    <div class="bm__scopes" role="group" aria-label="Acheteurs affichés">
+      <ds-filter-chip [active]="scope() === 'all'" (toggled)="scope.set('all')">Tous</ds-filter-chip>
+      <ds-filter-chip [active]="scope() === 'replied'" (toggled)="scope.set('replied')">Ont répondu</ds-filter-chip>
+      <ds-filter-chip [active]="scope() === 'toNotify'" (toggled)="scope.set('toNotify')">À prévenir</ds-filter-chip>
+    </div>
+    @if (!shown().length) { <p class="bm__muted">Aucun acheteur dans cette partie.</p> }
     <ul class="bm__list" data-testid="bm-list">
-      @for (m of active(); track m.id) {
+      @for (m of shown(); track m.id) {
         <li class="bm__item">
           <ng-container *ngTemplateOutlet="row; context: { $implicit: m }"></ng-container>
         </li>
@@ -46,7 +51,7 @@
 
 <ng-template #row let-m>
   <div class="bm__item-head">
-    <a class="bm__link" [routerLink]="['/dossiers', m.dossierId]">{{ m.leadName || ('Dossier #' + m.dossierId) }}</a>
+    <a class="bm__link" [routerLink]="['/pro/dossiers', m.dossierId]">{{ m.leadName || ('Dossier #' + m.dossierId) }}</a>
     <div class="bm__badges">
       @if (m.status === 'NEW') { <ds-badge status="info" size="sm" [showDot]="false">Nouveau</ds-badge> }
       <ds-badge [status]="scoreStatus(m.score)" size="sm" [showDot]="false"
@@ -83,24 +88,24 @@
       @if (m.replyExcerpt) { <q class="bm__quote">{{ m.replyExcerpt }}</q> }
       @if (m.replyAt) { <span class="bm__muted-inline">{{ m.replyAt | date:'dd/MM à HH:mm' }}</span> }
     </div>
-    @if (m.visitAppointmentId) {
-      <p class="bm__visit" [attr.data-testid]="'bm-visit-' + m.id">
-        <ds-icon name="calendar" [size]="12"></ds-icon>
-        Visite planifiée le {{ m.proposedStart | date:'dd/MM/yyyy à HH:mm' }}
-        — <a [routerLink]="['/dossiers', m.dossierId]">voir le dossier</a>
-      </p>
-    } @else if (canPlanVisit(m)) {
-      <div class="bm__plan">
-        @if (m.proposedStart) {
-          <span class="bm__muted-inline">Créneau libre proposé : {{ m.proposedStart | date:'EEEE dd/MM à HH:mm' }}</span>
-        }
-        <ds-button variant="ghost" size="sm" prefixIcon="calendar" (dsClick)="togglePlanner(m)"
-                   [attr.data-testid]="'bm-plan-' + m.id">{{ plannerFor() === m.id ? 'Fermer' : 'Planifier la visite' }}</ds-button>
-      </div>
-      @if (plannerFor() === m.id) {
-        <app-annonce-visit-planner [annonceId]="annonceId()" [match]="m"
-                                   (planned)="onVisitPlanned(m, $event)" (closed)="plannerFor.set(null)"></app-annonce-visit-planner>
+  }
+  @if (m.visitAppointmentId) {
+    <p class="bm__visit" [attr.data-testid]="'bm-visit-' + m.id">
+      <ds-icon name="calendar" [size]="12"></ds-icon>
+      Visite planifiée le {{ m.proposedStart | date:'dd/MM/yyyy à HH:mm' }}
+      — <a [routerLink]="['/pro/dossiers', m.dossierId]">voir le dossier</a>
+    </p>
+  } @else if (canPlanVisit(m)) {
+    <div class="bm__plan">
+      @if (m.proposedStart) {
+        <span class="bm__muted-inline">Créneau libre proposé : {{ m.proposedStart | date:'EEEE dd/MM à HH:mm' }}</span>
       }
+      <ds-button variant="ghost" size="sm" prefixIcon="calendar" (dsClick)="togglePlanner(m)"
+                 [attr.data-testid]="'bm-plan-' + m.id">{{ plannerFor() === m.id ? 'Fermer' : 'Planifier la visite' }}</ds-button>
+    </div>
+    @if (plannerFor() === m.id) {
+      <app-annonce-visit-planner [annonceId]="annonceId()" [match]="m"
+                                 (planned)="onVisitPlanned(m, $event)" (closed)="plannerFor.set(null)"></app-annonce-visit-planner>
     }
   }
   @if (m.followUpKind) {

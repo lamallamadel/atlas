@@ -108,6 +108,8 @@ export function formatEra(era: VisionProfile['epoque']): string | null {
 })
 export class AnnonceVisionPanelComponent implements OnInit {
   readonly annonceId = input.required<number>();
+  /** Saisie d'une annonce : photos et analyse seulement ; le reste se lit sur la fiche. */
+  readonly compact = input(false);
   @Output() descriptionApplied = new EventEmitter<string>();
   /** Photos importées ou supprimées : la publication (nombre de photos exigé) se recalcule. */
   @Output() photosChanged = new EventEmitter<void>();

@@ -14,9 +14,13 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class BrainScoringService {
@@ -26,6 +30,7 @@ public class BrainScoringService {
     private final BrainClientService brainClientService;
     private final AnnonceRepository annonceRepository;
     private final ObjectMapper objectMapper;
+    private org.springframework.cache.CacheManager cacheManager;
 
     public BrainScoringService(
             BrainClientService brainClientService,
@@ -36,8 +41,38 @@ public class BrainScoringService {
         this.objectMapper = objectMapper;
     }
 
+    @Autowired(required = false)
+    void setCacheManager(org.springframework.cache.CacheManager cacheManager) {
+        this.cacheManager = cacheManager;
+    }
+
+    /** La fiche lue pendant le calcul est en cache sans ces résultats : on la retire. */
+    private void save(Annonce annonce) {
+        annonceRepository.save(annonce);
+        Runnable evict =
+                () -> {
+                    org.springframework.cache.Cache cache =
+                            cacheManager != null ? cacheManager.getCache("annonce") : null;
+                    if (cache != null) {
+                        cache.evict(annonce.getId() + "_" + annonce.getOrgId());
+                    }
+                };
+        // Après l'écriture : retirée avant, elle serait relue et remise en cache à l'identique.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            evict.run();
+                        }
+                    });
+        } else {
+            evict.run();
+        }
+    }
+
     @Async("brainTaskExecutor")
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void triggerScoringAsync(Long annonceId) {
         try {
             Annonce annonce = annonceRepository.findById(annonceId).orElse(null);
@@ -69,7 +104,7 @@ public class BrainScoringService {
                                                 annonceId);
                                     }
                                 }
-                                annonceRepository.save(annonce);
+                                save(annonce);
                                 log.info(
                                         "AI score for annonce {}: {}/100",
                                         annonceId,
@@ -87,7 +122,7 @@ public class BrainScoringService {
     }
 
     @Async("brainTaskExecutor")
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void triggerDuplicateCheckAsync(Long annonceId) {
         try {
             Annonce annonce = annonceRepository.findById(annonceId).orElse(null);
@@ -96,7 +131,9 @@ public class BrainScoringService {
             }
 
             List<Annonce> recentAnnonces =
-                    annonceRepository.findTop50ByOrgIdOrderByCreatedAtDesc(annonce.getOrgId());
+                    annonceRepository.findTop50ByOrgIdAndStatusNotOrderByCreatedAtDesc(
+                            annonce.getOrgId(),
+                            com.example.backend.entity.enums.AnnonceStatus.ARCHIVED);
 
             List<DupliAnnonceDto> dupliDtos =
                     recentAnnonces.stream()
@@ -120,7 +157,7 @@ public class BrainScoringService {
                     .ifPresent(
                             doublons -> {
                                 applyDuplicateResult(annonce, doublons);
-                                annonceRepository.save(annonce);
+                                save(annonce);
                             });
         } catch (Exception e) {
             log.warn("Failed to check duplicates for annonce {}: {}", annonceId, e.getMessage());
@@ -128,7 +165,7 @@ public class BrainScoringService {
     }
 
     @Async("brainTaskExecutor")
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void triggerFraudAsync(Long annonceId) {
         try {
             Annonce annonce = annonceRepository.findById(annonceId).orElse(null);
@@ -155,7 +192,7 @@ public class BrainScoringService {
                                         result.getAlertes() != null
                                                 ? result.getAlertes()
                                                 : List.of());
-                                annonceRepository.save(annonce);
+                                save(annonce);
                                 log.info(
                                         "Fraud analysis for annonce {}: {} (score: {})",
                                         annonceId,
