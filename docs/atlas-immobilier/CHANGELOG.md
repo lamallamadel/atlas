@@ -1,3 +1,12 @@
+# Changelog — v0.86-mises-a-jour-groupees-2026-12-17
+
+**Les petites mises à jour en attente, prises ensemble.** Aucune migration.
+
+- **Backend** : jjwt 0.13.0, opencsv 5.12.0, surefire 3.5.5, gatling 3.15.0. **Frontend** : webpack-bundle-analyzer 5.
+- **Contrôles GitHub** : checkout 6, setup-node 6, github-script 8, upload-artifact 7, download-artifact 8 (la version 3 des contrôles mobiles ne fonctionne plus), ssh-agent 0.9.1. `frontend-e2e-tests.yml` n'a plus qu'un droit de lecture (alerte CodeQL 259).
+- **Dependabot** : une PR par semaine et par partie du projet pour les versions mineures ; les majeures à part, Capacitor, Storybook et Angular par famille. Outils de build Angular gardés en 21.2.9 ; Keycloak 26 se fera avec le serveur.
+- **Tests** : deux tests d'expiration échouaient sur une machine qui n'est pas à l'heure UTC.
+
 # Changelog — v0.85-controles-et-securite-2026-12-17
 
 **Contrôles GitHub réparés, et ce qu'ils cachaient corrigé.** Aucune migration.
