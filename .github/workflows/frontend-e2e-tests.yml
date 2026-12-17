@@ -25,6 +25,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   # Maven Central répond 429 quand plusieurs jobs résolvent les mêmes plugins sans cache :
   # six essais espacés de 10 s (MAVEN_ARGS est lu par Maven 3.9).
