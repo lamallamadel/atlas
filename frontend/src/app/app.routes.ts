@@ -1,27 +1,18 @@
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
-import { AppLayoutComponent } from './layout/app-layout/app-layout.component';
 import { PublicLayoutComponent } from './layout/public-layout/public-layout.component';
-import { LoginComponent } from './pages/login/login.component';
-import { AccessDeniedComponent } from './pages/access-denied/access-denied.component';
-import { SessionExpiredComponent } from './pages/session-expired/session-expired.component';
-import { ReportsDashboardComponent } from './components/reports-dashboard.component';
-import { ObservabilityDashboardComponent } from './components/observability-dashboard.component';
-import { SearchComponent } from './pages/search/search.component';
-import { TaskListComponent } from './components/task-list.component';
-import { CalendarViewComponent } from './components/calendar-view.component';
-import { SettingsPageComponent } from './components/settings-page.component';
 import { AuthGuard } from './guards/auth.guard';
 import { RoleGuard } from './guards/role.guard';
 import { captureReferral, referralPagesOn } from './pages/vitrine/shared/vitrine-referral';
 
+// Chaque écran se charge à la demande : un visiteur du portail ne télécharge ni l'agenda ni les rapports.
 export const routes: Routes = [
   // ── Standalone pages ──────────────────────────────────────────
-  { path: 'login',          component: LoginComponent,          data: { animation: 'LoginPage' } },
-  { path: 'auth/callback',  component: LoginComponent,          data: { animation: 'LoginPage' } },
+  { path: 'login',          loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent),          data: { animation: 'LoginPage' } },
+  { path: 'auth/callback',  loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent),          data: { animation: 'LoginPage' } },
   { path: 'signup',         loadComponent: () => import('./pages/signup/signup.component').then(m => m.SignupComponent), data: { animation: 'SignupPage' } },
-  { path: 'access-denied',  component: AccessDeniedComponent,  data: { animation: 'AccessDeniedPage' } },
-  { path: 'session-expired',component: SessionExpiredComponent, data: { animation: 'SessionExpiredPage' } },
+  { path: 'access-denied',  loadComponent: () => import('./pages/access-denied/access-denied.component').then(m => m.AccessDeniedComponent),  data: { animation: 'AccessDeniedPage' } },
+  { path: 'session-expired',loadComponent: () => import('./pages/session-expired/session-expired.component').then(m => m.SessionExpiredComponent), data: { animation: 'SessionExpiredPage' } },
 
   // ── PUBLIC LAYOUT — Portail B2C + Vitrine B2B ─────────────────
   {
@@ -70,7 +61,7 @@ export const routes: Routes = [
   // ── CONSOLE PLATEFORME — équipe Atlas (SF-26) ─────────────────
   {
     path: 'plateforme',
-    component: AppLayoutComponent,
+    loadComponent: () => import('./layout/app-layout/app-layout.component').then(m => m.AppLayoutComponent),
     canActivate: [AuthGuard, RoleGuard],
     data: { roles: ['SUPER_ADMIN', 'MODERATOR'] },
     loadChildren: () => import('./pages/plateforme/plateforme.routes').then(m => m.PLATEFORME_ROUTES)
@@ -79,7 +70,7 @@ export const routes: Routes = [
   // ── ESPACE PRO — authenticated layout ─────────────────────────
   {
     path: 'pro',
-    component: AppLayoutComponent,
+    loadComponent: () => import('./layout/app-layout/app-layout.component').then(m => m.AppLayoutComponent),
     canActivate: [AuthGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
@@ -95,12 +86,12 @@ export const routes: Routes = [
         data: { animation: 'BienvenuePage' }
       },
       // Rapports : indicateurs de l'agence, pour les managers et l'administrateur (menu « Pilotage »).
-      { path: 'reports',       component: ReportsDashboardComponent, canActivate: [RoleGuard], data: { animation: 'ReportsPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] } },
+      { path: 'reports',       loadComponent: () => import('./components/reports-dashboard.component').then(m => m.ReportsDashboardComponent), canActivate: [RoleGuard], data: { animation: 'ReportsPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] } },
       // Suivi des envois : files, délais, échecs et quotas des fournisseurs, réservé aux administrateurs.
-      { path: 'observability', component: ObservabilityDashboardComponent, canActivate: [RoleGuard], data: { animation: 'ObservabilityPage', roles: ['ADMIN', 'SUPER_ADMIN'] } },
-      { path: 'search',        component: SearchComponent,               data: { animation: 'SearchPage' } },
-      { path: 'tasks',         component: TaskListComponent,             data: { animation: 'TasksPage' } },
-      { path: 'calendar',      component: CalendarViewComponent,         data: { animation: 'CalendarPage' } },
+      { path: 'observability', loadComponent: () => import('./components/observability-dashboard.component').then(m => m.ObservabilityDashboardComponent), canActivate: [RoleGuard], data: { animation: 'ObservabilityPage', roles: ['ADMIN', 'SUPER_ADMIN'] } },
+      { path: 'search',        loadComponent: () => import('./pages/search/search.component').then(m => m.SearchComponent),               data: { animation: 'SearchPage' } },
+      { path: 'tasks',         loadComponent: () => import('./components/task-list.component').then(m => m.TaskListComponent),             data: { animation: 'TasksPage' } },
+      { path: 'calendar',      loadComponent: () => import('./components/calendar-view.component').then(m => m.CalendarViewComponent),         data: { animation: 'CalendarPage' } },
       // Passages de statut à valider (managers et administrateur).
       {
         path: 'validations',
@@ -127,7 +118,7 @@ export const routes: Routes = [
           },
           {
             path: 'preferences',
-            component: SettingsPageComponent,
+            loadComponent: () => import('./components/settings-page.component').then(m => m.SettingsPageComponent),
             data: {
               title: 'Préférences',
               description: 'Langue, affichage, thème, formats régionaux et raccourcis clavier.',
@@ -136,7 +127,7 @@ export const routes: Routes = [
           },
           {
             path: 'notifications',
-            component: SettingsPageComponent,
+            loadComponent: () => import('./components/settings-page.component').then(m => m.SettingsPageComponent),
             data: { title: 'Notifications', description: 'Où et pour quels événements vous êtes prévenu.', sections: ['notifications'] }
           },
           {

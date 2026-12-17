@@ -70,7 +70,7 @@ flowchart TB
   subgraph serveur[Serveur unique : docker compose]
     nginx[Nginx 1.27 : ports 80 et 443]
     front[Frontend Angular 21 : fichiers statiques servis par Nginx]
-    backend[Backend Spring Boot 4.0.3, Java 25]
+    backend[Backend Spring Boot 4.0.10, Java 25]
     brain[Brain FastAPI : scoring, doublons, fraude, rapprochement, proposition, négociation, agent, documents, vision]
     ml[ml-service Flask : modèle de conversion, profil ml]
     pg[(PostgreSQL 16)]
@@ -99,7 +99,7 @@ flowchart TB
 | Conteneur | Technologie | Rôle | Démarré par défaut |
 |---|---|---|---|
 | `nginx` | nginx 1.27 | Entrée HTTP(S), sert le frontend, relaie `/api` et Keycloak ; seuls ports ouverts sur Internet (80, 443) | oui |
-| `backend` | Spring Boot 4.0.3, Java 25 | Toute la logique métier et les API REST (voir [index de l'API](09b_index_api.md)) | oui |
+| `backend` | Spring Boot 4.0.10, Java 25 | Toute la logique métier et les API REST (voir [index de l'API](09b_index_api.md)) | oui |
 | frontend | Angular 21 | Vitrine, portail, espace Pro, espace propriétaire ; fichiers statiques | oui (dans Nginx) |
 | `postgres` | PostgreSQL 16 | Base unique ; schéma par migrations Flyway (V1 à V191) | oui |
 | `redis` | Redis 7 | Cache et limites de débit | oui |

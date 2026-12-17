@@ -8,6 +8,7 @@ on:
     paths:
       - 'frontend/**'
       - 'backend/**'
+      - 'infra/nginx.conf'
       - '.github/workflows/accessibility-ci.yml'
   workflow_dispatch:
 
@@ -22,17 +23,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Maven Central répond 429 quand plusieurs jobs résolvent les mêmes plugins sans cache :
-  # six essais espacés de 10 s (MAVEN_ARGS est lu par Maven 3.9).
-  # Noms du resolver 1.9 (aether.connector) et 2.x (aether.transport) : une propriété inconnue
-  # de la version installée est sans effet.
+  # Dépendances lues sur le miroir Google de Maven Central (voir le fichier) ; tous les `mvn` se
+  # lancent depuis backend/. Six essais espacés de 10 s sur une panne passagère.
   MAVEN_ARGS: >-
+    -s ../.github/maven/settings.xml
     -Daether.connector.http.retryHandler.count=6
     -Daether.connector.http.retryHandler.interval=10000
-    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
     -Daether.transport.http.retryHandler.count=6
     -Daether.transport.http.retryHandler.interval=10000
-    -Daether.transport.http.retryHandler.serviceUnavailable=429,503
 
 jobs:
   lighthouse-ci:
@@ -57,7 +55,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -71,15 +69,14 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
-      - name: Install backend dependencies
-        run: mvn clean install -DskipTests
+      - name: Build backend
+        run: mvn -B -ntp package -DskipTests -Dspotless.check.skip=true
         working-directory: backend
 
       - name: Start backend server
         run: |
-          mvn spring-boot:run -Dspring-boot.run.profiles=dev,e2e-h2-mock &
+          java -jar target/backend.jar > backend.log 2>&1 &
           echo $! > backend.pid
-          sleep 30
         working-directory: backend
         env:
           SPRING_PROFILES_ACTIVE: dev,e2e-h2-mock
@@ -92,6 +89,12 @@ jobs:
       - name: Build frontend
         run: npm run build -- --configuration production
         working-directory: frontend
+
+      - name: Le build s'ouvre avec la configuration Nginx de production
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nginx-light
+          sudo systemctl stop nginx || true
+          scripts/tests/nginx_site.sh
 
       - name: Start frontend server
         run: |
@@ -116,91 +119,23 @@ jobs:
         if: always()
         with:
           name: lighthouse-results
-          path: frontend/.lighthouseci/
+          path: frontend/lighthouse-reports/
           retention-days: 30
 
-      - name: Parse Lighthouse results
+      - name: Résumé Lighthouse
         if: always()
-        run: |
-          if [ -f frontend/.lighthouseci/manifest.json ]; then
-            echo "## 🔦 Lighthouse CI Results" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            
-            # Find the latest report
-            LATEST_REPORT=$(ls -t frontend/.lighthouseci/*.report.json | head -n1)
-            
-            if [ -f "$LATEST_REPORT" ]; then
-              # Extract scores
-              PERF_SCORE=$(jq -r '.categories.performance.score * 100' "$LATEST_REPORT" | cut -d'.' -f1)
-              A11Y_SCORE=$(jq -r '.categories.accessibility.score * 100' "$LATEST_REPORT" | cut -d'.' -f1)
-              FCP=$(jq -r '.audits["first-contentful-paint"].numericValue' "$LATEST_REPORT")
-              LCP=$(jq -r '.audits["largest-contentful-paint"].numericValue' "$LATEST_REPORT")
-              TTI=$(jq -r '.audits.interactive.numericValue' "$LATEST_REPORT")
-              
-              echo "| Metric | Score/Value | Target | Status |" >> $GITHUB_STEP_SUMMARY
-              echo "|--------|-------------|--------|--------|" >> $GITHUB_STEP_SUMMARY
-              echo "| Performance | ${PERF_SCORE}% | ≥70% | $([ $PERF_SCORE -ge 70 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
-              echo "| Accessibility | ${A11Y_SCORE}% | ≥95% | $([ $A11Y_SCORE -ge 95 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
-              echo "| FCP | ${FCP}ms | <1800ms | $([ $(echo "$FCP < 1800" | bc -l) -eq 1 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
-              echo "| LCP | ${LCP}ms | <2500ms | $([ $(echo "$LCP < 2500" | bc -l) -eq 1 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
-              echo "| TTI | ${TTI}ms | <3800ms | $([ $(echo "$TTI < 3800" | bc -l) -eq 1 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
-            fi
-          fi
+        run: node scripts/lighthouse-summary.cjs | tee /tmp/lighthouse.md >> "$GITHUB_STEP_SUMMARY"
+        working-directory: frontend
 
       - name: Comment PR with Lighthouse results
-        if: github.event_name == 'pull_request' && always()
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false
         uses: actions/github-script@v7
         with:
           script: |
-            const fs = require('fs');
-            const path = require('path');
-            
-            let comment = '## 🔦 Lighthouse CI Results\n\n';
-            
-            try {
-              const manifestPath = 'frontend/.lighthouseci/manifest.json';
-              if (fs.existsSync(manifestPath)) {
-                const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-                const reportPath = manifest[0]?.jsonPath;
-                
-                if (reportPath && fs.existsSync(reportPath)) {
-                  const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
-                  
-                  const perfScore = Math.round(report.categories.performance.score * 100);
-                  const a11yScore = Math.round(report.categories.accessibility.score * 100);
-                  const fcp = Math.round(report.audits['first-contentful-paint'].numericValue);
-                  const lcp = Math.round(report.audits['largest-contentful-paint'].numericValue);
-                  const tti = Math.round(report.audits.interactive.numericValue);
-                  
-                  comment += '| Metric | Score/Value | Target | Status |\n';
-                  comment += '|--------|-------------|--------|--------|\n';
-                  comment += `| Performance | ${perfScore}% | ≥70% | ${perfScore >= 70 ? '✅' : '❌'} |\n`;
-                  comment += `| Accessibility | ${a11yScore}% | ≥95% | ${a11yScore >= 95 ? '✅' : '❌'} |\n`;
-                  comment += `| FCP | ${fcp}ms | <1800ms | ${fcp < 1800 ? '✅' : '❌'} |\n`;
-                  comment += `| LCP | ${lcp}ms | <2500ms | ${lcp < 2500 ? '✅' : '❌'} |\n`;
-                  comment += `| TTI | ${tti}ms | <3800ms | ${tti < 3800 ? '✅' : '❌'} |\n\n`;
-                  
-                  // Add accessibility violations if any
-                  const a11yAudit = report.audits.accessibility;
-                  if (a11yAudit && a11yAudit.details && a11yAudit.details.items) {
-                    const violations = a11yAudit.details.items.length;
-                    if (violations > 0) {
-                      comment += `\n⚠️ **${violations} accessibility issues found**\n\n`;
-                    }
-                  }
-                }
-              }
-            } catch (error) {
-              comment += `\n⚠️ Could not parse Lighthouse results: ${error.message}\n`;
-            }
-            
-            comment += '\n📊 [View detailed report in artifacts](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})';
-            
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: comment
+            const report = require('fs').readFileSync('/tmp/lighthouse.md', 'utf8');
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: context.issue.number, body: `${report}\n[Rapport complet](${run})`,
             });
 
       - name: Stop servers
@@ -240,7 +175,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -254,14 +189,13 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'frontend/package-lock.json'
 
-      - name: Install backend dependencies
-        run: mvn clean install -DskipTests
+      - name: Build backend
+        run: mvn -B -ntp package -DskipTests -Dspotless.check.skip=true
         working-directory: backend
 
       - name: Start backend server
         run: |
-          mvn spring-boot:run -Dspring-boot.run.profiles=dev,e2e-h2-mock &
-          sleep 30
+          java -jar target/backend.jar > backend.log 2>&1 &
         working-directory: backend
         env:
           SPRING_PROFILES_ACTIVE: dev,e2e-h2-mock

@@ -40,7 +40,7 @@ Atlas Immobilier est une plateforme CRM immobilière pour le marché marocain : 
 
 ## Stack réelle (décembre 2026)
 
-Spring Boot 4.0.3 / Java 25 · Angular 21 · services Python `brain/` (FastAPI) et `ml-service/` (Flask) · PostgreSQL 16 (H2 en local et en test), migrations Flyway · Keycloak (mode simulé en local) · API WhatsApp Cloud de Meta, Twilio pour les SMS et la téléphonie · un serveur en docker-compose derrière Nginx et Cloudflare.
+Spring Boot 4.0.10 / Java 25 · Angular 21 · services Python `brain/` (FastAPI) et `ml-service/` (Flask) · PostgreSQL 16 (H2 en local et en test), migrations Flyway · Keycloak (mode simulé en local) · API WhatsApp Cloud de Meta, Twilio pour les SMS et la téléphonie · un serveur en docker-compose derrière Nginx et Cloudflare.
 
 ## Organisation du dossier
 

@@ -106,26 +106,14 @@ export class ReportApiService {
     this.downloadFile(blob, filename);
   }
 
-  async exportToExcel(data: any[], columns: ReportColumn[], filename = 'report.xlsx'): Promise<void> {
-    const XLSX = await import('xlsx');
-    
-    const worksheetData = [
+  /** Fichier lisible par Excel : CSV en UTF-8 avec marque d'ordre, comme `ExportService.exportToExcel`. */
+  async exportToExcel(data: any[], columns: ReportColumn[], filename = 'report.csv'): Promise<void> {
+    const { default: Papa } = await import('papaparse');
+    const csv = Papa.unparse([
       columns.map(col => col.header),
-      ...data.map(row => columns.map(col => this.formatValue(row[col.field], col.format)))
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet(worksheetData);
-    
-    columns.forEach((col, idx) => {
-      if (col.width) {
-        if (!ws['!cols']) ws['!cols'] = [];
-        ws['!cols'][idx] = { wch: col.width };
-      }
-    });
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Report');
-    XLSX.writeFile(wb, filename);
+      ...data.map(row => columns.map(col => this.formatValue(row[col.field], col.format))),
+    ]);
+    this.downloadFile(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }), filename.replace(/\.xlsx$/, '.csv'));
   }
 
   async exportToPDF(
@@ -134,7 +122,7 @@ export class ReportApiService {
     options: { title?: string; subtitle?: string; branding?: any } = {},
     filename = 'report.pdf'
   ): Promise<void> {
-    const [jsPDFModule] = await Promise.all([
+    const [jsPDFModule, { default: autoTable }] = await Promise.all([
       import('jspdf'),
       import('jspdf-autotable')
     ]);
@@ -171,7 +159,7 @@ export class ReportApiService {
       yPosition += 10;
     }
 
-    (doc as any).autoTable({
+    autoTable(doc, {
       startY: yPosition,
       head: [columns.map(col => col.header)],
       body: data.map(row => columns.map(col => this.formatValue(row[col.field], col.format))),

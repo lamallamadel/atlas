@@ -414,7 +414,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.isExportingToPDF = true;
 
     try {
-      const [jsPDF, _autoTable] = await Promise.all([
+      const [jsPDF, { default: autoTable }] = await Promise.all([
         import('jspdf'),
         import('jspdf-autotable')
       ]);
@@ -439,7 +439,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return [card.title, card.value.toString(), card.description, card.trend || '—'];
       });
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: yPosition,
         head: [['Indicateur', 'Valeur', 'Ce qui est compté', 'Évolution']],
         body: kpiData,
@@ -463,7 +463,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
           new Date(dossier.createdAt).toLocaleDateString('fr-FR')
         ]);
 
-        (doc as any).autoTable({
+        autoTable(doc, {
           startY: yPosition,
           head: [['N°', 'Prospect', 'Téléphone', 'Statut', 'Créé le']],
           body: dossierData,

@@ -59,4 +59,23 @@ describe('PortailHomeComponent', () => {
     expect(text(el)).not.toContain('Villes populaires');
     expect(text(el)).not.toMatch(/\d+ annonces en ligne/);
   });
+
+  it("garde la place des villes pendant le chargement, puis l'enlève s'il n'y en a pas", () => {
+    const fixture = TestBed.createComponent(PortailHomeComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.ph-city-card--waiting').length).toBe(6);
+    httpMock.expectOne('/api/v1/portal/overview').flush({ listings: 0, verifiedAgencies: 0, cities: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('.ph-city-card')).toBeNull();
+  });
+
+  it('chaque annonce est un vrai lien, sans faux bouton', () => {
+    const fixture = TestBed.createComponent(PortailHomeComponent);
+    fixture.componentInstance.recentListings = [{ id: 12, title: 'Riad en médina', price: 900000, tx: 'vente', zone: 'Médina', city: 'Tanger', surface: 120, imgs: [] } as never];
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.ph-listing-card')!;
+    expect(card.getAttribute('role')).toBeNull();
+    expect(card.querySelector('a')!.getAttribute('href')).toBe('/annonces/12');
+  });
 });

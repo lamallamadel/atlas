@@ -1,0 +1,14 @@
+# Les espaces privés ne servent à rien dans un moteur de recherche. La protection, elle, est faite
+# par la connexion et les liens personnels, pas par ce fichier.
+User-agent: *
+Disallow: /api/
+Disallow: /pro/
+Disallow: /plateforme/
+Disallow: /proprietaire/
+Disallow: /espace-client/
+Disallow: /visite/
+Disallow: /*/pro/
+Disallow: /*/plateforme/
+Disallow: /*/proprietaire/
+Disallow: /*/espace-client/
+Disallow: /*/visite/
