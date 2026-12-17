@@ -260,7 +260,7 @@ export class ReportingApiService {
    * ```
    */
   async exportAnalyticsToPDF(data: AnalyticsData, filename = 'analytics-report.pdf'): Promise<void> {
-    const [jsPDFModule] = await Promise.all([
+    const [jsPDFModule, { default: autoTable }] = await Promise.all([
       import('jspdf'),
       import('jspdf-autotable')
     ]);
@@ -281,7 +281,7 @@ export class ReportingApiService {
       doc.text('Agent Performance', 14, yPosition);
       yPosition += 10;
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: yPosition,
         head: [['Agent Name', 'Total Dossiers', 'Closed Dossiers', 'Conversion Rate', 'Avg Response Time (hrs)']],
         body: data.agentPerformance.map(agent => [
@@ -309,7 +309,7 @@ export class ReportingApiService {
       doc.text('Lead Sources', 14, yPosition);
       yPosition += 10;
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: yPosition,
         head: [['Source', 'Count', 'Percentage', 'Conversion Rate']],
         body: data.leadSources.map(source => [
@@ -336,7 +336,7 @@ export class ReportingApiService {
       doc.text('Conversion Funnel', 14, yPosition);
       yPosition += 10;
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: yPosition,
         head: [['Stage', 'Count', 'Conversion Rate', 'Drop-off Rate']],
         body: data.conversionFunnel.map(stage => [
@@ -435,7 +435,7 @@ export class ReportingApiService {
    * @returns Promise that resolves when the PDF is downloaded
    */
   async exportKpiReportToPDF(data: KpiReportResponse, filename = 'kpi-report.pdf'): Promise<void> {
-    const [jsPDFModule] = await Promise.all([
+    const [jsPDFModule, { default: autoTable }] = await Promise.all([
       import('jspdf'),
       import('jspdf-autotable')
     ]);
@@ -465,7 +465,7 @@ export class ReportingApiService {
       doc.text('Conversion Rate by Source', 14, yPosition);
       yPosition += 10;
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: yPosition,
         head: [['Source', 'Total Dossiers', 'Won Dossiers', 'Conversion Rate']],
         body: data.conversionRateBySource.map(item => [
