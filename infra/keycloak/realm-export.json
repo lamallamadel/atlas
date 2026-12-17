@@ -42,11 +42,13 @@
       "directAccessGrantsEnabled": true,
       "redirectUris": [
         "http://localhost:4200/*",
+        "http://localhost/*",
         "https://afroware.app/*",
         "https://afroware.app/auth/callback"
       ],
       "webOrigins": [
         "http://localhost:4200",
+        "http://localhost",
         "https://afroware.app"
       ],
       "protocolMappers": [
