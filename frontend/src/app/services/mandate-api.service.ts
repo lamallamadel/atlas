@@ -169,6 +169,8 @@ export interface MandateView {
   endReason: string | null;
   endedBy: 'OWNER' | 'AGENCY' | 'SYSTEM' | null;
   endedAt: string | null;
+  /** Statut de l'annonce de l'agence pour ce bien, s'il y en a une. */
+  annonceStatus?: string | null;
 }
 
 /** Lot C — motifs de fin de mandat (UC-P9). */

@@ -23,17 +23,30 @@ test('propriétaire : demande de mandat, proposition, acceptation, mandat', asyn
   const agencePage = await (await browser.newContext()).newPage();
   await connecter(agencePage, 'demo-detroit-directeur');
   await agencePage.goto('/pro/mandats');
-  const ligne = agencePage.getByRole('row', { name: /Malabata, Tanger Vente · Appartement · 95 m²/ });
-  await ligne.first().click();
-  await expect(agencePage.getByRole('heading', { level: 1, name: 'Vente à Malabata' })).toBeVisible();
-  await expect(agencePage.getByRole('main')).toContainText('Appartement, 95 m², 4 pièces');
-  const proposition = agencePage.getByRole('complementary').filter({ has: agencePage.getByRole('heading', { name: 'Faire une proposition' }) });
-  await proposition.getByRole('combobox', { name: 'Mandat' }).selectOption({ label: 'Mandat exclusif' });
+  await expect(agencePage.getByRole('tab', { name: 'Bourse' })).toBeVisible();
+  // Le lien de l'alerte reçue par l'agence ouvre la bourse sur cette demande.
+  const demandeId = (await owner.get('/api/v1/owner/mandate-requests')).find((d: any) => d.propertyId === bien.id).id;
+  await agencePage.goto(`/pro/mandats/demandes/${demandeId}`);
+  await expect(agencePage).toHaveURL(new RegExp(`/pro/mandats\\?demande=${demandeId}$`));
+  const fiche = agencePage.getByRole('region', { name: 'Demande choisie' });
+  await expect(fiche.getByRole('heading', { level: 2, name: 'Appartement à vendre' })).toBeVisible();
+  await expect(fiche).toContainText('Malabata, Tanger · 95 m² · 4 pièces');
+  await expect(fiche).not.toContainText('12 rue des Oliviers');
+  const proposition = fiche.getByRole('form', { name: 'Votre proposition' });
+  await proposition.getByRole('combobox', { name: 'Mandat' }).selectOption({ label: 'Exclusif' });
   await proposition.getByRole('spinbutton', { name: 'Estimation basse (MAD)' }).fill('1350000');
   await proposition.getByRole('spinbutton', { name: 'Estimation haute (MAD)' }).fill('1450000');
   await proposition.getByRole('textbox', { name: 'Message au propriétaire' }).fill('Nous vendons à Malabata depuis dix ans.');
+  await sansViolationAxe(agencePage, 'main');
   await proposition.getByRole('button', { name: 'Envoyer la proposition' }).click();
-  await expect(agencePage.getByRole('heading', { level: 2, name: 'Votre proposition' })).toBeVisible();
+  await expect(fiche).toContainText('Le propriétaire compare les propositions');
+  await fiche.getByRole('link', { name: 'Écrire au propriétaire' }).click();
+  const echanges = agencePage.getByRole('region', { name: 'Échanges avec le propriétaire' });
+  await echanges.getByRole('textbox', { name: 'Écrire au propriétaire' }).fill('Nous pouvons visiter samedi. Mon numéro : 0661223344.');
+  await echanges.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(echanges).toContainText('Nous pouvons visiter samedi.');
+  await expect(echanges).not.toContainText('0661223344');
+  await sansViolationAxe(agencePage, 'main');
 
   await page.getByRole('button', { name: 'Voir la demande' }).click();
   const recues = page.getByRole('region', { name: 'Propositions reçues' });
@@ -64,9 +77,22 @@ test('propriétaire : demande de mandat, proposition, acceptation, mandat', asyn
   expect(dossier.caseType).toBe('CRM_MANDATE_SALE');
   expect(dossier.leadPhone).toBeTruthy();
 
+  // Le mandat : coordonnées données à l'agence, signature déclarée, puis une offre transmise.
   await agencePage.goto('/pro/mandats');
   await agencePage.getByRole('tab', { name: 'Mandats' }).click();
-  await expect(agencePage.getByRole('main')).toContainText('Malabata');
+  await agencePage.goto(`/pro/mandats?onglet=mandats&mandat=${mandat.id}`);
+  const suivi = agencePage.getByRole('region', { name: 'Mandat choisi' });
+  await expect(suivi).toContainText('12 rue des Oliviers, Malabata, Tanger');
+  await suivi.getByRole('button', { name: 'Déclarer le mandat signé' }).click();
+  await expect(suivi.getByRole('heading', { name: 'Offres transmises' })).toBeVisible();
+  const offre = suivi.getByRole('form', { name: 'Transmettre une offre' });
+  await offre.getByRole('spinbutton', { name: 'Montant (MAD)' }).fill('1380000');
+  await offre.getByRole('textbox', { name: 'Acquéreur' }).fill('Couple, prêt accordé');
+  await offre.getByRole('button', { name: 'Transmettre au propriétaire' }).click();
+  await expect(suivi).toContainText('Offre en attente de réponse');
+  const offres = await agence.get(`/api/v1/marketplace/mandates/${mandat.id}/offers`);
+  expect(offres).toHaveLength(1);
+  expect(offres[0]).toMatchObject({ amount: 1380000, status: 'OFFER_PENDING' });
   await sansViolationAxe(agencePage, 'main');
   await sansViolationAxe(page, 'main');
 });

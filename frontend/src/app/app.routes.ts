@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { AppLayoutComponent } from './layout/app-layout/app-layout.component';
 import { PublicLayoutComponent } from './layout/public-layout/public-layout.component';
 import { LoginComponent } from './pages/login/login.component';
@@ -269,16 +270,9 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/marketplace/agency-marketplace-profile.component').then(m => m.AgencyMarketplaceProfileComponent),
         data: { animation: 'MarketplaceProfilePage' }
       },
-      {
-        path: 'mandats/demandes/:id',
-        loadComponent: () => import('./pages/marketplace/marketplace-request.component').then(m => m.MarketplaceRequestComponent),
-        data: { animation: 'MarketplaceRequestPage' }
-      },
-      {
-        path: 'mandats/propositions/:proposalId',
-        loadComponent: () => import('./pages/marketplace/marketplace-request.component').then(m => m.MarketplaceRequestComponent),
-        data: { animation: 'MarketplaceProposalPage' }
-      },
+      // Adresses des alertes déjà envoyées : elles ouvrent la bourse sur la bonne ligne.
+      { path: 'mandats/demandes/:id', redirectTo: r => inject(Router).createUrlTree(['/pro/mandats'], { queryParams: { demande: r.params['id'] } }) },
+      { path: 'mandats/propositions/:proposalId', redirectTo: r => inject(Router).createUrlTree(['/pro/mandats'], { queryParams: { proposition: r.params['proposalId'] } }) },
       // Pilotage — pourquoi l'agence gagne ou perd ses dossiers (phase 1, lecture seule)
       {
         path: 'gagnes-perdus',

@@ -35,6 +35,10 @@ export interface AgencyRequest {
   invited: boolean;
   ownerVerified: boolean;
   propertyVerified: boolean;
+  /** Délai de réponse d'une demande directe, sinon expiration ; null si elle n'attend plus de réponse. */
+  answerBefore: string | null;
+  /** L'agence choisie a répondu « Je ne peux pas ». */
+  declined: boolean;
 }
 
 export interface AgencyProposal {
@@ -57,6 +61,12 @@ export interface AgencyProposal {
   unread: number;
   mandateId: number | null;
   createdAt: string;
+  propertyType: string | null;
+  surface: number | null;
+  rooms: number | null;
+  expectedPrice: number | null;
+  /** Date du statut actuel (présélection, refus…). */
+  statusAt: string | null;
 }
 
 export interface ProposalCreate {

@@ -234,7 +234,25 @@ public class MandateViews {
                         : matching.compatibleBuyers(agency, r, property),
                 invited,
                 ownerVerified,
-                propertyVerified);
+                propertyVerified,
+                answerBefore(r, agency, mine != null),
+                declined(r, agency));
+    }
+
+    private static boolean declined(MandateRequestEntity r, String agency) {
+        return agency.equals(r.getTargetAgencyOrgId()) && r.getTargetDeclinedAt() != null;
+    }
+
+    /** Passé le délai d'une demande directe, le propriétaire peut l'ouvrir à toutes les agences. */
+    private LocalDateTime answerBefore(MandateRequestEntity r, String agency, boolean answered) {
+        if (answered || !MREQ_OPEN.equals(r.getStatus()) || declined(r, agency)) {
+            return null;
+        }
+        boolean direct =
+                MREQ_DIRECT.equals(r.getVisibility()) && agency.equals(r.getTargetAgencyOrgId());
+        return direct && r.getOpenedAt() != null
+                ? r.getOpenedAt().plusHours(settings.directResponseHours())
+                : r.getExpiresAt();
     }
 
     /** {@code null} si l'agence peut proposer, sinon la raison (R-PROP-07, R-PROP-11). */
@@ -271,6 +289,8 @@ public class MandateViews {
 
     public AgencyProposal agencyProposal(MandateProposalEntity p) {
         MandateRequestEntity r = requests.findById(p.getRequestId()).orElseThrow();
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(r.getPropertyId())).orElse(null);
         return new AgencyProposal(
                 p.getId(),
                 r.getId(),
@@ -290,7 +310,12 @@ public class MandateViews {
                 p.getStatus(),
                 unread(p.getId(), MarketplaceMessageEntity.OWNER, p.getAgencyLastReadAt()),
                 mandates.findByProposalId(p.getId()).map(MandateEntity::getId).orElse(null),
-                p.getCreatedAt());
+                p.getCreatedAt(),
+                property != null ? property.getPropertyType() : null,
+                property != null ? property.getSurface() : null,
+                property != null ? property.getRooms() : null,
+                r.getExpectedPrice(),
+                p.getUpdatedAt());
     }
 
     // ---------------------------------------------------------------- mandat
@@ -319,12 +344,9 @@ public class MandateViews {
                             p != null ? p.getRooms() : null,
                             p != null ? p.getExpectedPrice() : null);
         }
-        Long annonceId =
+        Annonce annonce =
                 orgScope.unfiltered(
-                        () ->
-                                annonces.findFirstByMandateIdOrderByIdAsc(m.getId())
-                                        .map(Annonce::getId)
-                                        .orElse(null));
+                        () -> annonces.findFirstByMandateIdOrderByIdAsc(m.getId()).orElse(null));
         return new Mandate(
                 m.getId(),
                 m.getPropertyId(),
@@ -340,11 +362,12 @@ public class MandateViews {
                 m.getEndsAt(),
                 m.getSignedAt(),
                 forAgency ? m.getDossierId() : null,
-                annonceId,
+                annonce != null ? annonce.getId() : null,
                 owner,
                 m.getEndReason(),
                 m.getEndedBy(),
-                m.getEndedAt());
+                m.getEndedAt(),
+                annonce != null && annonce.getStatus() != null ? annonce.getStatus().name() : null);
     }
 
     // ---------------------------------------------------------------- utilitaires

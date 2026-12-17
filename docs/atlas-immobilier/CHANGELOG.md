@@ -1,3 +1,16 @@
+# Changelog — v0.84-bourse-poste-de-travail-2026-12-17
+
+**La bourse aux mandats refaite sur une seule page, côté agence.** Aucune migration.
+
+- **Une page, quatre onglets** : Bourse, Demandes directes, Mes propositions, Mandats. La liste à gauche, la demande au centre, la réponse à droite. Le nombre d'un onglet dit ce qui attend l'agence. Sur téléphone, la liste puis le détail.
+- **Répondre sur place** : le formulaire est à côté de la demande ; un texte commencé est gardé quand on regarde une autre demande. Une demande directe affiche sa date limite (72 h).
+- **Mes propositions** : le bien, ce qui a été proposé, où en est le choix du propriétaire, et les échanges à côté.
+- **Mandats** : plus de fenêtre. Coordonnées et appel, avancement (signature, annonce, offre), signature du document, offres transmises et formulaire d'offre.
+- **Défauts corrigés** : une demande directe déclinée restait « à répondre » ; les échanges d'une proposition faite par un collègue restaient en chargement sans fin ; une proposition envoyée s'affichait « Reçue » ; passer au forfait gardait 2,5 comme montant en dirhams ; retirer une proposition ne disait pas que c'était définitif.
+- Les liens des alertes déjà envoyées (`/pro/mandats/demandes/…`, `/pro/mandats/propositions/…`) ouvrent la bonne ligne.
+- API, champs en plus : `answerBefore`, `declined` (demande) ; `propertyType`, `surface`, `rooms`, `expectedPrice`, `statusAt` (proposition) ; `annonceStatus` (mandat).
+- Tests : parcours 06 étendu (lien d'alerte, échange masqué, signature déclarée, offre transmise).
+
 # Changelog — v0.83-annonces-poste-de-travail-2026-12-16
 
 **Les annonces refaites : liste avec aperçu ou cartes, « À vérifier », saisie sur une page, fiche en quatre onglets.** Migration V205.

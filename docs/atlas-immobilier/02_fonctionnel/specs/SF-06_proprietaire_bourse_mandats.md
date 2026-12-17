@@ -4,7 +4,7 @@
 > **Statut** : Validé ; lots A, B et C livrés (UC-P1 à UC-P9)  
 > **Source de vérité** : Oui (espace propriétaire, bourse aux mandats, cycle du mandat)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0` (en-tête et liens ; le corps date du 2026-12-13)  
+> **Dernière vérification** : 2026-12-17 (écran de l'agence) ; 2026-12-14 pour l'en-tête et les liens ; le reste date du 2026-12-13  
 > **Dépendances** :  
 - `docs/adr/0005-proprietaire-organisation-personnelle-et-mandat.md` (choix de modèle)  
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md` (§ 10 bis, codes de ce cas d'usage)  
@@ -408,7 +408,7 @@ Nouveau rôle Keycloak `OWNER` : il donne `ROLE_OWNER` et **pas** `ROLE_PRO`. Le
 - Mes mandats : statut, événements visibles, offres à décider.
 
 **Espace Pro** :
-- Bourse aux mandats (`/pro/mandats`) : liste filtrable, fiche anonymisée, proposition en boîte de dialogue ; onglet « Demandes directes » pour celles adressées à l'agence ;
+- Bourse aux mandats (`/pro/mandats`), refaite le 2026-12-17 : une seule page, la liste à gauche, la demande anonymisée au centre, la réponse à droite. Onglets « Bourse », « Demandes directes » (avec la date limite de réponse), « Mes propositions » (suite donnée et échanges) et « Mandats » (coordonnées, avancement, signature, offres, fin) ;
 - Mes propositions : suivi des statuts ;
 - Réglages agence : profil public, zones, spécialités ;
 - Les mandats obtenus arrivent dans « Mes dossiers » (filtre par type de dossier).

@@ -639,6 +639,82 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isForbidden());
     }
 
+    // ------------------------------------------------- poste de travail de l'agence
+
+    @Test
+    void proposalCarriesTheProperty_andTheDateOfItsStatus() throws Exception {
+        Long id = openRequest(List.of("EXCLUSIVE"));
+        Long proposal = propose(id, A, "EXCLUSIVE");
+        mockMvc.perform(owner(post("/api/v1/owner/proposals/" + proposal + "/shortlist")))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(agent(get("/api/v1/marketplace/proposals"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].propertyType").value("Appartement"))
+                .andExpect(jsonPath("$[0].surface").value(92.0))
+                .andExpect(jsonPath("$[0].rooms").value(3))
+                .andExpect(jsonPath("$[0].expectedPrice").value(1450000))
+                .andExpect(jsonPath("$[0].status").value("MPROP_SHORTLISTED"))
+                .andExpect(jsonPath("$[0].statusAt").exists())
+                // Toujours rien qui identifie le propriétaire avant son choix.
+                .andExpect(jsonPath("$[0].address").doesNotExist());
+    }
+
+    @Test
+    void answerBefore_isTheResponseDelayForADirectRequest_theExpiryOtherwise() throws Exception {
+        Long direct = directRequest(A);
+        MandateRequestEntity r = requests.findById(direct).orElseThrow();
+        JsonNode seen =
+                read(mockMvc.perform(agent(get("/api/v1/marketplace/requests/" + direct), A)));
+        assertThat(LocalDateTime.parse(seen.get("answerBefore").asText()))
+                .isCloseTo(
+                        r.getOpenedAt().plusHours(72),
+                        org.assertj.core.api.Assertions.within(
+                                1, java.time.temporal.ChronoUnit.SECONDS));
+        assertThat(seen.get("declined").asBoolean()).isFalse();
+
+        mockMvc.perform(agent(post("/api/v1/marketplace/requests/" + direct + "/decline"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.declined").value(true))
+                .andExpect(jsonPath("$.answerBefore").doesNotExist());
+    }
+
+    @Test
+    void answerBefore_ofAnOpenRequest_isItsExpiry_thenNothingOnceClosed() throws Exception {
+        Long id = openRequest(List.of("SIMPLE"));
+        JsonNode seen = read(mockMvc.perform(agent(get("/api/v1/marketplace/requests/" + id), A)));
+        assertThat(seen.get("answerBefore").asText()).isEqualTo(seen.get("expiresAt").asText());
+        propose(id, A, "SIMPLE");
+        mockMvc.perform(owner(post("/api/v1/owner/mandate-requests/" + id + "/cancel")))
+                .andExpect(status().isOk());
+        mockMvc.perform(agent(get("/api/v1/marketplace/requests/" + id), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.answerBefore").doesNotExist());
+    }
+
+    @Test
+    void mandateTellsWhereItsListingStands() throws Exception {
+        JsonNode mandate = accept(propose(openRequest(List.of("SIMPLE")), A, "SIMPLE"));
+        Long mandateId = mandate.get("id").asLong();
+        mockMvc.perform(
+                        as(
+                                get("/api/v1/marketplace/mandates/" + mandateId),
+                                A,
+                                "manager-1",
+                                "MANAGER",
+                                "PRO"))
+                .andExpect(jsonPath("$.annonceStatus").doesNotExist());
+        publishedAnnonce(A, "AGENCY", mandateId);
+        mockMvc.perform(
+                        as(
+                                get("/api/v1/marketplace/mandates/" + mandateId),
+                                A,
+                                "manager-1",
+                                "MANAGER",
+                                "PRO"))
+                .andExpect(jsonPath("$.annonceStatus").value("PUBLISHED"));
+    }
+
     // ------------------------------------------------- lot T4 : actions de fin de vie
 
     /** Un second propriétaire, pour vérifier qu'on n'agit jamais sur la demande d'un autre. */
