@@ -80,7 +80,13 @@ public final class MarketplaceViews {
             List<OwnerProposal> proposals,
             List<Mandate> mandates) {}
 
-    /** Demande vue par une agence : anonymisée (ni adresse, ni téléphone, prénom et initiale). */
+    /**
+     * Demande vue par une agence : anonymisée (ni adresse, ni téléphone, prénom et initiale).
+     *
+     * @param answerBefore date limite utile : délai de réponse d'une demande directe, sinon
+     *     expiration de la demande ; {@code null} si la demande n'est plus ouverte
+     * @param declined l'agence choisie a dit qu'elle ne pouvait pas prendre le bien
+     */
     public record AgencyRequest(
             Long id,
             boolean direct,
@@ -109,7 +115,9 @@ public final class MarketplaceViews {
             int compatibleBuyers,
             boolean invited,
             boolean ownerVerified,
-            boolean propertyVerified) {}
+            boolean propertyVerified,
+            LocalDateTime answerBefore,
+            boolean declined) {}
 
     /** Agence recommandée au propriétaire (§ 5.1, top 5), sans le détail du score. */
     public record RecommendedAgency(
@@ -177,7 +185,12 @@ public final class MarketplaceViews {
             String status,
             long unread,
             Long mandateId,
-            LocalDateTime createdAt) {}
+            LocalDateTime createdAt,
+            String propertyType,
+            Double surface,
+            Integer rooms,
+            BigDecimal expectedPrice,
+            LocalDateTime statusAt) {}
 
     /**
      * Mandat. Les coordonnées du propriétaire et l'adresse du bien ne sont remplies que pour
@@ -202,7 +215,8 @@ public final class MarketplaceViews {
             Owner owner,
             String endReason,
             String endedBy,
-            LocalDateTime endedAt) {}
+            LocalDateTime endedAt,
+            String annonceStatus) {}
 
     /**
      * Signature du mandat. {@code mode} vaut ONLINE si l'agence a le module « Signature
