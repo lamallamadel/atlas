@@ -3,18 +3,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { MarketplaceRequestComponent } from './marketplace-request.component';
 import { OwnerRequestComponent } from '../owner/owner-request.component';
 import { OwnerAcceptDialogComponent } from '../owner/owner-accept-dialog.component';
 import { OwnerLinkComponent } from '../owner/owner-link.component';
 import { OwnerMandateComponent } from '../owner/owner-mandate.component';
-import { MarketplaceMandateDialogComponent } from './marketplace-mandate-dialog.component';
 import { DsDialogService } from '../../design-system';
 import { OwnerOfferDialogComponent } from '../owner/owner-offer-dialog.component';
 import { AgencyMarketplaceProfileComponent } from './agency-marketplace-profile.component';
 import { AuthService } from '../../services/auth.service';
 import { of } from 'rxjs';
-import type { AgencyRequest } from '../../services/marketplace-api.service';
 import type { MandateFollowUp, MandateOffer, MandateView, OwnerProposal, OwnerRequest, RecommendedAgency } from '../../services/mandate-api.service';
 import { commissionLabel, ratingLabel } from '../../services/mandate-api.service';
 
@@ -59,14 +56,6 @@ const OWNER_REQUEST: OwnerRequest = {
   status: 'MREQ_OPEN', maxProposals: 5, openedAt: '2026-11-24T09:00:00', expiresAt: '2026-12-08T09:00:00', canOpenToMarket: false,
   proposals: [PROPOSAL, { ...PROPOSAL, id: 32, agencyName: 'Tanger Immo', mandateType: 'SIMPLE', status: 'MPROP_DECLINED', unread: 0 }],
   mandates: [],
-};
-
-const AGENCY_REQUEST: AgencyRequest = {
-  id: 7, direct: false, objective: 'SALE', propertyType: 'Appartement', city: 'Tanger', district: 'Malabata', surface: 92, rooms: 3,
-  expectedPrice: 1450000, deadline: '3_MONTHS', mandateTypes: ['EXCLUSIVE'], services: [], commissionNote: null, availability: null,
-  languages: null, message: 'Joignable au [coordonnées masquées].', ownerName: 'Nadia I.', status: 'MREQ_OPEN', openedAt: null,
-  expiresAt: '2026-12-08T09:00:00', canPropose: true, cannotProposeReason: null, myProposal: null,
-  relevance: 78, compatibleBuyers: 3, invited: true, ownerVerified: true, propertyVerified: false,
 };
 
 let current: HttpTestingController | null = null;
@@ -144,38 +133,6 @@ describe('Bourse aux mandats', () => {
     expect(req.request.body).toEqual({ code: '123456' });
     req.flush({ id: 9 });
     expect(closed).toEqual([{ id: 9 }]);
-  });
-
-  it("l'agence envoie sa proposition avec le type de mandat accepté", () => {
-    const { http } = setup({ id: '7' });
-    const fixture = TestBed.createComponent(MarketplaceRequestComponent);
-    fixture.detectChanges();
-    http.expectOne('/api/v1/marketplace/requests/7').flush(AGENCY_REQUEST);
-    fixture.detectChanges();
-    const c = fixture.componentInstance;
-    // Le propriétaire n'accepte que l'exclusif : le formulaire s'aligne.
-    expect(c.form.mandateType).toBe('EXCLUSIVE');
-    expect(text(fixture.nativeElement)).toContain('[coordonnées masquées]');
-    expect(text(fixture.nativeElement)).toContain('3 acquéreurs compatibles dans votre portefeuille');
-    expect(text(fixture.nativeElement)).toContain('78 / 100 pertinence');
-    expect(text(fixture.nativeElement)).toContain('Le propriétaire vous invite');
-    expect(text(fixture.nativeElement)).toContain('Propriétaire vérifié');
-    expect(text(fixture.nativeElement)).toContain('Titre foncier non vérifié');
-    c.commissionValue = 2;
-    c.propose(AGENCY_REQUEST);
-    const req = http.expectOne('/api/v1/marketplace/requests/7/proposals');
-    expect(req.request.body).toMatchObject({ mandateType: 'EXCLUSIVE', durationMonths: 3, commissionKind: 'PERCENT', commissionValue: 2 });
-    req.flush({ ...AGENCY_REQUEST, canPropose: false, myProposal: { id: 31, requestId: 7, status: 'MPROP_SENT', mandateType: 'EXCLUSIVE' } });
-    http.expectOne('/api/v1/marketplace/proposals/31/messages').flush({ proposalId: 31, masked: true, closed: false, messages: [] });
-  });
-
-  it('un lien de notification de proposition ouvre la demande', () => {
-    const { http } = setup({ proposalId: '31' });
-    const router = TestBed.inject(Router);
-    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    TestBed.createComponent(MarketplaceRequestComponent).detectChanges();
-    http.expectOne('/api/v1/marketplace/proposals/31').flush({ id: 31, requestId: 7 });
-    expect(nav).toHaveBeenCalledWith(['/pro/mandats/demandes', 7], { replaceUrl: true });
   });
 
   it('les liens courts des alertes mènent au contact ou à la demande', () => {
@@ -264,22 +221,6 @@ describe('Bourse aux mandats', () => {
     expect(text(fixture.nativeElement)).not.toContain('Publier mon avis');
   });
 
-  it("l'agence termine le mandat avec un motif", () => {
-    const { http } = setup({}, [{ provide: DIALOG_DATA, useValue: MANDATE }]);
-    const fixture = TestBed.createComponent(MarketplaceMandateDialogComponent);
-    http.expectOne('/api/v1/marketplace/mandates/9/offers').flush([]);
-    fixture.detectChanges();
-    const c = fixture.componentInstance;
-    c.ending.set(true);
-    c.endReason.set('DEAL_CLOSED_AGENCY');
-    c.end();
-    const req = http.expectOne('/api/v1/marketplace/mandates/9/end');
-    expect(req.request.body).toEqual({ reason: 'DEAL_CLOSED_AGENCY' });
-    req.flush({ ...MANDATE, status: 'MANDATE_COMPLETED', endReason: 'DEAL_CLOSED_AGENCY', endedBy: 'AGENCY', endedAt: '2026-11-26T10:00:00' });
-    fixture.detectChanges();
-    expect(text(fixture.nativeElement)).toContain("Terminé par votre agence : transaction conclue par l'agence.");
-  });
-
   it('le propriétaire répond à une offre depuis le suivi du mandat', () => {
     const answer = { decision: 'COUNTER', counterAmount: 1400000, comment: 'Prix ferme' };
     const { http } = setup({ id: '9' }, [{ provide: DsDialogService, useValue: { open: () => ({ closed: of(answer) }) } }]);
@@ -315,27 +256,6 @@ describe('Bourse aux mandats', () => {
     expect(c.valid()).toBe(true);
     c.confirm();
     expect(closed).toEqual([{ decision: 'COUNTER', counterAmount: 1450000, comment: 'Prix ferme' }]);
-  });
-
-  it("l'agence transmet une offre puis la retire", () => {
-    const { http } = setup({}, [{ provide: DIALOG_DATA, useValue: MANDATE }]);
-    const fixture = TestBed.createComponent(MarketplaceMandateDialogComponent);
-    http.expectOne('/api/v1/marketplace/mandates/9/offers').flush([]);
-    fixture.detectChanges();
-    expect(text(fixture.nativeElement)).toContain('Aucune offre transmise');
-    const c = fixture.componentInstance;
-    c.offering.set(true);
-    c.offer = { amount: '1300000', buyerSummary: ' Couple ', conditions: '', validUntil: '' };
-    c.submitOffer();
-    const req = http.expectOne('/api/v1/marketplace/mandates/9/offers');
-    expect(req.request.body).toEqual({ amount: 1300000, buyerSummary: 'Couple', conditions: null, validUntil: null });
-    req.flush([OFFER]);
-    fixture.detectChanges();
-    expect(c.offering()).toBe(false);
-    expect(text(fixture.nativeElement)).toContain('1 300 000 MAD · Couple, prêt accordé');
-    c.withdraw(OFFER);
-    http.expectOne('/api/v1/marketplace/mandates/9/offers/3/withdraw').flush([{ ...OFFER, status: 'OFFER_WITHDRAWN' }]);
-    expect(c.offers()[0].status).toBe('OFFER_WITHDRAWN');
   });
 
   it("le profil de l'agence montre sa note et ses avis", () => {

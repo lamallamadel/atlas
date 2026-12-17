@@ -1,158 +1,67 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import {
-  DsBadgeComponent,
-  DsButtonComponent,
-  DsCardComponent,
-  DsCellDirective,
-  DsDialogService,
-  DsEmptyStateComponent,
-  DsIconComponent,
-  DsTableComponent,
-  DsTabsComponent,
-  DsToastService,
-  PageHeaderComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, DsToastService,
 } from '../../design-system';
-import type { DsColumn, DsTab } from '../../design-system';
-import { AgencyProposal, AgencyRequest, AgencySettings, AgencyVerification, MarketplaceApiService } from '../../services/marketplace-api.service';
-import { MANDATE_STATUS, MANDATE_TYPE_LABELS, MandateView, PROPOSAL_STATUS, commissionLabel } from '../../services/mandate-api.service';
+import type { DsTab } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
-import { MarketplaceMandateDialogComponent } from './marketplace-mandate-dialog.component';
+import { MANDATE_STATUS, MandateView } from '../../services/mandate-api.service';
+import { AgencyProposal, AgencyRequest, AgencySettings, AgencyVerification, MarketplaceApiService } from '../../services/marketplace-api.service';
+import { Tag, awaitsAnswer, buyersLabel, propertyPlace, propertyPrice, propertyTitle, proposalTag, requestTag, termsLabel } from '../../utils/marketplace-view';
 import { AgencyVerificationPanelComponent } from './agency-verification-panel.component';
+import { MarketplaceAnswerComponent } from './marketplace-answer.component';
+import { MarketplaceMandateComponent } from './marketplace-mandate.component';
+import { MarketplaceProposalComponent } from './marketplace-proposal.component';
+import { MarketplaceRequestComponent } from './marketplace-request.component';
+import { MarketplaceThreadComponent } from './marketplace-thread.component';
 
-type Tab = 'market' | 'direct' | 'proposals' | 'mandates';
+export type MarketTab = 'bourse' | 'directes' | 'propositions' | 'mandats';
+
+/** Le paramètre d'adresse qui porte la ligne ouverte dans chaque onglet. */
+const ID_PARAM: Record<MarketTab, 'demande' | 'proposition' | 'mandat'> = {
+  bourse: 'demande', directes: 'demande', propositions: 'proposition', mandats: 'mandat',
+};
+
+const EMPTY: Record<MarketTab, { icon: string; title: string; text: string }> = {
+  bourse: { icon: 'target', title: 'Aucune demande dans vos zones', text: 'Vous serez prévenu dès qu’un propriétaire y cherche une agence.' },
+  directes: { icon: 'target', title: 'Aucune demande directe', text: 'Les propriétaires qui choisissent votre agence arrivent ici.' },
+  propositions: { icon: 'send', title: 'Aucune proposition envoyée', text: 'Répondez à une demande de la bourse : vos propositions et les échanges sont gardés ici.' },
+  mandats: { icon: 'check', title: 'Pas encore de mandat', text: 'Les propositions acceptées par un propriétaire deviennent des mandats.' },
+};
+
+/** Sous cette largeur, une chose à la fois : la liste, puis le détail (même seuil que la feuille de style). */
+const NARROW = '(max-width: 1023px)';
+
+interface Row { id: number; title: string; place: string; main: string; aside: string; tag: Tag }
 
 /**
- * Bourse aux mandats, côté agence (cas d'usage n°1, lot B) : demandes des propriétaires dans vos
- * zones, demandes qui vous sont adressées, vos propositions, vos mandats.
+ * Bourse aux mandats, côté agence (cas d'usage n°1) : la liste à gauche, la ligne choisie à côté,
+ * et la réponse sans changer de page. L'adresse porte l'onglet et la ligne ouverte.
  */
 @Component({
   selector: 'app-marketplace',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DatePipe, DecimalPipe, RouterLink,
-    DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCellDirective, DsEmptyStateComponent,
-    DsIconComponent, DsTableComponent, DsTabsComponent, PageHeaderComponent, AgencyVerificationPanelComponent,
+    RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent,
+    AgencyVerificationPanelComponent, MarketplaceAnswerComponent, MarketplaceMandateComponent, MarketplaceProposalComponent,
+    MarketplaceRequestComponent, MarketplaceThreadComponent,
   ],
-  template: `
-    <div class="pro-page ds-form-stack mk-page">
-      <ds-page-header eyebrow="Immobilier" titleBefore="Bourse aux" titleAccent="mandats"
-        description="Des propriétaires cherchent une agence pour vendre ou louer : coordonnées et adresse vous sont transmises s'ils vous choisissent. Les invitations et les demandes les plus pertinentes pour vous sont en tête.">
-        <ng-container slot="actions">
-          <ds-button variant="ghost" size="md" prefixIcon="settings" routerLink="/pro/mandats/profil">Profil et zones</ds-button>
-        </ng-container>
-      </ds-page-header>
-
-      @if (verification(); as v) {
-        <app-agency-verification-panel [verification]="v" (changed)="verification.set($event)"></app-agency-verification-panel>
-      } @else if (blocked(); as reason) {
-        <ds-card [pad]="true" elevation="xs">
-          <ds-empty-state icon="lock" [title]="reason.title" [description]="reason.text"></ds-empty-state>
-        </ds-card>
-      } @else {
-        @if (settings(); as s) {
-          @if (!s.zones.length || !s.displayName) {
-            <p class="mk-hint" role="status"><ds-icon name="info" [size]="16"></ds-icon> Complétez le profil public et les zones de votre agence : c'est ce qui vous fait apparaître aux propriétaires.</p>
-          }
-        }
-
-        <ds-tabs [tabs]="tabs()" [activeTab]="tab()" label="Sections de la bourse" (tabChange)="tab.set($any($event))"></ds-tabs>
-
-        <ds-card [pad]="false" elevation="xs">
-          @switch (tab()) {
-            @case ('market') {
-              <ds-table [columns]="requestColumns" [rows]="market()" [loading]="loading()" [rowClickable]="true" (rowClick)="openRequest($event)"
-                label="Demandes ouvertes dans vos zones" emptyMessage="Aucune demande ouverte dans vos zones pour l'instant.">
-                <ng-template dsCell="place" let-r>
-                  <div class="mk-cell"><span class="mk-strong">{{ r.district ? r.district + ', ' : '' }}{{ r.city }}</span>
-                    <span class="mk-muted">{{ r.objective === 'RENT' ? 'Location' : 'Vente' }} · {{ r.propertyType || 'Bien' }}{{ r.surface ? ' · ' + r.surface + ' m²' : '' }}</span></div>
-                </ng-template>
-                <ng-template dsCell="relevance" let-r>
-                  <span class="mk-row">
-                    <span class="mk-strong">{{ r.relevance }}</span>
-                    @if (r.invited) { <ds-badge size="sm" status="won">Invitée</ds-badge> }
-                  </span>
-                </ng-template>
-                <ng-template dsCell="price" let-r>{{ r.expectedPrice ? (r.expectedPrice | number: '1.0-0') + ' MAD' : '—' }}</ng-template>
-                <ng-template dsCell="types" let-r>{{ types(r) }}</ng-template>
-                <ng-template dsCell="expires" let-r>{{ r.expiresAt | date: 'd MMM' }}</ng-template>
-                <ng-template dsCell="state" let-r>
-                  @if (r.myProposal) { <ds-badge size="sm" [status]="proposalStatus(r.myProposal).status">{{ proposalStatus(r.myProposal).label }}</ds-badge> }
-                  @else if (r.canPropose) { <ds-badge size="sm" status="info">À proposer</ds-badge> }
-                  @else { <span class="mk-muted">Complet</span> }
-                </ng-template>
-              </ds-table>
-            }
-            @case ('direct') {
-              <ds-table [columns]="directColumns" [rows]="direct()" [loading]="loading()" [rowClickable]="true" (rowClick)="openRequest($event)"
-                label="Demandes adressées à votre agence" emptyMessage="Aucun propriétaire ne vous a encore choisi directement.">
-                <ng-template dsCell="place" let-r>
-                  <div class="mk-cell"><span class="mk-strong">{{ r.district ? r.district + ', ' : '' }}{{ r.city }}</span>
-                    <span class="mk-muted">{{ r.ownerName }} · {{ r.objective === 'RENT' ? 'Location' : 'Vente' }}</span></div>
-                </ng-template>
-                <ng-template dsCell="price" let-r>{{ r.expectedPrice ? (r.expectedPrice | number: '1.0-0') + ' MAD' : '—' }}</ng-template>
-                <ng-template dsCell="types" let-r>{{ types(r) }}</ng-template>
-                <ng-template dsCell="received" let-r>{{ r.openedAt | date: 'd MMM' }}</ng-template>
-                <ng-template dsCell="state" let-r>
-                  @if (r.myProposal) { <ds-badge size="sm" [status]="proposalStatus(r.myProposal).status">{{ proposalStatus(r.myProposal).label }}</ds-badge> }
-                  @else if (r.canPropose) { <ds-badge size="sm" status="warning">À répondre sous 72 h</ds-badge> }
-                  @else { <span class="mk-muted">Close</span> }
-                </ng-template>
-              </ds-table>
-            }
-            @case ('proposals') {
-              <ds-table [columns]="proposalColumns" [rows]="proposals()" [loading]="loading()" [rowClickable]="true" (rowClick)="openProposal($event)"
-                label="Vos propositions" emptyMessage="Vous n'avez encore fait aucune proposition.">
-                <ng-template dsCell="place" let-p>
-                  <div class="mk-cell"><span class="mk-strong">{{ p.district ? p.district + ', ' : '' }}{{ p.city }}</span>
-                    <span class="mk-muted">{{ p.agentName || '' }}</span></div>
-                </ng-template>
-                <ng-template dsCell="offer" let-p>{{ typeLabel(p.mandateType) }} · {{ p.durationMonths }} mois · {{ commission(p) }}</ng-template>
-                <ng-template dsCell="sent" let-p>{{ p.createdAt | date: 'd MMM' }}</ng-template>
-                <ng-template dsCell="state" let-p>
-                  <span class="mk-row">
-                    <ds-badge size="sm" [status]="proposalStatus(p).status">{{ proposalStatus(p).label }}</ds-badge>
-                    @if (p.unread) { <ds-badge size="sm" status="info">{{ p.unread }} message{{ p.unread > 1 ? 's' : '' }}</ds-badge> }
-                  </span>
-                </ng-template>
-              </ds-table>
-            }
-            @case ('mandates') {
-              <ds-table [columns]="mandateColumns" [rows]="mandates()" [loading]="loading()" [rowClickable]="true" (rowClick)="openMandate($event)"
-                label="Mandats obtenus" emptyMessage="Pas encore de mandat. Les propositions acceptées arrivent ici.">
-                <ng-template dsCell="owner" let-m>
-                  <div class="mk-cell"><span class="mk-strong">{{ m.owner?.name || 'Propriétaire' }}</span>
-                    <span class="mk-muted">{{ m.owner?.district ? m.owner.district + ', ' : '' }}{{ m.owner?.city || '' }}</span></div>
-                </ng-template>
-                <ng-template dsCell="type" let-m>{{ typeLabel(m.mandateType) }} · {{ m.durationMonths }} mois</ng-template>
-                <ng-template dsCell="ends" let-m>{{ m.endsAt | date: 'd MMM y' }}</ng-template>
-                <ng-template dsCell="state" let-m><ds-badge size="sm" [status]="mandateStatus(m).status">{{ mandateStatus(m).label }}</ds-badge></ng-template>
-              </ds-table>
-            }
-          }
-        </ds-card>
-      }
-    </div>
-  `,
-  styles: [`
-    .mk-page { gap: var(--ds-space-6); }
-    .mk-hint { display: flex; gap: var(--ds-space-2); align-items: flex-start; margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-marine-hl); color: var(--ds-text); font-size: var(--ds-text-sm); }
-    .mk-cell { display: flex; flex-direction: column; min-width: 0; }
-    .mk-strong { font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
-    .mk-muted { font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
-    .mk-row { display: inline-flex; flex-wrap: wrap; gap: var(--ds-space-1); }
-  `],
+  templateUrl: './marketplace.component.html',
+  styleUrls: ['./marketplace.component.scss'],
 })
 export class MarketplaceComponent implements OnInit {
   private readonly api = inject(MarketplaceApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(DsToastService);
-  private readonly dialog = inject(DsDialogService);
+  private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  private readonly detail = viewChild<ElementRef<HTMLElement>>('detail');
 
-  readonly tab = signal<Tab>('market');
   readonly loading = signal(true);
+  readonly failed = signal(false);
   readonly settings = signal<AgencySettings | null>(null);
   readonly market = signal<AgencyRequest[]>([]);
   readonly direct = signal<AgencyRequest[]>([]);
@@ -161,64 +70,124 @@ export class MarketplaceComponent implements OnInit {
   readonly blocked = signal<{ title: string; text: string } | null>(null);
   /** Agence non vérifiée : chemin de vérification à la place de la bourse. */
   readonly verification = signal<AgencyVerification | null>(null);
+  readonly narrow = signal(false);
+  /** Onglet d'arrivée sans rien dans l'adresse : ce qui attend une réponse d'abord. */
+  private readonly home = signal<MarketTab>('bourse');
 
-  readonly tabs = computed<DsTab[]>(() => {
-    const toAnswer = this.direct().filter(r => r.canPropose).length;
-    const unread = this.proposals().reduce((n, p) => n + (p.unread || 0), 0);
-    const pending = this.mandates().filter(m => m.status === 'MANDATE_PENDING_SIGNATURE').length;
-    return [
-      { value: 'market', label: 'Bourse', badge: this.market().filter(r => r.canPropose).length || undefined },
-      { value: 'direct', label: 'Demandes directes', badge: toAnswer || undefined },
-      { value: 'proposals', label: 'Mes propositions', badge: unread || undefined },
-      { value: 'mandates', label: 'Mandats', badge: pending || undefined },
-    ];
+  readonly tab = computed<MarketTab>(() => {
+    const p = this.params();
+    const asked = p.get('onglet') as MarketTab | null;
+    if (asked && asked in ID_PARAM) return asked;
+    if (p.has('mandat')) return 'mandats';
+    if (p.has('proposition')) return 'propositions';
+    if (p.has('demande')) return this.direct().some(r => r.id === Number(p.get('demande'))) ? 'directes' : 'bourse';
+    return this.home();
+  });
+  private readonly askedId = computed(() => Number(this.params().get(ID_PARAM[this.tab()])) || null);
+
+  private readonly items = computed<{ id: number }[]>(() => {
+    switch (this.tab()) {
+      case 'bourse': return this.market();
+      case 'directes': return this.direct();
+      case 'propositions': return this.proposals();
+      case 'mandats': return this.mandates();
+    }
+  });
+  /** Sur téléphone, rien n'est ouvert d'office : ouvrir une proposition marque ses messages comme lus. */
+  readonly selectedId = computed(() => {
+    const asked = this.askedId();
+    const items = this.items();
+    if (asked && items.some(i => i.id === asked)) return asked;
+    return this.narrow() ? null : items[0]?.id ?? null;
+  });
+  readonly opened = computed(() => this.askedId() !== null && this.selectedId() === this.askedId());
+
+  readonly request = computed(() => {
+    const t = this.tab();
+    const list = t === 'bourse' ? this.market() : t === 'directes' ? this.direct() : [];
+    return list.find(r => r.id === this.selectedId()) ?? null;
+  });
+  readonly proposal = computed(() => (this.tab() === 'propositions' ? this.proposals().find(p => p.id === this.selectedId()) ?? null : null));
+  readonly mandate = computed(() => (this.tab() === 'mandats' ? this.mandates().find(m => m.id === this.selectedId()) ?? null : null));
+
+  readonly rows = computed<Row[]>(() => {
+    switch (this.tab()) {
+      case 'bourse': return this.market().map(requestRow);
+      case 'directes': return this.direct().map(requestRow);
+      case 'propositions': return this.proposals().map(proposalRow);
+      case 'mandats': return this.mandates().map(mandateRow);
+    }
+  });
+  readonly empty = computed(() => EMPTY[this.tab()]);
+  readonly detailLabel = computed(() => (this.tab() === 'mandats' ? 'Mandat choisi' : this.tab() === 'propositions' ? 'Proposition choisie' : 'Demande choisie'));
+  readonly listTitle = computed(() => {
+    const n = this.rows().length;
+    const s = n > 1 ? 's' : '';
+    switch (this.tab()) {
+      case 'bourse': return `${n} demande${s} dans vos zones`;
+      case 'directes': return n > 1 ? `${n} propriétaires vous ont choisi` : '1 propriétaire vous a choisi';
+      case 'propositions': return `${n} proposition${s}`;
+      case 'mandats': return `${n} mandat${s}`;
+    }
   });
 
-  readonly requestColumns: DsColumn<AgencyRequest>[] = [
-    { key: 'place', header: 'Bien' },
-    { key: 'relevance', header: 'Pertinence', width: '140px' },
-    { key: 'price', header: 'Prix souhaité', width: '150px' },
-    { key: 'types', header: 'Mandat accepté', width: '180px' },
-    { key: 'expires', header: 'Jusqu’au', width: '110px' },
-    { key: 'state', header: 'Votre réponse', width: '170px' },
-  ];
-  readonly directColumns: DsColumn<AgencyRequest>[] = [
-    { key: 'place', header: 'Bien' },
-    { key: 'price', header: 'Prix souhaité', width: '150px' },
-    { key: 'types', header: 'Mandat accepté', width: '180px' },
-    { key: 'received', header: 'Reçue', width: '110px' },
-    { key: 'state', header: 'Votre réponse', width: '190px' },
-  ];
-  readonly proposalColumns: DsColumn<AgencyProposal>[] = [
-    { key: 'place', header: 'Bien' },
-    { key: 'offer', header: 'Votre proposition' },
-    { key: 'sent', header: 'Envoyée', width: '110px' },
-    { key: 'state', header: 'Statut', width: '220px' },
-  ];
-  readonly mandateColumns: DsColumn<MandateView>[] = [
-    { key: 'owner', header: 'Propriétaire' },
-    { key: 'type', header: 'Mandat', width: '200px' },
-    { key: 'ends', header: 'Échéance', width: '130px' },
-    { key: 'state', header: 'Statut', width: '140px' },
-  ];
+  /** Les nombres disent ce qui attend l'agence, pas le total. */
+  readonly tabs = computed<DsTab[]>(() => [
+    { value: 'bourse', label: 'Bourse', badge: this.market().filter(awaitsAnswer).length || undefined },
+    { value: 'directes', label: 'Demandes directes', badge: this.direct().filter(awaitsAnswer).length || undefined },
+    { value: 'propositions', label: 'Mes propositions', badge: this.proposals().reduce((n, p) => n + (p.unread || 0), 0) || undefined },
+    { value: 'mandats', label: 'Mandats', badge: this.mandates().filter(m => m.status === 'MANDATE_PENDING_SIGNATURE').length || undefined },
+  ]);
+
+  readonly incomplete = computed(() => { const s = this.settings(); return !!s && (!s.zones.length || !s.displayName); });
+  readonly intro = computed(() => {
+    const names = [...new Set((this.settings()?.zones ?? []).map(z => z.district || z.city))];
+    if (!names.length) return 'Des propriétaires cherchent une agence pour vendre ou louer leur bien.';
+    const shown = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} autres zones`] : names;
+    const list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} et ${shown[shown.length - 1]}` : shown[0];
+    return `Des propriétaires cherchent une agence. Vos zones : ${list}.`;
+  });
+
+  constructor() {
+    const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(NARROW) : null;
+    if (media) {
+      this.narrow.set(media.matches);
+      const follow = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+      media.addEventListener?.('change', follow);
+      inject(DestroyRef).onDestroy(() => media.removeEventListener?.('change', follow));
+    }
+    // Lien d'une alerte vers une ligne absente des listes : close, hors zone, ou suivie par un collègue.
+    effect(() => {
+      const asked = this.askedId();
+      const known = this.items().some(i => i.id === asked);
+      if (this.loading() || !this.settings()?.verified || this.failed() || !asked || known) return;
+      untracked(() => this.fetchMissing(this.tab(), asked));
+    });
+  }
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.failed.set(false);
     this.api.settings().subscribe({
       next: s => {
         this.settings.set(s);
-        if (!s.verified) {
-          this.loading.set(false);
-          // Chemin de vérification plutôt qu'un refus sec ; à défaut, le message d'origine.
-          this.api.verification().subscribe({
-            next: v => this.verification.set(v),
-            error: () => this.blocked.set({
-              title: 'Votre agence n’est pas encore vérifiée',
-              text: 'La bourse aux mandats est réservée aux agences vérifiées par Atlas. Complétez votre profil et vos zones, puis demandez la vérification.',
-            }),
-          });
+        if (s.verified) {
+          this.loadLists();
           return;
         }
-        this.loadAll();
+        this.loading.set(false);
+        // Chemin de vérification plutôt qu'un refus sec ; à défaut, le message d'origine.
+        this.api.verification().subscribe({
+          next: v => this.verification.set(v),
+          error: () => this.blocked.set({
+            title: 'Votre agence n’est pas encore vérifiée',
+            text: 'La bourse aux mandats est réservée aux agences vérifiées par Atlas. Complétez votre profil et vos zones, puis demandez la vérification.',
+          }),
+        });
       },
       error: err => {
         this.loading.set(false);
@@ -229,29 +198,109 @@ export class MarketplaceComponent implements OnInit {
     });
   }
 
-  typeLabel(t: string): string { return MANDATE_TYPE_LABELS[t] ?? t; }
-  types(r: AgencyRequest): string { return r.mandateTypes.map(t => t === 'EXCLUSIVE' ? 'Exclusif' : 'Simple').join(' ou '); }
-  commission(p: AgencyProposal): string { return commissionLabel(p.commissionKind, p.commissionValue); }
-  proposalStatus(p: AgencyProposal) { return PROPOSAL_STATUS[p.status] ?? { label: p.status, status: 'neutral' as const }; }
-  mandateStatus(m: MandateView) { return MANDATE_STATUS[m.status] ?? { label: m.status, status: 'neutral' as const }; }
-
-  openRequest(r: AgencyRequest): void { this.router.navigate(['/pro/mandats/demandes', r.id]); }
-  openProposal(p: AgencyProposal): void { this.router.navigate(['/pro/mandats/demandes', p.requestId]); }
-
-  openMandate(m: MandateView): void {
-    this.dialog.open<MandateView>(MarketplaceMandateDialogComponent, { data: m, width: '680px' })
-      .closed.subscribe(updated => {
-        if (updated) this.mandates.set(this.mandates().map(x => x.id === updated.id ? updated : x));
-      });
+  private loadLists(): void {
+    forkJoin({ market: this.api.market(), direct: this.api.direct(), proposals: this.api.proposals(), mandates: this.api.mandates() }).subscribe({
+      next: l => {
+        this.market.set(l.market);
+        this.direct.set(l.direct);
+        this.proposals.set(l.proposals);
+        this.mandates.set(l.mandates);
+        this.home.set(l.direct.some(awaitsAnswer) ? 'directes' : 'bourse');
+        this.loading.set(false);
+      },
+      error: () => { this.loading.set(false); this.failed.set(true); },
+    });
   }
 
-  private loadAll(): void {
-    let pending = 4;
-    const done = () => { if (--pending === 0) this.loading.set(false); };
-    const fail = (err: unknown) => { done(); this.toast.error(serverMessage(err, 'Chargement incomplet')); };
-    this.api.market().subscribe({ next: l => { this.market.set(l); done(); }, error: fail });
-    this.api.direct().subscribe({ next: l => { this.direct.set(l); done(); if (l.some(r => r.canPropose)) this.tab.set('direct'); }, error: fail });
-    this.api.proposals().subscribe({ next: l => { this.proposals.set(l); done(); }, error: fail });
-    this.api.mandates().subscribe({ next: l => { this.mandates.set(l); done(); }, error: fail });
+  private fetchMissing(tab: MarketTab, id: number): void {
+    if (ID_PARAM[tab] !== 'demande') {
+      this.gone(tab === 'mandats' ? 'Ce mandat n’est pas visible pour vous.' : 'Cette proposition est suivie par un collègue.');
+      return;
+    }
+    this.api.request(id).subscribe({
+      next: r => {
+        const p = r.myProposal;
+        if (p && this.proposals().some(x => x.id === p.id)) this.go({ onglet: 'propositions', proposition: p.id }, true);
+        else if (r.direct) this.direct.update(l => [r, ...l.filter(x => x.id !== r.id)]);
+        else this.market.update(l => [r, ...l.filter(x => x.id !== r.id)]);
+      },
+      error: () => this.gone('Cette demande n’est plus ouverte à votre agence.'),
+    });
   }
+
+  private gone(message: string): void {
+    this.toast.info(message);
+    this.go({ onglet: this.tab() }, true);
+  }
+
+  selectTab(tab: MarketTab): void {
+    this.go({ onglet: tab }, true);
+  }
+
+  open(id: number): void {
+    const tab = this.tab();
+    // Sur téléphone, « Retour » du navigateur ramène à la liste.
+    this.go({ onglet: tab, [ID_PARAM[tab]]: id }, !this.narrow());
+    if (this.narrow()) setTimeout(() => this.detail()?.nativeElement.focus());
+  }
+
+  close(): void {
+    this.go({ onglet: this.tab() }, true);
+  }
+
+  private go(queryParams: Record<string, string | number>, replaceUrl: boolean): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl });
+  }
+
+  isMine(r: AgencyRequest): boolean {
+    return this.proposals().some(p => p.id === r.myProposal?.id);
+  }
+
+  onAnswered(e: { request: AgencyRequest; declined: boolean }): void {
+    this.replaceRequest(e.request);
+    const p = e.request.myProposal;
+    if (p) this.proposals.update(l => (l.some(x => x.id === p.id) ? l.map(x => (x.id === p.id ? p : x)) : [p, ...l]));
+  }
+
+  onWithdrawn(p: AgencyProposal): void {
+    this.proposals.update(l => l.map(x => (x.id === p.id ? p : x)));
+    const of = (r: AgencyRequest) => (r.myProposal?.id === p.id ? { ...r, myProposal: p } : r);
+    this.market.update(l => l.map(of));
+    this.direct.update(l => l.map(of));
+  }
+
+  onRead(proposalId: number): void {
+    this.proposals.update(l => l.map(p => (p.id === proposalId && p.unread ? { ...p, unread: 0 } : p)));
+  }
+
+  onMandate(m: MandateView): void {
+    this.mandates.update(l => l.map(x => (x.id === m.id ? m : x)));
+  }
+
+  private replaceRequest(r: AgencyRequest): void {
+    this.market.update(l => l.map(x => (x.id === r.id ? r : x)));
+    this.direct.update(l => l.map(x => (x.id === r.id ? r : x)));
+  }
+}
+
+function requestRow(r: AgencyRequest): Row {
+  return { id: r.id, title: propertyTitle(r), place: propertyPlace(r), main: propertyPrice(r), aside: buyersLabel(r.compatibleBuyers), tag: requestTag(r) };
+}
+
+function proposalRow(p: AgencyProposal): Row {
+  const aside = p.unread ? `${p.unread} message${p.unread > 1 ? 's' : ''}` : `Le ${shortDay(p.createdAt)}`;
+  return { id: p.id, title: propertyTitle(p), place: propertyPlace(p), main: propertyPrice(p), aside, tag: proposalTag(p.status) };
+}
+
+function mandateRow(m: MandateView): Row {
+  const o = m.owner;
+  const place = o ? [o.propertyType, o.district || o.city].filter(Boolean).join(', ') : 'Mandat terminé';
+  return {
+    id: m.id, title: o?.name || `Mandat n° ${m.id}`, place, main: termsLabel(m),
+    aside: `Fin le ${shortDay(m.endsAt)}`, tag: MANDATE_STATUS[m.status] ?? { label: m.status, status: 'neutral' },
+  };
+}
+
+function shortDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 }

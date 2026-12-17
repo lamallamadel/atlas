@@ -1,0 +1,59 @@
+<div class="mp" [class.mp--open]="opened()">
+  <header class="mp-head">
+    <h1>Bourse aux mandats</h1>
+    <p>{{ intro() }}</p>
+    <a class="mk-link" routerLink="/pro/mandats/profil"><ds-icon name="settings" [size]="16" aria-hidden="true"></ds-icon>Profil et zones</a>
+  </header>
+
+  @if (verification(); as v) {
+    <app-agency-verification-panel [verification]="v" (changed)="verification.set($event)"></app-agency-verification-panel>
+  } @else if (blocked(); as reason) {
+    <ds-card [pad]="true" elevation="xs"><ds-empty-state icon="lock" [title]="reason.title" [description]="reason.text"></ds-empty-state></ds-card>
+  } @else if (failed()) {
+    <div class="mp-failed" role="alert"><p>La bourse n’a pas pu être chargée.</p><ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button></div>
+  } @else if (loading()) {
+    <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
+  } @else {
+    @if (incomplete()) {
+      <p class="mp-hint" role="status"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>Complétez le profil et les zones de votre agence : c’est ce qui vous fait apparaître aux propriétaires.</span></p>
+    }
+    <div class="mp-tabs"><ds-tabs [tabs]="tabs()" [activeTab]="tab()" label="Parties de la bourse" (tabChange)="selectTab($any($event))"></ds-tabs></div>
+
+    @if (!rows().length) {
+      <ds-empty-state [icon]="empty().icon" [title]="empty().title" [description]="empty().text"></ds-empty-state>
+    } @else {
+      <div class="mp-grid">
+        <ds-card class="mp-list" [pad]="false" elevation="xs">
+          <section aria-labelledby="mp-list-title">
+            <h2 class="mk-sub" id="mp-list-title">{{ listTitle() }}</h2>
+            <ul>
+              @for (r of rows(); track r.id) {
+                <li>
+                  <button type="button" class="mp-row" [class.mp-row--on]="r.id === selectedId()" [attr.aria-pressed]="r.id === selectedId()" (click)="open(r.id)">
+                    <strong>{{ r.title }}</strong>
+                    <span class="mk-muted">{{ r.place }}</span>
+                    <span class="mp-row__line"><strong>{{ r.main }}</strong><span class="mp-row__aside">{{ r.aside }}</span></span>
+                    <ds-badge size="sm" [showDot]="false" [status]="r.tag.status">{{ r.tag.label }}</ds-badge>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        </ds-card>
+
+        <div class="mp-detail" #detail tabindex="-1" role="region" [attr.aria-label]="detailLabel()">
+          <button type="button" class="mk-link mp-back" (click)="close()"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Retour à la liste</button>
+          @if (request(); as r) {
+            <app-marketplace-request [request]="r"></app-marketplace-request>
+            <app-marketplace-answer [request]="r" [mine]="isMine(r)" (changed)="onAnswered($event)"></app-marketplace-answer>
+          } @else if (proposal(); as p) {
+            <app-marketplace-proposal [proposal]="p" [withProperty]="true" (withdrawn)="onWithdrawn($event)"></app-marketplace-proposal>
+            <app-marketplace-thread [proposalId]="p.id" (read)="onRead($event)"></app-marketplace-thread>
+          } @else if (mandate(); as m) {
+            <app-marketplace-mandate [mandate]="m" (updated)="onMandate($event)"></app-marketplace-mandate>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>
