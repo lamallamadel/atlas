@@ -5,6 +5,54 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "rememberMe": false,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "permanentLockout": false,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "passwordPolicy": "length(10) and notUsername and notEmail and passwordHistory(3)",
+  "actionTokenGeneratedByAdminLifespan": 259200,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr",
+    "ar",
+    "en"
+  ],
+  "defaultLocale": "fr",
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "eventsListeners": [
+    "jboss-logging"
+  ],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "CODE_TO_TOKEN",
+    "CODE_TO_TOKEN_ERROR",
+    "REFRESH_TOKEN",
+    "REFRESH_TOKEN_ERROR",
+    "LOGOUT",
+    "LOGOUT_ERROR",
+    "UPDATE_PASSWORD",
+    "VERIFY_EMAIL",
+    "EXECUTE_ACTIONS",
+    "EXECUTE_ACTIONS_ERROR",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "RESET_PASSWORD",
+    "RESET_PASSWORD_ERROR",
+    "IDENTITY_PROVIDER_LINK_ACCOUNT",
+    "IDENTITY_PROVIDER_FIRST_LOGIN"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
   "roles": {
     "realm": [
       {
@@ -30,6 +78,10 @@
       {
         "name": "MODERATOR",
         "description": "Équipe Atlas : vérifications et modération"
+      },
+      {
+        "name": "OWNER",
+        "description": "Propriétaire particulier : son espace seulement"
       }
     ]
   },
@@ -39,11 +91,13 @@
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": false,
       "redirectUris": [
-        "http://localhost:4200/*",
-        "http://localhost/*",
-        "https://afroware.app/*",
+        "http://localhost:4200/auth/callback",
+        "http://localhost/auth/callback",
         "https://afroware.app/auth/callback"
       ],
       "webOrigins": [
@@ -51,6 +105,10 @@
         "http://localhost",
         "https://afroware.app"
       ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/login##http://localhost/login##https://afroware.app/login"
+      },
       "protocolMappers": [
         {
           "name": "org_id",
@@ -69,6 +127,20 @@
             "aggregate.attrs": "false"
           }
         }
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "atlas-frontend",
+      "roles": [
+        "ADMIN",
+        "MANAGER",
+        "AGENT",
+        "PRO",
+        "OWNER",
+        "SUPER_ADMIN",
+        "MODERATOR"
       ]
     }
   ],

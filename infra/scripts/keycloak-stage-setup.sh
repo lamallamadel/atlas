@@ -1,7 +1,8 @@
 #!/bin/bash
 # Comptes de la pile stage (docker-compose.stage.yml), créés dans le realm « myrealm » une fois
-# Keycloak démarré. Relançable sans risque : un compte existant garde son identifiant, ses rôles
-# et son organisation sont remis, son mot de passe aussi.
+# Keycloak démarré, puis réglages de sécurité du realm (keycloak-realm-hardening.sh). Relançable
+# sans risque : un compte existant garde son identifiant et son mot de passe, ses rôles et son
+# organisation sont remis.
 #
 #   atlas-service : client d'administration du backend (rôle realm-management/realm-admin)
 #   superadmin    : équipe Atlas, SUPER_ADMIN + ADMIN (console /plateforme)
@@ -56,6 +57,9 @@ ensure_user() {
     if [ -z "$id" ]; then
         "$KCADM" create users -r "$REALM" -s "username=${username}" -s enabled=true >/dev/null
         id="$(user_id "$username")"
+        # Mot de passe posé à la création seulement : ensuite, la politique du realm
+        # (keycloak-realm-hardening.sh) le refuserait, et la personne a pu le changer.
+        "$KCADM" set-password -r "$REALM" --userid "$id" --new-password "$password"
         echo "[keycloak-setup] Compte ${username} créé."
     else
         echo "[keycloak-setup] Compte ${username} déjà présent, mis à jour."
@@ -69,8 +73,6 @@ ensure_user() {
         -s enabled=true -s emailVerified=true \
         -s "email=${email}" -s "firstName=${first}" -s "lastName=${last}" \
         -s 'requiredActions=[]' "${attrs[@]}"
-
-    "$KCADM" set-password -r "$REALM" --userid "$id" --new-password "$password"
 
     local role
     for role in "$@"; do
@@ -89,5 +91,12 @@ ensure_user superadmin "$SUPERADMIN_PASSWORD" "admin@atlas.stage" "Équipe" "Atl
 
 ensure_user moderateur "$MODERATOR_PASSWORD" "moderation@atlas.stage" "Modération" "Atlas" \
     "$PLATFORM_ORG" MODERATOR
+
+# Réglages de sécurité après les comptes : leurs mots de passe de démonstration sont posés avant
+# la politique de mot de passe.
+if [ -f /opt/atlas/keycloak-realm-hardening.sh ]; then
+    KC_SERVER="$SERVER" KC_REALM="$REALM" KC_ADMIN_USER="$KC_ADMIN_USER" \
+        KC_ADMIN_PASSWORD="$KC_ADMIN_PASSWORD" /bin/bash /opt/atlas/keycloak-realm-hardening.sh
+fi
 
 echo "[keycloak-setup] Terminé."

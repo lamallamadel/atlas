@@ -3,7 +3,9 @@ set -eu
 
 KEYCLOAK_BASE_URL="${KEYCLOAK_BASE_URL:-http://localhost:8081}"
 REALM="${KEYCLOAK_REALM:-myrealm}"
-CLIENT_ID="${KEYCLOAK_CLIENT_ID:-atlas-frontend}"
+# Client « atlas-tests » (password grant) : créé par keycloak-realm-hardening.sh hors production ;
+# atlas-frontend refuse ce flux.
+CLIENT_ID="${KEYCLOAK_CLIENT_ID:-atlas-tests}"
 USERNAME="${KEYCLOAK_USERNAME:-demo}"
 PASSWORD="${KEYCLOAK_PASSWORD:-demo}"
 

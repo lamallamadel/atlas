@@ -18,7 +18,7 @@ import { captureReferral, referralPagesOn } from './pages/vitrine/shared/vitrine
 export const routes: Routes = [
   // ── Standalone pages ──────────────────────────────────────────
   { path: 'login',          component: LoginComponent,          data: { animation: 'LoginPage' } },
-  { path: 'auth/callback',  component: LoginComponent,          data: { animation: 'LoginPage' } },
+  { path: 'auth/callback',  loadComponent: () => import('./pages/auth-callback/auth-callback.component').then(m => m.AuthCallbackComponent), data: { animation: 'LoginPage' } },
   { path: 'signup',         loadComponent: () => import('./pages/signup/signup.component').then(m => m.SignupComponent), data: { animation: 'SignupPage' } },
   { path: 'access-denied',  component: AccessDeniedComponent,  data: { animation: 'AccessDeniedPage' } },
   { path: 'session-expired',component: SessionExpiredComponent, data: { animation: 'SessionExpiredPage' } },

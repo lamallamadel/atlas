@@ -1,11 +1,12 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 import { AuthHeroComponent } from '../../design-system/patterns/auth-hero/auth-hero.component';
 import { environment } from '../../../environments/environment';
 import { DEMO_ACCOUNTS, DemoAccount } from './demo-accounts';
 import { demoLanding, demoToken, mockLoginToken } from './demo-token';
+import { sessionNotice } from '../../utils/auth-session';
 
 @Component({
     selector: 'app-login',
@@ -16,6 +17,8 @@ import { demoLanding, demoToken, mockLoginToken } from './demo-token';
 export class LoginComponent implements OnInit {
   loginForm: FormGroup;
   errorMessage = '';
+  /** Motif d'arrivée sans erreur (déconnecté, inactivité, session expirée), lu dans l'adresse. */
+  noticeMessage = '';
   isLoading = false;
   logoPath: string | null = null;
 
@@ -43,7 +46,8 @@ export class LoginComponent implements OnInit {
     private authService: AuthService,
     private router: Router,
     private fb: FormBuilder,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private route: ActivatedRoute
   ) {
     this.loginForm = this.fb.group({
       orgId: ['ORG-001', [Validators.required]],
@@ -53,7 +57,17 @@ export class LoginComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.authService.isAuthenticated()) {
-      this.router.navigate(['/dashboard']);
+      this.router.navigateByUrl(this.authService.homeUrl());
+      return;
+    }
+    // ?erreur= : retour de connexion en échec ; ?state= : motif renvoyé par Keycloak après la
+    // déconnexion, ou posé par l'application (inactivité, session expirée).
+    const params = this.route.snapshot.queryParamMap;
+    const notice = sessionNotice(params.get('erreur')) ?? sessionNotice(params.get('state'));
+    if (notice?.kind === 'error') {
+      this.errorMessage = notice.text;
+    } else if (notice) {
+      this.noticeMessage = notice.text;
     }
   }
 
@@ -70,8 +84,7 @@ export class LoginComponent implements OnInit {
     this.isLoading = true;
 
     try {
-      const orgIdValue = this.loginForm.get('orgId')?.value?.trim() || 'ORG-001';
-      localStorage.setItem('org_id', orgIdValue);
+      // L'agence vient du jeton Keycloak (claim org_id), pas de ce formulaire.
       this.authService.loginWithKeycloak();
     } catch {
       this.isLoading = false;
