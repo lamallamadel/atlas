@@ -1,0 +1,6 @@
+# Une ligne par faille acceptée, avec la raison. À revoir à chaque mise à jour de la bibliothèque.
+
+# keycloak-core 24.0.5 : la faille est dans le serveur Keycloak (mTLS derrière un proxy), pas dans le
+# client d'administration que le backend utilise. Corrigée en 26.0.6 : à retirer quand le serveur
+# (infra/docker-compose.yml) et le client passeront ensemble en 26.
+CVE-2024-10039

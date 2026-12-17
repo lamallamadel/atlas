@@ -11,12 +11,14 @@ import com.example.backend.repository.UserPreferencesRepository;
 import com.example.backend.repository.UserPreferencesV2Repository;
 import com.example.backend.util.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.Error;
+import com.networknt.schema.InputFormat;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SchemaRegistryConfig;
+import com.networknt.schema.SpecificationVersion;
+import com.networknt.schema.path.PathType;
 import java.util.*;
 import java.util.HashMap;
 import java.util.Map;
@@ -65,7 +67,7 @@ public class UserPreferencesService {
     private final OrganizationSettingsRepository organizationSettingsRepository;
     private final SystemConfigRepository systemConfigRepository;
     private final ObjectMapper objectMapper;
-    private final Map<String, JsonSchema> schemaCache = new HashMap<>();
+    private final Map<String, Schema> schemaCache = new HashMap<>();
 
     public UserPreferencesService(
             UserPreferencesRepository userPreferencesRepository,
@@ -85,7 +87,13 @@ public class UserPreferencesService {
      * Initialize JSON schemas for each category. Schemas are loaded once at service initialization.
      */
     private void initializeSchemas() {
-        JsonSchemaFactory factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V7);
+        // Chemins « $.theme » dans les messages d'erreur, comme avant la version 3 du validateur.
+        SchemaRegistryConfig config =
+                SchemaRegistryConfig.builder().pathType(PathType.LEGACY).build();
+        SchemaRegistry factory =
+                SchemaRegistry.withDefaultDialect(
+                        SpecificationVersion.DRAFT_7,
+                        builder -> builder.schemaRegistryConfig(config));
 
         schemaCache.put(CATEGORY_UI, factory.getSchema(getUiSchema()));
         schemaCache.put(CATEGORY_NOTIFICATIONS, factory.getSchema(getNotificationsSchema()));
@@ -416,7 +424,7 @@ public class UserPreferencesService {
             throw new IllegalArgumentException("Preferences cannot be null");
         }
 
-        JsonSchema schema = schemaCache.get(category);
+        Schema schema = schemaCache.get(category);
         if (schema == null) {
             logger.warn("No schema found for category: {}", category);
             return;
@@ -424,13 +432,12 @@ public class UserPreferencesService {
 
         try {
             String json = objectMapper.writeValueAsString(preferences);
-            JsonNode jsonNode = objectMapper.readTree(json);
-            Set<ValidationMessage> errors = schema.validate(jsonNode);
+            List<Error> errors = schema.validate(json, InputFormat.JSON);
 
             if (!errors.isEmpty()) {
                 String errorMessages =
                         errors.stream()
-                                .map(ValidationMessage::getMessage)
+                                .map(e -> e.getInstanceLocation() + ": " + e.getMessage())
                                 .collect(Collectors.joining(", "));
                 throw new IllegalArgumentException(
                         "Validation failed for category " + category + ": " + errorMessages);

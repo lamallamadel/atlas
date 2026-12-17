@@ -1,3 +1,31 @@
+# Changelog — v0.87-backend-majeures-2026-12-17
+
+**Trois grosses mises à jour du backend.** Aucune migration.
+
+- **Journaux** : logstash-logback-encoder 9.0. Mêmes champs pour Kibana, comparés avant et après sur un démarrage `staging` et figés par `JsonLogFormatTest`.
+- **Préférences** : json-schema-validator 3.0.9. Mêmes règles ; un champ obligatoire absent est signalé sur l'objet qui le contient (« $.recherche: required property 'keys' not found »). Le contrôle n'avait pas de test : `UserPreferencesValidationTest`.
+- **Tests PostgreSQL** : Testcontainers 2.0.5 (modules renommés `testcontainers-postgresql`, `testcontainers-junit-jupiter`).
+
+# Changelog — v0.86-mises-a-jour-groupees-2026-12-17
+
+**Les petites mises à jour en attente, prises ensemble.** Aucune migration.
+
+- **Backend** : jjwt 0.13.0, opencsv 5.12.0, surefire 3.5.5, gatling 3.15.0. **Frontend** : webpack-bundle-analyzer 5.
+- **Contrôles GitHub** : checkout 6, setup-node 6, github-script 8, upload-artifact 7, download-artifact 8 (la version 3 des contrôles mobiles ne fonctionne plus), ssh-agent 0.9.1. `frontend-e2e-tests.yml` n'a plus qu'un droit de lecture (alerte CodeQL 259).
+- **Dependabot** : une PR par semaine et par partie du projet pour les versions mineures ; les majeures à part, Capacitor, Storybook et Angular par famille. Outils de build Angular gardés en 21.2.9 ; Keycloak 26 se fera avec le serveur.
+- **Tests** : deux tests d'expiration échouaient sur une machine qui n'est pas à l'heure UTC.
+
+# Changelog — v0.85-controles-et-securite-2026-12-17
+
+**Contrôles GitHub réparés, et ce qu'ils cachaient corrigé.** Aucune migration.
+
+- **Mise en ligne** : `infra/nginx.conf` ne trouvait plus les pages du site (le build range chaque langue dans `browser/<langue>`) ; toutes les adresses auraient répondu 403 ou 500. Corrigé, et vérifié en CI par `scripts/tests/nginx_site.sh`.
+- **Sécurité** : Trivy s'arrêtait sans rapport et Snyk n'avait pas de clé. 88 failles graves ou critiques dans les dépendances du backend, 13 dans celles du site livré, 4 côté Python : Spring Boot 4.0.3 → 4.0.10 (Tomcat, Spring Security, Thymeleaf, Jackson, Netty), client HTTP, client Keycloak aligné sur le serveur (24.0.5), Angular 21.2.27, jsPDF 4, `xlsx` retiré, `sentence-transformers` 5.6, `gunicorn` 23. Une seule acceptée, avec sa raison, dans `.trivyignore`.
+- **Contrôles** : Snyk retiré (jamais configuré), remplacé par Trivy et `npm audit` sur ce qui est livré, bloquants. Dépendances Maven lues sur le miroir Google de Maven Central (Central bloque 30 minutes les machines GitHub). Seuils de couverture du backend : 68 % des lignes, 50 % des branches. Lighthouse : des seuils tenables, lus à un seul endroit, et un rapport conservé.
+- **Accueil du portail** : la page ne saute plus quand les villes arrivent, chaque annonce est un vrai lien, `robots.txt` ajouté, les écrans de l'espace Pro se chargent à la demande (540 → 444 ko au premier chargement).
+- **Licence** : `shepherd.js` (visites guidées) était en AGPL-3.0 depuis la version 15, que le contrôle des dépendances interdit ; retour à la 13.0.3 (MIT). Le titre des visites, blanc sur fond clair, est de nouveau lisible.
+- À garder : `@angular/build` et `@angular/cli` restent en 21.2.9. En 21.2.33, `ng test` ne rend plus la main.
+
 # Changelog — v0.84-bourse-poste-de-travail-2026-12-17
 
 **La bourse aux mandats refaite sur une seule page, côté agence.** Aucune migration.

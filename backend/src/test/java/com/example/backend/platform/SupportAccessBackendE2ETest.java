@@ -17,6 +17,7 @@ import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -192,7 +193,7 @@ class SupportAccessBackendE2ETest extends BaseBackendE2ETest {
         em.flush();
         jdbc.update(
                 "update platform_support_access set expires_at = ? where org_id = ?",
-                Timestamp.valueOf(LocalDateTime.now().minusMinutes(1)),
+                Timestamp.valueOf(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1)),
                 A);
         em.clear();
 

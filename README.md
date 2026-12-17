@@ -175,7 +175,7 @@ docker-compose logs -f    # View logs
 ## 🛠️ Tech Stack
 
 ### Backend
-- Spring Boot 4.0.3
+- Spring Boot 4.0.10
 - Java 25
 - Maven
 - Spring Web, Validation, Actuator, Security (OAuth2 resource server)

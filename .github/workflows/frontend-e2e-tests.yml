@@ -25,18 +25,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
-  # Maven Central répond 429 quand plusieurs jobs résolvent les mêmes plugins sans cache :
-  # six essais espacés de 10 s (MAVEN_ARGS est lu par Maven 3.9).
-  # Noms du resolver 1.9 (aether.connector) et 2.x (aether.transport) : une propriété inconnue
-  # de la version installée est sans effet.
+  # Dépendances lues sur le miroir Google de Maven Central (voir le fichier) ; tous les `mvn` se
+  # lancent depuis backend/. Six essais espacés de 10 s sur une panne passagère.
   MAVEN_ARGS: >-
+    -s ../.github/maven/settings.xml
     -Daether.connector.http.retryHandler.count=6
     -Daether.connector.http.retryHandler.interval=10000
-    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
     -Daether.transport.http.retryHandler.count=6
     -Daether.transport.http.retryHandler.interval=10000
-    -Daether.transport.http.retryHandler.serviceUnavailable=429,503
 
 jobs:
   parcours:
@@ -52,10 +52,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
@@ -88,7 +88,7 @@ jobs:
         working-directory: frontend
 
       - name: Build backend
-        run: mvn -B -ntp clean package -DskipTests -Dspotless.check.skip=true
+        run: mvn -B -ntp package -DskipTests -Dspotless.check.skip=true
         working-directory: backend
 
       - name: Start backend (H2, jetons de démo, données de démonstration)
@@ -134,7 +134,7 @@ jobs:
 
       - name: Upload report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parcours-${{ matrix.browser }}
           path: |
@@ -145,7 +145,7 @@ jobs:
 
       - name: Upload service logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parcours-logs-${{ matrix.browser }}
           path: |

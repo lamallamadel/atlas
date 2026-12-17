@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.3</version>
+        <version>4.0.10</version>
         <relativePath/>
     </parent>
 
@@ -22,6 +22,9 @@
         <!-- Flyway is verified against H2 2.3.x; 2.4.x triggered DB-close bugs during CHECK evaluation in @DataJpaTest -->
         <h2.version>2.3.232</h2.version>
         <java.version>25</java.version>
+        <!-- Spring Boot 4.0.10 gère encore httpcore5 5.3.6 (CVE-2026-54399, CVE-2026-54428). -->
+        <httpclient5.version>5.6.6</httpclient5.version>
+        <httpcore5.version>5.4.4</httpcore5.version>
         <resilience4j.version>2.3.0</resilience4j.version>
         <sentry.version>8.33.0</sentry.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -67,9 +70,15 @@
             <dependency>
                 <groupId>org.testcontainers</groupId>
                 <artifactId>testcontainers-bom</artifactId>
-                <version>1.20.4</version>
+                <version>2.0.5</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Tirée par opencsv en 1.9.4 (CVE-2025-48734). -->
+            <dependency>
+                <groupId>commons-beanutils</groupId>
+                <artifactId>commons-beanutils</artifactId>
+                <version>1.11.0</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -113,7 +122,7 @@
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
-            <version>7.4</version>
+            <version>9.0</version>
         </dependency>
 
         <dependency>
@@ -220,7 +229,8 @@
         <dependency>
             <groupId>org.keycloak</groupId>
             <artifactId>keycloak-admin-client</artifactId>
-            <version>23.0.3</version>
+            <!-- Même version que le serveur (infra/docker-compose.yml) : les deux se mettent à jour ensemble. -->
+            <version>24.0.5</version>
         </dependency>
 
         <dependency>
@@ -244,7 +254,7 @@
         <dependency>
             <groupId>com.opencsv</groupId>
             <artifactId>opencsv</artifactId>
-            <version>5.9</version>
+            <version>5.12.0</version>
         </dependency>
 
         <!-- Import d'annonces depuis Excel (.xlsx) : lecteur en flux, sans Apache POI. -->
@@ -307,7 +317,7 @@
         <dependency>
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
-            <version>1.0.87</version>
+            <version>3.0.9</version>
         </dependency>
 
         <dependency>
@@ -329,20 +339,20 @@
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
-            <version>0.12.3</version>
+            <version>0.13.0</version>
         </dependency>
 
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-impl</artifactId>
-            <version>0.12.3</version>
+            <version>0.13.0</version>
             <scope>runtime</scope>
         </dependency>
 
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-jackson</artifactId>
-            <version>0.12.3</version>
+            <version>0.13.0</version>
             <scope>runtime</scope>
         </dependency>
 
@@ -402,20 +412,20 @@
 
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>io.gatling.highcharts</groupId>
             <artifactId>gatling-charts-highcharts</artifactId>
-            <version>3.14.9</version>
+            <version>3.15.0</version>
             <scope>test</scope>
         </dependency>
 
@@ -438,7 +448,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.2.3</version>
+                <version>3.5.5</version>
                 <configuration>
                     <argLine>@{argLine} -Xmx1536m</argLine>
                     <excludes>
@@ -464,6 +474,27 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.14</version>
+                <configuration>
+                    <!-- Seuils de `mvn jacoco:check` (CI) : un peu sous la mesure du 2026-12-17
+                         (70,5 % des lignes, 52,4 % des branches), pour arrêter une baisse nette. -->
+                    <rules>
+                        <rule>
+                            <element>BUNDLE</element>
+                            <limits>
+                                <limit>
+                                    <counter>LINE</counter>
+                                    <value>COVEREDRATIO</value>
+                                    <minimum>0.68</minimum>
+                                </limit>
+                                <limit>
+                                    <counter>BRANCH</counter>
+                                    <value>COVEREDRATIO</value>
+                                    <minimum>0.50</minimum>
+                                </limit>
+                            </limits>
+                        </rule>
+                    </rules>
+                </configuration>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>

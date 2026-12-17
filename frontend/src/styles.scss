@@ -903,7 +903,8 @@ kbd {
   max-width: 360px;
   overflow: hidden;
 
-  .shepherd-header {
+  /* Même poids que la règle de shepherd.css, sinon le titre reste blanc sur fond clair. */
+  &.shepherd-has-title .shepherd-content .shepherd-header {
     background: var(--ds-marine);
     padding: 12px 16px;
   }

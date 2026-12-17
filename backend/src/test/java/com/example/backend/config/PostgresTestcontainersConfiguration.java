@@ -6,16 +6,16 @@ import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 @TestConfiguration
@@ -28,7 +28,7 @@ public class PostgresTestcontainersConfiguration {
 
     @Bean
     @ServiceConnection
-    public PostgreSQLContainer<?> postgresContainer() {
+    public PostgreSQLContainer postgresContainer() {
         log.info("╔════════════════════════════════════════════════════════════════════════════╗");
         log.info("║ STEP 1: Initializing PostgreSQL Testcontainer (Bean Initialization)        ║");
         log.info("╠════════════════════════════════════════════════════════════════════════════╣");
@@ -38,8 +38,8 @@ public class PostgresTestcontainersConfiguration {
 
         long containerStartTime = System.currentTimeMillis();
 
-        PostgreSQLContainer<?> container =
-                new PostgreSQLContainer<>(DockerImageName.parse("postgres:15-alpine"))
+        PostgreSQLContainer container =
+                new PostgreSQLContainer(DockerImageName.parse("postgres:15-alpine"))
                         .withReuse(true)
                         .withDatabaseName("testdb")
                         .withUsername("test")
@@ -255,4 +255,3 @@ public class PostgresTestcontainersConfiguration {
         }
     }
 }
-
