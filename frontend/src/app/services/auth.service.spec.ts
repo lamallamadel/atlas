@@ -29,19 +29,26 @@ describe('AuthService', () => {
     oauthService = {
       configure: vi.fn().mockName('OAuthService.configure'),
       setStorage: vi.fn().mockName('OAuthService.setStorage'),
-      loadDiscoveryDocumentAndTryLogin: vi
-        .fn()
-        .mockName('OAuthService.loadDiscoveryDocumentAndTryLogin'),
+      loadDiscoveryDocument: vi.fn().mockName('OAuthService.loadDiscoveryDocument'),
+      tryLoginCodeFlow: vi.fn().mockName('OAuthService.tryLoginCodeFlow'),
+      refreshToken: vi.fn().mockName('OAuthService.refreshToken'),
       hasValidAccessToken: vi.fn().mockName('OAuthService.hasValidAccessToken'),
       getAccessToken: vi.fn().mockName('OAuthService.getAccessToken'),
+      getAccessTokenExpiration: vi.fn().mockName('OAuthService.getAccessTokenExpiration'),
+      getIdToken: vi.fn().mockName('OAuthService.getIdToken'),
       initCodeFlow: vi.fn().mockName('OAuthService.initCodeFlow'),
       logOut: vi.fn().mockName('OAuthService.logOut')};
     oauthService.hasValidAccessToken.mockReturnValue(false);
     oauthService.getAccessToken.mockReturnValue('');
-    oauthService.loadDiscoveryDocumentAndTryLogin.mockResolvedValue(undefined);
+    oauthService.getAccessTokenExpiration.mockReturnValue(0);
+    oauthService.loadDiscoveryDocument.mockResolvedValue({});
+    oauthService.tryLoginCodeFlow.mockResolvedValue(undefined);
+    oauthService.refreshToken.mockResolvedValue({});
 
     router = {
-      navigate: vi.fn().mockName('Router.navigate')};
+      url: '/pro/dossiers',
+      navigate: vi.fn().mockName('Router.navigate').mockResolvedValue(true),
+      navigateByUrl: vi.fn().mockName('Router.navigateByUrl').mockResolvedValue(true)};
 
     TestBed.configureTestingModule({
       providers: [
@@ -54,6 +61,7 @@ describe('AuthService', () => {
 
   afterEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('should store token on manual login and return it via getToken', () => {
@@ -108,20 +116,31 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(true);
   });
 
-  it("prend l'agence du jeton (claim org_id) pour X-Org-Id", () => {
+  it("mode Keycloak : l'agence vient du claim org_id du jeton, pas de la valeur locale", () => {
+    localStorage.setItem('auth_mode', 'oidc');
     localStorage.setItem('org_id', 'ORG-001');
-    (service as any).syncOrgIdFromToken(buildJwt({ sub: 'u1', org_id: 'ORG-042' }));
-    expect(localStorage.getItem('org_id')).toBe('ORG-042');
+    oauthService.getAccessToken.mockReturnValue(buildJwt({ sub: 'u1', org_id: 'ORG-042' }));
+
+    expect(service.getOrgId()).toBe('ORG-042');
   });
 
-  it("garde l'agence locale si le jeton n'a pas de claim org_id", () => {
+  it('mode Keycloak sans claim org_id : aucune agence', () => {
+    localStorage.setItem('auth_mode', 'oidc');
     localStorage.setItem('org_id', 'ORG-001');
-    (service as any).syncOrgIdFromToken(buildJwt({ sub: 'u1' }));
-    (service as any).syncOrgIdFromToken('pas-un-jwt');
-    expect(localStorage.getItem('org_id')).toBe('ORG-001');
+    oauthService.getAccessToken.mockReturnValue(buildJwt({ sub: 'u1' }));
+
+    expect(service.getOrgId()).toBeNull();
   });
 
-  it('logout should clear tokens and navigate to /login', () => {
+  it('mode Keycloak : un vieux jeton manuel ne sert jamais', () => {
+    localStorage.setItem('auth_mode', 'oidc');
+    localStorage.setItem('auth_token', buildJwt({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + 3600 }));
+
+    expect(service.getToken()).toBeNull();
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('logout (jeton manuel) : session locale effacée, retour sur /login', async () => {
     const token = buildJwt({
       sub: 'u1',
       roles: ['USER'],
@@ -129,11 +148,142 @@ describe('AuthService', () => {
     service.login(token);
 
     service.logout();
+    await vi.waitFor(() => expect(router.navigate).toHaveBeenCalled());
 
     expect(localStorage.getItem('auth_token')).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], {
-      replaceUrl: true});
-    expect(oauthService.logOut).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: {}, replaceUrl: true });
+    expect(oauthService.logOut).not.toHaveBeenCalled();
+  });
+
+  it('logout (Keycloak) : ferme la session SSO par end_session, avec client_id et motif', async () => {
+    localStorage.setItem('auth_mode', 'oidc');
+    localStorage.setItem('org_id', 'ORG-042');
+
+    service.logout('inactivite');
+    await vi.waitFor(() => expect(oauthService.logOut).toHaveBeenCalled());
+
+    expect(oauthService.logOut).toHaveBeenCalledWith({ client_id: 'atlas-frontend', state: 'inactivite' });
+    expect(localStorage.getItem('auth_mode')).toBeNull();
+    expect(localStorage.getItem('org_id')).toBeNull();
+  });
+
+  it('session perdue : adresse courante gardée, /login?state=expiree', async () => {
+    localStorage.setItem('auth_mode', 'oidc');
+
+    service.handleSessionExpired();
+
+    expect(sessionStorage.getItem('returnUrl')).toBe('/pro/dossiers');
+    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { state: 'expiree' }, replaceUrl: true });
+  });
+
+  describe('renouvellement des jetons', () => {
+    beforeEach(() => {
+      localStorage.setItem('auth_mode', 'oidc');
+      localStorage.setItem('atlas.oidc.refresh_token', 'R1');
+    });
+
+    it('un seul appel à Keycloak pour des demandes simultanées', async () => {
+      let release!: () => void;
+      oauthService.refreshToken.mockReturnValue(new Promise(resolve => { release = () => resolve({}); }));
+
+      const a = service.refreshTokens();
+      const b = service.refreshTokens();
+      await vi.waitFor(() => expect(oauthService.refreshToken).toHaveBeenCalled());
+      release();
+
+      await expect(Promise.all([a, b])).resolves.toEqual([true, true]);
+      expect(oauthService.refreshToken).toHaveBeenCalledTimes(1);
+    });
+
+    it('jeton encore valable : pas d’appel', async () => {
+      oauthService.hasValidAccessToken.mockReturnValue(true);
+      oauthService.getAccessToken.mockReturnValue('A');
+      oauthService.getAccessTokenExpiration.mockReturnValue(Date.now() + 120_000);
+
+      await expect(service.refreshTokens()).resolves.toBe(true);
+      expect(oauthService.refreshToken).not.toHaveBeenCalled();
+    });
+
+    it('refus de Keycloak : la chaîne est effacée', async () => {
+      oauthService.refreshToken.mockRejectedValue(new Error('invalid_grant'));
+
+      await expect(service.refreshTokens()).resolves.toBe(false);
+      expect(localStorage.getItem('atlas.oidc.refresh_token')).toBeNull();
+    });
+
+    it('sans refresh token : rien à renouveler', async () => {
+      localStorage.removeItem('atlas.oidc.refresh_token');
+
+      await expect(service.refreshTokens()).resolves.toBe(false);
+      expect(oauthService.refreshToken).not.toHaveBeenCalled();
+    });
+
+    it('après un 401, le jeton d’un autre onglet suffit', async () => {
+      oauthService.hasValidAccessToken.mockReturnValue(true);
+      oauthService.getAccessToken.mockReturnValue('nouveau');
+      oauthService.getAccessTokenExpiration.mockReturnValue(Date.now() + 120_000);
+
+      await expect(service.tokenAfterUnauthorized('ancien')).resolves.toBe('nouveau');
+      expect(oauthService.refreshToken).not.toHaveBeenCalled();
+    });
+
+    it('après un 401 sur le jeton courant : renouvellement forcé', async () => {
+      oauthService.hasValidAccessToken.mockReturnValue(true);
+      oauthService.getAccessToken.mockReturnValue('courant');
+      oauthService.getAccessTokenExpiration.mockReturnValue(Date.now() + 120_000);
+
+      await service.tokenAfterUnauthorized('courant');
+
+      expect(oauthService.refreshToken).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('retour de Keycloak (/auth/callback)', () => {
+    const at = (pathname: string, search: string) =>
+      vi.spyOn(service as any, 'browserLocation').mockReturnValue({ pathname, search });
+
+    it('erreur OIDC : page de connexion avec le motif', async () => {
+      at('/auth/callback', '?error=access_denied&state=x');
+
+      await service.init();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { erreur: 'annulee' }, replaceUrl: true });
+      expect(oauthService.tryLoginCodeFlow).not.toHaveBeenCalled();
+    });
+
+    it('state inconnu (lien rejoué) : motif « invalide »', async () => {
+      at('/auth/callback', '?code=c&state=x');
+      oauthService.tryLoginCodeFlow.mockRejectedValue(new Error('invalid_nonce_in_state'));
+
+      await service.init();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { erreur: 'invalide' }, replaceUrl: true });
+    });
+
+    it('succès : adresse de retour avec ses paramètres', async () => {
+      at('/auth/callback', '?code=c&state=x');
+      sessionStorage.setItem('returnUrl', '/pro/mandats?onglet=bourse');
+      oauthService.hasValidAccessToken.mockReturnValue(true);
+      oauthService.getAccessToken.mockReturnValue(buildJwt({ sub: 'u1', org_id: 'ORG-042', realm_access: { roles: ['AGENT'] } }));
+
+      await service.init();
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/pro/mandats?onglet=bourse', { replaceUrl: true });
+      expect(localStorage.getItem('auth_mode')).toBe('oidc');
+      expect(localStorage.getItem('org_id')).toBe('ORG-042');
+      expect(sessionStorage.getItem('returnUrl')).toBeNull();
+    });
+
+    it('adresse de retour vers une autre origine : espace du compte à la place', async () => {
+      at('/auth/callback', '?code=c&state=x');
+      sessionStorage.setItem('returnUrl', '//evil.example/x');
+      oauthService.hasValidAccessToken.mockReturnValue(true);
+      oauthService.getAccessToken.mockReturnValue(buildJwt({ sub: 'u1', org_id: 'ORG-042', realm_access: { roles: ['AGENT'] } }));
+
+      await service.init();
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/pro/dashboard', { replaceUrl: true });
+    });
   });
 
   it('lit un compte démo : rôles, utilisateur et organisation du jeton mock-demo', () => {

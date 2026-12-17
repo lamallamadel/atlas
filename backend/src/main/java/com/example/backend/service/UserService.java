@@ -28,6 +28,12 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class UserService {
 
+    /** Invitation envoyée par Keycloak : vérifier l'adresse, puis choisir un mot de passe. */
+    public static final List<String> INVITATION_ACTIONS = List.of("VERIFY_EMAIL", "UPDATE_PASSWORD");
+
+    public static final String INVITED = "INVITED";
+    public static final String EMAIL_NOT_SENT = "EMAIL_NOT_SENT";
+
     /** Nom affiché quand le compte n\'existe plus ou que l\'annuaire ne répond pas. */
     public static final String UNKNOWN_USER = "Utilisateur supprimé";
 
@@ -126,7 +132,8 @@ public class UserService {
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
         user.setEnabled(true);
-        user.setEmailVerified(true);
+        // Vérifiée par le lien de l'invitation (action VERIFY_EMAIL), pas avant.
+        user.setEmailVerified(false);
         user.setAttributes(Map.of("orgId", List.of(orgId), "tenant_id", List.of(orgId)));
 
         String userId;
@@ -157,13 +164,17 @@ public class UserService {
                     "Could not grant the requested role. User not created.");
         }
 
+        // Sans e-mail parti (SMTP absent ou refusé), le compte existe quand même : la personne
+        // choisit son mot de passe par « Mot de passe oublié ». L'écran le dit (EMAIL_NOT_SENT).
+        String status = INVITED;
         try {
-            usersResource.get(userId).executeActionsEmail(List.of("UPDATE_PASSWORD"));
+            usersResource.get(userId).executeActionsEmail(INVITATION_ACTIONS);
         } catch (Exception e) {
-            log.warn("Failed to send password reset email to user {}, {}", userId, e.getMessage());
+            log.warn("Invitation e-mail not sent to user {}: {}", userId, e.getMessage());
+            status = EMAIL_NOT_SENT;
         }
 
-        return new UserInviteResponse(userId, request.getEmail(), "INVITED", role.name());
+        return new UserInviteResponse(userId, request.getEmail(), status, role.name());
     }
 
     public String getUserDisplayName(String userId) {

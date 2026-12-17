@@ -160,7 +160,24 @@ class UserServiceTest {
                 .add(
                         org.mockito.ArgumentMatchers.argThat(
                                 l -> l.size() == 1 && "AGENT".equals(l.get(0).getName())));
-        verify(usersResource.get("new-id")).executeActionsEmail(List.of("UPDATE_PASSWORD"));
+        verify(usersResource.get("new-id"))
+                .executeActionsEmail(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD"));
+        assertThat(response.getStatus()).isEqualTo(UserService.INVITED);
+    }
+
+    @Test
+    void invite_emailNotSent_accountKeptAndReported() {
+        keycloakCreates("AGENT");
+        UserResource created = usersResource.get("new-id");
+        org.mockito.Mockito.doThrow(new RuntimeException("SMTP absent"))
+                .when(created)
+                .executeActionsEmail(any());
+
+        UserInviteResponse response = userService.inviteUser(request("AGENT"));
+
+        assertThat(response.getId()).isEqualTo("new-id");
+        assertThat(response.getStatus()).isEqualTo(UserService.EMAIL_NOT_SENT);
+        verify(usersResource.get("new-id"), never()).remove();
     }
 
     @Test

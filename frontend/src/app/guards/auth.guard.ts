@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { CanActivate, Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { isPlatformOnly } from '../services/agency-role';
+import { safeReturnUrl } from '../utils/auth-session';
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard implements CanActivate {
@@ -21,10 +22,19 @@ export class AuthGuard implements CanActivate {
       if (proSpace && isPlatformOnly(this.authService)) {
         return this.router.createUrlTree(['/plateforme']);
       }
+      // Compte Keycloak sans agence (claim org_id absent), hors équipe Atlas : le serveur refuserait
+      // chaque appel, on explique plutôt que d'ouvrir un espace vide.
+      if (this.authService.isOidcMode() && !this.authService.getOrgId()
+        && !this.authService.hasRole('SUPER_ADMIN') && !this.authService.hasRole('MODERATOR')) {
+        return this.router.createUrlTree(['/access-denied'], { queryParams: { raison: 'agence' } });
+      }
       return true;
     }
 
-    sessionStorage.setItem('returnUrl', state.url || '/dashboard');
+    const back = safeReturnUrl(state.url);
+    if (back) {
+      sessionStorage.setItem('returnUrl', back);
+    }
     return this.router.createUrlTree(['/login']);
   }
 }

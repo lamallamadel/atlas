@@ -2,6 +2,7 @@ package com.example.backend.platform;
 
 import com.example.backend.security.AgencyRole;
 import com.example.backend.security.KeycloakAgencyRoles;
+import com.example.backend.service.UserService;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
@@ -48,7 +49,8 @@ class KeycloakAgencyAdminDirectory implements AgencyAdminDirectory {
         user.setFirstName(account.firstName());
         user.setLastName(account.lastName());
         user.setEnabled(true);
-        user.setEmailVerified(true);
+        // Vérifiée par le lien de l'invitation (action VERIFY_EMAIL), pas avant.
+        user.setEmailVerified(false);
         user.setAttributes(
                 Map.of(
                         "orgId", List.of(account.orgId()),
@@ -100,7 +102,7 @@ class KeycloakAgencyAdminDirectory implements AgencyAdminDirectory {
             return false;
         }
         try {
-            resource.users().get(userId).executeActionsEmail(List.of("UPDATE_PASSWORD"));
+            resource.users().get(userId).executeActionsEmail(UserService.INVITATION_ACTIONS);
             return true;
         } catch (RuntimeException e) {
             log.warn("Invitation non envoyée au compte {} : {}", userId, e.getMessage());

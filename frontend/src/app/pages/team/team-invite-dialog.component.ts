@@ -83,7 +83,16 @@ export class TeamInviteDialogComponent {
     this.api.invite({ ...this.draft, email: this.draft.email.trim() }).subscribe({
       next: res => {
         this.sending.set(false);
-        this.toast.success(`Invitation envoyée à ${res.email}`);
+        if (res.status === 'EMAIL_NOT_SENT') {
+          // Compte créé, e-mail refusé (envoi non configuré) : la personne peut quand même entrer.
+          this.toast.warning(
+            `Compte créé pour ${res.email}, mais l'e-mail d'invitation n'est pas parti. `
+            + 'Cette personne peut choisir son mot de passe par « Mot de passe oublié » sur la page de connexion.',
+            undefined,
+            12000);
+        } else {
+          this.toast.success(`Invitation envoyée à ${res.email}`);
+        }
         this.ref.close(res);
       },
       error: err => {

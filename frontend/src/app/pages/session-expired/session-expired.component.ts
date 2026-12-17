@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { AuthService } from '../../services/auth.service';
 import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-button.component';
@@ -20,10 +20,10 @@ import { DsButtonComponent } from '../../design-system/primitives/ds-button/ds-b
   ],
 })
 export class SessionExpiredComponent {
-  constructor(private router: Router, private authService: AuthService) {}
+  constructor(private authService: AuthService) {}
 
+  /** La session est déjà perdue côté serveur : session locale effacée, puis connexion. */
   login(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+    this.authService.handleSessionExpired();
   }
 }

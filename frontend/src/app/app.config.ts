@@ -5,6 +5,7 @@ import { provideAnimations } from '@angular/platform-browser/animations';
 import { routes } from './app.routes';
 import { OAuthModule } from 'angular-oauth2-oidc';
 import { AuthService } from './services/auth.service';
+import { SessionIdleService } from './services/session-idle.service';
 import { CorrelationIdInterceptor } from './interceptors/correlation-id.interceptor';
 import { HttpAuthInterceptor } from './interceptors/http-auth.interceptor';
 import { OfflineInterceptor } from './interceptors/offline.interceptor';
@@ -12,8 +13,8 @@ import { HttpCacheInterceptor } from './interceptors/http-cache.interceptor';
 import { NgChartsModule } from 'ng2-charts';
 import { FullCalendarModule } from '@fullcalendar/angular';
 
-export function initAuth(authService: AuthService): () => Promise<void> {
-  return () => authService.init();
+export function initAuth(authService: AuthService, idle: SessionIdleService): () => Promise<void> {
+  return () => authService.init().then(() => idle.start());
 }
 
 export const appConfig: ApplicationConfig = {
@@ -39,17 +40,19 @@ export const appConfig: ApplicationConfig = {
     {
       provide: APP_INITIALIZER,
       useFactory: initAuth,
-      deps: [AuthService],
-      multi: true
-    },
-    {
-      provide: HTTP_INTERCEPTORS,
-      useClass: HttpAuthInterceptor,
+      deps: [AuthService, SessionIdleService],
       multi: true
     },
     {
       provide: HTTP_INTERCEPTORS,
       useClass: CorrelationIdInterceptor,
+      multi: true
+    },
+    // Après CorrelationIdInterceptor (donc à l'intérieur) : un 401 rejoué avec un jeton renouvelé
+    // n'atteint pas l'avis « session expirée ».
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: HttpAuthInterceptor,
       multi: true
     },
     {

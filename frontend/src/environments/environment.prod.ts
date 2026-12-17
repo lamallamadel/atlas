@@ -28,6 +28,8 @@ export const environment = {
     clientId: 'atlas-frontend',
     scope: 'openid profile email',
     requireHttps: true,
-    redirectUri: (typeof window !== 'undefined' ? window.location.origin : '') + '/auth/callback'
+    redirectUri: (typeof window !== 'undefined' ? window.location.origin : '') + '/auth/callback',
+    // Après la fin de session Keycloak (doit figurer dans « post.logout.redirect.uris » du client)
+    logoutRedirectUri: (typeof window !== 'undefined' ? window.location.origin : '') + '/login'
   }
 };

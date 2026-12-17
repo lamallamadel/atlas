@@ -6,6 +6,11 @@
   heroDisplay="Find the place that feels right."
   heroSub="Propriétés sélectionnées, propriétaires vérifiés, une façon plus sereine d'investir.">
 
+  <!-- Motif d'arrivée (déconnexion, inactivité, session expirée) -->
+  @if (noticeMessage && !errorMessage) {
+    <p class="login-notice" role="status">{{ noticeMessage }}</p>
+  }
+
   <!-- Erreur globale -->
   @if (errorMessage) {
     <div class="login-error" role="alert" aria-live="assertive">

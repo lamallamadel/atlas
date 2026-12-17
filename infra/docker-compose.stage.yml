@@ -19,9 +19,11 @@
 #   Backend API: http://localhost:8080
 #   Keycloak: http://localhost:8081 (console admin : admin / STAGE_KEYCLOAK_ADMIN_PASSWORD)
 #             realm « myrealm » : demo / manager / agent (agence ORG-001), superadmin
-#             (SUPER_ADMIN + ADMIN) et moderateur (MODERATOR), mot de passe « demo »
+#             (SUPER_ADMIN + ADMIN) et moderateur (MODERATOR), mot de passe « demo » ;
+#             superadmin et moderateur configurent la double authentification à la 1re connexion
 #   PostgreSQL: localhost:5432 (base atlas, utilisateur atlas)
 #   Adminer: http://localhost:8082
+#   Mailpit (e-mails envoyés) : http://localhost:8025
 #   Brain Services: localhost:8000 (unified FastAPI)
 #   llama.cpp: localhost:8008 (optional, add --profile llama)
 
@@ -103,11 +105,32 @@ services:
       SERVICE_PASSWORD: ${STAGE_KEYCLOAK_SERVICE_PASSWORD:-atlas-service-stage}
       SUPERADMIN_PASSWORD: ${STAGE_SUPERADMIN_PASSWORD:-demo}
       MODERATOR_PASSWORD: ${STAGE_MODERATOR_PASSWORD:-demo}
+      # Réglages de sécurité du realm (docs/PLAN_AUTH_ONBOARDING.md, phase 1) : adresses exactes
+      # de l'application, client « atlas-tests » (password grant) pour les scripts, e-mails vers
+      # Mailpit.
+      APP_URLS: "http://localhost:4200 http://localhost"
+      CREATE_TEST_CLIENT: "1"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: no-reply@atlas.stage
+      SMTP_STARTTLS: "false"
     volumes:
       - ./scripts/keycloak-stage-setup.sh:/opt/atlas/keycloak-stage-setup.sh:ro
+      - ./scripts/keycloak-realm-hardening.sh:/opt/atlas/keycloak-realm-hardening.sh:ro
     depends_on:
       keycloak:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # E-mails de la pile stage (invitations, mot de passe oublié) : rien ne sort, tout se lit sur
+  # http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit_stage
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STAGE_MAILPIT_PORT:-8025}:8025"
 
   adminer:
     image: adminer
@@ -237,6 +260,11 @@ services:
       JASYPT_ENCRYPTOR_PASSWORD: ${STAGE_JASYPT_ENCRYPTOR_PASSWORD:-atlas-stage-jasypt}
 
       APP_ENV: stage
+      # E-mails envoyés par Atlas : Mailpit (http://localhost:8025)
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_STARTTLS_ENABLE: "false"
       JAVA_OPTS: "-Xmx1g -Xms512m"
 
       # Heure du Maroc : créneaux de visite, réception des messages WhatsApp

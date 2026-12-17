@@ -108,7 +108,7 @@ class KeycloakAgencyAdminDirectoryTest {
         when(user.toRepresentation()).thenReturn(member);
 
         assertThat(directory.sendInvitation("AG-A", "kc-1")).isTrue();
-        verify(user).executeActionsEmail(List.of("UPDATE_PASSWORD"));
+        verify(user).executeActionsEmail(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD"));
         refused(() -> directory.sendInvitation("AG-B", "kc-1"), 404, "USER_NOT_IN_AGENCY");
 
         doThrow(new ProcessingException("smtp")).when(user).executeActionsEmail(anyList());

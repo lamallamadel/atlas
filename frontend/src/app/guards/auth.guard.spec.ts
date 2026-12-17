@@ -19,7 +19,9 @@ describe('AuthGuard', () => {
   beforeEach(() => {
     const authServiceSpy = {
       isAuthenticated: vi.fn().mockName('AuthService.isAuthenticated'),
-      hasRole: vi.fn().mockName('AuthService.hasRole').mockReturnValue(false)};
+      hasRole: vi.fn().mockName('AuthService.hasRole').mockReturnValue(false),
+      isOidcMode: vi.fn().mockName('AuthService.isOidcMode').mockReturnValue(false),
+      getOrgId: vi.fn().mockName('AuthService.getOrgId').mockReturnValue('ORG-001')};
     const routerSpy = {
       navigate: vi.fn().mockName('Router.navigate'),
       createUrlTree: vi.fn().mockName('Router.createUrlTree')};
@@ -99,6 +101,32 @@ describe('AuthGuard', () => {
       'returnUrl',
       '/dashboard'
     );
+  });
+
+  it('compte Keycloak sans agence (hors équipe Atlas) : page « compte non rattaché »', () => {
+    authService.isAuthenticated.mockReturnValue(true);
+    authService.isOidcMode.mockReturnValue(true);
+    authService.getOrgId.mockReturnValue(null);
+
+    expect(guard.canActivate(mockRoute, { url: '/pro/dossiers' } as RouterStateSnapshot)).toBe(mockUrlTree);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/access-denied'], { queryParams: { raison: 'agence' } });
+  });
+
+  it('super-admin Keycloak sans agence : laissé passer', () => {
+    authService.isAuthenticated.mockReturnValue(true);
+    authService.isOidcMode.mockReturnValue(true);
+    authService.getOrgId.mockReturnValue(null);
+    authService.hasRole.mockImplementation((r: string) => r === 'SUPER_ADMIN');
+
+    expect(guard.canActivate(mockRoute, { url: '/plateforme' } as RouterStateSnapshot)).toBe(true);
+  });
+
+  it('ne garde pas une adresse de retour vers la connexion elle-même', () => {
+    authService.isAuthenticated.mockReturnValue(false);
+
+    guard.canActivate(mockRoute, { url: '/login?state=expiree' } as RouterStateSnapshot);
+
+    expect(setItemSpy).not.toHaveBeenCalled();
   });
 
   describe('route protection', () => {
