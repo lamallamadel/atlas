@@ -43,6 +43,7 @@ function row(l: OwnerLead): LeadRow {
   template: `
     <div class="pro-page ds-form-stack oh-page">
       <ds-page-header
+        eyebrow="Espace propriétaire"
         titleBefore="Mes"
         titleAccent="biens"
         [description]="greeting()">

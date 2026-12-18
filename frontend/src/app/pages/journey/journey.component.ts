@@ -31,7 +31,7 @@ import { formatRate } from '../../services/win-loss-api.service';
   imports: [DsCardComponent, DsEmptyStateComponent, DsFilterChipComponent, DsSkeletonComponent, KpiCardComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack jr-page">
-      <ds-page-header titleBefore="Parcours des" titleAccent="dossiers"
+      <ds-page-header eyebrow="Pilotage" titleBefore="Parcours des" titleAccent="dossiers"
         description="Les dossiers arrivés sur la période, suivis étape par étape jusqu'à la signature, comparés à la période précédente."></ds-page-header>
 
       <div class="jr-filters">

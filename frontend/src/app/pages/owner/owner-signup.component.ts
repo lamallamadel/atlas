@@ -26,6 +26,7 @@ type Step = 'phone' | 'details' | 'done';
   template: `
     <div class="pro-page owner-signup">
       <ds-page-header
+        eyebrow="Propriétaires"
         titleBefore="Vendez ou louez"
         titleAccent="sans agence"
         description="Publiez votre bien vous-même, ou confiez-le à l'agent de votre choix. Gratuit, sans vous déplacer.">

@@ -32,6 +32,7 @@ import {
   DsCardComponent,
   DsTextareaComponent,
   DsToastService,
+  PageHeaderComponent,
   StageStepperComponent,
   DsStage
 } from '../../design-system';
@@ -68,6 +69,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
       DsBadgeComponent,
       DsCardComponent,
       DsTextareaComponent,
+      PageHeaderComponent,
       StageStepperComponent,
       ListingMapComponent,
       MediaEmbedComponent,

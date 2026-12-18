@@ -41,7 +41,7 @@ import { OwnerVisitDialogComponent } from './owner-visit-dialog.component';
       </nav>
 
       @if (conv(); as c) {
-        <ds-page-header [titleBefore]="c.prospectName || 'Visiteur'" [description]="c.annonceTitle ? 'Au sujet de « ' + c.annonceTitle + ' »' : null">
+        <ds-page-header eyebrow="Contact" [titleBefore]="c.prospectName || 'Visiteur'" [description]="c.annonceTitle ? 'Au sujet de « ' + c.annonceTitle + ' »' : null">
           <ng-container slot="actions">
             @if (!c.closed) {
               <ds-button variant="marine" size="md" prefixIcon="calendar" (dsClick)="proposeVisit(c)">Proposer une visite</ds-button>

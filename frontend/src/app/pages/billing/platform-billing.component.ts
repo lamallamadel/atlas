@@ -27,7 +27,7 @@ const PLAN_LABELS = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', RESEAU: 'Réseau
   imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsInputComponent, DsSkeletonComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack pb-page">
-      <ds-page-header titleBefore="Abonnements des" titleAccent="agences"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Abonnements des" titleAccent="agences"
         description="Virements à rapprocher, essais, lectures seules et accès offerts."></ds-page-header>
 
       <dl class="pb-kpis">

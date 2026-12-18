@@ -66,6 +66,7 @@ import { VisitSettingsCardComponent } from '../../components/visits/visit-settin
         </div>
       } @else {
         <ds-page-header
+          eyebrow="Espace Pro"
           titleBefore="Mon"
           titleAccent="équipe"
           description="Membres de l'agence, rôles et accès aux dossiers.">

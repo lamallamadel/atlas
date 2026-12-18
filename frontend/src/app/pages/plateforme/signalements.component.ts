@@ -31,7 +31,7 @@ const STATUS: Record<ReportedListing['status'], { label: string; badge: DsBadgeS
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="Annonces" titleAccent="signalées"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Annonces" titleAccent="signalées"
         description="Signalées par des visiteurs du portail, la plus ancienne d’abord. Une annonce suspendue ici ne peut pas être republiée par l’agence sans votre accord."></ds-page-header>
       <ds-filter-bar label="des signalements" [showSearch]="false" [filters]="views" [activeFilter]="view" (filterChange)="view = $event || 'ALL'; go(0)"></ds-filter-bar>
 

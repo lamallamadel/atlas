@@ -49,7 +49,7 @@ import { OwnerPropertyDialogComponent } from './owner-property-dialog.component'
       </nav>
 
       @if (property(); as p) {
-        <ds-page-header [titleBefore]="p.title" [description]="subtitle(p)">
+        <ds-page-header eyebrow="Mon bien" [titleBefore]="p.title" [description]="subtitle(p)">
           <ng-container slot="actions">
             <ds-button variant="ghost" size="md" prefixIcon="edit" (dsClick)="editProperty(p)">Modifier le bien</ds-button>
             @if (canPublish()) {

@@ -79,7 +79,7 @@ export function currentQuarter(now = new Date()): string {
   imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsInputComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack ra-page">
-      <ds-page-header titleBefore="Parrainages et" titleAccent="partenaires"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Parrainages et" titleAccent="partenaires"
         description="Parrainages à valider, partenaires, mois offerts et primes à verser. Aucun paiement ne part d’ici."></ds-page-header>
 
       <div class="ra-tabs" role="tablist" aria-label="Rubriques du parrainage">

@@ -28,7 +28,7 @@ export const OWNER_PASSWORD_MIN = 10;
   imports: [FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsIconComponent, DsInputComponent, PageHeaderComponent],
   template: `
     <div class="pro-page owner-reset">
-      <ds-page-header titleAccent="Mot de passe oublié"
+      <ds-page-header eyebrow="Propriétaires" titleAccent="Mot de passe oublié"
         description="Choisissez un nouveau mot de passe avec un code envoyé à votre téléphone.">
       </ds-page-header>
 

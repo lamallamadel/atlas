@@ -1,9 +1,5 @@
 <div class="pro-page ds-form-stack tc">
-  <header class="tc-head">
-    <a class="tc-back" routerLink="/pro/annonces"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Annonces</a>
-    <h1>À vérifier</h1>
-    <p>Doublons et risques de fraude trouvés par Atlas.</p>
-  </header>
+  <ds-page-header eyebrow="Annonces" eyebrowLink="/pro/annonces" titleBefore="À" titleAccent="vérifier" description="Doublons et risques de fraude trouvés par Atlas."></ds-page-header>
 
   @if (failed()) {
     <div class="tc-failed" role="alert"><p>Les annonces n’ont pas pu être chargées.</p><ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button></div>

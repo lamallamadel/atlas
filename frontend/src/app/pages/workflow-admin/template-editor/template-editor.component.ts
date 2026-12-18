@@ -16,7 +16,8 @@ import {
   DsSelectComponent,
   DsSelectOption,
   DsInputComponent,
-  DsCheckboxComponent
+  DsCheckboxComponent,
+  PageHeaderComponent
 } from '../../../design-system';
 import { TemplatePreviewComponent } from '../template-preview/template-preview.component';
 
@@ -31,6 +32,7 @@ import { TemplatePreviewComponent } from '../template-preview/template-preview.c
       DsCardComponent, 
       DsButtonComponent, 
       DsIconComponent, 
+      PageHeaderComponent,
       CdkDropList, 
       DsSelectComponent,
       DsInputComponent,

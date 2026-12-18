@@ -41,7 +41,7 @@ import { AgencyPerformanceCardComponent } from './agency-performance-card.compon
         <ds-icon name="chevron-right" [size]="16"></ds-icon>
         <span aria-current="page">Profil et zones</span>
       </nav>
-      <ds-page-header titleBefore="Profil de" titleAccent="l'agence"
+      <ds-page-header eyebrow="Bourse aux mandats" titleBefore="Profil de" titleAccent="l'agence"
         description="Ce que les propriétaires voient de vous, et les villes dont vous recevez les demandes."></ds-page-header>
 
       @if (settings(); as s) {

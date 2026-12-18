@@ -22,7 +22,7 @@ const REASON_MIN = 3;
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="Les" titleAccent="organisations"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Les" titleAccent="organisations"
         description="Agences et propriétaires inscrits. Une organisation suspendue garde ses données."><a slot="actions" class="pro-tool" routerLink="/plateforme/agences/nouvelle"><ds-icon name="plus" [size]="16" aria-hidden="true"></ds-icon>Créer une agence</a></ds-page-header>
 
       <form class="pro-filters" role="search" aria-label="Filtrer les organisations" (ngSubmit)="search()">

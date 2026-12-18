@@ -45,6 +45,7 @@ const ACTOR_LABELS: Record<string, string> = {
   template: `
     <div class="pro-page ds-form-stack b2b-page">
       <ds-page-header
+        eyebrow="Commercial Atlas Immobilier"
         titleBefore="Demandes de"
         titleAccent="démo"
         description="Demandes de démonstration reçues par la vitrine, de la demande à la signature.">

@@ -16,7 +16,7 @@ import { ACTION_OPTIONS, actionLabel } from './journal-actions';
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="Journal de la" titleAccent="plateforme"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Journal de la" titleAccent="plateforme"
         description="Les actions de l’équipe Atlas, les plus récentes d’abord. Une ligne ne se modifie pas."></ds-page-header>
 
       <form class="pro-filters" role="search" aria-label="Filtrer le journal" (ngSubmit)="search()">

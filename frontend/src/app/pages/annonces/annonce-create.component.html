@@ -1,9 +1,7 @@
 <div class="pro-page ds-form-stack nc">
-  <header class="nc-head">
-    <a class="nc-back" [routerLink]="isEditMode ? ['/pro/annonces', annonceId] : ['/pro/annonces']"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>{{ isEditMode ? 'Fiche' : 'Annonces' }}</a>
-    <h1>{{ isEditMode ? 'Modifier l’annonce' : 'Nouvelle annonce' }}</h1>
-    <p>{{ isEditMode ? 'Tout est sur cette page.' : 'Cinq étapes, puis l’annonce est enregistrée ou publiée.' }}</p>
-  </header>
+  <ds-page-header [eyebrow]="isEditMode ? 'Fiche' : 'Annonces'" [eyebrowLink]="isEditMode ? ['/pro/annonces', annonceId] : '/pro/annonces'"
+    [titleBefore]="isEditMode ? 'Modifier' : 'Nouvelle'" [titleAccent]="isEditMode ? 'l’annonce' : 'annonce'"
+    [description]="isEditMode ? 'Tout est sur cette page.' : 'Cinq étapes, puis l’annonce est enregistrée ou publiée.'"></ds-page-header>
 
   @if (loading) { <app-loading-skeleton variant="form" [rows]="8" aria-label="Chargement du formulaire"></app-loading-skeleton> }
   @if (error && !loading) { <p class="nc-error" role="alert"><ds-icon name="alert-circle" [size]="16" aria-hidden="true"></ds-icon>{{ error }}</p> }

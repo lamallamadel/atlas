@@ -25,7 +25,7 @@ const LABELS: Readonly<Record<string, { label: string; effect: string }>> = {
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="Réglages du" titleAccent="serveur"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Réglages du" titleAccent="serveur"
         description="Ils se modifient sur le serveur, puis demandent un redémarrage. « Rempli » ne veut pas dire « testé »."></ds-page-header>
       <div><a class="pf-link" routerLink="/plateforme/organisations">Régler une agence : modules, messages, limite de requêtes</a></div>
 

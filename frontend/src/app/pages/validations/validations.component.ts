@@ -24,7 +24,7 @@ const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
   imports: [DatePipe, FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="Passages à valider"
+      <ds-page-header eyebrow="Activité" titleBefore="Passages à" titleAccent="valider"
         description="Les changements de statut demandés par les agents sur les passages qui exigent la validation d’un manager."></ds-page-header>
       <ds-filter-bar label="des demandes" [showSearch]="false" [filters]="scopes" [activeFilter]="filter() ?? ''"
         (filterChange)="show($event === 'PENDING' ? 'PENDING' : null)"></ds-filter-bar>

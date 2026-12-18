@@ -51,7 +51,7 @@ function num(v: unknown): number | undefined {
     <div class="pro-page ds-form-stack">
       <a class="prg-back" routerLink="/pro/programmes">← Programmes neufs</a>
       @if (program(); as p) {
-        <ds-page-header [titleBefore]="p.name"
+        <ds-page-header eyebrow="Programme neuf" [titleBefore]="p.name"
           [description]="(place(p)) + (p.deliveryDate ? ' · livraison ' + (p.deliveryDate | date: 'MMMM y' : '' : 'fr-FR') : '')">
           <ng-container slot="actions">
             @if (p.status === 'ACTIVE') {

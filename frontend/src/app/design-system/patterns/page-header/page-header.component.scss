@@ -1,39 +1,70 @@
-/* Même titre que sur un dossier. */
 .ds-page-header {
   display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
+  gap: var(--ds-space-4);
+
+  &__main { min-width: 0; flex: 1 1 320px; }
+
+  &__eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ds-text-muted);
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    margin-bottom: var(--ds-space-1);
+  }
+
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    /* Zone de clic de 24 px sans décaler le titre. */
+    min-height: 24px !important;
+    margin-block: -5px -1px;
+    padding: 0;
+    text-decoration: none;
+    &:hover { color: var(--ds-marine); text-decoration: underline; }
+    &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+  }
 
   &__title {
-    margin: 0;
-    padding: 4px 0;
     font-family: var(--ds-font-display);
-    font-size: 24px;
-    font-weight: 800;
-    line-height: 32px;
-    letter-spacing: normal;
+    font-size: clamp(24px, 2vw + 16px, 36px);
+    font-weight: 500;
     /* Défense : certains patchs globaux historiques forçaient h1 en blanc (hero). */
-    color: var(--ds-marine) !important;
+    color: var(--ds-text) !important;
+    letter-spacing: -0.3px;
+    line-height: 1.05;
+    margin: 0;
+  }
+
+  &__accent {
+    font-style: italic;
+    color: var(--ds-primary);
   }
 
   &__desc {
-    flex: 1 1 240px;
-    min-height: 20px;
-    max-width: none;
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: 14px;
     color: var(--ds-text-muted);
-    &:empty { min-height: 0; }
-    &--count { flex-basis: 120px; }
+    line-height: 1.55;
+    max-width: 72ch;
+    margin: var(--ds-space-2) 0 0;
   }
 
   &__actions {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
     &:empty { display: none; }
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: flex-start;
+    &__main { flex: none; width: 100%; }
+    &__actions { width: 100%; }
   }
 }

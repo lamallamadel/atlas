@@ -14,7 +14,7 @@ import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-form
 import { categoryLabel, isRentType } from '../../utils/annonce-referentials';
 import {
   DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent,
-  DsProgressBarComponent, DsSkeletonComponent, DsTextareaComponent, DsToastService,
+  DsProgressBarComponent, DsSkeletonComponent, DsTextareaComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
 
 /** Seuil du brain à partir duquel une annonce est signalée. */
@@ -29,7 +29,7 @@ const FLAGGED = 25;
   standalone: true,
   imports: [
     FormsModule, RouterLink, WriteActionDirective, ListingThumbComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent,
-    DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsProgressBarComponent, DsSkeletonComponent, DsTextareaComponent,
+    DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsProgressBarComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent,
   ],
   templateUrl: './annonces-to-check.component.html',
   styleUrls: ['./annonces-to-check.component.scss'],

@@ -25,6 +25,7 @@ import { CoopGroupDialogComponent } from './coop-dialogs.component';
   template: `
     <div class="pro-page ds-form-stack coop-page">
       <ds-page-header
+        eyebrow="Immobilier"
         titleBefore="Coop"
         titleAccent="habitat"
         description="Groupements d'habitat participatif : membres, cotisations, projets et lots.">

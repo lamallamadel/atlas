@@ -3,7 +3,7 @@
 **Même marge, même titre, mêmes filtres sur toutes les pages ; la liste des dossiers comme celle des annonces.** Aucune migration.
 
 - **Marge** : toutes les pages portent `.pro-page` (`src/styles/_pro-page.scss` : 32 px, 16 px sur téléphone, largeur de 1 400 px). Rapports ne déborde plus à droite.
-- **Titre** : `ds-page-header` reprend le titre d'un dossier (Playfair 24 px, marine), avec l'explication ou le nombre à côté et les actions à droite. Plus de surtitre ni d'accent cuivre.
+- **Titre** : `ds-page-header` partout, sur le modèle de « Mes *dossiers* » : surtitre, grand titre avec un mot en cuivre italique, explication en dessous (avec le nombre si besoin), actions à droite. `eyebrowLink` fait du surtitre un retour vers la page parente. La fiche d'un dossier et celle d'une annonce prennent la même police, sans mot en cuivre (nom du client, titre du bien).
 - **Filtres** : barre, panneau, puces et choix d'affichage d'Annonces deviennent communs (`pro-bar`, `pro-filters`, `pro-view`…) et servent à Dossiers, Tâches, Accueil, Passages à valider et à la plateforme. Les boutons portent leur icône par `prefixIcon` (16 px).
 - **Dossiers** : liste avec aperçu, case pour l'attribution groupée, Liste ou Kanban. Les cartes du téléphone ne changent pas.
 

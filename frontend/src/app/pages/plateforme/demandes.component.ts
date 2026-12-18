@@ -25,7 +25,7 @@ const STATUS: Record<AgencyRequestStatus, { label: string; badge: DsBadgeStatus 
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="Demandes" titleAccent="d’agences"
+      <ds-page-header eyebrow="Plateforme" titleBefore="Demandes" titleAccent="d’agences"
         description="Reçues par la page d’inscription, les plus anciennes d’abord. Atlas n’envoie aucun e-mail à un refus : prévenez la personne."></ds-page-header>
       <ds-filter-bar label="des demandes" [showSearch]="false" [filters]="statuses" [activeFilter]="status" (filterChange)="status = $event; go(0)"></ds-filter-bar>
 

@@ -80,7 +80,7 @@ const LISTING_STATUS: Record<string, { label: string; status: 'info' | 'warning'
       </nav>
 
       @if (f(); as x) {
-        <ds-page-header titleBefore="Confié à" [titleAccent]="x.mandate.agencyName" [description]="summary()">
+        <ds-page-header eyebrow="Suivi du mandat" titleBefore="Confié à" [titleAccent]="x.mandate.agencyName" [description]="summary()">
           <ng-container slot="actions">
             @if (x.requestId) {
               <ds-button variant="ghost" size="md" prefixIcon="send" [routerLink]="['/proprietaire/demandes', x.requestId]">Échanges avec l'agence</ds-button>

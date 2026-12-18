@@ -31,7 +31,7 @@ const DAY = 86_400_000;
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header titleBefore="À" titleAccent="traiter"
+      <ds-page-header eyebrow="Plateforme" titleBefore="À" titleAccent="traiter"
         description="Ce qui attend l’équipe Atlas, du plus ancien au plus récent. Une ligne disparaît quand elle est traitée."></ds-page-header>
 
       @if (loading()) {

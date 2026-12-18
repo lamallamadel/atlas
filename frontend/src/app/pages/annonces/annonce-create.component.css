@@ -1,11 +1,7 @@
 :host { display: block; container: nc / inline-size; }
 .nc { font-size: 14px; color: var(--ds-text); }
 .nc p { margin: 0; line-height: 1.5; }
-.nc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.nc-head h1 { margin: 0; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine); }
-.nc .nc-muted, .nc-head p { font-size: 13px; color: var(--ds-text-muted); }
-.nc-back { padding: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--ds-text-muted); text-decoration: none; }
-.nc-back:hover { color: var(--ds-marine); }
+.nc .nc-muted { font-size: 13px; color: var(--ds-text-muted); }
 .nc-error { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--ds-radius-md); background: var(--ds-error-hl); color: var(--ds-error); font-weight: 600; }
 
 .nc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }

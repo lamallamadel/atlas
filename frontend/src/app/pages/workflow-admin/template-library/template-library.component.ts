@@ -11,7 +11,9 @@ import {
   DsCardComponent, 
   DsEmptyStateComponent, 
   DsIconComponent,
-  DsInputComponent,
+  DsFilterOption,
+  FilterBarComponent,
+  PageHeaderComponent,
   DsSkeletonComponent,
   DsBadgeComponent,
   DsToastService
@@ -31,7 +33,8 @@ import { CommonModule, DatePipe } from '@angular/common';
       DsIconComponent, 
       DsEmptyStateComponent, 
       DsSkeletonComponent, 
-      DsInputComponent,
+      FilterBarComponent,
+      PageHeaderComponent,
       DsBadgeComponent,
       CdkConnectedOverlay, 
       CdkOverlayOrigin, 
@@ -53,6 +56,14 @@ export class TemplateLibraryComponent implements OnInit, OnDestroy {
 
   templates: WhatsAppTemplate[] = [];
   filteredTemplates: WhatsAppTemplate[] = [];
+  readonly statusFilters: DsFilterOption[] = [
+    { value: 'ALL', label: 'Tous' },
+    { value: TemplateStatus.DRAFT, label: 'Brouillons' },
+    { value: TemplateStatus.PENDING_APPROVAL, label: 'En attente' },
+    { value: TemplateStatus.ACTIVE, label: 'Actifs' },
+    { value: TemplateStatus.REJECTED, label: 'Rejetés' },
+    { value: TemplateStatus.INACTIVE, label: 'En pause' },
+  ];
   selectedStatus: TemplateStatus | 'ALL' = 'ALL';
   searchQuery = '';
   loading = false;
