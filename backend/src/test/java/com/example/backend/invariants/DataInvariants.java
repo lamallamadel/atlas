@@ -105,7 +105,20 @@ public final class DataInvariants {
                             "une demande de rendez-vous acceptée pointe un rendez-vous du dossier",
                             "SELECT r.id FROM client_appointment_request r LEFT JOIN appointment a"
                                     + " ON a.id = r.appointment_id WHERE r.status = 'ACCEPTED' AND"
-                                    + " (a.id IS NULL OR a.dossier_id <> r.dossier_id)"));
+                                    + " (a.id IS NULL OR a.dossier_id <> r.dossier_id)"),
+                    new Rule(
+                            "integration-deconnectee-sans-jeton",
+                            "une intégration déconnectée ne garde aucun jeton (SF-15, EX-INT-009)",
+                            "SELECT id FROM integration_connection WHERE status = 'DECONNECTEE'"
+                                    + " AND (access_token_encrypted IS NOT NULL OR"
+                                    + " refresh_token_encrypted IS NOT NULL)"),
+                    new Rule(
+                            "integration-portee-membre",
+                            "une connexion personnelle a un membre, une connexion d'agence n'en a"
+                                    + " pas (SF-15, R-INT-01 et R-INT-02)",
+                            "SELECT id FROM integration_connection WHERE (scope_level = 'USER'"
+                                    + " AND user_id IS NULL) OR (scope_level = 'ORG' AND user_id IS"
+                                    + " NOT NULL)"));
 
     private final JdbcTemplate jdbc;
 

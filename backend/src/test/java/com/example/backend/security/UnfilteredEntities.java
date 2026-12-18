@@ -112,6 +112,15 @@ final class UnfilteredEntities {
                 "demandes d'agence : dépôt public sans lecture, décision SUPER_ADMIN");
         add("SupportAccessEntity", Kind.PLATFORM, "accès support de l'équipe Atlas, SUPER_ADMIN");
         add("PlatformJournalEntry", Kind.PLATFORM, "journal de la plateforme, SUPER_ADMIN");
+        add(
+                "IntegrationAppStatus",
+                Kind.PLATFORM,
+                "application suspendue ou en accès anticipé pour toutes les agences (SF-15)");
+        add(
+                "IntegrationTester",
+                Kind.PLATFORM,
+                "testeurs d'une application en accès anticipé, inscrits par l'équipe Atlas"
+                        + " (SF-15)");
         add("AgencySubscriptionEntity", Kind.PLATFORM, "abonnement (lot 5), routes de facturation");
         add("AgencyInvoiceEntity", Kind.PLATFORM, "factures (lot 5)");
         add("AgencyInvoiceCounterEntity", Kind.PLATFORM, "numérotation des factures");
