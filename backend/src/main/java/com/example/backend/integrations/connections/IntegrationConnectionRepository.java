@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 public interface IntegrationConnectionRepository
         extends JpaRepository<IntegrationConnection, Long> {
@@ -29,4 +30,11 @@ public interface IntegrationConnectionRepository
     /** Tâche planifiée : connexions restées dans un état depuis avant {@code before}. */
     List<IntegrationConnection> findByStatusAndStatusSinceBefore(
             ConnectionStatus status, LocalDateTime before);
+
+    /** Agences ayant une connexion personnelle avec des jetons (balayage des départs). */
+    @Query(
+            "select distinct c.orgId from IntegrationConnection c where c.scopeLevel ="
+                    + " com.example.backend.integrations.connections.ScopeLevel.USER and"
+                    + " (c.accessToken is not null or c.refreshToken is not null)")
+    List<String> findOrgIdsWithPersonalTokens();
 }

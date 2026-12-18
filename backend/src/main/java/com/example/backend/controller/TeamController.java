@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import com.example.backend.dto.TeamMemberResponse;
+import com.example.backend.integrations.connections.IntegrationConnectionService;
 import com.example.backend.security.AgencyRole;
 import com.example.backend.service.TeamAdminService;
 import com.example.backend.service.TeamDirectoryService;
@@ -40,14 +41,17 @@ public class TeamController {
     private final TeamDirectoryService teamDirectory;
     private final TeamAdminService teamAdmin;
     private final TeamSettingsService teamSettings;
+    private final IntegrationConnectionService integrations;
 
     public TeamController(
             TeamDirectoryService teamDirectory,
             TeamAdminService teamAdmin,
-            TeamSettingsService teamSettings) {
+            TeamSettingsService teamSettings,
+            IntegrationConnectionService integrations) {
         this.teamDirectory = teamDirectory;
         this.teamAdmin = teamAdmin;
         this.teamSettings = teamSettings;
+        this.integrations = integrations;
     }
 
     @GetMapping("/settings")
@@ -99,7 +103,13 @@ public class TeamController {
     @Operation(summary = "Disable or re-enable a member (admin)")
     public ResponseEntity<TeamMemberResponse> setEnabled(
             @PathVariable String userId, @Valid @RequestBody EnabledRequest request) {
-        return ResponseEntity.ok(teamAdmin.setEnabled(orgId(), userId, request.enabled()));
+        TeamMemberResponse member = teamAdmin.setEnabled(orgId(), userId, request.enabled());
+        if (!request.enabled()) {
+            // EX-INT-011 : ses applications reliées sont fermées tout de suite (la tâche horaire
+            // rattrape un échec ici).
+            integrations.closeMemberConnections(orgId(), userId);
+        }
+        return ResponseEntity.ok(member);
     }
 
     private static String orgId() {

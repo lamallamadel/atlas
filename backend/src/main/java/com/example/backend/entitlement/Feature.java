@@ -44,7 +44,7 @@ public enum Feature {
      */
     ADDON_PUBLIC_API("addon.public_api", "API publique : dossiers et webhooks", true),
     ADDON_REPORTING_PLUS("addon.reporting_plus", "Reporting avancé", false),
-    ADDON_INTEGRATIONS("addon.integrations", "Intégrations", false);
+    ADDON_INTEGRATIONS("addon.integrations", "Intégrations", true);
 
     private final String key;
     private final String label;

@@ -127,6 +127,9 @@ atlas:
   # Parrainage (SF-14) : la tâche quotidienne est appelée directement par les tests.
   referral:
     cron: "-"
+  # Intégrations (SF-15) : la tâche horaire d'entretien est appelée directement par les tests.
+  integrations:
+    maintenance-cron: "-"
   # Abonnement (lot 5) : coordonnées fictives pour exercer le virement et la carte (serveur Stripe
   # factice démarré par le test). La tâche quotidienne est appelée directement.
   billing:
