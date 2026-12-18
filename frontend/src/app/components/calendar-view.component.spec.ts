@@ -366,4 +366,54 @@ describe('CalendarViewComponent', () => {
 
     expect(appointmentService.list).toHaveBeenCalled();
   });
+
+  describe('écran', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const button = (name: string) => [...el().querySelectorAll('button')].find(b => b.textContent!.trim().startsWith(name))!;
+
+    beforeEach(async () => {
+      await component.ngOnInit();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+    });
+
+    it('filtre par statut sans faire disparaître le calendrier', () => {
+      const calendar = el().querySelector('full-calendar');
+      expect(calendar).not.toBeNull();
+      appointmentService.list.mockClear();
+      button('Terminés').click();
+      fixture.detectChanges();
+      expect(appointmentService.list).toHaveBeenCalledWith({ size: 1000, status: AppointmentStatus.COMPLETED });
+      expect(el().querySelector('full-calendar')).toBe(calendar);
+    });
+
+    it('passe du calendrier à la liste, relue quand un filtre change', () => {
+      button('Liste').click();
+      fixture.detectChanges();
+      expect(el().querySelector('app-calendar-list-view')).not.toBeNull();
+      expect(button('Liste').getAttribute('aria-pressed')).toBe('true');
+      appointmentService.list.mockClear();
+      button('Annulés').click();
+      fixture.detectChanges();
+      expect(appointmentService.list).toHaveBeenCalledWith({ size: 1000, sort: 'startTime,asc', status: AppointmentStatus.CANCELLED });
+    });
+
+    it('montre l’agent choisi, et l’enlève d’un clic', () => {
+      component.onFilterByAssignedToChange('John Doe');
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      const chip = el().querySelector<HTMLButtonElement>('.pro-chip')!;
+      expect(chip.textContent).toContain('Agent : John Doe');
+      chip.click();
+      fixture.detectChanges();
+      expect(component.filterByAssignedTo).toBeNull();
+      expect(el().querySelector('.pro-chip')).toBeNull();
+    });
+  });
+
+  it('s’ouvre en liste sur téléphone', async () => {
+    vi.spyOn(TestBed.inject(BreakpointObserver), 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+    await component.ngOnInit();
+    expect(component.calendarOptions.initialView).toBe('listWeek');
+  });
 });

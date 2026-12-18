@@ -148,6 +148,8 @@ docker-compose down
 
 **Pro dashboard (`DashboardKpiService`):** three figures, each named after what it counts: *Annonces publiées* (stock), *Dossiers à traiter* (status NEW, stock), *Nouveaux dossiers* (created in the period vs the previous period of the same length; no percentage when the previous one is empty). No invented figure or curve on any screen (portal and showcase figures come from `GET /api/v1/portal/overview`, shown only above a threshold). Lead sources are displayed through `utils/lead-source.ts`, never as raw codes.
 
+**Reports page (`ReportingService`, `/pro/reports`):** every figure comes from the agency's dossiers of the period; an indicator with nothing to measure is `null` (shown « — »), never 0, and no rate below 5 dossiers. Dossiers count for their assignee (`assignedTo`; a `null` agent row holds the unassigned ones); time to win comes from `dossier_outcome`. Screen, CSV and PDF share `utils/report-view.ts`.
+
 **Flyway in production:** see ADR 0007 (proposed) before touching `spring.flyway` for `prod`/`staging`/`elk` or the deploy job; `scripts/db/flyway_prod_check.py` compares a database's history with the repo (read-only).
 
 **Pro menu (`layout/navigation.ts`):** one definition (`NAV_GROUPS`: label, route, icon, hint, visibility by role/module, badge) renders the sidebar, the mobile drawer (bottom-bar « Plus » opens it) and the command-palette « Navigation » entries. Same label in menu, tooltip, aria-label, palette and page header; add a page there, not in the template. Admin-only screens (`observability`, `workflow-admin`) and manager screens (`reports`, journey, win/loss) also carry a `RoleGuard`; report endpoints never accept another org's `orgId`.
@@ -172,10 +174,10 @@ docker-compose down
 - **PostgreSQL 16** in Docker/staging/prod; **H2** for local dev and unit tests
 - Multi-tenant `org_id` on all tables
 - **Flyway migrations are split into three folders** under `backend/src/main/resources/db/`:
-  - **`migration/`** — cross-database base migrations (V1–V189 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
+  - **`migration/`** — cross-database base migrations (V1–V206 at time of writing). Must be portable between H2 and PostgreSQL: standard SQL only, no partial indexes, no GIN/GiST, no PL/pgSQL, no `ON CONFLICT`; use the `${json_type}` placeholder for JSON/JSONB columns.
   - **`migration-postgres/`** — PostgreSQL-only optimizations (V100–V107+): partial indexes, GIN/full-text, PL/pgSQL, upserts.
   - **`migration-h2/`** — H2-only variants (V200+) for cases where the base migration cannot be made portable. Do NOT put H2-specific DDL in the base `migration/` folder.
-- **Next available version numbers:** V206+ (highest is `V205__Annonce_to_check.sql`; V200 and V201 are taken in `migration-h2/`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V181+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
+- **Next available version numbers:** V207+ (highest is `V206__Appointment_reminder_channels_default.sql`; V200 and V201 are taken in `migration-h2/`). V140, V143, V144 are also unused slots but out-of-order migrations are risky — prefer V181+. The old V139 duplicate has been resolved: `V139__Add_whatsapp_quota_tier_and_cost_tracking.sql` stayed, the other was renumbered to `V142__Add_reminder_strategy_to_appointment.sql`.
 - In production the DB may have additional migrations applied outside this repo; always check before picking a version number: `SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5`.
 
 ### Spring Profiles

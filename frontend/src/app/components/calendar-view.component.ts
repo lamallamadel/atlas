@@ -18,8 +18,8 @@ import {
   DsButtonComponent, 
   DsIconComponent, 
   PageHeaderComponent, 
-  DsTabsComponent, 
-  DsTab, 
+  DsFilterOption,
+  FilterBarComponent,
   DsSelectComponent,
   DsSelectOption,
   DsDialogService
@@ -75,7 +75,7 @@ export function statusClass(status: AppointmentStatus | undefined): string {
       DsSkeletonComponent,
       DsButtonComponent,
       DsIconComponent,
-      DsTabsComponent,
+      FilterBarComponent,
       DsSelectComponent,
       FullCalendarModule,
       CalendarListViewComponent,
@@ -88,12 +88,9 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   isMobile = false;
   currentView = 'timeGridWeek';
   
-  viewTabs: DsTab[] = [
-    { value: 'calendar', label: 'Calendrier' },
-    { value: 'list', label: 'Liste des RDV' }
-  ];
-  activeTab = 'calendar';
-  showListView = false;
+  /** Calendrier ou liste des rendez-vous. */
+  display: 'calendar' | 'list' = 'calendar';
+  filtersOpen = false;
 
   calendarLoaded = false;
   calendarLoading = false;
@@ -151,23 +148,30 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
 
   appointments: AppointmentResponse[] = [];
   isLoading = false;
+  /** Après le premier chargement, le calendrier reste affiché : filtrer ne ramène pas à la semaine en cours. */
+  loaded = false;
   filterByAssignedTo: string | null = null;
   filterByStatus: AppointmentStatus | null = null;
   availableAssignees: string[] = [];
 
-  readonly statusOptions: DsSelectOption[] = [
-    { value: null, label: 'Tous les statuts' },
-    { value: AppointmentStatus.SCHEDULED, label: 'Planifié' },
-    { value: AppointmentStatus.COMPLETED, label: 'Terminé' },
-    { value: AppointmentStatus.CANCELLED, label: 'Annulé' }
+  readonly statusFilters: DsFilterOption[] = [
+    { value: '', label: 'Tous' },
+    { value: AppointmentStatus.SCHEDULED, label: 'Planifiés' },
+    { value: AppointmentStatus.COMPLETED, label: 'Terminés' },
+    { value: AppointmentStatus.CANCELLED, label: 'Annulés' }
   ];
 
   /** Nom affiché de chaque agent des rendez-vous chargés (identifiant si inconnu). */
   private assigneeNames = new Map<string, string>();
 
+  /** Nom de l'agent choisi dans les filtres. */
+  get assigneeFilterLabel(): string {
+    return this.assigneeNames.get(this.filterByAssignedTo ?? '') ?? this.filterByAssignedTo ?? '';
+  }
+
   get assigneeOptions(): DsSelectOption[] {
     return [
-      { value: null, label: 'Tous les assignés' },
+      { value: null, label: 'Tous les agents' },
       ...this.availableAssignees.map(a => ({ value: a, label: this.assigneeNames.get(a) ?? a }))
     ];
   }
@@ -187,6 +191,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       .subscribe(result => {
         this.isMobile = result.matches;
         if (this.isMobile && this.currentView !== 'listWeek') {
+          // Sept colonnes ne tiennent pas sur un téléphone ; le calendrier n'est pas encore dessiné ici.
+          this.calendarOptions.initialView = 'listWeek';
           this.changeView('listWeek');
         }
       });
@@ -262,6 +268,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
           this.extractAvailableAssignees();
           this.updateCalendarEvents();
           this.isLoading = false;
+          this.loaded = true;
         },
         error: (error) => {
           console.error('Error loading appointments:', error);
@@ -691,7 +698,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
 
     this.calendarSyncService.downloadICalendar(
       filteredAppointments,
-      `appointments_${new Date().toISOString().split('T')[0]}.ics`
+      `rendez-vous_${new Date().toISOString().split('T')[0]}.ics`
     );
 
     this.notificationService.success('Fichier .ics téléchargé : importez-le dans Google Agenda ou Outlook.');
@@ -707,16 +714,6 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     if (calendarApi) {
       calendarApi.changeView(viewType);
     }
-  }
-
-  toggleListView(): void {
-    this.showListView = !this.showListView;
-    this.activeTab = this.showListView ? 'list' : 'calendar';
-  }
-
-  onTabChange(tabValue: string): void {
-    this.activeTab = tabValue;
-    this.showListView = tabValue === 'list';
   }
 
   goToToday(): void {

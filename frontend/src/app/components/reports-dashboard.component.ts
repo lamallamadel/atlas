@@ -1,851 +1,288 @@
-import { Component, OnInit, ElementRef, AfterViewInit, viewChild, inject } from '@angular/core';
-import { leadSourceLabel } from '../utils/lead-source';
-import { Router } from '@angular/router';
-import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
-import { ChartType } from 'chart.js';
-import {
-  ReportingApiService,
-  KpiReportResponse,
-  PipelineSummaryResponse,
-  AnalyticsData,
-  AgentPerformance,
-  RevenueForecast,
-  LeadSourceData,
-  ConversionFunnel
-} from '../services/reporting-api.service';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { LoadingSkeletonComponent } from './loading-skeleton.component';
-import { DsCardComponent, PageHeaderComponent, type DsColumn } from '../design-system';
-import { DsSkeletonComponent } from '../design-system/primitives/ds-skeleton/ds-skeleton.component';
-import { DsButtonComponent } from '../design-system/primitives/ds-button/ds-button.component';
-import { DsIconComponent } from '../design-system/icons/ds-icon.component';
-import { DsTableComponent } from '../design-system/primitives/ds-table/ds-table.component';
+import { Router } from '@angular/router';
+import { ChartData, ChartOptions } from 'chart.js';
 import { NgChartsModule } from 'ng2-charts';
+import { Subscription, forkJoin } from 'rxjs';
+
+import {
+  DsButtonComponent, DsCardComponent, DsColumn, DsEmptyStateComponent, DsFilterChipComponent, DsIconComponent, DsInputComponent,
+  DsSkeletonComponent, DsTableComponent, KpiCardComponent, PageHeaderComponent,
+} from '../design-system';
+import { dsRgba, resolveDsToken } from '../design-system/chart-ds-colors';
+import { AnalyticsData, KpiReportResponse, ReportingApiService } from '../services/reporting-api.service';
+import { ThemeService } from '../services/theme.service';
+import { leadSourceLabel } from '../utils/lead-source';
+import {
+  MIN_SAMPLE, agentLabel, formatDays, formatDelay, formatPercent, formatRate, isoDate, newDossiersSeries, reportSections, stageLabel, totals,
+} from '../utils/report-view';
+
+type Row = Record<string, string>;
+
+/** Durées proposées, en jours avant aujourd'hui. */
+const PERIODS = [
+  { days: 7, label: '7 jours' },
+  { days: 30, label: '30 jours' },
+  { days: 90, label: '90 jours' },
+  { days: 365, label: '12 mois' },
+];
 
 @Component({
-    selector: 'app-reports-dashboard',
-    templateUrl: './reports-dashboard.component.html',
-    styleUrls: ['./reports-dashboard.component.css'],
-    imports: [
-      FormsModule,
-      DsSkeletonComponent,
-      LoadingSkeletonComponent,
-      DsCardComponent,
-      PageHeaderComponent,
-      DsButtonComponent,
-      DsIconComponent,
-      DsTableComponent,
-      NgChartsModule,
-      CdkConnectedOverlay,
-      CdkOverlayOrigin,
-    ],
+  selector: 'app-reports-dashboard',
+  templateUrl: './reports-dashboard.component.html',
+  styleUrls: ['./reports-dashboard.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FormsModule, NgChartsModule, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsFilterChipComponent, DsIconComponent,
+    DsInputComponent, DsSkeletonComponent, DsTableComponent, KpiCardComponent, PageHeaderComponent,
+  ],
 })
-export class ReportsDashboardComponent implements OnInit, AfterViewInit {
-  private readonly overlay = inject(Overlay);
+export class ReportsDashboardComponent implements OnInit {
+  private readonly api = inject(ReportingApiService);
+  private readonly router = inject(Router);
 
-  /** Menus « ⋮ » des graphiques (remplace `mat-menu`). */
-  chartMenu: Record<'funnel' | 'agent' | 'revenue' | 'source', boolean> = {
-    funnel: false,
-    agent: false,
-    revenue: false,
-    source: false,
-  };
-  readonly chartMenuScrollStrategy = this.overlay.scrollStrategies.reposition();
-  readonly chartMenuPositions: ConnectedPosition[] = [
-    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
-    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
+  readonly periods = PERIODS;
+  readonly minSample = MIN_SAMPLE;
+  readonly days = signal<number | null>(30);
+  readonly from = signal('');
+  readonly to = signal('');
+  readonly datesOpen = signal(false);
+  readonly datesError = signal<string | null>(null);
+
+  readonly kpi = signal<KpiReportResponse | null>(null);
+  readonly data = signal<AnalyticsData | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly exporting = signal<'csv' | 'pdf' | null>(null);
+
+  /** Un graphique est dessiné avec les couleurs du thème : il est refait quand on passe du clair au sombre. */
+  private readonly theme = toSignal(inject(ThemeService).currentTheme$);
+  private request?: Subscription;
+
+  readonly totals = computed(() => (this.data() ? totals(this.data()!) : { received: 0, won: 0 }));
+  readonly delay = formatDelay;
+  readonly duration = formatDays;
+  readonly percent = formatPercent;
+  readonly rate = formatRate;
+
+  // Tableaux -----------------------------------------------------------------------------------
+
+  readonly stageColumns: DsColumn<Row>[] = [
+    { key: 'label', header: 'Étape' }, { key: 'count', header: 'Dossiers', align: 'right' }, { key: 'share', header: 'Part', align: 'right' },
   ];
+  readonly agentColumns: DsColumn<Row>[] = [
+    { key: 'label', header: 'Agent' }, { key: 'count', header: 'Dossiers', align: 'right' }, { key: 'won', header: 'Gagnés', align: 'right' },
+    { key: 'rate', header: 'Taux de gain', align: 'right' }, { key: 'delay', header: 'Première réponse', align: 'right' },
+  ];
+  readonly sourceColumns: DsColumn<Row>[] = [
+    { key: 'label', header: 'Origine' }, { key: 'count', header: 'Dossiers', align: 'right' }, { key: 'share', header: 'Part', align: 'right' },
+    { key: 'rate', header: 'Taux de gain', align: 'right' },
+  ];
+  readonly stageRows = computed<Row[]>(() => (this.data()?.conversionFunnel ?? []).map(s => (
+    { code: s.stage, label: stageLabel(s.stage), count: String(s.count), share: formatPercent(s.percentage) })));
+  readonly agentRows = computed<Row[]>(() => (this.data()?.agentPerformance ?? []).map(a => ({
+    code: a.agentId ?? '', label: agentLabel(a), count: String(a.dossiersAssigned), won: String(a.dossiersWon),
+    rate: formatRate(a.dossiersWon, a.dossiersAssigned), delay: formatDelay(a.averageResponseTimeHours),
+  })));
+  readonly sourceRows = computed<Row[]>(() => (this.data()?.leadSources ?? []).map(s => ({
+    code: s.source, label: leadSourceLabel(s.source), count: String(s.count), share: formatPercent(s.percentage), rate: formatRate(s.won, s.count),
+  })));
 
-  readonly conversionFunnelCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('conversionFunnelCanvas');
-  readonly agentPerformanceCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('agentPerformanceCanvas');
-  readonly revenueForecastCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('revenueForecastCanvas');
-  readonly leadSourceCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('leadSourceCanvas');
+  // Graphiques ---------------------------------------------------------------------------------
 
-  kpiReport: KpiReportResponse | null = null;
-  pipelineSummary: PipelineSummaryResponse | null = null;
-  analyticsData: AnalyticsData | null = null;
-  loading = true;
-  error: string | null = null;
-  exportingPDF = false;
-  exportingCSV = false;
+  readonly stageChart = computed<ChartData<'bar'>>(() => {
+    this.theme();
+    const color = (stage: string) => (stage === 'WON' ? '--ds-chart-won' : stage === 'LOST' ? '--ds-chart-lost' : '--ds-marine');
+    const stages = this.data()?.conversionFunnel ?? [];
+    return bars(stages.map(s => stageLabel(s.stage)), [{ label: 'Dossiers', data: stages.map(s => s.count), colors: stages.map(s => dsRgba(color(s.stage), 1)) }]);
+  });
+  readonly agentChart = computed<ChartData<'bar'>>(() => {
+    this.theme();
+    const agents = this.data()?.agentPerformance ?? [];
+    return bars(agents.map(agentLabel), [
+      { label: 'Dossiers', data: agents.map(a => a.dossiersAssigned), colors: dsRgba('--ds-marine', 1) },
+      { label: 'Gagnés', data: agents.map(a => a.dossiersWon), colors: dsRgba('--ds-chart-won', 1) },
+    ]);
+  });
+  readonly sourceChart = computed<ChartData<'bar'>>(() => {
+    this.theme();
+    const sources = this.data()?.leadSources ?? [];
+    return bars(sources.map(s => leadSourceLabel(s.source)), [{ label: 'Dossiers', data: sources.map(s => s.count), colors: dsRgba('--ds-marine', 1) }]);
+  });
+  readonly newChart = computed<ChartData<'line'>>(() => {
+    this.theme();
+    const series = this.kpi() ? newDossiersSeries(this.kpi()!.dossierCreationTimeSeries, this.from(), this.to()) : [];
+    return {
+      labels: series.map(p => p.label),
+      datasets: [{
+        label: 'Nouveaux dossiers', data: series.map(p => p.value), borderWidth: 2, pointRadius: series.length > 40 ? 0 : 3, pointHitRadius: 12,
+        borderColor: dsRgba('--ds-marine', 1), pointBackgroundColor: dsRgba('--ds-marine', 1), backgroundColor: dsRgba('--ds-marine', 0.12), fill: true,
+      }],
+    };
+  });
 
-  dateFrom = '';
-  dateTo = '';
+  readonly stageOptions = computed(() => this.barOptions(false, i => this.openStage(this.stageRows()[i]['code'])));
+  readonly agentOptions = computed(() => this.barOptions(true));
+  readonly sourceOptions = computed(() => this.barOptions(false, i => this.openSource(this.sourceRows()[i]['code'])));
+  readonly newOptions = computed<ChartOptions<'line'>>(() => {
+    this.theme();
+    const x = axis(false);
+    return {
+      ...common(false),
+      interaction: { mode: 'index', intersect: false },
+      scales: { x: { ...x, ticks: { ...x.ticks, maxTicksLimit: 12, maxRotation: 0 } }, y: { ...axis(true), beginAtZero: true } },
+    };
+  });
 
-  agentDetailColumns: DsColumn<Record<string, unknown>>[] = [];
-  leadSourceColumns: DsColumn<Record<string, unknown>>[] = [];
-  funnelColumns: DsColumn<Record<string, unknown>>[] = [];
-
-  agentDetailRows: Record<string, unknown>[] = [];
-  leadSourceRows: Record<string, unknown>[] = [];
-  funnelRows: Record<string, unknown>[] = [];
-
-  readonly trackByAgentDetail = (_i: number, row: Record<string, unknown>) =>
-    String(row['agentName'] ?? _i);
-  readonly trackByLeadSourceRow = (_i: number, row: Record<string, unknown>) =>
-    String(row['source'] ?? _i);
-  readonly trackByFunnelRow = (_i: number, row: Record<string, unknown>) =>
-    String(row['stage'] ?? _i);
-
-  conversionFunnelChartData: any = {
-    labels: [],
-    datasets: []
-  };
-  conversionFunnelChartOptions: any = {
-    indexAxis: 'y' as const,
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: false
-      },
-      title: {
-        display: true,
-        text: 'Conversion Funnel by Stage',
-        font: {
-          size: 16,
-          weight: 'bold' as const
-        }
-      },
-      tooltip: {
-        callbacks: {
-          label: (context: any) => {
-            const label = context.dataset.label || '';
-            const value = context.parsed.x;
-            return `${label}: ${value}`;
-          }
-        }
-      }
-    },
-    scales: {
-      x: {
-        beginAtZero: true,
-        title: {
-          display: true,
-          text: 'Number of Dossiers'
-        }
-      }
-    },
-    onClick: (_event: any, elements: any) => {
-      if (elements.length > 0) {
-        const index = elements[0].index;
-        const stage = this.analyticsData?.conversionFunnel[index]?.stage;
-        if (stage) {
-          this.drillDownToStage(stage);
-        }
-      }
-    }
-  };
-  conversionFunnelChartType: ChartType = 'bar';
-
-  agentPerformanceChartData: any = {
-    labels: [],
-    datasets: []
-  };
-  agentPerformanceChartOptions: any = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: true,
-        position: 'top' as const
-      },
-      title: {
-        display: true,
-        text: 'Agent Performance Comparison',
-        font: {
-          size: 16,
-          weight: 'bold' as const
-        }
-      },
-      tooltip: {
-        mode: 'index' as const,
-        intersect: false
-      }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        title: {
-          display: true,
-          text: 'Count'
-        }
-      }
-    }
-  };
-  agentPerformanceChartType: ChartType = 'bar';
-
-  revenueForecastChartData: any = {
-    labels: [],
-    datasets: []
-  };
-  revenueForecastChartOptions: any = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: true,
-        position: 'top' as const
-      },
-      title: {
-        display: true,
-        text: 'Revenue Forecast Over Time',
-        font: {
-          size: 16,
-          weight: 'bold' as const
-        }
-      },
-      tooltip: {
-        mode: 'index' as const,
-        intersect: false,
-        callbacks: {
-          label: (context: any) => {
-            const label = context.dataset.label || '';
-            const value = context.parsed.y;
-            return `${label}: €${(value || 0).toLocaleString()}`;
-          }
-        }
-      }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        title: {
-          display: true,
-          text: 'Revenue (€)'
-        },
-        ticks: {
-          callback: (value: any) => '€' + value.toLocaleString()
-        }
-      },
-      x: {
-        title: {
-          display: true,
-          text: 'Date'
-        }
-      }
-    }
-  };
-  revenueForecastChartType: ChartType = 'line';
-
-  leadSourceChartData: any = {
-    labels: [],
-    datasets: []
-  };
-  leadSourceChartOptions: any = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: true,
-        position: 'right' as const
-      },
-      title: {
-        display: true,
-        text: 'Lead Sources Distribution',
-        font: {
-          size: 16,
-          weight: 'bold' as const
-        }
-      },
-      tooltip: {
-        callbacks: {
-          label: (context: any) => {
-            const label = context.label || '';
-            const value = context.parsed;
-            const total = (context.dataset.data as number[]).reduce((a: number, b: number) => a + b, 0);
-            const percentage = ((value / total) * 100).toFixed(1);
-            return `${label}: ${value} (${percentage}%)`;
-          }
-        }
-      }
-    },
-    onClick: (_event: any, elements: any) => {
-      if (elements.length > 0) {
-        const index = elements[0].index;
-        const source = this.analyticsData?.leadSources[index]?.source;
-        if (source) {
-          this.drillDownToSource(source);
-        }
-      }
-    }
-  };
-  leadSourceChartType: ChartType = 'pie';
-
-  constructor(
-    private reportingService: ReportingApiService,
-    private router: Router
-  ) { }
-
-  toggleChartMenu(key: keyof typeof this.chartMenu): void {
-    const willOpen = !this.chartMenu[key];
-    this.closeAllChartMenus();
-    if (willOpen) {
-      this.chartMenu[key] = true;
-    }
-  }
-
-  closeAllChartMenus(): void {
-    (Object.keys(this.chartMenu) as (keyof typeof this.chartMenu)[]).forEach((k) => {
-      this.chartMenu[k] = false;
-    });
-  }
+  /** Hauteur d'un graphique en barres : la même épaisseur quel que soit le nombre de lignes. */
+  readonly barHeight = (rows: number, perRow: number): number => Math.max(120, rows * perRow + 50);
 
   ngOnInit(): void {
-    this.initDetailTableColumns();
-
-    const today = new Date();
-    const thirtyDaysAgo = new Date(today);
-    thirtyDaysAgo.setDate(today.getDate() - 30);
-
-    this.dateTo = this.formatDate(today);
-    this.dateFrom = this.formatDate(thirtyDaysAgo);
-
-    this.loadReports();
+    this.selectPeriod(30);
   }
 
-  onLeadSourceRowClick(row: Record<string, unknown>): void {
-    this.drillDownToSource(String(row['source'] ?? ''));
+  selectPeriod(days: number): void {
+    const start = new Date();
+    start.setDate(start.getDate() - days);
+    this.days.set(days);
+    this.from.set(isoDate(start));
+    this.to.set(isoDate(new Date()));
+    this.datesError.set(null);
+    this.load();
   }
 
-  onFunnelRowClick(row: Record<string, unknown>): void {
-    this.drillDownToStage(String(row['stage'] ?? ''));
+  setDates(from: string, to: string): void {
+    this.days.set(null);
+    this.from.set(from);
+    this.to.set(to);
+    const problem = !from || !to ? 'Indiquez les deux dates.' : from > to ? 'La date de fin est avant la date de début.' : null;
+    this.datesError.set(problem);
+    if (!problem) this.load();
   }
 
-  private initDetailTableColumns(): void {
-    this.agentDetailColumns = [
-      { key: 'agentName', header: 'Agent Name' },
-      { key: 'totalDossiers', header: 'Total Dossiers', align: 'right' },
-      { key: 'closedDossiers', header: 'Closed', align: 'right' },
-      {
-        key: 'conversionRate',
-        header: 'Conversion Rate',
-        align: 'right',
-        cell: (row) => {
-          const v = Number(row['conversionRate'] ?? 0);
-          const cls = v >= 50 ? 'high' : v >= 25 ? 'medium' : '';
-          return `<span class="conversion-rate ${cls}">${v.toFixed(1)}%</span>`;
-        },
+  load(): void {
+    this.request?.unsubscribe();
+    this.loading.set(true);
+    this.error.set(null);
+    this.request = forkJoin({ kpi: this.api.getKpiReport(this.from(), this.to()), data: this.api.getAnalyticsData(this.from(), this.to()) }).subscribe({
+      next: ({ kpi, data }) => {
+        this.kpi.set(kpi);
+        this.data.set(data);
+        this.loading.set(false);
       },
-      {
-        key: 'averageResponseTimeHours',
-        header: 'Avg Response Time',
-        align: 'right',
-        cell: (row) => {
-          const v = Number(row['averageResponseTimeHours'] ?? 0);
-          return `${v.toFixed(1)}h`;
-        },
+      error: () => {
+        this.kpi.set(null);
+        this.data.set(null);
+        this.error.set('Les rapports n’ont pas pu être chargés. Vérifiez votre connexion, puis réessayez.');
+        this.loading.set(false);
       },
-    ];
-
-    this.leadSourceColumns = [
-      {
-        key: 'source',
-        header: 'Source',
-        cell: (row) => {
-          const s = leadSourceLabel(String(row['source'] ?? ''));
-          return `<span class="rpt-drill-label">${this.escapeHtml(s)}</span>`;
-        },
-      },
-      { key: 'count', header: 'Count', align: 'right' },
-      {
-        key: 'percentage',
-        header: 'Percentage',
-        cell: (row) => {
-          const p = Number(row['percentage'] ?? 0);
-          const safe = Math.min(100, Math.max(0, p));
-          return `<div class="percentage-bar"><div class="percentage-fill" style="width: ${safe}%"></div><span class="percentage-text">${p.toFixed(1)}%</span></div>`;
-        },
-      },
-      {
-        key: 'conversionRate',
-        header: 'Conversion Rate',
-        align: 'right',
-        cell: (row) => {
-          const v = Number(row['conversionRate'] ?? 0);
-          return `${v.toFixed(1)}%`;
-        },
-      },
-    ];
-
-    this.funnelColumns = [
-      {
-        key: 'stage',
-        header: 'Stage',
-        cell: (row) => {
-          const s = String(row['stage'] ?? '');
-          return `<span class="rpt-drill-label">${this.escapeHtml(s)}</span>`;
-        },
-      },
-      { key: 'count', header: 'Count', align: 'right' },
-      {
-        key: 'conversionRate',
-        header: 'Conversion Rate',
-        align: 'right',
-        cell: (row) => {
-          const v = Number(row['conversionRate'] ?? 0);
-          const cls = v >= 70 ? 'high' : v >= 40 ? 'medium' : '';
-          return `<span class="conversion-rate ${cls}">${v.toFixed(1)}%</span>`;
-        },
-      },
-      {
-        key: 'dropOffRate',
-        header: 'Drop-off Rate',
-        align: 'right',
-        cell: (row) => {
-          const v = Number(row['dropOffRate'] ?? 0);
-          const cls = v >= 30 ? 'high' : v >= 15 ? 'medium' : '';
-          return `<span class="dropoff-rate ${cls}">${v.toFixed(1)}%</span>`;
-        },
-      },
-    ];
-  }
-
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  async ngAfterViewInit(): Promise<void> {
-    try {
-      const { Chart, registerables } = await import('chart.js');
-      Chart.register(...registerables);
-    } catch (error) {
-      console.error('Failed to load Chart.js:', error);
-    }
-  }
-
-  loadReports(): void {
-    this.loading = true;
-    this.error = null;
-
-    forkJoin({
-      kpi: this.reportingService.getKpiReport(this.dateFrom, this.dateTo).pipe(
-        catchError(err => { console.error('KPI report error:', err); return of(null); })
-      ),
-      pipeline: this.reportingService.getPipelineSummary().pipe(
-        catchError(err => { console.error('Pipeline summary error:', err); return of(null); })
-      ),
-      analytics: this.reportingService.getAnalyticsData(this.dateFrom, this.dateTo).pipe(
-        catchError(err => { console.error('Analytics data error:', err); return of(null); })
-      )
-    }).subscribe({
-      next: ({ kpi, pipeline, analytics }) => {
-        this.kpiReport = kpi;
-        this.pipelineSummary = pipeline;
-        if (analytics) {
-          this.analyticsData = analytics;
-          this.agentDetailRows = analytics.agentPerformance as unknown as Record<string, unknown>[];
-          this.leadSourceRows = analytics.leadSources as unknown as Record<string, unknown>[];
-          this.funnelRows = analytics.conversionFunnel as unknown as Record<string, unknown>[];
-          this.updateConversionFunnelChart(analytics.conversionFunnel);
-          this.updateAgentPerformanceChart(analytics.agentPerformance);
-          this.updateRevenueForecastChart(analytics.revenueForecast);
-          this.updateLeadSourceChart(analytics.leadSources);
-        }
-        if (!kpi && !pipeline && !analytics) {
-          this.error = 'Impossible de charger les rapports.';
-        }
-
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('Reports load error:', err);
-        this.error = 'Erreur lors du chargement des rapports.';
-        this.loading = false;
-      }
     });
   }
 
-  applyDateFilter(): void {
-    this.loadReports();
+  openStage(stage: string): void {
+    this.router.navigate(['/pro/dossiers'], { queryParams: { status: stage } });
   }
 
-  private updateConversionFunnelChart(data: ConversionFunnel[]): void {
-    const stages = data.map(s => s.stage);
-    const counts = data.map(s => s.count);
-    const colors = [
-      'rgba(255, 99, 132, 0.8)',
-      'rgba(54, 162, 235, 0.8)',
-      'rgba(255, 206, 86, 0.8)',
-      'rgba(75, 192, 192, 0.8)',
-      'rgba(153, 102, 255, 0.8)',
-      'rgba(255, 159, 64, 0.8)',
-      'rgba(199, 199, 199, 0.8)'
-    ];
-
-    this.conversionFunnelChartData = {
-      labels: stages,
-      datasets: [
-        {
-          label: 'Dossiers',
-          data: counts,
-          backgroundColor: colors.slice(0, stages.length),
-          borderColor: colors.slice(0, stages.length).map(c => c.replace('0.8', '1')),
-          borderWidth: 1
-        }
-      ]
-    };
+  /** Les dossiers sans origine n'ont pas de filtre dans la liste. */
+  openSource(source: string): void {
+    if (source !== 'UNKNOWN') this.router.navigate(['/pro/dossiers'], { queryParams: { source } });
   }
 
-  private updateAgentPerformanceChart(data: AgentPerformance[]): void {
-    const agents = data.map(a => a.agentName);
-    const totalDossiers = data.map(a => a.totalDossiers);
-    const closedDossiers = data.map(a => a.closedDossiers);
-
-    this.agentPerformanceChartData = {
-      labels: agents,
-      datasets: [
-        {
-          label: 'Total Dossiers',
-          data: totalDossiers,
-          backgroundColor: 'rgba(54, 162, 235, 0.7)',
-          borderColor: 'rgba(54, 162, 235, 1)',
-          borderWidth: 1
-        },
-        {
-          label: 'Closed Dossiers',
-          data: closedDossiers,
-          backgroundColor: 'rgba(75, 192, 192, 0.7)',
-          borderColor: 'rgba(75, 192, 192, 1)',
-          borderWidth: 1
-        }
-      ]
-    };
-  }
-
-  private updateRevenueForecastChart(data: RevenueForecast[]): void {
-    const dates = data.map(d => d.date);
-    const estimated = data.map(d => d.estimatedRevenue);
-    const actual = data.map(d => d.actualRevenue);
-    const pipeline = data.map(d => d.pipelineValue);
-
-    this.revenueForecastChartData = {
-      labels: dates,
-      datasets: [
-        {
-          label: 'Estimated Revenue',
-          data: estimated,
-          fill: false,
-          borderColor: 'rgba(255, 206, 86, 1)',
-          backgroundColor: 'rgba(255, 206, 86, 0.2)',
-          tension: 0.4,
-          borderWidth: 2
-        },
-        {
-          label: 'Actual Revenue',
-          data: actual,
-          fill: false,
-          borderColor: 'rgba(75, 192, 192, 1)',
-          backgroundColor: 'rgba(75, 192, 192, 0.2)',
-          tension: 0.4,
-          borderWidth: 2
-        },
-        {
-          label: 'Pipeline Value',
-          data: pipeline,
-          fill: false,
-          borderColor: 'rgba(153, 102, 255, 1)',
-          backgroundColor: 'rgba(153, 102, 255, 0.2)',
-          tension: 0.4,
-          borderWidth: 2,
-          borderDash: [5, 5]
-        }
-      ]
-    };
-  }
-
-  private updateLeadSourceChart(data: LeadSourceData[]): void {
-    const sources = data.map(s => leadSourceLabel(s.source));
-    const counts = data.map(s => s.count);
-    const colors = [
-      'rgba(255, 99, 132, 0.8)',
-      'rgba(54, 162, 235, 0.8)',
-      'rgba(255, 206, 86, 0.8)',
-      'rgba(75, 192, 192, 0.8)',
-      'rgba(153, 102, 255, 0.8)',
-      'rgba(255, 159, 64, 0.8)',
-      'rgba(199, 199, 199, 0.8)',
-      'rgba(83, 102, 255, 0.8)',
-      'rgba(255, 102, 196, 0.8)',
-      'rgba(102, 255, 178, 0.8)'
-    ];
-
-    this.leadSourceChartData = {
-      labels: sources,
-      datasets: [
-        {
-          label: 'Dossiers',
-          data: counts,
-          backgroundColor: colors.slice(0, sources.length),
-          borderColor: colors.slice(0, sources.length).map(c => c.replace('0.8', '1')),
-          borderWidth: 1
-        }
-      ]
-    };
-  }
-
-  async exportToCSV(): Promise<void> {
-    if (!this.analyticsData) {
-      return;
-    }
-
-    this.closeAllChartMenus();
-    this.exportingCSV = true;
-    this.error = null;
-
-    try {
-      const csvData = this.prepareCSVData();
+  async exportCsv(): Promise<void> {
+    await this.export('csv', async () => {
       const { default: Papa } = await import('papaparse');
-      const csv = Papa.unparse(csvData);
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const lines = [['Rapport', `du ${this.frDate(this.from())} au ${this.frDate(this.to())}`], []];
+      for (const s of reportSections(this.kpi()!, this.data()!)) lines.push([s.title], s.head, ...s.rows, []);
+      // Point-virgule et marque UTF-8 : Excel en français ouvre le fichier avec ses colonnes et ses accents.
+      const csv = Papa.unparse(lines, { delimiter: ';', escapeFormulae: true });
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
       const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-
-      link.setAttribute('href', url);
-      link.setAttribute('download', `analytics-report-${this.dateFrom}-to-${this.dateTo}.csv`);
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
+      link.href = url;
+      link.download = this.fileName('csv');
       link.click();
-      document.body.removeChild(link);
-    } catch (err) {
-      console.error('Failed to export CSV:', err);
-      this.error = 'Failed to export CSV. Please try again.';
-    } finally {
-      this.exportingCSV = false;
-    }
+      URL.revokeObjectURL(url);
+    });
   }
 
-  async exportToPDF(): Promise<void> {
-    if (!this.analyticsData) {
-      return;
-    }
-
-    this.exportingPDF = true;
-    this.error = null;
-
-    try {
-      const { default: jsPDF } = await import('jspdf');
-      const { default: autoTable } = await import('jspdf-autotable');
-
+  async exportPdf(): Promise<void> {
+    await this.export('pdf', async () => {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
       const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-
       doc.setFontSize(18);
-      doc.text('Analytics Dashboard Report', pageWidth / 2, 15, { align: 'center' });
-
+      doc.text('Rapport d’activité', 14, 18);
       doc.setFontSize(10);
-      doc.text(`Date Range: ${this.dateFrom} to ${this.dateTo}`, pageWidth / 2, 22, { align: 'center' });
-
-      let yPos = 30;
-
-      doc.setFontSize(14);
-      doc.text('Key Performance Indicators', 14, yPos);
-      yPos += 5;
-
-      if (this.kpiReport) {
-        autoTable(doc, {
-          startY: yPos,
-          head: [['Metric', 'Value']],
-          body: [
-            ['Average Response Time', `${this.kpiReport.averageResponseTimeHours.toFixed(2)} hours`],
-            ['Appointment Show Rate', `${this.kpiReport.appointmentShowRate.toFixed(1)}%`],
-            ['Pipeline Velocity', `${this.kpiReport.pipelineVelocityDays.toFixed(1)} days`],
-            ['Overall Conversion Rate', `${this.pipelineSummary?.overallConversionRate.toFixed(1)}%`]
-          ],
-          theme: 'grid',
-          headStyles: { fillColor: [54, 162, 235] }
-        });
-        yPos = (doc as any).lastAutoTable.finalY + 10;
+      doc.text(`Du ${this.frDate(this.from())} au ${this.frDate(this.to())}`, 14, 25);
+      let y = 36;
+      for (const s of reportSections(this.kpi()!, this.data()!)) {
+        if (y > 250) {
+          doc.addPage();
+          y = 20;
+        }
+        doc.setFontSize(13);
+        doc.text(s.title, 14, y);
+        autoTable(doc, { startY: y + 4, head: [s.head], body: s.rows, theme: 'grid', headStyles: { fillColor: [13, 44, 74] } });
+        y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
       }
+      doc.save(this.fileName('pdf'));
+    });
+  }
 
-      if (yPos > 250) {
-        doc.addPage();
-        yPos = 20;
-      }
-
-      doc.setFontSize(14);
-      doc.text('Agent Performance', 14, yPos);
-      yPos += 5;
-
-      if (this.analyticsData.agentPerformance.length > 0) {
-        autoTable(doc, {
-          startY: yPos,
-          head: [['Agent', 'Total Dossiers', 'Closed', 'Conversion Rate', 'Avg Response Time']],
-          body: this.analyticsData.agentPerformance.map(agent => [
-            agent.agentName,
-            agent.totalDossiers.toString(),
-            agent.closedDossiers.toString(),
-            `${agent.conversionRate.toFixed(1)}%`,
-            `${agent.averageResponseTimeHours.toFixed(1)}h`
-          ]),
-          theme: 'grid',
-          headStyles: { fillColor: [75, 192, 192] }
-        });
-        yPos = (doc as any).lastAutoTable.finalY + 10;
-      }
-
-      if (yPos > 250) {
-        doc.addPage();
-        yPos = 20;
-      }
-
-      doc.setFontSize(14);
-      doc.text('Lead Sources', 14, yPos);
-      yPos += 5;
-
-      if (this.analyticsData.leadSources.length > 0) {
-        autoTable(doc, {
-          startY: yPos,
-          head: [['Source', 'Dossiers', 'Part', 'Taux de conversion']],
-          body: this.analyticsData.leadSources.map(source => [
-            leadSourceLabel(source.source),
-            source.count.toString(),
-            `${source.percentage.toFixed(1)}%`,
-            `${source.conversionRate.toFixed(1)}%`
-          ]),
-          theme: 'grid',
-          headStyles: { fillColor: [153, 102, 255] }
-        });
-        yPos = (doc as any).lastAutoTable.finalY + 10;
-      }
-
-      if (yPos > 250) {
-        doc.addPage();
-        yPos = 20;
-      }
-
-      doc.setFontSize(14);
-      doc.text('Conversion Funnel', 14, yPos);
-      yPos += 5;
-
-      if (this.analyticsData.conversionFunnel.length > 0) {
-        autoTable(doc, {
-          startY: yPos,
-          head: [['Stage', 'Count', 'Conversion Rate', 'Drop-off Rate']],
-          body: this.analyticsData.conversionFunnel.map(stage => [
-            stage.stage,
-            stage.count.toString(),
-            `${stage.conversionRate.toFixed(1)}%`,
-            `${stage.dropOffRate.toFixed(1)}%`
-          ]),
-          theme: 'grid',
-          headStyles: { fillColor: [255, 159, 64] }
-        });
-      }
-
-      doc.save(`analytics-report-${this.dateFrom}-to-${this.dateTo}.pdf`);
-    } catch (err) {
-      console.error('Failed to export PDF:', err);
-      this.error = 'Failed to export PDF. Please try again.';
+  private async export(kind: 'csv' | 'pdf', write: () => Promise<void>): Promise<void> {
+    if (!this.data() || !this.kpi() || this.exporting()) return;
+    this.exporting.set(kind);
+    this.error.set(null);
+    try {
+      await write();
+    } catch {
+      this.error.set('Le fichier n’a pas pu être créé. Réessayez.');
     } finally {
-      this.exportingPDF = false;
+      this.exporting.set(null);
     }
   }
 
-  private prepareCSVData(): any[] {
-    const data: any[] = [];
-
-    data.push({ Section: 'KEY PERFORMANCE INDICATORS' });
-    if (this.kpiReport) {
-      data.push({
-        Metric: 'Average Response Time',
-        Value: `${this.kpiReport.averageResponseTimeHours.toFixed(2)} hours`
-      });
-      data.push({
-        Metric: 'Appointment Show Rate',
-        Value: `${this.kpiReport.appointmentShowRate.toFixed(1)}%`
-      });
-      data.push({
-        Metric: 'Pipeline Velocity',
-        Value: `${this.kpiReport.pipelineVelocityDays.toFixed(1)} days`
-      });
-      data.push({
-        Metric: 'Overall Conversion Rate',
-        Value: `${this.pipelineSummary?.overallConversionRate.toFixed(1)}%`
-      });
-    }
-    data.push({});
-
-    data.push({ Section: 'AGENT PERFORMANCE' });
-    if (this.analyticsData?.agentPerformance) {
-      this.analyticsData.agentPerformance.forEach(agent => {
-        data.push({
-          Agent: agent.agentName,
-          'Total Dossiers': agent.totalDossiers,
-          'Closed Dossiers': agent.closedDossiers,
-          'Conversion Rate': `${agent.conversionRate.toFixed(1)}%`,
-          'Avg Response Time': `${agent.averageResponseTimeHours.toFixed(1)}h`
-        });
-      });
-    }
-    data.push({});
-
-    data.push({ Section: 'LEAD SOURCES' });
-    if (this.analyticsData?.leadSources) {
-      this.analyticsData.leadSources.forEach(source => {
-        data.push({
-          Source: leadSourceLabel(source.source),
-          Dossiers: source.count,
-          Part: `${source.percentage.toFixed(1)}%`,
-          'Taux de conversion': `${source.conversionRate.toFixed(1)}%`
-        });
-      });
-    }
-    data.push({});
-
-    data.push({ Section: 'CONVERSION FUNNEL' });
-    if (this.analyticsData?.conversionFunnel) {
-      this.analyticsData.conversionFunnel.forEach(stage => {
-        data.push({
-          Stage: stage.stage,
-          Count: stage.count,
-          'Conversion Rate': `${stage.conversionRate.toFixed(1)}%`,
-          'Drop-off Rate': `${stage.dropOffRate.toFixed(1)}%`
-        });
-      });
-    }
-    data.push({});
-
-    data.push({ Section: 'REVENUE FORECAST' });
-    if (this.analyticsData?.revenueForecast) {
-      this.analyticsData.revenueForecast.forEach(forecast => {
-        data.push({
-          Date: forecast.date,
-          'Estimated Revenue': `€${forecast.estimatedRevenue.toLocaleString()}`,
-          'Actual Revenue': `€${forecast.actualRevenue.toLocaleString()}`,
-          'Pipeline Value': `€${forecast.pipelineValue.toLocaleString()}`
-        });
-      });
-    }
-
-    return data;
+  private fileName(extension: string): string {
+    return `rapport-${this.from()}-au-${this.to()}.${extension}`;
   }
 
-  drillDownToStage(stage: string): void {
-    this.router.navigate(['/dossiers'], {
-      queryParams: { status: stage }
-    });
+  private frDate(iso: string): string {
+    return iso.split('-').reverse().join('/');
   }
 
-  drillDownToSource(source: string): void {
-    this.router.navigate(['/dossiers'], {
-      queryParams: { source: source }
-    });
+  private barOptions(legend: boolean, open?: (index: number) => void): ChartOptions<'bar'> {
+    this.theme();
+    return {
+      ...common(legend),
+      indexAxis: 'y',
+      scales: { x: { ...axis(true), beginAtZero: true }, y: axis(false) },
+      onClick: (_event, elements) => {
+        if (elements.length) open?.(elements[0].index);
+      },
+      onHover: (event, elements) => {
+        const target = event.native?.target as HTMLElement | undefined;
+        if (target) target.style.cursor = open && elements.length ? 'pointer' : 'default';
+      },
+    };
   }
+}
 
-  formatDate(date: Date | null): string {
-    if (!date) {
-      return '';
-    }
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
+function bars(labels: string[], series: { label: string; data: number[]; colors: string | string[] }[]): ChartData<'bar'> {
+  return { labels, datasets: series.map(s => ({ label: s.label, data: s.data, backgroundColor: s.colors, borderRadius: 4, maxBarThickness: 22 })) };
+}
+
+/** Texte et grille aux couleurs du thème affiché (clair ou sombre). */
+function common(legend: boolean) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: legend, position: 'bottom' as const, labels: { color: resolveDsToken('--ds-text-muted'), boxWidth: 12 } } },
+  };
+}
+
+function axis(counts: boolean) {
+  return {
+    ticks: { color: resolveDsToken('--ds-text-muted'), ...(counts ? { precision: 0 } : {}) },
+    grid: { display: counts, color: resolveDsToken('--ds-divider') },
+    border: { display: false },
+  };
 }

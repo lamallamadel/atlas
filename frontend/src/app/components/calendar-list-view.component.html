@@ -91,18 +91,6 @@
                       </ds-badge>
                     </div>
                   </div>
-                  @if (!isMobile) {
-                    <div class="appointment-actions">
-                      <ds-button
-                        variant="icon"
-                        size="sm"
-                        ariaLabel="Voir les détails"
-                        [attr.title]="'Voir les détails'"
-                        (dsClick)="onAppointmentClick(appointment); $event.stopPropagation()">
-                        <ds-icon name="info" [size]="16" ariaLabel="" />
-                      </ds-button>
-                    </div>
-                  }
                 </div>
               }
             </div>

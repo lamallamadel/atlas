@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, input, output } from '@angular/core';
+import { Component, OnChanges, OnDestroy, OnInit, SimpleChanges, input, output } from '@angular/core';
 import { AppointmentApiService, AppointmentResponse, AppointmentStatus } from '../services/appointment-api.service';
 import { Subject, takeUntil } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
@@ -8,7 +8,6 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DsSkeletonComponent } from '../design-system/primitives/ds-skeleton/ds-skeleton.component';
 import { DsEmptyStateComponent } from '../design-system/primitives/ds-empty-state/ds-empty-state.component';
 import { DsBadgeComponent, DsBadgeStatus } from '../design-system/primitives/ds-badge/ds-badge.component';
-import { DsButtonComponent } from '../design-system/primitives/ds-button/ds-button.component';
 import { DsIconComponent } from '../design-system/icons/ds-icon.component';
 import { appointmentTitle, assigneeLabel } from '../utils/appointment-labels';
 
@@ -26,11 +25,10 @@ interface AppointmentGroup {
       DsSkeletonComponent,
       DsEmptyStateComponent,
       DsBadgeComponent,
-      DsButtonComponent,
       DsIconComponent,
     ],
 })
-export class CalendarListViewComponent implements OnInit, OnDestroy {
+export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
   readonly filterByAssignedTo = input<string | null>(null);
   readonly filterByStatus = input<AppointmentStatus | null>(null);
   readonly startDate = input<Date>();
@@ -70,6 +68,11 @@ export class CalendarListViewComponent implements OnInit, OnDestroy {
       });
 
     this.loadAppointments();
+  }
+
+  /** Un filtre de l'agenda a changé : la liste est relue. */
+  ngOnChanges(changes: SimpleChanges): void {
+    if (Object.values(changes).some(c => !c.firstChange)) this.loadAppointments();
   }
 
   ngOnDestroy(): void {

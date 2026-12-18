@@ -213,17 +213,6 @@
   flex-wrap: wrap;
 }
 
-.appointment-actions {
-  display: flex;
-  align-items: center;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.appointment-item:hover .appointment-actions {
-  opacity: 1;
-}
-
 @media (max-width: 768px) {
   .list-header {
     padding: 12px;
