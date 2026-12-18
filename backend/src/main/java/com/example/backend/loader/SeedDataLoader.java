@@ -2,12 +2,14 @@ package com.example.backend.loader;
 
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.entity.ReferentialEntity;
 import com.example.backend.entity.WorkflowDefinition;
 import com.example.backend.entity.enums.*;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.repository.ReferentialRepository;
 import com.example.backend.repository.WorkflowDefinitionRepository;
@@ -34,23 +36,28 @@ public class SeedDataLoader implements CommandLineRunner {
     private final PartiePrenanteRepository partiePrenanteRepository;
     private final ReferentialRepository referentialRepository;
     private final WorkflowDefinitionRepository workflowDefinitionRepository;
+    private final OrganizationRepository organizationRepository;
 
     public SeedDataLoader(
             AnnonceRepository annonceRepository,
             DossierRepository dossierRepository,
             PartiePrenanteRepository partiePrenanteRepository,
             ReferentialRepository referentialRepository,
-            WorkflowDefinitionRepository workflowDefinitionRepository) {
+            WorkflowDefinitionRepository workflowDefinitionRepository,
+            OrganizationRepository organizationRepository) {
         this.annonceRepository = annonceRepository;
         this.dossierRepository = dossierRepository;
         this.partiePrenanteRepository = partiePrenanteRepository;
         this.referentialRepository = referentialRepository;
         this.workflowDefinitionRepository = workflowDefinitionRepository;
+        this.organizationRepository = organizationRepository;
     }
 
     @Override
     public void run(String... args) {
         logger.info("Starting seed data loading for 'dev' profile...");
+        // Avant le test « déjà chargé » : une base créée avant ce correctif reçoit aussi ses agences.
+        ensureOrganizations();
 
         if (annonceRepository.count() > 0) {
             logger.info("Database already contains data. Skipping seed data loading.");
@@ -63,6 +70,28 @@ public class SeedDataLoader implements CommandLineRunner {
         loadDossiers();
 
         logger.info("Seed data loading completed successfully.");
+    }
+
+    /**
+     * Fiches des agences ORG-001 et ORG-002 (comptes demo / manager / agent de la pile stage).
+     * Sans elles, tout écran qui lit l'agence (parrainage, informations) répondait 404. Elles ne
+     * sont pas facturées : préfixe {@code ORG-} parmi les organisations offertes du profil dev.
+     */
+    void ensureOrganizations() {
+        Map<String, String> names = new LinkedHashMap<>();
+        names.put(ORG_001, "Agence de test 1");
+        names.put(ORG_002, "Agence de test 2");
+        names.forEach(
+                (orgId, name) -> {
+                    if (organizationRepository.findByOrgId(orgId).isEmpty()) {
+                        OrganizationEntity org = new OrganizationEntity();
+                        org.setOrgId(orgId);
+                        org.setOrgType(OrganizationEntity.TYPE_AGENCY);
+                        org.setDisplayName(name);
+                        organizationRepository.save(org);
+                        logger.info("Agence {} créée ({})", orgId, name);
+                    }
+                });
     }
 
     private void loadReferentials() {

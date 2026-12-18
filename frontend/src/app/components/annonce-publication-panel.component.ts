@@ -33,13 +33,17 @@ export function qualityVariant(score: number): DsProgressBarVariant {
   return score >= 80 ? 'success' : score >= 50 ? 'warning' : 'error';
 }
 
+/** Détail mis par le serveur quand une erreur n'a pas de motif (GlobalExceptionHandler). */
+const GENERIC_SERVER_DETAIL = 'Request failed';
+
 /**
  * Message d'erreur du serveur, sans son code éventuel (« ADMIN_REQUIRED: message »). Seul un code
  * en capitales est retiré : « Meta refuse le jeton : il est expiré » reste entier.
  */
 export function serverMessage(err: unknown, fallback: string): string {
   const detail = (err as HttpErrorResponse)?.error?.detail;
-  if (typeof detail !== 'string' || !detail.trim()) return fallback;
+  // « Request failed » : texte par défaut du serveur pour une erreur sans motif, en anglais.
+  if (typeof detail !== 'string' || !detail.trim() || detail === GENERIC_SERVER_DETAIL) return fallback;
   return detail.replace(/^[A-Z][A-Z0-9_]+:\s*/, '').trim() || fallback;
 }
 

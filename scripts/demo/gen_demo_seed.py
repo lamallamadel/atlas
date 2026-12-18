@@ -249,7 +249,7 @@ for n, o in OWN.items():
                      city="NULL", contact_phone="NULL",
                      owner_user_id=q(o["sub"]), owner_phone=q(o["phone"]), terms_version=q("2026-11-25"),
                      terms_accepted_at=ago(60 - int(n)), created_at=ago(60 - int(n)), updated_at=ago(1)))
-rows.append(dict(org_id=q("DEMO-PLATFORM"), org_type=q("AGENCY"), display_name=q("Atlas — équipe plateforme"), verified=q(True),
+rows.append(dict(org_id=q("DEMO-PLATFORM"), org_type=q("PLATFORM"), display_name=q("Atlas — équipe plateforme"), verified=q(True),
                  city="NULL", contact_phone="NULL",
                  owner_user_id="NULL", owner_phone="NULL", terms_version="NULL", terms_accepted_at="NULL", created_at=ago(500), updated_at=ago(1)))
 insert("organization", rows)

@@ -140,6 +140,9 @@ describe('AnnoncePublicationPanelComponent', () => {
     expect(qualityVariant(10)).toBe('error');
     expect(serverMessage({ error: { detail: 'PUBLICATION_BLOCKED: Manque : Ville' } }, 'x')).toBe('Manque : Ville');
     expect(serverMessage({}, 'Erreur')).toBe('Erreur');
+    // Erreur sans motif : le message de l'écran, pas le texte anglais par défaut du serveur.
+    expect(serverMessage({ error: { detail: 'Request failed' } }, 'Le parrainage n’a pas pu être chargé.'))
+      .toBe('Le parrainage n’a pas pu être chargé.');
     // Sans code en capitales, le message reste entier malgré ses deux-points.
     expect(serverMessage({ error: { detail: 'Meta refuse le jeton d\'accès : il est expiré.' } }, 'x'))
       .toBe('Meta refuse le jeton d\'accès : il est expiré.');

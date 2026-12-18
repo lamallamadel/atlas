@@ -62,6 +62,11 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                         count(
                                 "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'OWN-DEMO%' AND org_type = 'OWNER'"))
                 .isEqualTo(10);
+        // L'équipe Atlas n'est pas une agence : ni parrainage, ni compteur d'agences du portail.
+        assertThat(
+                        count(
+                                "SELECT COUNT(*) FROM organization WHERE org_id = 'DEMO-PLATFORM' AND org_type = 'PLATFORM'"))
+                .isEqualTo(1);
         assertThat(
                         count(
                                 "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'DEMO-%' AND verified = FALSE"))
