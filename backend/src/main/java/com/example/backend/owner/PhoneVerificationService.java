@@ -23,6 +23,9 @@ public class PhoneVerificationService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /** Canal d'une demande enregistrée sans envoi (numéro sans compte, envoi en échec). */
+    static final String NOT_SENT = "NONE";
+
     private final PhoneVerificationRepository repository;
     private final PasswordEncoder passwordEncoder;
     private final OtpSender sender;
@@ -51,6 +54,20 @@ public class PhoneVerificationService {
     /** Envoie un code ; renvoie le canal utilisé. */
     @Transactional
     public String send(String phone, String purpose, String ipAddress) {
+        return issue(phone, purpose, ipAddress, true);
+    }
+
+    /**
+     * Comme {@link #send}, sans rien envoyer : mêmes limites et même enregistrement, avec un code
+     * que personne ne connaît. Une demande pour un numéro sans compte se comporte ainsi comme une
+     * vraie (mêmes 429), sans révéler qu'il n'y a pas de compte.
+     */
+    @Transactional
+    public void recordWithoutSending(String phone, String purpose, String ipAddress) {
+        issue(phone, purpose, ipAddress, false);
+    }
+
+    private String issue(String phone, String purpose, String ipAddress, boolean deliver) {
         LocalDateTime now = LocalDateTime.now();
         if (repository.countByPhoneAndPurposeAndCreatedAtAfter(phone, purpose, now.minusMinutes(15))
                 >= maxPerPhone) {
@@ -69,7 +86,7 @@ public class PhoneVerificationService {
         v.setAttempts(0);
         v.setExpiresAt(now.plusMinutes(ttlMinutes));
         v.setIpAddress(ipAddress);
-        v.setChannel(sender.send(phone, code));
+        v.setChannel(deliver ? sender.send(phone, code) : NOT_SENT);
         repository.save(v);
         return v.getChannel();
     }

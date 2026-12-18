@@ -19,6 +19,8 @@ describe('safeReturnUrl', () => {
     expect(safeReturnUrl('/login?state=expiree')).toBeNull();
     expect(safeReturnUrl('/auth/callback?code=x')).toBeNull();
     expect(safeReturnUrl('/access-denied?raison=agence')).toBeNull();
+    // « Se reconnecter » depuis cette page ne doit pas y ramener.
+    expect(safeReturnUrl('/session-expired')).toBeNull();
   });
 
   it('refuse le vide', () => {

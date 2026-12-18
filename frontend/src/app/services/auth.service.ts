@@ -3,6 +3,7 @@ import { isPlatformOnly } from './agency-role';
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
 import { OAuthService, AuthConfig } from 'angular-oauth2-oidc';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { decodeBase64Url } from '../utils/base64url';
 import { AtlasTokenStorage } from './auth-token-storage';
@@ -363,8 +364,9 @@ export class AuthService implements OnDestroy {
 
   /**
    * Renouvelle les jetons par le refresh token partagé, une seule fois à la fois dans l'onglet et
-   * entre les onglets. Sous le verrou, un jeton déjà renouvelé par un autre onglet suffit. Un refus
-   * de Keycloak efface la chaîne (session perdue).
+   * entre les onglets. Sous le verrou, un jeton déjà renouvelé par un autre onglet suffit. Seul un
+   * refus de Keycloak (400/401 : jeton expiré, révoqué ou réutilisé) efface la chaîne ; une panne
+   * réseau ou un Keycloak lent la garde pour un nouvel essai.
    */
   refreshTokens(force = false): Promise<boolean> {
     if (!this.refreshing) {
@@ -382,8 +384,12 @@ export class AuthService implements OnDestroy {
           this.broadcastTokens();
           return true;
         } catch (err) {
-          console.warn('[AuthService] Token refresh refused:', err);
-          this.storage.removeItem('refresh_token');
+          if (AuthService.refusedByKeycloak(err)) {
+            console.warn('[AuthService] Token refresh refused:', err);
+            this.storage.removeItem('refresh_token');
+          } else {
+            console.warn('[AuthService] Token refresh failed, kept for a retry:', err);
+          }
           return false;
         }
       }).finally(() => {
@@ -391,6 +397,25 @@ export class AuthService implements OnDestroy {
       });
     }
     return this.refreshing;
+  }
+
+  private static refusedByKeycloak(err: unknown): boolean {
+    return err instanceof HttpErrorResponse && (err.status === 400 || err.status === 401);
+  }
+
+  /**
+   * Pour les gardes de route : `true` si la session est utilisable, en renouvelant d'abord un jeton
+   * d'accès expiré (Keycloak, 5 min) tant que le refresh token est là — une page lue sans clic
+   * pendant plus de 5 min ne renvoie pas vers la connexion.
+   */
+  sessionReady(): boolean | Promise<boolean> {
+    if (this.isAuthenticated()) {
+      return true;
+    }
+    if (!this.isOidcMode() || !this.storage.getItem('refresh_token')) {
+      return false;
+    }
+    return this.refreshTokens();
   }
 
   private accessTokenValidFor(ms: number): boolean {

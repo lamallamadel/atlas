@@ -328,6 +328,30 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         verify(ownerDirectory, never()).resetPassword(any(), any());
     }
 
+    /** Mêmes limites pour un numéro inscrit ou non : le 429 ne révèle pas les comptes. */
+    @Test
+    void aRegisteredAndAnUnknownNumberHitTheSameLimit() throws Exception {
+        signup("0661223344");
+        for (String phone : List.of("0661223344", "0699887766")) {
+            for (int i = 0; i < 3; i++) {
+                postJson(RESET + "/start", Map.of("phone", phone)).andExpect(status().isAccepted());
+            }
+            postJson(RESET + "/start", Map.of("phone", phone))
+                    .andExpect(status().isTooManyRequests());
+        }
+    }
+
+    @Test
+    void aFailedSmsAnswersLikeASentOne() throws Exception {
+        signup("0661223344");
+        org.mockito.Mockito.when(otpSender.send(any(), any()))
+                .thenThrow(new IllegalStateException("fournisseur SMS indisponible"));
+
+        postJson(RESET + "/start", Map.of("phone", "0661223344"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("CODE_SENT_IF_ACCOUNT"));
+    }
+
     @Test
     void aPasswordRefusedByTheDirectoryIsReportedAsSuch() throws Exception {
         signup("0661223344");

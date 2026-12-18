@@ -15,7 +15,13 @@ export class RoleGuard implements CanActivate {
   canActivate(
     route: ActivatedRouteSnapshot,
     state?: RouterStateSnapshot
-  ): boolean | UrlTree {
+  ): boolean | UrlTree | Promise<boolean | UrlTree> {
+    // Lancée en même temps qu'AuthGuard : les rôles se lisent après le renouvellement du jeton.
+    const ready = this.authService.sessionReady();
+    return ready instanceof Promise ? ready.then(() => this.decide(route, state)) : this.decide(route, state);
+  }
+
+  private decide(route: ActivatedRouteSnapshot, state?: RouterStateSnapshot): boolean | UrlTree {
     const requiredRoles = route.data['roles'] as string[];
 
     if (!requiredRoles || requiredRoles.length === 0) {

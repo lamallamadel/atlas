@@ -4,7 +4,7 @@
  */
 
 /** Pages qui ne peuvent pas servir d'adresse de retour (on y bouclerait). */
-const NOT_A_RETURN = ['/login', '/auth/callback', '/access-denied'];
+const NOT_A_RETURN = ['/login', '/auth/callback', '/access-denied', '/session-expired'];
 
 /**
  * Adresse de retour sûre : un chemin de l'application (commence par un seul « / »), jamais une autre
