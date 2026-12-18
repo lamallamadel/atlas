@@ -56,6 +56,18 @@ public final class CurrentUser {
         return id();
     }
 
+    /** Adresse e-mail du jeton, s'il en porte une. */
+    public static Optional<String> email() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken token) {
+            String v = token.getToken().getClaimAsString("email");
+            if (v != null && !v.isBlank()) {
+                return Optional.of(v);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Vrai si l'utilisateur a l'un de ces rôles ({@code ADMIN}, {@code MANAGER}…). */
     public static boolean hasAnyRole(String... roles) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

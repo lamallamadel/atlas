@@ -164,11 +164,16 @@ public class IntegrationConnection extends BaseEntity {
         }
         if (next == ConnectionStatus.CONNECTEE || next == ConnectionStatus.INCOMPLETE) {
             reconnectNotifiedAt = null;
-            failureCount = 0;
-            failingSince = null;
-            nextAttemptAt = null;
-            lastErrorCode = null;
+            clearFailures();
         }
+    }
+
+    /** Appel réussi : plus d'erreur passagère en cours. */
+    public void clearFailures() {
+        failureCount = 0;
+        failingSince = null;
+        nextAttemptAt = null;
+        lastErrorCode = null;
     }
 
     /** Fin d'une suspension par l'équipe Atlas : l'état d'avant revient. */
