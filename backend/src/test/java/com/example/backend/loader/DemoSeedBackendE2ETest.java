@@ -446,4 +446,26 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.statusCode").value("CRM_OFFER_RECEIVED"))
                 .andExpect(jsonPath("$.transitions[*].statusCode", hasItem("CRM_NEGOTIATION")));
     }
+
+    /** Agenda et rapports de l'agence de démonstration : lus à chaque ouverture en local. */
+    @Test
+    void agendaEtRapportsSOuvrent() throws Exception {
+        mockMvc.perform(
+                        as(
+                                get("/api/v1/appointments").param("size", "100"),
+                                "DEMO-DETROIT",
+                                "demo-detroit-directeur",
+                                "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()", greaterThanOrEqualTo(1)));
+        for (String report : new String[] {"kpi", "analytics"}) {
+            mockMvc.perform(
+                            as(
+                                    get("/api/v1/reports/" + report),
+                                    "DEMO-DETROIT",
+                                    "demo-detroit-directeur",
+                                    "ADMIN"))
+                    .andExpect(status().isOk());
+        }
+    }
 }

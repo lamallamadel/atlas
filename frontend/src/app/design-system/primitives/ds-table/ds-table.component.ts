@@ -33,7 +33,8 @@ export interface DsRowAction<T = Record<string, any>> {
   standalone: true,
   imports: [CommonModule, DsSkeletonComponent, DsButtonComponent, DsIconComponent, NgTemplateOutlet],
   template: `
-    <div class="ds-table-wrap" [class.ds-table-wrap--bordered]="bordered">
+    <div class="ds-table-wrap" [class.ds-table-wrap--bordered]="bordered"
+      [attr.tabindex]="scrollable ? 0 : null" [attr.role]="scrollable ? 'region' : null" [attr.aria-label]="scrollable ? label : null">
       <table class="ds-table" [attr.aria-label]="label">
         <thead class="ds-table__head">
           <tr>
@@ -186,6 +187,8 @@ export class DsTableComponent<T extends Record<string, any> = Record<string, any
   @Input() loadingRowCount = 5;
   @Input() bordered = false;
   @Input() rowClickable = false;
+  /** Tableau large sans ligne cliquable : se fait défiler au clavier sur petit écran (WCAG 2.1.1). */
+  @Input() scrollable = false;
   @Input() label = 'Tableau de données';
   @Input() emptyMessage = 'Aucune donnée disponible';
   @Input() sortColumn = '';

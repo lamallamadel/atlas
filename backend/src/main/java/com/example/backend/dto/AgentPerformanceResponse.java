@@ -24,6 +24,7 @@ public class AgentPerformanceResponse {
 
     public static class AgentMetrics {
         private String agentId;
+        private String agentName;
         private Double averageResponseTimeHours;
         private Long messagesSent;
         private Long appointmentsScheduled;
@@ -55,6 +56,15 @@ public class AgentPerformanceResponse {
 
         public void setAgentId(String agentId) {
             this.agentId = agentId;
+        }
+
+        /** Nom de l'agent ; {@code null} pour la ligne des dossiers sans agent. */
+        public String getAgentName() {
+            return agentName;
+        }
+
+        public void setAgentName(String agentName) {
+            this.agentName = agentName;
         }
 
         public Double getAverageResponseTimeHours() {

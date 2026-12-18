@@ -1,375 +1,85 @@
 <div class="pro-page ds-form-stack">
-  <ds-page-header
-    eyebrow="Pilotage"
-    titleAccent="Rapports"
-    description="Les indicateurs de l'agence et l'évolution de vos dossiers.">
-    
-    <div slot="actions" class="header-controls">
-      <div class="date-filter" role="group" aria-label="Date range selector">
-        <label class="obs-date-field">
-          <span class="obs-date-field__label">Du</span>
-          <input
-            type="date"
-            class="obs-date-input"
-            [(ngModel)]="dateFrom"
-            (change)="applyDateFilter()" />
-        </label>
-        <label class="obs-date-field">
-          <span class="obs-date-field__label">Au</span>
-          <input
-            type="date"
-            class="obs-date-input"
-            [(ngModel)]="dateTo"
-            (change)="applyDateFilter()" />
-        </label>
-
-        <ds-button prefixIcon="filter"
-          class="apply-filter-btn"
-          variant="marine"
-          size="md"
-          ariaLabel="Appliquer le filtre"
-          (dsClick)="applyDateFilter()">
-          Filtrer
-        </ds-button>
-      </div>
-
-      <div class="export-controls">
-        <ds-button
-          variant="ghost"
-          size="md"
-          ariaLabel="Exporter en CSV"
-          [disabled]="loading || !analyticsData || exportingCSV || exportingPDF"
-          (dsClick)="exportToCSV()">
-          @if (!exportingCSV) {
-            <ds-icon name="table" [size]="16" />
-          }
-          @if (exportingCSV) {
-            <ds-skeleton variant="circle" width="20px" height="20px" style="display: inline-block" />
-          }
-          <span [style.margin-left.px]="exportingCSV ? 8 : 0">{{ exportingCSV ? 'Export en cours...' : 'CSV' }}</span>
-        </ds-button>
-        <ds-button
-          variant="ghost"
-          size="md"
-          ariaLabel="Exporter en PDF"
-          [disabled]="loading || !analyticsData || exportingPDF || exportingCSV"
-          (dsClick)="exportToPDF()">
-          @if (!exportingPDF) {
-            <ds-icon name="download" [size]="16" />
-          }
-          @if (exportingPDF) {
-            <ds-skeleton variant="circle" width="20px" height="20px" style="display: inline-block" />
-          }
-          <span [style.margin-left.px]="exportingPDF ? 8 : 0">{{ exportingPDF ? 'Export en cours...' : 'PDF' }}</span>
-        </ds-button>
-      </div>
-    </div>
+  <ds-page-header eyebrow="Pilotage" titleAccent="Rapports" description="Les dossiers reçus sur la période : où ils en sont, qui les suit et d’où ils viennent.">
+    <ng-container slot="actions">
+      <ds-button variant="ghost" size="md" prefixIcon="table" [loading]="exporting() === 'csv'" [disabled]="!data() || loading()" (dsClick)="exportCsv()">Exporter en CSV</ds-button>
+      <ds-button variant="ghost" size="md" prefixIcon="download" [loading]="exporting() === 'pdf'" [disabled]="!data() || loading()" (dsClick)="exportPdf()">Exporter en PDF</ds-button>
+    </ng-container>
   </ds-page-header>
 
-  @if (loading) {
-    <div class="loading-container">
-      <app-loading-skeleton variant="dashboard-kpi" aria-label="Loading analytics data"></app-loading-skeleton>
-      <app-loading-skeleton variant="card" [rows]="3" style="margin-top: 24px" aria-label="Loading charts"></app-loading-skeleton>
+  <div class="pro-bar">
+    <div class="rpt-periods" role="group" aria-label="Période">
+      @for (p of periods; track p.days) {
+        <ds-filter-chip [active]="days() === p.days" (toggled)="selectPeriod(p.days)">{{ p.label }}</ds-filter-chip>
+      }
+    </div>
+    <div class="pro-tools">
+      <button type="button" class="pro-tool" [attr.aria-expanded]="datesOpen()" aria-controls="rpt-dates" (click)="datesOpen.set(!datesOpen())">
+        <ds-icon name="calendar" [size]="16" aria-hidden="true"></ds-icon>Choisir les dates
+      </button>
+    </div>
+  </div>
+
+  @if (datesOpen()) {
+    <div class="pro-filters" id="rpt-dates" role="group" aria-label="Dates">
+      <ds-input label="Du" type="date" [ngModel]="from()" (ngModelChange)="setDates($event, to())"></ds-input>
+      <ds-input label="Au" type="date" [ngModel]="to()" (ngModelChange)="setDates(from(), $event)" [error]="datesError()"></ds-input>
     </div>
   }
 
-  @if (error) {
-    <div class="error-message" role="alert" aria-live="assertive">
-      <ds-card [pad]="false" [elevation]="'xs'">
-        <div class="rpt-card-body">
-          <ds-icon class="rpt-error-icon" name="alert-circle" [size]="24" ariaLabel="Erreur" />
-          <p>{{ error }}</p>
-        </div>
+  @if (error()) {
+    <div class="pro-failed" role="alert">
+      <p>{{ error() }}</p>
+      @if (!data()) { <ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button> }
+    </div>
+  }
+
+  @if (loading() && !data()) {
+    <div class="rpt-kpis">
+      @for (i of [1, 2, 3, 4]; track i) { <ds-kpi-card label="" [loading]="true"></ds-kpi-card> }
+    </div>
+    <ds-skeleton variant="rect" width="100%" height="320px"></ds-skeleton>
+  } @else if (data() && kpi(); as k) {
+    @if (totals().received === 0) {
+      <ds-card elevation="xs">
+        <ds-empty-state icon="chart" title="Aucun dossier reçu sur la période" description="Choisissez une période plus longue."></ds-empty-state>
       </ds-card>
-    </div>
-  }
-
-  @if (!loading && !error) {
-    <div class="dashboard-content">
-      <section class="kpi-cards" aria-label="Key performance indicators" role="list">
-        <ds-card [pad]="true" elevation="xs" class="kpi-card" role="listitem" [attr.aria-label]="'Average response time: ' + (kpiReport?.averageResponseTimeHours?.toFixed(2) || 0) + ' hours'">
-          <div class="rpt-card-header">
-            <ds-icon class="kpi-icon kpi-icon--marine" name="clock" [size]="24" />
-            <div class="rpt-card-title">
-              <h3>Avg Response Time</h3>
-            </div>
-          </div>
-          <div class="kpi-value" aria-live="polite">{{ kpiReport?.averageResponseTimeHours?.toFixed(2) || 0 }}</div>
-          <div class="kpi-unit" aria-hidden="true">hours</div>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs" class="kpi-card" role="listitem" [attr.aria-label]="'Appointment show rate: ' + (kpiReport?.appointmentShowRate?.toFixed(1) || 0) + ' percent'">
-          <div class="rpt-card-header">
-            <ds-icon class="kpi-icon kpi-icon--primary" name="calendar" [size]="24" />
-            <div class="rpt-card-title">
-              <h3>Appointment Show Rate</h3>
-            </div>
-          </div>
-          <div class="kpi-value" aria-live="polite">{{ kpiReport?.appointmentShowRate?.toFixed(1) || 0 }}%</div>
-          <div class="kpi-unit" aria-hidden="true">completed</div>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs" class="kpi-card" role="listitem" [attr.aria-label]="'Pipeline velocity: ' + (kpiReport?.pipelineVelocityDays?.toFixed(1) || 0) + ' days to close'">
-          <div class="rpt-card-header">
-            <ds-icon class="kpi-icon kpi-icon--warning" name="gauge" [size]="24" />
-            <div class="rpt-card-title">
-              <h3>Pipeline Velocity</h3>
-            </div>
-          </div>
-          <div class="kpi-value" aria-live="polite">{{ kpiReport?.pipelineVelocityDays?.toFixed(1) || 0 }}</div>
-          <div class="kpi-unit" aria-hidden="true">days to close</div>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs" class="kpi-card" role="listitem" [attr.aria-label]="'Overall conversion rate: ' + (pipelineSummary?.overallConversionRate?.toFixed(1) || 0) + ' percent'">
-          <div class="rpt-card-header">
-            <ds-icon class="kpi-icon kpi-icon--success" name="trending-up" [size]="24" />
-            <div class="rpt-card-title">
-              <h3>Overall Conversion</h3>
-            </div>
-          </div>
-          <div class="kpi-value" aria-live="polite">{{ pipelineSummary?.overallConversionRate?.toFixed(1) || 0 }}%</div>
-          <div class="kpi-unit" aria-hidden="true">win rate</div>
-        </ds-card>
-      </section>
-
-      <div class="charts-grid">
-        <ds-card [pad]="true" elevation="xs" [hover]="true" [interactive]="true" class="chart-card"
-          [attr.title]="'Click on a stage to view filtered dossiers'">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="filter" [size]="20" />
-              Conversion Funnel by Stage
-            </div>
-            <span class="rpt-chart-menu-origin" cdkOverlayOrigin #funnelChartMenuOrigin="cdkOverlayOrigin">
-              <button type="button" class="rpt-menu-trigger" (click)="toggleChartMenu('funnel')"
-                [attr.aria-expanded]="chartMenu.funnel" aria-haspopup="menu" aria-controls="rpt-funnel-chart-menu"
-                aria-label="Chart options">
-                <ds-icon name="more-vertical" [size]="20" aria-hidden="true" />
-              </button>
-            </span>
-            <ng-template
-              cdkConnectedOverlay
-              [cdkConnectedOverlayOrigin]="funnelChartMenuOrigin"
-              [cdkConnectedOverlayOpen]="chartMenu.funnel"
-              [cdkConnectedOverlayPositions]="chartMenuPositions"
-              [cdkConnectedOverlayScrollStrategy]="chartMenuScrollStrategy"
-              [cdkConnectedOverlayHasBackdrop]="true"
-              [cdkConnectedOverlayBackdropClass]="'rpt-chart-menu-backdrop'"
-              (backdropClick)="closeAllChartMenus()"
-              (detach)="closeAllChartMenus()"
-              (overlayKeydown)="$event.key === 'Escape' && closeAllChartMenus()">
-              <div id="rpt-funnel-chart-menu" class="rpt-chart-menu-dropdown" role="menu">
-                <button type="button" class="rpt-chart-menu-item" role="menuitem" (click)="exportToCSV()">
-                  <ds-icon name="download" [size]="16" aria-hidden="true" />
-                  Export Data
-                </button>
-              </div>
-            </ng-template>
-          </div>
-          <div class="chart-container">
-            <canvas
-              #conversionFunnelCanvas
-              baseChart
-              [data]="conversionFunnelChartData"
-              [options]="conversionFunnelChartOptions"
-              [type]="conversionFunnelChartType">
-            </canvas>
-          </div>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs" class="chart-card">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="users" [size]="20" />
-              Agent Performance Comparison
-            </div>
-            <span class="rpt-chart-menu-origin" cdkOverlayOrigin #agentChartMenuOrigin="cdkOverlayOrigin">
-              <button type="button" class="rpt-menu-trigger" (click)="toggleChartMenu('agent')"
-                [attr.aria-expanded]="chartMenu.agent" aria-haspopup="menu" aria-controls="rpt-agent-chart-menu"
-                aria-label="Chart options">
-                <ds-icon name="more-vertical" [size]="20" aria-hidden="true" />
-              </button>
-            </span>
-            <ng-template
-              cdkConnectedOverlay
-              [cdkConnectedOverlayOrigin]="agentChartMenuOrigin"
-              [cdkConnectedOverlayOpen]="chartMenu.agent"
-              [cdkConnectedOverlayPositions]="chartMenuPositions"
-              [cdkConnectedOverlayScrollStrategy]="chartMenuScrollStrategy"
-              [cdkConnectedOverlayHasBackdrop]="true"
-              [cdkConnectedOverlayBackdropClass]="'rpt-chart-menu-backdrop'"
-              (backdropClick)="closeAllChartMenus()"
-              (detach)="closeAllChartMenus()"
-              (overlayKeydown)="$event.key === 'Escape' && closeAllChartMenus()">
-              <div id="rpt-agent-chart-menu" class="rpt-chart-menu-dropdown" role="menu">
-                <button type="button" class="rpt-chart-menu-item" role="menuitem" (click)="exportToCSV()">
-                  <ds-icon name="download" [size]="16" aria-hidden="true" />
-                  Export Data
-                </button>
-              </div>
-            </ng-template>
-          </div>
-          <div class="chart-container">
-            <canvas
-              #agentPerformanceCanvas
-              baseChart
-              [data]="agentPerformanceChartData"
-              [options]="agentPerformanceChartOptions"
-              [type]="agentPerformanceChartType">
-            </canvas>
-          </div>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs" class="chart-card chart-card-wide">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="chart" [size]="20" />
-              Revenue Forecast Over Time
-            </div>
-            <span class="rpt-chart-menu-origin" cdkOverlayOrigin #revenueChartMenuOrigin="cdkOverlayOrigin">
-              <button type="button" class="rpt-menu-trigger" (click)="toggleChartMenu('revenue')"
-                [attr.aria-expanded]="chartMenu.revenue" aria-haspopup="menu" aria-controls="rpt-revenue-chart-menu"
-                aria-label="Chart options">
-                <ds-icon name="more-vertical" [size]="20" aria-hidden="true" />
-              </button>
-            </span>
-            <ng-template
-              cdkConnectedOverlay
-              [cdkConnectedOverlayOrigin]="revenueChartMenuOrigin"
-              [cdkConnectedOverlayOpen]="chartMenu.revenue"
-              [cdkConnectedOverlayPositions]="chartMenuPositions"
-              [cdkConnectedOverlayScrollStrategy]="chartMenuScrollStrategy"
-              [cdkConnectedOverlayHasBackdrop]="true"
-              [cdkConnectedOverlayBackdropClass]="'rpt-chart-menu-backdrop'"
-              (backdropClick)="closeAllChartMenus()"
-              (detach)="closeAllChartMenus()"
-              (overlayKeydown)="$event.key === 'Escape' && closeAllChartMenus()">
-              <div id="rpt-revenue-chart-menu" class="rpt-chart-menu-dropdown" role="menu">
-                <button type="button" class="rpt-chart-menu-item" role="menuitem" (click)="exportToCSV()">
-                  <ds-icon name="download" [size]="16" aria-hidden="true" />
-                  Export Data
-                </button>
-              </div>
-            </ng-template>
-          </div>
-          <div class="chart-container">
-            <canvas
-              #revenueForecastCanvas
-              baseChart
-              [data]="revenueForecastChartData"
-              [options]="revenueForecastChartOptions"
-              [type]="revenueForecastChartType">
-            </canvas>
-          </div>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs" [hover]="true" [interactive]="true" class="chart-card"
-          [attr.title]="'Click on a source to view filtered dossiers'">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="pie-chart" [size]="20" />
-              Lead Sources Distribution
-            </div>
-            <span class="rpt-chart-menu-origin" cdkOverlayOrigin #sourceChartMenuOrigin="cdkOverlayOrigin">
-              <button type="button" class="rpt-menu-trigger" (click)="toggleChartMenu('source')"
-                [attr.aria-expanded]="chartMenu.source" aria-haspopup="menu" aria-controls="rpt-source-chart-menu"
-                aria-label="Chart options">
-                <ds-icon name="more-vertical" [size]="20" aria-hidden="true" />
-              </button>
-            </span>
-            <ng-template
-              cdkConnectedOverlay
-              [cdkConnectedOverlayOrigin]="sourceChartMenuOrigin"
-              [cdkConnectedOverlayOpen]="chartMenu.source"
-              [cdkConnectedOverlayPositions]="chartMenuPositions"
-              [cdkConnectedOverlayScrollStrategy]="chartMenuScrollStrategy"
-              [cdkConnectedOverlayHasBackdrop]="true"
-              [cdkConnectedOverlayBackdropClass]="'rpt-chart-menu-backdrop'"
-              (backdropClick)="closeAllChartMenus()"
-              (detach)="closeAllChartMenus()"
-              (overlayKeydown)="$event.key === 'Escape' && closeAllChartMenus()">
-              <div id="rpt-source-chart-menu" class="rpt-chart-menu-dropdown" role="menu">
-                <button type="button" class="rpt-chart-menu-item" role="menuitem" (click)="exportToCSV()">
-                  <ds-icon name="download" [size]="16" aria-hidden="true" />
-                  Export Data
-                </button>
-              </div>
-            </ng-template>
-          </div>
-          <div class="chart-container">
-            <canvas
-              #leadSourceCanvas
-              baseChart
-              [data]="leadSourceChartData"
-              [options]="leadSourceChartOptions"
-              [type]="leadSourceChartType">
-            </canvas>
-          </div>
-        </ds-card>
+    } @else {
+      <div class="rpt-kpis" [class.pro-busy]="loading()" [attr.aria-busy]="loading()">
+        <ds-kpi-card label="Dossiers gagnés" [value]="totals().won" [delta]="totals().received < minSample ? 'sur ' + totals().received + ' reçus' : rate(totals().won, totals().received) + ' des ' + totals().received + ' reçus'"></ds-kpi-card>
+        <ds-kpi-card label="Première réponse" [value]="delay(k.averageResponseTimeHours)" [delta]="k.averageResponseTimeHours === null ? 'aucun message envoyé' : 'en moyenne, au premier message'"></ds-kpi-card>
+        <ds-kpi-card label="Rendez-vous honorés" [value]="percent(k.appointmentShowRate)" [delta]="k.appointmentShowRate === null ? 'aucun rendez-vous terminé' : 'terminés plutôt qu’annulés'"></ds-kpi-card>
+        <ds-kpi-card label="Délai moyen d’un gain" [value]="duration(k.pipelineVelocityDays)" [delta]="k.pipelineVelocityDays === null ? 'aucun dossier gagné' : 'de l’arrivée à la clôture'"></ds-kpi-card>
       </div>
 
-      <div class="detailed-metrics">
-        <ds-card [pad]="true" elevation="xs" class="metrics-card">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="bars-asc" [size]="20" />
-              Agent Performance Details
-            </div>
-          </div>
-          <div class="rpt-table-body">
-            <ds-table
-              [columns]="agentDetailColumns"
-              [rows]="agentDetailRows"
-              [bordered]="true"
-              label="Agent performance details"
-              emptyMessage="Aucune donnée"
-              [trackBy]="trackByAgentDetail">
-            </ds-table>
-          </div>
+      <div class="rpt-grid" [class.pro-busy]="loading()">
+        <ds-card class="rpt-card rpt-card--wide" elevation="xs">
+          <h2>Nouveaux dossiers</h2>
+          <p class="pro-muted">Dossiers reçus, à leur date d’arrivée.</p>
+          <div class="rpt-chart" style="height: 220px"><canvas baseChart type="line" role="img" aria-label="Courbe des nouveaux dossiers sur la période" [data]="newChart()" [options]="newOptions()"></canvas></div>
         </ds-card>
 
-        <ds-card [pad]="true" elevation="xs" class="metrics-card">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="search" [size]="20" />
-              Lead Sources Breakdown
-            </div>
-          </div>
-          <div class="rpt-table-body">
-            <ds-table
-              [columns]="leadSourceColumns"
-              [rows]="leadSourceRows"
-              [rowClickable]="true"
-              [bordered]="true"
-              label="Lead sources"
-              emptyMessage="Aucune donnée"
-              [trackBy]="trackByLeadSourceRow"
-              (rowClick)="onLeadSourceRowClick($event)">
-            </ds-table>
-          </div>
+        <ds-card class="rpt-card" elevation="xs">
+          <h2>Dossiers par étape</h2>
+          <p class="pro-muted">Étape actuelle de chaque dossier. Cliquez pour ouvrir la liste.</p>
+          <div class="rpt-chart" [style.height.px]="barHeight(stageRows().length, 34)"><canvas baseChart type="bar" role="img" aria-label="Dossiers par étape, détaillés dans le tableau qui suit" [data]="stageChart()" [options]="stageOptions()"></canvas></div>
+          <ds-table label="Dossiers par étape" [columns]="stageColumns" [rows]="stageRows()" [rowClickable]="true" (rowClick)="openStage($event['code'])"></ds-table>
         </ds-card>
 
-        <ds-card [pad]="true" elevation="xs" class="metrics-card chart-card-wide">
-          <div class="rpt-card-header">
-            <div class="rpt-card-title">
-              <ds-icon class="chart-icon" name="chart" [size]="20" />
-              Conversion Funnel Metrics
-            </div>
-          </div>
-          <div class="rpt-table-body">
-            <ds-table
-              [columns]="funnelColumns"
-              [rows]="funnelRows"
-              [rowClickable]="true"
-              [bordered]="true"
-              label="Conversion funnel metrics"
-              emptyMessage="Aucune donnée"
-              [trackBy]="trackByFunnelRow"
-              (rowClick)="onFunnelRowClick($event)">
-            </ds-table>
-          </div>
+        <ds-card class="rpt-card" elevation="xs">
+          <h2>Origine des dossiers</h2>
+          <p class="pro-muted">D’où viennent les clients. Cliquez pour ouvrir la liste.</p>
+          <div class="rpt-chart" [style.height.px]="barHeight(sourceRows().length, 34)"><canvas baseChart type="bar" role="img" aria-label="Origine des dossiers, détaillée dans le tableau qui suit" [data]="sourceChart()" [options]="sourceOptions()"></canvas></div>
+          <ds-table label="Origine des dossiers" [columns]="sourceColumns" [rows]="sourceRows()" [rowClickable]="true" (rowClick)="openSource($event['code'])"></ds-table>
+        </ds-card>
+
+        <ds-card class="rpt-card rpt-card--wide" elevation="xs">
+          <h2>Dossiers par agent</h2>
+          <p class="pro-muted">Dossiers confiés à chaque agent, et ceux qu’il a gagnés.</p>
+          <div class="rpt-chart" [style.height.px]="barHeight(agentRows().length, 52)"><canvas baseChart type="bar" role="img" aria-label="Dossiers par agent, détaillés dans le tableau qui suit" [data]="agentChart()" [options]="agentOptions()"></canvas></div>
+          <ds-table label="Dossiers par agent" [scrollable]="true" [columns]="agentColumns" [rows]="agentRows()"></ds-table>
         </ds-card>
       </div>
-    </div>
+      <p class="pro-muted">Un taux de gain n’est donné qu’à partir de {{ minSample }} dossiers ; « — » sinon.</p>
+    }
   }
 </div>

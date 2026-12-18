@@ -1,110 +1,55 @@
 <div class="pro-page ds-form-stack">
-  <ds-page-header
-    eyebrow="Activité"
-    titleAccent="Agenda"
-    description="Vos rendez-vous et visites, au jour, à la semaine ou au mois.">
+  <ds-page-header eyebrow="Activité" titleAccent="Agenda" description="Vos rendez-vous et visites, au jour, à la semaine ou au mois.">
+    <ng-container slot="actions">
+      <ds-button variant="ghost" size="md" prefixIcon="refresh" [disabled]="isLoading" (dsClick)="refreshCalendar()">Actualiser</ds-button>
+      <ds-button variant="ghost" size="md" prefixIcon="download" [disabled]="isLoading" title="Fichier .ics pour Google Agenda ou Outlook" (dsClick)="exportToICal()">Exporter</ds-button>
+    </ng-container>
   </ds-page-header>
 
-  <ds-card class="calendar-card" [pad]="false" [elevation]="'sm'">
-    <div class="calendar-card-header">
-      <div class="calendar-tabs-wrapper">
-        <ds-tabs [tabs]="viewTabs" [activeTab]="activeTab" (tabChange)="onTabChange($event)"></ds-tabs>
-      </div>
-      
-      <div class="header-actions">
-        <ds-button
-          variant="icon"
-          size="sm"
-          [disabled]="isLoading"
-          ariaLabel="Actualiser"
-          [attr.title]="'Actualiser'"
-          (dsClick)="refreshCalendar()">
-          <ds-icon name="refresh" [size]="20" aria-hidden="true" />
-        </ds-button>
-        <ds-button prefixIcon="download"
-          variant="marine"
-          size="md"
-          [disabled]="isLoading"
-          (dsClick)="exportToICal()">
-          Exporter iCal
-        </ds-button>
+  <div class="pro-bar">
+    <ds-filter-bar label="des rendez-vous" [showSearch]="false" [filters]="statusFilters" [activeFilter]="filterByStatus ?? ''"
+      (filterChange)="onFilterByStatusChange($any($event) || null)"></ds-filter-bar>
+    <div class="pro-tools">
+      <button type="button" class="pro-tool" [attr.aria-expanded]="filtersOpen" aria-controls="cal-filters" (click)="filtersOpen = !filtersOpen">
+        <ds-icon name="filter" [size]="16" aria-hidden="true"></ds-icon>{{ filterByAssignedTo ? 'Filtres (1)' : 'Filtres' }}
+      </button>
+      <div class="pro-view" role="group" aria-label="Affichage">
+        <button type="button" [attr.aria-pressed]="display === 'calendar'" (click)="display = 'calendar'"><ds-icon name="calendar" [size]="16" aria-hidden="true"></ds-icon>Calendrier</button>
+        <button type="button" [attr.aria-pressed]="display === 'list'" (click)="display = 'list'"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
       </div>
     </div>
+  </div>
 
-    <div class="calendar-card-body">
-      <div class="filters-section">
-        <div class="filter-group">
-          <ds-select
-            label="Assigné à"
-            [options]="assigneeOptions"
-            [(ngModel)]="filterByAssignedTo"
-            (ngModelChange)="updateCalendarEvents()"
-            prefixIcon="user">
-          </ds-select>
-        </div>
-
-        <div class="filter-group">
-          <ds-select
-            label="Statut"
-            [options]="statusOptions"
-            [(ngModel)]="filterByStatus"
-            (ngModelChange)="loadAppointments()"
-            prefixIcon="filter">
-          </ds-select>
-        </div>
-      </div>
-
-      <div class="legend-section">
-        <div class="legend-title">Légende :</div>
-        <div class="legend-items">
-          <div class="legend-item">
-            <span class="legend-color legend-color--scheduled"></span>
-            <span class="legend-label">Planifié</span>
-          </div>
-          <div class="legend-item">
-            <span class="legend-color legend-color--completed"></span>
-            <span class="legend-label">Terminé</span>
-          </div>
-          <div class="legend-item">
-            <span class="legend-color legend-color--cancelled"></span>
-            <span class="legend-label">Annulé</span>
-          </div>
-        </div>
-      </div>
-
-      @if (!isLoading && activeTab === 'calendar') {
-        <div class="calendar-wrapper">
-          <full-calendar
-            #calendar
-            [options]="calendarOptions">
-          </full-calendar>
-        </div>
-      }
-
-      @if (!isLoading && activeTab === 'list') {
-        <div class="list-view-wrapper">
-          <app-calendar-list-view
-            [filterByAssignedTo]="filterByAssignedTo"
-            [filterByStatus]="filterByStatus"
-            (appointmentUpdated)="loadAppointments()">
-          </app-calendar-list-view>
-        </div>
-      }
-
-      @if (isLoading) {
-        <div class="loading-state">
-          <ds-skeleton variant="circle" width="50px" height="50px"></ds-skeleton>
-          <p>Chargement de l’agenda…</p>
-        </div>
-      }
-
-      <div class="help-text">
-        <ds-icon name="info" [size]="20" aria-hidden="true" />
-        <span>
-          Cliquez sur un créneau libre pour planifier une visite, sur un rendez-vous pour le modifier.
-          Faites-le glisser pour changer l’heure.
-        </span>
-      </div>
+  @if (filtersOpen) {
+    <div class="pro-filters" id="cal-filters" role="group" aria-label="Filtres">
+      <ds-select label="Agent" [options]="assigneeOptions" [ngModel]="filterByAssignedTo" (ngModelChange)="onFilterByAssignedToChange($event)"></ds-select>
     </div>
-  </ds-card>
+  }
+  @if (filterByAssignedTo) {
+    <div class="pro-active">
+      <ul aria-label="Filtres actifs">
+        <li><button type="button" class="pro-chip" [attr.aria-label]="'Retirer le filtre Agent : ' + assigneeFilterLabel" (click)="onFilterByAssignedToChange(null)">Agent : {{ assigneeFilterLabel }}<ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon></button></li>
+      </ul>
+    </div>
+  }
+
+  @if (!loaded && isLoading) {
+    <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
+  } @else if (display === 'calendar') {
+    <ds-card elevation="xs" [class.pro-busy]="isLoading">
+      <full-calendar #calendar [options]="calendarOptions"></full-calendar>
+      <div class="cal-foot">
+        <ul class="cal-legend" aria-label="Légende">
+          <li><span class="legend-color legend-color--scheduled" aria-hidden="true"></span>Planifié</li>
+          <li><span class="legend-color legend-color--completed" aria-hidden="true"></span>Terminé</li>
+          <li><span class="legend-color legend-color--cancelled" aria-hidden="true"></span>Annulé</li>
+        </ul>
+        <p class="pro-muted">Cliquez sur un créneau libre pour planifier une visite, sur un rendez-vous pour le modifier. Faites-le glisser pour changer l’heure.</p>
+      </div>
+    </ds-card>
+  } @else {
+    <ds-card elevation="xs" [pad]="false">
+      <app-calendar-list-view [filterByAssignedTo]="filterByAssignedTo" [filterByStatus]="filterByStatus" (appointmentUpdated)="loadAppointments()"></app-calendar-list-view>
+    </ds-card>
+  }
 </div>

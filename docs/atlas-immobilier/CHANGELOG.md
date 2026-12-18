@@ -1,3 +1,13 @@
+# Changelog — v0.90-rapports-agenda-2026-12-18
+
+**Rapports en français avec des chiffres vrais, Agenda au même modèle que les autres pages, données de démonstration lisibles.** Migration V206.
+
+- **Démonstration** : l'agenda et les rapports répondaient 500 en local. La valeur par défaut des canaux de rappel (V134) était enregistrée par H2 comme un texte et non une liste ; V206 la retire (sans valeur, les rappels prennent déjà WhatsApp, SMS, e-mail). Une base H2 gardée sur disque doit être recréée.
+- **Rapports** : tout est en français (écran, CSV, PDF, messages). Période en un clic ou dates au choix. Tableaux et graphiques dans la même carte, étapes et origines cliquables.
+- **Chiffres** : la courbe « Revenue Forecast » était tirée au hasard par le serveur : elle est remplacée par les nouveaux dossiers reçus. Les dossiers comptent pour l'agent qui les suit (et non celui qui les a créés), les perdus apparaissent, le délai d'un gain va jusqu'à la clôture enregistrée. Un indicateur sans donnée affiche « — » et non 0 ; pas de taux sous 5 dossiers.
+- **Agenda** : statuts en puces, Filtres, Calendrier ou Liste, actions en haut à droite. Filtrer ne ramène plus à la semaine en cours ; sur téléphone il s’ouvre en planning. Les boutons du calendrier ont le rendu commun et ne se recouvrent plus.
+- **Nettoyage** : `executive-dashboard` (aucune route, chiffres inventés) et les anciens exports de `reporting-api.service` sont supprimés.
+
 # Changelog — v0.89-pages-standardisees-2026-12-18
 
 **Même marge, même titre, mêmes filtres sur toutes les pages ; la liste des dossiers comme celle des annonces.** Aucune migration.

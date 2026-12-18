@@ -1,99 +1,7 @@
-
-.calendar-card {
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.calendar-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--ds-space-4) var(--ds-space-6) 0;
-  border-bottom: 1px solid var(--ds-divider);
-  background: var(--ds-surface-subtle);
-}
-
-.calendar-tabs-wrapper {
-  flex: 1;
-}
-
-.header-actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding-bottom: var(--ds-space-4);
-}
-
-.calendar-card-body {
-  padding: var(--ds-space-6);
-}
-
-.filters-section {
-  display: flex;
-  gap: 24px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-}
-
-.filter-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.filter-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ds-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.ds-native-select {
-  padding: 8px 12px;
-  border: 1px solid var(--ds-divider);
-  border-radius: var(--ds-radius-md);
-  background-color: var(--ds-bg);
-  color: var(--ds-text);
-  font-family: inherit;
-  font-size: 14px;
-  min-width: 200px;
-  cursor: pointer;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.ds-native-select:focus {
-  border-color: var(--ds-marine);
-}
-
-.legend-section {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
-  padding: 12px;
-  background-color: var(--ds-bg);
-  border-radius: 4px;
-}
-
-.legend-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ds-text-muted);
-}
-
-.legend-items {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.cal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 16px; }
+.cal-foot p { margin: 0; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ds-text); }
+.cal-legend li { display: flex; align-items: center; gap: 8px; }
 
 /* Même rendu que les rendez-vous de l'agenda (_fullcalendar-ds.scss) : teinte claire + bord. */
 .legend-color {
@@ -116,58 +24,6 @@
 .legend-color--cancelled {
   background-color: var(--ds-surface-offset);
   border-color: var(--ds-text-faint);
-}
-
-.legend-label {
-  font-size: 14px;
-  color: var(--ds-text);
-}
-
-.calendar-wrapper {
-  margin-top: 20px;
-  background: var(--ds-surface);
-  border-radius: 4px;
-  padding: 16px;
-}
-
-.list-view-wrapper {
-  margin-top: 20px;
-  background: var(--ds-surface);
-  border-radius: 4px;
-  overflow: hidden;
-  min-height: 500px;
-}
-
-.loading-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 20px;
-  gap: 20px;
-}
-
-.loading-state p {
-  color: var(--ds-text-muted);
-  font-size: 16px;
-}
-
-.help-text {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px;
-  background-color: var(--ds-marine-hl);
-  border-radius: 4px;
-  font-size: 14px;
-  color: var(--ds-marine);
-}
-
-.help-text ds-icon {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--ds-marine);
 }
 
 /* FullCalendar — couleurs / boutons : styles/_fullcalendar-ds.scss (global) */
@@ -243,38 +99,6 @@
 }
 
 @media (max-width: 768px) {
-  .header-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .header-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .filters-section {
-    flex-direction: column;
-  }
-
-  .filter-field {
-    width: 100%;
-  }
-
-  .legend-section {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .legend-items {
-    width: 100%;
-  }
-
-  .calendar-wrapper {
-    padding: 8px;
-  }
-
   ::ng-deep .fc .fc-toolbar {
     flex-direction: column;
     gap: 8px;
@@ -282,24 +106,5 @@
 
   ::ng-deep .fc .fc-toolbar-chunk {
     margin: 4px 0;
-  }
-
-  ::ng-deep .fc .fc-button {
-    padding: 4px 8px;
-    font-size: 12px;
-  }
-}
-
-/* Print Styles */
-@media print {
-  .header-actions,
-  .filters-section,
-  .help-text {
-    display: none !important;
-  }
-
-  .calendar-wrapper {
-    box-shadow: none;
-    border: 1px solid var(--ds-border);
   }
 }

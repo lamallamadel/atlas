@@ -7,6 +7,8 @@ import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.enums.MessageDirection;
+import com.example.backend.learning.DossierOutcomeEntity;
+import com.example.backend.learning.DossierOutcomeRepository;
 import com.example.backend.repository.AnnonceAnalyticsRepository;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
@@ -31,16 +33,19 @@ public class ReportingService {
     private final AppointmentRepository appointmentRepository;
     private final MessageRepository messageRepository;
     private final AnnonceAnalyticsRepository annonceAnalyticsRepository;
+    private final DossierOutcomeRepository outcomeRepository;
 
     public ReportingService(
             DossierRepository dossierRepository,
             AppointmentRepository appointmentRepository,
             MessageRepository messageRepository,
-            AnnonceAnalyticsRepository annonceAnalyticsRepository) {
+            AnnonceAnalyticsRepository annonceAnalyticsRepository,
+            DossierOutcomeRepository outcomeRepository) {
         this.dossierRepository = dossierRepository;
         this.appointmentRepository = appointmentRepository;
         this.messageRepository = messageRepository;
         this.annonceAnalyticsRepository = annonceAnalyticsRepository;
+        this.outcomeRepository = outcomeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -186,33 +191,28 @@ public class ReportingService {
         Specification<Dossier> spec = buildDateRangeSpec(from, to);
         List<Dossier> dossiers = dossierRepository.findAll(spec);
 
+        // Agent en charge du dossier ; les dossiers sans agent forment une ligne à part (clé vide).
         Map<String, List<Dossier>> dossiersByAgent =
                 dossiers.stream()
-                        .filter(d -> d.getCreatedBy() != null && !d.getCreatedBy().isEmpty())
-                        .collect(Collectors.groupingBy(Dossier::getCreatedBy));
+                        .collect(
+                                Collectors.groupingBy(
+                                        d ->
+                                                d.getAssignedTo() == null
+                                                                || d.getAssignedTo().isBlank()
+                                                        ? ""
+                                                        : d.getAssignedTo()));
 
         List<AgentPerformanceResponse.AgentMetrics> agentMetrics = new ArrayList<>();
-
-        for (Map.Entry<String, List<Dossier>> entry : dossiersByAgent.entrySet()) {
-            String agentId = entry.getKey();
-            List<Dossier> agentDossiers = entry.getValue();
-
-            Double avgResponseTime = calculateAgentAverageResponseTime(agentDossiers);
-            Long messagesSent = countAgentMessagesSent(agentDossiers);
-            Long appointmentsScheduled = countAgentAppointmentsScheduled(agentDossiers);
-            Long dossiersAssigned = (long) agentDossiers.size();
-            Long dossiersWon =
-                    agentDossiers.stream().filter(d -> d.getStatus() == DossierStatus.WON).count();
-
-            agentMetrics.add(
-                    new AgentPerformanceResponse.AgentMetrics(
-                            agentId,
-                            avgResponseTime,
-                            messagesSent,
-                            appointmentsScheduled,
-                            dossiersAssigned,
-                            dossiersWon));
-        }
+        dossiersByAgent.forEach(
+                (agentId, agentDossiers) ->
+                        agentMetrics.add(
+                                agentMetrics(agentId.isEmpty() ? null : agentId, agentDossiers)));
+        agentMetrics.sort(
+                Comparator.comparing(
+                                (AgentPerformanceResponse.AgentMetrics m) -> m.getAgentId() == null)
+                        .thenComparing(
+                                AgentPerformanceResponse.AgentMetrics::getDossiersAssigned,
+                                Comparator.reverseOrder()));
 
         response.setAgentMetrics(agentMetrics);
 
@@ -241,7 +241,7 @@ public class ReportingService {
                     if (to != null) {
                         predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), to));
                     }
-                    predicates.add(cb.equal(root.get("createdBy"), agentId));
+                    predicates.add(cb.equal(root.get("assignedTo"), agentId));
 
                     return cb.and(
                             predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
@@ -249,20 +249,28 @@ public class ReportingService {
 
         List<Dossier> agentDossiers = dossierRepository.findAll(spec);
 
-        Double avgResponseTime = calculateAgentAverageResponseTime(agentDossiers);
-        Long messagesSent = countAgentMessagesSent(agentDossiers);
-        Long appointmentsScheduled = countAgentAppointmentsScheduled(agentDossiers);
-        Long dossiersAssigned = (long) agentDossiers.size();
-        Long dossiersWon =
-                agentDossiers.stream().filter(d -> d.getStatus() == DossierStatus.WON).count();
+        return agentMetrics(agentId, agentDossiers);
+    }
 
-        return new AgentPerformanceResponse.AgentMetrics(
-                agentId,
-                avgResponseTime,
-                messagesSent,
-                appointmentsScheduled,
-                dossiersAssigned,
-                dossiersWon);
+    private AgentPerformanceResponse.AgentMetrics agentMetrics(
+            String agentId, List<Dossier> dossiers) {
+        AgentPerformanceResponse.AgentMetrics metrics =
+                new AgentPerformanceResponse.AgentMetrics(
+                        agentId,
+                        averageFirstResponseHours(dossiers),
+                        countAgentMessagesSent(dossiers),
+                        countAgentAppointmentsScheduled(dossiers),
+                        (long) dossiers.size(),
+                        dossiers.stream().filter(d -> d.getStatus() == DossierStatus.WON).count());
+        if (agentId != null) {
+            metrics.setAgentName(
+                    dossiers.stream()
+                            .map(Dossier::getAssignedToName)
+                            .filter(n -> n != null && !n.isBlank())
+                            .findFirst()
+                            .orElse(agentId));
+        }
+        return metrics;
     }
 
     @Cacheable(
@@ -470,42 +478,29 @@ public class ReportingService {
         return calculateFunnelMetricsForDossiers(dossiers);
     }
 
-    private Double calculateAgentAverageResponseTime(List<Dossier> dossiers) {
-        List<Double> responseTimes = new ArrayList<>();
-
-        for (Dossier dossier : dossiers) {
-            LocalDateTime dossierCreatedAt = dossier.getCreatedAt();
-
-            Specification<MessageEntity> messageSpec =
-                    (root, query, cb) -> {
-                        return cb.and(
-                                cb.equal(root.get("dossier").get("id"), dossier.getId()),
-                                cb.equal(root.get("direction"), MessageDirection.OUTBOUND));
-                    };
-
-            List<MessageEntity> outboundMessages = messageRepository.findAll(messageSpec);
-
-            if (!outboundMessages.isEmpty()) {
-                MessageEntity firstResponse =
-                        outboundMessages.stream()
-                                .min(Comparator.comparing(MessageEntity::getTimestamp))
-                                .orElse(null);
-
-                if (firstResponse != null
-                        && firstResponse.getTimestamp().isAfter(dossierCreatedAt)) {
-                    Duration duration =
-                            Duration.between(dossierCreatedAt, firstResponse.getTimestamp());
-                    double hours = duration.toMinutes() / 60.0;
-                    responseTimes.add(hours);
-                }
-            }
+    /**
+     * Délai moyen, en heures, entre l'arrivée d'un dossier et le premier message envoyé ; {@code
+     * null} si aucun dossier n'a reçu de message (un « 0 h » ferait croire à une réponse
+     * immédiate).
+     */
+    private Double averageFirstResponseHours(List<Dossier> dossiers) {
+        if (dossiers.isEmpty()) {
+            return null;
         }
-
-        if (responseTimes.isEmpty()) {
-            return 0.0;
-        }
-
-        return responseTimes.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+        Map<Long, LocalDateTime> createdAt =
+                dossiers.stream().collect(Collectors.toMap(Dossier::getId, Dossier::getCreatedAt));
+        OptionalDouble average =
+                messageRepository.findFirstOutbound(createdAt.keySet()).stream()
+                        .filter(r -> ((LocalDateTime) r[1]).isAfter(createdAt.get((Long) r[0])))
+                        .mapToDouble(
+                                r ->
+                                        Duration.between(
+                                                                createdAt.get((Long) r[0]),
+                                                                (LocalDateTime) r[1])
+                                                        .toMinutes()
+                                                / 60.0)
+                        .average();
+        return average.isPresent() ? average.getAsDouble() : null;
     }
 
     private Long countAgentMessagesSent(List<Dossier> dossiers) {
@@ -547,7 +542,7 @@ public class ReportingService {
                 new AgentPerformanceResponse.AggregateMetrics();
 
         if (agentMetrics.isEmpty()) {
-            aggregate.setAverageResponseTimeHours(0.0);
+            aggregate.setAverageResponseTimeHours(null);
             aggregate.setTotalMessagesSent(0L);
             aggregate.setTotalAppointmentsScheduled(0L);
             aggregate.setTotalDossiersAssigned(0L);
@@ -556,12 +551,12 @@ public class ReportingService {
             return aggregate;
         }
 
-        double avgResponseTime =
+        OptionalDouble avgResponseTime =
                 agentMetrics.stream()
-                        .mapToDouble(
-                                AgentPerformanceResponse.AgentMetrics::getAverageResponseTimeHours)
-                        .average()
-                        .orElse(0.0);
+                        .map(AgentPerformanceResponse.AgentMetrics::getAverageResponseTimeHours)
+                        .filter(Objects::nonNull)
+                        .mapToDouble(Double::doubleValue)
+                        .average();
 
         Long totalMessages =
                 agentMetrics.stream()
@@ -585,7 +580,8 @@ public class ReportingService {
 
         Double overallWinRate = totalAssigned > 0 ? (totalWon * 100.0 / totalAssigned) : 0.0;
 
-        aggregate.setAverageResponseTimeHours(avgResponseTime);
+        aggregate.setAverageResponseTimeHours(
+                avgResponseTime.isPresent() ? avgResponseTime.getAsDouble() : null);
         aggregate.setTotalMessagesSent(totalMessages);
         aggregate.setTotalAppointmentsScheduled(totalAppointments);
         aggregate.setTotalDossiersAssigned(totalAssigned);
@@ -657,45 +653,7 @@ public class ReportingService {
 
     private Double calculateAverageResponseTime(
             LocalDateTime from, LocalDateTime to, String orgId) {
-        Specification<Dossier> spec = buildDateRangeSpec(from, to);
-
-        List<Dossier> dossiers = dossierRepository.findAll(spec);
-
-        List<Double> responseTimes = new ArrayList<>();
-
-        for (Dossier dossier : dossiers) {
-            LocalDateTime dossierCreatedAt = dossier.getCreatedAt();
-
-            Specification<MessageEntity> messageSpec =
-                    (root, query, cb) -> {
-                        return cb.and(
-                                cb.equal(root.get("dossier").get("id"), dossier.getId()),
-                                cb.equal(root.get("direction"), MessageDirection.OUTBOUND));
-                    };
-
-            List<MessageEntity> outboundMessages = messageRepository.findAll(messageSpec);
-
-            if (!outboundMessages.isEmpty()) {
-                MessageEntity firstResponse =
-                        outboundMessages.stream()
-                                .min(Comparator.comparing(MessageEntity::getTimestamp))
-                                .orElse(null);
-
-                if (firstResponse != null
-                        && firstResponse.getTimestamp().isAfter(dossierCreatedAt)) {
-                    Duration duration =
-                            Duration.between(dossierCreatedAt, firstResponse.getTimestamp());
-                    double hours = duration.toMinutes() / 60.0;
-                    responseTimes.add(hours);
-                }
-            }
-        }
-
-        if (responseTimes.isEmpty()) {
-            return 0.0;
-        }
-
-        return responseTimes.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+        return averageFirstResponseHours(dossierRepository.findAll(buildDateRangeSpec(from, to)));
     }
 
     private Double calculateAppointmentShowRate(
@@ -722,7 +680,7 @@ public class ReportingService {
         List<AppointmentEntity> appointments = appointmentRepository.findAll(spec);
 
         if (appointments.isEmpty()) {
-            return 0.0;
+            return null;
         }
 
         long completedCount =
@@ -754,18 +712,19 @@ public class ReportingService {
         List<Dossier> wonDossiers = dossierRepository.findAll(spec);
 
         if (wonDossiers.isEmpty()) {
-            return 0.0;
+            return null;
         }
 
-        List<Double> velocities = new ArrayList<>();
-
-        for (Dossier dossier : wonDossiers) {
-            Duration duration = Duration.between(dossier.getCreatedAt(), dossier.getUpdatedAt());
-            double days = duration.toDays();
-            velocities.add(days);
-        }
-
-        return velocities.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+        // De l'arrivée à la clôture enregistrée : la date de modification bouge à chaque retouche.
+        OptionalDouble average =
+                outcomeRepository
+                        .findByDossierIdIn(wonDossiers.stream().map(Dossier::getId).toList())
+                        .stream()
+                        .map(DossierOutcomeEntity::getDaysToClose)
+                        .filter(Objects::nonNull)
+                        .mapToInt(Integer::intValue)
+                        .average();
+        return average.isPresent() ? average.getAsDouble() : null;
     }
 
     private List<TimeSeriesDataPointDto> calculateDossierCreationTimeSeries(
@@ -829,9 +788,6 @@ public class ReportingService {
         AgentPerformanceResponse agentPerformance = generateAgentPerformance(from, to, orgId);
         analyticsData.put("agentPerformance", agentPerformance.getAgentMetrics());
 
-        List<Map<String, Object>> revenueForecast = generateMockRevenueForecast(from, to);
-        analyticsData.put("revenueForecast", revenueForecast);
-
         List<Map<String, Object>> leadSources = calculateLeadSourcesData(from, to, orgId);
         analyticsData.put("leadSources", leadSources);
 
@@ -848,27 +804,6 @@ public class ReportingService {
         analyticsData.put("dateRange", dateRange);
 
         return analyticsData;
-    }
-
-    private List<Map<String, Object>> generateMockRevenueForecast(
-            LocalDateTime from, LocalDateTime to) {
-        List<Map<String, Object>> forecast = new ArrayList<>();
-
-        LocalDate startDate = from != null ? from.toLocalDate() : LocalDate.now().minusDays(30);
-        LocalDate endDate = to != null ? to.toLocalDate() : LocalDate.now();
-
-        Random random = new Random(42);
-
-        for (LocalDate date = startDate; !date.isAfter(endDate); date = date.plusDays(7)) {
-            Map<String, Object> dataPoint = new HashMap<>();
-            dataPoint.put("date", date.toString());
-            dataPoint.put("estimatedRevenue", 50000 + random.nextInt(100000));
-            dataPoint.put("actualRevenue", 40000 + random.nextInt(80000));
-            dataPoint.put("pipelineValue", 200000 + random.nextInt(300000));
-            forecast.add(dataPoint);
-        }
-
-        return forecast;
     }
 
     private List<Map<String, Object>> calculateLeadSourcesData(
@@ -908,6 +843,7 @@ public class ReportingService {
 
             sourceData.put("source", source);
             sourceData.put("count", count);
+            sourceData.put("won", wonCount);
             sourceData.put("percentage", totalDossiers > 0 ? (count * 100.0 / totalDossiers) : 0.0);
             sourceData.put("conversionRate", count > 0 ? (wonCount * 100.0 / count) : 0.0);
             leadSources.add(sourceData);
@@ -927,39 +863,16 @@ public class ReportingService {
                 dossiers.stream()
                         .collect(Collectors.groupingBy(Dossier::getStatus, Collectors.counting()));
 
+        // Où en sont les dossiers aujourd'hui : chacun compte une seule fois, à son étape actuelle.
         List<Map<String, Object>> funnelData = new ArrayList<>();
-        DossierStatus[] statusOrder = {
-            DossierStatus.NEW,
-            DossierStatus.QUALIFYING,
-            DossierStatus.QUALIFIED,
-            DossierStatus.APPOINTMENT,
-            DossierStatus.WON
-        };
-
-        long previousCount = dossiers.size();
-
-        for (int i = 0; i < statusOrder.length; i++) {
-            DossierStatus status = statusOrder[i];
-            Long count = statusCounts.getOrDefault(status, 0L);
-
+        for (DossierStatus status : DossierStatus.values()) {
+            long count = statusCounts.getOrDefault(status, 0L);
             Map<String, Object> stageData = new HashMap<>();
             stageData.put("stage", status.name());
             stageData.put("count", count);
-
-            if (i == 0) {
-                stageData.put("conversionRate", 100.0);
-                stageData.put("dropOffRate", 0.0);
-            } else {
-                double conversionRate = previousCount > 0 ? (count * 100.0 / previousCount) : 0.0;
-                double dropOffRate = 100.0 - conversionRate;
-                stageData.put("conversionRate", conversionRate);
-                stageData.put("dropOffRate", dropOffRate);
-            }
-
+            stageData.put("percentage", dossiers.isEmpty() ? 0.0 : count * 100.0 / dossiers.size());
             funnelData.add(stageData);
-            previousCount = count;
         }
-
         return funnelData;
     }
 }
