@@ -41,14 +41,34 @@ public class OwnerPasswordResetService {
 
     public record CompleteRequest(String phone, String code, String password) {}
 
-    /** Étape 1 : envoie un code si un compte propriétaire existe pour ce numéro. */
+    /**
+     * Étape 1 : envoie un code si un compte propriétaire existe pour ce numéro. La réponse ne dit
+     * pas s'il existe : un numéro sans compte passe par les mêmes limites (même 429), et un envoi
+     * en échec répond comme un envoi réussi.
+     */
     public void start(StartRequest request, String ipAddress) {
         String phone = phone(request.phone());
         if (owner(phone).isEmpty()) {
             log.info("Mot de passe oublié : aucun compte pour {}", PhoneNumbers.mask(phone));
+            verification.recordWithoutSending(phone, PURPOSE, ipAddress);
             return;
         }
-        verification.send(phone, PURPOSE, ipAddress);
+        try {
+            verification.send(phone, PURPOSE, ipAddress);
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                throw e;
+            }
+            notSent(phone, ipAddress, e);
+        } catch (RuntimeException e) {
+            notSent(phone, ipAddress, e);
+        }
+    }
+
+    /** Envoi en échec : la demande compte quand même, comme pour un numéro sans compte. */
+    private void notSent(String phone, String ipAddress, RuntimeException cause) {
+        log.warn("Mot de passe oublié : code non envoyé à {}", PhoneNumbers.mask(phone), cause);
+        verification.recordWithoutSending(phone, PURPOSE, ipAddress);
     }
 
     /**

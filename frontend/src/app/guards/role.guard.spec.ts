@@ -17,7 +17,8 @@ describe('RoleGuard', () => {
 
   beforeEach(() => {
     const authServiceSpy = {
-      hasRole: vi.fn().mockName('AuthService.hasRole')};
+      hasRole: vi.fn().mockName('AuthService.hasRole'),
+      sessionReady: vi.fn().mockName('AuthService.sessionReady').mockReturnValue(true)};
     const routerSpy = {
       navigate: vi.fn().mockName('Router.navigate'),
       createUrlTree: vi.fn().mockName('Router.createUrlTree').mockReturnValue('DENIED_TREE')};
@@ -79,5 +80,14 @@ describe('RoleGuard', () => {
     expect(result).toBe(true);
     expect(authService.hasRole).toHaveBeenCalledWith('ADMIN');
     expect(authService.hasRole).toHaveBeenCalledWith('MANAGER');
+  });
+
+  it('jeton expiré : les rôles sont lus après son renouvellement', async () => {
+    let renewed = false;
+    authService.sessionReady.mockReturnValue(Promise.resolve(true).then(() => { renewed = true; return true; }));
+    authService.hasRole.mockImplementation((role: string) => renewed && role === 'ADMIN');
+    const route = { data: { roles: ['ADMIN'] } } as unknown as ActivatedRouteSnapshot;
+
+    await expect(guard.canActivate(route)).resolves.toBe(true);
   });
 });

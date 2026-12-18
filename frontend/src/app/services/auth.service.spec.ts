@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
 import { OAuthService } from 'angular-oauth2-oidc';
@@ -205,10 +206,30 @@ describe('AuthService', () => {
     });
 
     it('refus de Keycloak : la chaîne est effacée', async () => {
-      oauthService.refreshToken.mockRejectedValue(new Error('invalid_grant'));
+      oauthService.refreshToken.mockRejectedValue(
+        new HttpErrorResponse({ status: 400, error: { error: 'invalid_grant' } }));
 
       await expect(service.refreshTokens()).resolves.toBe(false);
       expect(localStorage.getItem('atlas.oidc.refresh_token')).toBeNull();
+    });
+
+    it('réseau coupé ou Keycloak lent : la chaîne est gardée pour un nouvel essai', async () => {
+      oauthService.refreshToken.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+      await expect(service.refreshTokens()).resolves.toBe(false);
+      oauthService.refreshToken.mockRejectedValue(new Error('discovery timeout'));
+      await expect(service.refreshTokens()).resolves.toBe(false);
+      oauthService.refreshToken.mockRejectedValue(new HttpErrorResponse({ status: 503 }));
+      await expect(service.refreshTokens()).resolves.toBe(false);
+
+      expect(localStorage.getItem('atlas.oidc.refresh_token')).toBe('R1');
+    });
+
+    it('garde de route : jeton expiré renouvelé tant que le refresh token est là', async () => {
+      oauthService.refreshToken.mockResolvedValue({});
+      await expect(service.sessionReady()).resolves.toBe(true);
+
+      localStorage.removeItem('atlas.oidc.refresh_token');
+      expect(service.sessionReady()).toBe(false);
     });
 
     it('sans refresh token : rien à renouveler', async () => {

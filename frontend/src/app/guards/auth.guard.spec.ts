@@ -21,7 +21,9 @@ describe('AuthGuard', () => {
       isAuthenticated: vi.fn().mockName('AuthService.isAuthenticated'),
       hasRole: vi.fn().mockName('AuthService.hasRole').mockReturnValue(false),
       isOidcMode: vi.fn().mockName('AuthService.isOidcMode').mockReturnValue(false),
-      getOrgId: vi.fn().mockName('AuthService.getOrgId').mockReturnValue('ORG-001')};
+      getOrgId: vi.fn().mockName('AuthService.getOrgId').mockReturnValue('ORG-001'),
+      sessionReady: vi.fn().mockName('AuthService.sessionReady')};
+    authServiceSpy.sessionReady.mockImplementation(() => authServiceSpy.isAuthenticated());
     const routerSpy = {
       navigate: vi.fn().mockName('Router.navigate'),
       createUrlTree: vi.fn().mockName('Router.createUrlTree')};
@@ -153,5 +155,22 @@ describe('AuthGuard', () => {
       expect(router.createUrlTree).not.toHaveBeenCalled();
       expect(setItemSpy).not.toHaveBeenCalled();
     });
+  });
+
+  it('jeton d’accès expiré après 5 min sans clic : renouvelé, la page s’ouvre', async () => {
+    authService.isAuthenticated.mockReturnValue(false);
+    authService.isOidcMode.mockReturnValue(true);
+    authService.sessionReady.mockResolvedValue(true);
+
+    await expect(guard.canActivate(mockRoute, mockState)).resolves.toBe(true);
+    expect(router.createUrlTree).not.toHaveBeenCalledWith(['/login']);
+  });
+
+  it('renouvellement refusé : connexion, adresse gardée', async () => {
+    authService.sessionReady.mockResolvedValue(false);
+
+    await expect(guard.canActivate(mockRoute, mockState)).resolves.toBe(mockUrlTree);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/login']);
+    expect(setItemSpy).toHaveBeenCalledWith('returnUrl', '/dashboard');
   });
 });
