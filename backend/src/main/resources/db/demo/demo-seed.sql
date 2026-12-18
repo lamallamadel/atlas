@@ -40,7 +40,7 @@ INSERT INTO organization (org_id, org_type, display_name, verified, city, contac
     ('OWN-DEMO08', 'OWNER', 'Youssef B.', FALSE, NULL, NULL, 'demo-owner-08', '+212600000108', '2026-11-25', CURRENT_TIMESTAMP - INTERVAL '52' DAY, CURRENT_TIMESTAMP - INTERVAL '52' DAY, CURRENT_TIMESTAMP - INTERVAL '1' DAY),
     ('OWN-DEMO09', 'OWNER', 'Meryem A.', FALSE, NULL, NULL, 'demo-owner-09', '+212600000109', '2026-11-25', CURRENT_TIMESTAMP - INTERVAL '51' DAY, CURRENT_TIMESTAMP - INTERVAL '51' DAY, CURRENT_TIMESTAMP - INTERVAL '1' DAY),
     ('OWN-DEMO10', 'OWNER', 'Rachid S.', FALSE, NULL, NULL, 'demo-owner-10', '+212600000110', '2026-11-25', CURRENT_TIMESTAMP - INTERVAL '50' DAY, CURRENT_TIMESTAMP - INTERVAL '50' DAY, CURRENT_TIMESTAMP - INTERVAL '1' DAY),
-    ('DEMO-PLATFORM', 'AGENCY', 'Atlas — équipe plateforme', TRUE, NULL, NULL, NULL, NULL, NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '500' DAY, CURRENT_TIMESTAMP - INTERVAL '1' DAY);
+    ('DEMO-PLATFORM', 'PLATFORM', 'Atlas — équipe plateforme', TRUE, NULL, NULL, NULL, NULL, NULL, NULL, CURRENT_TIMESTAMP - INTERVAL '500' DAY, CURRENT_TIMESTAMP - INTERVAL '1' DAY);
 
 -- Kech Immo Nouvelle (non vérifiée) a déposé sa demande de vérification : elle attend l'équipe Atlas
 UPDATE organization SET verification_status = 'PENDING', verification_rc = 'RC 145872 Marrakech', verification_ice = '002871456000071', verification_contact = 'Direction, 0524 00 00 00', verification_requested_at = CURRENT_TIMESTAMP - INTERVAL '2' DAY WHERE org_id = 'DEMO-KECH';

@@ -60,3 +60,6 @@ atlas.mandate.signature.allow-unvalidated-template: true
 # Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
 # et sans ce réglage, l'application refuse de démarrer.
 atlas.security.mock-auth-enabled: true
+# Agences de test ORG-001 / ORG-002 (SeedDataLoader) offertes comme les DEMO- : jamais en lecture
+# seule à la fin de l'essai.
+atlas.billing.complimentary-org-prefixes: DEMO-,ORG-
