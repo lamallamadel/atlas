@@ -156,7 +156,6 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
     @media (max-width: 900px) { .om-verify { grid-template-columns: 1fr; } }
     .om-verify__text { display: flex; flex-direction: column; gap: var(--ds-space-1); }
     .om-verify__actions { display: flex; gap: var(--ds-space-2); }
-    .om-page { gap: var(--ds-space-6); }
     .om-count { margin: 0; font-size: var(--ds-text-xs); font-weight: 700; color: var(--ds-marine); }
     .om-item { display: flex; flex-direction: column; gap: var(--ds-space-4); }
     .om-head { display: flex; justify-content: space-between; gap: var(--ds-space-4); flex-wrap: wrap; }

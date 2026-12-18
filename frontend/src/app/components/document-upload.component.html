@@ -30,8 +30,7 @@
           style="display: none;"
           [disabled]="isUploading()"
           accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.txt,.csv">
-          <ds-button variant="marine" size="md" [disabled]="isUploading()">
-            <ds-icon name="plus" [size]="20"></ds-icon>
+          <ds-button prefixIcon="plus" variant="marine" size="md" [disabled]="isUploading()">
             Sélectionner des fichiers
           </ds-button>
         </label>
@@ -60,13 +59,12 @@
               </div>
             }
           </div>
-          <ds-button
+          <ds-button prefixIcon="upload"
             variant="marine"
             size="lg"
             (dsClick)="uploadFiles()"
             [disabled]="!hasSelectedFiles() || isUploading()"
             style="width: 100%;">
-            <ds-icon name="upload" [size]="20"></ds-icon>
             Télécharger {{ selectedFiles.length }} fichier(s)
           </ds-button>
         </div>

@@ -27,12 +27,11 @@
       </div>
       @if (completedCount > 0) {
         <div class="progress-actions" style="margin-top: 20px; display: flex; justify-content: flex-end;">
-          <ds-button
+          <ds-button prefixIcon="refresh"
             variant="ghost"
             size="sm"
             (dsClick)="resetAllTours()"
             style="color: var(--ds-error);">
-            <ds-icon name="refresh" [size]="16" style="margin-right: 8px;"></ds-icon>
             Tout réinitialiser
           </ds-button>
         </div>

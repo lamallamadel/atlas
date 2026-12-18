@@ -54,12 +54,10 @@
   </div>
 
   <div class="task-card-actions">
-    <ds-button variant="ghost" size="sm" (dsClick)="onEdit()">
-      <ds-icon name="edit" [size]="16" aria-hidden="true" />
+    <ds-button prefixIcon="edit" variant="ghost" size="sm" (dsClick)="onEdit()">
       Modifier
     </ds-button>
-    <ds-button variant="danger" size="sm" (dsClick)="onDelete()">
-      <ds-icon name="trash" [size]="16" aria-hidden="true" />
+    <ds-button prefixIcon="trash" variant="danger" size="sm" (dsClick)="onDelete()">
       Supprimer
     </ds-button>
   </div>

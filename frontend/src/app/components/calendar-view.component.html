@@ -1,4 +1,4 @@
-<div class="calendar-view-container">
+<div class="pro-page ds-form-stack">
   <ds-page-header
     eyebrow="Activité"
     titleAccent="Agenda"
@@ -21,12 +21,11 @@
           (dsClick)="refreshCalendar()">
           <ds-icon name="refresh" [size]="20" aria-hidden="true" />
         </ds-button>
-        <ds-button
+        <ds-button prefixIcon="download"
           variant="marine"
           size="md"
           [disabled]="isLoading"
           (dsClick)="exportToICal()">
-          <ds-icon name="download" [size]="20" aria-hidden="true" />
           Exporter iCal
         </ds-button>
       </div>

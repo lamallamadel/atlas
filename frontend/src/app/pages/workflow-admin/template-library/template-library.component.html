@@ -1,43 +1,12 @@
-<div class="template-library-container ds-form-stack" style="padding: 32px; max-width: var(--ds-content-wide); margin: 0 auto;">
+<div class="pro-page ds-form-stack">
   
-  <header class="library-header" style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px;">
-    <div>
-      <h1 style="margin: 0; font-size: 28px; font-weight: 800; color: var(--ds-marine);">Bibliothèque de modèles</h1>
-      <p style="margin: 8px 0 0; color: var(--ds-text-muted);">Gérez et suivez le statut d'approbation de vos modèles WhatsApp.</p>
-    </div>
-    <ds-button variant="marine" size="md" (dsClick)="createNewTemplate()">
-      <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
-      Créer un modèle
-    </ds-button>
-  </header>
+  <ds-page-header eyebrow="Règles et modèles" eyebrowLink="/pro/workflow-admin" titleBefore="Modèles" titleAccent="WhatsApp"
+    description="Vos modèles de messages et leur approbation par WhatsApp.">
+    <ds-button slot="actions" prefixIcon="plus" variant="marine" size="md" (dsClick)="createNewTemplate()">Créer un modèle</ds-button>
+  </ds-page-header>
 
-  <ds-card class="library-filters-card" [pad]="true" elevation="xs" style="margin-bottom: 32px;">
-    <div class="library-filters" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end;">
-      <div style="flex: 1; min-width: 300px;">
-        <ds-input
-          label="Rechercher des modèles"
-          [(ngModel)]="searchQuery"
-          (ngModelChange)="onSearchChange($event)"
-          placeholder="Nom ou description..."
-          prefixIcon="search">
-        </ds-input>
-      </div>
-
-      <div class="status-filter-wrapper">
-        <span class="field-label" style="display: block; margin-bottom: 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--ds-text-muted); letter-spacing: 1px;">
-          Statut
-        </span>
-        <div class="ds-toggle-group" role="group" aria-label="Filtrer par statut">
-          <button type="button" class="ds-toggle-btn" [class.active]="selectedStatus === 'ALL'" (click)="onStatusFilterChange('ALL')">Tous</button>
-          <button type="button" class="ds-toggle-btn" [class.active]="selectedStatus === TemplateStatus.DRAFT" (click)="onStatusFilterChange(TemplateStatus.DRAFT)">Brouillon</button>
-          <button type="button" class="ds-toggle-btn" [class.active]="selectedStatus === TemplateStatus.PENDING_APPROVAL" (click)="onStatusFilterChange(TemplateStatus.PENDING_APPROVAL)">En attente</button>
-          <button type="button" class="ds-toggle-btn" [class.active]="selectedStatus === TemplateStatus.ACTIVE" (click)="onStatusFilterChange(TemplateStatus.ACTIVE)">Actif</button>
-          <button type="button" class="ds-toggle-btn" [class.active]="selectedStatus === TemplateStatus.REJECTED" (click)="onStatusFilterChange(TemplateStatus.REJECTED)">Rejeté</button>
-          <button type="button" class="ds-toggle-btn" [class.active]="selectedStatus === TemplateStatus.INACTIVE" (click)="onStatusFilterChange(TemplateStatus.INACTIVE)">En pause</button>
-        </div>
-      </div>
-    </div>
-  </ds-card>
+  <ds-filter-bar label="des modèles" [filters]="statusFilters" [activeFilter]="selectedStatus" [searchValue]="searchQuery" searchPlaceholder="Nom ou description"
+    (filterChange)="onStatusFilterChange($any($event || 'ALL'))" (searchChange)="searchQuery = $event; onSearchChange($event)"></ds-filter-bar>
 
   @if (!loading && filteredTemplates.length > 0) {
     <div class="templates-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px;">
@@ -79,31 +48,25 @@
                   (backdropClick)="closeTplCardMenu()"
                   (detach)="closeTplCardMenu()">
                   <div class="ds-menu-dropdown ds-card" elevation="md" style="min-width: 200px; padding: 8px; border: 1px solid var(--ds-border);" role="menu">
-                    <ds-button variant="ghost" size="sm" (dsClick)="viewTemplate(template)" style="width: 100%; justify-content: flex-start;">
-                      <ds-icon name="eye" [size]="16" style="margin-right: 12px;"></ds-icon> Voir les détails
+                    <ds-button prefixIcon="eye" variant="ghost" size="sm" (dsClick)="viewTemplate(template)" style="width: 100%; justify-content: flex-start;"> Voir les détails
                     </ds-button>
-                    <ds-button variant="ghost" size="sm" (dsClick)="editTemplate(template)" style="width: 100%; justify-content: flex-start;">
-                      <ds-icon name="edit" [size]="16" style="margin-right: 12px;"></ds-icon> Modifier
+                    <ds-button prefixIcon="edit" variant="ghost" size="sm" (dsClick)="editTemplate(template)" style="width: 100%; justify-content: flex-start;"> Modifier
                     </ds-button>
-                    <ds-button variant="ghost" size="sm" (dsClick)="duplicateTemplate(template)" style="width: 100%; justify-content: flex-start;">
-                      <ds-icon name="plus" [size]="16" style="margin-right: 12px;"></ds-icon> Dupliquer
+                    <ds-button prefixIcon="plus" variant="ghost" size="sm" (dsClick)="duplicateTemplate(template)" style="width: 100%; justify-content: flex-start;"> Dupliquer
                     </ds-button>
                     
                     <hr style="margin: 8px 0; border: none; border-top: 1px solid var(--ds-divider);">
                     
                     @if (template.status === TemplateStatus.ACTIVE) {
-                      <ds-button variant="ghost" size="sm" (dsClick)="pauseTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-warning);">
-                        <ds-icon name="refresh" [size]="16" style="margin-right: 12px;"></ds-icon> Mettre en pause
+                      <ds-button prefixIcon="refresh" variant="ghost" size="sm" (dsClick)="pauseTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-warning);"> Mettre en pause
                       </ds-button>
                     }
                     @if (template.status === TemplateStatus.INACTIVE) {
-                      <ds-button variant="ghost" size="sm" (dsClick)="activateTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-success);">
-                        <ds-icon name="check" [size]="16" style="margin-right: 12px;"></ds-icon> Activer
+                      <ds-button prefixIcon="check" variant="ghost" size="sm" (dsClick)="activateTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-success);"> Activer
                       </ds-button>
                     }
                     
-                    <ds-button variant="ghost" size="sm" (dsClick)="deleteTemplate(template)" [disabled]="template.status === TemplateStatus.ACTIVE" style="width: 100%; justify-content: flex-start; color: var(--ds-error);">
-                      <ds-icon name="trash" [size]="16" style="margin-right: 12px;"></ds-icon> Supprimer
+                    <ds-button prefixIcon="trash" variant="ghost" size="sm" (dsClick)="deleteTemplate(template)" [disabled]="template.status === TemplateStatus.ACTIVE" style="width: 100%; justify-content: flex-start; color: var(--ds-error);"> Supprimer
                     </ds-button>
                   </div>
                 </ng-template>

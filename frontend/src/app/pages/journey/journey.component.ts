@@ -205,7 +205,6 @@ import { formatRate } from '../../services/win-loss-api.service';
     </div>
   `,
   styles: [`
-    .jr-page { gap: var(--ds-space-6); }
     .jr-filters { display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .jr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .jr-chips__label { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin-inline-end: var(--ds-space-1); min-width: 5.5rem; }

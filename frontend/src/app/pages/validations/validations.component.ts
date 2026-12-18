@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
-import type { DsBadgeStatus } from '../../design-system';
+import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, FilterBarComponent, PageHeaderComponent } from '../../design-system';
+import type { DsBadgeStatus, DsFilterOption } from '../../design-system';
 import { APPROVAL_LABEL, ApprovalStatus, StatusApprovalApiService, StatusChangeRequestView } from '../../services/status-approval-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -21,15 +21,13 @@ const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
   selector: 'app-validations',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, WriteActionDirective],
+  imports: [DatePipe, FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header eyebrow="Activité" titleBefore="Passages à valider"
+      <ds-page-header eyebrow="Activité" titleBefore="Passages à" titleAccent="valider"
         description="Les changements de statut demandés par les agents sur les passages qui exigent la validation d’un manager."></ds-page-header>
-      <div class="va-filter" role="group" aria-label="Demandes affichées">
-        <ds-button variant="ghost" size="sm" [attr.aria-pressed]="filter() === 'PENDING'" (dsClick)="show('PENDING')">En attente</ds-button>
-        <ds-button variant="ghost" size="sm" [attr.aria-pressed]="filter() === null" (dsClick)="show(null)">Toutes</ds-button>
-      </div>
+      <ds-filter-bar label="des demandes" [showSearch]="false" [filters]="scopes" [activeFilter]="filter() ?? ''"
+        (filterChange)="show($event === 'PENDING' ? 'PENDING' : null)"></ds-filter-bar>
       @if (rows(); as list) {
         @if (list.length) {
           <ds-card [pad]="true">
@@ -64,7 +62,6 @@ const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
     </div>
   `,
   styles: [`
-    .va-filter { display: flex; gap: var(--ds-space-2); }
     .va-list { list-style: none; margin: 0; padding: 0; display: grid; }
     .va-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-2) var(--ds-space-3); align-items: start; padding: var(--ds-space-3) 0; border-bottom: 1px solid var(--ds-divider); }
     .va-main { display: grid; gap: var(--ds-space-1); }
@@ -85,6 +82,8 @@ export class ValidationsComponent {
 
   label(s: ApprovalStatus): string { return APPROVAL_LABEL[s] ?? s; }
   badge(s: ApprovalStatus): DsBadgeStatus { return BADGE[s] ?? 'neutral'; }
+
+  readonly scopes: DsFilterOption[] = [{ value: 'PENDING', label: 'En attente' }, { value: '', label: 'Toutes' }];
 
   show(f: ApprovalStatus | null): void { this.filter.set(f); this.load(); }
 

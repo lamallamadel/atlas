@@ -69,7 +69,7 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, DsIconComponent, PageHeaderComponent],
   template: `
-    <div class="pro-page set-page">
+    <div class="pro-page ds-form-stack set-page">
       <ds-page-header eyebrow="Paramètres" titleBefore="Votre" [titleAccent]="manager ? 'agence.' : 'compte.'"
         [description]="manager ? 'Votre profil, vos préférences, l’agence, son équipe et ses intégrations.' : 'Votre profil, vos préférences, la sécurité de votre compte et votre agenda.'"></ds-page-header>
 
@@ -106,7 +106,6 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
     </div>
   `,
   styles: [`
-    .set-page { display: flex; flex-direction: column; gap: var(--ds-space-6); }
     .set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--ds-space-6); align-items: start; }
     .set-nav { position: sticky; top: var(--ds-space-6); display: flex; flex-direction: column; gap: var(--ds-space-3);
       padding: var(--ds-space-2); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }

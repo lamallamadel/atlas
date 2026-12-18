@@ -92,8 +92,7 @@
             </span>
           </div>
           @if (!countLoading) {
-            <ds-button variant="ghost" size="sm" (dsClick)="openSaveDialog()">
-              <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon>
+            <ds-button prefixIcon="plus" variant="ghost" size="sm" (dsClick)="openSaveDialog()">
               Sauvegarder
             </ds-button>
           }

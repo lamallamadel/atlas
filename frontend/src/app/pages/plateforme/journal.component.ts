@@ -19,13 +19,11 @@ import { ACTION_OPTIONS, actionLabel } from './journal-actions';
       <ds-page-header eyebrow="Plateforme" titleBefore="Journal de la" titleAccent="plateforme"
         description="Les actions de l’équipe Atlas, les plus récentes d’abord. Une ligne ne se modifie pas."></ds-page-header>
 
-      <ds-card [pad]="true" elevation="xs">
-        <form class="pf-filters" role="search" aria-label="Filtrer le journal" (ngSubmit)="search()">
+      <form class="pro-filters" role="search" aria-label="Filtrer le journal" (ngSubmit)="search()">
           <ds-input label="Identifiant de l’organisation" name="orgId" placeholder="ORG-…" [(ngModel)]="orgId"></ds-input>
           <ds-select label="Action" name="action" [options]="actions" [(ngModel)]="action"></ds-select>
-          <ds-button variant="marine" nativeType="submit">Filtrer</ds-button>
+          <ds-button variant="marine" prefixIcon="filter" nativeType="submit">Filtrer</ds-button>
         </form>
-      </ds-card>
 
       @if (loading()) {
         <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="text" width="50%"></ds-skeleton></ds-card>

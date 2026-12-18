@@ -85,7 +85,6 @@ import { CoopGroupDialogComponent } from './coop-dialogs.component';
     </div>
   `,
   styles: [`
-    .coop-page { gap: var(--ds-space-6); }
     .coop-stats { font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .coop-stats__total { font-weight: 700; color: var(--ds-marine); }
     .coop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--ds-space-6); }

@@ -101,13 +101,11 @@ import { switchMap } from 'rxjs/operators';
             }
             @if (request.signedDocumentId) {
               <div class="document-info">
-                <ds-button variant="marine" size="sm" (dsClick)="downloadDocument(request)">
-                  <ds-icon name="download" [size]="16"></ds-icon>
+                <ds-button prefixIcon="download" variant="marine" size="sm" (dsClick)="downloadDocument(request)">
                   Télécharger le document signé
                 </ds-button>
                 @if (request.certificatePath) {
-                  <ds-button variant="ghost" size="sm" (dsClick)="downloadCertificate(request)">
-                    <ds-icon name="check" [size]="16"></ds-icon>
+                  <ds-button prefixIcon="check" variant="ghost" size="sm" (dsClick)="downloadCertificate(request)">
                     Télécharger le certificat
                   </ds-button>
                 }

@@ -1,8 +1,7 @@
 <div class="executive-dashboard ds-form-stack" style="padding: 32px; max-width: var(--ds-content-wide); margin: 0 auto;">
   <div class="dashboard-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 800; color: var(--ds-marine);">Tableau de bord exécutif</h1>
-    <ds-button variant="marine" size="md" (dsClick)="refreshDashboard()" [disabled]="loading">
-      <ds-icon name="refresh" [size]="20" style="margin-right: 8px;"></ds-icon>
+    <ds-button prefixIcon="refresh" variant="marine" size="md" (dsClick)="refreshDashboard()" [disabled]="loading">
       Actualiser
     </ds-button>
   </div>

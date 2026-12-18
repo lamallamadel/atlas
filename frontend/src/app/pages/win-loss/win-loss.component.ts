@@ -255,7 +255,6 @@ interface SegmentGroup {
     </div>
   `,
   styles: [`
-    .wl-page { gap: var(--ds-space-6); }
     .wl-period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .wl-period__label { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin-inline-end: var(--ds-space-1); }
     .wl-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-space-4); }

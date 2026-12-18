@@ -21,6 +21,7 @@
 
 @include meta.load-css('app/design-system/tokens/ds-semantic');
 
+@include meta.load-css('styles/_pro-page.scss');
 @import './styles/animations.css';
 @import './styles/pages.css';
 @import './styles/cdk-overlay-backdrops.css';
@@ -640,19 +641,7 @@ kbd {
   gap: var(--ds-space-4, 16px);
 }
 
-/* ── Pro Page Layout ── */
-.pro-page {
-  padding: 32px;
-  max-width: var(--ds-content-wide, 1200px);
-  margin: 0 auto;
-  width: 100%;
-}
-
-@media (max-width: 768px) {
-  .pro-page {
-    padding: 16px;
-  }
-}
+/* Page et outils de liste : src/styles/_pro-page.scss */
 
 /* ── Global .ds-field styles for native inputs (Date/Time) ── */
 .ds-field {

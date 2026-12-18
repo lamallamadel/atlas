@@ -44,8 +44,7 @@ import {
       <ds-card [pad]="false" [elevation]="'sm'">
         <div class="sr-card-header" style="padding: 24px 24px 0; display: flex; justify-content: space-between; align-items: center;">
           <h3 class="sr-card-title" style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Mes planifications</h3>
-          <ds-button variant="marine" (dsClick)="createReport()">
-            <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
+          <ds-button prefixIcon="plus" variant="marine" (dsClick)="createReport()">
             Planifier un rapport
           </ds-button>
         </div>

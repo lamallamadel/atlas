@@ -131,7 +131,6 @@ import { AgencyPerformanceCardComponent } from './agency-performance-card.compon
     </div>
   `,
   styles: [`
-    .ap-page { gap: var(--ds-space-6); }
     .ap-breadcrumb { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text-faint); }
     .ap-breadcrumb a { padding: 0; color: var(--ds-text-faint); text-decoration: none; }
     .ap-breadcrumb a:hover, .ap-breadcrumb a:focus-visible { color: var(--ds-marine); text-decoration: underline; }

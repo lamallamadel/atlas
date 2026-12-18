@@ -89,7 +89,6 @@ const TAB_ACTION: Record<Tab, string> = {
     </div>
   `,
   styles: [`
-    .cg-page { gap: var(--ds-space-6); }
     .cg-breadcrumb { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text-faint); }
     .cg-breadcrumb a { padding: 0; color: var(--ds-text-faint); text-decoration: none; }
     .cg-breadcrumb a:hover, .cg-breadcrumb a:focus-visible { color: var(--ds-marine); text-decoration: underline; }

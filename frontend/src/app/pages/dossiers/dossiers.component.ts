@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { leadSourceLabel, leadSourceQuery } from '../../utils/lead-source';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DossierApiService, DossierResponse, DossierStatus, Page } from '../../services/dossier-api.service';
 import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.service';
@@ -32,16 +32,13 @@ import {
   DsEmptyStateComponent,
   DsSkeletonComponent,
   DsCardComponent,
-  DsTableComponent,
-  DsColumn,
-  DsRowAction,
   DsIconComponent,
   DsToastService,
   DsDialogService,
   DsSelectComponent,
   DsSelectOption,
-  DsFilterChipComponent,
-  DsInputComponent
+  DsInputComponent,
+  DsBadgeStatus
 } from '../../design-system';
 import { CommonModule } from '@angular/common';
 
@@ -60,6 +57,7 @@ interface AppliedFilter {
     styleUrls: ['./dossiers.component.scss'],
     imports: [WriteActionDirective, 
       CommonModule,
+      RouterLink,
       FormsModule, 
       ReactiveFormsModule,
       KanbanBoardComponent, 
@@ -71,11 +69,9 @@ interface AppliedFilter {
       DsEmptyStateComponent, 
       DsSkeletonComponent,
       DsCardComponent, 
-      DsTableComponent, 
       DsIconComponent,
       DsSelectComponent,
       DsInputComponent,
-      DsFilterChipComponent,
       DossierBulkAssignComponent,
     ]
 })
@@ -123,6 +119,8 @@ export class DossiersComponent implements OnInit {
   phoneFilter = '';
   sourceFilter = '';
   searchQuery = '';
+  /** Texte du champ ; `searchQuery` est ce qui part au serveur, 300 ms plus tard. */
+  searchText = '';
   annonceSearchControl = new FormControl<string | AnnonceResponse>('');
   quickFilterControl = new FormControl<string>('');
   filteredAnnonces!: Observable<AnnonceResponse[]>;
@@ -134,6 +132,7 @@ export class DossiersComponent implements OnInit {
   appliedFilters: AppliedFilter[] = [];
 
   readonly statusFilters: DsFilterOption[] = [
+    { value: '',              label: 'Tous' },
     { value: 'NEW',           label: 'Nouveaux' },
     { value: 'QUALIFYING',    label: 'En qualification' },
     { value: 'QUALIFIED',     label: 'Qualifiés' },
@@ -147,28 +146,64 @@ export class DossiersComponent implements OnInit {
     APPOINTMENT: 'RDV', WON: 'Gagné', LOST: 'Perdu',
   };
 
-  dsTableColumns: DsColumn<any>[] = [
-    { key: 'id', header: 'ID', width: '80px' },
-    { key: 'leadName', header: 'Nom du prospect' },
-    { key: 'leadPhone', header: 'Téléphone' },
-    { key: 'status', header: 'Statut', cell: (d) => DossiersComponent.STATUS_LABELS[d.status] ?? d.status ?? '' },
-    { key: 'assignedToName', header: 'Agent', cell: (d) => d.assignedTo ? (d.assignedToName || d.assignedTo) : 'À attribuer' },
-    { key: 'updatedAt', header: 'Mis à jour', cell: (d) => DossiersComponent.formatDate(d.updatedAt) }
-  ];
+  readonly statusLabel = (status: string): string => DossiersComponent.STATUS_LABELS[status] ?? status ?? '';
 
-  /** « 20/11/2026 18:29 » au lieu de l'horodatage ISO brut. */
-  static formatDate(value: string | null | undefined): string {
-    if (!value) return '';
-    const date = new Date(value);
-    if (isNaN(date.getTime())) return '';
-    return date.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  badge(status: string): DsBadgeStatus {
+    const map: Record<string, DsBadgeStatus> = { NEW: 'new', QUALIFYING: 'qualification', QUALIFIED: 'info', APPOINTMENT: 'rdv', WON: 'won', LOST: 'lost' };
+    return map[status] ?? 'neutral';
   }
 
-  dsTableRowActions: DsRowAction<any>[] = [
-    { icon: 'eye', label: 'Voir', action: 'view', ariaLabel: 'Voir le dossier' },
-    { icon: 'edit', label: 'Modifier', action: 'edit', ariaLabel: 'Modifier le dossier' },
-    { icon: 'trash', label: 'Supprimer', action: 'delete', ariaLabel: 'Supprimer le dossier' }
-  ];
+  /** « 42 dossiers » ; vide pendant le premier chargement. */
+  get total(): string {
+    const n = this.page?.totalElements;
+    return this.error || n === undefined ? '' : `${n} ${n > 1 ? 'dossiers' : 'dossier'}`;
+  }
+
+  readonly agent = (d: DossierResponse): string => (d.assignedTo ? d.assignedToName || d.assignedTo : 'À attribuer');
+  readonly source = (d: DossierResponse): string => leadSourceLabel(d.leadSource || d.source);
+  readonly contact = (d: DossierResponse): string => [d.leadPhone, `n° ${d.id}`].filter(Boolean).join(' · ');
+
+  initials(d: DossierResponse): string {
+    const words = (d.leadName ?? '').split(/\s+/).filter(w => /^\p{L}/u.test(w));
+    return words.length ? (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() : '?';
+  }
+
+  /** `short` : sans l'année quand c'est l'année en cours. */
+  day(value: string | null | undefined, short = false): string {
+    const date = new Date(value ?? '');
+    if (isNaN(date.getTime())) return '';
+    return short && date.getFullYear() === new Date().getFullYear()
+      ? date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : date.toLocaleDateString('fr-FR');
+  }
+
+  /** Assez de place pour l'aperçu à côté de la liste. */
+  wide = false;
+  private currentId: number | null = null;
+
+  get current(): DossierResponse | null {
+    return this.dossiers.find(d => d.id === this.currentId) ?? this.dossiers[0] ?? null;
+  }
+
+  /** À côté de l'aperçu, une ligne se choisit ; sans la place, elle ouvre le dossier. */
+  choose(d: DossierResponse): void {
+    if (this.wide) this.currentId = d.id;
+    else this.goToDossier(d.id);
+  }
+
+  isChecked(d: DossierResponse): boolean { return this.selection.some(s => s.id === d.id); }
+
+  check(d: DossierResponse, checked: boolean): void {
+    const others = this.selection.filter(s => s.id !== d.id);
+    this.selection = checked ? [...others, d] : others;
+  }
+
+  get allChecked(): boolean { return this.dossiers.length > 0 && this.dossiers.every(d => this.isChecked(d)); }
+
+  checkAll(checked: boolean): void { this.selection = checked ? [...this.dossiers] : []; }
+
+  get narrowed(): boolean {
+    return !!this.searchQuery.trim() || !!this.selectedStatus || this.assigneeScope !== 'all' || this.appliedFilters.length > 0;
+  }
 
   constructor() {
     this.reload$.pipe(
@@ -189,6 +224,7 @@ export class DossiersComponent implements OnInit {
     ).subscribe(({ response }) => {
       this.loading = false;
       if (response) {
+        this.error = null;
         this.page = response;
         this.dossiers = response.content;
       } else {
@@ -221,6 +257,7 @@ export class DossiersComponent implements OnInit {
       )),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(page => { if (page) this.setAnnonceOptions(page.content); });
+    this.breakpointObserver.observe('(min-width: 1100px)').subscribe(r => { this.wide = r.matches; });
     this.breakpointObserver.observe([Breakpoints.Handset])
       .subscribe(result => { this.isMobile = result.matches; });
 
@@ -254,11 +291,12 @@ export class DossiersComponent implements OnInit {
 
   onStatusFilterChange(status: any): void {
     this.selectedStatus = status;
-    this.loadDossiers();
+    this.reloadFromFirstPage();
   }
 
   /** Recherche dans le nom ou le téléphone, côté serveur, 300 ms après la dernière frappe. */
   onSearchChange(query: string): void {
+    this.searchText = query ?? '';
     this.searchInput$.next(query ?? '');
   }
 
@@ -385,7 +423,7 @@ export class DossiersComponent implements OnInit {
   }
 
   /** Compose le numéro sur le téléphone de l'agent (pas de téléphonie intégrée). */
-  private dial(d: DossierResponse): void {
+  dial(d: DossierResponse): void {
     if (d.leadPhone) window.location.href = `tel:${d.leadPhone.replace(/\s+/g, '')}`;
   }
 
@@ -425,15 +463,6 @@ export class DossiersComponent implements OnInit {
     this.router.navigate(['/pro/dossiers', id]);
   }
 
-  onDsTableRowClick(row: any): void {
-    this.goToDossier(row.id);
-  }
-
-  onDsTableRowAction(event: { action: string; row: any }): void {
-    if (event.action === 'view') this.goToDossier(event.row.id);
-    if (event.action === 'delete') this.confirmDeleteDossier(event.row);
-  }
-
   trackByDossierId(index: number, d: DossierResponse): number { return d.id; }
 
   previousPage(): void { if (this.currentPage > 0) { this.currentPage--; this.loadDossiers(); } }
@@ -457,7 +486,10 @@ export class DossiersComponent implements OnInit {
     this.sourceFilter = '';
     this.selectedAnnonceId = null;
     this.annonceFilterValue = '';
-    this.loadDossiers();
+    this.searchText = '';
+    this.searchQuery = '';
+    this.assigneeScope = 'all';
+    this.reloadFromFirstPage();
   }
 
   private setupAnnonceAutocomplete(): void {

@@ -27,9 +27,9 @@ test('manager : attribution groupée, puis l’agent ne voit plus les dossiers',
     const managerPage = await (await browser.newContext()).newPage();
     await connecter(managerPage, 'demo-detroit-manager');
     await managerPage.goto('/pro/dossiers');
-    await managerPage.getByRole('searchbox', { name: 'Rechercher lead, téléphone, annonce…' }).fill(prefixe);
-    const tableau = managerPage.getByRole('table', { name: 'Liste des dossiers' });
-    await expect(tableau.getByRole('row')).toHaveCount(3);
+    await managerPage.getByRole('searchbox', { name: 'Nom ou téléphone' }).fill(prefixe);
+    const tableau = managerPage.getByRole('list', { name: 'Liste des dossiers' });
+    await expect(tableau.getByRole('listitem')).toHaveCount(2);
     await tableau.getByRole('checkbox', { name: `Sélectionner ${a.leadName}` }).check();
     await tableau.getByRole('checkbox', { name: `Sélectionner ${b.leadName}` }).check();
     const barre = managerPage.getByRole('region', { name: 'Attribution groupée' });
@@ -50,8 +50,8 @@ test('manager : attribution groupée, puis l’agent ne voit plus les dossiers',
     const agentPage = await (await browser.newContext()).newPage();
     await connecter(agentPage, 'demo-detroit-agent1');
     await agentPage.goto('/pro/dossiers');
-    await agentPage.getByRole('searchbox', { name: 'Rechercher lead, téléphone, annonce…' }).fill(prefixe);
-    await expect(agentPage.getByRole('table', { name: 'Liste des dossiers' })).not.toContainText(prefixe);
+    await agentPage.getByRole('searchbox', { name: 'Nom ou téléphone' }).fill(prefixe);
+    await expect(agentPage.getByRole('list', { name: 'Liste des dossiers' })).not.toContainText(prefixe);
     expect((await agent1.raw('GET', `/api/v1/dossiers/${a.id}`)).status()).toBe(404);
     await agentPage.goto(`/pro/dossiers/${a.id}`);
     await expect(agentPage.getByText('Dossier introuvable')).toBeVisible();

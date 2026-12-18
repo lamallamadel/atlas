@@ -50,8 +50,7 @@ import {
       <ds-card [pad]="true" elevation="sm">
         <div class="library-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
           <h2 style="margin: 0; font-size: 20px; font-weight: 700; color: var(--ds-marine);">Mes modèles</h2>
-          <ds-button variant="marine" size="md" (dsClick)="createTemplate()">
-            <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
+          <ds-button prefixIcon="plus" variant="marine" size="md" (dsClick)="createTemplate()">
             Créer un modèle
           </ds-button>
         </div>

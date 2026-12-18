@@ -1,33 +1,5 @@
 /* ── Layout pro-page ── */
-.pro-page {
-  padding: var(--ds-space-8);
-  max-width: var(--ds-content-full);
-  margin: 0 auto;
-  @media (max-width: 768px) { padding: var(--ds-space-4); }
-}
 
-/* ── Sélecteur de période ── */
-.dash-period {
-  display: flex;
-  border: 1px solid var(--ds-divider);
-  border-radius: var(--ds-radius-pill);
-  overflow: hidden;
-  background: var(--ds-surface);
-
-  &__btn {
-    height: 32px;
-    padding: 0 14px;
-    border: none;
-    background: transparent;
-    font-family: var(--ds-font-body);
-    font-size: 12.5px;
-    color: var(--ds-text-muted);
-    cursor: pointer;
-    transition: background var(--ds-transition-fast), color var(--ds-transition-fast);
-    &--active { background: var(--ds-marine); color: var(--ds-text-inverse); }
-    &:hover:not(&--active) { background: var(--ds-surface-offset); }
-  }
-}
 
 /* ── KPI Grid ── */
 .dash-panel--kpi {

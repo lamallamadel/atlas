@@ -1,7 +1,7 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, debounceTime, filter, map, merge, of, switchMap, tap } from 'rxjs';
-import { FormBuilder, FormGroup, Validators, FormArray, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, Validators, FormArray, FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDragDrop, CdkDropList, CdkDrag, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 import {
@@ -31,10 +31,13 @@ import {
   DsBadgeComponent,
   DsCardComponent,
   DsTextareaComponent,
-  DsToastService
+  DsToastService,
+  PageHeaderComponent,
+  StageStepperComponent,
+  DsStage
 } from '../../design-system';
 import {
-  CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS, conditionLabel, featureCodeFromVisionLabel, featureLabel,
+  CATEGORY_OPTIONS, CONDITION_OPTIONS, FEATURE_OPTIONS, TYPE_OPTIONS, categoryCode, conditionLabel, featureCodeFromVisionLabel, featureLabel,
   isRentType, showsBedrooms, showsFurnished, showsRooms
 } from '../../utils/annonce-referentials';
 
@@ -66,6 +69,8 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
       DsBadgeComponent,
       DsCardComponent,
       DsTextareaComponent,
+      PageHeaderComponent,
+      StageStepperComponent,
       ListingMapComponent,
       MediaEmbedComponent,
       AnnonceVisionPanelComponent,
@@ -450,7 +455,7 @@ export class AnnonceCreateComponent implements OnInit {
       next: (annonce: AnnonceResponse) => {
         this.status = annonce.status;
         this.step1FormGroup.patchValue({
-          category: annonce.category || '',
+          category: categoryCode(annonce.category),
           annonceType: annonce.type || '',
           title: annonce.title,
           description: annonce.description || ''
@@ -515,7 +520,69 @@ export class AnnonceCreateComponent implements OnInit {
     });
   }
 
-  // ── Photos d'abord : l'annonce existe en brouillon dès la première photo importée
+  // ── Création par étapes ; la modification garde tout sur une page
+  readonly stepLabels = ['Infos de base', 'Localisation', 'Caractéristiques', 'Photos', 'Description et publication'];
+  readonly step = signal(0);
+  /** Étape la plus avancée déjà ouverte : on revient librement jusque-là. */
+  private readonly reached = signal(0);
+  private readonly stepTitle = viewChild<ElementRef<HTMLElement>>('stepTitle');
+  readonly stages = computed<DsStage[]>(() => this.stepLabels.map((label, i) => ({
+    label,
+    state: i === this.step() ? 'current' : i <= this.reached() ? 'done' : 'upcoming',
+  })));
+
+  /** Champs propres à chaque étape (la description, dans le premier groupe, se saisit à la dernière). */
+  private stepControls(index: number): AbstractControl[] {
+    const one = this.step1FormGroup.controls;
+    return [
+      [one['annonceType'], one['category'], one['title']],
+      [this.step2FormGroup], [this.stepFeaturesGroup], [this.step3FormGroup], [one['description']],
+    ][index];
+  }
+
+  private stepInvalid(index: number): boolean {
+    return this.stepControls(index).some(c => c.invalid);
+  }
+
+  nextStep(): void { this.goToStep(this.step() + 1); }
+
+  /** Revenir est toujours possible ; avancer demande que les étapes traversées soient correctes. */
+  goToStep(index: number): void {
+    if (index < 0 || index >= this.stepLabels.length || index === this.step()) return;
+    for (let i = this.step(); i < index; i++) {
+      if (!this.stepInvalid(i)) continue;
+      this.stepControls(i).forEach(c => c.markAllAsTouched());
+      this.toastService.warning('Complétez les champs en rouge.');
+      this.show(i);
+      return;
+    }
+    this.show(index);
+  }
+
+  private show(index: number): void {
+    if (index === this.step()) return;
+    this.step.set(index);
+    if (index === 3) this.moreOpen = this.step3FormGroup.invalid || !!this.videoLink || !!this.tourLink || this.photos.length > 0;
+    this.reached.update(r => Math.max(r, index));
+    // Le clavier et le lecteur d'écran suivent l'étape ouverte.
+    setTimeout(() => {
+      const title = this.stepTitle()?.nativeElement;
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView?.({ block: 'center' });
+    });
+  }
+
+  /** Ouvre la première étape dont un champ est refusé, à l'écran ou par le serveur. */
+  private showFirstError(): void {
+    if (this.isEditMode) return;
+    const refused = Object.keys(this.validationErrors).map(f => (f === 'type' ? 'annonceType' : f));
+    const groups = [this.step2FormGroup, this.stepFeaturesGroup, this.step3FormGroup];
+    const index = this.stepLabels.findIndex((_, i) => this.stepInvalid(i) || refused.some(f =>
+      i === 0 ? ['annonceType', 'category', 'title'].includes(f) : i === 4 ? f === 'description' : !!groups[i - 1].get(f)));
+    if (index >= 0) this.show(index);
+  }
+
+  // ── Photos : l'annonce existe en brouillon dès la première photo importée
   uploading = false;
 
   onPhotoFiles(event: Event): void {
@@ -702,6 +769,7 @@ export class AnnonceCreateComponent implements OnInit {
       this.moreOpen = this.step3FormGroup.invalid || this.step2FormGroup.get('latitude')!.invalid || this.step2FormGroup.get('longitude')!.invalid
         || ['totalFloors', 'yearBuilt', 'minLeaseMonths', 'depositMonths', 'monthlyCharges'].some(k => this.stepFeaturesGroup.get(k)!.invalid);
       this.toastService.error('Complétez les champs en rouge.');
+      this.showFirstError();
       return;
     }
 
@@ -824,6 +892,7 @@ export class AnnonceCreateComponent implements OnInit {
         this.validationErrors[field] = error.message || error.defaultMessage || 'Valeur invalide';
       });
       this.error = 'Veuillez corriger les erreurs de validation ci-dessous.';
+      this.showFirstError();
     } else if (err.status === 404) {
       this.error = 'Annonce introuvable.';
     } else if (err.error && err.error.message) {

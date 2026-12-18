@@ -6,11 +6,10 @@
     titleAccent="Accueil"
     description="Vos indicateurs, vos derniers dossiers et les actions rapides.">
     <ng-container slot="actions">
-      <div class="dash-period" role="group" aria-label="Période des nouveaux dossiers">
+      <div class="pro-view" role="group" aria-label="Période des nouveaux dossiers">
         @for (p of periods; track p.value) {
           <button
-            class="dash-period__btn"
-            [class.dash-period__btn--active]="(selectedPeriod$ | async) === p.value"
+            type="button"
             (click)="onPeriodChange(p.value)"
             [attr.aria-pressed]="(selectedPeriod$ | async) === p.value">
             {{ p.label }}

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent,
   DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
 import type { DsSelectOption } from '../../design-system';
@@ -18,22 +18,19 @@ const REASON_MIN = 3;
   selector: 'app-plateforme-organisations',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Plateforme" titleBefore="Les" titleAccent="organisations"
-        description="Agences et propriétaires inscrits. Une organisation suspendue garde ses données."></ds-page-header>
-      <div><a class="pf-link" routerLink="/plateforme/agences/nouvelle">Créer une agence</a></div>
+        description="Agences et propriétaires inscrits. Une organisation suspendue garde ses données."><a slot="actions" class="pro-tool" routerLink="/plateforme/agences/nouvelle"><ds-icon name="plus" [size]="16" aria-hidden="true"></ds-icon>Créer une agence</a></ds-page-header>
 
-      <ds-card [pad]="true" elevation="xs">
-        <form class="pf-filters" role="search" aria-label="Filtrer les organisations" (ngSubmit)="search()">
+      <form class="pro-filters" role="search" aria-label="Filtrer les organisations" (ngSubmit)="search()">
           <ds-input label="Nom ou identifiant" name="q" [(ngModel)]="q"></ds-input>
           <ds-select label="Type" name="type" [options]="types" [(ngModel)]="type"></ds-select>
           <ds-checkbox label="Suspendues seulement" name="suspended" [(ngModel)]="onlySuspended"></ds-checkbox>
-          <ds-button variant="marine" nativeType="submit">Rechercher</ds-button>
+          <ds-button variant="marine" prefixIcon="search" nativeType="submit">Rechercher</ds-button>
         </form>
-      </ds-card>
 
       @if (loading()) {
         <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="text" width="50%"></ds-skeleton></ds-card>

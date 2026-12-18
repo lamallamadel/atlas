@@ -89,12 +89,10 @@ interface CachedDossier {
       }
     
       <div class="viewer-actions">
-        <ds-button variant="ghost" (dsClick)="clearCache()" [disabled]="dossiers.length === 0">
-          <ds-icon name="trash" [size]="16"></ds-icon>
+        <ds-button prefixIcon="trash" variant="ghost" (dsClick)="clearCache()" [disabled]="dossiers.length === 0">
           Vider le cache
         </ds-button>
-        <ds-button variant="marine" (dsClick)="refresh()">
-          <ds-icon name="refresh" [size]="16"></ds-icon>
+        <ds-button prefixIcon="refresh" variant="marine" (dsClick)="refresh()">
           Actualiser
         </ds-button>
       </div>

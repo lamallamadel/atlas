@@ -19,7 +19,6 @@ import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
@@ -89,21 +88,6 @@ public class AnnonceService {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
-        }
-
-        // Soft duplicate detection
-        Optional<Annonce> existing =
-                annonceRepository.findByTitleAndCityAndAddress(
-                        request.getTitle(), request.getCity(), request.getAddress());
-
-        if (existing.isPresent()) {
-            // In a real scenario, we might want to return a specific response or Header
-            // For now, we'll just log it or we could throw a custom exception that the
-            // controller
-            // handles
-            // The requirement says "returning existing dossier ID" or similar warning.
-            // I'll add a log and continue, or I could return a special object.
-            // Let's assume for now we just want to know about it.
         }
 
         Annonce annonce = annonceMapper.toEntity(request);

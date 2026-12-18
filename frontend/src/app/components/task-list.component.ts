@@ -11,14 +11,14 @@ import {
   PageHeaderComponent,
   DsButtonComponent,
   DsCardComponent,
-  DsTabsComponent,
   DsEmptyStateComponent,
   DsSkeletonComponent,
   DsTableComponent,
   WeekGridComponent,
-  DsSelectComponent,
+  DsIconComponent,
+  FilterBarComponent,
   DsToastService,
-  type DsSelectOption,
+  type DsFilterOption,
   type DsTab,
   type WeekGridEvent,
   type WeekGridClickEvent,
@@ -61,11 +61,11 @@ type TaskListLayout = 'cards' | 'table';
     PageHeaderComponent,
     DsButtonComponent,
     DsCardComponent,
-    DsTabsComponent,
     DsEmptyStateComponent,
     DsSkeletonComponent,
     DsTableComponent,
-    DsSelectComponent,
+    DsIconComponent,
+    FilterBarComponent,
   ],
 })
 export class TaskListComponent implements OnInit {
@@ -88,12 +88,12 @@ export class TaskListComponent implements OnInit {
   statusFilter: StatusFilter = StatusFilter.ALL;
   StatusFilter = StatusFilter;
 
-  get statusFilterOptions(): DsSelectOption[] {
+  get statusFilterOptions(): DsFilterOption[] {
     return [
       { value: StatusFilter.ALL, label: 'Toutes' },
-      { value: StatusFilter.OVERDUE, label: `En retard (${this.overdueCount})` },
-      { value: StatusFilter.UPCOMING, label: `À venir (${this.upcomingCount})` },
-      { value: StatusFilter.COMPLETED, label: `Terminées (${this.completedCount})` },
+      { value: StatusFilter.OVERDUE, label: 'En retard', count: this.overdueCount },
+      { value: StatusFilter.UPCOMING, label: 'À venir', count: this.upcomingCount },
+      { value: StatusFilter.COMPLETED, label: 'Terminées', count: this.completedCount },
     ];
   }
 
@@ -105,10 +105,15 @@ export class TaskListComponent implements OnInit {
     { value: FilterType.ASSIGNED_TO_ME, label: 'Assignées à moi' },
   ];
 
-  readonly viewTabs: DsTab[] = [
-    { value: ViewMode.LIST, label: 'Liste' },
-    { value: ViewMode.CALENDAR, label: 'Semaine' },
-  ];
+  /** Un seul choix d'affichage : cartes, liste ou semaine. */
+  get display(): 'cards' | 'table' | 'week' {
+    return this.viewMode === ViewMode.CALENDAR ? 'week' : this.listLayout;
+  }
+
+  setDisplay(display: 'cards' | 'table' | 'week'): void {
+    this.viewMode = display === 'week' ? ViewMode.CALENDAR : ViewMode.LIST;
+    if (display !== 'week') this.listLayout = display;
+  }
 
   readonly dsTableRowActions: DsRowAction<Record<string, unknown>>[] = [
     {
@@ -148,17 +153,9 @@ export class TaskListComponent implements OnInit {
     return this.filterType;
   }
 
-  get viewModeAsString(): string {
-    return this.viewMode;
-  }
-
   onAssignmentSegmentChange(value: string): void {
     this.filterType = value === FilterType.ASSIGNED_TO_ME ? FilterType.ASSIGNED_TO_ME : FilterType.ALL;
     this.applyFilters();
-  }
-
-  onViewSegmentChange(value: string): void {
-    this.viewMode = value === ViewMode.CALENDAR ? ViewMode.CALENDAR : ViewMode.LIST;
   }
 
   onWeekGridDateChange(d: Date): void {
@@ -215,7 +212,8 @@ export class TaskListComponent implements OnInit {
     this.rebuildWeekGridEvents();
   }
 
-  onStatusFilterChange(): void {
+  onStatusFilterChange(value: string): void {
+    this.statusFilter = (value || StatusFilter.ALL) as StatusFilter;
     this.applyFilters();
   }
 

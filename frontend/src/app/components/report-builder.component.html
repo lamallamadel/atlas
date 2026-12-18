@@ -105,8 +105,7 @@
           <ds-input label="Sous-titre" [(ngModel)]="reportSubtitle" placeholder="ex. Période Q1 2024"></ds-input>
           <ds-select label="Format d'export" [options]="exportFormatOptions" [(ngModel)]="exportFormat"></ds-select>
           
-          <ds-button variant="marine" size="md" (dsClick)="exportReport()" [disabled]="!reportGenerated || reportData.length === 0" style="margin-top: 16px;">
-            <ds-icon name="download" [size]="20" style="margin-right: 8px;"></ds-icon>
+          <ds-button prefixIcon="download" variant="marine" size="md" (dsClick)="exportReport()" [disabled]="!reportGenerated || reportData.length === 0" style="margin-top: 16px;">
             Télécharger le rapport
           </ds-button>
         </div>

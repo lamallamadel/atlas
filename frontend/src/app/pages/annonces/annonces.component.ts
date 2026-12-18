@@ -15,7 +15,7 @@ import { buyersLabel, listingTodo } from '../../utils/listing-todo';
 import {
   DsBadgeComponent, DsBadgeStatus, DsButtonComponent, DsCardComponent, DsDialogService, DsEmptyStateComponent,
   DsFilterOption, DsIconComponent, DsInputComponent, DsSelectComponent, DsSelectOption, DsSkeletonComponent,
-  FilterBarComponent,
+  FilterBarComponent, PageHeaderComponent,
 } from '../../design-system';
 
 export type ListingView = 'list' | 'cards';
@@ -45,7 +45,7 @@ function savedView(): ListingView {
   templateUrl: './annonces.component.html',
   styleUrls: ['./annonces.component.scss'],
   imports: [
-    FormsModule, RouterLink, WriteActionDirective, FilterBarComponent, DsBadgeComponent,
+    FormsModule, RouterLink, WriteActionDirective, PageHeaderComponent, FilterBarComponent, DsBadgeComponent,
     DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent,
     DsSkeletonComponent, AnnonceAiBadgesComponent, ListingPreviewComponent, ListingThumbComponent,
   ],
@@ -102,6 +102,12 @@ export class AnnoncesComponent implements OnInit {
       next: cities => this.cityOptions.set([{ value: '', label: 'Toutes' }, ...cities.filter(Boolean).map(c => ({ value: c, label: c }))]),
       error: () => undefined,
     });
+  }
+
+  /** « 39 annonces » ; vide pendant le premier chargement. */
+  get total(): string {
+    const n = this.page()?.totalElements;
+    return this.failed() || n === undefined ? '' : `${n} ${n > 1 ? 'annonces' : 'annonce'}`;
   }
 
   load(): void {

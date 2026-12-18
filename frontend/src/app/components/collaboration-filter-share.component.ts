@@ -74,13 +74,12 @@ import { CommonModule } from '@angular/common';
             </div>
           </div>
 
-          <ds-button 
+          <ds-button prefixIcon="upload" 
             variant="marine" 
             size="md"
             (dsClick)="shareCurrentFilters()"
             [disabled]="!newFilterName.trim()"
             style="width: 100%;">
-            <ds-icon name="upload" [size]="20" style="margin-right: 8px;"></ds-icon>
             Partager avec l'équipe
           </ds-button>
         </div>

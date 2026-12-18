@@ -1,75 +1,23 @@
-<div class="pro-page task-pro">
-  <ds-page-header
-    eyebrow="Activité"
-    titleAccent="Tâches"
-    description="Suivi des tâches, échéances et charge — vue liste ou calendrier.">
-    <div slot="actions" class="task-actions">
-      @if (viewMode === ViewMode.LIST) {
-        <div class="task-layout-toggle" role="group" aria-label="Affichage de la liste">
-          <button
-            type="button"
-            class="task-layout-btn"
-            [class.task-layout-btn--active]="listLayout === 'cards'"
-            (click)="listLayout = 'cards'"
-            aria-label="Vue cartes"
-            [attr.aria-pressed]="listLayout === 'cards'">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="1" y="1" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/>
-              <rect x="9" y="1" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/>
-              <rect x="1" y="9" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/>
-              <rect x="9" y="9" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/>
-            </svg>
-          </button>
-          <button
-            type="button"
-            class="task-layout-btn"
-            [class.task-layout-btn--active]="listLayout === 'table'"
-            (click)="listLayout = 'table'"
-            aria-label="Vue tableau"
-            [attr.aria-pressed]="listLayout === 'table'">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-      }
-      <ds-button appWriteAction variant="marine" size="md" (dsClick)="openCreateDialog()">
-        + Nouvelle tâche
-      </ds-button>
-    </div>
+<div class="pro-page ds-form-stack">
+  <ds-page-header eyebrow="Activité" titleAccent="Tâches" description="Vos tâches et leurs échéances, en liste ou à la semaine.">
+    <ds-button slot="actions" appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="openCreateDialog()">Nouvelle tâche</ds-button>
   </ds-page-header>
 
-  <ds-card elevation="sm" class="task-toolbar-card">
-    <div class="task-toolbar">
-      <div class="task-toolbar__left">
-        <ds-tabs
-          variant="segment"
-          label="Périmètre des tâches"
-          [tabs]="assignmentTabs"
-          [activeTab]="filterTypeAsString"
-          (tabChange)="onAssignmentSegmentChange($event)">
-        </ds-tabs>
-
-        <ds-select
-          label="Statut"
-          [options]="statusFilterOptions"
-          [(ngModel)]="statusFilter"
-          (ngModelChange)="onStatusFilterChange()"
-          prefixIcon="filter">
-        </ds-select>
+  <div class="pro-bar">
+    <ds-filter-bar label="des tâches" [showSearch]="false" [filters]="statusFilterOptions" [activeFilter]="statusFilter" (filterChange)="onStatusFilterChange($event)"></ds-filter-bar>
+    <div class="pro-tools">
+      <div class="pro-view" role="group" aria-label="Périmètre des tâches">
+        @for (t of assignmentTabs; track t.value) {
+          <button type="button" [attr.aria-pressed]="filterTypeAsString === t.value" (click)="onAssignmentSegmentChange(t.value)">{{ t.label }}</button>
+        }
       </div>
-
-      <div class="task-toolbar__right">
-        <ds-tabs
-          variant="segment"
-          label="Mode d'affichage"
-          [tabs]="viewTabs"
-          [activeTab]="viewModeAsString"
-          (tabChange)="onViewSegmentChange($event)">
-        </ds-tabs>
+      <div class="pro-view" role="group" aria-label="Affichage">
+        <button type="button" [attr.aria-pressed]="display === 'cards'" (click)="setDisplay('cards')"><ds-icon name="image" [size]="16" aria-hidden="true"></ds-icon>Cartes</button>
+        <button type="button" [attr.aria-pressed]="display === 'table'" (click)="setDisplay('table')"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
+        <button type="button" [attr.aria-pressed]="display === 'week'" (click)="setDisplay('week')"><ds-icon name="calendar" [size]="16" aria-hidden="true"></ds-icon>Semaine</button>
       </div>
     </div>
-  </ds-card>
+  </div>
 
   @if (!loading) {
     <div class="task-content">

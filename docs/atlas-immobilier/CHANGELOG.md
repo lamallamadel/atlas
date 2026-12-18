@@ -1,3 +1,20 @@
+# Changelog — v0.89-pages-standardisees-2026-12-18
+
+**Même marge, même titre, mêmes filtres sur toutes les pages ; la liste des dossiers comme celle des annonces.** Aucune migration.
+
+- **Marge** : toutes les pages portent `.pro-page` (`src/styles/_pro-page.scss` : 32 px, 16 px sur téléphone, largeur de 1 400 px). Rapports ne déborde plus à droite.
+- **Titre** : `ds-page-header` partout, sur le modèle de « Mes *dossiers* » : surtitre, grand titre avec un mot en cuivre italique, explication en dessous (avec le nombre si besoin), actions à droite. `eyebrowLink` fait du surtitre un retour vers la page parente. La fiche d'un dossier et celle d'une annonce prennent la même police, sans mot en cuivre (nom du client, titre du bien).
+- **Filtres** : barre, panneau, puces et choix d'affichage d'Annonces deviennent communs (`pro-bar`, `pro-filters`, `pro-view`…) et servent à Dossiers, Tâches, Accueil, Passages à valider et à la plateforme. Les boutons portent leur icône par `prefixIcon` (16 px).
+- **Dossiers** : liste avec aperçu, case pour l'attribution groupée, Liste ou Kanban. Les cartes du téléphone ne changent pas.
+
+# Changelog — v0.88-annonce-par-etapes-2026-12-18
+
+**La création d'une annonce se fait de nouveau par étapes.** Aucune migration.
+
+- **Création** : Infos de base → Localisation → Caractéristiques → Photos → Description et publication. On revient à une étape faite en cliquant sur son nom, la saisie est gardée ; on n'avance pas avec un champ à corriger. Fraude et doublon restent visibles à côté, le texte proposé vient en dernier pour profiter de la fiche et des photos.
+- **Modification** : inchangée, tout sur une page. Une ancienne annonce dont la catégorie est écrite en français (« Appartement ») l'affiche de nouveau.
+- **Correction** : créer une annonce échouait (erreur 500) quand deux autres avaient déjà le même titre, la même ville et la même adresse.
+
 # Changelog — v0.87-backend-majeures-2026-12-17
 
 **Trois grosses mises à jour du backend.** Aucune migration.

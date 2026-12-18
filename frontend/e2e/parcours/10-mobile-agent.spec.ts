@@ -26,7 +26,7 @@ test('agent mobile : dossier, appel, statut, menu Plus', async ({ page, apiPour 
 
   await barre.getByRole('button', { name: 'Dossiers' }).tap();
   await expect(page).toHaveURL(/\/pro\/dossiers/);
-  await page.getByRole('searchbox', { name: 'Rechercher lead, téléphone, annonce…' }).fill(lead.leadName);
+  await page.getByRole('searchbox', { name: 'Nom ou téléphone' }).fill(lead.leadName);
   const cartes = page.getByRole('list', { name: 'Dossiers mobile' });
   await expect(cartes.getByRole('listitem')).toHaveCount(1);
   await sansViolationAxe(page, 'main');

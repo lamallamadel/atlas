@@ -47,8 +47,7 @@ import { ContractTemplate, ContractTemplateCreate } from '../models/esignature.m
         <div class="ct-card-header" style="padding: 24px 24px 0; display: flex; justify-content: space-between; align-items: center;">
           <h3 class="ct-card-title" style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Bibliothèque</h3>
           @if (!showForm) {
-            <ds-button variant="marine" size="md" (dsClick)="showForm = true">
-              <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
+            <ds-button prefixIcon="plus" variant="marine" size="md" (dsClick)="showForm = true">
               Nouveau modèle
             </ds-button>
           }
@@ -76,8 +75,7 @@ import { ContractTemplate, ContractTemplateCreate } from '../models/esignature.m
               <div class="file-upload-area" style="margin: 24px 0;">
                 <input type="file" #fileInput (change)="onFileSelected($event)" accept=".pdf" hidden>
                 <div style="display: flex; gap: 16px; align-items: center;">
-                  <ds-button variant="ghost" size="md" type="button" (dsClick)="fileInput.click()">
-                    <ds-icon name="folder" [size]="20" style="margin-right: 8px;"></ds-icon>
+                  <ds-button prefixIcon="folder" variant="ghost" size="md" type="button" (dsClick)="fileInput.click()">
                     Choisir un fichier PDF
                   </ds-button>
                   @if (selectedFile) {

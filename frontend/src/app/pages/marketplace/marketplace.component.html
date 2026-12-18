@@ -1,9 +1,7 @@
-<div class="mp" [class.mp--open]="opened()">
-  <header class="mp-head">
-    <h1>Bourse aux mandats</h1>
-    <p>{{ intro() }}</p>
-    <a class="mk-link" routerLink="/pro/mandats/profil"><ds-icon name="settings" [size]="16" aria-hidden="true"></ds-icon>Profil et zones</a>
-  </header>
+<div class="pro-page ds-form-stack mp" [class.mp--open]="opened()">
+  <ds-page-header eyebrow="Immobilier" titleBefore="Bourse aux" titleAccent="mandats" [description]="intro()">
+    <a slot="actions" class="pro-tool" routerLink="/pro/mandats/profil"><ds-icon name="settings" [size]="16" aria-hidden="true"></ds-icon>Profil et zones</a>
+  </ds-page-header>
 
   @if (verification(); as v) {
     <app-agency-verification-panel [verification]="v" (changed)="verification.set($event)"></app-agency-verification-panel>

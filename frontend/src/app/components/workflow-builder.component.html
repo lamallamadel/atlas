@@ -23,14 +23,11 @@
       </form>
 
       <div class="action-buttons" style="display: flex; gap: 12px; margin-top: 24px;">
-        <ds-button variant="marine" size="md" (dsClick)="saveWorkflow()" [disabled]="!workflowForm.valid || states.length === 0">
-          <ds-icon name="check" [size]="20" style="margin-right: 8px;"></ds-icon> Save Workflow
+        <ds-button prefixIcon="check" variant="marine" size="md" (dsClick)="saveWorkflow()" [disabled]="!workflowForm.valid || states.length === 0"> Save Workflow
         </ds-button>
-        <ds-button variant="ghost" size="md" (dsClick)="publishWorkflow()" [disabled]="!workflow || workflow.isPublished">
-          <ds-icon name="upload" [size]="20" style="margin-right: 8px;"></ds-icon> Publish
+        <ds-button prefixIcon="upload" variant="ghost" size="md" (dsClick)="publishWorkflow()" [disabled]="!workflow || workflow.isPublished"> Publish
         </ds-button>
-        <ds-button variant="ghost" size="md" (dsClick)="activateWorkflow()" [disabled]="!workflow || !workflow.isPublished">
-          <ds-icon name="refresh" [size]="20" style="margin-right: 8px;"></ds-icon> Activate
+        <ds-button prefixIcon="refresh" variant="ghost" size="md" (dsClick)="activateWorkflow()" [disabled]="!workflow || !workflow.isPublished"> Activate
         </ds-button>
       </div>
     </div>
@@ -56,8 +53,7 @@
         <div class="tab-panels" style="margin-top: 24px;">
           @if (activeTab === 'states') {
             <div class="tab-content ds-form-stack">
-              <ds-button variant="marine" size="sm" (dsClick)="isAddingState = true" style="margin-bottom: 16px;">
-                <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Add State
+              <ds-button prefixIcon="plus" variant="marine" size="sm" (dsClick)="isAddingState = true" style="margin-bottom: 16px;"> Add State
               </ds-button>
 
               @if (isAddingState) {
@@ -122,8 +118,7 @@
 
           @if (activeTab === 'transitions') {
             <div class="tab-content ds-form-stack">
-              <ds-button variant="marine" size="sm" (dsClick)="isAddingTransition = true" style="margin-bottom: 16px;">
-                <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Add Transition
+              <ds-button prefixIcon="plus" variant="marine" size="sm" (dsClick)="isAddingTransition = true" style="margin-bottom: 16px;"> Add Transition
               </ds-button>
 
               @if (isAddingTransition) {
@@ -200,8 +195,7 @@
                   </ds-card>
 
                   <div style="margin-top: 24px; display: flex; justify-content: flex-end;">
-                    <ds-button variant="danger" size="sm" (dsClick)="deleteState(selectedState.stateCode)">
-                      <ds-icon name="trash" [size]="16" style="margin-right: 8px;"></ds-icon> Delete State
+                    <ds-button prefixIcon="trash" variant="danger" size="sm" (dsClick)="deleteState(selectedState.stateCode)"> Delete State
                     </ds-button>
                   </div>
                 </div>

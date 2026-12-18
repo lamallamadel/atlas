@@ -1,4 +1,4 @@
-<div class="search-page ds-form-stack">
+<div class="pro-page ds-form-stack">
   <ds-page-header
     eyebrow="Recherche"
     titleBefore="Résultats de"
@@ -100,12 +100,11 @@
 
   @if (!isLoading && searchResults.length > 0) {
     <div class="pagination-footer" style="display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--ds-divider);">
-      <ds-button
+      <ds-button prefixIcon="chevron-left"
         variant="ghost"
         size="md"
         (dsClick)="previousPage()"
         [disabled]="!hasPreviousPage">
-        <ds-icon name="chevron-left" [size]="20"></ds-icon>
         Précédent
       </ds-button>
       

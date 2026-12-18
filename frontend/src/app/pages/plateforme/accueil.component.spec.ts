@@ -42,7 +42,7 @@ describe('AccueilComponent', () => {
 
   it('filtre par type, avec les nombres du serveur', () => {
     const { cmp, el, text } = create({ items: [item({}), TRANSFER], counts: { REPORT: 1, TRANSFER: 1, LISTING_REVIEW: 0 } });
-    expect(cmp.filters().map((f) => f.label)).toEqual(['Tout (2)', 'Signalements (1)', 'Virements à valider (1)']);
+    expect(cmp.filters().map((f) => `${f.label} ${f.count}`)).toEqual(['Tout 2', 'Signalements 1', 'Virements à valider 1']);
     cmp.kind.set('TRANSFER');
     expect(text()).not.toContain('Villa Achakar');
     expect(el.querySelectorAll('li')).toHaveLength(1);
