@@ -25,6 +25,12 @@ test('rapports puis agenda avec les données de démonstration', async ({ page }
 
   await page.goto('/pro/calendar');
   await expect(page.getByRole('button', { name: 'Semaine' })).toBeVisible();
+  // Précédent/Suivant et Mois/Semaine/Jour/Planning se touchent sans se recouvrir.
+  const ecarts = await page.locator('.fc-button-group').evaluateAll(groupes => groupes.flatMap(g => {
+    const r = [...g.querySelectorAll('button')].map(b => b.getBoundingClientRect());
+    return r.slice(1).map((b, i) => Math.round(b.left - r[i].right));
+  }));
+  expect(ecarts).toEqual([0, 0, 0, 0]);
   await sansViolationAxe(page, 'main');
   await page.getByRole('button', { name: 'Liste', exact: true }).click();
   await page.getByRole('button', { name: 'Planifiés' }).click();

@@ -13,16 +13,6 @@ app-task-list .fc {
   --fc-neutral-text-color: var(--ds-text-muted);
   --fc-today-bg-color: color-mix(in oklab, var(--ds-primary-hl) 65%, transparent);
 
-  --fc-button-text-color: var(--ds-text-inverse);
-  --fc-button-bg-color: var(--ds-marine);
-  --fc-button-border-color: var(--ds-marine);
-  --fc-button-hover-bg-color: var(--ds-marine-hover);
-  --fc-button-hover-border-color: var(--ds-marine-hover);
-
-  --fc-button-active-bg-color: var(--ds-primary);
-  --fc-button-active-border-color: var(--ds-primary-hover);
-  --fc-button-active-text-color: var(--ds-text-inverse);
-
   /* Hors heures d'ouverture : à peine teinté, pour que les rendez-vous restent ce qu'on voit d'abord. */
   --fc-non-business-color: color-mix(in oklab, var(--ds-surface-offset) 70%, transparent);
 }
@@ -35,26 +25,39 @@ app-task-list .fc .fc-toolbar-title {
   letter-spacing: -0.02em;
 }
 
-app-calendar-view .fc .fc-button,
-app-task-list .fc .fc-button {
-  text-transform: none !important;
-  font-weight: 600 !important;
-  border-radius: var(--ds-radius-sm) !important;
-}
+/* Boutons : même rendu que .pro-tool et .pro-view (_pro-page.scss). Dans un groupe, les boutons se
+   touchent sans se recouvrir (FullCalendar les décale de -1 px) et seuls les deux bouts sont arrondis. */
+:is(app-calendar-view, app-task-list) .fc {
+  .fc-button-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--ds-divider);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-surface);
+    color: var(--ds-marine);
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: none;
 
-/* Choix de vue (mois, semaine…) : contrôle segmenté, la vue choisie est pleine, les autres au trait. */
-app-calendar-view .fc .fc-toolbar-chunk:last-child .fc-button-primary,
-app-task-list .fc .fc-toolbar-chunk:last-child .fc-button-primary {
-  background: var(--ds-surface) !important;
-  border-color: var(--ds-divider) !important;
-  color: var(--ds-marine) !important;
-}
+    &:hover:not(:disabled) { border-color: var(--ds-divider); background: var(--ds-surface-offset); color: var(--ds-marine); }
+    &:disabled { border-color: var(--ds-divider); background: var(--ds-surface); color: var(--ds-text-muted); }
+    &:focus, &:active:focus { box-shadow: none; }
+    &:focus-visible { z-index: 1; outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    &:not(:disabled).fc-button-active { border-color: var(--ds-divider); background: var(--ds-marine-hl); color: var(--ds-text); }
+  }
 
-app-calendar-view .fc .fc-button-primary:not(:disabled).fc-button-active,
-app-task-list .fc .fc-button-primary:not(:disabled).fc-button-active {
-  background: var(--ds-marine) !important;
-  border-color: var(--ds-marine) !important;
-  color: var(--ds-text-inverse) !important;
+  .fc-button-group > .fc-button {
+    border-radius: 0;
+
+    &:not(:first-child) { margin: 0; border-inline-start: 0; }
+    &:first-child { border-start-start-radius: var(--ds-radius-md); border-end-start-radius: var(--ds-radius-md); }
+    &:last-child { border-start-end-radius: var(--ds-radius-md); border-end-end-radius: var(--ds-radius-md); }
+  }
+
+  .fc-button .fc-icon { font-size: 16px; }
 }
 
 /* Statut des rendez-vous : mêmes couleurs que les badges (ds-badge), et une marque en plus de la

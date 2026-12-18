@@ -107,9 +107,4 @@
   ::ng-deep .fc .fc-toolbar-chunk {
     margin: 4px 0;
   }
-
-  ::ng-deep .fc .fc-button {
-    padding: 4px 8px;
-    font-size: 12px;
-  }
 }
