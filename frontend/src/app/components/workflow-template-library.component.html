@@ -6,8 +6,7 @@
     </div>
     <div class="wfl-lib-header-body">
       <div class="actions">
-        <ds-button variant="primary" (click)="seedTemplates()">
-          <ds-icon name="refresh" [size]="16"></ds-icon>
+        <ds-button prefixIcon="refresh" variant="primary" (click)="seedTemplates()">
           Seed System Templates
         </ds-button>
       </div>
@@ -74,8 +73,7 @@
             </div>
           </div>
           <div class="wfl-tpl-actions">
-            <ds-button variant="primary" (click)="instantiateTemplate(template.id, template.name)">
-              <ds-icon name="copy" [size]="16"></ds-icon>
+            <ds-button prefixIcon="copy" variant="primary" (click)="instantiateTemplate(template.id, template.name)">
               Use Template
             </ds-button>
           </div>

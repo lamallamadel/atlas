@@ -39,8 +39,7 @@ import {
           }
           
           @if (pendingCount > 0 && !isSyncing && !isOffline) {
-            <ds-button variant="ghost" size="sm" (dsClick)="triggerSync()" class="sync-button">
-              <ds-icon name="refresh" [size]="16" style="margin-right: 8px;"></ds-icon>
+            <ds-button prefixIcon="refresh" variant="ghost" size="sm" (dsClick)="triggerSync()" class="sync-button">
               Synchroniser ({{ pendingCount }})
             </ds-button>
           }

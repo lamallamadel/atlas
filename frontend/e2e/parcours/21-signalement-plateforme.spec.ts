@@ -8,7 +8,7 @@ import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './suppor
 test('Atlas suspend une annonce signalée que l’agence avait laissée en ligne', async ({ page, browser, apiPour }) => {
   const admin = agenceNeuve('PARC-SIGN');
   const api = apiPour(admin);
-  await api.send('PUT', '/api/v1/agency/identity', { name: `Agence ${admin.orgId}`, city: 'Tanger' });
+  await api.send('PUT', '/api/v1/agency/identity', { name: `Agence ${admin.orgId}`, city: 'Tanger', phone: '0539000000' });
   const titre = `Studio signalé ${admin.orgId}`;
   const annonce = await api.annoncePubliee(titre);
   const portail = `/api/v1/portal/annonces/${annonce.id}`;
@@ -37,7 +37,7 @@ test('Atlas suspend une annonce signalée que l’agence avait laissée en ligne
   await atlas.getByRole('navigation', { name: 'Navigation principale', exact: true }).getByRole('link', { name: 'Annonces signalées' }).click();
   // L'accueil « À traiter » a aussi une liste « Afficher » : attendre qu'il soit parti.
   await expect(atlas.getByRole('heading', { level: 1 })).toHaveText([/Annonces\s+signalées/]);
-  await atlas.getByRole('combobox', { name: 'Afficher' }).selectOption({ label: 'Écartés par l’agence, encore en ligne' });
+  await atlas.getByRole('button', { name: 'Écartés par l’agence, encore en ligne' }).click();
   const carte = atlas.getByRole('article', { name: titre });
   await expect(carte).toContainText('Écarté par l’agence');
   await carte.getByRole('button', { name: `Suspendre l’annonce ${titre}` }).click();
@@ -61,7 +61,7 @@ test('Atlas suspend une annonce signalée que l’agence avait laissée en ligne
   expect(refus.status()).toBe(400);
 
   // 5. Atlas lève la suspension ; c'est l'agence qui republie.
-  await atlas.getByRole('combobox', { name: 'Afficher' }).selectOption({ label: 'Suspendues par Atlas' });
+  await atlas.getByRole('button', { name: 'Suspendues par Atlas' }).click();
   await carte.getByRole('button', { name: `Lever la suspension de ${titre}` }).click();
   await carte.getByLabel('Motif (interne)').fill('Adresse corrigée');
   await carte.getByRole('button', { name: 'Lever la suspension' }).click();

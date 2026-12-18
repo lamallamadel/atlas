@@ -1,3 +1,12 @@
+# Changelog — v0.89-pages-standardisees-2026-12-18
+
+**Même marge, même titre, mêmes filtres sur toutes les pages ; la liste des dossiers comme celle des annonces.** Aucune migration.
+
+- **Marge** : toutes les pages portent `.pro-page` (`src/styles/_pro-page.scss` : 32 px, 16 px sur téléphone, largeur de 1 400 px). Rapports ne déborde plus à droite.
+- **Titre** : `ds-page-header` reprend le titre d'un dossier (Playfair 24 px, marine), avec l'explication ou le nombre à côté et les actions à droite. Plus de surtitre ni d'accent cuivre.
+- **Filtres** : barre, panneau, puces et choix d'affichage d'Annonces deviennent communs (`pro-bar`, `pro-filters`, `pro-view`…) et servent à Dossiers, Tâches, Accueil, Passages à valider et à la plateforme. Les boutons portent leur icône par `prefixIcon` (16 px).
+- **Dossiers** : liste avec aperçu, case pour l'attribution groupée, Liste ou Kanban. Les cartes du téléphone ne changent pas.
+
 # Changelog — v0.88-annonce-par-etapes-2026-12-18
 
 **La création d'une annonce se fait de nouveau par étapes.** Aucune migration.

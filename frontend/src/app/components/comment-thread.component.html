@@ -148,12 +148,10 @@
             (detach)="closeExportThreadMenu()"
             (overlayKeydown)="$event.key === 'Escape' && closeExportThreadMenu()">
             <div id="ct-thread-export-menu" class="ct-export-menu-dropdown ds-card" style="padding: 8px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--ds-border);" role="menu">
-              <ds-button variant="ghost" size="sm" (dsClick)="exportThread(selectedThread, 'text')" style="justify-content: flex-start;">
-                <ds-icon name="edit" size="16" style="margin-right: 8px;"></ds-icon>
+              <ds-button prefixIcon="edit" variant="ghost" size="sm" (dsClick)="exportThread(selectedThread, 'text')" style="justify-content: flex-start;">
                 Text
               </ds-button>
-              <ds-button variant="ghost" size="sm" (dsClick)="exportThread(selectedThread, 'csv')" style="justify-content: flex-start;">
-                <ds-icon name="table" size="16" style="margin-right: 8px;"></ds-icon>
+              <ds-button prefixIcon="table" variant="ghost" size="sm" (dsClick)="exportThread(selectedThread, 'csv')" style="justify-content: flex-start;">
                 CSV
               </ds-button>
             </div>
@@ -235,8 +233,7 @@
             }
           </div>
           <div class="form-actions" style="display: flex; justify-content: flex-end; margin-top: 12px;">
-            <ds-button variant="marine" size="md" type="submit" [disabled]="newCommentForm.invalid">
-              <ds-icon name="send" [size]="20" style="margin-right: 8px;"></ds-icon>
+            <ds-button prefixIcon="send" variant="marine" size="md" type="submit" [disabled]="newCommentForm.invalid">
               Post Comment
             </ds-button>
           </div>

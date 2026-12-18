@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  DsBadgeComponent, DsCardComponent, DsEmptyStateComponent, DsSelectComponent, DsSkeletonComponent, PageHeaderComponent,
+  DsBadgeComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent,
 } from '../../design-system';
-import type { DsSelectOption } from '../../design-system';
+import type { DsFilterOption } from '../../design-system';
 import { longDate, mad } from '../../services/billing-api.service';
 import { PlatformApiService, PlatformTodo, TodoItem, TodoKind } from '../../services/platform-api.service';
 
@@ -28,11 +27,11 @@ const DAY = 86_400_000;
   selector: 'app-plateforme-accueil',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsBadgeComponent, DsCardComponent, DsEmptyStateComponent, DsSelectComponent, DsSkeletonComponent, PageHeaderComponent],
+  imports: [RouterLink, DsBadgeComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent],
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header eyebrow="Plateforme" titleBefore="À" titleAccent="traiter"
+      <ds-page-header titleBefore="À" titleAccent="traiter"
         description="Ce qui attend l’équipe Atlas, du plus ancien au plus récent. Une ligne disparaît quand elle est traitée."></ds-page-header>
 
       @if (loading()) {
@@ -43,11 +42,7 @@ const DAY = 86_400_000;
       } @else if (total() === 0) {
         <ds-empty-state icon="check" title="Rien à traiter" description="Les demandes, signalements et virements apparaîtront ici."></ds-empty-state>
       } @else {
-        <ds-card [pad]="true" elevation="xs">
-          <div class="pf-filters">
-            <ds-select label="Afficher" name="kind" [options]="filters()" [ngModel]="kind()" (ngModelChange)="kind.set($event)"></ds-select>
-          </div>
-        </ds-card>
+        <ds-filter-bar label="à traiter" [showSearch]="false" [filters]="filters()" [activeFilter]="kind()" (filterChange)="kind.set($any($event))"></ds-filter-bar>
         <ds-card [pad]="true" elevation="xs">
           @if (shown().length) {
             <ul class="pf-todo" aria-label="À traiter">
@@ -81,11 +76,11 @@ export class AccueilComponent {
 
   readonly total = computed(() => Object.values(this.todo()?.counts ?? {}).reduce((a, b) => a + b, 0));
   readonly shown = computed(() => (this.todo()?.items ?? []).filter((i) => !this.kind() || i.kind === this.kind()));
-  readonly filters = computed<DsSelectOption[]>(() => {
+  readonly filters = computed<DsFilterOption[]>(() => {
     const counts = this.todo()?.counts ?? {};
     return [
-      { value: '', label: `Tout (${this.total()})` },
-      ...(Object.keys(KINDS) as TodoKind[]).filter((k) => counts[k]).map((k) => ({ value: k, label: `${KINDS[k].plural} (${counts[k]})` })),
+      { value: '', label: 'Tout', count: this.total() },
+      ...(Object.keys(KINDS) as TodoKind[]).filter((k) => counts[k]).map((k) => ({ value: k, label: KINDS[k].plural, count: counts[k] })),
     ];
   });
 

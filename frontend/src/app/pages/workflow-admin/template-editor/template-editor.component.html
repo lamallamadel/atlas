@@ -10,8 +10,7 @@
     <div style="display: flex; gap: 12px;">
       <ds-button variant="ghost" size="md" (dsClick)="cancel()">Annuler</ds-button>
       @if (!isViewMode) {
-        <ds-button variant="marine" size="md" (dsClick)="saveTemplate()" [disabled]="templateForm.invalid">
-          <ds-icon name="check" [size]="20" style="margin-right: 8px;"></ds-icon>
+        <ds-button prefixIcon="check" variant="marine" size="md" (dsClick)="saveTemplate()" [disabled]="templateForm.invalid">
           Enregistrer
         </ds-button>
       }
@@ -98,8 +97,7 @@
           <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine);">Boutons d'action</h3>
             @if (!isViewMode) {
-              <ds-button variant="ghost" size="sm" (dsClick)="addButton()">
-                <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Ajouter un bouton
+              <ds-button prefixIcon="plus" variant="ghost" size="sm" (dsClick)="addButton()"> Ajouter un bouton
               </ds-button>
             }
           </div>
@@ -127,8 +125,7 @@
           <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
             <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine);">Variables et Exemples</h3>
             @if (!isViewMode) {
-              <ds-button variant="ghost" size="sm" (dsClick)="addVariable()">
-                <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon> Déclarer une variable
+              <ds-button prefixIcon="plus" variant="ghost" size="sm" (dsClick)="addVariable()"> Déclarer une variable
               </ds-button>
             }
           </div>

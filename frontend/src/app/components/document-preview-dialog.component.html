@@ -37,8 +37,7 @@
         <div style="text-align: center; padding: 48px;">
           <ds-icon [name]="'folder'" [size]="24" style="opacity: 0.2; margin-bottom: 16px;"></ds-icon>
           <p>Aperçu non disponible pour ce type de fichier.</p>
-          <ds-button variant="marine" size="md" (dsClick)="download()" style="margin-top: 16px;">
-            <ds-icon name="download" [size]="20" style="margin-right: 8px;"></ds-icon>
+          <ds-button prefixIcon="download" variant="marine" size="md" (dsClick)="download()" style="margin-top: 16px;">
             Télécharger le fichier
           </ds-button>
         </div>
@@ -49,8 +48,7 @@
 
 <ds-dialog-actions align="end">
   <ds-button variant="ghost" size="md" (dsClick)="close()">Fermer</ds-button>
-  <ds-button variant="marine" size="md" (dsClick)="download()">
-    <ds-icon name="download" [size]="20" style="margin-right: 8px;"></ds-icon>
+  <ds-button prefixIcon="download" variant="marine" size="md" (dsClick)="download()">
     Télécharger
   </ds-button>
 </ds-dialog-actions>

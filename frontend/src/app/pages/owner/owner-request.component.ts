@@ -60,7 +60,7 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
       </nav>
 
       @if (req(); as r) {
-        <ds-page-header eyebrow="Confier à un agent" titleBefore="Propositions des" titleAccent="agences" [description]="intro()">
+        <ds-page-header titleBefore="Propositions des" titleAccent="agences" [description]="intro()">
           <ng-container slot="actions">
             @if (r.canOpenToMarket) {
               <ds-button variant="marine" size="md" prefixIcon="megaphone" [disabled]="busy()" (dsClick)="openToMarket()">Ouvrir à toutes les agences</ds-button>

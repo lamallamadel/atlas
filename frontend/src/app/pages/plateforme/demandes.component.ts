@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSelectComponent, DsSkeletonComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, FilterBarComponent,
   DsTextareaComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
-import type { DsBadgeStatus, DsSelectOption } from '../../design-system';
+import type { DsBadgeStatus, DsFilterOption } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { longDate } from '../../services/billing-api.service';
 import { AgencyRequestRow, AgencyRequestStatus, PlatformApiService } from '../../services/platform-api.service';
@@ -21,18 +21,13 @@ const STATUS: Record<AgencyRequestStatus, { label: string; badge: DsBadgeStatus 
   selector: 'app-plateforme-demandes',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, FilterBarComponent, DsTextareaComponent, PageHeaderComponent],
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Demandes" titleAccent="d’agences"
+      <ds-page-header titleBefore="Demandes" titleAccent="d’agences"
         description="Reçues par la page d’inscription, les plus anciennes d’abord. Atlas n’envoie aucun e-mail à un refus : prévenez la personne."></ds-page-header>
-
-      <ds-card [pad]="true" elevation="xs">
-        <div class="pf-filters">
-          <ds-select label="État" name="status" [options]="statuses" [ngModel]="status" (ngModelChange)="status = $event; go(0)"></ds-select>
-        </div>
-      </ds-card>
+      <ds-filter-bar label="des demandes" [showSearch]="false" [filters]="statuses" [activeFilter]="status" (filterChange)="status = $event; go(0)"></ds-filter-bar>
 
       @if (loading()) {
         <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="text" width="50%"></ds-skeleton></ds-card>
@@ -100,7 +95,7 @@ export class DemandesComponent {
   private readonly api = inject(PlatformApiService);
   private readonly toast = inject(DsToastService);
 
-  readonly statuses: DsSelectOption[] = [
+  readonly statuses: DsFilterOption[] = [
     ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label })),
     { value: '', label: 'Toutes' },
   ];

@@ -1,6 +1,5 @@
-<div class="reports-dashboard-container">
+<div class="pro-page ds-form-stack">
   <ds-page-header
-    eyebrow="Pilotage"
     titleAccent="Rapports"
     description="Les indicateurs de l'agence et l'évolution de vos dossiers.">
     
@@ -23,13 +22,12 @@
             (change)="applyDateFilter()" />
         </label>
 
-        <ds-button
+        <ds-button prefixIcon="filter"
           class="apply-filter-btn"
           variant="marine"
           size="md"
           ariaLabel="Appliquer le filtre"
           (dsClick)="applyDateFilter()">
-          <ds-icon name="filter" [size]="16" />
           Filtrer
         </ds-button>
       </div>

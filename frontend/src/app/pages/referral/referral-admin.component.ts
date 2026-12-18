@@ -9,9 +9,10 @@ import {
   DsInputComponent,
   DsSkeletonComponent,
   DsToastService,
+  FilterBarComponent,
   PageHeaderComponent,
 } from '../../design-system';
-import type { DsBadgeStatus } from '../../design-system';
+import type { DsBadgeStatus, DsFilterOption } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { longDate, mad } from '../../services/billing-api.service';
 import {
@@ -75,10 +76,10 @@ export function currentQuarter(now = new Date()): string {
   selector: 'app-referral-admin',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsInputComponent, DsSkeletonComponent, PageHeaderComponent],
+  imports: [FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsInputComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack ra-page">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Parrainages et" titleAccent="partenaires"
+      <ds-page-header titleBefore="Parrainages et" titleAccent="partenaires"
         description="Parrainages à valider, partenaires, mois offerts et primes à verser. Aucun paiement ne part d’ici."></ds-page-header>
 
       <div class="ra-tabs" role="tablist" aria-label="Rubriques du parrainage">
@@ -93,15 +94,8 @@ export function currentQuarter(now = new Date()): string {
       } @else {
         @switch (tab()) {
           @case ('attributions') {
-            <div class="ra-bar">
-              <label class="ra-field">État
-                <select [ngModel]="statusFilter()" (ngModelChange)="filter($event)" name="statut">
-                  <option value="">Tous</option>
-                  <option value="EN_ATTENTE">En attente</option>
-                  <option value="QUALIFIEE">Qualifiées</option>
-                  <option value="REJETEE">Rejetées</option>
-                </select>
-              </label>
+            <div class="pro-bar">
+              <ds-filter-bar label="des parrainages" [showSearch]="false" [filters]="states" [activeFilter]="statusFilter()" (filterChange)="filter($any($event))"></ds-filter-bar>
               <ds-button variant="ghost" size="sm" prefixIcon="plus" (dsClick)="declaring.set(!declaring())">Déclarer un parrainage</ds-button>
             </div>
             @if (declaring()) {
@@ -407,6 +401,9 @@ export class ReferralAdminComponent {
   readonly pending = signal<{ id: number; kind: string } | null>(null);
   readonly declaring = signal(false);
   readonly creating = signal(false);
+  readonly states: DsFilterOption[] = [
+    { value: '', label: 'Tous' }, { value: 'EN_ATTENTE', label: 'En attente' }, { value: 'QUALIFIEE', label: 'Qualifiées' }, { value: 'REJETEE', label: 'Rejetées' },
+  ];
   readonly statusFilter = signal<AttributionStatus | ''>('');
   readonly runMessage = signal<string | null>(null);
 

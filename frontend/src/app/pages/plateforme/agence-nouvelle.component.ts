@@ -25,7 +25,7 @@ const REQUIRED: Partial<Record<Field, string>> = {
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Créer" titleAccent="une agence"
+      <ds-page-header titleBefore="Créer" titleAccent="une agence"
         description="L’agence démarre avec un essai gratuit. Son administrateur reçoit un e-mail pour choisir son mot de passe."></ds-page-header>
 
       @if (notice()) { <p class="pf-note" role="status">{{ notice() }}</p> }

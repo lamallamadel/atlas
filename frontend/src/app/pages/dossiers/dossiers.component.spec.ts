@@ -294,4 +294,48 @@ describe('DossiersComponent', () => {
     component.ngOnInit();
     expect(component.appliedFilters).toEqual([expect.objectContaining({ key: 'sourceFilter', value: 'WhatsApp' })]);
   });
+
+  describe('liste avec aperçu', () => {
+    const rows = [
+      { id: 1, leadName: 'Nadia Idrissi', leadPhone: '+212600000101', status: 'APPOINTMENT', assignedTo: 'u', assignedToName: 'Yassine', leadSource: 'PORTAIL', updatedAt: '2024-01-02T10:00:00' },
+      { id: 2, leadName: '', status: 'NEW', updatedAt: '2024-01-02T10:00:00' },
+    ];
+    const el = () => fixture.nativeElement as HTMLElement;
+    const start = (wide: boolean) => {
+      (breakpointObserver.observe as any).mockImplementation((q: unknown) => of({ matches: wide && q === '(min-width: 1100px)', breakpoints: {} }));
+      dossierApiService.list.and.returnValue(of({ content: rows, last: true, totalPages: 1, totalElements: 2, number: 0 } as any));
+      fixture.detectChanges();
+    };
+
+    it('montre le nombre, les lignes et l’aperçu du dossier choisi', () => {
+      start(true);
+      expect(el().querySelector('[role=status]')!.textContent).toContain('2 dossiers');
+      const lignes = el().querySelectorAll<HTMLButtonElement>('.pro-row');
+      expect(lignes).toHaveLength(2);
+      expect(lignes[0].textContent).toContain('Portail Atlas');
+      expect(lignes[1].textContent).toContain('À attribuer');
+      lignes[1].click();
+      fixture.detectChanges();
+      expect(el().querySelector('.dos-preview')!.textContent).toContain('Nom à compléter');
+    });
+
+    it('ouvre le dossier quand la place manque pour l’aperçu', () => {
+      start(false);
+      const open = vi.spyOn(component, 'goToDossier').mockImplementation(() => undefined);
+      expect(el().querySelector('.dos-preview')).toBeNull();
+      el().querySelector<HTMLButtonElement>('.pro-row')!.click();
+      expect(open).toHaveBeenCalledWith(1);
+    });
+
+    it('coche une ligne ou toute la page', () => {
+      start(true);
+      component.check(component.dossiers[0], true);
+      expect(component.selectedIds()).toEqual([1]);
+      expect(component.allChecked).toBe(false);
+      component.checkAll(true);
+      expect(component.selectedIds()).toEqual([1, 2]);
+      component.check(component.dossiers[0], false);
+      expect(component.selectedIds()).toEqual([2]);
+    });
+  });
 });

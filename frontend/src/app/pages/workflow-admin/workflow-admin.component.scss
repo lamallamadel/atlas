@@ -1,8 +1,3 @@
-.workflow-admin-container {
-  padding: var(--ds-space-6);
-  max-width: 1600px;
-  margin: 0 auto;
-}
 
 .ds-toggle-group {
   display: inline-flex;
@@ -78,11 +73,7 @@
 }
 
 @media (max-width: 768px) {
-  .workflow-admin-container {
-    padding: var(--ds-space-4);
-  }
-  
-  .tab-content {
+.tab-content {
     padding: var(--ds-space-4);
   }
 }

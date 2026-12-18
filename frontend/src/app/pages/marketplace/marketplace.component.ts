@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
-  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, DsToastService,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
 import type { DsTab } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
@@ -45,7 +45,7 @@ interface Row { id: number; title: string; place: string; main: string; aside: s
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent,
+    RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, PageHeaderComponent,
     AgencyVerificationPanelComponent, MarketplaceAnswerComponent, MarketplaceMandateComponent, MarketplaceProposalComponent,
     MarketplaceRequestComponent, MarketplaceThreadComponent,
   ],

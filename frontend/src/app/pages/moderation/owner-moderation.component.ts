@@ -29,7 +29,7 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
   imports: [DatePipe, DecimalPipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack om-page">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Annonces à" titleAccent="vérifier"
+      <ds-page-header titleBefore="Annonces à" titleAccent="vérifier"
         description="Premières annonces des propriétaires, ou annonces au score de fraude élevé, à valider avant mise en ligne."></ds-page-header>
 
       <ds-card [pad]="true" elevation="xs">
@@ -156,7 +156,6 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
     @media (max-width: 900px) { .om-verify { grid-template-columns: 1fr; } }
     .om-verify__text { display: flex; flex-direction: column; gap: var(--ds-space-1); }
     .om-verify__actions { display: flex; gap: var(--ds-space-2); }
-    .om-page { gap: var(--ds-space-6); }
     .om-count { margin: 0; font-size: var(--ds-text-xs); font-weight: 700; color: var(--ds-marine); }
     .om-item { display: flex; flex-direction: column; gap: var(--ds-space-4); }
     .om-head { display: flex; justify-content: space-between; gap: var(--ds-space-4); flex-wrap: wrap; }

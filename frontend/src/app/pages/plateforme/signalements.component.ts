@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSelectComponent, DsSkeletonComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, FilterBarComponent,
   DsTextareaComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
-import type { DsBadgeStatus, DsSelectOption } from '../../design-system';
+import type { DsBadgeStatus, DsFilterOption } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { REPORT_REASON_LABELS } from '../../services/annonce-report-api.service';
 import { ListingReport, PlatformApiService, ReportedListing } from '../../services/platform-api.service';
@@ -27,18 +27,13 @@ const STATUS: Record<ReportedListing['status'], { label: string; badge: DsBadgeS
   selector: 'app-plateforme-signalements',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSelectComponent, DsSkeletonComponent, DsTextareaComponent, PageHeaderComponent],
+  imports: [DatePipe, DecimalPipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, FilterBarComponent, DsTextareaComponent, PageHeaderComponent],
   styleUrls: ['./plateforme-table.scss'],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Annonces" titleAccent="signalées"
+      <ds-page-header titleBefore="Annonces" titleAccent="signalées"
         description="Signalées par des visiteurs du portail, la plus ancienne d’abord. Une annonce suspendue ici ne peut pas être republiée par l’agence sans votre accord."></ds-page-header>
-
-      <ds-card [pad]="true" elevation="xs">
-        <div class="pf-filters">
-          <ds-select label="Afficher" name="view" [options]="views" [ngModel]="view" (ngModelChange)="view = $event; go(0)"></ds-select>
-        </div>
-      </ds-card>
+      <ds-filter-bar label="des signalements" [showSearch]="false" [filters]="views" [activeFilter]="view" (filterChange)="view = $event || 'ALL'; go(0)"></ds-filter-bar>
 
       @if (loading()) {
         <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="text" width="50%"></ds-skeleton></ds-card>
@@ -110,7 +105,7 @@ export class SignalementsComponent {
   private readonly toast = inject(DsToastService);
 
   readonly status = STATUS;
-  readonly views: DsSelectOption[] = [
+  readonly views: DsFilterOption[] = [
     { value: 'OPEN', label: 'À traiter' },
     { value: 'DISMISSED', label: 'Écartés par l’agence, encore en ligne' },
     { value: 'HELD', label: 'Suspendues par Atlas' },

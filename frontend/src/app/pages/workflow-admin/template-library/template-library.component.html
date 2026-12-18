@@ -5,8 +5,7 @@
       <h1 style="margin: 0; font-size: 28px; font-weight: 800; color: var(--ds-marine);">Bibliothèque de modèles</h1>
       <p style="margin: 8px 0 0; color: var(--ds-text-muted);">Gérez et suivez le statut d'approbation de vos modèles WhatsApp.</p>
     </div>
-    <ds-button variant="marine" size="md" (dsClick)="createNewTemplate()">
-      <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
+    <ds-button prefixIcon="plus" variant="marine" size="md" (dsClick)="createNewTemplate()">
       Créer un modèle
     </ds-button>
   </header>
@@ -79,31 +78,25 @@
                   (backdropClick)="closeTplCardMenu()"
                   (detach)="closeTplCardMenu()">
                   <div class="ds-menu-dropdown ds-card" elevation="md" style="min-width: 200px; padding: 8px; border: 1px solid var(--ds-border);" role="menu">
-                    <ds-button variant="ghost" size="sm" (dsClick)="viewTemplate(template)" style="width: 100%; justify-content: flex-start;">
-                      <ds-icon name="eye" [size]="16" style="margin-right: 12px;"></ds-icon> Voir les détails
+                    <ds-button prefixIcon="eye" variant="ghost" size="sm" (dsClick)="viewTemplate(template)" style="width: 100%; justify-content: flex-start;"> Voir les détails
                     </ds-button>
-                    <ds-button variant="ghost" size="sm" (dsClick)="editTemplate(template)" style="width: 100%; justify-content: flex-start;">
-                      <ds-icon name="edit" [size]="16" style="margin-right: 12px;"></ds-icon> Modifier
+                    <ds-button prefixIcon="edit" variant="ghost" size="sm" (dsClick)="editTemplate(template)" style="width: 100%; justify-content: flex-start;"> Modifier
                     </ds-button>
-                    <ds-button variant="ghost" size="sm" (dsClick)="duplicateTemplate(template)" style="width: 100%; justify-content: flex-start;">
-                      <ds-icon name="plus" [size]="16" style="margin-right: 12px;"></ds-icon> Dupliquer
+                    <ds-button prefixIcon="plus" variant="ghost" size="sm" (dsClick)="duplicateTemplate(template)" style="width: 100%; justify-content: flex-start;"> Dupliquer
                     </ds-button>
                     
                     <hr style="margin: 8px 0; border: none; border-top: 1px solid var(--ds-divider);">
                     
                     @if (template.status === TemplateStatus.ACTIVE) {
-                      <ds-button variant="ghost" size="sm" (dsClick)="pauseTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-warning);">
-                        <ds-icon name="refresh" [size]="16" style="margin-right: 12px;"></ds-icon> Mettre en pause
+                      <ds-button prefixIcon="refresh" variant="ghost" size="sm" (dsClick)="pauseTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-warning);"> Mettre en pause
                       </ds-button>
                     }
                     @if (template.status === TemplateStatus.INACTIVE) {
-                      <ds-button variant="ghost" size="sm" (dsClick)="activateTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-success);">
-                        <ds-icon name="check" [size]="16" style="margin-right: 12px;"></ds-icon> Activer
+                      <ds-button prefixIcon="check" variant="ghost" size="sm" (dsClick)="activateTemplate(template)" style="width: 100%; justify-content: flex-start; color: var(--ds-success);"> Activer
                       </ds-button>
                     }
                     
-                    <ds-button variant="ghost" size="sm" (dsClick)="deleteTemplate(template)" [disabled]="template.status === TemplateStatus.ACTIVE" style="width: 100%; justify-content: flex-start; color: var(--ds-error);">
-                      <ds-icon name="trash" [size]="16" style="margin-right: 12px;"></ds-icon> Supprimer
+                    <ds-button prefixIcon="trash" variant="ghost" size="sm" (dsClick)="deleteTemplate(template)" [disabled]="template.status === TemplateStatus.ACTIVE" style="width: 100%; justify-content: flex-start; color: var(--ds-error);"> Supprimer
                     </ds-button>
                   </div>
                 </ng-template>

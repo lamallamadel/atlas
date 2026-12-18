@@ -21,7 +21,7 @@ import { MarketplaceApiService, MarketplaceLiquidity, ZoneLiquidity, formatDelay
   imports: [DsBadgeComponent, DsCardComponent, DsCellDirective, DsTableComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack mz-page">
-      <ds-page-header eyebrow="Plateforme" titleBefore="Zones de la" titleAccent="bourse"
+      <ds-page-header titleBefore="Zones de la" titleAccent="bourse"
         [description]="description()"></ds-page-header>
 
       @if (data(); as d) {
@@ -57,7 +57,6 @@ import { MarketplaceApiService, MarketplaceLiquidity, ZoneLiquidity, formatDelay
     </div>
   `,
   styles: [`
-    .mz-page { gap: var(--ds-space-6); }
     .mz-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--ds-space-4); }
     .mz-kpi { display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
     .mz-kpi__value { font-family: var(--ds-font-display); font-size: var(--ds-text-2xl); color: var(--ds-marine); font-variant-numeric: tabular-nums; }

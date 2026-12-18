@@ -136,8 +136,7 @@
 
     <!-- Add Condition Button -->
     <div class="add-condition-section">
-      <ds-button variant="ghost" size="md" ariaLabel="Ajouter une condition" (dsClick)="addCondition()">
-        <ds-icon name="plus" [size]="20"></ds-icon>
+      <ds-button prefixIcon="plus" variant="ghost" size="md" ariaLabel="Ajouter une condition" (dsClick)="addCondition()">
         Ajouter une condition
       </ds-button>
     </div>
@@ -170,18 +169,16 @@
 
     <!-- Action Buttons -->
     <div class="action-buttons">
-      <ds-button
+      <ds-button prefixIcon="check"
         variant="marine"
         size="md"
         [disabled]="!filterForm.valid"
         ariaLabel="Appliquer les filtres"
         (dsClick)="applyFilter()">
-        <ds-icon name="check" [size]="20"></ds-icon>
         Appliquer
       </ds-button>
 
-      <ds-button variant="ghost" size="md" ariaLabel="Réinitialiser les filtres" (dsClick)="clearFilter()">
-        <ds-icon name="close" [size]="20"></ds-icon>
+      <ds-button prefixIcon="close" variant="ghost" size="md" ariaLabel="Réinitialiser les filtres" (dsClick)="clearFilter()">
         Réinitialiser
       </ds-button>
 

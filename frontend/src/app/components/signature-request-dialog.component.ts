@@ -79,8 +79,7 @@ export interface SignatureRequestDialogData {
         <div class="signers-section ds-form-stack" style="margin: 24px 0;">
           <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
             <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine);">Signataires</h3>
-            <ds-button variant="ghost" size="sm" type="button" (dsClick)="addSigner()">
-              <ds-icon name="plus" [size]="16" style="margin-right: 8px;"></ds-icon>
+            <ds-button prefixIcon="plus" variant="ghost" size="sm" type="button" (dsClick)="addSigner()">
               Ajouter
             </ds-button>
           </div>

@@ -197,6 +197,7 @@ docker-compose down
 
 - **`@angular/material` imports are forbidden in app code** (lint-enforced; see commit `c2fb0c4`). Use DS primitives from the barrel `src/app/design-system/index.ts` instead of `mat-*`.
 - **SCSS:** use `var(--ds-*)` tokens; no hex colors, no new `var(--at-*)` / `var(--color-*)` outside the DS semantic bridge, no new `src/styles/_atlasia-*.scss` files.
+- **Every page** has `class="pro-page ds-form-stack"` as its root and starts with `ds-page-header` (title, then `description` or `count`, actions in the `actions` slot). Margin, width and the list tools (`pro-bar`, `pro-tool`, `pro-view`, `pro-filters`, `pro-active`/`pro-chip`, `pro-split`, `pro-rows`/`pro-row`, `pro-pages`) live in `src/styles/_pro-page.scss`: don't set a page padding or max-width in a component, and give buttons their icon with `prefixIcon`.
 - **Pro Space (`/pro/...`):** prefer `ds-card` over `mat-card` for new content wrappers.
 - **Verify locally:**
   ```bash

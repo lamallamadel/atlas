@@ -55,7 +55,7 @@ describe('AnnoncesComponent', () => {
   it('opens on the list with the preview of the first listing', () => {
     start();
     expect(button('Liste').getAttribute('aria-pressed')).toBe('true');
-    expect(all('.an-row')).toHaveLength(2);
+    expect(all('.pro-row')).toHaveLength(2);
     expect(text()).toContain('5 acheteurs');
     expect(text()).toContain('2 réponses à traiter');
     expect(text()).toContain('Comparer avec l’annonce n° 1');
@@ -78,14 +78,14 @@ describe('AnnoncesComponent', () => {
     expect(all('.an-card')).toHaveLength(2);
     button('Liste').click();
     fixture.detectChanges();
-    expect(all('.an-row')).toHaveLength(2);
+    expect(all('.pro-row')).toHaveLength(2);
     expect(localStorage.getItem(VIEW_KEY)).toBe('list');
   });
 
   it('shows another listing in the preview without leaving the page', () => {
     start();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    all('.an-row')[1].click();
+    all('.pro-row')[1].click();
     fixture.detectChanges();
     expect(all('app-listing-preview')[0].textContent).toContain('Bien 2');
     expect(all('app-listing-preview')[0].textContent).toContain('Vérifier l’annonce');
@@ -97,7 +97,7 @@ describe('AnnoncesComponent', () => {
     start();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     expect(all('app-listing-preview')).toHaveLength(0);
-    all('.an-row')[0].click();
+    all('.pro-row')[0].click();
     expect(navigate).toHaveBeenCalledWith(['/pro/annonces', 1]);
   });
 
@@ -108,9 +108,9 @@ describe('AnnoncesComponent', () => {
     component.apply();
     fixture.detectChanges();
     expect(lastQuery()).toMatchObject({ city: 'Tanger', type: 'SALE', category: 'VILLA', roomsMin: 3, priceMin: undefined, priceMax: 2000000, page: 0 });
-    expect(all('.an-chip').map(c => c.textContent!.trim().replace(/\s/g, ' '))).toEqual(['Tanger', 'Vente', 'Villa', '3 pièces et plus', 'Jusqu’à 2 000 000 MAD']);
+    expect(all('.pro-chip').map(c => c.textContent!.trim().replace(/\s/g, ' '))).toEqual(['Tanger', 'Vente', 'Villa', '3 pièces et plus', 'Jusqu’à 2 000 000 MAD']);
 
-    all('.an-chip')[1].click();
+    all('.pro-chip')[1].click();
     expect(lastQuery().type).toBeUndefined();
     expect(lastQuery().city).toBe('Tanger');
     component.reset();
@@ -163,6 +163,6 @@ describe('AnnoncesComponent', () => {
     api.work.mockReturnValue(throwError(() => new Error('500')));
     button('Réessayer').click();
     fixture.detectChanges();
-    expect(all('.an-row')).toHaveLength(1);
+    expect(all('.pro-row')).toHaveLength(1);
   });
 });

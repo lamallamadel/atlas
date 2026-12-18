@@ -1,204 +1,127 @@
-<div class="pro-page ds-form-stack" style="padding: 32px; max-width: var(--ds-content-wide); margin: 0 auto;">
-
-  <!-- ── En-tête ── -->
-  <ds-page-header
-    eyebrow="Espace Pro"
-    titleBefore="Mes"
-    titleAccent="dossiers"
-    description="Gérez vos leads et transactions immobilières en un coup d'œil.">
+<div class="pro-page ds-form-stack">
+  <ds-page-header titleBefore="Dossiers" [count]="total">
     <ng-container slot="actions">
-      <!-- Toggle vue liste / kanban -->
-      <div class="dos-view-toggle" role="group" aria-label="Mode d'affichage" style="display: flex; gap: 4px; background: var(--ds-bg-subtle); padding: 4px; border-radius: var(--ds-radius-md); margin-right: 16px;">
-        <ds-button
-          [variant]="viewMode === 'list' ? 'marine' : 'ghost'"
-          size="sm"
-          (dsClick)="viewMode = 'list'"
-          ariaLabel="Vue liste"
-          prefixIcon="table">
-          Liste
-        </ds-button>
-        <ds-button
-          [variant]="viewMode === 'kanban' ? 'marine' : 'ghost'"
-          size="sm"
-          (dsClick)="viewMode = 'kanban'"
-          ariaLabel="Vue Kanban"
-          prefixIcon="chart">
-          Kanban
-        </ds-button>
+      <div class="pro-view" role="group" aria-label="Agent">
+        <button type="button" [attr.aria-pressed]="assigneeScope === 'all'" (click)="setAssigneeScope('all')">Tous</button>
+        <button type="button" [attr.aria-pressed]="assigneeScope === 'me'" (click)="setAssigneeScope('me')">Mes dossiers</button>
+        <button type="button" [attr.aria-pressed]="assigneeScope === 'unassigned'" (click)="setAssigneeScope('unassigned')">À attribuer</button>
       </div>
-
-      <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="openImportDialog()" style="margin-right: 8px;">
-        <ds-icon name="upload" [size]="20" style="margin-right: 8px;"></ds-icon>
-        Importer
-      </ds-button>
+      <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImportDialog()">Importer</ds-button>
       @if (features.isEnabled('addon.export')) {
-        <ds-button variant="ghost" size="sm" (dsClick)="openExportDialog()" style="margin-right: 8px;">
-          <ds-icon name="download" [size]="20" style="margin-right: 8px;"></ds-icon>
-          Exporter
-        </ds-button>
+        <ds-button variant="ghost" size="md" prefixIcon="download" (dsClick)="openExportDialog()">Exporter</ds-button>
       }
-      <ds-button appWriteAction variant="marine" size="md" (dsClick)="createDossier()">
-        <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
-        Nouveau dossier
-      </ds-button>
+      <ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="createDossier()">Nouveau dossier</ds-button>
     </ng-container>
   </ds-page-header>
 
-  <!-- ── Barre de filtres ── -->
-  @if (viewMode === 'list') {
-    <div class="dos-filters">
-      <div class="dos-assignee-scope" role="group" aria-label="Agent" style="display:flex;gap:var(--ds-space-2);margin-bottom:var(--ds-space-3);">
-        <ds-filter-chip [active]="assigneeScope === 'all'" (toggled)="setAssigneeScope('all')">Tous</ds-filter-chip>
-        <ds-filter-chip [active]="assigneeScope === 'me'" (toggled)="setAssigneeScope('me')">Mes dossiers</ds-filter-chip>
-        <ds-filter-chip [active]="assigneeScope === 'unassigned'" (toggled)="setAssigneeScope('unassigned')">À attribuer</ds-filter-chip>
+  <div class="pro-bar">
+    @if (viewMode === 'list') {
+      <ds-filter-bar label="des dossiers" [filters]="statusFilters" [activeFilter]="selectedStatus" [searchValue]="searchText"
+        searchPlaceholder="Nom ou téléphone" (filterChange)="onStatusFilterChange($event)" (searchChange)="onSearchChange($event)"></ds-filter-bar>
+    } @else {
+      <ds-filter-bar label="du kanban" searchPlaceholder="Filtrer par nom, téléphone…" (searchChange)="quickFilterControl.setValue($event)"></ds-filter-bar>
+    }
+    <div class="pro-tools">
+      @if (viewMode === 'list') {
+        <button type="button" class="pro-tool" [attr.aria-expanded]="filterPanelExpanded" aria-controls="dos-filters" (click)="openAdvancedFilters()">
+          <ds-icon name="filter" [size]="16" aria-hidden="true"></ds-icon>{{ appliedFilters.length ? 'Filtres (' + appliedFilters.length + ')' : 'Filtres' }}
+        </button>
+      }
+      <div class="pro-view" role="group" aria-label="Affichage">
+        <button type="button" [attr.aria-pressed]="viewMode === 'list'" (click)="viewMode = 'list'"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
+        <button type="button" [attr.aria-pressed]="viewMode === 'kanban'" (click)="viewMode = 'kanban'"><ds-icon name="chart" [size]="16" aria-hidden="true"></ds-icon>Kanban</button>
       </div>
-      <ds-filter-bar
-        [filters]="statusFilters"
-        [activeFilter]="selectedStatus"
-        [showSearch]="true"
-        [searchPlaceholder]="'Rechercher lead, téléphone, annonce…'"
-        [showAdvanced]="true"
-        (filterChange)="onStatusFilterChange($event)"
-        (searchChange)="onSearchChange($event)"
-        (advancedClick)="openAdvancedFilters()">
-      </ds-filter-bar>
-
-      @if (filterPanelExpanded) {
-        <ds-card class="dos-advanced-filters" [pad]="true" elevation="xs" data-testid="dos-advanced-filters">
-          <div class="dos-adv-row">
-            <ds-input
-              label="Rechercher une annonce"
-              [ngModel]="annonceSearchTerm"
-              (ngModelChange)="onAnnonceSearchChange($event)"
-              placeholder="Titre, ville…">
-            </ds-input>
-            <ds-select
-              label="Annonce"
-              [options]="annonceOptions"
-              [ngModel]="annonceFilterValue"
-              (ngModelChange)="onAnnonceFilterChange($event)"
-              prefixIcon="building">
-            </ds-select>
-            <ds-input
-              label="Source du prospect"
-              [ngModel]="sourceFilter"
-              (ngModelChange)="onSourceFilterChange($event)"
-              placeholder="WhatsApp, Portail, recommandation…">
-            </ds-input>
-            <ds-button variant="ghost" size="md" (dsClick)="resetAdvancedFilters()">Réinitialiser</ds-button>
-          </div>
-        </ds-card>
-      }
-
-      <!-- Chips filtres actifs -->
-      @if (appliedFilters.length) {
-        <div class="dos-active-filters" style="display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;" role="group" aria-label="Filtres actifs">
-          @for (f of appliedFilters; track f.key) {
-            <ds-badge status="info" [showDot]="false" size="md" style="display: flex; align-items: center; gap: 8px; padding-right: 4px;">
-              {{ f.label }} : {{ f.displayValue }}
-              <ds-button variant="icon" size="sm" (dsClick)="removeFilter(f)" ariaLabel="Retirer le filtre" style="height: 18px; width: 18px;">
-                <ds-icon name="close" [size]="16"></ds-icon>
-              </ds-button>
-            </ds-badge>
-          }
-          <ds-button variant="ghost" size="sm" (dsClick)="clearFilters()">Tout effacer</ds-button>
-        </div>
-      }
     </div>
-  }
+  </div>
 
-  <!-- ── VUE LISTE ── -->
   @if (viewMode === 'list') {
-    @if (loading) {
-      <div class="dos-skeleton-list" style="margin-top: 32px; display: grid; gap: 16px;">
-        @for (i of [1,2,3,4,5,6,7,8]; track i) {
-          <ds-skeleton variant="rect" height="68px" [animate]="true"></ds-skeleton>
-        }
+    @if (filterPanelExpanded) {
+      <div class="pro-filters" id="dos-filters" role="group" aria-label="Filtres" data-testid="dos-advanced-filters">
+        <ds-input label="Rechercher une annonce" [ngModel]="annonceSearchTerm" (ngModelChange)="onAnnonceSearchChange($event)" placeholder="Titre, ville…"></ds-input>
+        <ds-select label="Annonce" [options]="annonceOptions" [ngModel]="annonceFilterValue" (ngModelChange)="onAnnonceFilterChange($event)"></ds-select>
+        <ds-input label="Source du prospect" [ngModel]="sourceFilter" (ngModelChange)="onSourceFilterChange($event)" placeholder="WhatsApp, Portail, recommandation…"></ds-input>
+      </div>
+    }
+    @if (appliedFilters.length) {
+      <div class="pro-active">
+        <ul aria-label="Filtres actifs">
+          @for (f of appliedFilters; track f.key) {
+            <li><button type="button" class="pro-chip" [attr.aria-label]="'Retirer le filtre ' + f.label + ' : ' + f.displayValue" (click)="removeFilter(f)">{{ f.label }} : {{ f.displayValue }}<ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon></button></li>
+          }
+        </ul>
+        <button type="button" class="pro-tool" (click)="resetAdvancedFilters()">Tout effacer</button>
       </div>
     }
 
     @if (!loading && error) {
-      <div class="ds-alert ds-alert--error" style="margin-top: 32px; background: var(--ds-error-hl); color: var(--ds-error); padding: 16px; border-radius: var(--ds-radius-md);" role="alert">{{ error }}</div>
-    }
-
-    @if (!loading && !error && dossiers.length === 0) {
-      <div style="margin-top: 64px;">
-        <ds-empty-state
-          title="Aucun dossier trouvé"
-          description="Ajustez vos filtres ou créez votre premier dossier pour commencer.">
-          <ds-button appWriteAction variant="marine" size="md" (dsClick)="createDossier()" style="margin-top: 24px;">
-            <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
-            Nouveau dossier
-          </ds-button>
-        </ds-empty-state>
+      <div class="pro-failed" role="alert">
+        <p>{{ error }}</p>
+        <ds-button variant="ghost" size="sm" (dsClick)="loadDossiers()">Réessayer</ds-button>
       </div>
-    }
-
-    @if (!loading && !error && dossiers.length > 0 && !isMobile) {
-      <ds-card class="dos-list-card" elevation="sm" [pad]="false" style="margin-top: 32px;">
-        <div role="region" aria-label="Liste des dossiers">
-          @if (canBulkAssign && selection.length) {
-            <app-dossier-bulk-assign [ids]="selectedIds()" (done)="afterBulkAssign()" (clear)="selection = []"></app-dossier-bulk-assign>
+    } @else if (loading && !page) {
+      <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
+    } @else if (!dossiers.length) {
+      @if (narrowed) {
+        <ds-empty-state icon="search" title="Aucun dossier ne correspond" description="Changez la recherche ou les filtres."></ds-empty-state>
+        <div class="pro-center"><ds-button variant="ghost" size="md" (dsClick)="clearFilters()">Voir tous les dossiers</ds-button></div>
+      } @else {
+        <ds-empty-state icon="folder" title="Aucun dossier" description="Créez votre premier dossier ou importez vos contacts."></ds-empty-state>
+        <div class="pro-center"><ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="createDossier()">Nouveau dossier</ds-button></div>
+      }
+    } @else if (!isMobile) {
+      @if (canBulkAssign && selection.length) {
+        <app-dossier-bulk-assign [ids]="selectedIds()" (done)="afterBulkAssign()" (clear)="selection = []"></app-dossier-bulk-assign>
+      }
+      <div class="pro-split" [class.pro-split--wide]="wide" [class.pro-busy]="loading">
+        <ds-card [pad]="false" elevation="xs">
+          @if (canBulkAssign) {
+            <label class="dos-all"><input type="checkbox" [checked]="allChecked" [indeterminate]="selection.length > 0 && !allChecked" (change)="checkAll($any($event.target).checked)" />Tout sélectionner sur cette page</label>
           }
-          <ds-table
-            [columns]="dsTableColumns"
-            [rows]="dossiers"
-            [rowActions]="dsTableRowActions"
-            [rowClickable]="true"
-            [bordered]="true"
-            [selectableRows]="canBulkAssign"
-            [selectedRows]="selection"
-            [rowLabel]="selectionLabel"
-            (selectionChange)="selection = $event"
-            label="Liste des dossiers"
-            (rowClick)="onDsTableRowClick($event)"
-            (rowAction)="onDsTableRowAction($event)">
-          </ds-table>
-
-          @if (page) {
-            <div class="dos-pagination" style="padding: 16px 24px; border-top: 1px solid var(--ds-divider); display: flex; justify-content: space-between; align-items: center;" aria-label="Pagination">
-              <span class="dos-pagination__info" style="font-size: 13px; color: var(--ds-text-muted);">
-                <strong>{{ page.totalElements }}</strong> dossier{{ page.totalElements > 1 ? 's' : '' }} ·
-                Page {{ page.number + 1 }} sur {{ page.totalPages }}
-              </span>
-              <div class="dos-pagination__btns" style="display: flex; gap: 8px;">
-                <ds-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="currentPage === 0"
-                  (dsClick)="previousPage()"
-                  ariaLabel="Page précédente">
-                  <ds-icon name="chevron-left" [size]="16"></ds-icon>
-                </ds-button>
-                <ds-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page.last"
-                  (dsClick)="nextPage()"
-                  ariaLabel="Page suivante">
-                  <ds-icon name="chevron-right" [size]="16"></ds-icon>
-                </ds-button>
+          <ul class="pro-rows" aria-label="Liste des dossiers">
+            @for (d of dossiers; track d.id) {
+              <li class="dos-line" [class.dos-line--on]="wide && current === d">
+                @if (canBulkAssign) {
+                  <label class="dos-check"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + selectionLabel(d)" [checked]="isChecked(d)" (change)="check(d, $any($event.target).checked)" /></label>
+                }
+                <button type="button" class="pro-row" [class.pro-row--on]="wide && current === d" [attr.aria-pressed]="wide ? current === d : null" (click)="choose(d)">
+                  <span class="pro-row__photo dos-ava" aria-hidden="true">{{ initials(d) }}</span>
+                  <span class="pro-row__main"><strong>{{ d.leadName || 'Nom à compléter' }}</strong><span class="pro-muted">{{ contact(d) }}</span></span>
+                  <span class="pro-row__info pro-muted">{{ d.annonceTitle || source(d) }}</span>
+                  <span class="pro-row__status"><ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge></span>
+                  <span class="pro-row__work"><strong>{{ agent(d) }}</strong><span class="pro-muted">Modifié le {{ day(d.updatedAt, true) }}</span></span>
+                </button>
+              </li>
+            }
+          </ul>
+        </ds-card>
+        @if (wide && current; as d) {
+          <ds-card [pad]="true" elevation="xs">
+            <section class="dos-preview" aria-label="Aperçu du dossier" aria-live="polite">
+              <div class="dos-preview__head"><h2>{{ d.leadName || 'Nom à compléter' }}</h2><ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge></div>
+              <dl>
+                <div><dt>Téléphone</dt><dd>{{ d.leadPhone || 'Non renseigné' }}</dd></div>
+                <div><dt>Vient de</dt><dd>{{ source(d) }}</dd></div>
+                <div><dt>Agent</dt><dd>{{ agent(d) }}</dd></div>
+                @if (d.annonceTitle) { <div><dt>Annonce</dt><dd>{{ d.annonceTitle }}</dd></div> }
+                <div><dt>Créé le</dt><dd>{{ day(d.createdAt) }}</dd></div>
+                <div><dt>Mis à jour le</dt><dd>{{ day(d.updatedAt) }}</dd></div>
+              </dl>
+              @if (d.notes) { <div><h3>Notes</h3><p class="dos-preview__notes">{{ d.notes }}</p></div> }
+              <div class="dos-preview__actions">
+                <a class="dos-open" [routerLink]="['/pro/dossiers', d.id]">Ouvrir le dossier</a>
+                @if (d.leadPhone) { <ds-button variant="ghost" size="md" prefixIcon="phone" (dsClick)="dial(d)">Appeler</ds-button> }
+                @if (canDelete) { <ds-button appWriteAction variant="ghost" size="md" prefixIcon="trash" (dsClick)="confirmDeleteDossier(d)">Supprimer</ds-button> }
               </div>
-            </div>
-          }
-        </div>
-      </ds-card>
+            </section>
+          </ds-card>
+        }
+      </div>
     }
   }
 
   <!-- ── VUE KANBAN ── -->
   @if (viewMode === 'kanban') {
-    <div class="dos-kanban-wrap" style="margin-top: 32px;">
-      @if (!isMobile) {
-        <div class="dos-kanban-search" style="margin-bottom: 24px;">
-          <ds-filter-bar
-            [filters]="[]"
-            [showSearch]="true"
-            [searchPlaceholder]="'Filtrer par nom, téléphone…'"
-            (searchChange)="quickFilterControl.setValue($event)">
-          </ds-filter-bar>
-        </div>
-      }
+    <div class="dos-kanban-wrap">
       <app-kanban-board
         [dossiers]="dossiers"
         [quickFilter]="quickFilterControl.value || ''"
@@ -209,7 +132,7 @@
 
   <!-- ── Mobile : cartes ── -->
   @if (isMobile && viewMode === 'list' && !loading && dossiers.length > 0) {
-    <div class="dos-mobile-list ds-form-stack" style="margin-top: 24px; gap: 12px;" role="list" aria-label="Dossiers mobile">
+    <div class="dos-mobile-list ds-form-stack" role="list" aria-label="Dossiers mobile">
       @for (d of dossiers; track d.id) {
         <app-mobile-dossier-card
           [dossier]="d"
@@ -219,4 +142,11 @@
     </div>
   }
 
+  @if (viewMode === 'list' && page && page.totalPages > 1) {
+    <nav class="pro-pages" aria-label="Pages">
+      <ds-button variant="ghost" size="sm" prefixIcon="chevron-left" [disabled]="currentPage === 0 || loading" (dsClick)="previousPage()">Précédent</ds-button>
+      <span>Page {{ page.number + 1 }} sur {{ page.totalPages }}</span>
+      <ds-button variant="ghost" size="sm" [disabled]="page.last || loading" (dsClick)="nextPage()">Suivant</ds-button>
+    </nav>
+  }
 </div>

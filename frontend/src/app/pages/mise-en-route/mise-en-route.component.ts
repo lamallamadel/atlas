@@ -31,7 +31,7 @@ const STEP_TITLES: Record<OnboardingStep, string> = {
   imports: [FormsModule, DsButtonComponent, DsCardComponent, DsInputComponent, DsSkeletonComponent, PageHeaderComponent],
   template: `
     <div class="pro-page mer">
-      <ds-page-header eyebrow="Espace Pro" titleAccent="Mise en route"
+      <ds-page-header titleAccent="Mise en route"
         description="Une information à compléter avant d'utiliser Atlas Immobilier.">
       </ds-page-header>
 

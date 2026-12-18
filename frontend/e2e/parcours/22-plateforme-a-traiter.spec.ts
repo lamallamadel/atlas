@@ -18,7 +18,7 @@ test('l’accueil de la plateforme montre un virement, puis l’oublie une fois 
   await expect(atlas).toHaveURL(/\/plateforme\/a-traiter$/);
   const liste = atlas.getByRole('list', { name: 'À traiter' });
   const ligne = liste.getByRole('listitem').filter({ hasText: nom });
-  await atlas.getByRole('combobox', { name: 'Afficher' }).selectOption({ value: 'TRANSFER' });
+  await atlas.getByRole('button', { name: /^Virements à valider/ }).click();
   await expect(ligne).toContainText('Virement à valider');
   await expect(atlas.getByRole('main')).toHaveCount(1);
   await sansViolationAxe(atlas, 'main');

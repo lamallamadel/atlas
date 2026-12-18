@@ -1,5 +1,5 @@
 :host { display: block; container: tc / inline-size; }
-.tc { max-width: var(--ds-content-full); margin: 0 auto; padding: var(--ds-space-8); display: flex; flex-direction: column; gap: 18px; font-size: 14px; color: var(--ds-text); }
+.tc { font-size: 14px; color: var(--ds-text); }
 .tc p { margin: 0; line-height: 1.5; }
 .tc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .tc-head h1 { margin: 0; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine); }
@@ -48,4 +48,3 @@ tbody tr { border-top: 1px solid var(--ds-divider); }
 
 @container tc (min-width: 760px) { .tc-grid { grid-template-columns: minmax(220px, 1fr) minmax(0, 2.2fr); } .tc-side { grid-column: 2; } }
 @container tc (min-width: 1080px) { .tc-grid { grid-template-columns: minmax(230px, 270px) minmax(0, 1fr) minmax(270px, 310px); } .tc-side { grid-column: auto; } }
-@media (max-width: 768px) { .tc { padding: var(--ds-space-4); } }

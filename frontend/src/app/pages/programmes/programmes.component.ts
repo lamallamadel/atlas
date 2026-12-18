@@ -28,7 +28,7 @@ export function mad(value: number | null | undefined): string {
   imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
-      <ds-page-header eyebrow="Immobilier" titleBefore="Programmes" titleAccent="neufs"
+      <ds-page-header titleBefore="Programmes" titleAccent="neufs"
         description="Vos programmes, leurs lots et les réservations des acheteurs.">
         <ng-container slot="actions">
           @if (!creating()) {

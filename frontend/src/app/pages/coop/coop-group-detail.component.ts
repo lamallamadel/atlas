@@ -55,7 +55,7 @@ const TAB_ACTION: Record<Tab, string> = {
       </nav>
 
       @if (group(); as g) {
-        <ds-page-header eyebrow="Coop habitat" [titleBefore]="g.name" [description]="subtitle(g)">
+        <ds-page-header [titleBefore]="g.name" [description]="subtitle(g)">
           <ng-container slot="actions">
             @if (canEdit && !(tab() === 'contributions' && members().length === 0)) {
               <ds-button variant="marine" size="md" prefixIcon="plus" (dsClick)="primaryAction()">{{ actionLabel() }}</ds-button>
@@ -89,7 +89,6 @@ const TAB_ACTION: Record<Tab, string> = {
     </div>
   `,
   styles: [`
-    .cg-page { gap: var(--ds-space-6); }
     .cg-breadcrumb { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text-faint); }
     .cg-breadcrumb a { padding: 0; color: var(--ds-text-faint); text-decoration: none; }
     .cg-breadcrumb a:hover, .cg-breadcrumb a:focus-visible { color: var(--ds-marine); text-decoration: underline; }

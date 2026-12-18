@@ -43,8 +43,7 @@ import {
       <ds-card [pad]="false" [elevation]="'sm'">
         <div class="cq-card-header" style="padding: 24px 24px 0; display: flex; justify-content: space-between; align-items: center;">
           <h3 class="cq-card-title" style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Requêtes enregistrées</h3>
-          <ds-button variant="marine" (dsClick)="createNewQuery()">
-            <ds-icon name="plus" [size]="20" style="margin-right: 8px;"></ds-icon>
+          <ds-button prefixIcon="plus" variant="marine" (dsClick)="createNewQuery()">
             Nouvelle requête
           </ds-button>
         </div>
@@ -125,8 +124,7 @@ import {
             <div class="query-results ds-form-stack" style="margin-top: 48px; padding-top: 32px; border-top: 2px solid var(--ds-divider);">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
                 <h3 style="margin: 0; font-size: 20px; font-weight: 700; color: var(--ds-marine);">Résultats de la requête</h3>
-                <ds-button variant="ghost" size="sm" (dsClick)="exportResults()">
-                  <ds-icon name="download" [size]="16" style="margin-right: 8px;"></ds-icon>
+                <ds-button prefixIcon="download" variant="ghost" size="sm" (dsClick)="exportResults()">
                   Exporter en CSV
                 </ds-button>
               </div>

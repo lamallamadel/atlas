@@ -1,5 +1,5 @@
 :host { display: block; container: nc / inline-size; }
-.nc { max-width: var(--ds-content-full); margin: 0 auto; padding: var(--ds-space-8); display: flex; flex-direction: column; gap: 18px; font-size: 14px; color: var(--ds-text); }
+.nc { font-size: 14px; color: var(--ds-text); }
 .nc p { margin: 0; line-height: 1.5; }
 .nc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .nc-head h1 { margin: 0; font-family: var(--ds-font-display); font-size: 24px; font-weight: 800; color: var(--ds-marine); }
@@ -56,4 +56,3 @@ div.nc-col { display: flex; flex-direction: column; gap: 18px; }
 }
 @container nc (min-width: 900px) { .nc-wizard { grid-template-columns: minmax(0, 1fr) 300px; } .nc-aside { position: sticky; top: 16px; } }
 @container nc (min-width: 1080px) { .nc-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.5fr); } }
-@media (max-width: 768px) { .nc { padding: var(--ds-space-4); } }

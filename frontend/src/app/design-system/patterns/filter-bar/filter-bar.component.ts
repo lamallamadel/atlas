@@ -15,7 +15,7 @@ export interface DsFilterOption {
   standalone: true,
   imports: [CommonModule, FormsModule, DsFilterChipComponent, DsButtonComponent],
   template: `
-    <div class="ds-filter-bar" role="search">
+    <div class="ds-filter-bar" [attr.role]="showSearch ? 'search' : null">
       @if (showSearch) {
         <div class="ds-filter-bar__search">
           <svg class="ds-filter-bar__search-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">

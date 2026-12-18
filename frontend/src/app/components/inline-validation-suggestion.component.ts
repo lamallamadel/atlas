@@ -25,12 +25,10 @@ import { DsButtonComponent, DsIconComponent } from '../design-system';
             </div>
           </div>
           <div class="suggestion-actions">
-            <ds-button variant="ghost" size="sm" (dsClick)="onAccept()" class="accept-btn">
-              <ds-icon name="check" [size]="16"></ds-icon>
+            <ds-button prefixIcon="check" variant="ghost" size="sm" (dsClick)="onAccept()" class="accept-btn">
               Accepter
             </ds-button>
-            <ds-button variant="ghost" size="sm" (dsClick)="onDismiss()" class="dismiss-btn">
-              <ds-icon name="close" [size]="16"></ds-icon>
+            <ds-button prefixIcon="close" variant="ghost" size="sm" (dsClick)="onDismiss()" class="dismiss-btn">
               Ignorer
             </ds-button>
           </div>

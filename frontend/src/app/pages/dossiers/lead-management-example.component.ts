@@ -12,12 +12,10 @@ import { DsButtonComponent, DsIconComponent, DsToastService } from '../../design
     <div class="lead-management-toolbar ds-card" style="display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: var(--ds-surface); border-radius: var(--ds-radius-md); margin-bottom: 24px; border: 1px solid var(--ds-border);">
       <h2 style="margin: 0; font-size: 20px; font-weight: 700; color: var(--ds-marine);">Gestion des Prospects</h2>
       <div class="actions" style="display: flex; gap: 12px;">
-        <ds-button variant="marine" size="md" (dsClick)="openImportDialog()">
-          <ds-icon name="upload" [size]="16" style="margin-right: 8px;"></ds-icon>
+        <ds-button prefixIcon="upload" variant="marine" size="md" (dsClick)="openImportDialog()">
           Importer des prospects
         </ds-button>
-        <ds-button variant="ghost" size="md" (dsClick)="openExportDialog()">
-          <ds-icon name="download" [size]="16" style="margin-right: 8px;"></ds-icon>
+        <ds-button prefixIcon="download" variant="ghost" size="md" (dsClick)="openExportDialog()">
           Exporter des prospects
         </ds-button>
       </div>

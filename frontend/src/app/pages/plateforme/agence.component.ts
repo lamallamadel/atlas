@@ -45,7 +45,7 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
       } @else if (missing()) {
         <ds-empty-state title="Agence introuvable" description="Aucune agence ne porte cet identifiant."></ds-empty-state>
       } @else if (sheet(); as s) {
-        <ds-page-header eyebrow="Agence" [titleBefore]="s.organization.name" [description]="s.organization.orgId + ' · créée le ' + date(s.organization.createdAt)"></ds-page-header>
+        <ds-page-header [titleBefore]="s.organization.name" [description]="s.organization.orgId + ' · créée le ' + date(s.organization.createdAt)"></ds-page-header>
 
         @if (s.organization.suspendedAt) {
           <p class="pf-note" role="status">Agence suspendue depuis le {{ date(s.organization.suspendedAt) }}.</p>

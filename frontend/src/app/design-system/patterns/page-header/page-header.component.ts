@@ -1,27 +1,14 @@
 import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
 
+/** Titre de page, le même partout : titre, une ligne d'explication ou un nombre, puis les actions. */
 @Component({
   selector: 'ds-page-header',
   standalone: true,
-  imports: [CommonModule],
   template: `
-    <header class="ds-page-header" [class.ds-page-header--compact]="compact">
-      <div class="ds-page-header__main">
-        @if (eyebrow) {
-          <div class="ds-page-header__eyebrow">{{ eyebrow }}</div>
-        }
-        <h1 class="ds-page-header__title">
-          {{ titleBefore }}
-          @if (titleAccent) {
-            <em class="ds-page-header__accent">{{ titleAccent }}</em>
-          }
-          {{ titleAfter }}
-        </h1>
-        @if (description) {
-          <p class="ds-page-header__desc">{{ description }}</p>
-        }
-      </div>
+    <header class="ds-page-header">
+      <h1 class="ds-page-header__title">{{ title }}</h1>
+      @if (count !== null) { <p class="ds-page-header__desc ds-page-header__desc--count" role="status">{{ count }}</p> }
+      @else { <p class="ds-page-header__desc">{{ description }}</p> }
       <div class="ds-page-header__actions">
         <ng-content select="[slot=actions]"></ng-content>
       </div>
@@ -30,10 +17,14 @@ import { CommonModule } from '@angular/common';
   styleUrls: ['./page-header.component.scss'],
 })
 export class PageHeaderComponent {
-  @Input() eyebrow: string | null = null;
-  @Input() titleBefore = '';
+  @Input() titleBefore: string | null = '';
   @Input() titleAccent: string | null = null;
   @Input() titleAfter: string | null = null;
   @Input() description: string | null = null;
-  @Input() compact = false;
+  /** Nombre d'éléments affichés (« 39 annonces »), annoncé quand il change ; remplace la description. */
+  @Input() count: string | null = null;
+
+  get title(): string {
+    return [this.titleBefore, this.titleAccent, this.titleAfter].filter(Boolean).join(' ');
+  }
 }

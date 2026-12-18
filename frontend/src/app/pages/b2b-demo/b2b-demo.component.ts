@@ -45,7 +45,6 @@ const ACTOR_LABELS: Record<string, string> = {
   template: `
     <div class="pro-page ds-form-stack b2b-page">
       <ds-page-header
-        eyebrow="Commercial Atlas Immobilier"
         titleBefore="Demandes de"
         titleAccent="démo"
         description="Demandes de démonstration reçues par la vitrine, de la demande à la signature.">
@@ -95,7 +94,6 @@ const ACTOR_LABELS: Record<string, string> = {
     </div>
   `,
   styles: [`
-    .b2b-page { display: flex; flex-direction: column; gap: var(--ds-space-6); }
     .b2b-board { display: grid; grid-template-columns: repeat(6, minmax(200px, 1fr)); gap: var(--ds-space-3); overflow-x: auto; padding-bottom: var(--ds-space-2); }
     .b2b-col { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 200px; background: var(--ds-surface-2); border-radius: var(--ds-radius-lg); padding: var(--ds-space-3); }
     .b2b-col__head { display: flex; justify-content: space-between; font-size: var(--ds-text-sm); font-weight: 700; color: var(--ds-marine); }

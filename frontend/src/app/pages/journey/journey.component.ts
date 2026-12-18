@@ -31,7 +31,7 @@ import { formatRate } from '../../services/win-loss-api.service';
   imports: [DsCardComponent, DsEmptyStateComponent, DsFilterChipComponent, DsSkeletonComponent, KpiCardComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack jr-page">
-      <ds-page-header eyebrow="Pilotage" titleBefore="Parcours des" titleAccent="dossiers"
+      <ds-page-header titleBefore="Parcours des" titleAccent="dossiers"
         description="Les dossiers arrivés sur la période, suivis étape par étape jusqu'à la signature, comparés à la période précédente."></ds-page-header>
 
       <div class="jr-filters">
@@ -205,7 +205,6 @@ import { formatRate } from '../../services/win-loss-api.service';
     </div>
   `,
   styles: [`
-    .jr-page { gap: var(--ds-space-6); }
     .jr-filters { display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .jr-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .jr-chips__label { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin-inline-end: var(--ds-space-1); min-width: 5.5rem; }

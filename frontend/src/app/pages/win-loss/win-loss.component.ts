@@ -58,7 +58,7 @@ interface SegmentGroup {
   ],
   template: `
     <div class="pro-page ds-form-stack wl-page">
-      <ds-page-header eyebrow="Pilotage" titleBefore="Dossiers gagnés et" titleAccent="perdus"
+      <ds-page-header titleBefore="Dossiers gagnés et" titleAccent="perdus"
         description="Ce qui distingue les dossiers que l'agence conclut de ceux qu'elle perd, d'après les dossiers clos."></ds-page-header>
 
       <div class="wl-period" role="group" aria-label="Période d'analyse (date de clôture)">
@@ -255,7 +255,6 @@ interface SegmentGroup {
     </div>
   `,
   styles: [`
-    .wl-page { gap: var(--ds-space-6); }
     .wl-period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .wl-period__label { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin-inline-end: var(--ds-space-1); }
     .wl-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-space-4); }

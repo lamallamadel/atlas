@@ -1,58 +1,39 @@
+/* Même titre que sur un dossier. */
 .ds-page-header {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--ds-space-4);
-  margin-bottom: var(--ds-space-6);
-
-  &--compact { margin-bottom: var(--ds-space-4); }
-
-  &__main { min-width: 0; flex: 1; }
-
-  &__eyebrow {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ds-text-muted);
-    letter-spacing: 1.4px;
-    text-transform: uppercase;
-    margin-bottom: var(--ds-space-1);
-  }
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 
   &__title {
-    font-family: var(--ds-font-display);
-    font-size: clamp(24px, 2vw + 16px, 36px);
-    font-weight: 500;
-    /* Défense : certains patchs globaux historiques forçaient h1 en blanc (hero). */
-    color: var(--ds-text) !important;
-    letter-spacing: -0.3px;
-    line-height: 1.05;
     margin: 0;
-  }
-
-  &__accent {
-    font-style: italic;
-    color: var(--ds-primary);
+    padding: 4px 0;
+    font-family: var(--ds-font-display);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 32px;
+    letter-spacing: normal;
+    /* Défense : certains patchs globaux historiques forçaient h1 en blanc (hero). */
+    color: var(--ds-marine) !important;
   }
 
   &__desc {
-    font-size: 14px;
+    flex: 1 1 240px;
+    min-height: 20px;
+    max-width: none;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
     color: var(--ds-text-muted);
-    line-height: 1.55;
-    max-width: 72ch;
-    margin: var(--ds-space-2) 0 0;
+    &:empty { min-height: 0; }
+    &--count { flex-basis: 120px; }
   }
 
   &__actions {
     display: flex;
-    align-items: center;
-    gap: var(--ds-space-2);
     flex-wrap: wrap;
-    flex-shrink: 0;
-  }
-
-  @media (max-width: 600px) {
-    flex-direction: column;
-    align-items: flex-start;
-    &__actions { width: 100%; }
+    align-items: center;
+    gap: 10px;
+    &:empty { display: none; }
   }
 }

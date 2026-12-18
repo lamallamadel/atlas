@@ -25,7 +25,7 @@ import { ConversationThreadComponent } from '../../owner/conversation-thread.com
   template: `
     <div class="pro-page ds-form-stack cc-page">
       @if (conv(); as c) {
-        <ds-page-header eyebrow="Votre demande" titleBefore="Échange avec" [titleAccent]="c.ownerName"
+        <ds-page-header titleBefore="Échange avec" [titleAccent]="c.ownerName"
           [description]="c.annonceTitle ? 'Au sujet de « ' + c.annonceTitle + ' »' + (c.annonceCity ? ', ' + c.annonceCity : '') : null">
           <ng-container slot="actions">
             @if (c.annonceId) {

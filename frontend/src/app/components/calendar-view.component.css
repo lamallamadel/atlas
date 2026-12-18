@@ -1,8 +1,3 @@
-.calendar-view-container {
-  padding: 20px;
-  height: 100%;
-  overflow-y: auto;
-}
 
 .calendar-card {
   max-width: 1400px;
@@ -248,10 +243,6 @@
 }
 
 @media (max-width: 768px) {
-  .calendar-view-container {
-    padding: 12px;
-  }
-
   .header-row {
     flex-direction: column;
     align-items: flex-start;
