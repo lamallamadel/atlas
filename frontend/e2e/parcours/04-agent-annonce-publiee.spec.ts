@@ -20,32 +20,53 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   await page.goto('/pro/annonces');
   await page.getByRole('button', { name: 'Nouvelle annonce' }).click();
 
-  // 1. Les photos d'abord : l'annonce existe alors en brouillon.
   await expect(page.getByRole('heading', { level: 1, name: 'Nouvelle annonce' })).toBeVisible();
+  const etape = (nom: string) => page.getByRole('region', { name: nom });
+  const suivant = () => page.getByRole('region', { name: /^\d\. / }).getByRole('button', { name: 'Suivant', exact: true }).click();
+
+  // 1. Infos de base : sans titre, on n'avance pas.
+  const infos = etape('1. Infos de base');
+  await infos.getByRole('combobox', { name: 'Type d’annonce' }).selectOption({ label: 'Vente' });
+  await infos.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Appartement' });
+  await suivant();
+  await expect(infos).toContainText('Titre est requis');
+  await infos.getByRole('textbox', { name: 'Titre de l’annonce' }).fill(titre);
+  await sansViolationAxe(page, 'main');
+  await suivant();
+
+  // 2. Localisation.
+  const lieu = etape('2. Localisation');
+  await lieu.getByRole('spinbutton', { name: 'Prix (MAD)' }).fill('1150000');
+  await lieu.getByRole('spinbutton', { name: 'Surface (m²)' }).fill('82');
+  await lieu.getByRole('textbox', { name: 'Ville' }).fill('Tanger');
+  await lieu.getByRole('textbox', { name: 'Quartier' }).fill('Malabata');
+  await lieu.getByRole('textbox', { name: 'Adresse' }).fill('Route de Malabata, Tanger');
+  await suivant();
+
+  // 3. Caractéristiques.
+  const details = etape('3. Caractéristiques');
+  await details.getByRole('spinbutton', { name: 'Pièces' }).fill('3');
+  await details.getByRole('spinbutton', { name: 'Chambres' }).fill('2');
+  await details.getByRole('checkbox', { name: 'Ascenseur' }).check();
+  await details.getByRole('checkbox', { name: 'Parking' }).check();
+  await sansViolationAxe(page, 'main');
+  await suivant();
+
+  // 4. Photos : l'annonce existe alors en brouillon. Revenir en arrière garde la saisie.
   const [selecteur] = await Promise.all([
     page.waitForEvent('filechooser'),
     page.getByRole('button', { name: 'Importer des photos', exact: true }).click(),
   ]);
   await selecteur.setFiles(PHOTOS);
   await expect(page.getByRole('button', { name: 'Supprimer la photo' })).toHaveCount(3);
+  await page.getByRole('button', { name: 'Localisation', exact: true }).click();
+  await expect(lieu.getByRole('textbox', { name: 'Ville' })).toHaveValue('Tanger');
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Supprimer la photo' })).toHaveCount(3);
+  await suivant();
 
-  // 2. Le bien.
-  const bien = page.getByRole('region', { name: '2. Le bien' });
-  await bien.getByRole('combobox', { name: 'Type d’annonce' }).selectOption({ label: 'Vente' });
-  await bien.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Appartement' });
-  await bien.getByRole('textbox', { name: 'Titre de l’annonce' }).fill(titre);
-  await bien.getByRole('spinbutton', { name: 'Prix (MAD)' }).fill('1150000');
-  await bien.getByRole('spinbutton', { name: 'Surface (m²)' }).fill('82');
-  await bien.getByRole('textbox', { name: 'Ville' }).fill('Tanger');
-  await bien.getByRole('textbox', { name: 'Quartier' }).fill('Malabata');
-  await bien.getByRole('textbox', { name: 'Adresse' }).fill('Route de Malabata, Tanger');
-  await bien.getByRole('spinbutton', { name: 'Pièces' }).fill('3');
-  await bien.getByRole('spinbutton', { name: 'Chambres' }).fill('2');
-  await bien.getByRole('checkbox', { name: 'Ascenseur' }).check();
-  await bien.getByRole('checkbox', { name: 'Parking' }).check();
-
-  // 3. Le texte proposé ne cite que la fiche ; l'agent le reprend et le complète.
-  const texte = page.getByRole('region', { name: '3. Description' });
+  // 5. Le texte proposé ne cite que la fiche ; l'agent le reprend et le complète.
+  const texte = page.getByRole('region', { name: '5. Description et publication' });
   await texte.getByRole('button', { name: 'Proposer un texte' }).click();
   await expect(texte).toContainText('Malabata');
   await texte.getByRole('button', { name: 'Utiliser ce texte' }).click();
@@ -57,7 +78,7 @@ test('agent : de la nouvelle annonce aux acheteurs compatibles', async ({ page, 
   const verifications = page.getByRole('region', { name: 'Vérifications' });
   await expect(verifications).toContainText('0 sur 100');
   await sansViolationAxe(page, 'main');
-  await verifications.getByRole('button', { name: 'Enregistrer et publier' }).click();
+  await texte.getByRole('button', { name: 'Enregistrer et publier' }).click();
 
   // La fiche s'ouvre sur les acheteurs du bien.
   await expect(page.getByRole('heading', { level: 1, name: titre })).toBeVisible();

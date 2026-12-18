@@ -18,7 +18,7 @@ div.nc-col { display: flex; flex-direction: column; gap: 18px; }
 .nc-features { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
 .nc-features legend { padding: 0 0 6px; font-weight: 600; }
 .nc-features label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-.nc-features input { width: 18px; height: 18px; accent-color: var(--ds-marine); }
+.nc-features input { flex: none; width: 18px; height: 18px; min-width: 0 !important; min-height: 0 !important; accent-color: var(--ds-marine); }
 .nc-seen { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--ds-radius-md); background: var(--ds-marine-hl); color: var(--ds-text); }
 .nc-seen h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-text); }
 .nc-seen ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
@@ -39,9 +39,21 @@ div.nc-col { display: flex; flex-direction: column; gap: 18px; }
 .photo-drag-placeholder { min-height: 140px; border: 2px dashed var(--ds-marine); border-radius: var(--ds-radius-md); }
 .ds-link-button { padding: 8px 0; border: 0; background: none; color: var(--ds-marine); font: inherit; text-align: start; text-decoration: underline; cursor: pointer; }
 
+/* Création par étapes : le formulaire, et les vérifications toujours visibles à côté. */
+.nc-wizard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.nc-title:focus { outline: none; }
+.nc-foot { align-items: center; padding-top: 16px; border-top: 1px solid var(--ds-divider); }
+.nc-push { flex: 1; }
+.nc-wizard .nc-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nc-wizard .nc-more .nc-stack { padding-top: 16px; }
+.nc-wizard .nc-more summary::before { content: '+'; width: 20px; font-size: 18px; }
+.nc-wizard .nc-more[open] summary::before { content: '−'; }
+.nc-wizard .map-fieldset .nc-two { margin-top: 16px; }
+
 @container nc (min-width: 760px) {
   .nc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .nc-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+@container nc (min-width: 900px) { .nc-wizard { grid-template-columns: minmax(0, 1fr) 300px; } .nc-aside { position: sticky; top: 16px; } }
 @container nc (min-width: 1080px) { .nc-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.5fr); } }
 @media (max-width: 768px) { .nc { padding: var(--ds-space-4); } }

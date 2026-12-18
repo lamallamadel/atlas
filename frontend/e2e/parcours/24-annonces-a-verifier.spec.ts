@@ -19,10 +19,12 @@ test('prix incohérent signalé, corrigé ou validé ; loyer normal accepté', a
 
   await connecter(page, admin);
   await page.goto('/pro/annonces/new');
-  const bien = page.getByRole('region', { name: '2. Le bien' });
+  const bien = page.getByRole('region', { name: /^\d\. / });
   await bien.getByRole('combobox', { name: 'Type d’annonce' }).selectOption({ label: 'Vente' });
   await bien.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Riad' });
   await bien.getByRole('textbox', { name: 'Titre de l’annonce' }).fill(`Riad à rénover ${admin.orgId}`);
+  const suivant = () => page.getByRole('region', { name: /^\d\. / }).getByRole('button', { name: 'Suivant', exact: true }).click();
+  await suivant();
   await bien.getByRole('spinbutton', { name: 'Prix (MAD)' }).fill('300000');
   await bien.getByRole('spinbutton', { name: 'Surface (m²)' }).fill('180');
   await bien.getByRole('textbox', { name: 'Ville' }).fill('Tanger');
@@ -30,8 +32,10 @@ test('prix incohérent signalé, corrigé ou validé ; loyer normal accepté', a
   const verifications = page.getByRole('region', { name: 'Vérifications' });
   await expect(verifications).toContainText('60 sur 100');
   await expect(verifications).toContainText('Publication bloquée');
+  for (let i = 0; i < 3; i++) await suivant();
+  await expect(page.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enregistrer et publier' })).toHaveCount(0);
-  await verifications.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Riad à rénover/ })).toBeVisible();
   const id = Number(page.url().match(/annonces\/(\d+)/)?.[1]);
   for (const n of [id, famille.id]) await expect.poll(async () => (await api.get(`/api/v1/annonces/${n}`)).toCheck).toBe(true);

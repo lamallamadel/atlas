@@ -15,8 +15,6 @@ import org.springframework.stereotype.Repository;
 public interface AnnonceRepository
         extends JpaRepository<Annonce, Long>, JpaSpecificationExecutor<Annonce> {
 
-    Optional<Annonce> findByTitleAndCityAndAddress(String title, String city, String address);
-
     /** Doublon d'import : même titre, ville et adresse dans l'agence (adresse nulle = nulle). */
     boolean existsByOrgIdAndTitleAndCityAndAddress(
             String orgId, String title, String city, String address);

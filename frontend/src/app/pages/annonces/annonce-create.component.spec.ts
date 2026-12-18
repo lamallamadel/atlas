@@ -62,19 +62,56 @@ describe('AnnonceCreateComponent', () => {
     expect(component.isEditMode).toBe(false);
   });
 
-  it('keeps everything on one page, without asking agents to type JSON', () => {
-    const titles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('h2')).map(h => h.textContent!.trim());
-    expect(titles).toEqual(['1. Photos', '2. Le bien', '3. Description', 'Vérifications']);
-    expect(fixture.nativeElement.textContent).not.toContain('JSON');
+  it('goes step by step, refuses to advance with a missing field, and comes back with what was typed', () => {
+    const page = fixture.nativeElement as HTMLElement;
+    const title = () => page.querySelector('h2')!.textContent!.trim();
+    const click = (name: string) => {
+      const b = Array.from(page.querySelectorAll('button')).find(x => x.textContent!.trim() === name);
+      if (!b) throw new Error(`Bouton absent : ${name}`);
+      b.click();
+      fixture.detectChanges();
+    };
+    expect(title()).toBe('1. Infos de base');
+    expect(page.textContent).toContain('Vérifications');
+    expect(page.textContent).not.toContain('JSON');
 
-    component.step1FormGroup.patchValue({ title: 'Appartement Malabata', description: 'Trois pièces lumineux, vue mer.', category: 'APARTMENT', annonceType: 'SALE' });
-    component.step2FormGroup.patchValue({ city: 'Tanger', address: 'Malabata', surface: 82, price: 1150000 });
-    fixture.detectChanges();
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    buttons.find(b => (b.textContent ?? '').includes('Enregistrer le brouillon'))!.click();
+    click('Suivant');
+    expect(title()).toBe('1. Infos de base');
+    expect(page.textContent).toContain('Titre est requis');
 
+    component.step1FormGroup.patchValue({ title: 'Appartement Malabata', category: 'APARTMENT', annonceType: 'SALE' });
+    click('Suivant');
+    expect(title()).toBe('2. Localisation');
+    component.step2FormGroup.patchValue({ city: 'Tanger', address: 'Malabata', surface: 82, price: -1 });
+    click('Suivant');
+    expect(title()).toBe('2. Localisation');
+    component.step2FormGroup.patchValue({ price: 1150000 });
+    click('Suivant');
+    expect(title()).toBe('3. Caractéristiques');
+    click('Suivant');
+    expect(title()).toBe('4. Photos');
+    click('Suivant');
+    expect(title()).toBe('5. Description et publication');
+
+    click('Infos de base');
+    expect(title()).toBe('1. Infos de base');
+    expect(component.step1FormGroup.value.title).toBe('Appartement Malabata');
+    click('Description et publication');
+    click('Enregistrer le brouillon');
     expect(annonceApiService.create).toHaveBeenCalledTimes(1);
+    expect(annonceApiService.create.mock.calls[0][0]).toMatchObject({ city: 'Tanger', price: 1150000 });
     expect(annonceApiService.create.mock.calls[0][0]).not.toHaveProperty('rulesJson');
+  });
+
+  it('opens the step of the field the server refuses', () => {
+    component.step1FormGroup.patchValue({ title: 'Villa', category: 'VILLA', annonceType: 'SALE' });
+    component.goToStep(4);
+    expect(component.step()).toBe(4);
+    annonceApiService.create.mockReturnValue(throwError(() => ({ status: 400, error: { errors: [{ field: 'city', message: 'Ville inconnue' }] } })));
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(component.step()).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ville inconnue');
   });
 });
 
@@ -254,6 +291,7 @@ describe('AnnonceCreateComponent features step', () => {
     checks.mockReturnValue(of({ fraud: { score: 60, statut: 'FRAUDULEUX', alertes: ['Prix au m² très bas'], pricePerM2: 150 }, duplicate: { annonceId: null } }));
     c.step1FormGroup.patchValue({ title: 'Appartement Marshan', annonceType: 'SALE', category: 'APARTMENT' });
     c.step2FormGroup.patchValue({ price: 16800, surface: 112, city: 'Tanger' });
+    c.goToStep(4);
     vi.advanceTimersByTime(800);
     f.detectChanges();
     expect(checks).toHaveBeenCalledTimes(1);
@@ -282,7 +320,8 @@ describe('AnnonceCreateComponent features step', () => {
   it('proposes a text and never replaces what the agent wrote without a click', async () => {
     const { c, f, suggest } = await setup();
     suggest.mockReturnValue(of({ text: 'À Marshan, appartement de 112 m².', ai: true }));
-    c.step1FormGroup.patchValue({ description: 'Mon texte' });
+    c.step1FormGroup.patchValue({ title: 'Villa', category: 'VILLA', annonceType: 'SALE', description: 'Mon texte' });
+    c.goToStep(4);
     c.toggleFeature('terrasse', true);
     c.suggestText();
     f.detectChanges();
@@ -368,5 +407,24 @@ describe('AnnonceCreateComponent features step', () => {
     expect(c.stepFeaturesGroup.value.propertyCondition).toBe('bon_etat');
     expect(c.stepFeaturesGroup.value.furnished).toBe('yes');
     expect(c.hasSuggestions).toBe(false);
+  });
+
+  it('keeps the edit screen on one page', async () => {
+    TestBed.resetTestingModule();
+    const getById = vi.fn().mockReturnValue(of({ id: 7, title: 'Villa', category: 'Villa', type: 'SALE', status: 'DRAFT' } as any));
+    await TestBed.configureTestingModule({
+      imports: [RouterTestingModule, NoopAnimationsModule, AnnonceCreateComponent],
+      providers: [
+        { provide: AnnonceApiService, useValue: { getById, create: vi.fn(), update: vi.fn(), checks: vi.fn().mockReturnValue(of({})), geocode: vi.fn() } },
+        { provide: AnnonceMediaApiService, useValue: { status: vi.fn().mockReturnValue(of({ status: 'EMPTY', media: [], total: 0, done: 0, failed: 0, rejected: 0, result: null })) } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '7' } } } },
+        provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]}).compileComponents();
+    const f = TestBed.createComponent(AnnonceCreateComponent);
+    f.detectChanges();
+    const page = f.nativeElement as HTMLElement;
+    expect(page.querySelector('ds-stage-stepper')).toBeNull();
+    expect(f.componentInstance.step1FormGroup.value.category).toBe('VILLA'); // nom français d'une ancienne annonce
+    const text = page.textContent!;
+    for (const part of ['2. Le bien', '3. Description', 'Vérifications', 'Plus de détails', 'Enregistrer le brouillon']) expect(text).toContain(part);
   });
 });

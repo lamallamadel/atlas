@@ -63,6 +63,9 @@ function labelOf(options: RefOption[], value: string | null | undefined): string
 }
 
 export const categoryLabel = (v: string | null | undefined): string => labelOf(CATEGORY_OPTIONS, v);
+/** Code de la catégorie : d'anciennes annonces ont gardé le nom français (« Appartement »). */
+export const categoryCode = (v: string | null | undefined): string =>
+  CATEGORY_OPTIONS.find(o => o.label.toLowerCase() === v?.trim().toLowerCase())?.value ?? v ?? '';
 export const featureLabel = (v: string | null | undefined): string => labelOf(FEATURE_OPTIONS, v);
 export const conditionLabel = (v: string | null | undefined): string => labelOf(CONDITION_OPTIONS, v);
 export const typeLabel = (v: string | null | undefined): string => (v && TYPE_LABELS[v]) || v || '';

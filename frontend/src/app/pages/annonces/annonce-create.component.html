@@ -2,27 +2,169 @@
   <header class="nc-head">
     <a class="nc-back" [routerLink]="isEditMode ? ['/pro/annonces', annonceId] : ['/pro/annonces']"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>{{ isEditMode ? 'Fiche' : 'Annonces' }}</a>
     <h1>{{ isEditMode ? 'Modifier l’annonce' : 'Nouvelle annonce' }}</h1>
-    <p>{{ isEditMode ? 'Tout est sur cette page.' : 'Tout est sur cette page. Commencez par les photos, Atlas vous aide à remplir le reste.' }}</p>
+    <p>{{ isEditMode ? 'Tout est sur cette page.' : 'Cinq étapes, puis l’annonce est enregistrée ou publiée.' }}</p>
   </header>
 
   @if (loading) { <app-loading-skeleton variant="form" [rows]="8" aria-label="Chargement du formulaire"></app-loading-skeleton> }
   @if (error && !loading) { <p class="nc-error" role="alert"><ds-icon name="alert-circle" [size]="16" aria-hidden="true"></ds-icon>{{ error }}</p> }
 
-  @if (!loading) {
+  @if (!loading && isEditMode) {
     <div class="nc-grid">
+      <div class="nc-col"><ng-container [ngTemplateOutlet]="photosTpl" /></div>
+
+      <ds-card class="nc-col" [pad]="true" elevation="xs">
+        <section class="nc-stack" aria-labelledby="nc-bien">
+          <h2 class="nc-title" id="nc-bien">2. Le bien</h2>
+          <ng-container [ngTemplateOutlet]="baseTpl" />
+          <ng-container [ngTemplateOutlet]="placeTpl" />
+          <ng-container [ngTemplateOutlet]="featuresTpl" />
+          <ng-container [ngTemplateOutlet]="equipmentTpl" />
+        </section>
+      </ds-card>
+
       <div class="nc-col">
-        @if (annonceId === null) {
-          <ds-card [pad]="true" elevation="xs">
-            <section class="nc-stack" aria-labelledby="nc-photos">
-              <h2 class="nc-title" id="nc-photos">1. Photos</h2>
-              <p class="nc-muted">L’IA lit vos photos et propose l’état, les équipements et un texte. Elle ne modifie pas les images.</p>
-              <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" multiple hidden aria-hidden="true" tabindex="-1" (change)="onPhotoFiles($event)" />
-              <ds-button appWriteAction variant="marine" size="md" prefixIcon="upload" [loading]="uploading" [disabled]="uploading" (dsClick)="photoInput.click()">Importer des photos</ds-button>
-              <p class="nc-muted">L’annonce est alors enregistrée en brouillon.</p>
-            </section>
-          </ds-card>
-        } @else {
-          <app-annonce-vision-panel class="nc-vision" [annonceId]="annonceId" [compact]="true" (profileChange)="onVisionProfile($event)"></app-annonce-vision-panel>
+        <ds-card [pad]="true" elevation="xs">
+          <section class="nc-stack" aria-labelledby="nc-texte">
+            <h2 class="nc-title" id="nc-texte">3. Description</h2>
+            <ng-container [ngTemplateOutlet]="textTpl" />
+          </section>
+        </ds-card>
+
+        <ds-card [pad]="true" elevation="xs">
+          <section class="nc-stack" aria-labelledby="nc-checks">
+            <h2 class="nc-title" id="nc-checks">Vérifications</h2>
+            <ng-container [ngTemplateOutlet]="checksTpl" />
+            <div class="nc-actions">
+              <ds-button appWriteAction variant="marine" size="md" [loading]="submitting" [disabled]="submitting || uploading" (dsClick)="onSubmit()">{{ status === 'DRAFT' ? 'Enregistrer le brouillon' : 'Enregistrer' }}</ds-button>
+              @if (canPublish && !fraudBlocks && !duplicateBlocks) {
+                <ds-button appWriteAction variant="copper" size="md" [disabled]="submitting || uploading" (dsClick)="onSubmit(true)">Enregistrer et publier</ds-button>
+              }
+              <ds-button variant="ghost" size="md" [disabled]="submitting" (dsClick)="onCancel()">Annuler</ds-button>
+            </div>
+          </section>
+        </ds-card>
+      </div>
+    </div>
+
+    <ds-card [pad]="true" elevation="xs">
+      <details class="nc-more" [open]="moreOpen">
+        <summary>Plus de détails : carte{{ isRent ? ', conditions de location' : '' }}, vidéo et visite 3D, liens de photos</summary>
+        <div class="nc-details">
+          <div class="nc-stack">
+            <ng-container [ngTemplateOutlet]="mapTpl" />
+            <ng-container [ngTemplateOutlet]="buildingTpl" />
+            <ng-container [ngTemplateOutlet]="rulesTpl" />
+          </div>
+          <div class="nc-stack">
+            <ng-container [ngTemplateOutlet]="linksTpl" />
+            <ng-container [ngTemplateOutlet]="photoLinksTpl" />
+          </div>
+        </div>
+      </details>
+    </ds-card>
+  }
+
+  @if (!loading && !isEditMode) {
+    <ds-stage-stepper ariaLabel="Étapes de l’annonce" [stages]="stages()" [selectable]="true" (stageSelect)="goToStep($event)"></ds-stage-stepper>
+
+    <div class="nc-wizard">
+      <ds-card class="nc-col" [pad]="true" elevation="xs">
+        <section class="nc-stack" aria-labelledby="nc-step">
+          <h2 class="nc-title" id="nc-step" #stepTitle tabindex="-1">{{ step() + 1 }}. {{ stepLabels[step()] }}</h2>
+          @switch (step()) {
+            @case (0) { <ng-container [ngTemplateOutlet]="baseTpl" /> }
+            @case (1) {
+              <ng-container [ngTemplateOutlet]="placeTpl" />
+              <ng-container [ngTemplateOutlet]="mapTpl" />
+            }
+            @case (2) {
+              <p class="nc-muted">Tout est facultatif : ce que vous ne renseignez pas n’est pas affiché.</p>
+              <ng-container [ngTemplateOutlet]="featuresTpl" />
+              <ng-container [ngTemplateOutlet]="buildingTpl" />
+              <ng-container [ngTemplateOutlet]="equipmentTpl" />
+              <ng-container [ngTemplateOutlet]="rulesTpl" />
+            }
+            @case (3) {
+              <ng-container [ngTemplateOutlet]="photosTpl" />
+              <details class="nc-more" [open]="moreOpen">
+                <summary>Vidéo, visite 3D et photos par lien</summary>
+                <div class="nc-stack">
+                  <ng-container [ngTemplateOutlet]="linksTpl" />
+                  <ng-container [ngTemplateOutlet]="photoLinksTpl" />
+                </div>
+              </details>
+            }
+            @case (4) { <ng-container [ngTemplateOutlet]="textTpl" /> }
+          }
+
+          <div class="nc-actions nc-foot">
+            @if (step() === 0) {
+              <ds-button variant="ghost" size="md" [disabled]="uploading" (dsClick)="onCancel()">Annuler</ds-button>
+            } @else {
+              <ds-button variant="ghost" size="md" prefixIcon="chevron-left" [disabled]="submitting" (dsClick)="goToStep(step() - 1)">Retour</ds-button>
+            }
+            <span class="nc-push"></span>
+            @if (step() < stepLabels.length - 1) {
+              <ds-button variant="marine" size="md" [disabled]="uploading" (dsClick)="nextStep()">Suivant</ds-button>
+            } @else {
+              <ds-button appWriteAction variant="marine" size="md" [loading]="submitting" [disabled]="submitting || uploading" (dsClick)="onSubmit()">{{ status === 'DRAFT' ? 'Enregistrer le brouillon' : 'Enregistrer' }}</ds-button>
+              @if (canPublish && !fraudBlocks && !duplicateBlocks) {
+                <ds-button appWriteAction variant="copper" size="md" [disabled]="submitting || uploading" (dsClick)="onSubmit(true)">Enregistrer et publier</ds-button>
+              }
+            }
+          </div>
+        </section>
+      </ds-card>
+
+      <ds-card class="nc-aside" [pad]="true" elevation="xs">
+        <section class="nc-stack" aria-labelledby="nc-checks">
+          <h2 class="nc-title" id="nc-checks">Vérifications</h2>
+          <ng-container [ngTemplateOutlet]="checksTpl" />
+        </section>
+      </ds-card>
+    </div>
+  }
+</div>
+
+<!-- Les mêmes champs servent à la création par étapes et à la modification sur une page. -->
+<ng-template #baseTpl>
+          <div class="nc-two" [formGroup]="step1FormGroup">
+            <ds-select label="Type d’annonce" [options]="typeOptions" formControlName="annonceType" placeholder="Choisir" [error]="getFieldError(step1FormGroup, 'annonceType')"></ds-select>
+            <ds-select label="Catégorie" [options]="categoryOptions" formControlName="category" placeholder="Choisir" [error]="getFieldError(step1FormGroup, 'category')"></ds-select>
+            <ds-input class="nc-wide" label="Titre de l’annonce" formControlName="title" placeholder="ex : Appartement 3 pièces vue mer" [error]="getFieldError(step1FormGroup, 'title')"></ds-input>
+          </div>
+</ng-template>
+<ng-template #placeTpl>
+          <div class="nc-two" [formGroup]="step2FormGroup">
+            <ds-input [label]="isRent ? 'Loyer (MAD)' : 'Prix (MAD)'" type="number" formControlName="price" [error]="getFieldError(step2FormGroup, 'price')"></ds-input>
+            <ds-input label="Surface (m²)" type="number" formControlName="surface" [error]="getFieldError(step2FormGroup, 'surface')"></ds-input>
+            <ds-input label="Ville" formControlName="city" placeholder="ex : Tanger" [error]="getFieldError(step2FormGroup, 'city')"></ds-input>
+            <ds-input label="Quartier" formControlName="district" placeholder="ex : Malabata" [error]="getFieldError(step2FormGroup, 'district')"></ds-input>
+            <ds-input class="nc-wide" label="Adresse" formControlName="address" placeholder="Reste dans l’agence, sauf si vous publiez la position exacte" [error]="getFieldError(step2FormGroup, 'address')"></ds-input>
+          </div>
+</ng-template>
+<ng-template #featuresTpl>
+          <div class="nc-two" [formGroup]="stepFeaturesGroup">
+            @if (showRooms) { <ds-input label="Pièces" type="number" formControlName="rooms" [error]="getFieldError(stepFeaturesGroup, 'rooms')"></ds-input> }
+            @if (showBedrooms) {
+              <ds-input label="Chambres" type="number" formControlName="bedrooms" [error]="getFieldError(stepFeaturesGroup, 'bedrooms')"></ds-input>
+              <ds-input label="Salles de bain" type="number" formControlName="bathrooms" [error]="getFieldError(stepFeaturesGroup, 'bathrooms')"></ds-input>
+            }
+            @if (showRooms) { <ds-input label="Étage" type="number" formControlName="floor" placeholder="0 = rez-de-chaussée" [error]="getFieldError(stepFeaturesGroup, 'floor')"></ds-input> }
+            @if (showLand) { <ds-input label="Surface du terrain (m²)" type="number" formControlName="landSurface" [error]="getFieldError(stepFeaturesGroup, 'landSurface')"></ds-input> }
+            @if (showFurnished) { <ds-select label="Ameublement" [options]="furnishedOptions" formControlName="furnished"></ds-select> }
+            <ds-select label="État du bien" [options]="conditionOptions" formControlName="propertyCondition"></ds-select>
+          </div>
+          
+</ng-template>
+<ng-template #photosTpl>
+  @if (annonceId === null) {
+    <p class="nc-muted">L’IA lit vos photos et propose l’état, les équipements et un texte. Elle ne modifie pas les images.</p>
+    <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" multiple hidden aria-hidden="true" tabindex="-1" (change)="onPhotoFiles($event)" />
+    <div><ds-button appWriteAction variant="marine" size="md" prefixIcon="upload" [loading]="uploading" [disabled]="uploading" (dsClick)="photoInput.click()">Importer des photos</ds-button></div>
+    <p class="nc-muted">L’annonce est alors enregistrée en brouillon.</p>
+  } @else {
+    <app-annonce-vision-panel class="nc-vision" [annonceId]="annonceId" [compact]="true" (profileChange)="onVisionProfile($event)"></app-annonce-vision-panel>
           @if (hasSuggestions) {
             <section class="nc-seen" aria-labelledby="nc-seen">
               <h3 id="nc-seen">Vu sur les photos</h3>
@@ -35,48 +177,10 @@
               <p class="nc-muted">Lecture automatique : vérifiez avant d’ajouter.</p>
             </section>
           }
-        }
-      </div>
-
-      <ds-card class="nc-col" [pad]="true" elevation="xs">
-        <section class="nc-stack" aria-labelledby="nc-bien">
-          <h2 class="nc-title" id="nc-bien">2. Le bien</h2>
-          <div class="nc-two" [formGroup]="step1FormGroup">
-            <ds-select label="Type d’annonce" [options]="typeOptions" formControlName="annonceType" placeholder="Choisir" [error]="getFieldError(step1FormGroup, 'annonceType')"></ds-select>
-            <ds-select label="Catégorie" [options]="categoryOptions" formControlName="category" placeholder="Choisir" [error]="getFieldError(step1FormGroup, 'category')"></ds-select>
-            <ds-input class="nc-wide" label="Titre de l’annonce" formControlName="title" placeholder="ex : Appartement 3 pièces vue mer" [error]="getFieldError(step1FormGroup, 'title')"></ds-input>
-          </div>
-          <div class="nc-two" [formGroup]="step2FormGroup">
-            <ds-input [label]="isRent ? 'Loyer (MAD)' : 'Prix (MAD)'" type="number" formControlName="price" [error]="getFieldError(step2FormGroup, 'price')"></ds-input>
-            <ds-input label="Surface (m²)" type="number" formControlName="surface" [error]="getFieldError(step2FormGroup, 'surface')"></ds-input>
-            <ds-input label="Ville" formControlName="city" placeholder="ex : Tanger" [error]="getFieldError(step2FormGroup, 'city')"></ds-input>
-            <ds-input label="Quartier" formControlName="district" placeholder="ex : Malabata" [error]="getFieldError(step2FormGroup, 'district')"></ds-input>
-            <ds-input class="nc-wide" label="Adresse" formControlName="address" placeholder="Reste dans l’agence, sauf si vous publiez la position exacte" [error]="getFieldError(step2FormGroup, 'address')"></ds-input>
-          </div>
-          <div class="nc-two" [formGroup]="stepFeaturesGroup">
-            @if (showRooms) { <ds-input label="Pièces" type="number" formControlName="rooms" [error]="getFieldError(stepFeaturesGroup, 'rooms')"></ds-input> }
-            @if (showBedrooms) {
-              <ds-input label="Chambres" type="number" formControlName="bedrooms" [error]="getFieldError(stepFeaturesGroup, 'bedrooms')"></ds-input>
-              <ds-input label="Salles de bain" type="number" formControlName="bathrooms" [error]="getFieldError(stepFeaturesGroup, 'bathrooms')"></ds-input>
-            }
-            @if (showRooms) { <ds-input label="Étage" type="number" formControlName="floor" placeholder="0 = rez-de-chaussée" [error]="getFieldError(stepFeaturesGroup, 'floor')"></ds-input> }
-            @if (showLand) { <ds-input label="Surface du terrain (m²)" type="number" formControlName="landSurface" [error]="getFieldError(stepFeaturesGroup, 'landSurface')"></ds-input> }
-            @if (showFurnished) { <ds-select label="Ameublement" [options]="furnishedOptions" formControlName="furnished"></ds-select> }
-            <ds-select label="État du bien" [options]="conditionOptions" formControlName="propertyCondition"></ds-select>
-          </div>
-          <fieldset class="nc-features">
-            <legend>Équipements</legend>
-            @for (f of featureOptions; track f.value) {
-              <label><input type="checkbox" [checked]="isFeatureChecked(f.value)" (change)="toggleFeature(f.value, $any($event.target).checked)" />{{ f.label }}</label>
-            }
-          </fieldset>
-        </section>
-      </ds-card>
-
-      <div class="nc-col">
-        <ds-card [pad]="true" elevation="xs">
-          <section class="nc-stack" aria-labelledby="nc-texte" [formGroup]="step1FormGroup">
-            <h2 class="nc-title" id="nc-texte">3. Description</h2>
+  }
+</ng-template>
+<ng-template #textTpl>
+<div class="nc-stack" [formGroup]="step1FormGroup">
             <ds-textarea ariaLabelTextarea="Description" [rows]="7" [maxLength]="10000" formControlName="description" placeholder="Écrivez quelques mots, ou laissez l’IA proposer un texte." [error]="getFieldError(step1FormGroup, 'description')"></ds-textarea>
             <div><ds-button appWriteAction variant="marine" size="md" prefixIcon="sparkle" [loading]="suggesting()" [disabled]="suggesting()" (dsClick)="suggestText()">Proposer un texte</ds-button></div>
             <div aria-live="polite">
@@ -93,12 +197,9 @@
                 </div>
               }
             </div>
-          </section>
-        </ds-card>
-
-        <ds-card [pad]="true" elevation="xs">
-          <section class="nc-stack" aria-labelledby="nc-checks">
-            <h2 class="nc-title" id="nc-checks">Vérifications</h2>
+</div>
+</ng-template>
+<ng-template #checksTpl>
             <dl class="nc-checks" aria-live="polite" [attr.aria-busy]="checking()">
               <div>
                 <dt>Risque de fraude</dt>
@@ -120,23 +221,9 @@
             @if (fraudBlocks || duplicateBlocks) {
               <p class="nc-error">{{ fraudBlocks ? 'Publication bloquée : vérifiez le prix et la surface.' : 'Publication bloquée : ce bien semble déjà saisi.' }}</p>
             }
-            <div class="nc-actions">
-              <ds-button appWriteAction variant="marine" size="md" [loading]="submitting" [disabled]="submitting || uploading" (dsClick)="onSubmit()">{{ status === 'DRAFT' ? 'Enregistrer le brouillon' : 'Enregistrer' }}</ds-button>
-              @if (canPublish && !fraudBlocks && !duplicateBlocks) {
-                <ds-button appWriteAction variant="copper" size="md" [disabled]="submitting || uploading" (dsClick)="onSubmit(true)">Enregistrer et publier</ds-button>
-              }
-              <ds-button variant="ghost" size="md" [disabled]="submitting" (dsClick)="onCancel()">Annuler</ds-button>
-            </div>
-          </section>
-        </ds-card>
-      </div>
-    </div>
-
-    <ds-card [pad]="true" elevation="xs">
-      <details class="nc-more" [open]="moreOpen">
-        <summary>Plus de détails : carte{{ isRent ? ', conditions de location' : '' }}, vidéo et visite 3D, liens de photos</summary>
-        <div class="nc-details">
-          <div class="nc-stack" [formGroup]="step2FormGroup">
+</ng-template>
+<ng-template #mapTpl>
+<div [formGroup]="step2FormGroup">
             <fieldset class="map-fieldset" style="border: 0; padding: 0; margin: 8px 0 0;">
                 <legend style="font-weight: 600; margin-bottom: 4px;">Position sur la carte</legend>
                 <p style="margin: 0 0 12px; font-size: 14px; color: var(--ds-text-muted);">Facultatif. Cliquez sur la carte ou déplacez le repère ; sans position, aucune carte n'est affichée.</p>
@@ -170,12 +257,17 @@
                   <ds-select label="Précision publiée sur le portail" [options]="precisionOptions" formControlName="locationPrecision"></ds-select>
                 }
               </fieldset>
+</div>
+</ng-template>
+<ng-template #buildingTpl>
             <div class="nc-two" [formGroup]="stepFeaturesGroup">
               @if (showRooms) {
                 <ds-input label="Étages de l’immeuble" type="number" formControlName="totalFloors" [error]="getFieldError(stepFeaturesGroup, 'totalFloors')"></ds-input>
                 <ds-input label="Année de construction" type="number" formControlName="yearBuilt" placeholder="ex : 2015" [error]="getFieldError(stepFeaturesGroup, 'yearBuilt')"></ds-input>
               }
             </div>
+</ng-template>
+<ng-template #rulesTpl>
             @if (isRent) {
               <div [formGroup]="stepFeaturesGroup">
               <fieldset class="rules-fieldset" style="border: 0; padding: 0; margin: 32px 0 0;">
@@ -194,8 +286,8 @@
                 </fieldset>
               </div>
             }
-          </div>
-          <div class="nc-stack">
+</ng-template>
+<ng-template #linksTpl>
             <section class="media-links" aria-labelledby="links-title" [formGroup]="step3FormGroup">
                 <h3 id="links-title" style="margin: 0 0 8px; font-size: 16px; font-weight: 700;">Vidéo et visite 3D</h3>
                 <p style="margin: 0 0 16px; color: var(--ds-text-muted); font-size: 13px;">Collez un lien YouTube ou Vimeo, et un lien de visite 3D (Matterport, Kuula, Momento360, CloudPano). Les fichiers vidéo ne sont pas importés dans Atlas.</p>
@@ -212,6 +304,8 @@
                   }
                 </div>
               </section>
+</ng-template>
+<ng-template #photoLinksTpl>
             <section aria-label="Photos par lien">
 <div class="photos-section ds-form-stack">
                 <!-- Drag and Drop Zone -->
@@ -282,9 +376,12 @@
                 }
               </div>
 </section>
-          </div>
-        </div>
-      </details>
-    </ds-card>
-  }
-</div>
+</ng-template>
+<ng-template #equipmentTpl>
+          <fieldset class="nc-features">
+            <legend>Équipements</legend>
+            @for (f of featureOptions; track f.value) {
+              <label><input type="checkbox" [checked]="isFeatureChecked(f.value)" (change)="toggleFeature(f.value, $any($event.target).checked)" />{{ f.label }}</label>
+            }
+          </fieldset>
+</ng-template>

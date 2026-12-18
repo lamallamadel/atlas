@@ -27,4 +27,34 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  /* Étapes où l'on peut revenir : noms plus lisibles, tous sur la même ligne. */
+  &--selectable &__step { min-width: 0; }
+  &--selectable &__label {
+    display: block;
+    width: 100%;
+    font-size: 13px;
+    line-height: 40px;
+    color: var(--ds-text-muted);
+  }
+  &--selectable [aria-current] &__label { font-weight: 700; color: var(--ds-marine); }
+
+  &--selectable &__link {
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ds-marine);
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover { text-decoration: underline; }
+    &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: -2px; }
+  }
+
+  /* Sur téléphone, la barre suffit : le titre de l'étape est juste dessous. */
+  @media (max-width: 600px) {
+    &--selectable &__label { display: none; }
+  }
 }

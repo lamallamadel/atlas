@@ -1,3 +1,11 @@
+# Changelog — v0.88-annonce-par-etapes-2026-12-18
+
+**La création d'une annonce se fait de nouveau par étapes.** Aucune migration.
+
+- **Création** : Infos de base → Localisation → Caractéristiques → Photos → Description et publication. On revient à une étape faite en cliquant sur son nom, la saisie est gardée ; on n'avance pas avec un champ à corriger. Fraude et doublon restent visibles à côté, le texte proposé vient en dernier pour profiter de la fiche et des photos.
+- **Modification** : inchangée, tout sur une page. Une ancienne annonce dont la catégorie est écrite en français (« Appartement ») l'affiche de nouveau.
+- **Correction** : créer une annonce échouait (erreur 500) quand deux autres avaient déjà le même titre, la même ville et la même adresse.
+
 # Changelog — v0.87-backend-majeures-2026-12-17
 
 **Trois grosses mises à jour du backend.** Aucune migration.

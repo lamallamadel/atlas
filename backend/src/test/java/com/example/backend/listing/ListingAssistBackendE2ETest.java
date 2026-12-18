@@ -80,6 +80,23 @@ class ListingAssistBackendE2ETest extends BaseBackendE2ETest {
         return d;
     }
 
+    /** Même titre, même ville, sans adresse : deux appartements d'une résidence, par exemple. */
+    @Test
+    void unTroisiemeBienAuMemeTitreSEnregistre() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            call(
+                            "/api/v1/annonces",
+                            Map.of(
+                                    "title",
+                                    "Appartement 3 pièces",
+                                    "city",
+                                    "Tanger",
+                                    "address",
+                                    "Malabata"))
+                    .andExpect(status().isCreated());
+        }
+    }
+
     @Test
     void envoieLOperationEtLaCategorieEnFrancaisAuCalculDeFraude() throws Exception {
         when(brain.analyzeFraud(any())).thenReturn(Optional.of(fraud(0, "SAIN")));
