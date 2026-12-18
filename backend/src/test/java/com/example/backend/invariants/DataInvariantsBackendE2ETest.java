@@ -222,6 +222,42 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(violated()).contains("facture-montants");
     }
 
+    private void integration(String scope, String userId, String status, String token) {
+        jdbc.update(
+                "INSERT INTO integration_connection (org_id, user_id, provider, product,"
+                        + " scope_level, account_id, access_token_encrypted, status, status_since,"
+                        + " created_at, updated_at) VALUES (?, ?, 'GOOGLE', 'CALENDAR', ?, ?, ?, ?,"
+                        + " ?, ?, ?)",
+                ORG,
+                userId,
+                scope,
+                "compte-" + System.nanoTime(),
+                token,
+                status,
+                now,
+                now,
+                now);
+    }
+
+    @Test
+    void disconnectedIntegrationStillHoldingAToken() {
+        integration("USER", "u-1", "DECONNECTEE", null);
+        assertThat(violated()).doesNotContain("integration-deconnectee-sans-jeton");
+
+        integration("USER", "u-1", "DECONNECTEE", "jeton-chiffre");
+        assertThat(violated()).contains("integration-deconnectee-sans-jeton");
+    }
+
+    @Test
+    void integrationWhoseScopeDisagreesWithItsMember() {
+        integration("USER", "u-1", "CONNECTEE", "jeton-chiffre");
+        integration("ORG", null, "CONNECTEE", "jeton-chiffre");
+        assertThat(violated()).doesNotContain("integration-portee-membre");
+
+        integration("ORG", "u-1", "CONNECTEE", "jeton-chiffre");
+        assertThat(violated()).contains("integration-portee-membre");
+    }
+
     @Test
     void statusCodeOutsideTheWorkflowOrBadlyProjected() {
         Dossier outside = dossier(DossierStatus.QUALIFIED);

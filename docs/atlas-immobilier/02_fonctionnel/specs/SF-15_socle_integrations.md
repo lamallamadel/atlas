@@ -150,7 +150,15 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 
 ## 6. Modèle de données
 
-Proposition, à confirmer au développement (migration à numéroter au moment du travail, ADR 0007 : lancée à la main en production).
+Tables créées par `V207__Integration_connections.sql` (lot 1.1, 2026-12-18 ; ADR 0007 : lancée à la main en production), entités dans `backend/.../integrations/connections/`. Écarts avec la proposition d'origine :
+
+- `integration_connection` ajoute `status_before_suspension` (rendu à la levée d'une suspension, EX-INT-016), `failure_count`, `failing_since`, `next_attempt_at` (essais à délai croissant et `Retry-After`, R-INT-07 et R-INT-08) et `reconnect_notified_at` (une seule notification par épisode, EX-INT-007). Le statut ne change que par `IntegrationConnection.moveTo`, qui le date ; une connexion `DECONNECTEE` n'a plus de jeton (règle `integration-deconnectee-sans-jeton` de `DataInvariants`).
+- `integration_org_setting` porte aussi `provider` : l'administrateur autorise ou interdit une application (Gmail), pas tout un usage. Sans ligne, l'application est autorisée.
+- `integration_event` est une table propre, sans jeton ni contenu, gardée 12 mois.
+- Côté plateforme, `integration_app_status` (application suspendue ou en accès anticipé) et `integration_tester` (testeurs inscrits par l'équipe Atlas), sans filtre d'agence (`UnfilteredEntities`, `PLATFORM`).
+- La reprise de `calendar_connection` se fera dans la migration qui branche l'agenda sur le socle (lot 1.4), pour ne pas faire vivre deux copies en parallèle.
+
+Proposition d'origine :
 
 - `integration_connection` : `id`, `org_id`, `user_id` (vide pour une connexion d'agence), `provider` (`GOOGLE`, `MICROSOFT`, `HUBSPOT`, `SLACK`, `NOTION`, `ODOO`, `HISAB`), `product` (`CALENDAR`, `MAIL`, `CONTACTS`, `FILES`, `CRM`, `SHEETS`, `CHAT`, `NOTES`, `ACCOUNTING`), `scope_level` (`USER`, `ORG`), `account_id`, `account_label`, `granted_scopes`, `access_token` et `refresh_token` chiffrés, `token_expires_at`, `status`, `status_since`, `last_sync_at`, `sync_cursor`, `last_error_code`, `created_at`, `created_by`. Unicité (`org_id`, `provider`, `account_id`, `product`).
 - `integration_oauth_state` : remplace `calendar_oauth_state` (même rôle, toutes applications).
