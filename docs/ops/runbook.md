@@ -7,7 +7,7 @@
 - Dernière vérification : 2026-12-14
 
 Toutes les commandes se lancent **sur le serveur**, depuis `/opt/atlas` (dépôt) ou `/opt/atlas/infra`
-(`docker compose`). Un seul environnement : chaque commande touche la démonstration **et** les agences.
+(`docker compose`). Deux environnements depuis le 2026-12-20 (préprod et production, voir `deploiement.md`) : vérifier sur quel serveur on est avant chaque commande.
 
 ## Objectifs de service
 
