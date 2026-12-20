@@ -16,9 +16,18 @@ on:
     branches:
       - master
   workflow_dispatch:
+    inputs:
+      cible:
+        description: "Où déployer : preprod (comme un push sur master) ou production (demande l'accord prévu sur l'environnement GitHub « production »)"
+        type: choice
+        options:
+          - preprod
+          - production
+        default: preprod
 
+# Un déploiement en production lancé à la main n'est jamais annulé par un push sur master.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.cible || 'auto' }}
   cancel-in-progress: true
 
 env:
@@ -110,16 +119,66 @@ jobs:
         run: mvn -B -ntp verify '-Dspring.profiles.active=test'
         working-directory: backend
 
+      # Le serveur construit l'image du backend à partir de backend/target/backend.jar
+      # (infra/Dockerfile.backend) : on garde ici le .jar qui vient de passer les tests, et le job
+      # de déploiement le copie sur le serveur. Avant, rien ne l'y envoyait.
+      - name: Keep tested backend jar
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/backend.jar
+          if-no-files-found: error
+          retention-days: 7
+
   backend-deploy:
     name: Deploy Backend
     runs-on: ubuntu-latest
     needs: backend-test
-    # Déploiement depuis master seulement (push ou lancement manuel), jamais depuis une PR.
+    # Depuis master seulement, jamais depuis une PR. Push sur master → préprod ; lancement manuel →
+    # la cible choisie. Serveur et utilisateur : variables DEPLOY_HOST, DEPLOY_USER (et
+    # DEPLOY_PATH, DEPLOY_KNOWN_HOSTS) de l'environnement GitHub. Voir docs/ops/deploiement.md.
     if: needs.backend-test.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    environment: ${{ (github.event_name == 'workflow_dispatch' && inputs.cible == 'production') && 'production' || 'preprod' }}
     timeout-minutes: 20
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
+      - name: Download tested backend jar
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: artifact
+
+      - name: Choose target server
+        id: target
+        env:
+          CIBLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.cible == 'production') && 'production' || 'preprod' }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DIR: ${{ vars.DEPLOY_PATH }}
+          HAS_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+        run: |
+          # Tant que l'environnement « preprod » n'a pas ses variables, la préprod est le serveur
+          # actuel (décision du 2026-12-20). La production n'a aucune valeur par défaut.
+          if [ "$CIBLE" = "preprod" ]; then
+            HOST="${HOST:-46.225.187.158}"
+            DEPLOY_USER="${DEPLOY_USER:-lamal}"
+          fi
+          DIR="${DIR:-/opt/atlas}"
+          if [ -z "$HOST" ] || [ -z "$DEPLOY_USER" ]; then
+            echo "::error::Variables DEPLOY_HOST et DEPLOY_USER manquantes dans l'environnement GitHub « $CIBLE »."
+            exit 1
+          fi
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Secret DEPLOY_SSH_KEY manquant (dépôt ou environnement « $CIBLE »)."
+            exit 1
+          fi
+          echo "Cible : $CIBLE ($DEPLOY_USER@$HOST:$DIR)"
+          {
+            echo "cible=$CIBLE"
+            echo "host=$HOST"
+            echo "user=$DEPLOY_USER"
+            echo "dir=$DIR"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up SSH agent
         uses: webfactory/ssh-agent@v0.9.1
@@ -127,26 +186,58 @@ jobs:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
 
       - name: Add server to known hosts
-        run: ssh-keyscan -H 46.225.187.158 >> ~/.ssh/known_hosts
-
-      - name: Pull, build and restart backend
+        env:
+          HOST: ${{ steps.target.outputs.host }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
         run: |
-          ssh lamal@46.225.187.158 "
+          mkdir -p ~/.ssh
+          # Empreinte fixée dans la variable DEPLOY_KNOWN_HOSTS si elle existe, sinon lue au vol.
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          fi
+
+      - name: Update code and check migrations
+        env:
+          TARGET: ${{ steps.target.outputs.user }}@${{ steps.target.outputs.host }}
+          DIR: ${{ steps.target.outputs.dir }}
+        run: |
+          ssh "$TARGET" "
             set -e
-            cd /opt/atlas
-            git pull origin master --quiet
+            cd '$DIR'
+            git pull --ff-only origin master --quiet
             # ADR 0007 : les migrations se lancent à la main. S'il en reste une en attente, on
             # s'arrête ici, avant de toucher au backend en service.
             bash infra/scripts/migrate-postgres.sh check
-            cd infra
+            mkdir -p backend/target
+          "
+
+      - name: Copy tested jar to server
+        env:
+          TARGET: ${{ steps.target.outputs.user }}@${{ steps.target.outputs.host }}
+          DIR: ${{ steps.target.outputs.dir }}
+        run: |
+          rsync -az --checksum artifact/backend.jar "$TARGET:$DIR/backend/target/backend.jar"
+
+      - name: Build and restart backend
+        env:
+          TARGET: ${{ steps.target.outputs.user }}@${{ steps.target.outputs.host }}
+          DIR: ${{ steps.target.outputs.dir }}
+        run: |
+          ssh "$TARGET" "
+            set -e
+            cd '$DIR/infra'
             docker compose build backend
             docker compose up -d backend
             echo '✓ Backend container started, waiting for health check...'
           "
 
       - name: Wait for backend to be healthy
+        env:
+          TARGET: ${{ steps.target.outputs.user }}@${{ steps.target.outputs.host }}
         run: |
-          ssh lamal@46.225.187.158 "
+          ssh "$TARGET" "
             for i in \$(seq 1 24); do
               STATUS=\$(docker inspect --format='{{.State.Health.Status}}' backend_app 2>/dev/null)
               echo \"  [\$i/24] backend_app: \$STATUS\"
@@ -205,12 +296,42 @@ jobs:
     name: Deploy Frontend
     runs-on: ubuntu-latest
     needs: frontend-test
-    # Déploiement depuis master seulement (push ou lancement manuel), jamais depuis une PR.
+    # Mêmes règles et mêmes variables que Deploy Backend.
     if: needs.frontend-test.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    environment: ${{ (github.event_name == 'workflow_dispatch' && inputs.cible == 'production') && 'production' || 'preprod' }}
     timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+
+      - name: Choose target server
+        id: target
+        env:
+          CIBLE: ${{ (github.event_name == 'workflow_dispatch' && inputs.cible == 'production') && 'production' || 'preprod' }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DIR: ${{ vars.DEPLOY_PATH }}
+          HAS_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+        run: |
+          if [ "$CIBLE" = "preprod" ]; then
+            HOST="${HOST:-46.225.187.158}"
+            DEPLOY_USER="${DEPLOY_USER:-lamal}"
+          fi
+          DIR="${DIR:-/opt/atlas}"
+          if [ -z "$HOST" ] || [ -z "$DEPLOY_USER" ]; then
+            echo "::error::Variables DEPLOY_HOST et DEPLOY_USER manquantes dans l'environnement GitHub « $CIBLE »."
+            exit 1
+          fi
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Secret DEPLOY_SSH_KEY manquant (dépôt ou environnement « $CIBLE »)."
+            exit 1
+          fi
+          echo "Cible : $CIBLE ($DEPLOY_USER@$HOST:$DIR)"
+          {
+            echo "host=$HOST"
+            echo "user=$DEPLOY_USER"
+            echo "dir=$DIR"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -233,18 +354,34 @@ jobs:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
 
       - name: Add server to known hosts
-        run: ssh-keyscan -H 46.225.187.158 >> ~/.ssh/known_hosts
+        env:
+          HOST: ${{ steps.target.outputs.host }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          fi
 
       - name: Sync dist to server
+        env:
+          TARGET: ${{ steps.target.outputs.user }}@${{ steps.target.outputs.host }}
+          DIR: ${{ steps.target.outputs.dir }}
         run: |
           rsync -az --delete --checksum \
             frontend/dist/frontend/ \
-            lamal@46.225.187.158:/opt/atlas/frontend/dist/frontend/
+            "$TARGET:$DIR/frontend/dist/frontend/"
 
       - name: Reload Nginx
+        env:
+          TARGET: ${{ steps.target.outputs.user }}@${{ steps.target.outputs.host }}
+          DIR: ${{ steps.target.outputs.dir }}
         run: |
-          ssh lamal@46.225.187.158 "
-            cd /opt/atlas && git pull origin master --quiet
+          ssh "$TARGET" "
+            set -e
+            cd '$DIR' && git pull --ff-only origin master --quiet
             docker exec nginx nginx -s reload
             echo '✓ Nginx reloaded'
           "

@@ -1,31 +1,64 @@
-# Déploiement en production (serveur unique)
+# Déploiement : préprod et production
 
 - Type : procédure d'exploitation
-- Statut : en vigueur depuis le 2026-12-14
-- Source de vérité : `.github/workflows/ci-cd.yml`, `infra/scripts/migrate-postgres.sh`, ADR 0007
-- Dernière vérification : 2026-12-14
+- Statut : en vigueur depuis le 2026-12-20 (remplace la version « serveur unique » du 2026-12-14)
+- Source de vérité : `.github/workflows/ci-cd.yml`, `infra/scripts/migrate-postgres.sh`, ADR 0007, ADR 0010
+- Dernière vérification : 2026-12-20
 
-Un seul environnement (démo et production confondues), un seul serveur, un seul pipeline :
-**GitHub Actions**. GitLab CI et la copie du dépôt vers GitLab sont retirés (décision du 2026-12-14).
+Deux environnements (décision du 2026-12-20), un seul pipeline : **GitHub Actions**.
+
+| Environnement GitHub | Serveur | Sert à | Déployé |
+|---|---|---|---|
+| `preprod` | le serveur actuel (valeur par défaut du workflow tant que les variables ne sont pas posées) | démonstrations, essais des versions, répétition des migrations | automatiquement, à chaque push sur `master` |
+| `production` | VPS OVH en France, à commander en janvier 2027 | agences clientes | à la main, après accord |
 
 ## Ce qui déploie
 
 | Job (`ci-cd.yml`) | Quand | Ce qu'il fait sur le serveur |
 |---|---|---|
-| Deploy Backend | push sur `master` ou lancement manuel sur `master`, tests backend verts | `git pull`, vérification des migrations, `docker compose build backend`, `docker compose up -d backend`, attente de l'état *healthy* (2 minutes) |
-| Deploy Frontend | push sur `master` ou lancement manuel sur `master`, tests frontend verts | copie de `frontend/dist` par rsync, rechargement de Nginx |
+| Deploy Backend | push sur `master` (préprod) ou lancement manuel sur `master` (cible choisie), tests backend verts | `git pull --ff-only`, vérification des migrations, copie du `backend.jar` **testé par le job Backend Tests**, `docker compose build backend`, `docker compose up -d backend`, attente de l'état *healthy* (2 minutes) |
+| Deploy Frontend | mêmes règles, tests frontend verts | copie de `frontend/dist` par rsync, `git pull --ff-only`, rechargement de Nginx |
 
 Une pull request lance les tests, **jamais** un déploiement. Les workflows mobiles (Android, iOS) ne
 partent plus qu'à la main : l'application mobile est masquée au lancement.
 
+Jusqu'au 2026-12-20, Deploy Backend reconstruisait l'image sur le serveur sans y envoyer le nouveau
+`.jar` (`backend/target/` n'est pas dans git) : l'image reprenait l'ancien `.jar`, ou échouait s'il
+n'y en avait pas. Le `.jar` qui a passé les tests est maintenant gardé comme artefact GitHub
+(7 jours) et copié sur le serveur par rsync.
+
+Brain et ml-service ne sont pas déployés par le pipeline : ils se reconstruisent à la main sur le
+serveur (`docker compose build brain && docker compose up -d brain`) quand leur dossier change.
+
+## Déployer en production
+
+1. Fusionner dans `master` : la préprod se met à jour toute seule.
+2. Vérifier la préprod (parcours de démonstration, journaux du backend).
+3. Actions → CI/CD Pipeline → Run workflow, branche `master`, cible **production**.
+4. GitHub attend l'accord prévu sur l'environnement `production` (voir prérequis 2), puis déploie la
+   version en tête de `master`. Ne rien fusionner entre l'étape 2 et l'étape 3, sinon la production
+   reçoit une version que la préprod n'a pas vue.
+
 ## Prérequis (à faire une fois, par Adel)
 
-1. **Clé SSH de déploiement** : secret `DEPLOY_SSH_KEY` du dépôt GitHub (Settings → Secrets and
-   variables → Actions), clé privée dont la clé publique est dans `~/.ssh/authorized_keys` de
-   l'utilisateur de déploiement sur le serveur. Sans elle, les deux jobs échouent à l'étape SSH.
-2. **`infra/.env` rempli sur le serveur** (mots de passe, émetteur OAuth2 ou mode simulé) : voir
-   `infra/.env.example`.
-3. **Sauvegardes** en place : voir [sauvegardes-postgres.md](sauvegardes-postgres.md).
+1. **Clé SSH de déploiement** : secret `DEPLOY_SSH_KEY` (Settings → Secrets and variables → Actions),
+   clé privée dont la clé publique est dans `~/.ssh/authorized_keys` de l'utilisateur de déploiement
+   sur chaque serveur. Un secret du dépôt sert aux deux environnements ; un secret du même nom posé
+   sur un environnement le remplace pour celui-ci. Sans clé, le job s'arrête avec un message clair.
+2. **Environnements GitHub** (Settings → Environments). Le premier lancement crée `preprod` et
+   `production` s'ils n'existent pas. Sur `production`, cocher *Required reviewers* (vous) et
+   limiter les branches à `master`.
+3. **Variables par environnement** :
+   - `DEPLOY_HOST` : adresse du serveur. Obligatoire pour `production` ; pour `preprod`, le serveur
+     actuel est pris par défaut.
+   - `DEPLOY_USER` : utilisateur SSH (`lamal` par défaut en préprod).
+   - `DEPLOY_PATH` : dossier du dépôt sur le serveur (`/opt/atlas` par défaut).
+   - `DEPLOY_KNOWN_HOSTS` (conseillé) : la ligne `known_hosts` du serveur (`ssh-keyscan -H <adresse>`
+     lancé une fois depuis votre poste et vérifié). Sans elle, l'empreinte est lue au vol à chaque
+     déploiement.
+4. **`infra/.env` rempli sur chaque serveur** (mots de passe, émetteur OAuth2 ou mode simulé) : voir
+   `infra/.env.example`. La préprod a ses propres mots de passe.
+5. **Sauvegardes** en place sur la production : voir [sauvegardes-postgres.md](sauvegardes-postgres.md).
 
 ## Déployer une version sans nouvelle migration
 
@@ -45,7 +78,8 @@ infra/scripts/migrate-postgres.sh info      # lecture seule : ce qui va être ap
 infra/scripts/migrate-postgres.sh migrate   # demande OUI, sauvegarde la base, migre
 ```
 
-Puis relancer le job (Actions → CI/CD Pipeline → Run workflow, branche `master`).
+Puis relancer le job (Actions → CI/CD Pipeline → Run workflow, branche `master`, même cible).
+Toujours répéter une migration en préprod avant de la lancer en production.
 
 Règles pour écrire une migration :
 

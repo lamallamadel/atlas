@@ -5,11 +5,14 @@
 - Source de vérité : `infra/docker-compose.yml`, `infra/nginx.conf`, `.github/workflows/ci-cd.yml`, ADR 0007, 0010, 0011
 - Dernière vérification : 2026-12-14
 
-## Un environnement, un serveur
+## Deux environnements, un serveur chacun
 
-Décision du 2026-12-14 : **un seul environnement**, qui sert à la fois de démonstration et de
-production. Il tourne sur **un seul serveur** (ADR 0010), avec `docker compose` (`infra/docker-compose.yml`,
-répertoire `/opt/atlas` sur le serveur).
+Décision du 2026-12-20 (remplace le seul environnement du 2026-12-14) : une **préprod**
+(démonstration, essais, répétition des migrations) sur le serveur actuel, déployée à chaque push sur
+`master`, et une **production** sur un VPS OVH en France, déployée à la main après accord. Chacune
+tourne sur **un seul serveur** (ADR 0010), avec `docker compose` (`infra/docker-compose.yml`,
+répertoire `/opt/atlas`). Procédure : `docs/ops/deploiement.md`. Le schéma ci-dessous vaut pour
+chacun des deux serveurs.
 
 ```mermaid
 flowchart LR
@@ -22,13 +25,13 @@ flowchart LR
     backend --> redis[(redis)]
     backend --> brain
   end
-  gha[GitHub Actions] -->|SSH : git pull, build, up| srv
+  gha[GitHub Actions] -->|SSH : git pull, rsync backend.jar, build, up| srv
   gha -->|rsync : frontend/dist| srv
 ```
 
 | Élément | Où | Remarque |
 |---|---|---|
-| Code | `/opt/atlas`, copie du dépôt (`git pull origin master`) | Le backend et le brain sont construits sur le serveur |
+| Code | `/opt/atlas`, copie du dépôt (`git pull origin master`) | Le .jar du backend vient de GitHub Actions ; l'image du backend et le brain sont construits sur le serveur |
 | Configuration et secrets | `infra/.env` sur le serveur, jamais dans le dépôt | Modèle : `infra/.env.example` |
 | Frontend | `/opt/atlas/frontend/dist/frontend`, servi par Nginx | Construit par GitHub Actions, copié par rsync |
 | Données | Volumes Docker de PostgreSQL, Elasticsearch, Redis | Sauvegardes : [sauvegardes-postgres.md](../../ops/sauvegardes-postgres.md) |

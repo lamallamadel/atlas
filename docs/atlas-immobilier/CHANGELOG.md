@@ -1,3 +1,13 @@
+# Changelog — v0.91-deploiement-preprod-prod-2026-12-20
+
+**Le déploiement envoie enfin le .jar testé, et sépare préprod et production.** Aucune migration.
+
+- **Correctif** : Deploy Backend reconstruisait l'image sur le serveur sans y copier le nouveau `backend.jar` (absent de git). Le `.jar` qui a passé les tests est gardé comme artefact GitHub et copié par rsync avant `docker compose build`.
+- **Préprod** : chaque push sur `master` déploie sur l'environnement GitHub `preprod` (le serveur actuel par défaut).
+- **Production** : lancement manuel (Run workflow, cible `production`), avec l'accord prévu sur l'environnement GitHub `production`. Serveur lu dans les variables `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `DEPLOY_KNOWN_HOSTS`.
+- **Sûreté** : `git pull --ff-only` sur le serveur ; message clair si la clé SSH ou l'adresse du serveur manque.
+- **Docs** : `docs/ops/deploiement.md`, ADR 0010, `07_deploiement.md`, runbook.
+
 # Changelog — v0.90-rapports-agenda-2026-12-18
 
 **Rapports en français avec des chiffres vrais, Agenda au même modèle que les autres pages, données de démonstration lisibles.** Migration V206.
