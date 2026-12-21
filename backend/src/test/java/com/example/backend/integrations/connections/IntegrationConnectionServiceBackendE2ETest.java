@@ -26,7 +26,11 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Relier et délier une application par le socle (SF-15, lot 1.2), avec un éditeur factice. */
@@ -49,14 +53,21 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private IntegrationAccess access;
     @Autowired private JdbcTemplate jdbc;
 
+    /** Réponse de la requête en cours : le départ y pose le cookie du navigateur. */
+    private MockHttpServletResponse response;
+
     @BeforeEach
     void setUp() {
+        response = new MockHttpServletResponse();
+        RequestContextHolder.setRequestAttributes(
+                new ServletRequestAttributes(new MockHttpServletRequest(), response));
         editor.reset();
         target().clock = Clock.systemDefaultZone();
     }
 
     @AfterEach
     void tearDown() {
+        RequestContextHolder.resetRequestAttributes();
         SecurityContextHolder.clearContext();
         TenantContext.clear();
         target().clock = Clock.systemDefaultZone();
@@ -86,6 +97,17 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         TenantContext.setOrgId(orgId);
     }
 
+    /** Secret du dernier cookie posé par un départ : ce que le navigateur renverra au retour. */
+    private String browser() {
+        List<String> cookies = response.getHeaders("Set-Cookie");
+        String last = cookies.get(cookies.size() - 1);
+        assertThat(last)
+                .startsWith(OAuthBrowserCookie.NAME + "=")
+                .contains("HttpOnly")
+                .contains("SameSite=Lax");
+        return last.substring(OAuthBrowserCookie.NAME.length() + 1, last.indexOf(';'));
+    }
+
     private static String stateOf(String url) {
         Matcher m = STATE.matcher(url);
         assertThat(m.find()).isTrue();
@@ -98,7 +120,7 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         String state = stateOf(service.start(NOTES, NOTION, ScopeLevel.USER));
         SecurityContextHolder.clearContext();
         TenantContext.clear();
-        return service.callback(code, state, null);
+        return service.callback(code, state, null, browser());
     }
 
     private IntegrationConnection only() {
@@ -130,7 +152,7 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
 
         SecurityContextHolder.clearContext();
         TenantContext.clear();
-        String back = service.callback("code-1", state, null);
+        String back = service.callback("code-1", state, null, browser());
 
         assertThat(back).endsWith("/pro/parametres/integrations?connexion=ok&app=notes-notion");
         IntegrationConnection c = only();
@@ -141,7 +163,30 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         assertThat(journal(c)).containsExactly(IntegrationEventType.CONNECTED);
 
         // L'état ne sert qu'une fois.
-        assertThat(service.callback("code-1", state, null)).contains("connexion=expiree");
+        assertThat(service.callback("code-1", state, null, browser()))
+                .contains("connexion=expiree");
+    }
+
+    @Test
+    void aConsentLinkOpenedInAnotherBrowserLinksNothing() {
+        signIn(ORG, "agent-1", "PRO");
+        String state = stateOf(service.start(NOTES, NOTION, ScopeLevel.USER));
+        String mine = browser();
+        SecurityContextHolder.clearContext();
+        TenantContext.clear();
+
+        // Le lien de l'éditeur, transmis à quelqu'un d'autre : son navigateur n'a pas le cookie.
+        assertThat(service.callback("code-victime", state, null, null))
+                .contains("connexion=autre-navigateur&app=notes-notion");
+        assertThat(connections.findByOrgIdOrderByIdAsc(ORG)).isEmpty();
+        // L'état est consommé : même le bon navigateur ne peut plus s'en servir.
+        assertThat(service.callback("code-1", state, null, mine)).contains("connexion=expiree");
+
+        signIn(ORG, "agent-1", "PRO");
+        state = stateOf(service.start(NOTES, NOTION, ScopeLevel.USER));
+        assertThat(service.callback("code-1", state, null, "un-autre-secret"))
+                .contains("connexion=autre-navigateur");
+        assertThat(connections.findByOrgIdOrderByIdAsc(ORG)).isEmpty();
     }
 
     @Test
@@ -153,18 +198,19 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
 
         target().clock =
                 Clock.offset(Clock.system(ZoneId.systemDefault()), Duration.ofMinutes(11));
-        assertThat(service.callback("code-1", state, null))
+        assertThat(service.callback("code-1", state, null, browser()))
                 .contains("connexion=expiree&app=notes-notion");
         assertThat(connections.findByOrgIdOrderByIdAsc(ORG)).isEmpty();
     }
 
     @Test
     void anUnknownStateOrARefusalOnTheEditorSideConnectsNothing() {
-        assertThat(service.callback("code", "inconnu", null)).contains("connexion=expiree");
+        assertThat(service.callback("code", "inconnu", null, null)).contains("connexion=expiree");
 
         signIn(ORG, "agent-1", "PRO");
         String state = stateOf(service.start(NOTES, NOTION, ScopeLevel.USER));
-        assertThat(service.callback(null, state, "access_denied")).contains("connexion=refus");
+        assertThat(service.callback(null, state, "access_denied", browser()))
+                .contains("connexion=refus");
         assertThat(connections.findByOrgIdOrderByIdAsc(ORG)).isEmpty();
     }
 
@@ -214,7 +260,7 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
 
         signIn(ORG, "admin-1", "ADMIN");
         String state = stateOf(service.start(NOTES, NOTION, ScopeLevel.ORG));
-        service.callback("code-1", state, null);
+        service.callback("code-1", state, null, browser());
         IntegrationConnection c = only();
         assertThat(c.getScopeLevel()).isEqualTo(ScopeLevel.ORG);
         assertThat(c.getUserId()).isNull();
@@ -237,7 +283,8 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         String state = stateOf(service.start(NOTES, NOTION, ScopeLevel.USER));
         settings.save(new IntegrationOrgSetting(ORG, NOTION, NOTES, false));
 
-        assertThat(service.callback("code-1", state, null)).contains("connexion=indisponible");
+        assertThat(service.callback("code-1", state, null, browser()))
+                .contains("connexion=indisponible");
         assertThat(connections.findByOrgIdOrderByIdAsc(ORG)).isEmpty();
     }
 

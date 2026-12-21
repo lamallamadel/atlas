@@ -10,6 +10,7 @@ import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.integrations.connections.IntegrationConnectionRepository;
+import com.example.backend.integrations.connections.OAuthBrowserCookie;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
@@ -17,6 +18,7 @@ import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
@@ -73,6 +76,8 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private IntegrationConnectionRepository connections;
 
     private HttpServer fake;
+    /** Secret du cookie posé au dernier départ, que le navigateur renvoie au retour. */
+    private String browser;
     private final List<String> calls = new CopyOnWriteArrayList<>();
     private volatile boolean revoked;
 
@@ -159,6 +164,12 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
         return LocalDate.now().plusDays(1).atTime(hour, 0, 0).toString();
     }
 
+    /** Retour de l'éditeur dans le navigateur qui a lancé la connexion (avec son cookie). */
+    private MockHttpServletRequestBuilder fromBrowser(String url) {
+        MockHttpServletRequestBuilder b = get(url);
+        return browser == null ? b : b.cookie(new Cookie(OAuthBrowserCookie.NAME, browser));
+    }
+
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder b) {
         return b.header(TENANT_HEADER, ORG).with(asUser(ORG, AGENT, "AGENT"));
     }
@@ -183,13 +194,23 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private String connect(String provider) throws Exception {
-        JsonNode r =
-                objectMapper.readTree(
-                        mockMvc.perform(as(post("/api/v1/calendar/connect/" + provider)))
-                                .andExpect(status().isOk())
-                                .andReturn()
-                                .getResponse()
-                                .getContentAsString());
+        MockHttpServletResponse started =
+                mockMvc.perform(as(post("/api/v1/calendar/connect/" + provider)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse();
+        // Le départ pose le cookie qui lie la connexion à ce navigateur.
+        assertThat(started.getHeaders("Set-Cookie"))
+                .anySatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith(OAuthBrowserCookie.NAME + "=")
+                                        .contains("Path=/api/v1/portal")
+                                        .contains("Secure")
+                                        .contains("HttpOnly")
+                                        .contains("SameSite=Lax"));
+        browser = started.getCookie(OAuthBrowserCookie.NAME).getValue();
+        JsonNode r = objectMapper.readTree(started.getContentAsString());
         String url = r.get("authorizationUrl").asText();
         String state = url.replaceAll(".*[?&]state=([^&]+).*", "$1");
         return URLDecoder.decode(state, StandardCharsets.UTF_8) + "|" + url;
@@ -216,16 +237,17 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
 
         // Retour du navigateur, sans session Atlas.
         mockMvc.perform(
-                        get(
-                                CALLBACK + "?code=code-1&state="
+                        fromBrowser(CALLBACK + "?code=code-1&state="
                                         + started[0]))
                 .andExpect(status().isFound())
                 .andExpect(
                         header().string(
                                         "Location",
-                                        "https://atlas.test/pro/parametres/agenda?agenda=connecte"));
+                                        "https://atlas.test/pro/parametres/agenda?agenda=connecte"))
+                // La connexion terminée, le cookie est effacé.
+                .andExpect(cookie().maxAge(OAuthBrowserCookie.NAME, 0));
         // Le même « state » ne sert pas deux fois.
-        mockMvc.perform(get(CALLBACK + "?code=code-1&state=" + started[0]))
+        mockMvc.perform(fromBrowser(CALLBACK + "?code=code-1&state=" + started[0]))
                 .andExpect(header().string("Location", EXPIRED));
         // La première synchronisation part après commit (CalendarSyncService.onConnectionChanged),
         // que ce test transactionnel ne voit pas : on la demande.
@@ -372,22 +394,20 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
 
         // Refus de l'utilisateur chez Microsoft : rien n'est connecté.
         mockMvc.perform(
-                        get(
-                                CALLBACK + "?error=access_denied&state="
+                        fromBrowser(CALLBACK + "?error=access_denied&state="
                                         + started[0]))
                 .andExpect(
                         header().string(
                                         "Location",
                                         "https://atlas.test/pro/parametres/agenda?agenda=refus"));
-        mockMvc.perform(get(CALLBACK + "?code=x&state=inventé"))
+        mockMvc.perform(fromBrowser(CALLBACK + "?code=x&state=inventé"))
                 .andExpect(header().string("Location", EXPIRED));
         mockMvc.perform(as(get("/api/v1/calendar")))
                 .andExpect(jsonPath("$.provider").doesNotExist());
 
         started = connect("microsoft").split("\\|", 2);
         mockMvc.perform(
-                        get(
-                                CALLBACK + "?code=code-2&state="
+                        fromBrowser(CALLBACK + "?code=code-2&state="
                                         + started[0]))
                 .andExpect(
                         header().string(
@@ -458,7 +478,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
 
     private void linkThrough(String provider, String code) throws Exception {
         String state = connect(provider).split("\\|", 2)[0];
-        mockMvc.perform(get(CALLBACK + "?code=" + code + "&state=" + state))
+        mockMvc.perform(fromBrowser(CALLBACK + "?code=" + code + "&state=" + state))
                 .andExpect(header().string("Location", CONNECTED));
     }
 

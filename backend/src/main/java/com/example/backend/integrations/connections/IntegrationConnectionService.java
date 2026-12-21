@@ -48,6 +48,7 @@ public class IntegrationConnectionService {
         INCOMPLETE("incomplete"),
         REFUSED("refus"),
         EXPIRED("expiree"),
+        OTHER_BROWSER("autre-navigateur"),
         ALREADY_LINKED("deja-relie"),
         UNAVAILABLE("indisponible"),
         ERROR("erreur");
@@ -145,6 +146,8 @@ public class IntegrationConnectionService {
         access.require(orgId, CurrentUser.email().orElse(null), provider, product);
         IntegrationConnector connector = configured(provider, product);
         String state = newState();
+        String browser = newState();
+        OAuthBrowserCookie.write(browser, secureCookie(), STATE_VALIDITY);
         states.save(
                 new IntegrationOAuthState(
                         orgId,
@@ -153,16 +156,24 @@ public class IntegrationConnectionService {
                         product,
                         scope,
                         sha256(state),
+                        sha256(browser),
                         now().plus(STATE_VALIDITY)));
         return connector.authorizationUrl(state, redirectUri());
     }
 
+    /** Cookie réservé à https dès que l'adresse publique d'Atlas l'est. */
+    public boolean secureCookie() {
+        return baseUrl.startsWith("https://");
+    }
+
     /**
      * Retour de l'éditeur, sans session Atlas : l'état signé désigne le membre, son agence et
-     * l'application (EX-INT-004). Renvoie l'adresse de l'écran, avec le résultat.
+     * l'application (EX-INT-004) ; {@code browser}, le secret du cookie posé au départ, prouve que
+     * le retour arrive dans le navigateur qui a demandé la connexion. Renvoie l'adresse de l'écran,
+     * avec le résultat.
      */
     @Transactional
-    public String callback(String code, String state, String error) {
+    public String callback(String code, String state, String error, String browser) {
         if (state == null || state.isBlank()) {
             return settingsUrl(Outcome.EXPIRED, null, null);
         }
@@ -177,6 +188,12 @@ public class IntegrationConnectionService {
         IntegrationProduct product = s.getProduct();
         if (!s.validFor(s.getUserId(), now())) {
             return settingsUrl(Outcome.EXPIRED, provider, product);
+        }
+        if (browser == null || browser.isBlank() || !s.sameBrowser(sha256(browser))) {
+            // Lien de consentement ouvert ailleurs (transmis à un tiers, autre appareil) : l'état
+            // est consommé, rien n'est relié.
+            log.warn("Retour {} {} hors du navigateur qui l'a demandé", provider, product);
+            return settingsUrl(Outcome.OTHER_BROWSER, provider, product);
         }
         if (error != null && !error.isBlank()) {
             return settingsUrl(Outcome.REFUSED, provider, product);
