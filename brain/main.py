@@ -66,5 +66,9 @@ def root_health():
         "status": "ok",
         "version": "2.0.0",
         "service": "brain-monolith",
-        "llm": {"openai": settings.openai_enabled, "ollama": settings.ollama_enabled},
+        "llm": {
+            "openai": settings.openai_enabled,
+            "anthropic": settings.anthropic_enabled,
+            "ollama": settings.ollama_enabled,
+        },
     }

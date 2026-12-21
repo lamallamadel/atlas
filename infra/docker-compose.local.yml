@@ -63,6 +63,11 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       OPENAI_VISION_MODEL: ${OPENAI_VISION_MODEL:-}
       OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-llava:7b}
+      ANTHROPIC_ENABLED: ${ANTHROPIC_ENABLED:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      ANTHROPIC_VISION_MODEL: ${ANTHROPIC_VISION_MODEL:-}
+      ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-low}
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
       interval: 15s

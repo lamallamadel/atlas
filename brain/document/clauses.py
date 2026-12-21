@@ -10,6 +10,7 @@ import logging
 import httpx
 from pydantic import BaseModel, Field
 
+import claude_client
 from config import settings
 
 logger = logging.getLogger("document-service")
@@ -50,6 +51,8 @@ class LlmUnavailable(Exception):
 def engine() -> str | None:
     if settings.openai_enabled and settings.openai_api_key:
         return "openai"
+    if claude_client.enabled():
+        return claude_client.ENGINE
     if settings.ollama_enabled:
         return "ollama"
     return None
@@ -82,6 +85,11 @@ async def _openai(req: ClausesRequest) -> list[str]:
     return _clean(json.loads(r.choices[0].message.content or "{}"))
 
 
+async def _anthropic(req: ClausesRequest) -> list[str]:
+    data = await claude_client.json_completion(_user(req), SCHEMA, system=SYSTEM, max_tokens=8000, timeout=60.0)
+    return _clean(data)
+
+
 async def _ollama(req: ClausesRequest) -> list[str]:
     async with httpx.AsyncClient(timeout=60.0) as http:
         r = await http.post(
@@ -104,7 +112,8 @@ async def draft(req: ClausesRequest) -> ClausesResponse:
     if e is None:
         raise LlmUnavailable()
     try:
-        clauses = await (_openai(req) if e == "openai" else _ollama(req))
+        runner = {"openai": _openai, claude_client.ENGINE: _anthropic}.get(e, _ollama)
+        clauses = await runner(req)
     except Exception as exc:  # réseau, quota, JSON invalide
         logger.warning("Clauses non rédigées (%s) : %s", e, type(exc).__name__)
         raise LlmUnavailable() from exc

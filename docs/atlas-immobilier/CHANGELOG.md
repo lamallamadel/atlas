@@ -1,3 +1,12 @@
+# Changelog — v0.92-modele-claude-haiku-2026-12-21
+
+**Claude Haiku branché dans le brain, coupé par défaut.** Aucune migration.
+
+- **IA** : nouveau moteur Claude (`brain/claude_client.py`) pour la lecture des photos, la description d'annonce, les clauses du compromis, les critères lus dans les messages et le message de proposition. Sortie JSON contrainte par le même schéma qu'avec OpenAI ; un refus ou une réponse coupée retombe sur les règles ou le texte fixe, comme une panne.
+- **Réglages** : `ANTHROPIC_ENABLED` (`false` par défaut), `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (`claude-haiku-5-5`), `ANTHROPIC_VISION_MODEL`, `ANTHROPIC_EFFORT` dans les trois `docker-compose` et `infra/.env.example`. Aucune clé dans le dépôt.
+- **Données** : le traitement a lieu aux États-Unis ; ne pas allumer en production avant l'autorisation CNDP du transfert.
+- **Docs** : `docs/ops/modele-de-langage.md`.
+
 # Changelog — v0.91-deploiement-preprod-prod-2026-12-20
 
 **Le déploiement envoie enfin le .jar testé, et sépare préprod et production.** Aucune migration.

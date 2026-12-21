@@ -18,6 +18,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, Field
 
+import claude_client
 from config import settings
 from match.extract import _llm_engines
 
@@ -369,6 +370,8 @@ async def _call_json(engine: str, prompt: str, schema: dict, name: str) -> dict 
                 response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}},
             )
             return json.loads(resp.choices[0].message.content)
+        if engine == claude_client.ENGINE:
+            return await claude_client.json_completion(prompt, schema)
         async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
             r = await client.post(
                 f"{settings.ollama_url}/api/chat",

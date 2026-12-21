@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
 
+    # LLM distant (Claude, Anthropic). Coupé par défaut.
+    # Le traitement a lieu hors du Maroc (États-Unis) : ne l'allumer qu'une fois le transfert
+    # autorisé par la CNDP. La clé vient de l'environnement du serveur, jamais du dépôt.
+    anthropic_enabled: bool = False
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-haiku-5-5"
+    anthropic_vision_model: str = ""  # vide = anthropic_model (Claude Haiku 5.5 lit les images)
+    # Profondeur de réflexion du modèle : low, medium, high. "low" suffit pour extraire et mettre en forme.
+    anthropic_effort: str = "low"
+
     # Analyse visuelle des photos (module vision)
     openai_vision_model: str = ""  # vide = openai_model (gpt-4o-mini sait lire les images)
     ollama_vision_model: str = "llava:7b"
