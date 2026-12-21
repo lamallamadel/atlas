@@ -1,6 +1,6 @@
-"""Appels aux modèles de vision et de texte (OpenAI, Claude ou Ollama).
+"""Appels aux modèles de vision et de texte (OpenAI, Claude, Cerebras ou Ollama).
 
-Ordre : OpenAI s'il est activé, puis Claude, puis Ollama. Aucun repli « inventé » : si aucun
+Ordre : OpenAI s'il est activé, puis Claude, puis Cerebras, puis Ollama. Aucun repli « inventé » : si aucun
 moteur n'est disponible, l'appelant reçoit VisionUnavailable.
 """
 
@@ -9,6 +9,7 @@ import logging
 
 import httpx
 
+import cerebras_client
 import claude_client
 from config import settings
 from vision.schemas import ANALYSIS_PROMPT, PHOTO_ANALYSIS_JSON_SCHEMA, PhotoAnalysis
@@ -30,6 +31,8 @@ def engines_enabled() -> list[str]:
         engines.append("openai")
     if claude_client.enabled():
         engines.append(claude_client.ENGINE)
+    if cerebras_client.enabled():
+        engines.append(cerebras_client.ENGINE)
     if settings.ollama_enabled:
         engines.append("ollama")
     return engines
@@ -79,6 +82,19 @@ async def _analyze_anthropic(image_url: str | None, image_b64: str | None, conte
     return PhotoAnalysis.model_validate(data)
 
 
+async def _analyze_cerebras(image_url: str | None, image_b64: str | None, content_type: str, context: dict | None) -> PhotoAnalysis:
+    data = await cerebras_client.json_completion(
+        [
+            {"type": "text", "text": ANALYSIS_PROMPT + _context_text(context)},
+            cerebras_client.image_part(image_url, image_b64, content_type),
+        ],
+        PHOTO_ANALYSIS_JSON_SCHEMA,
+        "photo_analysis",
+        model=settings.cerebras_vision_model or settings.cerebras_model,
+    )
+    return PhotoAnalysis.model_validate(data)
+
+
 async def _analyze_ollama(image_url: str | None, image_b64: str | None, context: dict | None) -> PhotoAnalysis:
     if image_b64 is None:
         # Le brain ne télécharge pas d'URL lui-même (pas de requête vers des adresses arbitraires).
@@ -106,7 +122,7 @@ async def analyze_photo(
     """Analyse une photo. Renvoie (analyse, moteur utilisé)."""
     engines = engines_enabled()
     if not engines:
-        raise VisionUnavailable("Aucun moteur de vision activé (OPENAI_ENABLED, ANTHROPIC_ENABLED ou OLLAMA_ENABLED).")
+        raise VisionUnavailable("Aucun moteur de vision activé (OPENAI_ENABLED, ANTHROPIC_ENABLED, CEREBRAS_ENABLED ou OLLAMA_ENABLED).")
 
     last_error: Exception | None = None
     for engine in engines:
@@ -115,6 +131,8 @@ async def analyze_photo(
                 return await _analyze_openai(image_url, image_b64, content_type, context), engine
             if engine == claude_client.ENGINE:
                 return await _analyze_anthropic(image_url, image_b64, content_type, context), engine
+            if engine == cerebras_client.ENGINE:
+                return await _analyze_cerebras(image_url, image_b64, content_type, context), engine
             return await _analyze_ollama(image_url, image_b64, context), engine
         except VisionUnsupportedInput:
             raise
@@ -167,6 +185,9 @@ async def generate_description(facts: dict, lang: str, short: bool = False) -> t
                 return json.loads(resp.choices[0].message.content)["description"].strip(), engine
             if engine == claude_client.ENGINE:
                 data = await claude_client.json_completion(prompt, DESCRIPTION_SCHEMA)
+                return data["description"].strip(), engine
+            if engine == cerebras_client.ENGINE:
+                data = await cerebras_client.json_completion(prompt, DESCRIPTION_SCHEMA, "listing_description")
                 return data["description"].strip(), engine
             async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
                 r = await client.post(

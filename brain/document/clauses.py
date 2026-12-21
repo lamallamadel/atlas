@@ -10,6 +10,7 @@ import logging
 import httpx
 from pydantic import BaseModel, Field
 
+import cerebras_client
 import claude_client
 from config import settings
 
@@ -53,6 +54,8 @@ def engine() -> str | None:
         return "openai"
     if claude_client.enabled():
         return claude_client.ENGINE
+    if cerebras_client.enabled():
+        return cerebras_client.ENGINE
     if settings.ollama_enabled:
         return "ollama"
     return None
@@ -90,6 +93,14 @@ async def _anthropic(req: ClausesRequest) -> list[str]:
     return _clean(data)
 
 
+async def _cerebras(req: ClausesRequest) -> list[str]:
+    data = await cerebras_client.json_completion(
+        _user(req), SCHEMA, "clauses", system=SYSTEM,
+        model=settings.cerebras_clauses_model or settings.cerebras_model, timeout=60.0,
+    )
+    return _clean(data)
+
+
 async def _ollama(req: ClausesRequest) -> list[str]:
     async with httpx.AsyncClient(timeout=60.0) as http:
         r = await http.post(
@@ -112,7 +123,7 @@ async def draft(req: ClausesRequest) -> ClausesResponse:
     if e is None:
         raise LlmUnavailable()
     try:
-        runner = {"openai": _openai, claude_client.ENGINE: _anthropic}.get(e, _ollama)
+        runner = {"openai": _openai, claude_client.ENGINE: _anthropic, cerebras_client.ENGINE: _cerebras}.get(e, _ollama)
         clauses = await runner(req)
     except Exception as exc:  # réseau, quota, JSON invalide
         logger.warning("Clauses non rédigées (%s) : %s", e, type(exc).__name__)

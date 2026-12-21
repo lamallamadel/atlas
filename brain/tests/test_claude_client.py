@@ -42,6 +42,7 @@ def fake_client(monkeypatch, messages: FakeMessages) -> None:
 def only_claude(monkeypatch):
     monkeypatch.setattr(settings, "openai_enabled", False)
     monkeypatch.setattr(settings, "ollama_enabled", False)
+    monkeypatch.setattr(settings, "cerebras_enabled", False)
     monkeypatch.setattr(settings, "anthropic_enabled", True)
     monkeypatch.setattr(settings, "anthropic_api_key", "test-anthropic-key")
 

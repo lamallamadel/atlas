@@ -18,6 +18,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, Field
 
+import cerebras_client
 import claude_client
 from config import settings
 from match.extract import _llm_engines
@@ -372,6 +373,8 @@ async def _call_json(engine: str, prompt: str, schema: dict, name: str) -> dict 
             return json.loads(resp.choices[0].message.content)
         if engine == claude_client.ENGINE:
             return await claude_client.json_completion(prompt, schema)
+        if engine == cerebras_client.ENGINE:
+            return await cerebras_client.json_completion(prompt, schema, name)
         async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
             r = await client.post(
                 f"{settings.ollama_url}/api/chat",

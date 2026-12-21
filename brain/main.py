@@ -69,6 +69,7 @@ def root_health():
         "llm": {
             "openai": settings.openai_enabled,
             "anthropic": settings.anthropic_enabled,
+            "cerebras": settings.cerebras_enabled,
             "ollama": settings.ollama_enabled,
         },
     }

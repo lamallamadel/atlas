@@ -93,6 +93,12 @@ services:
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
       ANTHROPIC_VISION_MODEL: ${ANTHROPIC_VISION_MODEL:-}
       ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-low}
+      CEREBRAS_ENABLED: ${CEREBRAS_ENABLED:-false}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      CEREBRAS_MODEL: ${CEREBRAS_MODEL:-qwen-3.8-27b}
+      CEREBRAS_VISION_MODEL: ${CEREBRAS_VISION_MODEL:-}
+      CEREBRAS_CLAUSES_MODEL: ${CEREBRAS_CLAUSES_MODEL:-}
+      CEREBRAS_REASONING_EFFORT: ${CEREBRAS_REASONING_EFFORT:-}
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
       interval: 30s

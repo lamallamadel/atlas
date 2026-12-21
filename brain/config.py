@@ -34,6 +34,18 @@ class Settings(BaseSettings):
     # Profondeur de réflexion du modèle : low, medium, high. "low" suffit pour extraire et mettre en forme.
     anthropic_effort: str = "low"
 
+    # LLM distant de développement (Cerebras, API compatible OpenAI). Coupé par défaut.
+    # Données fictives seulement : Cerebras ne publie pas où il traite les requêtes.
+    cerebras_enabled: bool = False
+    cerebras_api_key: str = ""
+    cerebras_base_url: str = "https://api.cerebras.ai/v1"
+    cerebras_model: str = "qwen-3.8-27b"  # textes (critères, messages, descriptions)
+    cerebras_vision_model: str = ""  # vide = cerebras_model ; qwen-3.8-27b et inkling-2-small lisent les images
+    cerebras_clauses_model: str = ""  # vide = cerebras_model ; gpt-oss-120b possible (5 requêtes/minute)
+    # Réflexion du modèle : vide = défaut du modèle ; none, low, medium, high selon le modèle.
+    cerebras_reasoning_effort: str = ""
+    cerebras_max_retries: int = 3  # nouvel essai, avec attente, si le quota de la minute est atteint
+
     # Analyse visuelle des photos (module vision)
     openai_vision_model: str = ""  # vide = openai_model (gpt-4o-mini sait lire les images)
     ollama_vision_model: str = "llava:7b"

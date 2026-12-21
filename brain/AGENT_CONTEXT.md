@@ -51,6 +51,8 @@ ou un fichier `.env` dans le dossier courant :
 | `OPENAI_VISION_MODEL` | vide (= `OPENAI_MODEL`) | Modèle de vision OpenAI |
 | `ANTHROPIC_ENABLED` / `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | `false` / vide / `claude-haiku-5-5` | Claude (photos, clauses, critères, messages) ; traitement aux États-Unis, voir `docs/ops/modele-de-langage.md` |
 | `ANTHROPIC_VISION_MODEL` / `ANTHROPIC_EFFORT` | vide (= `ANTHROPIC_MODEL`) / `low` | Modèle des photos ; profondeur de réflexion |
+| `CEREBRAS_ENABLED` / `CEREBRAS_API_KEY` / `CEREBRAS_MODEL` | `false` / vide / `qwen-3.8-27b` | Cerebras, développement seulement (données fictives) |
+| `CEREBRAS_VISION_MODEL` / `CEREBRAS_CLAUSES_MODEL` / `CEREBRAS_REASONING_EFFORT` | vides (= `CEREBRAS_MODEL`, défaut du modèle) | Modèle des photos, des clauses ; réflexion |
 | `OLLAMA_VISION_MODEL` | `llava:7b` | Modèle de vision local (Ollama) |
 | `VISION_TIMEOUT_SECONDS` | `60` | Délai max d'un appel de vision |
 
