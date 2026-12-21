@@ -75,7 +75,7 @@ Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son 
 
 ## 6. Modèle de données
 
-Existant : `calendar_connection` (repris par `integration_connection`, SF-15), `calendar_event_link`, `calendar_busy_block`, `calendar_oauth_state` (remplacé par `integration_oauth_state`). À ajouter : `appointment.remote` (booléen), `appointment.meeting_url`, `appointment.invite_client` ; `calendar_event_link.external_etag` pour repérer une modification faite dans l'agenda ; choix de l'agenda cible sur la connexion.
+Existant : `calendar_connection` (reprise faite par V208 dans `integration_connection`, SF-15 lot 1.4 ; table supprimée au lot 1.6), `calendar_event_link`, `calendar_busy_block`, `calendar_oauth_state` (remplacé par `integration_oauth_state`). À ajouter : `appointment.remote` (booléen), `appointment.meeting_url`, `appointment.invite_client` ; `calendar_event_link.external_etag` pour repérer une modification faite dans l'agenda ; choix de l'agenda cible sur la connexion.
 
 ## 7. Rôles et droits
 
@@ -87,7 +87,7 @@ Existant : `calendar_connection` (repris par `integration_connection`, SF-15), `
 
 ## 8. API
 
-Existant : `GET /api/v1/calendar`, `POST /api/v1/calendar/connect/{provider}`, `POST /api/v1/calendar/sync`, `DELETE /api/v1/calendar`, `GET /api/v1/portal/calendar/oauth/callback` (rôles `ADMIN`, `PRO`). Cible : les routes du socle (SF-15) ; champs `remote`, `inviteClient`, `meetingUrl` sur les rendez-vous.
+Existant : `GET /api/v1/calendar`, `POST /api/v1/calendar/connect/{provider}`, `POST /api/v1/calendar/sync`, `DELETE /api/v1/calendar`, `GET /api/v1/portal/calendar/oauth/callback` (rôles `ADMIN`, `PRO`) ; depuis le lot 1.4 de SF-15, ces routes délèguent au socle et le retour OAuth est `GET /api/v1/portal/integrations/oauth/callback`. Cible : les routes du socle (SF-15) ; champs `remote`, `inviteClient`, `meetingUrl` sur les rendez-vous.
 
 ## 9. Écrans
 

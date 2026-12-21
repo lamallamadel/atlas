@@ -14,7 +14,8 @@ public class CalendarEventLink extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "connection_id", nullable = false)
+    /** Connexion du socle des intégrations ({@code integration_connection}). */
+    @Column(name = "integration_connection_id", nullable = false)
     private Long connectionId;
 
     @Column(name = "appointment_id", nullable = false)

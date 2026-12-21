@@ -52,6 +52,10 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String ORG = "ORG-AGENDA";
     private static final String AGENT = "agent-agenda";
+    // Retour OAuth du socle des intégrations (SF-15, lot 1.4).
+    private static final String CALLBACK = "/api/v1/portal/integrations/oauth/callback";
+    private static final String EXPIRED =
+            "https://atlas.test/pro/parametres/integrations?connexion=expiree";
 
     @Autowired private GoogleCalendarProvider google;
     @Autowired private MicrosoftCalendarProvider microsoft;
@@ -61,6 +65,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private OrgScope orgScope;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private CalendarBusyBlockRepository busy;
+    @Autowired private CalendarEventLinkRepository links;
 
     private HttpServer fake;
     private final List<String> calls = new CopyOnWriteArrayList<>();
@@ -201,12 +206,13 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                 .contains("access_type=offline")
                 .contains("calendar.events")
                 .contains(
-                        "redirect_uri=https%3A%2F%2Fatlas.test%2Fapi%2Fv1%2Fportal%2Fcalendar%2Foauth%2Fcallback");
+                        "redirect_uri=https%3A%2F%2Fatlas.test%2Fapi%2Fv1%2Fportal%2Fintegrations"
+                                + "%2Foauth%2Fcallback");
 
         // Retour du navigateur, sans session Atlas.
         mockMvc.perform(
                         get(
-                                "/api/v1/portal/calendar/oauth/callback?code=code-1&state="
+                                CALLBACK + "?code=code-1&state="
                                         + started[0]))
                 .andExpect(status().isFound())
                 .andExpect(
@@ -214,14 +220,11 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                                         "Location",
                                         "https://atlas.test/pro/parametres/agenda?agenda=connecte"));
         // Le même « state » ne sert pas deux fois.
-        mockMvc.perform(
-                        get(
-                                "/api/v1/portal/calendar/oauth/callback?code=code-1&state="
-                                        + started[0]))
-                .andExpect(
-                        header().string(
-                                        "Location",
-                                        "https://atlas.test/pro/parametres/agenda?agenda=erreur"));
+        mockMvc.perform(get(CALLBACK + "?code=code-1&state=" + started[0]))
+                .andExpect(header().string("Location", EXPIRED));
+        // La première synchronisation part après commit (CalendarSyncService.onConnectionChanged),
+        // que ce test transactionnel ne voit pas : on la demande.
+        mockMvc.perform(as(post("/api/v1/calendar/sync"))).andExpect(status().isOk());
 
         assertThat(calls)
                 .anySatisfy(
@@ -258,7 +261,8 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
         assertThat(body).doesNotContain("secret");
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT access_token_encrypted FROM calendar_connection WHERE user_id = ?",
+                                "SELECT access_token_encrypted FROM integration_connection"
+                                        + " WHERE user_id = ? AND product = 'CALENDAR'",
                                 String.class,
                                 AGENT))
                 .isNotBlank()
@@ -327,7 +331,8 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
         // Accès retiré chez Google : « à reconnecter », pas d'erreur 500.
         revoked = true;
         jdbc.update(
-                "UPDATE calendar_connection SET token_expires_at = ? WHERE user_id = ?",
+                "UPDATE integration_connection SET token_expires_at = ?"
+                        + " WHERE user_id = ? AND product = 'CALENDAR'",
                 LocalDateTime.now().minusHours(1),
                 AGENT);
         mockMvc.perform(as(post("/api/v1/calendar/sync")))
@@ -363,29 +368,27 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
         // Refus de l'utilisateur chez Microsoft : rien n'est connecté.
         mockMvc.perform(
                         get(
-                                "/api/v1/portal/calendar/oauth/callback?error=access_denied&state="
+                                CALLBACK + "?error=access_denied&state="
                                         + started[0]))
                 .andExpect(
                         header().string(
                                         "Location",
                                         "https://atlas.test/pro/parametres/agenda?agenda=refus"));
-        mockMvc.perform(get("/api/v1/portal/calendar/oauth/callback?code=x&state=inventé"))
-                .andExpect(
-                        header().string(
-                                        "Location",
-                                        "https://atlas.test/pro/parametres/agenda?agenda=erreur"));
+        mockMvc.perform(get(CALLBACK + "?code=x&state=inventé"))
+                .andExpect(header().string("Location", EXPIRED));
         mockMvc.perform(as(get("/api/v1/calendar")))
                 .andExpect(jsonPath("$.provider").doesNotExist());
 
         started = connect("microsoft").split("\\|", 2);
         mockMvc.perform(
                         get(
-                                "/api/v1/portal/calendar/oauth/callback?code=code-2&state="
+                                CALLBACK + "?code=code-2&state="
                                         + started[0]))
                 .andExpect(
                         header().string(
                                         "Location",
                                         "https://atlas.test/pro/parametres/agenda?agenda=connecte"));
+        mockMvc.perform(as(post("/api/v1/calendar/sync"))).andExpect(status().isOk());
         mockMvc.perform(as(get("/api/v1/calendar")))
                 .andExpect(jsonPath("$.provider").value("MICROSOFT"))
                 .andExpect(jsonPath("$.accountEmail").value("agent@outlook.test"))
@@ -407,5 +410,41 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.provider").doesNotExist());
         mockMvc.perform(as(post("/api/v1/calendar/connect/yahoo")))
                 .andExpect(status().isBadRequest());
+
+        // L'agenda est une application du socle : visible au catalogue, déliée par sa route.
+        String catalog =
+                mockMvc.perform(as(get("/api/v1/integrations/catalog")))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        JsonNode outlook = null;
+        for (JsonNode app : objectMapper.readTree(catalog)) {
+            if ("MICROSOFT".equals(app.get("provider").asText())) {
+                outlook = app;
+            }
+        }
+        assertThat(outlook).isNotNull();
+        assertThat(outlook.get("product").asText()).isEqualTo("CALENDAR");
+        assertThat(outlook.get("label").asText()).isEqualTo("Outlook");
+        assertThat(outlook.get("connection").get("status").asText()).isEqualTo("CONNECTEE");
+        assertThat(catalog).doesNotContain("at-secret-123");
+
+        calls.clear();
+        long id = outlook.get("connection").get("id").asLong();
+        mockMvc.perform(as(delete("/api/v1/integrations/connections/" + id)))
+                .andExpect(status().isNoContent());
+        // Les rendez-vous poussés sont retirés de l'agenda, et rien ne reste de la connexion.
+        assertThat(calls).anySatisfy(c -> assertThat(c).startsWith("DELETE /graph/me/events/"));
+        assertThat(links.countByConnectionId(id)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM calendar_busy_block"
+                                        + " WHERE integration_connection_id = ?",
+                                Long.class,
+                                id))
+                .isZero();
+        mockMvc.perform(as(get("/api/v1/calendar")))
+                .andExpect(jsonPath("$.provider").doesNotExist());
     }
 }

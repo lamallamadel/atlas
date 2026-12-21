@@ -235,7 +235,9 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
         as(post(BASE + APP + "/connect"), "agent-2", "AGENT").andExpect(status().isConflict());
         platform(get(ADMIN_BASE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].suspended").value(true));
+                .andExpect(
+                        jsonPath("$[?(@.product == 'NOTES')].suspended")
+                                .value(org.hamcrest.Matchers.contains(true)));
 
         platform(put(ADMIN_BASE + APP + "/suspended").content("{\"suspended\":false}"))
                 .andExpect(status().isOk());

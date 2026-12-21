@@ -218,7 +218,8 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Autowired
-    private com.example.backend.calendar.CalendarConnectionRepository calendarConnections;
+    private com.example.backend.integrations.connections.IntegrationConnectionRepository
+            calendarConnections;
 
     @Autowired private com.example.backend.calendar.CalendarBusyBlockRepository calendarBusy;
 
@@ -230,14 +231,17 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
         orgScope.run(
                 ORG,
                 () -> {
-                    var c = new com.example.backend.calendar.CalendarConnection();
-                    c.setOrgId(ORG);
-                    c.setUserId("agent-a");
-                    c.setProvider("GOOGLE");
-                    c.setStatus("CONNECTED");
-                    c.setCreatedAt(NOW);
-                    c.setUpdatedAt(NOW);
-                    calendarConnections.save(c);
+                    var c =
+                            calendarConnections.save(
+                                    com.example.backend.integrations.connections
+                                            .IntegrationConnection.forUser(
+                                                    ORG,
+                                                    "agent-a",
+                                                    com.example.backend.integrations.connections
+                                                            .IntegrationProvider.GOOGLE,
+                                                    com.example.backend.integrations.connections
+                                                            .IntegrationProduct.CALENDAR,
+                                                    "agent-a@gmail.test"));
                     // Rendez-vous personnel mardi 11 h – 11 h 30.
                     var b = new com.example.backend.calendar.CalendarBusyBlock();
                     b.setOrgId(ORG);
