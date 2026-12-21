@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -69,6 +70,7 @@ public class IntegrationConnectionService {
     private final IntegrationEventRepository events;
     private final IntegrationOrgSettingRepository settings;
     private final OrgScope orgScope;
+    private final ObjectProvider<IntegrationCloseHook> closeHooks;
     private final ApplicationEventPublisher publisher;
     private final String baseUrl;
     private final SecureRandom random = new SecureRandom();
@@ -82,6 +84,7 @@ public class IntegrationConnectionService {
             IntegrationEventRepository events,
             IntegrationOrgSettingRepository settings,
             OrgScope orgScope,
+            ObjectProvider<IntegrationCloseHook> closeHooks,
             ApplicationEventPublisher publisher,
             @Value("${atlas.consent.public-base-url:http://localhost:4200}") String baseUrl) {
         this.connectors = connectors;
@@ -91,6 +94,7 @@ public class IntegrationConnectionService {
         this.events = events;
         this.settings = settings;
         this.orgScope = orgScope;
+        this.closeHooks = closeHooks;
         this.publisher = publisher;
         this.baseUrl = baseUrl.replaceAll("/+$", "");
     }
@@ -101,6 +105,16 @@ public class IntegrationConnectionService {
 
     /** Écran Intégrations avec le résultat d'une connexion. */
     public String settingsUrl(Outcome outcome, IntegrationProvider provider, IntegrationProduct p) {
+        if (p == IntegrationProduct.CALENDAR) {
+            // L'agenda garde son écran (Paramètres → Agenda) et ses messages.
+            String agenda =
+                    switch (outcome) {
+                        case OK, INCOMPLETE -> "connecte";
+                        case REFUSED -> "refus";
+                        default -> "erreur";
+                    };
+            return baseUrl + "/pro/parametres/agenda?agenda=" + agenda;
+        }
         String app =
                 provider == null || p == null
                         ? ""
@@ -372,6 +386,19 @@ public class IntegrationConnectionService {
 
     /** Révoque au mieux, efface les jetons même si la révocation échoue, inscrit au journal. */
     void close(IntegrationConnection c, IntegrationEventType reason, boolean purge) {
+        closeHooks.orderedStream()
+                .filter(h -> h.product() == c.getProduct())
+                .forEach(
+                        h -> {
+                            try {
+                                h.beforeClose(c, purge);
+                            } catch (RuntimeException e) {
+                                log.info(
+                                        "Nettoyage {} avant fermeture incomplet : {}",
+                                        c.getProduct(),
+                                        e.getMessage());
+                            }
+                        });
         if (c.hasTokens()) {
             Optional<IntegrationConnector> connector =
                     connectors.find(c.getProvider(), c.getProduct());

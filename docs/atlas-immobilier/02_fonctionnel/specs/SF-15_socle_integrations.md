@@ -66,7 +66,7 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 | EX-INT-003 | Avant la redirection, Atlas doit dire en une phrase ce que l'application va lire et écrire, et ce qui sera rattaché aux dossiers. | À faire |
 | EX-INT-004 | Le retour de l'éditeur doit être refusé si l'état signé est absent, expiré (plus de 10 minutes) ou émis pour un autre membre ; le membre voit « La connexion a expiré. Recommencez depuis Paramètres → Intégrations. » | Partiel (socle : `IntegrationConnectionService`, écran au lot 1.5) |
 | EX-INT-005 | Les jetons doivent être chiffrés au repos et ne jamais apparaître dans une réponse d'API, un journal ou un export. | Partiel (socle : jetons chiffrés ; réponses d'API au lot 1.3) |
-| EX-INT-006 | Un jeton d'accès doit être renouvelé automatiquement avant son expiration, sans action du membre. | Partiel (socle : `IntegrationTokenService` ; agenda branché au lot 1.4) |
+| EX-INT-006 | Un jeton d'accès doit être renouvelé automatiquement avant son expiration, sans action du membre. | Partiel (socle : `IntegrationTokenService` ; agenda branché, lot 1.4) |
 | EX-INT-007 | Une connexion dont l'autorisation a été retirée chez l'éditeur ou dont le renouvellement échoue doit passer à « À reconnecter », suspendre ses synchronisations et le signaler au membre dans l'application et par e-mail, une seule fois. | Partiel (socle : état, journal, notification et e-mail une fois) |
 | EX-INT-008 | Une erreur passagère de l'éditeur (indisponibilité, limite de débit) doit être retentée avec un délai croissant et ne doit pas faire passer la connexion à « À reconnecter ». | Partiel (socle : délai croissant, pause 429, en retard après 24 h) |
 | EX-INT-009 | Un membre doit pouvoir déconnecter une application à tout moment ; Atlas doit révoquer l'autorisation chez l'éditeur et effacer les jetons. | Partiel (socle : révocation au mieux, jetons effacés même en échec) |
@@ -156,7 +156,7 @@ Tables créées par `V207__Integration_connections.sql` (lot 1.1, 2026-12-18 ; A
 - `integration_org_setting` porte aussi `provider` : l'administrateur autorise ou interdit une application (Gmail), pas tout un usage. Sans ligne, l'application est autorisée.
 - `integration_event` est une table propre, sans jeton ni contenu, gardée 12 mois.
 - Côté plateforme, `integration_app_status` (application suspendue ou en accès anticipé) et `integration_tester` (testeurs inscrits par l'équipe Atlas), sans filtre d'agence (`UnfilteredEntities`, `PLATFORM`).
-- La reprise de `calendar_connection` se fera dans la migration qui branche l'agenda sur le socle (lot 1.4), pour ne pas faire vivre deux copies en parallèle.
+- La reprise de `calendar_connection` est faite par `V208__Calendar_on_integrations.sql` (lot 1.4), qui branche l'agenda sur le socle.
 
 Proposition d'origine :
 
@@ -164,7 +164,8 @@ Proposition d'origine :
 - `integration_oauth_state` : remplace `calendar_oauth_state` (même rôle, toutes applications).
 - `integration_org_setting` : `org_id`, `product`, `allowed` (vrai par défaut pour les applications de la vague en cours).
 - `integration_event` : journal des connexions, erreurs et effacements (ou réutilisation de l'audit existant).
-- Reprise : les lignes de `calendar_connection` deviennent des `integration_connection` `GOOGLE` ou `MICROSOFT` `CALENDAR` ; les tables `calendar_event_link` et `calendar_busy_block` restent propres à l'agenda (SF-16).
+- Reprise (fait, V208) : les lignes de `calendar_connection` deviennent des `integration_connection` `GOOGLE` ou `MICROSOFT` `CALENDAR`, portée `USER` (`CONNECTED` → `CONNECTEE`, `RECONNECT` → `A_RECONNECTER`, jetons recopiés tels quels, déjà chiffrés avec la même clé ; sans adresse connue, `account_id` = `agenda-<id>`). Les tables `calendar_event_link` et `calendar_busy_block` restent propres à l'agenda (SF-16) et pointent vers la connexion du socle par `integration_connection_id` ; leur ancienne colonne `connection_id` devient facultative. `calendar_connection` et `calendar_oauth_state` ne sont plus lues ni écrites ; elles seront supprimées au lot 1.6.
+- L'agenda s'inscrit au socle par `CalendarConnector` (Google Agenda, Outlook). À la fermeture d'une connexion, `IntegrationCloseHook` laisse l'agenda retirer ses événements tant que les jetons sont là. Le retour OAuth est désormais `/api/v1/portal/integrations/oauth/callback`, qui renvoie l'agenda vers son écran (`/pro/parametres/agenda?agenda=connecte|refus|erreur`) : **cette adresse doit être déclarée chez Google et Microsoft** avant la mise en production.
 
 ## 7. Rôles et droits
 

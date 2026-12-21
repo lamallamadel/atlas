@@ -31,6 +31,14 @@ public interface IntegrationConnectionRepository
     List<IntegrationConnection> findByProviderAndProductAndStatusNot(
             IntegrationProvider provider, IntegrationProduct product, ConnectionStatus status);
 
+    /** Connexions d'un membre pour un produit (agenda), filtre d'agence actif. */
+    List<IntegrationConnection> findByOrgIdAndUserIdAndProductOrderByStatusSinceDesc(
+            String orgId, String userId, IntegrationProduct product);
+
+    /** Synchronisation planifiée d'un produit : connexions dans ces états, toutes agences. */
+    List<IntegrationConnection> findByProductAndStatusIn(
+            IntegrationProduct product, java.util.Collection<ConnectionStatus> statuses);
+
     /** Tâche planifiée : connexions restées dans un état depuis avant {@code before}. */
     List<IntegrationConnection> findByStatusAndStatusSinceBefore(
             ConnectionStatus status, LocalDateTime before);

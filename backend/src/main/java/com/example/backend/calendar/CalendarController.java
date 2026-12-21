@@ -49,7 +49,7 @@ public class CalendarController {
         service.disconnect();
     }
 
-    /** Retour du fournisseur (navigateur, sans session Atlas) : vers l'écran Agenda. */
+    /** Ancienne adresse de retour du fournisseur, traitée par le socle ; retirée au lot 1.6. */
     @GetMapping("/api/v1/portal/calendar/oauth/callback")
     public ResponseEntity<Void> callback(
             @RequestParam(required = false) String code,

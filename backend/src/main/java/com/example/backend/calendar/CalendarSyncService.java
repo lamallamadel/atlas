@@ -2,6 +2,17 @@ package com.example.backend.calendar;
 
 import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.enums.AppointmentStatus;
+import com.example.backend.integrations.connections.ConnectionStatus;
+import com.example.backend.integrations.connections.IntegrationApps;
+import com.example.backend.integrations.connections.IntegrationCloseHook;
+import com.example.backend.integrations.connections.IntegrationConnection;
+import com.example.backend.integrations.connections.IntegrationConnectionChanged;
+import com.example.backend.integrations.connections.IntegrationConnectionRepository;
+import com.example.backend.integrations.connections.IntegrationConnectionService;
+import com.example.backend.integrations.connections.IntegrationConnectors;
+import com.example.backend.integrations.connections.IntegrationProduct;
+import com.example.backend.integrations.connections.IntegrationTokenService;
+import com.example.backend.integrations.connections.ScopeLevel;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.util.CurrentUser;
@@ -9,12 +20,10 @@ import com.example.backend.util.TenantContext;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -25,25 +34,36 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Agenda Google ou Outlook d'un membre de l'agence. Connexion OAuth (jetons chiffrés), puis à
- * chaque synchronisation : ses rendez-vous Atlas des 90 prochains jours deviennent des événements
- * (créés, modifiés, retirés quand le rendez-vous est annulé ou n'est plus le sien), et ses plages
- * occupées des 30 prochains jours sont relevées pour que la réservation de visites en ligne ne les
- * propose pas.
+ * Agenda Google ou Outlook d'un membre de l'agence, branché sur le socle des intégrations (SF-15,
+ * lot 1.4) : la connexion, les jetons et l'état sont ceux d'une {@code integration_connection}
+ * (produit {@code CALENDAR}). À chaque synchronisation : ses rendez-vous Atlas des 90 prochains
+ * jours deviennent des événements (créés, modifiés, retirés quand le rendez-vous est annulé ou
+ * n'est plus le sien), et ses plages occupées des 30 prochains jours sont relevées pour que la
+ * réservation de visites en ligne ne les propose pas.
+ *
+ * <p>Les routes {@code /api/v1/calendar/**} restent celles de l'écran Agenda ; elles délèguent au
+ * socle (relier, délier).
  */
 @Service
-public class CalendarSyncService {
+public class CalendarSyncService implements IntegrationCloseHook {
 
     private static final Logger log = LoggerFactory.getLogger(CalendarSyncService.class);
 
+    /** États montrés par l'écran Agenda (contrat de {@code /api/v1/calendar}). */
     public static final String CONNECTED = "CONNECTED";
 
-    /** Le fournisseur a retiré l'accès : il faut reconnecter. */
     public static final String RECONNECT = "RECONNECT";
+
+    static final String RECONNECT_MESSAGE = "L’accès à votre agenda a été retiré : reconnectez-le.";
 
     static final int PUSH_DAYS = 90;
     static final int BUSY_DAYS = 30;
@@ -58,46 +78,45 @@ public class CalendarSyncService {
             long eventsPushed,
             long busyBlocks) {}
 
-    private final Map<String, CalendarProvider> providers = new HashMap<>();
-    private final CalendarConnectionRepository connections;
-    private final CalendarOAuthStateRepository states;
+    private final IntegrationConnectionService integrations;
+    private final IntegrationTokenService tokens;
+    private final IntegrationConnectionRepository connections;
+    private final IntegrationConnectors connectors;
     private final CalendarEventLinkRepository links;
     private final CalendarBusyBlockRepository blocks;
     private final AppointmentRepository appointments;
     private final OrgScope orgScope;
+    private final TransactionTemplate newTransaction;
     private final String baseUrl;
     private final ZoneId zone;
-    private final SecureRandom random = new SecureRandom();
     Clock clock;
 
     public CalendarSyncService(
-            List<CalendarProvider> all,
-            CalendarConnectionRepository connections,
-            CalendarOAuthStateRepository states,
+            IntegrationConnectionService integrations,
+            IntegrationTokenService tokens,
+            IntegrationConnectionRepository connections,
+            IntegrationConnectors connectors,
             CalendarEventLinkRepository links,
             CalendarBusyBlockRepository blocks,
             AppointmentRepository appointments,
             OrgScope orgScope,
+            PlatformTransactionManager transactionManager,
             @Value("${atlas.consent.public-base-url:http://localhost:4200}") String baseUrl,
             @Value("${atlas.visits.zone:Africa/Casablanca}") String zone) {
-        all.forEach(p -> providers.put(p.id(), p));
+        this.integrations = integrations;
+        this.tokens = tokens;
         this.connections = connections;
-        this.states = states;
+        this.connectors = connectors;
         this.links = links;
         this.blocks = blocks;
         this.appointments = appointments;
         this.orgScope = orgScope;
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(
+                TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.zone = ZoneId.of(zone);
         this.clock = Clock.system(this.zone);
-    }
-
-    String redirectUri() {
-        return baseUrl + "/api/v1/portal/calendar/oauth/callback";
-    }
-
-    String settingsUrl(String outcome) {
-        return baseUrl + "/pro/parametres/agenda?agenda=" + outcome;
     }
 
     private static String me() {
@@ -105,119 +124,76 @@ public class CalendarSyncService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
+    /** Agenda en service du membre : la connexion d'agenda la plus récente non déconnectée. */
+    private Optional<IntegrationConnection> current(String orgId, String userId) {
+        return connections
+                .findByOrgIdAndUserIdAndProductOrderByStatusSinceDesc(
+                        orgId, userId, IntegrationProduct.CALENDAR)
+                .stream()
+                .filter(c -> c.getStatus() != ConnectionStatus.DECONNECTEE)
+                .findFirst();
+    }
+
     // ── écran du membre ──────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
     public Status status() {
         List<String> available =
-                providers.values().stream()
-                        .filter(CalendarProvider::configured)
-                        .map(CalendarProvider::id)
+                connectors.all().stream()
+                        .filter(c -> c.product() == IntegrationProduct.CALENDAR)
+                        .filter(c -> c.configured())
+                        .map(c -> c.provider().name())
                         .sorted()
                         .toList();
-        return connections
-                .findByOrgIdAndUserId(TenantContext.getOrgId(), me())
+        return current(TenantContext.getOrgId(), me())
                 .map(
                         c ->
                                 new Status(
                                         available,
-                                        c.getProvider(),
-                                        c.getAccountEmail(),
-                                        c.getStatus(),
+                                        c.getProvider().name(),
+                                        c.getAccountLabel(),
+                                        screenStatus(c),
                                         c.getLastSyncAt(),
-                                        c.getLastError(),
+                                        screenError(c),
                                         links.countByConnectionId(c.getId()),
                                         blocks.countByConnectionId(c.getId())))
                 .orElse(new Status(available, null, null, null, null, null, 0, 0));
     }
 
-    /** Adresse de connexion chez le fournisseur ; le retour arrive sur {@link #callback}. */
-    @Transactional
-    public String start(String providerId) {
-        CalendarProvider p = provider(providerId);
-        if (!p.configured()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "PROVIDER_NOT_CONFIGURED: la connexion à cet agenda n'est pas encore ouverte"
-                            + " sur Atlas.");
-        }
-        byte[] raw = new byte[32];
-        random.nextBytes(raw);
-        String state = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-        CalendarOAuthState s = new CalendarOAuthState();
-        s.setOrgId(TenantContext.getOrgId());
-        s.setUserId(me());
-        s.setProvider(p.id());
-        s.setStateHash(sha256(state));
-        LocalDateTime now = LocalDateTime.now(clock);
-        s.setExpiresAt(now.plusMinutes(10));
-        s.setCreatedAt(now);
-        s.setUpdatedAt(now);
-        states.save(s);
-        return p.authorizationUrl(state, redirectUri());
+    static String screenStatus(IntegrationConnection c) {
+        return c.getStatus() == ConnectionStatus.A_RECONNECTER ? RECONNECT : CONNECTED;
     }
 
-    /**
-     * Retour du fournisseur (sans session Atlas) : le « state » désigne le membre et son agence.
-     * Renvoie l'adresse de l'écran Agenda, avec le résultat.
-     */
+    static String screenError(IntegrationConnection c) {
+        return switch (c.getStatus()) {
+            case A_RECONNECTER -> RECONNECT_MESSAGE;
+            case SUSPENDUE ->
+                    "Momentanément indisponible : la synchronisation reprendra d’elle-même.";
+            default ->
+                    c.getFailureCount() > 0 || c.getStatus() == ConnectionStatus.EN_ERREUR
+                            ? "Synchronisation incomplète : le fournisseur n’a pas répondu,"
+                                    + " nouvel essai automatique."
+                            : null;
+        };
+    }
+
+    /** Adresse de connexion chez le fournisseur ; le retour arrive au socle. */
+    @Transactional
+    public String start(String providerId) {
+        return integrations.start(
+                IntegrationProduct.CALENDAR, IntegrationApps.provider(providerId), ScopeLevel.USER);
+    }
+
+    /** Ancienne adresse de retour : traitée par le socle (retirée au lot 1.6). */
     @Transactional
     public String callback(String code, String state, String error) {
-        if (state == null || state.isBlank()) {
-            return settingsUrl("erreur");
-        }
-        Optional<CalendarOAuthState> found = states.findByStateHash(sha256(state));
-        if (found.isEmpty()) {
-            return settingsUrl("erreur");
-        }
-        CalendarOAuthState s = found.get();
-        states.delete(s);
-        if (s.getExpiresAt().isBefore(LocalDateTime.now(clock))
-                || error != null
-                || code == null
-                || code.isBlank()) {
-            return settingsUrl(error != null ? "refus" : "erreur");
-        }
-        CalendarProvider p = provider(s.getProvider());
-        try {
-            CalendarProvider.Tokens t = p.exchange(code, redirectUri());
-            String email = p.accountEmail(t.accessToken());
-            CalendarConnection c =
-                    orgScope.as(
-                            s.getOrgId(),
-                            () -> {
-                                CalendarConnection existing =
-                                        connections
-                                                .findByOrgIdAndUserId(s.getOrgId(), s.getUserId())
-                                                .orElse(null);
-                                if (existing != null) {
-                                    // Autre compte ou autre fournisseur : on repart de zéro.
-                                    connections.delete(existing);
-                                    connections.flush();
-                                }
-                                CalendarConnection n = new CalendarConnection();
-                                n.setOrgId(s.getOrgId());
-                                n.setUserId(s.getUserId());
-                                n.setProvider(p.id());
-                                n.setAccountEmail(email);
-                                store(n, t);
-                                n.setStatus(CONNECTED);
-                                n.setCreatedAt(LocalDateTime.now(clock));
-                                return connections.save(n);
-                            });
-            orgScope.run(s.getOrgId(), () -> syncQuietly(c));
-            return settingsUrl("connecte");
-        } catch (CalendarProvider.AuthException | CalendarProvider.ProviderException e) {
-            log.warn("Connexion d'agenda {} échouée : {}", p.id(), e.getMessage());
-            return settingsUrl("erreur");
-        }
+        return integrations.callback(code, state, error);
     }
 
     @Transactional
     public Status syncMine() {
-        CalendarConnection c =
-                connections
-                        .findByOrgIdAndUserId(TenantContext.getOrgId(), me())
+        IntegrationConnection c =
+                current(TenantContext.getOrgId(), me())
                         .orElseThrow(
                                 () ->
                                         new ResponseStatusException(
@@ -226,54 +202,90 @@ public class CalendarSyncService {
         return status();
     }
 
-    /** Déconnecte : les rendez-vous Atlas poussés sont retirés de l'agenda (au mieux). */
+    /** Déconnecte : le socle ferme la connexion, {@link #beforeClose} retire les événements. */
     @Transactional
     public void disconnect() {
-        connections
-                .findByOrgIdAndUserId(TenantContext.getOrgId(), me())
-                .ifPresent(
-                        c -> {
-                            try {
-                                String access = access(c);
-                                CalendarProvider p = provider(c.getProvider());
-                                for (CalendarEventLink l : links.findByConnectionId(c.getId())) {
-                                    p.deleteEvent(access, l.getExternalId());
-                                }
-                            } catch (RuntimeException e) {
-                                log.info(
-                                        "Événements non retirés à la déconnexion : {}",
-                                        e.getMessage());
-                            }
-                            blocks.deleteByConnection(c.getId());
-                            links.deleteAll(links.findByConnectionId(c.getId()));
-                            connections.delete(c);
-                        });
+        for (IntegrationConnection c :
+                connections.findByOrgIdAndUserIdAndProductOrderByStatusSinceDesc(
+                        TenantContext.getOrgId(), me(), IntegrationProduct.CALENDAR)) {
+            if (c.getStatus() != ConnectionStatus.DECONNECTEE) {
+                integrations.disconnect(c.getId(), false);
+            }
+        }
+    }
+
+    // ── socle ────────────────────────────────────────────────────────────────
+
+    @Override
+    public IntegrationProduct product() {
+        return IntegrationProduct.CALENDAR;
+    }
+
+    /**
+     * Avant la fermeture, tant que les jetons sont là : les rendez-vous Atlas poussés sont retirés
+     * de l'agenda (au mieux), et ce qui dépend de la connexion est effacé.
+     */
+    @Override
+    public void beforeClose(IntegrationConnection c, boolean purge) {
+        List<CalendarEventLink> pushed = links.findByConnectionId(c.getId());
+        if (!pushed.isEmpty()) {
+            try {
+                String access = tokens.validAccessToken(c);
+                CalendarProvider p = calendar(c);
+                for (CalendarEventLink l : pushed) {
+                    p.deleteEvent(access, l.getExternalId());
+                }
+            } catch (RuntimeException e) {
+                log.info("Événements non retirés à la déconnexion : {}", e.getMessage());
+            }
+        }
+        blocks.deleteByConnection(c.getId());
+        links.deleteAll(pushed);
+    }
+
+    /** Agenda relié ou synchronisation demandée : synchronise après commit. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onConnectionChanged(IntegrationConnectionChanged e) {
+        if (e.product() != IntegrationProduct.CALENDAR
+                || e.change() == IntegrationConnectionChanged.Change.DISCONNECTED) {
+            return;
+        }
+        try {
+            newTransaction.executeWithoutResult(
+                    s -> orgScope.run(e.orgId(), () -> syncById(e.connectionId())));
+        } catch (RuntimeException ex) {
+            log.warn("Agenda {} non synchronisé : {}", e.connectionId(), ex.getMessage());
+        }
     }
 
     // ── synchronisation ──────────────────────────────────────────────────────
 
-    /** Synchronise sans lever : le résultat est noté sur la connexion. */
     @Transactional
-    public void syncQuietly(CalendarConnection c) {
-        try {
-            sync(c);
-            c.setStatus(CONNECTED);
-            c.setLastError(null);
-        } catch (CalendarProvider.AuthException e) {
-            c.setStatus(RECONNECT);
-            c.setLastError("L’accès à votre agenda a été retiré : reconnectez-le.");
-        } catch (CalendarProvider.ProviderException e) {
-            c.setLastError("Synchronisation incomplète : " + e.getMessage());
-        } catch (java.time.DateTimeException e) {
-            c.setLastError("Synchronisation incomplète : réponse inattendue du fournisseur.");
-        }
-        c.setUpdatedAt(LocalDateTime.now(clock));
-        connections.save(c);
+    public void syncById(Long connectionId) {
+        connections
+                .findById(connectionId)
+                .filter(c -> c.getProduct() == IntegrationProduct.CALENDAR)
+                .ifPresent(this::syncQuietly);
     }
 
-    void sync(CalendarConnection c) {
-        CalendarProvider p = provider(c.getProvider());
-        String access = access(c);
+    /**
+     * Synchronise sans lever : jeton, refus du fournisseur (« à reconnecter ») et pannes passagères
+     * (nouvel essai à délai croissant) sont gérés par le socle.
+     */
+    @Transactional
+    public void syncQuietly(IntegrationConnection c) {
+        tokens.call(
+                c,
+                access ->
+                        CalendarConnector.translated(
+                                () -> {
+                                    sync(c, access);
+                                    return Boolean.TRUE;
+                                }));
+    }
+
+    void sync(IntegrationConnection c, String access) {
+        CalendarProvider p = calendar(c);
         LocalDateTime now = LocalDateTime.now(clock);
 
         // 1. Rendez-vous Atlas → événements.
@@ -341,11 +353,10 @@ public class CalendarSyncService {
             b.setUpdatedAt(now);
             blocks.save(b);
         }
-        c.setLastSyncAt(now);
     }
 
     private void saveLink(
-            CalendarConnection c, Long appointmentId, String externalId, String hash) {
+            IntegrationConnection c, Long appointmentId, String externalId, String hash) {
         CalendarEventLink l = new CalendarEventLink();
         l.setOrgId(c.getOrgId());
         l.setConnectionId(c.getId());
@@ -381,37 +392,16 @@ public class CalendarSyncService {
                 end.atZone(zone).toInstant());
     }
 
-    /** Jeton d'accès valable (renouvelé une minute avant l'échéance). */
-    private String access(CalendarConnection c) {
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (c.getAccessToken() != null
-                && c.getTokenExpiresAt() != null
-                && c.getTokenExpiresAt().isAfter(now.plusMinutes(1))) {
-            return c.getAccessToken();
-        }
-        if (c.getRefreshToken() == null) {
-            throw new CalendarProvider.AuthException("Pas de jeton de renouvellement.");
-        }
-        store(c, provider(c.getProvider()).refresh(c.getRefreshToken()));
-        return c.getAccessToken();
-    }
-
-    private void store(CalendarConnection c, CalendarProvider.Tokens t) {
-        c.setAccessToken(t.accessToken());
-        if (t.refreshToken() != null) {
-            c.setRefreshToken(t.refreshToken());
-        }
-        LocalDateTime now = LocalDateTime.now(clock);
-        c.setTokenExpiresAt(now.plusSeconds(Math.max(60, t.expiresInSeconds())));
-        c.setUpdatedAt(now);
-    }
-
-    private CalendarProvider provider(String id) {
-        CalendarProvider p = id == null ? null : providers.get(id.toUpperCase());
-        if (p == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Agenda inconnu : " + id);
-        }
-        return p;
+    private CalendarProvider calendar(IntegrationConnection c) {
+        return connectors
+                .find(c.getProvider(), IntegrationProduct.CALENDAR)
+                .filter(CalendarConnector.class::isInstance)
+                .map(x -> ((CalendarConnector) x).calendar())
+                .orElseThrow(
+                        () ->
+                                new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Agenda inconnu : " + c.getProvider()));
     }
 
     static String sha256(String s) {
