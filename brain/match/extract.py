@@ -15,6 +15,8 @@ import unicodedata
 
 import httpx
 
+import cerebras_client
+import claude_client
 from config import settings
 from match.engine import EQUIPMENT_SYNONYMS
 
@@ -277,6 +279,10 @@ def _llm_engines() -> list[str]:
     engines = []
     if settings.openai_enabled and settings.openai_api_key:
         engines.append("openai")
+    if claude_client.enabled():
+        engines.append(claude_client.ENGINE)
+    if cerebras_client.enabled():
+        engines.append(cerebras_client.ENGINE)
     if settings.ollama_enabled:
         engines.append("ollama")
     return engines
@@ -299,6 +305,10 @@ async def _call_llm(prompt: str) -> tuple[dict, str] | None:
                     },
                 )
                 return json.loads(resp.choices[0].message.content), engine
+            if engine == claude_client.ENGINE:
+                return await claude_client.json_completion(prompt, EXTRACTION_SCHEMA), engine
+            if engine == cerebras_client.ENGINE:
+                return await cerebras_client.json_completion(prompt, EXTRACTION_SCHEMA, "search_criteria"), engine
             async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
                 r = await client.post(
                     f"{settings.ollama_url}/api/chat",

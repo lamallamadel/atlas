@@ -34,5 +34,7 @@ def test_health_sans_cle():
     assert resp.status_code == 200
     assert resp.json()["llm"] == {
         "openai": settings.openai_enabled,
+        "anthropic": settings.anthropic_enabled,
+        "cerebras": settings.cerebras_enabled,
         "ollama": settings.ollama_enabled,
     }

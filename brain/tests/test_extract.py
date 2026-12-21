@@ -15,6 +15,8 @@ HEADERS = {"X-API-Key": settings.api_key}
 def no_engines(monkeypatch):
     monkeypatch.setattr(settings, "openai_enabled", False)
     monkeypatch.setattr(settings, "ollama_enabled", False)
+    monkeypatch.setattr(settings, "cerebras_enabled", False)
+    monkeypatch.setattr(settings, "anthropic_enabled", False)
 
 
 # ─── Montants (usage marocain) ───────────────────────────────────────────────

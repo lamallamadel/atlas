@@ -25,6 +25,8 @@ def photo(**kw) -> PhotoAnalysis:
 def no_engines(monkeypatch):
     monkeypatch.setattr(settings, "openai_enabled", False)
     monkeypatch.setattr(settings, "ollama_enabled", False)
+    monkeypatch.setattr(settings, "cerebras_enabled", False)
+    monkeypatch.setattr(settings, "anthropic_enabled", False)
 
 
 # ─── Schéma ──────────────────────────────────────────────────────────────────
