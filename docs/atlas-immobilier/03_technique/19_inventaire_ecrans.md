@@ -53,11 +53,13 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 | Rapport des rappels de rendez-vous | `/api/v1/reports/appointment-reminders` (5) | aucun |
 | Audit des consentements | `/api/v1/reports/consent-audit` (2) | aucun |
 | Suivi de la mise en route | `/api/v1/onboarding/**` (3) | aucun (le tour guidé est local) |
+| Socle des intégrations (SF-15) | `/api/v1/integrations/catalog`, `/connect`, `/connections/{id}` (+ `/sync`), `/members`, `/settings` (7) | aucun. **En cours** : l'écran *Paramètres → Intégrations* refait arrive au lot 1.5 ; ne pas mettre en production avant. |
 
 ## 5. Plateforme (SUPER_ADMIN) : API sans écran, acceptable pour l'instant
 
 Configuration système (13), limites de débit (8), provisionnement (3), marque blanche et SSL (7),
-performance et caches (3), régions et réplication (5), diagnostics WhatsApp (6), latence (2).
+performance et caches (3), régions et réplication (5), diagnostics WhatsApp (6), latence (2),
+suspension et testeurs des intégrations (6, SF-15 ; écran prévu au lot 1.5).
 La console plateforme existe (`/plateforme`, SF-26) ; les modules, messages et
 limites d’une agence se règlent depuis sa fiche. Les autres routes restent réservées à `SUPER_ADMIN`, sans écran. La
 configuration système n’aura pas d’écran en l’état : aucun code ne lit ces valeurs (SF-26 § 9 quater).

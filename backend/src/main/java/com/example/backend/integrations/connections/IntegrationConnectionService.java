@@ -67,6 +67,7 @@ public class IntegrationConnectionService {
     private final IntegrationConnectionRepository connections;
     private final IntegrationOAuthStateRepository states;
     private final IntegrationEventRepository events;
+    private final IntegrationOrgSettingRepository settings;
     private final OrgScope orgScope;
     private final ApplicationEventPublisher publisher;
     private final String baseUrl;
@@ -79,6 +80,7 @@ public class IntegrationConnectionService {
             IntegrationConnectionRepository connections,
             IntegrationOAuthStateRepository states,
             IntegrationEventRepository events,
+            IntegrationOrgSettingRepository settings,
             OrgScope orgScope,
             ApplicationEventPublisher publisher,
             @Value("${atlas.consent.public-base-url:http://localhost:4200}") String baseUrl) {
@@ -87,6 +89,7 @@ public class IntegrationConnectionService {
         this.connections = connections;
         this.states = states;
         this.events = events;
+        this.settings = settings;
         this.orgScope = orgScope;
         this.publisher = publisher;
         this.baseUrl = baseUrl.replaceAll("/+$", "");
@@ -267,6 +270,14 @@ public class IntegrationConnectionService {
      */
     @Transactional
     public void disconnect(Long id, boolean purge) {
+        close(owned(id), IntegrationEventType.DISCONNECTED, purge);
+    }
+
+    /**
+     * Connexion du membre connecté, ou de l'agence pour un administrateur ; celle d'un autre membre
+     * ou d'une autre agence répond 404 (EX-INT-017).
+     */
+    private IntegrationConnection owned(Long id) {
         String orgId = requireOrg();
         IntegrationConnection c =
                 connections
@@ -280,10 +291,26 @@ public class IntegrationConnectionService {
         } else if (!CurrentUser.hasAnyRole("ADMIN", "SUPER_ADMIN")) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "ORG_CONNECTION_ADMIN_ONLY: seul un administrateur délie un compte de"
+                    "ORG_CONNECTION_ADMIN_ONLY: seul un administrateur gère un compte de"
                             + " l'agence.");
         }
-        close(c, IntegrationEventType.DISCONNECTED, purge);
+        return c;
+    }
+
+    /** Le propriétaire de la connexion (l'administrateur pour l'agence) demande une synchro. */
+    @Transactional(readOnly = true)
+    public void requestSync(Long id) {
+        IntegrationConnection c = owned(id);
+        if (!c.getStatus().syncs()) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "CONNECTION_NOT_ACTIVE: cette connexion ne synchronise pas ("
+                            + c.getStatus()
+                            + ").");
+        }
+        publisher.publishEvent(
+                IntegrationConnectionChanged.of(
+                        IntegrationConnectionChanged.Change.SYNC_REQUESTED, c, false));
     }
 
     /**
@@ -324,6 +351,23 @@ public class IntegrationConnectionService {
             }
         }
         return closed;
+    }
+
+    /**
+     * Réglage de l'administrateur (EX-INT-012) : autoriser ou interdire une application pour
+     * l'agence. Interdire ferme les connexions ouvertes et prévient leurs membres ; renvoie leur
+     * nombre.
+     */
+    @Transactional
+    public int setAllowed(
+            IntegrationProvider provider, IntegrationProduct product, boolean allowed) {
+        String orgId = requireOrg();
+        IntegrationOrgSetting setting =
+                settings.findByOrgIdAndProviderAndProduct(orgId, provider, product)
+                        .orElseGet(() -> new IntegrationOrgSetting(orgId, provider, product, true));
+        setting.setAllowed(allowed);
+        settings.save(setting);
+        return allowed ? 0 : closeForbiddenApp(orgId, provider, product);
     }
 
     /** Révoque au mieux, efface les jetons même si la révocation échoue, inscrit au journal. */
