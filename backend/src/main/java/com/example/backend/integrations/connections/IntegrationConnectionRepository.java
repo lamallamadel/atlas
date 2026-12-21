@@ -27,6 +27,10 @@ public interface IntegrationConnectionRepository
     List<IntegrationConnection> findByOrgIdAndProviderAndProduct(
             String orgId, IntegrationProvider provider, IntegrationProduct product);
 
+    /** Toutes agences confondues (équipe Atlas) : connexions d'une application encore ouvertes. */
+    List<IntegrationConnection> findByProviderAndProductAndStatusNot(
+            IntegrationProvider provider, IntegrationProduct product, ConnectionStatus status);
+
     /** Tâche planifiée : connexions restées dans un état depuis avant {@code before}. */
     List<IntegrationConnection> findByStatusAndStatusSinceBefore(
             ConnectionStatus status, LocalDateTime before);

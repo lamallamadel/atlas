@@ -73,10 +73,10 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 | EX-INT-010 | À la déconnexion, le membre doit choisir entre garder ce qui a déjà été rattaché aux dossiers ou l'effacer ; le choix par défaut est de garder. | Partiel (socle : choix transmis aux produits, `IntegrationConnectionChanged.purge`) |
 | EX-INT-011 | Quand un membre quitte l'agence (compte désactivé), toutes ses connexions personnelles doivent être révoquées et effacées dans l'heure ; ce qu'il avait rattaché aux dossiers reste à l'agence. | Partiel (socle : à la désactivation par l'écran Équipe, rattrapage horaire) |
 | EX-INT-012 | L'administrateur doit pouvoir autoriser ou interdire chaque application pour son agence ; une application interdite n'apparaît plus aux membres et leurs connexions existantes sont déconnectées après confirmation. | Partiel (socle : refus de relier, fermeture des connexions ; écran au lot 1.5) |
-| EX-INT-013 | Le manager et l'administrateur doivent voir, pour chaque membre, quelles applications sont reliées et leur état, sans voir le contenu (e-mails, fichiers, événements). | À faire |
+| EX-INT-013 | Le manager et l'administrateur doivent voir, pour chaque membre, quelles applications sont reliées et leur état, sans voir le contenu (e-mails, fichiers, événements). | Partiel (route `GET /members` ; écran au lot 1.5) |
 | EX-INT-014 | Chaque connexion, renouvellement en échec, déconnexion et effacement doit être inscrit au journal d'audit avec le membre, l'application et la date. | Partiel (socle : journal `integration_event`) |
-| EX-INT-015 | Une application dont la vérification par l'éditeur n'est pas encore obtenue doit être proposée seulement aux comptes inscrits comme testeurs, avec la mention « Accès anticipé ». | Partiel (socle : testeurs ; gestion par l'équipe Atlas au lot 1.3) |
-| EX-INT-016 | L'équipe Atlas doit pouvoir suspendre une application pour toutes les agences ; ses cartes affichent alors « Momentanément indisponible » et aucune synchronisation ne part. | Partiel (socle : refus de relier, aucun appel en `SUSPENDUE` ; route au lot 1.3) |
+| EX-INT-015 | Une application dont la vérification par l'éditeur n'est pas encore obtenue doit être proposée seulement aux comptes inscrits comme testeurs, avec la mention « Accès anticipé ». | Partiel (socle et routes de l'équipe Atlas ; écran au lot 1.5) |
+| EX-INT-016 | L'équipe Atlas doit pouvoir suspendre une application pour toutes les agences ; ses cartes affichent alors « Momentanément indisponible » et aucune synchronisation ne part. | Partiel (socle : refus de relier, aucun appel en `SUSPENDUE` ; route de l'équipe Atlas ; écran au lot 1.5) |
 | EX-INT-017 | Une connexion personnelle ne doit jamais donner à un autre membre accès au compte relié ; seules les données rattachées à un dossier sont visibles des autres membres, selon les droits du dossier. | Partiel (socle : connexion d'un autre membre introuvable) |
 
 ### UC-INT1 — Un agent relie une application personnelle
@@ -180,20 +180,24 @@ Aujourd'hui, la connexion d'agenda est ouverte aux rôles `ADMIN` et `PRO` seule
 
 ## 8. API
 
-Proposition.
+Construite au lot 1.3 (`integrations/connections/`). Aucune réponse ne contient de jeton. Les routes d'agence portent le module `addon.integrations` (403 `FEATURE_DISABLED` s'il est coupé). Produit et éditeur s'écrivent en minuscules dans l'adresse (`/notes/notion`) ; inconnus → 400 `UNKNOWN_INTEGRATION`. La portée (membre ou agence) découle du produit : comptabilité, CRM et messagerie d'équipe se relient pour l'agence.
 
 | Méthode | Route | Rôle | Réponses |
 |---|---|---|---|
-| `GET` | `/api/v1/integrations/catalog` | membres | 200 : applications, regroupées, avec l'état du membre et de l'agence |
-| `POST` | `/api/v1/integrations/{product}/{provider}/connect` | selon la portée | 200 : adresse de l'écran de consentement ; 403 si l'application est interdite ou réservée aux testeurs |
-| `GET` | `/api/v1/portal/integrations/oauth/callback` | aucun (état signé) | 302 vers l'écran avec le résultat ; refus si l'état est invalide (EX-INT-004) |
-| `DELETE` | `/api/v1/integrations/connections/{id}?purge=false` | propriétaire de la connexion ou `ADMIN` pour l'agence | 204 ; 404 pour une connexion d'un autre membre |
-| `POST` | `/api/v1/integrations/connections/{id}/sync` | propriétaire | 202 |
-| `GET` | `/api/v1/integrations/members` | `ADMIN`, `MANAGER` | 200 : membres et état de leurs connexions |
-| `PUT` | `/api/v1/integrations/settings/{product}` | `ADMIN` | 200 |
-| `PUT` | `/api/v1/admin/integrations/{product}/suspended` | `SUPER_ADMIN` | 200 |
+| `GET` | `/api/v1/integrations/catalog` | membres | 200 : applications qu'Atlas sait relier, sauf celles que l'agence interdit, avec la connexion du membre (ou de l'agence) et les mentions accès anticipé / suspendue |
+| `POST` | `/api/v1/integrations/{product}/{provider}/connect` | membres ; `ADMIN` pour une application d'agence | 200 `{authorizationUrl}` ; 403 interdite (`INTEGRATION_FORBIDDEN`) ou réservée aux testeurs (`INTEGRATION_EARLY_ACCESS`) ; 409 suspendue (`INTEGRATION_SUSPENDED`) ou non configurée (`PROVIDER_NOT_CONFIGURED`) |
+| `GET` | `/api/v1/portal/integrations/oauth/callback` | aucun (état signé) | 302 vers `/pro/parametres/integrations?connexion=ok|incomplete|refus|expiree|deja-relie|indisponible|erreur&app=<produit>-<éditeur>` |
+| `DELETE` | `/api/v1/integrations/connections/{id}?purge=false` | propriétaire de la connexion ou `ADMIN` pour l'agence | 204 ; 404 pour la connexion d'un autre membre |
+| `POST` | `/api/v1/integrations/connections/{id}/sync` | propriétaire | 202 ; 409 `CONNECTION_NOT_ACTIVE` si la connexion ne synchronise pas |
+| `GET` | `/api/v1/integrations/members` | `ADMIN`, `MANAGER` | 200 : membres et état de leurs connexions, connexions de l'agence ; ni compte relié ni contenu |
+| `GET` | `/api/v1/integrations/settings` | `ADMIN`, `MANAGER` | 200 : applications autorisées ou interdites, nombre de connexions ouvertes |
+| `PUT` | `/api/v1/integrations/settings/{product}/{provider}` | `ADMIN` | 200 `{allowed, closed}` ; interdire une application encore reliée sans `confirm: true` → 409 `CONFIRMATION_REQUIRED` avec `affected` |
+| `GET` | `/api/v1/admin/integrations` | `SUPER_ADMIN` | 200 : état plateforme de chaque application, testeurs, connexions ouvertes |
+| `PUT` | `/api/v1/admin/integrations/{product}/{provider}/suspended` | `SUPER_ADMIN` | 200 `{suspended, connections}` : connexions passées à `SUSPENDUE` puis rendues à leur état d'avant |
+| `PUT` | `/api/v1/admin/integrations/{product}/{provider}/early-access` | `SUPER_ADMIN` | 200 |
+| `GET`, `POST`, `DELETE` | `/api/v1/admin/integrations/{product}/{provider}/testers[/{id}]` | `SUPER_ADMIN` | inscription d'un testeur (adresse normalisée, 409 si déjà inscrit ou au-delà de 100) |
 
-Les routes actuelles `/api/v1/calendar/**` restent servies pendant la reprise, puis sont retirées.
+Les écritures de l'équipe Atlas sont notées au journal de la plateforme (`INTEGRATION_SUSPENDED`, `INTEGRATION_EARLY_ACCESS`, `INTEGRATION_TESTER_ADDED`, `INTEGRATION_TESTER_REMOVED`). Les routes actuelles `/api/v1/calendar/**` restent servies pendant la reprise, puis sont retirées.
 
 ## 9. Écrans
 
@@ -229,13 +233,13 @@ Chaque carte montre : le logo de l'application, une phrase sur ce qu'elle fait d
 |---|---|---|---|
 | CA-INT-001 | EX-INT-001 | Étant donné un agent d'une agence où Gmail et Slack sont autorisés, quand il ouvre Paramètres → Intégrations, alors il voit Gmail dans « E-mail » avec son état, et Slack dans « Messagerie d'équipe » avec l'état de l'agence. | Sans test |
 | CA-INT-002 | EX-INT-004 | Étant donné un état émis il y a 11 minutes, quand l'éditeur renvoie vers Atlas, alors la connexion n'est pas créée et le message d'expiration s'affiche. | Testé (service) : `IntegrationConnectionServiceBackendE2ETest` |
-| CA-INT-003 | EX-INT-005 | Étant donné une connexion enregistrée, quand on lit `GET /api/v1/integrations/catalog`, alors aucun champ ne contient de jeton. | Sans test |
+| CA-INT-003 | EX-INT-005 | Étant donné une connexion enregistrée, quand on lit `GET /api/v1/integrations/catalog`, alors aucun champ ne contient de jeton. | `IntegrationControllerBackendE2ETest` |
 | CA-INT-004 | EX-INT-007 | Étant donné un jeton de renouvellement refusé par l'éditeur (`invalid_grant`), quand le renouvellement est tenté, alors la connexion passe à `A_RECONNECTER` et une seule notification part. | Testé : `IntegrationTokenServiceTest` |
 | CA-INT-005 | EX-INT-008 | Étant donné trois réponses 503 de l'éditeur, quand la synchronisation est retentée, alors la connexion reste `CONNECTEE`. | Testé : `IntegrationTokenServiceTest` |
 | CA-INT-006 | EX-INT-010 | Étant donné un agent qui déconnecte Gmail en choisissant « Les effacer aussi », alors les e-mails importés par cette connexion disparaissent des dossiers et l'audit l'indique. | Sans test |
 | CA-INT-007 | EX-INT-011 | Étant donné un agent désactivé, alors une heure plus tard il ne reste aucun jeton à son nom et ses e-mails rattachés sont toujours dans les dossiers. | Partiel (jetons effacés) : `IntegrationConnectionServiceBackendE2ETest` |
 | CA-INT-008 | EX-INT-012 | Étant donné Drive interdit par l'administrateur, quand un agent demande `POST /connect` pour Drive, alors la réponse est 403. | Testé (service, 403) : `IntegrationConnectionServiceBackendE2ETest` |
-| CA-INT-009 | EX-INT-013 | Étant donné un manager, quand il lit `/api/v1/integrations/members`, alors il voit l'état des connexions sans aucun objet de contenu. | Sans test |
+| CA-INT-009 | EX-INT-013 | Étant donné un manager, quand il lit `/api/v1/integrations/members`, alors il voit l'état des connexions sans aucun objet de contenu. | `IntegrationControllerBackendE2ETest` |
 | CA-INT-010 | EX-INT-015 | Étant donné Gmail en accès anticipé, quand un agent non inscrit comme testeur ouvre l'écran, alors la carte Gmail propose « Envoi seul » et pas la lecture. | Sans test |
 | CA-INT-011 | EX-INT-017 | Étant donné deux agents de la même agence, quand l'un lit les connexions, alors il ne voit pas le compte relié de l'autre. | Testé (service) : `IntegrationConnectionServiceBackendE2ETest` |
 

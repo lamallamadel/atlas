@@ -1,9 +1,46 @@
 package com.example.backend.integrations.connections;
 
-/** Nom d'une application tel que le membre le lit (« Google Agenda », « Odoo »…). */
+import java.util.Locale;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Nom, portée et lecture dans une adresse d'une application (« Google Agenda », « Odoo »…). */
 public final class IntegrationApps {
 
     private IntegrationApps() {}
+
+    /**
+     * Portée d'une application : la comptabilité, le CRM et la messagerie d'équipe se relient pour
+     * l'agence ; le reste par chaque membre.
+     */
+    public static ScopeLevel scopeOf(IntegrationProduct product) {
+        return switch (product) {
+            case ACCOUNTING, CRM, CHAT -> ScopeLevel.ORG;
+            default -> ScopeLevel.USER;
+        };
+    }
+
+    /** Produit lu dans une adresse ({@code calendar} ou {@code CALENDAR}) ; 400 si inconnu. */
+    public static IntegrationProduct product(String value) {
+        try {
+            return IntegrationProduct.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (RuntimeException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "UNKNOWN_INTEGRATION: usage inconnu « " + value + " ».");
+        }
+    }
+
+    /** Éditeur lu dans une adresse ; 400 si inconnu. */
+    public static IntegrationProvider provider(String value) {
+        try {
+            return IntegrationProvider.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (RuntimeException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "UNKNOWN_INTEGRATION: éditeur inconnu « " + value + " ».");
+        }
+    }
 
     public static String label(IntegrationProvider provider, IntegrationProduct product) {
         return switch (product) {
