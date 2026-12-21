@@ -3,6 +3,10 @@
 -- tels quels, déjà chiffrés avec la même clé. Les événements poussés et les plages occupées sont
 -- rattachés à la nouvelle connexion par integration_connection_id. calendar_connection et
 -- calendar_oauth_state ne sont plus lues ni écrites ; elles seront supprimées au lot 1.6.
+-- L'ancienne table n'empêchait pas deux membres d'une agence de relier le même compte : seule la
+-- plus ancienne connexion garde l'adresse comme identifiant de compte, les autres reçoivent un
+-- identifiant fabriqué (l'adresse reste leur libellé), sinon la contrainte d'unicité ferait
+-- échouer la migration.
 
 INSERT INTO integration_connection (
     org_id, user_id, provider, product, scope_level, account_id, account_label,
@@ -11,7 +15,14 @@ INSERT INTO integration_connection (
     created_at, updated_at, created_by, updated_by)
 SELECT
     cc.org_id, cc.user_id, cc.provider, 'CALENDAR', 'USER',
-    COALESCE(cc.account_email, CONCAT('agenda-', CAST(cc.id AS VARCHAR(20)))),
+    CASE
+        WHEN cc.account_email IS NULL OR EXISTS (
+            SELECT 1 FROM calendar_connection d
+            WHERE d.org_id = cc.org_id AND d.provider = cc.provider
+                AND d.account_email = cc.account_email AND d.id < cc.id)
+        THEN CONCAT('agenda-', CAST(cc.id AS VARCHAR(20)))
+        ELSE cc.account_email
+    END,
     cc.account_email,
     cc.access_token_encrypted, cc.refresh_token_encrypted, cc.token_expires_at,
     CASE WHEN cc.status = 'RECONNECT' THEN 'A_RECONNECTER' ELSE 'CONNECTEE' END,

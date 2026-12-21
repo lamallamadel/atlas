@@ -34,6 +34,9 @@ public class IntegrationMaintenanceScheduler {
     static final int RECONNECT_DAYS = 30;
     static final int JOURNAL_MONTHS = 12;
 
+    /** Taille d'une page de l'annuaire Keycloak : une liste aussi longue peut être tronquée. */
+    static final int DIRECTORY_PAGE = 100;
+
     private final IntegrationConnectionRepository connections;
     private final IntegrationOAuthStateRepository states;
     private final IntegrationEventRepository events;
@@ -96,23 +99,29 @@ public class IntegrationMaintenanceScheduler {
     }
 
     /**
-     * EX-INT-011, pour les comptes désactivés hors de l'écran Équipe. Une agence dont l'annuaire ne
-     * répond pas est laissée pour l'heure suivante : on ne ferme rien sur une liste incomplète.
+     * EX-INT-011, pour les comptes désactivés hors de l'écran Équipe ou supprimés de l'annuaire.
+     * Une agence dont l'annuaire ne répond pas, ou répond une liste vide ou peut-être tronquée, est
+     * laissée pour l'heure suivante : on ne ferme rien sur une liste incomplète.
      */
     public int closeLeftMembers() {
         int closed = 0;
         for (String orgId : orgScope.unfiltered(connections::findOrgIdsWithPersonalTokens)) {
             TeamDirectoryService.Team members = team.team(orgId, true);
-            if (!members.authoritative()) {
+            if (!members.authoritative()
+                    || members.members().isEmpty()
+                    || members.members().size() >= DIRECTORY_PAGE) {
                 continue;
             }
-            Set<String> disabled =
+            Set<String> active =
                     members.members().stream()
-                            .filter(m -> !m.enabled())
+                            .filter(TeamMemberResponse::enabled)
                             .map(TeamMemberResponse::userId)
                             .collect(Collectors.toSet());
-            for (String userId : disabled) {
-                closed += service.closeMemberConnections(orgId, userId);
+            for (String userId :
+                    orgScope.unfiltered(() -> connections.findUserIdsWithPersonalTokens(orgId))) {
+                if (!active.contains(userId)) {
+                    closed += service.closeMemberConnections(orgId, userId);
+                }
             }
         }
         return closed;

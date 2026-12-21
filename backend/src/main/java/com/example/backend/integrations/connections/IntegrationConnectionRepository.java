@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface IntegrationConnectionRepository
         extends JpaRepository<IntegrationConnection, Long> {
@@ -49,4 +50,11 @@ public interface IntegrationConnectionRepository
                     + " com.example.backend.integrations.connections.ScopeLevel.USER and"
                     + " (c.accessToken is not null or c.refreshToken is not null)")
     List<String> findOrgIdsWithPersonalTokens();
+
+    /** Membres d'une agence ayant une connexion personnelle avec des jetons. */
+    @Query(
+            "select distinct c.userId from IntegrationConnection c where c.orgId = :orgId and"
+                    + " c.scopeLevel = com.example.backend.integrations.connections.ScopeLevel.USER"
+                    + " and (c.accessToken is not null or c.refreshToken is not null)")
+    List<String> findUserIdsWithPersonalTokens(@Param("orgId") String orgId);
 }

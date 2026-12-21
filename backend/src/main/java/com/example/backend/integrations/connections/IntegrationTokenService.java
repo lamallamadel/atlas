@@ -80,8 +80,12 @@ public class IntegrationTokenService {
         }
     }
 
-    /** Jeton d'accès valable, renouvelé au besoin ; lève si la connexion ne peut pas appeler. */
-    @Transactional
+    /**
+     * Jeton d'accès valable, renouvelé au besoin ; lève si la connexion ne peut pas appeler. Sans
+     * {@code @Transactional} : appelée par un autre service dans sa transaction (le nettoyage avant
+     * une déconnexion), son exception, rattrapée par l'appelant, ne doit pas rendre cette
+     * transaction impossible à valider.
+     */
     public String validAccessToken(IntegrationConnection c) {
         LocalDateTime now = now();
         if (!c.getStatus().syncs()) {

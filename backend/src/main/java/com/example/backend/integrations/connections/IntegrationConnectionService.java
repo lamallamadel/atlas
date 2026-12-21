@@ -201,7 +201,9 @@ public class IntegrationConnectionService {
         // l'éditeur. Les testeurs ont été vérifiés au départ (le retour n'a pas de session).
         IntegrationAccess.AppAccess a =
                 access.of(s.getOrgId(), null, s.getProvider(), s.getProduct());
-        if (!access.featureEnabled(s.getOrgId()) || !a.allowedByAgency() || a.suspended()) {
+        if (!access.featureEnabled(s.getOrgId(), s.getProduct())
+                || !a.allowedByAgency()
+                || a.suspended()) {
             return Outcome.UNAVAILABLE;
         }
         IntegrationConnector connector = configured(s.getProvider(), s.getProduct());
@@ -212,9 +214,14 @@ public class IntegrationConnectionService {
                 connections.findByOrgIdAndProviderAndAccountIdAndProduct(
                         s.getOrgId(), s.getProvider(), account.id(), s.getProduct());
         if (existing.isPresent() && !sameOwner(existing.get(), s)) {
-            // R-INT-03 : déjà relié dans l'agence, par un autre membre ou par l'agence.
-            revokeQuietly(connector, t.accessToken());
-            return Outcome.ALREADY_LINKED;
+            IntegrationConnection other = existing.get();
+            if (other.getStatus() != ConnectionStatus.DECONNECTEE || other.hasTokens()) {
+                // R-INT-03 : déjà relié dans l'agence, par un autre membre ou par l'agence.
+                revokeQuietly(connector, t.accessToken());
+                return Outcome.ALREADY_LINKED;
+            }
+            // Personne ne s'en sert plus (départ, déconnexion) : le compte change de main.
+            other.handOverTo(s.getScopeLevel(), s.getUserId());
         }
         IntegrationConnection c =
                 existing.orElseGet(
@@ -245,6 +252,9 @@ public class IntegrationConnectionService {
         c.moveTo(status, now);
         c.clearFailures();
         c = connections.save(c);
+        if (!orgScoped && IntegrationApps.onePerMember(s.getProduct())) {
+            replaceOthers(c);
+        }
         events.save(
                 IntegrationEvent.of(
                         c,
@@ -256,6 +266,21 @@ public class IntegrationConnectionService {
                 IntegrationConnectionChanged.of(
                         IntegrationConnectionChanged.Change.CONNECTED, c, false));
         return missing.isEmpty() ? Outcome.OK : Outcome.INCOMPLETE;
+    }
+
+    /**
+     * Un seul compte par membre pour cette application : les autres connexions vivantes du membre
+     * sont fermées, comme une déconnexion (l'ancien agenda perd les rendez-vous Atlas poussés).
+     */
+    private void replaceOthers(IntegrationConnection kept) {
+        for (IntegrationConnection other :
+                connections.findByOrgIdAndUserIdAndProductOrderByStatusSinceDesc(
+                        kept.getOrgId(), kept.getUserId(), kept.getProduct())) {
+            if (!other.getId().equals(kept.getId())
+                    && (other.hasTokens() || other.getStatus() != ConnectionStatus.DECONNECTEE)) {
+                close(other, IntegrationEventType.DISCONNECTED, false);
+            }
+        }
     }
 
     private static boolean sameOwner(IntegrationConnection c, IntegrationOAuthState s) {

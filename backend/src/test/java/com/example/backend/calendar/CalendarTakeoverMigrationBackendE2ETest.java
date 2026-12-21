@@ -114,4 +114,24 @@ class CalendarTakeoverMigrationBackendE2ETest extends BaseBackendE2ETest {
                                 outlook))
                 .isEqualTo(((Number) o.get("id")).longValue());
     }
+
+    @Test
+    void twoMembersOnTheSameAccountDoNotBreakTheMigration() throws IOException {
+        long first = oldConnection("agent-1", "GOOGLE", "agence@gmail.test", "CONNECTED");
+        long second = oldConnection("agent-2", "GOOGLE", "agence@gmail.test", "CONNECTED");
+
+        copyStatements().forEach(jdbc::execute);
+
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT user_id, account_id, account_label FROM"
+                                        + " integration_connection WHERE org_id = ? ORDER BY"
+                                        + " user_id",
+                                ORG))
+                .extracting(r -> r.get("account_id") + " " + r.get("account_label"))
+                .containsExactly(
+                        "agence@gmail.test agence@gmail.test",
+                        "agenda-" + second + " agence@gmail.test");
+        assertThat(first).isLessThan(second);
+    }
 }
