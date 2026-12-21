@@ -9,6 +9,7 @@ import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AppointmentStatus;
+import com.example.backend.integrations.connections.IntegrationConnectionRepository;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
@@ -33,6 +34,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 
 /**
  * Agenda Google ou Outlook d'un agent, contre de faux serveurs Google et Microsoft : connexion
@@ -66,6 +69,8 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private CalendarBusyBlockRepository busy;
     @Autowired private CalendarEventLinkRepository links;
+    @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private IntegrationConnectionRepository connections;
 
     private HttpServer fake;
     private final List<String> calls = new CopyOnWriteArrayList<>();
@@ -444,6 +449,68 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                                 Long.class,
                                 id))
                 .isZero();
+        mockMvc.perform(as(get("/api/v1/calendar")))
+                .andExpect(jsonPath("$.provider").doesNotExist());
+    }
+
+    private static final String CONNECTED =
+            "https://atlas.test/pro/parametres/agenda?agenda=connecte";
+
+    private void linkThrough(String provider, String code) throws Exception {
+        String state = connect(provider).split("\\|", 2)[0];
+        mockMvc.perform(get(CALLBACK + "?code=" + code + "&state=" + state))
+                .andExpect(header().string("Location", CONNECTED));
+    }
+
+    /** La transaction du test, que les requêtes rejoignent, peut-elle encore être validée ? */
+    private boolean transactionStillValid() {
+        return !transactionManager
+                .getTransaction(new DefaultTransactionDefinition())
+                .isRollbackOnly();
+    }
+
+    @Test
+    void linkingOutlookReplacesGoogle_andAPausedCalendarStillDisconnects() throws Exception {
+        appointment(10, AppointmentStatus.SCHEDULED);
+        linkThrough("google", "code-g");
+        mockMvc.perform(as(post("/api/v1/calendar/sync"))).andExpect(status().isOk());
+
+        // Un seul agenda à la fois : relier Outlook ferme Google et en retire les rendez-vous.
+        calls.clear();
+        linkThrough("microsoft", "code-m");
+        assertThat(calls)
+                .anySatisfy(
+                        c ->
+                                assertThat(c)
+                                        .startsWith(
+                                                "DELETE /calendar/v3/calendars/primary/events/"));
+        // Lu par le dépôt : la fermeture de Google est encore dans la session, pas en base.
+        assertThat(
+                        orgScope.as(
+                                ORG,
+                                () ->
+                                        connections.findByOrgIdAndUserIdOrderByIdAsc(
+                                                ORG, AGENT)))
+                .extracting(c -> c.getProvider() + " " + c.getStatus())
+                .containsExactly("GOOGLE DECONNECTEE", "MICROSOFT CONNECTEE");
+        mockMvc.perform(as(post("/api/v1/calendar/sync")))
+                .andExpect(jsonPath("$.provider").value("MICROSOFT"))
+                .andExpect(jsonPath("$.eventsPushed").value(1));
+
+        // Accès retiré chez Microsoft : « à reconnecter », avec des événements encore rattachés.
+        revoked = true;
+        jdbc.update(
+                "UPDATE integration_connection SET token_expires_at = ?"
+                        + " WHERE user_id = ? AND provider = 'MICROSOFT'",
+                LocalDateTime.now().minusHours(1),
+                AGENT);
+        mockMvc.perform(as(post("/api/v1/calendar/sync")))
+                .andExpect(jsonPath("$.status").value("RECONNECT"));
+        assertThat(transactionStillValid()).isTrue();
+
+        // Le délier marche quand même : le retrait des événements échoue sans tout annuler.
+        mockMvc.perform(as(delete("/api/v1/calendar"))).andExpect(status().isNoContent());
+        assertThat(transactionStillValid()).isTrue();
         mockMvc.perform(as(get("/api/v1/calendar")))
                 .andExpect(jsonPath("$.provider").doesNotExist());
     }

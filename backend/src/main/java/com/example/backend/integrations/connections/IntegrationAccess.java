@@ -46,6 +46,19 @@ public class IntegrationAccess {
         return entitlements.isEnabled(orgId, Feature.ADDON_INTEGRATIONS);
     }
 
+    /**
+     * L'agenda existait avant le module « Intégrations » et reste ouvert sans lui : une agence où
+     * le module est coupé relie toujours Google Agenda ou Outlook depuis Paramètres → Agenda.
+     */
+    @Transactional(readOnly = true)
+    public boolean featureEnabled(String orgId, IntegrationProduct product) {
+        return !needsAddon(product) || featureEnabled(orgId);
+    }
+
+    static boolean needsAddon(IntegrationProduct product) {
+        return product != IntegrationProduct.CALENDAR;
+    }
+
     /** {@code email} vide : le membre n'est pas reconnu comme testeur. */
     @Transactional(readOnly = true)
     public AppAccess of(
@@ -70,7 +83,9 @@ public class IntegrationAccess {
     @Transactional(readOnly = true)
     public void require(
             String orgId, String email, IntegrationProvider provider, IntegrationProduct product) {
-        entitlements.require(orgId, Feature.ADDON_INTEGRATIONS);
+        if (needsAddon(product)) {
+            entitlements.require(orgId, Feature.ADDON_INTEGRATIONS);
+        }
         AppAccess access = of(orgId, email, provider, product);
         String app = IntegrationApps.label(provider, product);
         if (access.suspended()) {

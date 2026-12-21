@@ -112,6 +112,21 @@ public class IntegrationConnection extends BaseEntity {
         return create(orgId, userId, ScopeLevel.USER, provider, product, accountId);
     }
 
+    /**
+     * Une connexion déconnectée, sans jeton, change de propriétaire : un autre membre (ou l'agence)
+     * relie le même compte après un départ ou une déconnexion.
+     */
+    public void handOverTo(ScopeLevel scope, String newUserId) {
+        if (hasTokens() || status != ConnectionStatus.DECONNECTEE) {
+            throw new IllegalStateException("Seule une connexion déconnectée change de main");
+        }
+        if (scope == ScopeLevel.USER && (newUserId == null || newUserId.isBlank())) {
+            throw new IllegalArgumentException("Une connexion personnelle a un membre");
+        }
+        this.scopeLevel = scope;
+        this.userId = scope == ScopeLevel.USER ? newUserId : null;
+    }
+
     /** Connexion de l'agence, sans membre propriétaire (R-INT-02). */
     public static IntegrationConnection forOrg(
             String orgId,

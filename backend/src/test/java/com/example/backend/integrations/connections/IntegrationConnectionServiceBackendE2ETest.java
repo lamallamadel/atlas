@@ -1,6 +1,7 @@
 package com.example.backend.integrations.connections;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.backend.annotation.BackendE2ETest;
@@ -45,6 +46,7 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private IntegrationTesterRepository testers;
     @Autowired private FakeIntegrationConnector editor;
     @Autowired private AgencyStates agencyStates;
+    @Autowired private IntegrationAccess access;
     @Autowired private JdbcTemplate jdbc;
 
     @BeforeEach
@@ -191,6 +193,19 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void anAccountNobodyUsesAnyMoreCanBeLinkedByAnotherMember() {
+        connect("agent-1", "code-1");
+        // L'agent 1 quitte l'agence : sa connexion est fermée, le compte n'a plus de propriétaire.
+        assertThat(service.closeMemberConnections(ORG, "agent-1")).isEqualTo(1);
+
+        assertThat(connect("agent-2", "code-2")).contains("connexion=ok");
+        IntegrationConnection c = only();
+        assertThat(c.getUserId()).isEqualTo("agent-2");
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.CONNECTEE);
+        assertThat(c.getAccessToken()).isEqualTo("acces-code-2");
+    }
+
+    @Test
     void onlyAnAdminLinksAnAgencyAccount() {
         signIn(ORG, "agent-1", "PRO");
         assertThatThrownBy(() -> service.start(NOTES, NOTION, ScopeLevel.ORG))
@@ -254,6 +269,22 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         agencyStates.moduleOff(ORG, Feature.ADDON_INTEGRATIONS);
         assertThatThrownBy(() -> service.start(NOTES, NOTION, ScopeLevel.USER))
                 .hasMessageContaining("FEATURE_DISABLED");
+    }
+
+    @Test
+    void theCalendarStaysOpenWhenTheIntegrationsAddonIsOff() {
+        agencyStates.moduleOff(ORG, Feature.ADDON_INTEGRATIONS);
+        // L'agenda existait avant le module : il se relie toujours depuis Paramètres → Agenda.
+        assertThatCode(
+                        () ->
+                                access.require(
+                                        ORG,
+                                        null,
+                                        IntegrationProvider.GOOGLE,
+                                        IntegrationProduct.CALENDAR))
+                .doesNotThrowAnyException();
+        assertThat(access.featureEnabled(ORG, IntegrationProduct.CALENDAR)).isTrue();
+        assertThat(access.featureEnabled(ORG, NOTES)).isFalse();
     }
 
     @Test

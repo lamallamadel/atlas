@@ -13,6 +13,15 @@ public final class IntegrationApps {
      * Portée d'une application : la comptabilité, le CRM et la messagerie d'équipe se relient pour
      * l'agence ; le reste par chaque membre.
      */
+    /**
+     * Applications qu'un membre relie une seule fois : relier un autre compte remplace le premier.
+     * L'agenda reçoit les rendez-vous du membre ; deux agendas les recevraient en double, et
+     * l'écran Agenda n'en montre qu'un.
+     */
+    public static boolean onePerMember(IntegrationProduct product) {
+        return product == IntegrationProduct.CALENDAR;
+    }
+
     public static ScopeLevel scopeOf(IntegrationProduct product) {
         return switch (product) {
             case ACCOUNTING, CRM, CHAT -> ScopeLevel.ORG;
