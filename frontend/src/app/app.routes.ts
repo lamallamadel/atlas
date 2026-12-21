@@ -231,7 +231,7 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/settings/integrations-settings.component').then(m => m.IntegrationsSettingsComponent),
             data: {
               title: 'Intégrations',
-              description: 'Votre agenda, la diffusion des annonces sur Mubawab et Avito et, pour l’agence, WhatsApp Business. Un état n’est affiché que s’il est vérifié.'
+              description: 'Les applications que vous reliez à Atlas (agenda…), la diffusion des annonces sur Mubawab et Avito et, pour l’agence, WhatsApp Business. Un état n’est affiché que s’il est vérifié.'
             }
           },
         ]

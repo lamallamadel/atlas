@@ -1,7 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { VoiceConfigCardComponent } from './voice-config-card.component';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
-import type { DsBadgeStatus, DsIconName } from '../../design-system';
+import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, DsToastService } from '../../design-system';
+import type { DsBadgeStatus, DsIconName, DsTab } from '../../design-system';
+import { IntegrationAppsComponent } from './integration-apps.component';
+import { IntegrationAgencyComponent } from './integration-agency.component';
+import { CONNECTION_OUTCOMES } from '../../utils/integration-view';
 import {
   FeedKind,
   FeedState,
@@ -11,7 +15,7 @@ import {
   sinceLabel,
 } from '../../services/integrations-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { agencyRoleOf } from '../../services/agency-role';
 
@@ -85,7 +89,7 @@ const FEEDS: FeedCopy[] = [
     create: 'Créer l’adresse du flux',
   },
   {
-    kind: 'ical', key: 'calendar', title: 'Mon agenda', icon: 'calendar',
+    kind: 'ical', key: 'calendar', title: 'Abonnement d’agenda (iCal)', icon: 'calendar',
     what: 'Vos rendez-vous Atlas dans Google Agenda, Outlook ou Apple Calendrier, par abonnement.',
     how: 'Google Agenda : « Autres agendas », « + », « À partir de l’URL ». Outlook : « Ajouter un calendrier », « S’abonner à partir du web ». Apple Calendrier : « Fichier », « Nouvel abonnement ». L’agenda se met à jour seul, parfois avec quelques heures de décalage chez Google. L’adresse est personnelle : elle montre vos rendez-vous à qui la connaît.',
     count: (n) => `${n} rendez-vous à venir`,
@@ -94,15 +98,29 @@ const FEEDS: FeedCopy[] = [
 ];
 
 /**
- * Paramètres → Intégrations. Chaque état vient du serveur et d'une preuve : configuration et
- * envois réels pour WhatsApp, lecture datée de l'adresse privée pour les portails et l'agenda.
+ * Paramètres → Intégrations. Deux onglets dans l'adresse (`?onglet=moi|agence`) : les
+ * applications du socle que le membre relie (SF-15), puis WhatsApp, la téléphonie et les flux ;
+ * l'onglet « Agence » (administrateur, manager en lecture) règle les applications autorisées et
+ * montre l'état des connexions des membres. Chaque état vient du serveur et d'une preuve.
  */
 @Component({
   selector: 'app-integrations-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, VoiceConfigCardComponent],
+  imports: [RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, VoiceConfigCardComponent,
+    IntegrationAppsComponent, IntegrationAgencyComponent],
   template: `
+    @if (outcome(); as o) {
+      <p class="in-outcome" [class.in-outcome--ok]="o.ok" role="status">{{ o.text }}</p>
+    }
+    @if (showTabs) {
+      <ds-tabs [tabs]="tabs" [activeTab]="tab()" label="Sections des intégrations" (tabChange)="selectTab($event)"></ds-tabs>
+    }
+    @if (tab() === 'agence') {
+      <app-integration-agency></app-integration-agency>
+    } @else {
+    <app-integration-apps></app-integration-apps>
+    <h3 class="in-group">Messages et diffusion des annonces</h3>
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="in-error" role="alert">{{ error() }}</p></ds-card>
     } @else if (data(); as d) {
@@ -216,9 +234,13 @@ const FEEDS: FeedCopy[] = [
         <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="heading" width="200px"></ds-skeleton><ds-skeleton [lines]="2"></ds-skeleton></ds-card>
       }
     }
+    }
   `,
   styles: [`
     :host { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+    .in-group { margin: var(--ds-space-2) 0 0; font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ds-text-muted); }
+    .in-outcome { margin: 0; padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); color: var(--ds-text); font-size: var(--ds-text-sm); }
+    .in-outcome--ok { background: var(--ds-success-hl); }
     .in-item { display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .in-head { display: flex; align-items: flex-start; gap: var(--ds-space-3); flex-wrap: wrap; }
     .in-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
@@ -254,8 +276,21 @@ const FEEDS: FeedCopy[] = [
 export class IntegrationsSettingsComponent {
   private readonly api = inject(IntegrationsApiService);
   private readonly toast = inject(DsToastService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly role = agencyRoleOf(inject(AuthService));
   /** Seul l'administrateur saisit les clés WhatsApp. */
-  readonly admin = agencyRoleOf(inject(AuthService)) === 'ADMIN';
+  readonly admin = this.role === 'ADMIN';
+  /** L'onglet « Agence » : administrateur, et manager en lecture. */
+  readonly showTabs = this.role === 'ADMIN' || this.role === 'MANAGER';
+  readonly tabs: DsTab[] = [
+    { value: 'moi', label: 'Mes connexions' },
+    { value: 'agence', label: 'Agence' },
+  ];
+  private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  readonly tab = computed(() => (this.showTabs && this.query().get('onglet') === 'agence' ? 'agence' : 'moi'));
+  /** Retour de l'éditeur après le consentement (`?connexion=`). */
+  readonly outcome = computed(() => CONNECTION_OUTCOMES[this.query().get('connexion') ?? ''] ?? null);
 
   readonly feeds = FEEDS;
   readonly whatsappBadges = WHATSAPP_BADGES;
@@ -274,6 +309,10 @@ export class IntegrationsSettingsComponent {
       next: (d) => this.data.set(d),
       error: () => this.error.set('Impossible de charger les intégrations. Réessayez dans un instant.'),
     });
+  }
+
+  selectTab(value: string): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { onglet: value === 'agence' ? 'agence' : null } });
   }
 
   renew(kind: FeedKind): void {

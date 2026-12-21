@@ -5,7 +5,8 @@ import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './suppor
 /**
  * Parcours 16 — Agenda Google : un agent relie son Google Agenda depuis Paramètres → Agenda (faux
  * Google local), revient sur Atlas, voit l'agenda connecté ; son rendez-vous Atlas a été ajouté à
- * l'agenda et ses plages occupées relevées.
+ * l'agenda et ses plages occupées relevées. Puis il le retrouve dans Paramètres → Intégrations et
+ * le déconnecte depuis sa carte.
  */
 test('agent : Google Agenda connecté, rendez-vous ajouté, plages occupées relevées', async ({ page, apiPour }) => {
   const google = await fauxGoogleAgenda();
@@ -36,6 +37,21 @@ test('agent : Google Agenda connecté, rendez-vous ajouté, plages occupées rel
     const etat = await apiPour(agent).get('/api/v1/calendar');
     expect(etat).toMatchObject({ provider: 'GOOGLE', status: 'CONNECTED', eventsPushed: 1, busyBlocks: 1 });
     expect(JSON.stringify(etat)).not.toContain('at-parcours');
+
+    // L'agenda est aussi une application du socle (SF-15) : carte dans Paramètres → Intégrations,
+    // déconnexion avec le choix de garder ce qui a été rattaché (gardé par défaut).
+    await page.goto('/pro/parametres/integrations');
+    const carte = page.getByRole('article', { name: 'Google Agenda' });
+    await expect(carte.getByText('Connecté', { exact: true })).toBeVisible();
+    await expect(carte.getByText('Compte agent.parcours@gmail.test')).toBeVisible();
+    await sansViolationAxe(page, 'main');
+    await carte.getByRole('button', { name: 'Déconnecter' }).click();
+    await expect(carte.getByRole('radio', { name: /Les garder/ })).toBeChecked();
+    await sansViolationAxe(page, 'main');
+    await carte.getByRole('button', { name: 'Déconnecter' }).click();
+    await expect(carte.getByText('Non relié', { exact: true })).toBeVisible();
+    const apres = await apiPour(agent).get('/api/v1/calendar');
+    expect(apres.provider).toBeNull();
   } finally {
     await google.close();
   }

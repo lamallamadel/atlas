@@ -5,7 +5,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { IntegrationsSettingsComponent, templateBadge } from './integrations-settings.component';
 import { FeedIntegration, Integrations, sinceLabel } from '../../services/integrations-api.service';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 
 const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
@@ -32,7 +32,7 @@ const MANAGER: Integrations = {
 describe('Paramètres — intégrations', () => {
   let http: HttpTestingController;
 
-  function create(data: Integrations = MANAGER, role = 'MANAGER') {
+  function create(data: Integrations = MANAGER, role = 'MANAGER', url = '/') {
     TestBed.configureTestingModule({
       imports: [IntegrationsSettingsComponent],
       providers: [
@@ -44,15 +44,20 @@ describe('Paramètres — intégrations', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    const fixture = TestBed.createComponent(IntegrationsSettingsComponent);
-    fixture.detectChanges();
-    http.expectOne('/api/v1/integrations').flush(data);
-    fixture.detectChanges();
-    return fixture;
+    return TestBed.inject(Router).navigateByUrl(url).then(() => {
+      const fixture = TestBed.createComponent(IntegrationsSettingsComponent);
+      fixture.detectChanges();
+      http.match('/api/v1/integrations/catalog').forEach((r) => r.flush([]));
+      http.match('/api/v1/integrations/settings').forEach((r) => r.flush([]));
+      http.match('/api/v1/integrations/members').forEach((r) => r.flush({ members: [], agency: [], directoryComplete: true }));
+      http.match('/api/v1/integrations').forEach((r) => r.flush(data));
+      fixture.detectChanges();
+      return fixture;
+    });
   }
 
-  it('montre l’état réel de WhatsApp et de ses modèles', () => {
-    const el = create().nativeElement as HTMLElement;
+  it('montre l’état réel de WhatsApp et de ses modèles', async () => {
+    const el = (await create()).nativeElement as HTMLElement;
     expect(text(el)).toContain('Connecté');
     expect(text(el)).toContain('Numéro •••• 2922 · 12 messages envoyés et 1 échec sur 7 jours · dernier message reçu il y a 2 h');
     expect(text(el)).toContain('Approuvé par Meta');
@@ -60,28 +65,28 @@ describe('Paramètres — intégrations', () => {
     expect(text(el)).toContain('À créer');
   });
 
-  it('propose à l’administrateur de connecter WhatsApp, sans afficher « Connecté »', () => {
-    const el = create({ ...MANAGER, whatsapp: { ...MANAGER.whatsapp!, state: 'NOT_CONFIGURED', phone: null } }, 'ADMIN').nativeElement as HTMLElement;
+  it('propose à l’administrateur de connecter WhatsApp, sans afficher « Connecté »', async () => {
+    const el = (await create({ ...MANAGER, whatsapp: { ...MANAGER.whatsapp!, state: 'NOT_CONFIGURED', phone: null } }, 'ADMIN')).nativeElement as HTMLElement;
     expect(text(el)).toContain('Non configuré');
     expect(text(el)).not.toContain('Connecté');
     const link = el.querySelector('a[href="/whatsapp"], a.in-link') as HTMLAnchorElement;
     expect(link.textContent!.trim()).toBe('Connecter WhatsApp Business');
   });
 
-  it('renvoie un manager vers l’administrateur pour les clés', () => {
-    const el = create().nativeElement as HTMLElement;
+  it('renvoie un manager vers l’administrateur pour les clés', async () => {
+    const el = (await create()).nativeElement as HTMLElement;
     expect(el.querySelector('a.in-link')).toBeNull();
     expect(text(el)).toContain('L’administrateur de l’agence configure la connexion');
   });
 
-  it('cache WhatsApp et les adresses des flux à un agent', () => {
+  it('cache WhatsApp et les adresses des flux à un agent', async () => {
     const agent: Integrations = {
       whatsapp: null,
       mubawab: feed('MUBAWAB', { state: 'ACTIVE', canManage: false }),
       avito: feed('AVITO', { canManage: false }),
       calendar: feed('ICAL'),
     };
-    const el = create(agent).nativeElement as HTMLElement;
+    const el = (await create(agent)).nativeElement as HTMLElement;
     expect(text(el)).not.toContain('WhatsApp');
     expect(el.querySelector('#in-url-mubawab')).toBeNull();
     expect(text(el)).toContain('L’administrateur et les managers de l’agence gèrent cette diffusion.');
@@ -89,8 +94,8 @@ describe('Paramètres — intégrations', () => {
     expect(text(el)).toContain('Non activé');
   });
 
-  it('affiche l’adresse d’un flux actif et sa dernière lecture', () => {
-    const el = create().nativeElement as HTMLElement;
+  it('affiche l’adresse d’un flux actif et sa dernière lecture', async () => {
+    const el = (await create()).nativeElement as HTMLElement;
     const input = el.querySelector('#in-url-mubawab') as HTMLInputElement;
     expect(input.value).toBe('https://afroware.app/api/v1/portal/feeds/abc.xml');
     expect(input.readOnly).toBe(true);
@@ -98,8 +103,8 @@ describe('Paramètres — intégrations', () => {
     expect(text(el)).toContain('Actif');
   });
 
-  it('crée une adresse d’un clic, mais demande confirmation pour la remplacer', () => {
-    const fixture = create();
+  it('crée une adresse d’un clic, mais demande confirmation pour la remplacer', async () => {
+    const fixture = await create();
     const cmp = fixture.componentInstance;
     cmp.renew('avito');
     http.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/integrations/avito/feed')
@@ -119,6 +124,26 @@ describe('Paramètres — intégrations', () => {
     cmp.confirm('ical');
     http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/integrations/ical/feed').flush(MANAGER);
     http.verify();
+  });
+
+  it('montre l’onglet « Agence » à un manager, pas à un agent', async () => {
+    const manager = (await create()).nativeElement as HTMLElement;
+    expect(text(manager)).toContain('Mes connexions');
+    expect(text(manager)).toContain('Agence');
+    TestBed.resetTestingModule();
+    const agent = (await create(MANAGER, 'AGENT')).nativeElement as HTMLElement;
+    expect(agent.querySelector('ds-tabs')).toBeNull();
+  });
+
+  it('ouvre l’onglet « Agence » depuis l’adresse', async () => {
+    const el = (await create(MANAGER, 'ADMIN', '/?onglet=agence')).nativeElement as HTMLElement;
+    expect(el.querySelector('app-integration-agency')).not.toBeNull();
+    expect(el.querySelector('app-integration-apps')).toBeNull();
+  });
+
+  it('dit le résultat du retour de l’éditeur', async () => {
+    const el = (await create(MANAGER, 'AGENT', '/?connexion=deja-relie')).nativeElement as HTMLElement;
+    expect(text(el)).toContain('Ce compte est déjà relié par un autre membre de l’agence.');
   });
 
   it('donne un libellé aux statuts de modèle et aux délais', () => {
