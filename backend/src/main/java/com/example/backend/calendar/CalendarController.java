@@ -1,7 +1,10 @@
 package com.example.backend.calendar;
 
+import com.example.backend.integrations.connections.IntegrationConnectionService;
+import com.example.backend.integrations.connections.OAuthBrowserCookie;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -15,9 +18,12 @@ import org.springframework.web.bind.annotation.*;
 public class CalendarController {
 
     private final CalendarSyncService service;
+    private final IntegrationConnectionService integrations;
 
-    public CalendarController(CalendarSyncService service) {
+    public CalendarController(
+            CalendarSyncService service, IntegrationConnectionService integrations) {
         this.service = service;
+        this.integrations = integrations;
     }
 
     @GetMapping("/api/v1/calendar")
@@ -54,9 +60,11 @@ public class CalendarController {
     public ResponseEntity<Void> callback(
             @RequestParam(required = false) String code,
             @RequestParam(required = false) String state,
-            @RequestParam(required = false) String error) {
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(service.callback(code, state, error)))
-                .build();
+            @RequestParam(required = false) String error,
+            @CookieValue(name = OAuthBrowserCookie.NAME, required = false) String browser,
+            HttpServletResponse response) {
+        String back = service.callback(code, state, error, browser);
+        OAuthBrowserCookie.clear(response, integrations.secureCookie());
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(back)).build();
     }
 }

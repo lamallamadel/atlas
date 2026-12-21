@@ -2,9 +2,11 @@ package com.example.backend.integrations.connections;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,9 +30,11 @@ public class IntegrationOAuthCallbackController {
     public ResponseEntity<Void> callback(
             @RequestParam(required = false) String code,
             @RequestParam(required = false) String state,
-            @RequestParam(required = false) String error) {
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(service.callback(code, state, error)))
-                .build();
+            @RequestParam(required = false) String error,
+            @CookieValue(name = OAuthBrowserCookie.NAME, required = false) String browser,
+            HttpServletResponse response) {
+        String back = service.callback(code, state, error, browser);
+        OAuthBrowserCookie.clear(response, service.secureCookie());
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(back)).build();
     }
 }

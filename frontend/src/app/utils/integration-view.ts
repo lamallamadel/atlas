@@ -119,6 +119,7 @@ export const CONNECTION_OUTCOMES: Record<string, { text: string; ok: boolean }> 
   incomplete: { text: 'Application reliée, mais toutes les autorisations n’ont pas été accordées : complétez-les depuis sa carte.', ok: false },
   refus: { text: 'Connexion annulée : l’accès n’a pas été accordé.', ok: false },
   expiree: { text: 'Le lien de connexion a expiré. Recommencez depuis la carte de l’application.', ok: false },
+  'autre-navigateur': { text: 'Le consentement a été donné dans un autre navigateur que celui qui a lancé la connexion : rien n’a été relié. Recommencez depuis ce navigateur.', ok: false },
   'deja-relie': { text: 'Ce compte est déjà relié par un autre membre de l’agence.', ok: false },
   indisponible: { text: 'Cette application n’est pas disponible pour vous en ce moment.', ok: false },
   erreur: { text: 'La connexion a échoué. Réessayez dans un instant.', ok: false },

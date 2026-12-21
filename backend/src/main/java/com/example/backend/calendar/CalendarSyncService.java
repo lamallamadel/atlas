@@ -186,8 +186,8 @@ public class CalendarSyncService implements IntegrationCloseHook {
 
     /** Ancienne adresse de retour : traitée par le socle (retirée au lot 1.6). */
     @Transactional
-    public String callback(String code, String state, String error) {
-        return integrations.callback(code, state, error);
+    public String callback(String code, String state, String error, String browser) {
+        return integrations.callback(code, state, error, browser);
     }
 
     @Transactional

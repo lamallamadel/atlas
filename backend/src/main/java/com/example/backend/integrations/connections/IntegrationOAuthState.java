@@ -9,6 +9,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
 
@@ -47,6 +49,10 @@ public class IntegrationOAuthState extends BaseEntity {
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
+    /** Empreinte du secret posé dans le navigateur qui a demandé la connexion. */
+    @Column(name = "browser_hash", length = 64)
+    private String browserHash;
+
     protected IntegrationOAuthState() {}
 
     public IntegrationOAuthState(
@@ -56,6 +62,7 @@ public class IntegrationOAuthState extends BaseEntity {
             IntegrationProduct product,
             ScopeLevel scopeLevel,
             String stateHash,
+            String browserHash,
             LocalDateTime expiresAt) {
         setOrgId(orgId);
         this.userId = userId;
@@ -63,7 +70,17 @@ public class IntegrationOAuthState extends BaseEntity {
         this.product = product;
         this.scopeLevel = scopeLevel;
         this.stateHash = stateHash;
+        this.browserHash = browserHash;
         this.expiresAt = expiresAt;
+    }
+
+    /** Le retour arrive dans le navigateur qui a demandé la connexion (empreintes égales). */
+    public boolean sameBrowser(String hash) {
+        return browserHash != null
+                && hash != null
+                && MessageDigest.isEqual(
+                        browserHash.getBytes(StandardCharsets.US_ASCII),
+                        hash.getBytes(StandardCharsets.US_ASCII));
     }
 
     /** L'état n'a pas expiré et a été émis pour ce membre. */

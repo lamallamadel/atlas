@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -70,18 +71,41 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
 
     /** Le membre relie Notion par les routes ; renvoie l'id de la connexion. */
     private Long link(String sub, String code) throws Exception {
-        String body =
+        jakarta.servlet.http.Cookie browser =
                 as(post(BASE + APP + "/connect"), sub, "AGENT")
                         .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getCookie(OAuthBrowserCookie.NAME);
+        assertThat(browser).isNotNull();
+        String body =
+                as(post(BASE + APP + "/connect"), sub, "AGENT")
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
         Matcher m = STATE.matcher(json.readTree(body).get("authorizationUrl").asText());
         assertThat(m.find()).isTrue();
+        // Sans le cookie de son propre départ, le retour ne relie rien.
         mockMvc.perform(
                         get(IntegrationConnectionService.CALLBACK_PATH)
                                 .param("code", code)
-                                .param("state", m.group(1)))
+                                .param("state", m.group(1))
+                                .cookie(browser))
+                .andExpect(
+                        header().string(
+                                        "Location",
+                                        org.hamcrest.Matchers.containsString(
+                                                "connexion=autre-navigateur")));
+        MockHttpServletResponse started =
+                as(post(BASE + APP + "/connect"), sub, "AGENT").andReturn().getResponse();
+        m = STATE.matcher(json.readTree(started.getContentAsString()).get("authorizationUrl")
+                .asText());
+        assertThat(m.find()).isTrue();
+        mockMvc.perform(
+                        get(IntegrationConnectionService.CALLBACK_PATH)
+                                .param("code", code)
+                                .param("state", m.group(1))
+                                .cookie(started.getCookie(OAuthBrowserCookie.NAME)))
                 .andExpect(status().isFound())
                 .andExpect(
                         header().string(
