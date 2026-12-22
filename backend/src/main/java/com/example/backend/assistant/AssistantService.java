@@ -1,6 +1,7 @@
 package com.example.backend.assistant;
 
 import com.example.backend.assistant.AssistantBrainClient.Message;
+import com.example.backend.assistant.AssistantBrainClient.Tool;
 import com.example.backend.assistant.AssistantBrainClient.ToolCall;
 import com.example.backend.assistant.AssistantBrainClient.TurnRequest;
 import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
@@ -16,9 +17,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
@@ -50,7 +53,11 @@ public class AssistantService {
             String role,
             String content,
             List<String> consulted,
-            LocalDateTime createdAt) {}
+            LocalDateTime createdAt,
+            List<AssistantActions.ActionView> actions) {}
+
+    /** Dossier ou annonce cité avec @ dans la question. */
+    public record Mention(String type, Long id) {}
 
     public record ConversationView(Long id, String title, LocalDateTime updatedAt) {}
 
@@ -62,6 +69,8 @@ public class AssistantService {
     private final AssistantMessageRepository messages;
     private final AssistantBrainClient brain;
     private final AssistantTools tools;
+    private final AssistantActions actions;
+    private final AssistantActionRepository actionRows;
     private final DossierService dossiers;
     private final AnnonceService annonces;
     private final TransactionTemplate tx;
@@ -72,6 +81,8 @@ public class AssistantService {
             AssistantMessageRepository messages,
             AssistantBrainClient brain,
             AssistantTools tools,
+            AssistantActions actions,
+            AssistantActionRepository actionRows,
             DossierService dossiers,
             AnnonceService annonces,
             TransactionTemplate tx) {
@@ -79,6 +90,8 @@ public class AssistantService {
         this.messages = messages;
         this.brain = brain;
         this.tools = tools;
+        this.actions = actions;
+        this.actionRows = actionRows;
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.tx = tx;
@@ -94,11 +107,15 @@ public class AssistantService {
 
     public ConversationDetail get(Long id) {
         AssistantConversation c = own(id);
+        Map<Long, List<AssistantActions.ActionView>> cards = new HashMap<>();
+        for (AssistantAction a : actionRows.findByConversationIdOrderByIdAsc(c.getId())) {
+            cards.computeIfAbsent(a.getMessageId(), k -> new ArrayList<>()).add(actions.view(a));
+        }
         return new ConversationDetail(
                 c.getId(),
                 c.getTitle(),
                 messages.findByConversationIdOrderByIdAsc(c.getId()).stream()
-                        .map(AssistantService::view)
+                        .map(m -> view(m, cards.getOrDefault(m.getId(), List.of())))
                         .toList());
     }
 
@@ -115,6 +132,7 @@ public class AssistantService {
         tx.executeWithoutResult(
                 s -> {
                     AssistantConversation c = own(id);
+                    actionRows.deleteByConversation(c.getId());
                     messages.deleteByConversation(c.getId());
                     conversations.delete(c);
                     conversations.flush();
@@ -122,7 +140,7 @@ public class AssistantService {
     }
 
     /** Pose une question ; crée la conversation si {@code conversationId} est absent. */
-    public Reply ask(Long conversationId, String text, PageContext page) {
+    public Reply ask(Long conversationId, String text, PageContext page, List<Mention> mentions) {
         String question = text.trim();
         List<Message> transcript = new ArrayList<>();
         if (conversationId != null) {
@@ -139,10 +157,13 @@ public class AssistantService {
         transcript.add(Message.user(question));
 
         Set<String> consulted = new LinkedHashSet<>();
+        List<AssistantActions.Proposal> proposals = new ArrayList<>();
+        List<Tool> offered = new ArrayList<>(tools.available());
+        offered.addAll(actions.tools());
         String answer = null;
         for (int turn = 0; turn < MAX_TURNS && answer == null; turn++) {
             TurnResponse r =
-                    brain.turn(new TurnRequest(transcript, tools.available(), context(page)))
+                    brain.turn(new TurnRequest(transcript, offered, context(page, mentions)))
                             .orElseThrow(AssistantService::unavailable);
             List<ToolCall> calls = r.toolCalls() == null ? List.of() : r.toolCalls();
             if (calls.isEmpty()) {
@@ -151,9 +172,15 @@ public class AssistantService {
             }
             transcript.add(Message.assistant(r.text(), calls));
             for (ToolCall call : calls) {
-                consulted.add(call.name());
-                transcript.add(
-                        Message.tool(call.id(), result(tools.run(call.name(), call.input()))));
+                // « A consulté » ne liste que les lectures ; une carte se montre elle-même.
+                if (!AssistantActions.NAMES.contains(call.name())) {
+                    consulted.add(call.name());
+                }
+                Object out =
+                        AssistantActions.NAMES.contains(call.name())
+                                ? propose(call, proposals)
+                                : tools.run(call.name(), call.input());
+                transcript.add(Message.tool(call.id(), result(out)));
             }
         }
         if (answer == null || answer.isBlank()) {
@@ -174,13 +201,50 @@ public class AssistantService {
                                     AssistantMessage.ASSISTANT,
                                     finalAnswer,
                                     String.join(",", consulted));
-                    return new Reply(view(c), view(q), view(a));
+                    List<AssistantActions.ActionView> cards = new ArrayList<>();
+                    for (AssistantActions.Proposal p : proposals) {
+                        cards.add(
+                                actions.view(actions.store(p, c.getId(), a.getId(), c.getOrgId())));
+                    }
+                    return new Reply(view(c), view(q, List.of()), view(a, cards));
                 });
     }
 
     // ------------------------------------------------------------------
 
-    private String context(PageContext page) {
+    /**
+     * Prépare une carte ; rien n'est fait. Le modèle apprend que l'utilisateur doit confirmer, et
+     * jamais n'annonce l'action comme faite.
+     */
+    private Object propose(ToolCall call, List<AssistantActions.Proposal> proposals) {
+        if (proposals.size() >= AssistantActions.MAX_PER_ANSWER) {
+            return Map.of(
+                    "erreur",
+                    "Trois cartes au plus par réponse. Demande à l'utilisateur de confirmer celles-ci d'abord.");
+        }
+        if (!AssistantActions.NAMES.contains(call.name())) {
+            return Map.of("erreur", "Outil non disponible pour cet utilisateur.");
+        }
+        try {
+            AssistantActions.Proposal p =
+                    actions.propose(call.name(), call.input() == null ? Map.of() : call.input());
+            proposals.add(p);
+            return Map.of(
+                    "carte",
+                    proposals.size(),
+                    "resume",
+                    p.summary(),
+                    "etat",
+                    "Carte montrée à l'utilisateur. Rien n'est fait tant qu'il n'a pas cliqué sur"
+                            + " « Confirmer » ; dis-lui de vérifier la carte, ne dis pas que c'est fait.");
+        } catch (IllegalArgumentException e) {
+            return Map.of("erreur", e.getMessage());
+        } catch (RuntimeException e) {
+            return Map.of("erreur", "Introuvable, ou hors de vos droits.");
+        }
+    }
+
+    private String context(PageContext page, List<Mention> mentions) {
         StringBuilder sb = new StringBuilder();
         sb.append("Nous sommes le ")
                 .append(LocalDateTime.now(MOROCCO).format(TODAY))
@@ -193,6 +257,13 @@ public class AssistantService {
                                 : AccessPolicy.isManagerOrAdmin() ? ", manager." : ", agent.")
                 .append('\n');
         pageLabel(page).ifPresent(l -> sb.append("Page ouverte : ").append(l).append('\n'));
+        if (mentions != null) {
+            mentions.stream()
+                    .limit(5)
+                    .map(m -> pageLabel(new PageContext(m.type(), m.id())))
+                    .flatMap(Optional::stream)
+                    .forEach(l -> sb.append("Cité par l'utilisateur : ").append(l).append('\n'));
+        }
         return sb.toString();
     }
 
@@ -291,7 +362,7 @@ public class AssistantService {
         return new ConversationView(c.getId(), c.getTitle(), c.getUpdatedAt());
     }
 
-    private static MessageView view(AssistantMessage m) {
+    private static MessageView view(AssistantMessage m, List<AssistantActions.ActionView> cards) {
         List<String> used =
                 m.getTools() == null
                         ? List.of()
@@ -299,6 +370,7 @@ public class AssistantService {
                                 .map(t -> AssistantTools.LABELS.getOrDefault(t, t))
                                 .distinct()
                                 .toList();
-        return new MessageView(m.getId(), m.getRole(), m.getContent(), used, m.getCreatedAt());
+        return new MessageView(
+                m.getId(), m.getRole(), m.getContent(), used, m.getCreatedAt(), cards);
     }
 }

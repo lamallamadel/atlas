@@ -1,6 +1,6 @@
 # Assistant Atlas IA : refonte
 
-État au 2026-12-22. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
+État au 2026-12-22 : étapes 1 (lecture) et 2 (actions confirmées) construites. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
 « Atlas, poste de travail du dossier », rangée « L'assistant Atlas IA »). Fonctions IA en général :
 `02_fonctionnel/specs/SF-10_assistants_ia.md`.
 
@@ -25,7 +25,7 @@ clic de confirmation.**
 | Historique avec recherche | Conversations par utilisateur, recherche, renommer, supprimer | Repris (étape 1) |
 | Compétences activables | Compétences immobilières, activées par l'administrateur | Repris (étape 3) |
 | Tâches programmées | Brief du matin, préparation de visite, relances en retard | Repris (étape 4) |
-| Gmail, agenda, pièce jointe, @mention | Agenda déjà connecté, @ pour citer, pièce jointe | En partie (étapes 2 et 5) |
+| Gmail, agenda, pièce jointe, @mention | Agenda déjà connecté, @ pour citer un dossier ou une annonce (étape 2), pièce jointe (étape 5) | En partie |
 | WhatsApp, Telegram, Slack | Brief et réponses par WhatsApp à l'agent | Plus tard |
 | Notetaker, agents autonomes | Pas d'enregistrement d'appel | Pas prévu |
 
@@ -76,17 +76,37 @@ le serveur répond alors 503 `ASSISTANT_UNAVAILABLE`.
 | `chercher_biens` | `AnnonceService.list` | Lecture | 1 |
 | `agenda` | `AppointmentService.listByDossier` | Lecture | 1 |
 | `chiffres_agence` (manager, administrateur) | `ReportingService` | Lecture | 1 |
+| `lire_dossier` donne aussi `passages_possibles` | `DossierService.transitions` | Lecture | 2 |
+| `proposer_whatsapp` | `DossierWhatsAppService.reply` (fenêtre de 24 h, accord « suivi du dossier ») | Carte, puis écriture confirmée | 2 |
+| `proposer_tache` | `TaskService.create` (pour l'utilisateur) | Carte, puis écriture confirmée | 2 |
+| `proposer_rendez_vous` | `AppointmentService.create` | Carte, puis écriture confirmée | 2 |
+| `proposer_statut` | `StatusChangeApprovalService` puis `DossierService.patchStatus` | Carte, puis écriture confirmée | 2 |
 | Relances et score d'un dossier | Prochaines actions, score de conversion | Lecture | 3 |
 | Biens pour un client | `brain/match` | Lecture | 3 |
-| Rédiger un message, une description, des clauses | Modèles, `brain/document` | Brouillon | 2 |
-| Envoyer un message ; créer dossier, tâche, rendez-vous ; changer un statut | Routes existantes | Écriture confirmée | 2 |
+| Rédiger une description, des clauses ; créer un dossier ; e-mail et SMS | `brain/document`, routes existantes | Carte | 3 |
 
 Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modèle.
 
+### Cartes d'action (étape 2)
+
+- Un outil `proposer_*` vérifie ce qu'il peut tout de suite (dossier lisible, passage permis depuis le
+  statut actuel, raison de perte connue, fenêtre WhatsApp ouverte, date à venir) et prépare une carte ;
+  le modèle reçoit « carte montrée, rien n'est fait ». Trois cartes au plus par réponse.
+- La carte dit ce qui sera fait ; le texte d'un message ou d'une tâche se corrige avant. « Confirmer »
+  (`POST /api/v1/assistant/actions/{id}/confirm`, auteur seulement, sinon 404) passe par le service de
+  l'écran ; « Annuler » ne fait rien d'autre. Une carte traitée ne se rejoue pas (409).
+- Un refus au moment du clic (accord du client, fenêtre fermée depuis, passage devenu impossible) laisse
+  la carte proposée avec sa raison. Agence en lecture seule : 402 avant tout. Passage soumis à
+  validation : la carte part en demande au manager.
+- `@` dans la saisie propose les dossiers et annonces ; ceux choisis partent avec la question
+  (`mentions`, 5 au plus) et ne sont donnés au modèle que si l'utilisateur peut les lire.
+
 ### Données
 
-`assistant_conversation` (agence, utilisateur, titre) et `assistant_message` (rôle, texte, outils
-consultés), filtrées par agence et lisibles par leur seul auteur. Plus tard : `assistant_schedule`,
+`assistant_conversation` (agence, utilisateur, titre), `assistant_message` (rôle, texte, outils
+consultés) et `assistant_action` (V216 : type, dossier, ce qui sera fait, résumé, état PROPOSEE /
+FAITE / ANNULEE, résultat ou raison du refus), filtrées par agence (et « mes dossiers » pour les
+cartes) et lisibles par leur seul auteur. Plus tard : `assistant_schedule`,
 réglages des compétences dans `organization_settings`. Module `module.assistant`.
 
 ## 5. Sécurité, confidentialité, coûts

@@ -10,10 +10,13 @@ import { DsIconComponent } from '../design-system/icons/ds-icon.component';
 import {
   AssistantApiService,
   AssistantConversation,
+  AssistantAction,
+  AssistantMention,
   AssistantMessage,
   AssistantPage,
 } from '../services/assistant-api.service';
 import { AssistantService } from '../services/assistant.service';
+import { AssistantActionCardComponent } from './assistant-action-card.component';
 import { assistantHtml, assistantPageOf } from '../utils/assistant-text';
 
 interface ShownMessage extends AssistantMessage {
@@ -24,10 +27,10 @@ interface ShownMessage extends AssistantMessage {
 const SUGGESTIONS = [
   'Quels dossiers n’ont pas eu de contact depuis une semaine ?',
   'Qu’ai-je à l’agenda demain ?',
-  'Quelles annonces à Tanger sont publiées sous 1 500 000 MAD ?',
+  'Crée-moi une tâche pour rappeler mes nouveaux clients demain',
 ];
 const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
-  dossier: ['Résume ce dossier', 'Quels biens correspondent à ce client ?', 'Quelle est la prochaine étape ?'],
+  dossier: ['Résume ce dossier', 'Prépare une relance WhatsApp', 'Planifie une visite demain à 10 h'],
   annonce: ['Résume cette annonce', 'Combien de dossiers sont liés à ce bien ?'],
 };
 
@@ -39,7 +42,7 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
 @Component({
   selector: 'app-assistant-panel',
   standalone: true,
-  imports: [FormsModule, DsButtonComponent, DsIconComponent],
+  imports: [FormsModule, DsButtonComponent, DsIconComponent, AssistantActionCardComponent],
   template: `
     @if (!service.open()) {
       <button type="button" class="assistant-pill" (click)="service.openPanel()" aria-keyshortcuts="Alt+A"
@@ -107,7 +110,7 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
             @if (messages().length === 0) {
               <div class="assistant-empty">
                 <p class="assistant-hello">Bonjour, que voulez-vous savoir ?</p>
-                <p class="assistant-muted">Atlas IA lit vos dossiers, annonces, agenda et chiffres, avec vos droits. Il n’envoie et ne modifie rien.</p>
+                <p class="assistant-muted">Atlas IA lit vos dossiers, annonces, agenda et chiffres, avec vos droits. Il prépare messages, tâches et rendez-vous : rien n’est fait sans votre confirmation.</p>
                 <ul class="assistant-suggestions" aria-label="Questions proposées">
                   @for (s of suggestions(); track s) {
                     <li><button type="button" class="suggestion" (click)="ask(s)">{{ s }}</button></li>
@@ -124,6 +127,9 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
                   @if (m.consulted.length) {
                     <p class="msg-consulted">A consulté : {{ m.consulted.join(', ') }}</p>
                   }
+                  @for (card of m.actions ?? []; track card.id) {
+                    <app-assistant-action-card [action]="card" (changed)="updateCard($event)"></app-assistant-action-card>
+                  }
                 </div>
               }
             }
@@ -136,19 +142,45 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
           </div>
 
           <form class="assistant-input" (ngSubmit)="ask(text)">
-            @if (page(); as p) {
-              <span class="assistant-chip">
-                {{ p.type === 'dossier' ? 'Dossier' : 'Annonce' }} n° {{ p.id }}
-                <button type="button" class="chip-remove" (click)="pageDismissed.set(true)"
-                  aria-label="Ne pas utiliser cette page comme contexte">
-                  <ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon>
-                </button>
-              </span>
+            @if (page() || mentions().length) {
+              <div class="assistant-chips">
+                @if (page(); as p) {
+                  <span class="assistant-chip">
+                    {{ p.type === 'dossier' ? 'Dossier' : 'Annonce' }} n° {{ p.id }}
+                    <button type="button" class="chip-remove" (click)="pageDismissed.set(true)"
+                      aria-label="Ne pas utiliser cette page comme contexte">
+                      <ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon>
+                    </button>
+                  </span>
+                }
+                @for (m of mentions(); track m.type + m.id) {
+                  <span class="assistant-chip">
+                    &#64;{{ m.label }}
+                    <button type="button" class="chip-remove" (click)="removeMention(m)" [attr.aria-label]="'Retirer ' + m.label">
+                      <ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon>
+                    </button>
+                  </span>
+                }
+              </div>
+            }
+            @if (mentionOptions().length) {
+              <ul class="mention-list" role="listbox" id="assistant-mentions" aria-label="Citer un dossier ou une annonce">
+                @for (o of mentionOptions(); track o.type + o.id; let i = $index) {
+                  <li role="option" [attr.aria-selected]="i === mentionIndex()" [id]="'mention-' + i"
+                    [class.mention--active]="i === mentionIndex()" tabindex="-1" (mousedown)="$event.preventDefault()"
+                    (click)="pickMention(o)" (keydown.enter)="pickMention(o)">
+                    <span class="mention-type">{{ o.type === 'dossier' ? 'Dossier' : 'Annonce' }}</span> {{ o.label }}
+                  </li>
+                }
+              </ul>
             }
             <div class="assistant-row">
               <label class="sr-only" for="assistant-text">Votre question</label>
               <textarea id="assistant-text" #input [(ngModel)]="text" name="text" rows="2" maxlength="4000"
-                placeholder="Demander, chercher, analyser…" (keydown.enter)="onEnter($event)"></textarea>
+                placeholder="Demander, préparer, analyser… @ pour citer un dossier" (ngModelChange)="onTextChange()"
+                (keydown)="onKeydown($event)" role="combobox" aria-autocomplete="list"
+                [attr.aria-expanded]="mentionOptions().length > 0" aria-controls="assistant-mentions"
+                [attr.aria-activedescendant]="mentionOptions().length ? 'mention-' + mentionIndex() : null"></textarea>
               <ds-button nativeType="submit" variant="copper" size="sm" ariaLabel="Envoyer" [disabled]="busy() || !text.trim()">
                 <ds-icon name="send" [size]="16"></ds-icon>
               </ds-button>
@@ -224,9 +256,15 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
     }
 
     .assistant-input { border-top: 1px solid var(--ds-divider); padding: var(--ds-space-3, 12px) var(--ds-space-4, 16px); display: grid; gap: var(--ds-space-2, 8px); }
+    .assistant-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mention-list { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md, 8px);
+      background: var(--ds-surface); box-shadow: var(--ds-shadow-lg); max-height: 220px; overflow-y: auto; }
+    .mention-list li { padding: 8px 10px; border-radius: var(--ds-radius-sm, 6px); cursor: pointer; font-size: var(--ds-text-sm, 14px); color: var(--ds-text); }
+    .mention-list li.mention--active, .mention-list li:hover { background: var(--ds-primary-subtle); }
+    .mention-type { font-size: var(--ds-text-xs, 12px); color: var(--ds-text-muted); margin-right: 6px; }
     .assistant-chip {
       justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px;
-      border-radius: 999px; background: var(--ds-primary-subtle); color: var(--ds-primary); font-size: var(--ds-text-xs, 12px); font-weight: 600;
+      border-radius: 999px; background: var(--ds-primary-subtle); color: var(--ds-text); font-size: var(--ds-text-xs, 12px); font-weight: 600;
     }
     .chip-remove { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
     .assistant-row { display: flex; align-items: flex-end; gap: var(--ds-space-2, 8px); }
@@ -289,6 +327,12 @@ export class AssistantPanelComponent implements OnDestroy {
     return p ? SUGGESTIONS_PAGE[p.type] : SUGGESTIONS;
   });
 
+  readonly mentions = signal<AssistantMention[]>([]);
+  readonly mentionOptions = signal<AssistantMention[]>([]);
+  readonly mentionIndex = signal(0);
+  private mentionQuery = '';
+  private mentionTimer: ReturnType<typeof setTimeout> | null = null;
+
   text = '';
   renameText = '';
   private readonly subs = new Subscription();
@@ -315,6 +359,7 @@ export class AssistantPanelComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.subs.unsubscribe();
     if (this.searchTimer) clearTimeout(this.searchTimer);
+    if (this.mentionTimer) clearTimeout(this.mentionTimer);
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -322,15 +367,78 @@ export class AssistantPanelComponent implements OnDestroy {
     if (event.altKey && (event.key === 'a' || event.key === 'A')) {
       event.preventDefault();
       this.service.togglePanel();
-    } else if (event.key === 'Escape' && this.service.open()) {
+    } else if (event.key === 'Escape' && this.service.open() && !event.defaultPrevented) {
       this.service.closePanel();
     }
   }
 
-  onEnter(event: Event): void {
-    if ((event as KeyboardEvent).shiftKey) return;
-    event.preventDefault();
-    this.ask(this.text);
+  onKeydown(event: KeyboardEvent): void {
+    const options = this.mentionOptions();
+    if (options.length) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        this.mentionIndex.set((this.mentionIndex() + step + options.length) % options.length);
+        return;
+      }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        this.pickMention(options[this.mentionIndex()]);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        this.mentionOptions.set([]);
+        return;
+      }
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      this.ask(this.text);
+    }
+  }
+
+  /** « @mot » en fin de saisie : propose les dossiers et annonces qui correspondent. */
+  onTextChange(): void {
+    const m = /(?:^|\s)@([^\s@]{2,40})$/.exec(this.text);
+    if (this.mentionTimer) clearTimeout(this.mentionTimer);
+    if (!m) {
+      this.mentionQuery = '';
+      this.mentionOptions.set([]);
+      return;
+    }
+    const q = m[1];
+    this.mentionQuery = q;
+    this.mentionTimer = setTimeout(() => {
+      this.api.mentionCandidates(q).subscribe((list) => {
+        if (this.mentionQuery !== q) return;
+        const taken = new Set(this.mentions().map((x) => x.type + x.id));
+        this.mentionOptions.set(list.filter((x) => !taken.has(x.type + x.id)).slice(0, 8));
+        this.mentionIndex.set(0);
+      });
+    }, 200);
+  }
+
+  pickMention(option: AssistantMention): void {
+    this.text = this.text.replace(/@[^\s@]*$/, '@' + option.label + ' ');
+    if (this.mentions().length < 5) this.mentions.update((list) => [...list, option]);
+    this.mentionOptions.set([]);
+    this.mentionQuery = '';
+    setTimeout(() => this.input()?.nativeElement.focus());
+  }
+
+  removeMention(option: AssistantMention): void {
+    this.mentions.update((list) => list.filter((x) => !(x.type === option.type && x.id === option.id)));
+  }
+
+  /** Une carte confirmée ou annulée remplace l'ancienne dans la conversation. */
+  updateCard(updated: AssistantAction): void {
+    this.messages.update((list) =>
+      list.map((m) => (m.actions?.some((a) => a.id === updated.id)
+        ? { ...m, actions: m.actions.map((a) => (a.id === updated.id ? updated : a)) }
+        : m)),
+    );
   }
 
   ask(raw: string): void {
@@ -342,7 +450,9 @@ export class AssistantPanelComponent implements OnDestroy {
     const pendingId = -Date.now();
     this.messages.update((list) => [...list, this.shown({ id: pendingId, role: 'USER', content: question, consulted: [], createdAt: '' })]);
     this.scrollDown();
-    this.api.ask(question, this.conversationId(), this.page()).subscribe({
+    const cited = this.mentions();
+    this.mentions.set([]);
+    this.api.ask(question, this.conversationId(), this.page(), cited).subscribe({
       next: (reply) => {
         this.conversationId.set(reply.conversation.id);
         this.messages.update((list) => [...list.filter((m) => m.id !== pendingId), this.shown(reply.question), this.shown(reply.answer)]);
@@ -352,6 +462,7 @@ export class AssistantPanelComponent implements OnDestroy {
       error: (err: HttpErrorResponse) => {
         this.messages.update((list) => list.filter((m) => m.id !== pendingId));
         this.text = question;
+        this.mentions.set(cited);
         this.error.set(this.errorText(err));
         this.busy.set(false);
       },

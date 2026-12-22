@@ -1,3 +1,13 @@
+# Changelog — v0.95-assistant-atlas-ia-etape-2-2026-12-22
+
+**Atlas IA, étape 2 : l'assistant prépare messages WhatsApp, tâches, rendez-vous et changements de statut ; rien n'est fait sans le clic « Confirmer ».** Migration V216.
+
+- **Cartes** : `proposer_whatsapp`, `proposer_tache`, `proposer_rendez_vous`, `proposer_statut` vérifient la demande et montrent une carte (trois au plus par réponse). Le texte d'un message ou d'une tâche se corrige avant de confirmer. La confirmation passe par le service de l'écran : fenêtre WhatsApp de 24 h et accord du client, validation d'un manager, agence en lecture seule (402). Un refus garde la carte ouverte avec sa raison ; une carte traitée ne se rejoue pas.
+- **Droits** : seul l'auteur de la conversation confirme ou annule (404 pour un collègue ou une autre agence) ; table `assistant_action` filtrée par agence et par « mes dossiers ».
+- **@** : citer un dossier ou une annonce dans la question ; le modèle ne le reçoit que si l'utilisateur peut le lire. `lire_dossier` donne les passages de statut permis.
+- **Brain** : la consigne interdit d'annoncer une action comme faite.
+- **Tests** : `AssistantActionsBackendE2ETest` (12 cas), Vitest de la carte et de la mention, parcours 27.
+
 # Changelog — v0.94-assistant-atlas-ia-etape-1-2026-12-22
 
 **Atlas IA, étape 1 : un assistant qui lit les données de l’agence avec les droits de chacun, et garde ses conversations.** Migration V210.

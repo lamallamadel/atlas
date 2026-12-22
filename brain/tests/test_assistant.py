@@ -97,3 +97,10 @@ def test_format_openai_pour_cerebras():
     assert out[0] == {"role": "system", "content": "S"}
     assert json.loads(out[2]["tool_calls"][0]["function"]["arguments"]) == {"n": 1}
     assert out[3] == {"role": "tool", "tool_call_id": "a", "content": "{}"}
+
+
+def test_la_consigne_interdit_d_annoncer_une_action_faite():
+    from assistant.turn import SYSTEM
+
+    assert "proposer_" in SYSTEM
+    assert "Ne dis jamais que c'est envoyé" in SYSTEM

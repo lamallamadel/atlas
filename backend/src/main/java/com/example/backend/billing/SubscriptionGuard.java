@@ -35,10 +35,14 @@ public class SubscriptionGuard implements HandlerInterceptor {
                     "/api/user-preferences/",
                     "/api/v1/user/preferences",
                     "/api/v1/notifications",
-                    // Lectures faites en POST : question à l'assistant (qui ne fait que lire),
-                    // lien vers un tableau de bord ; une agence en lecture seule les garde.
+                    // Lectures faites en POST : question à l'assistant (qui ne fait que lire ou
+                    // proposer), lien vers un tableau de bord ; une agence en lecture seule les
+                    // garde. Confirmer une carte de l'assistant écrit : voir WRITING_EXCEPTIONS.
                     "/api/v1/assistant",
                     "/api/v1/analytics/metabase/");
+
+    /** Sous un préfixe ouvert, mais écrit : les actions confirmées de l'assistant. */
+    private static final List<String> WRITING_EXCEPTIONS = List.of("/api/v1/assistant/actions/");
 
     private final ObjectProvider<SubscriptionService> subscriptions;
 
@@ -70,6 +74,9 @@ public class SubscriptionGuard implements HandlerInterceptor {
                 || !WRITES.contains(method)
                 || !path.startsWith("/api/")) {
             return false;
+        }
+        if (WRITING_EXCEPTIONS.stream().anyMatch(path::startsWith)) {
+            return true;
         }
         return OPEN_PREFIXES.stream().noneMatch(path::startsWith);
     }

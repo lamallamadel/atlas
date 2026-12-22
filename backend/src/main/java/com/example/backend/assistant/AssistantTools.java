@@ -253,6 +253,28 @@ public class AssistantTools {
                         .stream()
                         .map(this::appointmentLine)
                         .toList());
+        // Pour proposer_statut : les seuls passages permis depuis le statut actuel.
+        m.put(
+                "passages_possibles",
+                dossiers.transitions(id).transitions().stream()
+                        .map(
+                                o -> {
+                                    Map<String, Object> t = new LinkedHashMap<>();
+                                    t.put("statut_code", o.statusCode());
+                                    t.put("libelle", o.label());
+                                    if (o.reasons() != null && !o.reasons().isEmpty()) {
+                                        t.put(
+                                                "raisons",
+                                                o.reasons().stream()
+                                                        .map(r -> r.code() + " : " + r.label())
+                                                        .toList());
+                                    }
+                                    if (o.needsApproval()) {
+                                        t.put("validation_manager", true);
+                                    }
+                                    return t;
+                                })
+                        .toList());
         m.values().removeIf(Objects::isNull);
         return m;
     }
@@ -365,15 +387,15 @@ public class AssistantTools {
 
     // ------------------------------------------------------------------ aides
 
-    private static Tool tool(String name, String description, Map<String, Object> properties) {
+    static Tool tool(String name, String description, Map<String, Object> properties) {
         return new Tool(name, description, Map.of("type", "object", "properties", properties));
     }
 
-    private static Map<String, Object> str(String d) {
+    static Map<String, Object> str(String d) {
         return Map.of("type", "string", "description", d);
     }
 
-    private static Map<String, Object> num(String d) {
+    static Map<String, Object> num(String d) {
         return Map.of("type", "integer", "description", d);
     }
 
@@ -381,7 +403,7 @@ public class AssistantTools {
         return Map.of("erreur", message);
     }
 
-    private static String text(Map<String, Object> in, String key) {
+    static String text(Map<String, Object> in, String key) {
         Object v = in.get(key);
         return v == null || v.toString().isBlank() ? null : v.toString().trim();
     }
