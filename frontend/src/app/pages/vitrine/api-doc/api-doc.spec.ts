@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ApiDocComponent } from './api-doc.component';
-import { API_EVENTS, API_ROUTES } from './api-doc.content';
+import { API_EVENTS, API_ROUTES, OAUTH_SCOPES } from './api-doc.content';
 import { VITRINE_ROUTES } from '../vitrine.routes';
 
 /** Les événements que le backend envoie vraiment (`publicapi/ApiEvent.TYPES`). */
+/** Les portées d'application du backend (`oauthapps/OAuthScope`, SF-28). */
+const OAUTH_SCOPE_VALUES = [
+  'dossiers.read', 'dossiers.write', 'annonces.read', 'appointments.read', 'webhooks.manage', 'offline_access',
+];
+
 const SENT_EVENTS = [
   'dossier.created', 'dossier.status_changed', 'appointment.scheduled', 'appointment.updated',
   'appointment.cancelled', 'message.received', 'annonce.published',
@@ -37,5 +42,16 @@ describe('Vitrine — documentation de l’API (SF-20, EX-API-016)', () => {
     expect(text).toContain('Paramètres → Accès API');
     // Les événements qu'Atlas n'envoie pas ne sont pas promis.
     expect(text).not.toMatch(/dossier\.updated|message\.sent|Zapier/);
+  });
+
+  it('documente les applications OAuth : portées du backend, une portée par route', () => {
+    const el = render();
+    expect(OAUTH_SCOPES.map((x) => x.value)).toEqual(OAUTH_SCOPE_VALUES);
+    for (const r of API_ROUTES) expect(OAUTH_SCOPE_VALUES).toContain(r.oauth);
+    expect(el.querySelectorAll('[data-testid="oauth-scope"]').length).toBe(OAUTH_SCOPE_VALUES.length);
+    const text = el.textContent ?? '';
+    expect(text).toContain('Paramètres → Applications');
+    expect(text).toContain('PKCE');
+    expect(text).toContain('client_credentials');
   });
 });

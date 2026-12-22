@@ -48,6 +48,8 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
         { path: 'notifications', label: 'Notifications', icon: 'bell' },
         { path: 'agenda', label: 'Agenda', icon: 'calendar' },
         { path: 'securite', label: 'Sécurité', icon: 'lock' },
+        // Applications tierces autorisées par le membre (SF-28).
+        { path: 'applications-autorisees', label: 'Applications autorisées', icon: 'check' },
       ],
     },
   ];
@@ -67,7 +69,10 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
   // Agenda personnel pour tous ; WhatsApp et diffusion des annonces gérés par les managers.
   const plateforme: SettingsLink[] = [{ path: 'integrations', label: 'Intégrations', icon: 'refresh' }];
   // Clés d'API et webhooks : elles ouvrent les données de l'agence, donc l'administrateur seul.
-  if (admin) plateforme.push({ path: 'api', label: 'Accès API', icon: 'code' });
+  if (admin) {
+    plateforme.push({ path: 'api', label: 'Accès API', icon: 'code' });
+    plateforme.push({ path: 'applications', label: 'Applications', icon: 'monitor' });
+  }
   groups.push({ label: 'Plateforme', links: plateforme });
   return groups;
 }

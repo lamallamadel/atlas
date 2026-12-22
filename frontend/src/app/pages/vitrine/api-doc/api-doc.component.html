@@ -14,6 +14,23 @@
     <li>Adresse de base : <code>{{ origin }}/api/public/v1</code>. Dans les exemples, <code>$ATLAS</code> vaut <code>{{ origin }}</code> et <code>$CLE</code> votre clé.</li>
   </ul>
 
+  <h2 id="ad-applications">Applications (OAuth 2.0)</h2>
+  <p>Une application peut aussi appeler l’API avec un jeton au lieu d’une clé : elle agit au nom d’un membre qui l’autorise, ou pour l’agence entière.</p>
+  <ul class="ad-list" role="list">
+    <li>L’administrateur déclare l’application dans <strong>Paramètres → Applications</strong> : nom, adresses de retour exactes (https), portées. Il reçoit un identifiant et un secret, affiché une fois.</li>
+    <li><strong>Au nom d’un membre</strong> (code d’autorisation avec PKCE S256) : l’application envoie le membre vers <code>{{ issuer }}/protocol/openid-connect/auth</code> ; il se connecte, voit ce qu’elle demande et l’accepte ; elle échange le code contre un jeton à <code>{{ issuer }}/protocol/openid-connect/token</code>. Elle ne voit que ce que le membre voit, avec son rôle.</li>
+    <li><strong>Pour l’agence</strong> (identifiants du client, <code>grant_type=client_credentials</code>) : même adresse de jeton, avec l’identifiant et le secret. Le jeton voit toute l’agence, dans les portées de l’application.</li>
+    <li>Chaque requête porte <code>Authorization: Bearer &lt;jeton&gt;</code>. Le jeton vaut 15 minutes ; avec <code>offline_access</code>, l’application le renouvelle sans redemander l’accord.</li>
+    <li>Chaque route ci-dessous indique sa portée. Une route sans portée (flux d’annonces, webhook de test) reste réservée aux clés.</li>
+    <li>Le membre retire son accord dans <strong>Paramètres → Applications autorisées</strong>, l’administrateur ceux de toute l’agence. Un accord retiré, un membre désactivé ou 90 jours sans usage font refuser les jetons (401).</li>
+    <li>Limite : 60 requêtes par minute pour chaque application et chaque agence.</li>
+  </ul>
+  <table class="ad-table">
+    <caption>Portées qu’une application peut demander</caption>
+    <thead><tr><th scope="col">Portée</th><th scope="col">Permet</th></tr></thead>
+    <tbody>@for (s of oauthScopes; track s.value) { <tr data-testid="oauth-scope"><td><code>{{ s.value }}</code></td><td>{{ s.label }}</td></tr> }</tbody>
+  </table>
+
   <h2 id="ad-erreurs">Réponses d’erreur</h2>
   <table class="ad-table">
     <thead><tr><th scope="col">Code</th><th scope="col">Signification</th></tr></thead>
@@ -27,7 +44,7 @@
   @for (r of routes; track r.method + r.path) {
     <article class="at-card ad-route" [id]="anchor(r.method + r.path)">
       <h3><span class="ad-method">{{ r.method }}</span> <code>{{ r.path }}</code></h3>
-      <p class="ad-summary">{{ r.summary }} · clé : {{ r.scope === 'Création' ? 'lire et créer' : 'lecture suffit' }}</p>
+      <p class="ad-summary">{{ r.summary }} · clé : {{ r.scope === 'Création' ? 'lire et créer' : 'lecture suffit' }} · application : <code>{{ r.oauth }}</code></p>
       <ul class="ad-list" role="list">@for (d of r.details; track $index) { <li>{{ d }}</li> }</ul>
       @if (r.request) { <p class="ad-label">Exemple</p><pre class="ad-code" tabindex="0"><code>{{ r.request }}</code></pre> }
       <p class="ad-label">Réponse</p><pre class="ad-code" tabindex="0"><code>{{ r.response }}</code></pre>

@@ -212,26 +212,31 @@ if [ "${CREATE_TEST_CLIENT:-0}" = "1" ]; then
 fi
 
 # ---------------------------------------------------------------- portées des applications
-# Applications privées d'agence (SF-28) : chaque client créé par Atlas peut demander ces portées ;
-# le texte est celui de l'écran de consentement. offline_access existe déjà dans Keycloak.
-scope_exists() {
-    "$KCADM" get client-scopes -r "$REALM" --fields name 2>/dev/null \
-        | grep -q "\"name\" : \"$1\""
+# Applications privées d'agence (SF-28) : chaque client créé par Atlas peut demander ces portées.
+# Le texte de l'écran de consentement est une clé du thème atlas (messages_fr|ar|en.properties),
+# donc traduit ; il est remis à jour sur une portée déjà créée. offline_access existe déjà.
+scope_id() {
+    "$KCADM" get client-scopes -r "$REALM" --fields id,name --format csv --noquotes 2>/dev/null \
+        | awk -F, -v n="$1" '$2 == n { print $1 }'
 }
 for entry in \
-    "dossiers.read|Lire et chercher vos dossiers" \
-    "dossiers.write|Créer des leads et ajouter des notes à vos dossiers" \
-    "annonces.read|Lire les annonces publiées de l'agence" \
-    "appointments.read|Lire les rendez-vous" \
-    "webhooks.manage|Recevoir les événements que ses autres accès permettent"; do
+    'dossiers.read|${atlasScopeDossiersRead}' \
+    'dossiers.write|${atlasScopeDossiersWrite}' \
+    'annonces.read|${atlasScopeAnnoncesRead}' \
+    'appointments.read|${atlasScopeAppointmentsRead}' \
+    'webhooks.manage|${atlasScopeWebhooksManage}'; do
     name="${entry%%|*}"
     text="${entry#*|}"
-    if ! scope_exists "$name"; then
+    id="$(scope_id "$name")"
+    if [ -z "$id" ]; then
         log "Portée ${name} créée."
         "$KCADM" create client-scopes -r "$REALM" \
             -s "name=${name}" -s protocol=openid-connect \
             -s 'attributes."include.in.token.scope"=true' \
             -s 'attributes."display.on.consent.screen"=true' \
+            -s "attributes.\"consent.screen.text\"=${text}" >/dev/null
+    else
+        "$KCADM" update "client-scopes/${id}" -r "$REALM" \
             -s "attributes.\"consent.screen.text\"=${text}" >/dev/null
     fi
 done
