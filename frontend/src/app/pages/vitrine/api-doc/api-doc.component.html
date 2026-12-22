@@ -1,0 +1,58 @@
+<section class="at-page-hero"><div class="at-container at-page-hero-content">
+  <p class="at-page-hero-eyebrow">Développeurs</p>
+  <h1 class="at-page-hero-title">L’API publique d’Atlas Immobilier</h1>
+  <p class="at-page-hero-lead">Reliez le site de l’agence, un formulaire ou un outil d’automatisation aux dossiers d’Atlas : créer des leads, lire les annonces publiées et les rendez-vous, recevoir les événements de l’agence.</p>
+</div></section>
+
+<section class="at-section"><div class="at-container ad-doc">
+  <h2 id="ad-cle">Clé et accès</h2>
+  <ul class="ad-list" role="list">
+    <li>L’administrateur de l’agence crée la clé dans <strong>Paramètres → Accès API</strong>. Elle n’est affichée qu’une fois ; Atlas ne garde qu’une empreinte.</li>
+    <li>Chaque requête porte l’en-tête <code>X-API-Key</code>. La clé donne accès à son agence seulement : aucune autre en-tête n’est nécessaire.</li>
+    <li>Une clé peut <strong>lire seulement</strong>, ou <strong>lire et créer</strong> des leads et des notes. Une création avec une clé de lecture répond 403.</li>
+    <li>Chaque clé a sa limite de requêtes par minute : 60 par défaut, jusqu’à 600 au palier Réseau. Les réponses portent <code>X-RateLimit-Limit</code> et <code>X-RateLimit-Remaining</code>.</li>
+    <li>Adresse de base : <code>{{ origin }}/api/public/v1</code>. Dans les exemples, <code>$ATLAS</code> vaut <code>{{ origin }}</code> et <code>$CLE</code> votre clé.</li>
+  </ul>
+
+  <h2 id="ad-erreurs">Réponses d’erreur</h2>
+  <table class="ad-table">
+    <thead><tr><th scope="col">Code</th><th scope="col">Signification</th></tr></thead>
+    <tbody>@for (e of errors; track e.code) { <tr><td><code>{{ e.code }}</code></td><td>{{ e.meaning }}</td></tr> }</tbody>
+  </table>
+
+  <h2 id="ad-routes">Routes</h2>
+  <nav aria-label="Routes de l’API" class="ad-toc">
+    <ul role="list">@for (r of routes; track r.method + r.path) { <li><a [routerLink]="[]" [fragment]="anchor(r.method + r.path)">{{ r.summary }}</a></li> }</ul>
+  </nav>
+  @for (r of routes; track r.method + r.path) {
+    <article class="at-card ad-route" [id]="anchor(r.method + r.path)">
+      <h3><span class="ad-method">{{ r.method }}</span> <code>{{ r.path }}</code></h3>
+      <p class="ad-summary">{{ r.summary }} · clé : {{ r.scope === 'Création' ? 'lire et créer' : 'lecture suffit' }}</p>
+      <ul class="ad-list" role="list">@for (d of r.details; track $index) { <li>{{ d }}</li> }</ul>
+      @if (r.request) { <p class="ad-label">Exemple</p><pre class="ad-code" tabindex="0"><code>{{ r.request }}</code></pre> }
+      <p class="ad-label">Réponse</p><pre class="ad-code" tabindex="0"><code>{{ r.response }}</code></pre>
+    </article>
+  }
+
+  <h2 id="ad-evenements">Événements (webhooks)</h2>
+  <ul class="ad-list" role="list">
+    <li>Abonnez une adresse à un événement avec <code>POST /webhooks</code>, ou depuis Paramètres → Accès API.</li>
+    <li>L’envoi part après l’enregistrement dans Atlas, en général dans les 10 secondes. Une opération annulée n’envoie rien.</li>
+    <li>Le contenu ne porte que des identifiants et les champs utiles : jamais le nom, le téléphone ou l’e-mail du contact. Lisez-les ensuite avec la clé.</li>
+    <li>Vérifiez la signature : <code>X-Webhook-Signature</code> est le HMAC-SHA256 du corps, avec le secret de l’abonnement, en Base64.</li>
+    <li>Répondez par un code 2xx. Sinon Atlas réessaie deux fois (après 1 puis 2 minutes). Après 50 échecs de suite, l’abonnement est mis en pause et l’administrateur prévenu.</li>
+  </ul>
+  <p class="ad-label">Exemple d’envoi</p>
+  <pre class="ad-code" tabindex="0"><code>{{ delivery }}</code></pre>
+
+  <table class="ad-table">
+    <thead><tr><th scope="col">Événement</th><th scope="col">Quand</th><th scope="col"><code>data</code></th></tr></thead>
+    <tbody>
+      @for (e of events; track e.name) {
+        <tr data-testid="api-event"><td><code>{{ e.name }}</code></td><td>{{ e.when }}</td><td><code class="ad-inline">{{ e.data }}</code></td></tr>
+      }
+    </tbody>
+  </table>
+
+  <p class="ad-more">Pour les intégrations prêtes à l’emploi (WhatsApp, Mubawab, Avito, agendas), voir <a routerLink="/biz/integrations">Intégrations</a>.</p>
+</div></section>

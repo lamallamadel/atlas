@@ -6,7 +6,8 @@ import java.util.Optional;
 /**
  * Catalogue des modules d'une agence (spec {@code 05_feature_flags_plans.md}). Les clés {@code
  * core.*} sont le socle : toujours actives. Les autres sont activées par défaut, sauf celles que
- * liste {@code atlas.features.off-by-default} (Coop habitat et API publique au lancement) ; le
+ * liste {@code atlas.features.off-by-default} (Coop habitat ; l'API publique en est sortie avec
+ * SF-20, lot 3.5, EX-API-017) ; le
  * super-admin les active ou les désactive agence par agence (table {@code feature_flag}). Celles
  * marquées {@code enforced} sont bloquées côté API ({@link RequiresFeature}) quand elles sont
  * désactivées.

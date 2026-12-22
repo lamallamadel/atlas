@@ -175,7 +175,7 @@ atlas:
   # Décision du 14/12/2026 : Coop habitat et API publique masqués au lancement ; marque blanche
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
   features:
-    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,addon.public_api}
+    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat}
   # Parrainage et affiliation (SF-14). Désactivé tant que les décisions D-PAR ne sont pas validées.
   referral:
     enabled: ${ATLAS_REFERRAL_ENABLED:false}

@@ -13,6 +13,7 @@ import { ChangerOutilComponent } from './changer-outil/changer-outil.component';
 import { SecuriteComponent } from './securite/securite.component';
 import { NouveautesComponent } from './nouveautes/nouveautes.component';
 import { IntegrationsComponent } from './integrations/integrations.component';
+import { ApiDocComponent } from './api-doc/api-doc.component';
 import { legalRoutes } from '../legal/legal.routes';
 import { ParrainageComponent } from './parrainage/parrainage.component';
 import { PartenairesComponent } from './partenaires/partenaires.component';
@@ -35,6 +36,7 @@ export const VITRINE_ROUTES: Routes = [
   // Vague 3 : journal daté des nouveautés et liste des intégrations réelles.
   { path: 'nouveautes',      component: NouveautesComponent },
   { path: 'integrations',    component: IntegrationsComponent },
+  { path: 'api',             component: ApiDocComponent },
   // Ressources du pied de page : centre d'aide, formation à l'outil, cours CRM.
   { path: 'aide',              component: RessourceHubComponent,     data: { collection: 'aide' } },
   { path: 'aide/:slug',        component: RessourceArticleComponent, data: { collection: 'aide' } },

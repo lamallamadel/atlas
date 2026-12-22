@@ -52,8 +52,8 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 | EX-API-013 | Un outil tiers doit pouvoir s'abonner et se désabonner à un événement par l'API, avec sa clé (`POST` et `DELETE /api/public/v1/webhooks`). | Fait (lot 3.4 : aussi `GET /webhooks` ; une clé ne voit que les abonnements créés par l'API) |
 | EX-API-014 | Chaque clé doit avoir sa propre limite de débit, et chaque réponse doit indiquer la limite et le reste (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` sur 429). | Fait (lot 3.1) |
 | EX-API-015 | Une clé doit pouvoir être limitée en lecture seule ou en lecture et création. | Fait (lot 3.1 : portée contrôlée ; les routes de création arrivent au lot 3.2) |
-| EX-API-016 | La documentation de l'API doit être publique, en français, avec un exemple par route et le format de chaque événement (complète EX-API-006). | À faire |
-| EX-API-017 | Une fois l'API prête, `addon.public_api` doit être actif par défaut pour toutes les agences et « Accès API » doit revenir sur la vitrine. | À faire |
+| EX-API-016 | La documentation de l'API doit être publique, en français, avec un exemple par route et le format de chaque événement (complète EX-API-006). | Fait (lot 3.5 : page publique `/biz/api`, `pages/vitrine/api-doc/` ; en français seulement) |
+| EX-API-017 | Une fois l'API prête, `addon.public_api` doit être actif par défaut pour toutes les agences et « Accès API » doit revenir sur la vitrine. | Fait (lot 3.5 : `addon.public_api` retiré de `atlas.features.off-by-default` ; carte « API et webhooks » sur `/biz/integrations`, ligne « Accès API et webhooks » au tableau des tarifs ; Zapier et Make ne sont pas nommés tant que leurs applications n'existent pas) |
 
 ### Zapier et Make
 

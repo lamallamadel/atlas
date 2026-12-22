@@ -1,0 +1,184 @@
+/**
+ * Documentation publique de l'API d'Atlas Immobilier (SF-20, lot 3.5, EX-API-016), en français.
+ * Règle : rien que le code ne fasse. Chaque route décrite ici existe dans
+ * `publicapi/PublicApiLeadController` ou `controller/PublicApiV1Controller`, chaque événement dans
+ * `publicapi/ApiEvent`. Une route ou un champ qui change doit changer ici aussi.
+ */
+export interface ApiRoute {
+  method: 'GET' | 'POST' | 'DELETE';
+  path: string;
+  /** Ce que la clé doit pouvoir faire. */
+  scope: 'Lecture' | 'Création';
+  summary: string;
+  details: string[];
+  request?: string;
+  response: string;
+}
+
+export interface ApiEventDoc {
+  name: string;
+  when: string;
+  data: string;
+}
+
+export const API_ERRORS: { code: string; meaning: string }[] = [
+  { code: '400', meaning: 'Paramètre manquant ou invalide. Le message commence par un code, par exemple CONTACT_REQUIRED.' },
+  { code: '401', meaning: 'Clé absente, inconnue, révoquée ou expirée (en-tête X-API-Key).' },
+  { code: '402', meaning: 'L’abonnement de l’agence est en lecture seule : les lectures marchent, les créations sont refusées.' },
+  { code: '403', meaning: 'La clé ne peut que lire (API_SCOPE_REQUIRED), ou le module API publique est coupé pour l’agence.' },
+  { code: '404', meaning: 'Introuvable dans l’agence de la clé. Un objet d’une autre agence répond toujours 404.' },
+  { code: '409', meaning: 'Clé d’idempotence déjà utilisée pour un autre contenu, ou limite d’abonnements atteinte.' },
+  { code: '429', meaning: 'Limite de requêtes par minute atteinte : attendez le nombre de secondes donné par Retry-After.' },
+];
+
+export const API_ROUTES: ApiRoute[] = [
+  {
+    method: 'POST',
+    path: '/leads',
+    scope: 'Création',
+    summary: 'Créer un lead',
+    details: [
+      'Il faut un nom (name) et un téléphone (phone) ou un e-mail (email). La source (source) est libre, « API » par défaut ; annonceId, message et consent sont facultatifs.',
+      'Réponse 201 : un dossier « Nouveau » est créé, attribué selon les règles de l’agence, et le client reçoit l’accusé de réception de l’agence s’il est activé.',
+      'Réponse 200 : un dossier ouvert de l’agence a déjà ce téléphone ou cet e-mail. Aucun doublon n’est créé : la demande est ajoutée à ce dossier comme une note.',
+      'En-tête Idempotency-Key conseillé : renvoyé dans les 24 heures avec le même contenu, il donne la même réponse sans rien créer de plus.',
+      'Un consentement n’est enregistré qu’avec sa preuve : le texte vu par le contact (text) et sa date (grantedAt). marketing: true ajoute la prospection.',
+    ],
+    request: `curl -X POST "$ATLAS/api/public/v1/leads" \\
+  -H "X-API-Key: $CLE" \\
+  -H "Idempotency-Key: formulaire-site-8841" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "name": "Salma Bennani",
+    "phone": "+212612345678",
+    "source": "Site de l’agence",
+    "annonceId": 128,
+    "message": "Je souhaite visiter samedi.",
+    "consent": {
+      "text": "J’accepte d’être recontactée par l’agence.",
+      "grantedAt": "2026-12-22T10:30:00Z"
+    }
+  }'`,
+    response: `201 Created
+{ "dossierId": 4521, "created": true }`,
+  },
+  {
+    method: 'POST',
+    path: '/dossiers/{id}/notes',
+    scope: 'Création',
+    summary: 'Ajouter une note à un dossier',
+    details: ['La note est signée du nom de la clé dans l’historique du dossier (« Clé d’API « Site » »). 5 000 caractères au plus.'],
+    request: `curl -X POST "$ATLAS/api/public/v1/dossiers/4521/notes" \\
+  -H "X-API-Key: $CLE" -H "Content-Type: application/json" \\
+  -d '{ "text": "Rappel demandé après 18 h." }'`,
+    response: `201 Created
+{ "id": 9932, "dossierId": 4521, "author": "Clé d’API « Site »" }`,
+  },
+  {
+    method: 'GET',
+    path: '/dossiers/search?phone=&email=',
+    scope: 'Lecture',
+    summary: 'Chercher un dossier ouvert',
+    details: ['Par téléphone ou par e-mail, tels qu’ils sont écrits dans le dossier. Dossiers ouverts seulement, du plus récent au plus ancien, 20 au plus.'],
+    request: `curl "$ATLAS/api/public/v1/dossiers/search?phone=%2B212612345678" -H "X-API-Key: $CLE"`,
+    response: `200 OK
+[ { "id": 4521, "leadName": "Salma Bennani", "status": "NEW", ... } ]`,
+  },
+  {
+    method: 'GET',
+    path: '/dossiers et /dossiers/{id}',
+    scope: 'Lecture',
+    summary: 'Lire les dossiers',
+    details: ['Liste paginée (page, size) ou un dossier par son identifiant.'],
+    request: `curl "$ATLAS/api/public/v1/dossiers/4521" -H "X-API-Key: $CLE"`,
+    response: `200 OK
+{ "id": 4521, "leadName": "Salma Bennani", "leadPhone": "+212612345678", "status": "NEW", ... }`,
+  },
+  {
+    method: 'GET',
+    path: '/annonces?updatedSince=&page=&size=',
+    scope: 'Lecture',
+    summary: 'Lire les annonces publiées',
+    details: [
+      'Seulement les annonces publiées de l’agence. Le point précis sur la carte n’est jamais donné : la ville et le quartier suffisent.',
+      'Triées du plus ancien changement au plus récent. updatedSince (date ISO 8601) ne garde que ce qui a changé depuis : gardez la date du dernier élément lu pour reprendre là où vous vous êtes arrêté.',
+      '20 par page par défaut, 100 au plus.',
+    ],
+    request: `curl "$ATLAS/api/public/v1/annonces?updatedSince=2026-12-01T00:00:00Z&size=50" -H "X-API-Key: $CLE"`,
+    response: `200 OK
+{
+  "content": [ { "id": 128, "title": "Appartement Agdal", "type": "SALE", "price": 1250000,
+                 "currency": "MAD", "city": "Rabat", "district": "Agdal", "photos": [ ... ],
+                 "updatedAt": "2026-12-20T09:12:44" } ],
+  "page": 0, "size": 50, "totalElements": 1, "totalPages": 1, "hasNext": false
+}`,
+  },
+  {
+    method: 'GET',
+    path: '/appointments?updatedSince=&status=&page=&size=',
+    scope: 'Lecture',
+    summary: 'Lire les rendez-vous',
+    details: ['Mêmes règles de tri et de pages que les annonces. status : SCHEDULED, CONFIRMED, COMPLETED, CANCELLED ou RESCHEDULED.'],
+    request: `curl "$ATLAS/api/public/v1/appointments?status=SCHEDULED" -H "X-API-Key: $CLE"`,
+    response: `200 OK
+{ "content": [ { "id": 77, "dossierId": 4521, "annonceId": 128, "status": "SCHEDULED",
+                 "startTime": "2026-12-27T10:00:00", "endTime": "2026-12-27T10:30:00", ... } ],
+  "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "hasNext": false }`,
+  },
+  {
+    method: 'POST',
+    path: '/webhooks',
+    scope: 'Lecture',
+    summary: 'S’abonner à un événement',
+    details: [
+      'Atlas appellera l’adresse (url) à chaque événement choisi (event, voir plus bas). Une adresse du réseau interne est refusée.',
+      'Le secret (secret) qui signe chaque envoi n’est donné que dans cette réponse : gardez-le.',
+      'Une clé en lecture seule suffit : un événement ne donne rien de plus que ce que la clé peut déjà lire. 100 abonnements par l’API au plus pour l’agence.',
+    ],
+    request: `curl -X POST "$ATLAS/api/public/v1/webhooks" \\
+  -H "X-API-Key: $CLE" -H "Content-Type: application/json" \\
+  -d '{ "url": "https://exemple.ma/atlas/hooks", "event": "dossier.created" }'`,
+    response: `201 Created
+{ "id": 31, "name": "dossier.created (Site)", "url": "https://exemple.ma/atlas/hooks",
+  "event": "dossier.created", "status": "ACTIVE", "secret": "…" }`,
+  },
+  {
+    method: 'GET',
+    path: '/webhooks',
+    scope: 'Lecture',
+    summary: 'Lister ses abonnements',
+    details: ['Les abonnements créés par l’API, sans leur secret. Ceux que l’administrateur a créés dans Paramètres → Accès API n’y figurent pas.'],
+    response: `200 OK
+[ { "id": 31, "event": "dossier.created", "status": "ACTIVE", ... } ]`,
+  },
+  {
+    method: 'DELETE',
+    path: '/webhooks/{id}',
+    scope: 'Lecture',
+    summary: 'Se désabonner',
+    details: ['Seulement un abonnement créé par l’API.'],
+    response: '204 No Content',
+  },
+];
+
+export const API_EVENTS: ApiEventDoc[] = [
+  { name: 'dossier.created', when: 'Un dossier est enregistré : écran, API, import, portail, WhatsApp ou e-mail.', data: '{ "dossierId": 4521, "status": "NEW", "statusCode": "CRM_NEW", "caseType": "CRM_LEAD_BUY", "source": "Site de l’agence", "annonceId": 128 }' },
+  { name: 'dossier.status_changed', when: 'Le dossier change d’étape.', data: '{ "dossierId": 4521, "fromStatus": "NEW", "toStatus": "QUALIFIED", "statusCode": "CRM_QUALIFIED" }' },
+  { name: 'appointment.scheduled', when: 'Un rendez-vous est créé.', data: '{ "appointmentId": 77, "dossierId": 4521, "status": "SCHEDULED", "startTime": "2026-12-27T10:00:00", "endTime": "2026-12-27T10:30:00", "assignedTo": "…" }' },
+  { name: 'appointment.updated', when: 'Un rendez-vous est modifié (date, lieu, statut).', data: 'Mêmes champs que appointment.scheduled.' },
+  { name: 'appointment.cancelled', when: 'Un rendez-vous est annulé ou supprimé.', data: 'Mêmes champs, status CANCELLED.' },
+  { name: 'message.received', when: 'Un client écrit par WhatsApp ou par e-mail.', data: '{ "messageId": 812, "dossierId": 4521, "channel": "WHATSAPP" }' },
+  { name: 'annonce.published', when: 'Une annonce de l’agence est publiée.', data: '{ "annonceId": 128, "title": "Appartement Agdal", "type": "SALE", "city": "Rabat", "price": 1250000 }' },
+];
+
+export const DELIVERY_EXAMPLE = `POST https://exemple.ma/atlas/hooks
+Content-Type: application/json
+X-Webhook-Event: dossier.created
+X-Webhook-Delivery-Id: 50213
+X-Webhook-Signature: <Base64 du HMAC-SHA256 du corps, avec le secret>
+
+{
+  "event": "dossier.created",
+  "occurredAt": "2026-12-22T10:30:02",
+  "data": { "dossierId": 4521, "status": "NEW", "source": "Site de l’agence", ... }
+}`;
