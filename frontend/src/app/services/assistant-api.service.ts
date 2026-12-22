@@ -78,6 +78,8 @@ export interface AssistantSchedule {
   when: string;
   enabled: boolean;
   email: boolean;
+  /** Aussi par WhatsApp (numéro relié). */
+  whatsapp: boolean;
   /** Faux quand l'administrateur a coupé la compétence dont elle dépend. */
   available: boolean;
   lastRunAt: string | null;
@@ -105,6 +107,28 @@ export interface AssistantReply {
   conversation: AssistantConversation;
   question: AssistantMessage;
   answer: AssistantMessage;
+}
+
+/** WhatsApp de la personne pour Atlas IA (étape 5c). */
+export interface AssistantWhatsAppStatus {
+  /** L'agence a branché son numéro WhatsApp. */
+  agencyReady: boolean;
+  agencyNumber: string | null;
+  linked: boolean;
+  /** Numéro relié, masqué. */
+  phone: string | null;
+  codePending: boolean;
+  /** Statut du modèle « atlas_ia_page » dans l'agence (DRAFT, PENDING, APPROVED…), ou null. */
+  templateStatus: string | null;
+  canPrepareTemplate: boolean;
+}
+
+export interface AssistantWhatsAppCode {
+  code: string;
+  expiresAt: string;
+  agencyNumber: string | null;
+  /** Lien wa.me qui ouvre WhatsApp avec le message prêt, ou null. */
+  link: string | null;
 }
 
 /** D'où viennent les suggestions au Tab : choisi par l'administrateur de l'agence. */
@@ -178,8 +202,25 @@ export class AssistantApiService {
     return this.http.get<AssistantSchedule[]>(`${this.base}/schedules`, SILENT);
   }
 
-  setSchedule(kind: string, enabled: boolean, email: boolean): Observable<AssistantSchedule> {
-    return this.http.put<AssistantSchedule>(`${this.base}/schedules/${kind}`, { enabled, email }, SILENT);
+  setSchedule(kind: string, enabled: boolean, email: boolean, whatsapp?: boolean): Observable<AssistantSchedule> {
+    const body = whatsapp === undefined ? { enabled, email } : { enabled, email, whatsapp };
+    return this.http.put<AssistantSchedule>(`${this.base}/schedules/${kind}`, body, SILENT);
+  }
+
+  whatsapp(): Observable<AssistantWhatsAppStatus> {
+    return this.http.get<AssistantWhatsAppStatus>(`${this.base}/whatsapp`, SILENT);
+  }
+
+  linkWhatsapp(): Observable<AssistantWhatsAppCode> {
+    return this.http.post<AssistantWhatsAppCode>(`${this.base}/whatsapp/link`, {}, SILENT);
+  }
+
+  unlinkWhatsapp(): Observable<void> {
+    return this.http.delete<void>(`${this.base}/whatsapp`, SILENT);
+  }
+
+  prepareWhatsappTemplate(): Observable<AssistantWhatsAppStatus> {
+    return this.http.post<AssistantWhatsAppStatus>(`${this.base}/whatsapp/template`, {}, SILENT);
   }
 
   runSchedule(kind: string): Observable<AssistantRunResult> {

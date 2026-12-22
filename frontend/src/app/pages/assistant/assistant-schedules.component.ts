@@ -5,6 +5,7 @@ import { DsIconComponent } from '../../design-system/icons/ds-icon.component';
 import { AssistantApiService, AssistantSchedule } from '../../services/assistant-api.service';
 import { AssistantService } from '../../services/assistant.service';
 import { assistantHtml } from '../../utils/assistant-text';
+import { AssistantWhatsAppCardComponent } from './assistant-whatsapp-card.component';
 
 const ICONS: Record<AssistantSchedule['kind'], string> = {
   BRIEF: 'sun',
@@ -21,7 +22,7 @@ const ICONS: Record<AssistantSchedule['kind'], string> = {
 @Component({
   selector: 'app-assistant-schedules',
   standalone: true,
-  imports: [DsButtonComponent, DsSwitchComponent, DsIconComponent, PageHeaderComponent],
+  imports: [DsButtonComponent, DsSwitchComponent, DsIconComponent, PageHeaderComponent, AssistantWhatsAppCardComponent],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Atlas IA" [eyebrowLink]="'/pro/assistant'" titleBefore="Tâches" titleAccent="programmées"
@@ -52,6 +53,12 @@ const ICONS: Record<AssistantSchedule['kind'], string> = {
                     <input type="checkbox" [checked]="s.email" (change)="save(s, true, $any($event.target).checked)" />
                     Recevoir aussi par e-mail
                   </label>
+                  <label class="sched-email" [class.sched-email--off]="!whatsappLinked() && !s.whatsapp">
+                    <input type="checkbox" [checked]="s.whatsapp" [disabled]="!whatsappLinked() && !s.whatsapp"
+                      (change)="save(s, true, s.email, $any($event.target).checked)" />
+                    Recevoir aussi par WhatsApp
+                    @if (!whatsappLinked() && !s.whatsapp) { <span class="sched-hint">(reliez d’abord votre WhatsApp)</span> }
+                  </label>
                 }
                 <div class="sched-actions">
                   <ds-button variant="ghost" size="sm" prefixIcon="sparkle" [disabled]="!s.available || busy() === s.kind"
@@ -67,6 +74,8 @@ const ICONS: Record<AssistantSchedule['kind'], string> = {
           }
         </ul>
 
+        <div class="sched-side">
+        <app-assistant-whatsapp-card (linkedChange)="whatsappLinked.set($event)"></app-assistant-whatsapp-card>
         <section class="sched-preview" aria-labelledby="sched-last">
           <h2 id="sched-last">Dernier brief</h2>
           @if (lastBrief(); as b) {
@@ -77,6 +86,7 @@ const ICONS: Record<AssistantSchedule['kind'], string> = {
             <p class="sched-muted">Pas encore de brief. Activez le brief du matin, ou cliquez sur « Recevoir maintenant » pour en voir un.</p>
           }
         </section>
+        </div>
       </div>
     </div>
   `,
@@ -99,6 +109,9 @@ const ICONS: Record<AssistantSchedule['kind'], string> = {
     .sched-email { min-height: 32px; }
     .sched-email input { flex: none; width: 18px; height: 18px; min-width: 18px !important; min-height: 18px !important; margin: 0; accent-color: var(--ds-primary); }
     @media (max-width: 767px) { .sched-email { min-height: 48px; } }
+    .sched-side { display: grid; gap: var(--ds-space-4, 16px); align-content: start; }
+    .sched-email--off { color: var(--ds-text-muted); cursor: default; }
+    .sched-hint { color: var(--ds-text-muted); font-size: var(--ds-text-xs, 12px); }
     .sched-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2, 8px); margin-top: 4px; }
     .sched-preview { display: grid; gap: var(--ds-space-2, 8px); padding: var(--ds-space-4, 16px); border: 1px solid var(--ds-divider);
       border-radius: var(--ds-radius-lg, 14px); background: var(--ds-surface); }
@@ -122,6 +135,7 @@ export class AssistantSchedulesComponent implements OnInit {
   readonly busy = signal<string | null>(null);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly whatsappLinked = signal(false);
   readonly brief = signal<{ id: number; title: string; html: SafeHtml } | null>(null);
   readonly lastBrief = computed(() => this.brief());
 
@@ -133,11 +147,11 @@ export class AssistantSchedulesComponent implements OnInit {
     return ICONS[s.kind];
   }
 
-  save(s: AssistantSchedule, enabled: boolean, email: boolean): void {
+  save(s: AssistantSchedule, enabled: boolean, email: boolean, whatsapp?: boolean): void {
     this.busy.set(s.kind);
     this.error.set('');
     this.notice.set('');
-    this.api.setSchedule(s.kind, enabled, email).subscribe({
+    this.api.setSchedule(s.kind, enabled, email, whatsapp).subscribe({
       next: (saved) => {
         this.busy.set(null);
         this.schedules.update((list) => list.map((x) => (x.kind === saved.kind ? saved : x)));

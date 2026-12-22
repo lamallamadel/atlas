@@ -47,6 +47,7 @@ public class IntegrationsService {
         TEMPLATES.put("lead_acknowledgement", "Accusé de réception d'un contact");
         TEMPLATES.put("visit_booking_confirmation", "Confirmation de visite réservée");
         TEMPLATES.put("closing_condition_reminder", "Rappel avant une échéance de signature");
+        TEMPLATES.put("atlas_ia_page", "Atlas IA : brief, visites et relances par WhatsApp");
     }
 
     public record TemplateView(String name, String label, String status) {}
