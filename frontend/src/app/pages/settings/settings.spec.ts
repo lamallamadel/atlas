@@ -116,7 +116,7 @@ describe('Paramètres — menu des rubriques', () => {
     expect(text(el.querySelector('.set-section__desc')!)).toContain('Votre identité.');
     const current = el.querySelector('a[aria-current="page"]')!;
     expect(text(current as HTMLElement)).toContain('Profil');
-    expect(el.querySelectorAll('.set-nav__link').length).toBe(10);
+    expect(el.querySelectorAll('.set-nav__link').length).toBe(11);
   });
 
   it('ne montre pas l’agence à un agent', async () => {
