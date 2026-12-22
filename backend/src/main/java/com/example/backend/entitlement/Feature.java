@@ -33,6 +33,7 @@ public enum Feature {
     MODULE_CLOSING(
             "module.closing", "Dernier kilomètre : conditions suspensives et compromis", true),
     MODULE_NEXT_ACTIONS("module.next_actions", "Suggestions d'action sur les dossiers", true),
+    MODULE_ASSISTANT("module.assistant", "Assistant Atlas IA", true),
     MODULE_CONVERSION_SCORE(
             "module.conversion_score", "Chances de conclure (modèle de conversion)", true),
 

@@ -35,9 +35,9 @@ public class SubscriptionGuard implements HandlerInterceptor {
                     "/api/user-preferences/",
                     "/api/v1/user/preferences",
                     "/api/v1/notifications",
-                    // Lectures faites en POST (lot T4) : question à l'agent IA, lien vers un
-                    // tableau de bord ; une agence en lecture seule les garde.
-                    "/api/ai/agent",
+                    // Lectures faites en POST : question à l'assistant (qui ne fait que lire),
+                    // lien vers un tableau de bord ; une agence en lecture seule les garde.
+                    "/api/v1/assistant",
                     "/api/v1/analytics/metabase/");
 
     private final ObjectProvider<SubscriptionService> subscriptions;

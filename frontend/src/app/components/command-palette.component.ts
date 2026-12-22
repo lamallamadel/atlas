@@ -4,7 +4,7 @@ import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { SearchApiService, SearchResult } from '../services/search-api.service';
 import { RecentNavigationService, RecentItem } from '../services/recent-navigation.service';
 import { ThemeService } from '../services/theme.service';
-import { AiAgentService } from '../services/ai-agent.service';
+import { AssistantService } from '../services/assistant.service';
 import { NavigationService } from '../layout/navigation';
 import { Observable, Subject, debounceTime, distinctUntilChanged, switchMap, of, takeUntil, filter } from 'rxjs';
 import { DossierCreateDialogComponent } from '../pages/dossiers/dossier-create-dialog.component';
@@ -64,7 +64,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
   private searchApiService = inject(SearchApiService);
   private recentNavigationService = inject(RecentNavigationService);
   private themeService = inject(ThemeService);
-  private agentService = inject(AiAgentService);
+  private agentService = inject(AssistantService);
   private navigation = inject(NavigationService);
 
   visible$: Observable<boolean>;

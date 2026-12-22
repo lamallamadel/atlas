@@ -22,7 +22,8 @@ import { RouterOutlet, Router, RouterLink, RouterLinkActive, NavigationEnd, Chil
 import { routeFadeSlideAnimation } from '../../animations/route-animations';
 import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts.component';
 import { CommandPaletteComponent } from '../../components/command-palette.component';
-import { AiAgentPanelComponent } from '../../components/ai-agent-panel.component';
+import { AssistantPanelComponent } from '../../components/assistant-panel.component';
+import { AssistantService } from '../../services/assistant.service';
 import { DsButtonComponent, DsIconComponent } from '../../design-system';
 import { GlobalSearchBarComponent } from '../../components/global-search-bar.component';
 import { ApiStatusIndicatorComponent } from '../../components/api-status-indicator.component';
@@ -42,7 +43,7 @@ import { AsyncPipe, CommonModule } from '@angular/common';
       CommonModule,
       KeyboardShortcutsComponent, 
       CommandPaletteComponent, 
-      AiAgentPanelComponent, 
+      AssistantPanelComponent, 
       RouterLink, 
       RouterLinkActive, 
       DsButtonComponent, 
@@ -62,6 +63,8 @@ import { AsyncPipe, CommonModule } from '@angular/common';
     ]
 })
 export class AppLayoutComponent implements OnInit, OnDestroy {
+  /** Panneau Atlas IA ouvert : la page lui laisse sa place à droite au lieu d’être couverte. */
+  readonly assistant = inject(AssistantService);
   private readonly overlay = inject(Overlay);
   private breakpointObserver = inject(BreakpointObserver);
   private authService = inject(AuthService);

@@ -32,6 +32,7 @@ Atlas Immobilier est une plateforme CRM immobilière pour le marché marocain : 
 | L’architecture telle qu’elle est construite (arc42, C4) | `03_architecture/README.md` |
 | Les décisions d’architecture | `docs/adr/README.md` |
 | Déployer, migrer la base, réagir à un incident | `docs/ops/deploiement.md`, `docs/ops/runbook.md`, `docs/ops/supervision.md` |
+| L’assistant Atlas IA (écrans, outils, étapes) | `03_technique/20_assistant_atlas_ia.md` |
 | Démarrer en local | `CLAUDE.md` à la racine, données de démo : `03_technique/18_donnees_demo.md` |
 | Sauvegarder et restaurer la base | `docs/ops/sauvegardes-postgres.md` |
 | Écrire un nouveau document | `_gabarits/` |

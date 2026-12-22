@@ -1,0 +1,124 @@
+# Assistant Atlas IA : refonte
+
+État au 2026-12-22. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
+« Atlas, poste de travail du dossier », rangée « L'assistant Atlas IA »). Fonctions IA en général :
+`02_fonctionnel/specs/SF-10_assistants_ia.md`.
+
+## 1. En bref
+
+Atlas IA devient un assistant de travail : il lit les données de l'agence avec les droits de
+l'utilisateur, propose des actions et ne les exécute qu'après un clic de confirmation. On reprend la
+structure de l'assistant Sidekick de monday CRM (accueil plein écran, panneau qui connaît la page
+ouverte, conversations gardées, compétences, tâches programmées), pas son style : marine, accent
+cuivre, titres en italique, composants `ds-*`, français partout.
+
+Principe directeur : **l'assistant ne voit que ce que l'utilisateur voit, et n'agit jamais sans un
+clic de confirmation.**
+
+## 2. Ce qu'on reprend de Sidekick
+
+| Sidekick | Atlas | Décision |
+|---|---|---|
+| Accueil plein écran, saisie, actions rapides, suggestions | Page Assistant : « Bonjour *Adel* », compétences, « À traiter aujourd'hui » tiré des vrais dossiers | Repris (étape 3) |
+| Panneau à droite avec la page en étiquette | Panneau qui prend le dossier ou le bien ouvert comme contexte | Repris (étape 1) |
+| Pastille « Ask, create, analyze » | Pastille « Demander à Atlas » à la place de la bulle ronde | Repris (étape 1) |
+| Historique avec recherche | Conversations par utilisateur, recherche, renommer, supprimer | Repris (étape 1) |
+| Compétences activables | Compétences immobilières, activées par l'administrateur | Repris (étape 3) |
+| Tâches programmées | Brief du matin, préparation de visite, relances en retard | Repris (étape 4) |
+| Gmail, agenda, pièce jointe, @mention | Agenda déjà connecté, @ pour citer, pièce jointe | En partie (étapes 2 et 5) |
+| WhatsApp, Telegram, Slack | Brief et réponses par WhatsApp à l'agent | Plus tard |
+| Notetaker, agents autonomes | Pas d'enregistrement d'appel | Pas prévu |
+
+## 3. Écrans
+
+1. **Accueil** (`/pro/assistant`) : en-tête « Bonjour *Adel* », grande carte de saisie (Joindre, @,
+   Compétences), compétences en cercles, « À traiter aujourd'hui » (3 ou 4 cartes tirées des données
+   réelles). Colonne interne : Nouvelle conversation, Programmées, Compétences, conversations avec
+   recherche. Entrée « Atlas IA » en haut du menu, sous Accueil.
+2. **Panneau** sur toutes les pages Pro : 420 px à droite, plein écran sur téléphone ; en-tête
+   Atlas IA, Nouvelle conversation, Historique, Fermer ; étiquette de la page ouverte au-dessus de la
+   saisie, qu'on peut retirer.
+3. **Pastille** « Demander à Atlas » quand le panneau est fermé (au-dessus de la barre du bas sur
+   téléphone). Alt+A ouvre et ferme ; la palette de commandes peut y envoyer une question.
+4. **Conversation** : texte simple ; dossiers, biens et rendez-vous cités par un lien ; **carte de
+   confirmation** pour toute écriture (texte modifiable, consentement affiché, Envoyer ou Annuler).
+5. **Programmées** et **Compétences** : cartes avec interrupteur ; compteur de messages du mois.
+
+Règles de marque : pas de dégradé arc-en-ciel ni d'animation permanente ; le cuivre pour ce que
+propose l'IA ; l'icône `sparkle` pour l'assistant ; mêmes libellés dans le menu, la palette et les titres.
+
+## 4. Architecture
+
+Le serveur Java tient la boucle ; `brain` raisonne et rédige, ne lit aucune donnée et n'agit sur rien.
+
+1. L'écran envoie le message, la conversation et la page ouverte : `POST /api/v1/assistant/messages`.
+2. Le serveur (`assistant/`) envoie à `brain` (`POST /api/assistant/turn`) la conversation et les
+   outils permis à ce rôle.
+3. Le modèle répond par du texte ou par des appels d'outils. Le serveur exécute chaque outil dans
+   l'agence de l'utilisateur (filtre d'agence, « mes dossiers », droits du rôle) et renvoie les
+   résultats ; 6 tours au plus.
+4. Lecture : le résultat part tel quel. Écriture (à partir de l'étape 2) : carte de confirmation,
+   puis la route habituelle (consentement, lecture seule, validation manager).
+5. Le message de l'utilisateur et la réponse sont gardés ensemble, seulement si la réponse a abouti.
+
+Format des messages entre le serveur et `brain` (neutre, traduit pour chaque moteur) :
+`{"role":"user","text"}`, `{"role":"assistant","text","tool_calls":[{"id","name","input"}]}`,
+`{"role":"tool","tool_call_id","content"}`. Moteurs : Claude, puis OpenAI, puis Cerebras
+(développement, données fictives). Sans moteur : 503 `LLM_UNAVAILABLE`, jamais de réponse inventée ;
+le serveur répond alors 503 `ASSISTANT_UNAVAILABLE`.
+
+### Outils
+
+| Outil | Branché sur | Type | Étape |
+|---|---|---|---|
+| `chercher_dossiers` | `DossierService.list` | Lecture | 1 |
+| `lire_dossier` | `DossierService.getById`, activité, rendez-vous | Lecture | 1 |
+| `chercher_biens` | `AnnonceService.list` | Lecture | 1 |
+| `agenda` | `AppointmentService.listByDossier` | Lecture | 1 |
+| `chiffres_agence` (manager, administrateur) | `ReportingService` | Lecture | 1 |
+| Relances et score d'un dossier | Prochaines actions, score de conversion | Lecture | 3 |
+| Biens pour un client | `brain/match` | Lecture | 3 |
+| Rédiger un message, une description, des clauses | Modèles, `brain/document` | Brouillon | 2 |
+| Envoyer un message ; créer dossier, tâche, rendez-vous ; changer un statut | Routes existantes | Écriture confirmée | 2 |
+
+Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modèle.
+
+### Données
+
+`assistant_conversation` (agence, utilisateur, titre) et `assistant_message` (rôle, texte, outils
+consultés), filtrées par agence et lisibles par leur seul auteur. Plus tard : `assistant_schedule`,
+réglages des compétences dans `organization_settings`. Module `module.assistant`.
+
+## 5. Sécurité, confidentialité, coûts
+
+- **Isolation** : outils dans `TenantContext`, filtre d'agence et « mes dossiers » ; conversations
+  filtrées par agence et par auteur (404 pour les autres).
+- **Jamais d'action cachée** : toute écriture passe par une carte de confirmation puis par la route
+  existante. Un texte lu dans un dossier, un message ou une annonce n'est jamais une consigne.
+- **Rien d'inventé** : un chiffre vient d'un outil et porte son lien ; pas de taux sous 5 dossiers.
+- **Données personnelles** : Claude traite aux États-Unis (`docs/ops/modele-de-langage.md`), à
+  déclarer à la CNDP ; l'administrateur peut couper l'assistant (module).
+- **Coûts** : quota de messages par mois et par formule, fixé après l'étape 1 une fois le coût d'une
+  conversation mesuré.
+- **Panne** : message clair, pas de fausse réponse ; un essai de plus si la connexion à `brain` est coupée.
+
+## 6. Étapes
+
+| Étape | Contenu | Contrôle qui ouvre la suivante |
+|---|---|---|
+| 0. Maquettes | Accueil, panneau, conversation avec confirmation, Programmées, Compétences ; clair, sombre, téléphone | Validées par Adel (fait, 2026-12-22) |
+| 1. Socle qui lit | `assistant/`, conversations en base, outils en lecture, panneau, pastille, historique ; fin de l'analyse par mots-clés | 30 questions d'essai justes, aucune fuite entre agences |
+| 2. Actions confirmées | Carte de confirmation (message, tâche, rendez-vous, statut), contexte de page, @ | Parcours d'envoi confirmé vert ; aucune écriture sans clic |
+| 3. Accueil et compétences | Page Assistant, 7 compétences, « À traiter aujourd'hui », réglages, quota | Compétences activables par agence |
+| 4. Tâches programmées | Brief du matin, préparation de visite, relances ; notification et e-mail | Premiers briefs jugés utiles |
+| 5. Plus tard | WhatsApp à l'agent, suggestion au Tab, pièces jointes | Après usage des étapes 1 à 4 |
+
+Chaque étape : tests E2E backend (droits, isolation, invariants), Vitest, un parcours Playwright avec
+contrôle d'accessibilité en clair et en sombre.
+
+## 7. Décisions (2026-12-22)
+
+- Entrée « Atlas IA » en haut du menu, sans toucher au reste.
+- Modèle : Claude, mentionné dans la déclaration CNDP.
+- Accès : tous les membres de l'agence, chaque outil gardant les droits du rôle.
+- Quota : fixé après l'étape 1.
