@@ -6,6 +6,7 @@ import threading
 
 from config import settings
 from llm_override import LlmOverrideMiddleware
+from llm_check import router as llm_check_router
 from assistant.router import router as assistant_router
 from document.router import router as document_router
 from dupli.router import router as dupli_router, get_model as get_dupli_model
@@ -49,6 +50,7 @@ app.add_middleware(
 )
 
 routers = [
+    ("LLM", llm_check_router),
     ("Assistant", assistant_router),
     ("Document", document_router),
     ("Duplication", dupli_router),
