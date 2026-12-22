@@ -10,6 +10,16 @@ export interface ApiKey {
   expiresAt?: string;
   createdAt: string;
   plainTextKey?: string;
+  /** Limite par minute appliquée à la clé. */
+  requestsPerMinute?: number;
+  /** Vrai si la clé peut créer (leads, notes) ; sinon lecture seule. */
+  canWrite?: boolean;
+}
+
+/** Portée et limite d'une clé (SF-20). `scopes` : `READ` ou `READ,WRITE`. */
+export interface UpdateApiKeyRequest {
+  scopes: string;
+  requestsPerMinute?: number | null;
 }
 
 export enum ApiKeyStatus {
@@ -31,6 +41,8 @@ export interface CreateApiKeyRequest {
   tier?: ApiTier;
   scopes?: string;
   expiresAt?: string;
+  /** Vide = le plafond de l'agence (60 par minute, 600 au palier Réseau). */
+  requestsPerMinute?: number | null;
 }
 
 export interface WebhookSubscription {

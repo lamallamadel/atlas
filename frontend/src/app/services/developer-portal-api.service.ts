@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import {
   ApiKey,
   CreateApiKeyRequest,
+  UpdateApiKeyRequest,
   WebhookSubscription,
   CreateWebhookRequest,
   WebhookDelivery,
@@ -34,6 +35,16 @@ export class DeveloperPortalApiService {
 
   getApiKey(id: number): Observable<ApiKey> {
     return this.http.get<ApiKey>(`${this.baseUrl}/api-keys/${id}`);
+  }
+
+  /** Portée et limite d'une clé active. */
+  updateApiKey(id: number, request: UpdateApiKeyRequest): Observable<ApiKey> {
+    return this.http.patch<ApiKey>(`${this.baseUrl}/api-keys/${id}`, request, silent());
+  }
+
+  /** Plus haute limite par minute qu'une clé de l'agence peut avoir. */
+  getKeyLimits(): Observable<{ ceiling: number }> {
+    return this.http.get<{ ceiling: number }>(`${this.baseUrl}/api-keys/limits`);
   }
 
   revokeApiKey(id: number): Observable<void> {

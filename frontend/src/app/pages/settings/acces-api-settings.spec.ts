@@ -22,6 +22,8 @@ function setup(over: Partial<Record<keyof DeveloperPortalApiService, unknown>> =
     listApiKeys: vi.fn(() => of([key(1), key(2, ApiKeyStatus.REVOKED)])),
     createApiKey: vi.fn(() => of({ ...key(3), plainTextKey: 'atlas_secret_value_1234567890' })),
     revokeApiKey: vi.fn(() => of(undefined)),
+    getKeyLimits: vi.fn(() => of({ ceiling: 60 })),
+    updateApiKey: vi.fn(() => of(key(1))),
     getApiKeyUsage: vi.fn(() => of([])),
     getUsageStats: vi.fn(() => of({ days: 30, from: '2026-11-10', to: '2026-12-09', totals: { requests: 0, errors: 0, rateLimited: 0, avgResponseMs: null }, daily: [], endpoints: [], keys: [] })),
     listWebhooks: vi.fn(() => of([hook(7)])),
@@ -85,7 +87,8 @@ describe('Paramètres → Accès API', () => {
     button(el, 'Créer la clé').click();
     fixture.detectChanges();
 
-    expect(api.createApiKey).toHaveBeenCalledWith({ name: 'Logiciel comptable' });
+    // Par défaut : lecture seule, à la limite la plus haute de l'offre.
+    expect(api.createApiKey).toHaveBeenCalledWith({ name: 'Logiciel comptable', scopes: 'READ', requestsPerMinute: 60 });
     const shown = el.querySelector('[data-testid="new-key"]');
     expect(text(shown)).toContain('atlas_secret_value_1234567890');
     expect(text(shown)).toContain('ne sera plus affichée');
@@ -94,6 +97,55 @@ describe('Paramètres → Accès API', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="new-key"]')).toBeNull();
     expect(text(el)).not.toContain('atlas_secret_value_1234567890');
+  });
+
+  it('creates a key that can write, with its own limit, and refuses a limit above the plan', async () => {
+    const { el, fixture, api } = setup();
+    button(el, 'Créer une clé').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const name = el.querySelector('input[name="keyName"]') as HTMLInputElement;
+    name.value = 'Zapier';
+    name.dispatchEvent(new Event('input'));
+    (el.querySelector('input[name="keyScope"][value="WRITE"]') as HTMLInputElement).click();
+    const limit = el.querySelector('input[name="keyLimit"]') as HTMLInputElement;
+    expect(text(el)).toContain('Au plus 60 par minute');
+    limit.value = '61';
+    limit.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(el, 'Créer la clé').click();
+    fixture.detectChanges();
+    expect(api.createApiKey).not.toHaveBeenCalled();
+    expect(text(el.querySelector('#key-error'))).toBe('Choisissez une limite entre 1 et 60 requêtes par minute.');
+
+    limit.value = '30';
+    limit.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(el, 'Créer la clé').click();
+    fixture.detectChanges();
+    expect(api.createApiKey).toHaveBeenCalledWith({ name: 'Zapier', scopes: 'READ,WRITE', requestsPerMinute: 30 });
+  });
+
+  it('shows what each key may do and changes its scope and limit', async () => {
+    const { el, fixture, api } = setup({
+      listApiKeys: vi.fn(() => of([{ ...key(1), canWrite: true, requestsPerMinute: 60 }])),
+    });
+    const first = el.querySelector('[data-testid="api-key"]') as HTMLElement;
+    expect(text(first.querySelector('[data-testid="api-key-scope"]'))).toBe('Lecture et création · 60 requêtes par minute');
+
+    button(first, 'Modifier').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (first.querySelector('input[name="editScope"][value="READ"]') as HTMLInputElement).click();
+    const limit = first.querySelector('input[name="editLimit"]') as HTMLInputElement;
+    expect(limit.value).toBe('60');
+    limit.value = '10';
+    limit.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(first, 'Enregistrer').click();
+    fixture.detectChanges();
+    expect(api.updateApiKey).toHaveBeenCalledWith(1, { scopes: 'READ', requestsPerMinute: 10 });
+    expect(first.querySelector('input[name="editLimit"]')).toBeNull();
   });
 
   it('asks before revoking a key', () => {

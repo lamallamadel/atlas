@@ -56,6 +56,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         request.setAttribute("orgId", keyEntity.getOrgId());
         request.setAttribute("apiKeyId", keyEntity.getId());
         request.setAttribute("apiTier", keyEntity.getTier());
+        request.setAttribute("apiKeyName", keyEntity.getName());
+        request.setAttribute(
+                com.example.backend.publicapi.ApiScopeInterceptor.SCOPES_ATTRIBUTE,
+                com.example.backend.publicapi.ApiScope.of(keyEntity.getScopes()));
+        request.setAttribute(
+                PublicApiRateLimitFilter.LIMIT_ATTRIBUTE,
+                com.example.backend.publicapi.ApiKeyLimits.effective(keyEntity));
 
         long startTime = System.currentTimeMillis();
 
