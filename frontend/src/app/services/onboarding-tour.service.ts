@@ -1,5 +1,5 @@
 import { supportSession } from './support-access';
-import { isPlatformOnly } from './agency-role';
+import { isAccountantOnly, isPlatformOnly } from './agency-role';
 import { Injectable } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -135,7 +135,7 @@ export class OnboardingTourService {
   /** Sujet du jeton courant ; null hors connexion (aucune synchronisation serveur). */
   private getUserId(): string | null {
     // Les guides présentent l'espace des agences : rien à synchroniser pour un modérateur Atlas.
-    if (!this.authService.isAuthenticated() || isPlatformOnly(this.authService)) {
+    if (!this.authService.isAuthenticated() || isPlatformOnly(this.authService) || isAccountantOnly(this.authService)) {
       return null;
     }
     return this.authService.getUserId();

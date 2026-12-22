@@ -178,13 +178,7 @@ public class SecurityConfig {
                                         .requestMatchers("/api/v1/owner/**")
                                         .hasRole("OWNER")
                                         .requestMatchers("/api/**")
-                                        .access(
-                                                (authentication, context) ->
-                                                        new org.springframework.security
-                                                                .authorization
-                                                                .AuthorizationDecision(
-                                                                isAuthenticatedNonOwner(
-                                                                        authentication.get())))
+                                        .access(SecurityConfig::agencyApiAccess)
                                         .anyRequest()
                                         .permitAll())
                 .oauth2ResourceServer(
@@ -586,6 +580,32 @@ public class SecurityConfig {
                             new SimpleGrantedAuthority("ROLE_PRO"));
             default -> List.of(new SimpleGrantedAuthority("ROLE_" + name));
         };
+    }
+
+    /** {@code /api/**} : connecté, pas propriétaire, et dans sa liste s'il est comptable seul. */
+    static org.springframework.security.authorization.AuthorizationDecision agencyApiAccess(
+            java.util.function.Supplier<
+                            ? extends org.springframework.security.core.Authentication>
+                    authentication,
+            org.springframework.security.web.access.intercept.RequestAuthorizationContext
+                    context) {
+        org.springframework.security.core.Authentication auth = authentication.get();
+        return new org.springframework.security.authorization.AuthorizationDecision(
+                isAuthenticatedNonOwner(auth) && accountantMayOpen(auth, context.getRequest()));
+    }
+
+    /**
+     * Le comptable seul (SF-25) n'ouvre que la comptabilité et son compte ; les autres comptes ne
+     * sont pas concernés.
+     */
+    static boolean accountantMayOpen(
+            org.springframework.security.core.Authentication authentication,
+            jakarta.servlet.http.HttpServletRequest request) {
+        if (!com.example.backend.security.AccountantScope.isAccountantOnly(authentication)) {
+            return true;
+        }
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return com.example.backend.security.AccountantScope.allows(path);
     }
 
     /** Authentifié, et pas un compte propriétaire (qui n'a accès qu'à /api/v1/owner/**). */

@@ -18,7 +18,10 @@ Les rôles sont des rôles de realm Keycloak, lus dans `realm_access.roles` du j
 | `MANAGER` | Manager | Vision de toute l'agence, réassignation, dérogations, invite des agents |
 | `AGENT` | Agent | Traite les dossiers ; voit les siens et ceux à attribuer si l'agence l'a choisi |
 | `PRO` | Agent | Ancien nom, lu comme `AGENT` pour les comptes existants |
+| `ACCOUNTANT` | Comptable | Comptabilité de l'agence (SF-25) : valide les demandes de facture, émet les avoirs, saisit les règlements, traite la revue. N'est pas membre de terrain |
 | `SUPER_ADMIN` | — | Plateforme, au-dessus des agences ; droits d'un administrateur |
+
+Comptable (`ACCOUNTANT`, SF-25 lot 2.0, D-CPT-12) : autorité `ROLE_ACCOUNTANT` seule, jamais `ROLE_PRO`, donc aucun `hasAnyRole('ADMIN','PRO')` ne lui est ouvert. Un comptable sans autre rôle est en plus confiné par `security/AccountantScope` : sur `/api/**`, il n'ouvre que son compte (`/api/v1/me`, `/api/v1/user/preferences`), les modules (`/api/v1/features`), l'état de l'abonnement (`/api/v1/billing/status`) et la comptabilité (`/api/v1/accounting/**`, `/api/v1/fee-requests/**`, `/api/v1/fee-payments/**`, `/api/v1/dossiers/{id}/fee-requests`) ; tout le reste répond 403, même une route qui ne demande qu'une connexion (`AccountantRightsBackendE2ETest` balaie toutes les routes). Pas les notifications : leur liste est celle de toute l'agence. Seul l'administrateur l'invite ou donne ce rôle. Droits fins : `AccessPolicy.canValidateFeeRequest`, `canRecordPayment`, `canHandleAccountingReview` (administrateur et comptable). À l'écran, il ne voit que ses paramètres (profil, préférences, sécurité) tant que les écrans comptables ne sont pas livrés. En production, le rôle doit exister et être autorisé dans le jeton : `keycloak-realm-hardening.sh` le crée.
 
 Choix retenus (décidés le 2026-11-23) :
 

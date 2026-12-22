@@ -6,7 +6,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } fro
 import { AuthService } from '../../services/auth.service';
 import { Account, AccountApiService } from '../../services/account-api.service';
 import { AgencyThemeService } from '../../services/agency-theme.service';
-import { isManagerOrAdmin, isPlatformOnly } from '../../services/agency-role';
+import { isAccountantOnly, isManagerOrAdmin, isPlatformOnly } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
 import { FeatureService } from '../../services/feature.service';
 import { NavItem, NavigationService } from '../navigation';
@@ -75,6 +75,10 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   readonly canSeeTeam = isManagerOrAdmin(this.authService);
   /** Modérateur Atlas : aucune agence, donc ni recherche, ni notifications, ni appels d'agence. */
   readonly platformOnly = isPlatformOnly(this.authService);
+  /** Comptable seul (SF-25) : ni dossiers, ni recherche, ni notifications d'agence. */
+  readonly accountantOnly = isAccountantOnly(this.authService);
+  /** Ni l'un ni l'autre n'ouvre le travail de l'agence : on ne l'appelle pas. */
+  readonly noAgencyWork = this.platformOnly || this.accountantOnly;
   readonly isSuperAdmin = this.authService.hasRole('SUPER_ADMIN');
   /** Menu (barre latérale et tiroir mobile), défini une seule fois dans layout/navigation.ts. */
   readonly nav = inject(NavigationService);
@@ -94,7 +98,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   private agencyTheme = inject(AgencyThemeService);
   private dossierApiService = inject(DossierApiService);
   /** Interroge le serveur dès sa création : pas créé pour un compte sans agence. */
-  private notificationApiService = this.platformOnly ? null : inject(NotificationApiService);
+  private notificationApiService = this.noAgencyWork ? null : inject(NotificationApiService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
   private onboardingTourService = inject(OnboardingTourService);
   private tourDefinitionService = inject(TourDefinitionService);
@@ -147,7 +151,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       map(theme => theme === 'dark')
     );
 
-    this.dossiersPendingCount$ = this.platformOnly ? of(0) : this.dossierApiService.getPendingCount();
+    this.dossiersPendingCount$ = this.noAgencyWork ? of(0) : this.dossierApiService.getPendingCount();
     this.unreadNotificationCount$ = this.notificationApiService?.getUnreadCount() ?? of(0);
   }
 
@@ -178,7 +182,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       this.router.events.subscribe(event => {
         if (event instanceof NavigationEnd) {
           this.mobileSidebarOpen.set(false);
-          if (!this.platformOnly) this.refreshRelances();
+          if (!this.noAgencyWork) this.refreshRelances();
         }
       })
     );
@@ -193,13 +197,15 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       next: a => this.agencyTheme.set(a?.brandColor, a?.accentColor),
       error: () => undefined,
     });
+    this.features.load();
+    // Le comptable n'a que ses couleurs et les modules : dossiers, relances et coop lui sont fermés.
+    if (this.accountantOnly) return;
     this.subscriptions.add(
       this.dossierApiService.countByCaseType('CRM_LEAD_B2B_DEMO').subscribe({
         next: count => this.hasB2bDemos.set(count > 0),
         error: () => this.hasB2bDemos.set(false),
       })
     );
-    this.features.load();
     this.subscriptions.add(this.dossiersPendingCount$.subscribe({ next: (n) => this.dossiersPending.set(n ?? 0), error: () => this.dossiersPending.set(0) }));
     this.refreshRelances();
     this.subscriptions.add(

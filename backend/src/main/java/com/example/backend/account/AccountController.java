@@ -27,7 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/v1/me")
 @Tag(name = "Account", description = "Compte de l'utilisateur connecté")
-@PreAuthorize("hasAnyRole('ADMIN','PRO','MANAGER','SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN','PRO','MANAGER','SUPER_ADMIN','ACCOUNTANT')")
 public class AccountController {
 
     private final AccountService accounts;

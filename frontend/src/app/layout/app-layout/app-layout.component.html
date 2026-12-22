@@ -1,7 +1,7 @@
 <div class="ds-app-layout" [class.ds-app-layout--sidebar-closed]="!sidebarOpen()" [class.ds-app-layout--handset]="isHandset$ | async" [class.ds-app-layout--assistant]="assistant.open()">
   <a href="#main-content" class="skip-to-content" (click)="skipToContent($event, 'main-content')">Passer au contenu principal</a>
 
-  @if (!platformOnly) {
+  @if (!noAgencyWork) {
     <app-keyboard-shortcuts></app-keyboard-shortcuts>
     <app-command-palette></app-command-palette>
     <app-assistant-panel></app-assistant-panel>
@@ -53,7 +53,7 @@
 
       <div class="toolbar-spacer"></div>
 
-      @if (!platformOnly) {
+      @if (!noAgencyWork) {
         <app-global-search-bar></app-global-search-bar>
       }
       <app-api-status-indicator></app-api-status-indicator>
@@ -66,14 +66,14 @@
           <ds-icon [name]="(isDarkTheme$ | async) ? 'sun' : 'moon'" [size]="20" aria-hidden="true"></ds-icon>
         </ds-button>
 
-        @if (!platformOnly) {
+        @if (!noAgencyWork) {
           <ds-button variant="icon" (dsClick)="showKeyboardShortcuts()" ariaLabel="Raccourcis">
             <ds-icon name="keyboard" [size]="20" aria-hidden="true"></ds-icon>
           </ds-button>
         }
 
         <!-- Notifications -->
-        <span cdkOverlayOrigin #notificationOrigin="cdkOverlayOrigin" [hidden]="platformOnly">
+        <span cdkOverlayOrigin #notificationOrigin="cdkOverlayOrigin" [hidden]="noAgencyWork">
           @let unread = (unreadNotificationCount$ | async) ?? 0;
           <ds-button variant="icon" (dsClick)="toggleNotificationMenu()" [ariaLabel]="unread > 0 ? 'Notifications, ' + unread + ' non lue' + (unread > 1 ? 's' : '') : 'Notifications'">
             <div style="position: relative;">
@@ -113,7 +113,7 @@
     </main>
 
     <!-- Mobile Bottom Navigation -->
-    @if (!platformOnly) {
+    @if (!noAgencyWork) {
       <app-mobile-bottom-navigation (openMenu)="openMobileMenu()"></app-mobile-bottom-navigation>
     }
 

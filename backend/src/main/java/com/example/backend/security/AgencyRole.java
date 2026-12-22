@@ -5,16 +5,22 @@ import java.util.Locale;
 
 /**
  * Rôles d'une agence, portés par les rôles de realm Keycloak du même nom. L'ancien rôle {@code PRO}
- * est lu comme {@link #AGENT}.
+ * est lu comme {@link #AGENT}. Le comptable (SF-25) est à part : il n'est pas membre de terrain
+ * (pas de {@code ROLE_PRO}) et n'ouvre que la comptabilité et son compte ({@link AccountantScope}).
  */
 public enum AgencyRole {
     ADMIN("Administrateur"),
     MANAGER("Manager"),
-    AGENT("Agent");
+    AGENT("Agent"),
+    ACCOUNTANT("Comptable");
 
     /** Rôles Keycloak qu'un changement de rôle d'agence remplace. */
     public static final java.util.List<String> KEYCLOAK_ROLES =
-            java.util.List.of("ADMIN", "MANAGER", "AGENT", "PRO");
+            java.util.List.of("ADMIN", "MANAGER", "AGENT", "PRO", "ACCOUNTANT");
+
+    /** Message des refus de rôle inconnu. */
+    public static final String EXPECTED =
+            "INVALID_ROLE: rôle attendu ADMIN, MANAGER, AGENT ou ACCOUNTANT.";
 
     private final String label;
 
@@ -35,6 +41,7 @@ public enum AgencyRole {
             case "ADMIN", "ADMIN_ORG" -> ADMIN;
             case "MANAGER" -> MANAGER;
             case "AGENT", "PRO" -> AGENT;
+            case "ACCOUNTANT", "COMPTABLE" -> ACCOUNTANT;
             default -> null;
         };
     }

@@ -181,6 +181,19 @@ class UserServiceTest {
     }
 
     @Test
+    void invite_adminGrantsTheAccountantRole() {
+        RoleScopeResource realmLevel = keycloakCreates("ACCOUNTANT");
+
+        UserInviteResponse response = userService.inviteUser(request("ACCOUNTANT"));
+
+        assertThat(response.getRole()).isEqualTo("ACCOUNTANT");
+        verify(realmLevel)
+                .add(
+                        org.mockito.ArgumentMatchers.argThat(
+                                l -> l.size() == 1 && "ACCOUNTANT".equals(l.get(0).getName())));
+    }
+
+    @Test
     void invite_legacyProRole_isReadAsAgent() {
         keycloakCreates("AGENT");
 

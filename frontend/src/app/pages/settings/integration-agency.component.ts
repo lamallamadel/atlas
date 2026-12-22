@@ -5,6 +5,8 @@ import {
   DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsSwitchComponent, DsToastService,
 } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { FeatureService } from '../../services/feature.service';
+import { AccountingSettingsComponent } from './accounting-settings.component';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { AuthService } from '../../services/auth.service';
 import { AGENCY_ROLE_LABELS, AgencyRole, agencyRoleOf } from '../../services/agency-role';
@@ -26,7 +28,7 @@ const keyOf = (s: { product: string; provider: string }) => `${s.product}-${s.pr
   selector: 'app-integration-agency',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsSwitchComponent, WriteActionDirective],
+  imports: [AccountingSettingsComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsSwitchComponent, WriteActionDirective],
   template: `
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="ig-error" role="alert">{{ error() }}</p></ds-card>
@@ -78,6 +80,10 @@ const keyOf = (s: { product: string; provider: string }) => `${s.product}-${s.pr
           }
         </section>
       </ds-card>
+
+      @if (accountingVisible) {
+        <app-accounting-settings></app-accounting-settings>
+      }
 
       @if (members(); as m) {
         <ds-card [pad]="true" elevation="xs">
@@ -158,6 +164,8 @@ export class IntegrationAgencyComponent {
   private readonly toast = inject(DsToastService);
 
   readonly admin = agencyRoleOf(inject(AuthService)) === 'ADMIN';
+  /** Logiciel comptable (SF-25) : module des intégrations actif. */
+  readonly accountingVisible = inject(FeatureService).isEnabled('addon.integrations');
   readonly badges = CONNECTION_BADGES;
   readonly label = appLabel;
   readonly key = keyOf;

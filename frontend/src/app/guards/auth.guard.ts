@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { CanActivate, Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
-import { isPlatformOnly } from '../services/agency-role';
+import { ACCOUNTANT_PAGES, isAccountantOnly, isAccountantPage, isPlatformOnly } from '../services/agency-role';
 import { safeReturnUrl } from '../utils/auth-session';
 
 @Injectable({ providedIn: 'root' })
@@ -29,6 +29,10 @@ export class AuthGuard implements CanActivate {
       // Modérateur Atlas (SF-26) : pas d'agence, donc pas d'espace Pro.
       if (proSpace && isPlatformOnly(this.authService)) {
         return this.router.createUrlTree(['/plateforme']);
+      }
+      // Comptable (SF-25) : son compte et la comptabilité seulement, le reste lui serait refusé.
+      if (proSpace && isAccountantOnly(this.authService) && !isAccountantPage(url)) {
+        return this.router.createUrlTree([ACCOUNTANT_PAGES[0]]);
       }
       // Compte Keycloak sans agence (claim org_id absent), hors équipe Atlas : le serveur refuserait
       // chaque appel, on explique plutôt que d'ouvrir un espace vide.

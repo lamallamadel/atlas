@@ -34,7 +34,7 @@ public class BillingController {
     }
 
     @GetMapping("/status")
-    @PreAuthorize("hasAnyRole('ADMIN','PRO','MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','PRO','MANAGER','ACCOUNTANT')")
     @Operation(summary = "État de l'abonnement (bandeau)")
     public SubscriptionService.StatusView status() {
         return subscriptions.status(TenantContext.getOrgId());

@@ -44,6 +44,48 @@ class AccessPolicyTest {
     }
 
     @Test
+    void accountant_validatesRecordsAndReviews_andNothingElse() {
+        as("ROLE_ACCOUNTANT");
+        assertThat(AccessPolicy.currentRole()).isEqualTo(AgencyRole.ACCOUNTANT);
+        assertThat(AccessPolicy.canValidateFeeRequest()).isTrue();
+        assertThat(AccessPolicy.canRecordPayment()).isTrue();
+        assertThat(AccessPolicy.canHandleAccountingReview()).isTrue();
+        assertThat(AccessPolicy.canAssign()).isFalse();
+        assertThat(AccessPolicy.canOverrideTrust()).isFalse();
+        assertThat(AccessPolicy.canInvite(AgencyRole.AGENT)).isFalse();
+        assertThat(AccessPolicy.canManageTeam()).isFalse();
+    }
+
+    @Test
+    void onlyAdminAndAccountant_engageTheAccounting() {
+        as("ROLE_ADMIN");
+        assertThat(AccessPolicy.canValidateFeeRequest()).isTrue();
+        assertThat(AccessPolicy.canRecordPayment()).isTrue();
+        assertThat(AccessPolicy.canHandleAccountingReview()).isTrue();
+        for (String[] role :
+                new String[][] {{"ROLE_MANAGER", "ROLE_PRO"}, {"ROLE_AGENT", "ROLE_PRO"}, {}}) {
+            as(role);
+            assertThat(AccessPolicy.canValidateFeeRequest()).isFalse();
+            assertThat(AccessPolicy.canRecordPayment()).isFalse();
+            assertThat(AccessPolicy.canHandleAccountingReview()).isFalse();
+            assertThatThrownBy(AccessPolicy::requireCanValidateFeeRequest)
+                    .hasMessageContaining("ACCOUNTANT_REQUIRED");
+            assertThatThrownBy(AccessPolicy::requireCanRecordPayment)
+                    .hasMessageContaining("ACCOUNTANT_REQUIRED");
+            assertThatThrownBy(AccessPolicy::requireCanHandleAccountingReview)
+                    .hasMessageContaining("ACCOUNTANT_REQUIRED");
+        }
+    }
+
+    @Test
+    void adminInvitesAnAccountant_managerDoesNot() {
+        as("ROLE_ADMIN");
+        assertThat(AccessPolicy.canInvite(AgencyRole.ACCOUNTANT)).isTrue();
+        as("ROLE_MANAGER", "ROLE_PRO");
+        assertThat(AccessPolicy.canInvite(AgencyRole.ACCOUNTANT)).isFalse();
+    }
+
+    @Test
     void agent_cannotAssignOverrideInviteOrManageTeam() {
         as("ROLE_AGENT", "ROLE_PRO");
         assertThat(AccessPolicy.canAssign()).isFalse();
