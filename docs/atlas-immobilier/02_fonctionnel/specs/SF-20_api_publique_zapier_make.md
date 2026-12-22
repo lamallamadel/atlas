@@ -47,7 +47,7 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 | EX-API-008 | La création de lead doit être idempotente : la même clé d'idempotence envoyée deux fois en 24 heures ne crée qu'un dossier. | Fait (lot 3.2 : en-tête `Idempotency-Key`) |
 | EX-API-009 | Un lead dont le téléphone ou l'e-mail correspond à un dossier ouvert de l'agence doit être ajouté à ce dossier comme nouvelle demande, sans créer de doublon. | Fait (lot 3.2 : la demande devient une note du dossier ouvert) |
 | EX-API-010 | `POST /api/public/v1/dossiers/{id}/notes` doit ajouter une note à l'historique du dossier, signée du nom de la clé. | Fait (lot 3.2) |
-| EX-API-011 | L'API doit permettre de lire les annonces publiées de l'agence et ses rendez-vous, avec pagination et filtre par date de modification. | À faire |
+| EX-API-011 | L'API doit permettre de lire les annonces publiées de l'agence et ses rendez-vous, avec pagination et filtre par date de modification. | Fait (lot 3.3 : `GET /annonces`, `GET /appointments`, `updatedSince`) |
 | EX-API-012 | Les événements `dossier.created`, `dossier.status_changed`, `appointment.scheduled`, `appointment.updated`, `appointment.cancelled`, `message.received` et `annonce.published` doivent réellement partir vers les abonnements de l'agence, par la file commune (outbox). | À faire |
 | EX-API-013 | Un outil tiers doit pouvoir s'abonner et se désabonner à un événement par l'API, avec sa clé (`POST` et `DELETE /api/public/v1/webhooks`). | À faire |
 | EX-API-014 | Chaque clé doit avoir sa propre limite de débit, et chaque réponse doit indiquer la limite et le reste (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` sur 429). | Fait (lot 3.1) |

@@ -21,8 +21,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Création de leads, notes et recherche de dossier par l'API publique (SF-20, lot 3.2). L'agence
- * et la signature viennent de la clé ; créer demande la portée {@code WRITE}.
+ * API publique de l'agence (SF-20) : création de leads, notes, recherche de dossier (lot 3.2),
+ * annonces publiées et rendez-vous (lot 3.3). L'agence et la signature viennent de la clé ; créer
+ * demande la portée {@code WRITE}.
  */
 @RestController
 @RequestMapping("/api/public/v1")
@@ -31,11 +32,47 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicApiLeadController {
 
     private final PublicApiLeadService leads;
+    private final PublicApiReadService reads;
     private final EntitlementService entitlements;
 
-    public PublicApiLeadController(PublicApiLeadService leads, EntitlementService entitlements) {
+    public PublicApiLeadController(
+            PublicApiLeadService leads,
+            PublicApiReadService reads,
+            EntitlementService entitlements) {
         this.leads = leads;
+        this.reads = reads;
         this.entitlements = entitlements;
+    }
+
+    @GetMapping("/annonces")
+    @Operation(
+            summary = "List published listings",
+            description =
+                    "Annonces publiées de l'agence, du plus ancien changement au plus récent ;"
+                            + " updatedSince en ISO 8601, size 100 au plus")
+    public PublicApiReadService.PageView<PublicApiReadService.ListingView> listings(
+            @RequestAttribute("orgId") String orgId,
+            @RequestParam(required = false) String updatedSince,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
+        return reads.listings(orgId, updatedSince, page, size);
+    }
+
+    @GetMapping("/appointments")
+    @Operation(
+            summary = "List appointments",
+            description =
+                    "Rendez-vous de l'agence, du plus ancien changement au plus récent ;"
+                            + " filtres updatedSince et status")
+    public PublicApiReadService.PageView<PublicApiReadService.AppointmentView> appointments(
+            @RequestAttribute("orgId") String orgId,
+            @RequestParam(required = false) String updatedSince,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
+        return reads.appointments(orgId, updatedSince, status, page, size);
     }
 
     @PostMapping("/leads")

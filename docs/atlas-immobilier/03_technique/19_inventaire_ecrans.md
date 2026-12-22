@@ -69,7 +69,7 @@ configuration système n’aura pas d’écran en l’état : aucun code ne lit 
 ## 6. Pas d'écran attendu
 
 - Webhooks : Stripe, DocuSign, WhatsApp entrant, statut des modèles WhatsApp.
-- API publique `/api/public/v1/**` (SF-20) : appelée par les outils de l'agence (Zapier, Make, son site) avec une clé, jamais par un écran d'Atlas. Les clés, leur portée et leur limite se règlent dans *Paramètres → Accès API*. Depuis le lot 3.2 : `POST /leads`, `POST /dossiers/{id}/notes`, `GET /dossiers/search`.
+- API publique `/api/public/v1/**` (SF-20) : appelée par les outils de l'agence (Zapier, Make, son site) avec une clé, jamais par un écran d'Atlas. Les clés, leur portée et leur limite se règlent dans *Paramètres → Accès API*. Depuis le lot 3.2 : `POST /leads`, `POST /dossiers/{id}/notes`, `GET /dossiers/search` ; lot 3.3 : `GET /annonces`, `GET /appointments`.
 - `GET /api/v1/users/{id}/display-name`.
 - Routes historiques en double :
   - `/api/dossiers/{id}/activities` ;
