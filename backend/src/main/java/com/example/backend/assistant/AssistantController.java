@@ -39,16 +39,41 @@ public class AssistantController {
     private final AssistantActions actions;
     private final AssistantSettings settings;
     private final AssistantToday today;
+    private final AssistantSchedules schedules;
 
     public AssistantController(
             AssistantService assistant,
             AssistantActions actions,
             AssistantSettings settings,
-            AssistantToday today) {
+            AssistantToday today,
+            AssistantSchedules schedules) {
         this.assistant = assistant;
         this.actions = actions;
         this.settings = settings;
         this.today = today;
+        this.schedules = schedules;
+    }
+
+    public record ScheduleSwitch(
+            @jakarta.validation.constraints.NotNull Boolean enabled, Boolean email) {}
+
+    /** Tâches programmées de la personne connectée. */
+    @GetMapping("/schedules")
+    public List<AssistantSchedules.ScheduleView> schedules() {
+        return schedules.list();
+    }
+
+    /** Active ou coupe une tâche programmée, pour soi seulement. */
+    @PutMapping("/schedules/{kind}")
+    public AssistantSchedules.ScheduleView setSchedule(
+            @PathVariable String kind, @Valid @RequestBody ScheduleSwitch body) {
+        return schedules.set(kind, body.enabled(), body.email() == null || body.email());
+    }
+
+    /** Prépare la page tout de suite et la range dans les conversations (sans e-mail). */
+    @PostMapping("/schedules/{kind}/run")
+    public AssistantSchedules.RunResult runSchedule(@PathVariable String kind) {
+        return schedules.runNow(kind);
     }
 
     public record SkillSwitch(@jakarta.validation.constraints.NotNull Boolean enabled) {}

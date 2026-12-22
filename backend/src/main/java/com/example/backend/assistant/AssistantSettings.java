@@ -192,7 +192,7 @@ public class AssistantSettings {
                                 + " AND created_at >= ?",
                         Long.class,
                         orgId,
-                        first.atStartOfDay());
+                        DbTime.toDb(first.atStartOfDay()));
         return n == null ? 0 : n;
     }
 
