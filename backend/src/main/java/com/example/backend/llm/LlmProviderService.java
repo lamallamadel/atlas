@@ -43,6 +43,34 @@ public class LlmProviderService {
 
     /** Le test d'abord, hors transaction ; l'enregistrement seulement s'il réussit. */
     public LlmProviderView save(String orgId, String actor, SaveRequest req) {
+        LlmSelection candidate = candidate(req);
+        verify(candidate);
+        String baseUrl = candidate.baseUrl();
+        LlmProviderConfig row = repository.findByOrgId(orgId).orElseGet(LlmProviderConfig::new);
+        row.setOrgId(orgId);
+        row.setProvider(candidate.provider());
+        row.setModel(candidate.model());
+        row.setBaseUrl(baseUrl);
+        row.setApiKey(candidate.apiKey());
+        row.setVerifiedAt(LocalDateTime.now());
+        row.setUpdatedBy(actor);
+        LlmProviderConfig saved = repository.save(row);
+        return view(saved, !LlmProviderConfig.PLATFORM_ORG.equals(orgId));
+    }
+
+    /** Test seul, sans rien enregistrer (bouton « Tester »). */
+    public void test(SaveRequest req) {
+        verify(candidate(req));
+    }
+
+    /** Retire la configuration de l'agence : le défaut de la plateforme reprend. */
+    @Transactional
+    public void resetToDefault(String orgId) {
+        repository.findByOrgId(orgId).ifPresent(repository::delete);
+    }
+
+    /** Valide la demande et en fait la sélection à tester ; rien n'est écrit. */
+    static LlmSelection candidate(SaveRequest req) {
         String key = clean(req.apiKey());
         String model = clean(req.model());
         if (key.isEmpty()) {
@@ -51,32 +79,22 @@ public class LlmProviderService {
         if (model.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_MODEL_REQUIRED");
         }
-        String baseUrl = req.provider() == LlmProvider.OPENAI_COMPATIBLE ? requireHttps(req.baseUrl()) : null;
-        if (req.provider() == LlmProvider.OPENAI_COMPATIBLE && baseUrl == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_BASE_URL_REQUIRED");
+        String baseUrl = null;
+        if (req.provider() == LlmProvider.OPENAI_COMPATIBLE) {
+            baseUrl = requireHttps(req.baseUrl());
+            if (baseUrl == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_BASE_URL_REQUIRED");
+            }
         }
-        LlmSelection candidate = new LlmSelection(req.provider(), model, baseUrl, key, true);
+        return new LlmSelection(req.provider(), model, baseUrl, key, true);
+    }
+
+    private void verify(LlmSelection candidate) {
         try {
             checkClient.check(candidate);
         } catch (LlmProviderRefusal refusal) {
             throw new ResponseStatusException(refusalStatus(refusal.code()), refusal.code());
         }
-        LlmProviderConfig row = repository.findByOrgId(orgId).orElseGet(LlmProviderConfig::new);
-        row.setOrgId(orgId);
-        row.setProvider(req.provider());
-        row.setModel(model);
-        row.setBaseUrl(baseUrl);
-        row.setApiKey(key);
-        row.setVerifiedAt(LocalDateTime.now());
-        row.setUpdatedBy(actor);
-        LlmProviderConfig saved = repository.save(row);
-        return view(saved, !LlmProviderConfig.PLATFORM_ORG.equals(orgId));
-    }
-
-    /** Retire la configuration de l'agence : le défaut de la plateforme reprend. */
-    @Transactional
-    public void resetToDefault(String orgId) {
-        repository.findByOrgId(orgId).ifPresent(repository::delete);
     }
 
     static LlmProviderView view(LlmProviderConfig c, boolean ownedByAgency) {

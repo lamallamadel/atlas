@@ -1,0 +1,168 @@
+package com.example.backend.llm;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.example.backend.annotation.BackendE2ETest;
+import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.support.AgencyStates;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+/** SF-29 EX-IAF-001 à 003 : fournisseur d'IA de l'agence et de la plateforme. */
+@BackendE2ETest
+class LlmProviderBackendE2ETest extends BaseBackendE2ETest {
+
+    private static final String A = "ORG-LLM-A";
+
+    @MockitoBean private LlmProviderCheckClient checkClient;
+    @Autowired private AgencyStates agencies;
+
+    @BeforeEach
+    void agencyActive() {
+        agencies.active(A);
+    }
+
+    private String body(String key) throws Exception {
+        return objectMapper.writeValueAsString(
+                Map.of("provider", "ANTHROPIC", "model", "claude-test", "apiKey", key));
+    }
+
+    @Test
+    void adminSavesAndTheKeyNeverComesBack() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-secret-123")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("ANTHROPIC"))
+                .andExpect(jsonPath("$.ownedByAgency").value(true))
+                .andExpect(jsonPath("$.apiKey").doesNotExist());
+        verify(checkClient).check(any());
+
+        mockMvc.perform(
+                        get("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "mona", "MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.model").value("claude-test"))
+                .andExpect(jsonPath("$.apiKey").doesNotExist());
+    }
+
+    @Test
+    void testCallsTheProviderButSavesNothing() throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/integrations/llm/agency/test")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-try")))
+                .andExpect(status().isNoContent());
+        verify(checkClient).check(any());
+        mockMvc.perform(
+                        get("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void managerCannotSave() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "mona", "MANAGER"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-x")))
+                .andExpect(status().isForbidden());
+        verify(checkClient, never()).check(any());
+    }
+
+    @Test
+    void refusedKeyIsNotSavedAndReturnsItsCode() throws Exception {
+        doThrow(new LlmProviderRefusal("LLM_KEY_REFUSED"))
+                .when(checkClient)
+                .check(any());
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-wrong")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        get("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void readOnlyAgencyCannotSave() throws Exception {
+        agencies.readOnly(A);
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-x")))
+                .andExpect(status().isPaymentRequired());
+        verify(checkClient, never()).check(any());
+    }
+
+    @Test
+    void adminCanResetToTheAtlasDefault() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-ok")))
+                .andExpect(status().isOk());
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                                        "/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void platformRouteIsForSuperAdminOnly() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/admin/llm/platform")
+                                .header(TENANT_HEADER, "PLATFORM")
+                                .with(asUser("PLATFORM", "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-x")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void superAdminSetsThePlatformDefaultAndTheJournalKeepsIt() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/admin/llm/platform")
+                                .header(TENANT_HEADER, "PLATFORM")
+                                .with(asUser("PLATFORM", "root", "SUPER_ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-platform")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.apiKey").doesNotExist());
+        mockMvc.perform(
+                        get("/api/v1/admin/journal?action=LLM_PLATFORM_SET")
+                                .header(TENANT_HEADER, "PLATFORM")
+                                .with(asUser("PLATFORM", "root", "SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].action").value("LLM_PLATFORM_SET"));
+    }
+}
