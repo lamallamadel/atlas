@@ -14,6 +14,7 @@ comme une panne du moteur.
 import json
 import logging
 
+import llm_override
 from config import settings
 
 logger = logging.getLogger("claude-client")
@@ -26,7 +27,19 @@ class ClaudeError(Exception):
 
 
 def enabled() -> bool:
+    ov = llm_override.current()
+    if ov is not None:
+        # Sélection de la requête : Claude seulement si c'est le fournisseur choisi (SF-29).
+        return ov.provider == "anthropic" and bool(ov.api_key)
     return bool(settings.anthropic_enabled and settings.anthropic_api_key)
+
+
+def model_name() -> str:
+    """Modèle Claude de la requête : celui de la sélection, sinon celui du serveur."""
+    ov = llm_override.current()
+    if ov is not None and ov.provider == "anthropic":
+        return ov.model_or(settings.anthropic_model)
+    return settings.anthropic_model
 
 
 def image_block(image_url: str | None, image_b64: str | None, content_type: str) -> dict:
@@ -39,7 +52,9 @@ def image_block(image_url: str | None, image_b64: str | None, content_type: str)
 def _client(timeout: float):
     from anthropic import AsyncAnthropic  # noqa: PLC0415 (import paresseux : moteur optionnel)
 
-    return AsyncAnthropic(api_key=settings.anthropic_api_key, timeout=timeout, max_retries=1)
+    ov = llm_override.current()
+    key = ov.api_key if ov is not None and ov.provider == "anthropic" else settings.anthropic_api_key
+    return AsyncAnthropic(api_key=key, timeout=timeout, max_retries=1)
 
 
 async def json_completion(
@@ -57,7 +72,7 @@ async def json_completion(
         kwargs["system"] = system
     client = _client(timeout or settings.vision_timeout_seconds)
     resp = await client.messages.create(
-        model=model or settings.anthropic_model,
+        model=model or model_name(),
         max_tokens=max_tokens,
         messages=[{"role": "user", "content": content}],
         output_config={

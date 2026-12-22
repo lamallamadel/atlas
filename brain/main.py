@@ -5,6 +5,7 @@ import logging
 import threading
 
 from config import settings
+from llm_override import LlmOverrideMiddleware
 from assistant.router import router as assistant_router
 from document.router import router as document_router
 from dupli.router import router as dupli_router, get_model as get_dupli_model
@@ -35,6 +36,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Atlas Brain Monolith", version="2.0.0", lifespan=lifespan)
+
+# Fournisseur choisi par l'agence (en-têtes X-LLM-*, SF-29) : posé pour la seule durée de la requête.
+app.add_middleware(LlmOverrideMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

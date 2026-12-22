@@ -1,0 +1,200 @@
+"""Fournisseur de modèle choisi pour une requête (SF-29, lot 5).
+
+Le serveur Atlas transmet la sélection de l'agence (ou de la plateforme) dans des en-têtes
+internes ``X-LLM-*``. Un middleware ASGI la place dans un contexte propre à la requête, puis le
+remet à vide à la fin : le brain ne garde rien d'une requête à l'autre.
+
+Règle : quand une sélection est donnée, seul son moteur est utilisé. Aucun repli vers les
+variables du serveur ni vers une autre clé (EX-IAF-004). La clé n'est jamais journalisée ni
+recopiée dans un message d'erreur.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import ipaddress
+import socket
+from dataclasses import dataclass, field
+from urllib.parse import urlparse
+
+PROVIDERS = {"anthropic", "openai", "openai_compatible"}
+# Les deux fournisseurs compatibles OpenAI partagent le moteur « openai » : seule l'adresse change.
+ENGINE_BY_PROVIDER = {
+    "anthropic": "anthropic",
+    "openai": "openai",
+    "openai_compatible": "openai",
+}
+OPENAI_FAMILY = {"openai", "openai_compatible"}
+REDACTED = "***"
+
+_current: contextvars.ContextVar["Override | None"] = contextvars.ContextVar("llm_override", default=None)
+
+
+class LlmOverrideError(Exception):
+    """Sélection refusée (fournisseur inconnu, adresse interdite). Le message ne contient pas la clé."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Override:
+    provider: str
+    model: str | None = None
+    base_url: str | None = None
+    api_key: str = field(default="", repr=False)
+
+    def engine_name(self) -> str:
+        return ENGINE_BY_PROVIDER[self.provider]
+
+    def model_or(self, default: str) -> str:
+        return self.model or default
+
+
+def current() -> Override | None:
+    """La sélection de la requête en cours, ou ``None`` (variables du serveur)."""
+    return _current.get()
+
+
+def engine_override() -> str | None:
+    """Le seul moteur autorisé par la sélection de la requête, ou ``None``."""
+    ov = _current.get()
+    return ov.engine_name() if ov is not None else None
+
+
+def openai_client(timeout: float | None = None, max_retries: int | None = None):
+    """Client OpenAI pour la requête : celui de la sélection, sinon celui du serveur."""
+    from openai import AsyncOpenAI  # noqa: PLC0415 (moteur optionnel)
+
+    from config import settings  # noqa: PLC0415
+
+    kwargs: dict = {"timeout": timeout, "max_retries": max_retries if max_retries is not None else 1}
+    ov = _current.get()
+    if ov is not None and ov.provider in OPENAI_FAMILY:
+        kwargs["api_key"] = ov.api_key
+        if ov.base_url:
+            kwargs["base_url"] = ov.base_url
+    else:
+        kwargs["api_key"] = settings.openai_api_key
+    return AsyncOpenAI(**{k: v for k, v in kwargs.items() if v is not None})
+
+
+def openai_model(default: str) -> str:
+    """Modèle OpenAI de la requête : celui de la sélection, sinon ``default``."""
+    ov = _current.get()
+    if ov is not None and ov.provider in OPENAI_FAMILY:
+        return ov.model_or(default)
+    return default
+
+
+def set_current(value: Override | None):
+    return _current.set(value)
+
+
+def reset(token) -> None:
+    _current.reset(token)
+
+
+def _is_private_address(address: str) -> bool:
+    ip = ipaddress.ip_address(address)
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_base_url(url: str) -> str:
+    """Adresse d'un fournisseur compatible OpenAI : https, hôte public uniquement.
+
+    Refuse ``localhost``, les adresses privées, de boucle, de lien local, et tout nom qui se
+    résout vers l'un d'eux. Lève :class:`LlmOverrideError` (``LLM_BASE_URL_REFUSED``).
+    """
+    refused = LlmOverrideError("LLM_BASE_URL_REFUSED", "Adresse du fournisseur refusée : https public seulement.")
+    try:
+        parsed = urlparse(url or "")
+    except ValueError as exc:
+        raise refused from exc
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise refused
+    host = parsed.hostname
+    if host.lower() in {"localhost"} or host.lower().endswith((".local", ".internal")):
+        raise refused
+    try:
+        if _is_private_address(host):
+            raise refused
+        addresses = [host]
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, parsed.port or 443, proto=socket.IPPROTO_TCP)
+        except socket.gaierror as exc:
+            raise LlmOverrideError("LLM_BASE_URL_REFUSED", "Adresse du fournisseur introuvable.") from exc
+        addresses = [info[4][0] for info in infos]
+    for address in addresses:
+        try:
+            if _is_private_address(address):
+                raise refused
+        except ValueError:
+            continue
+    return url
+
+
+def from_headers(headers: dict[str, str]) -> Override | None:
+    """Lit les en-têtes ``X-LLM-*``. Sans ``X-LLM-Provider``, pas de sélection."""
+    provider = (headers.get("x-llm-provider") or "").strip().lower()
+    if not provider:
+        return None
+    if provider not in PROVIDERS:
+        raise LlmOverrideError("LLM_PROVIDER_UNKNOWN", "Fournisseur d'IA inconnu.")
+    model = (headers.get("x-llm-model") or "").strip() or None
+    base_url = (headers.get("x-llm-base-url") or "").strip() or None
+    api_key = (headers.get("x-llm-api-key") or "").strip()
+    if provider == "openai_compatible":
+        if not base_url:
+            raise LlmOverrideError("LLM_BASE_URL_REFUSED", "Adresse du fournisseur manquante.")
+        validate_base_url(base_url)
+    return Override(provider=provider, model=model, base_url=base_url, api_key=api_key)
+
+
+class LlmOverrideMiddleware:
+    """Middleware ASGI : pose la sélection de la requête, puis la retire à la fin.
+
+    Une sélection invalide n'est pas silencieusement ignorée : la requête répond 400 avec le code
+    (``LLM_PROVIDER_UNKNOWN`` ou ``LLM_BASE_URL_REFUSED``), sans rien appeler.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = {
+            k.decode("latin-1").lower(): v.decode("latin-1")
+            for k, v in scope.get("headers", [])
+            if k.lower().startswith(b"x-llm-")
+        }
+        try:
+            override = from_headers(headers)
+        except LlmOverrideError as exc:
+            body = ('{"code":"%s","message":"%s"}' % (exc.code, exc.message)).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 400,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
+                }
+            )
+            await send({"type": "http.response.body", "body": body})
+            return
+        token = set_current(override)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            reset(token)

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 import cerebras_client
 import claude_client
+import llm_override
 from config import settings
 from match.extract import _llm_engines
 
@@ -361,11 +362,9 @@ async def _call_json(engine: str, prompt: str, schema: dict, name: str) -> dict 
     """Appel d'un moteur avec sortie JSON contrainte ; None en cas d'échec."""
     try:
         if engine == "openai":
-            from openai import AsyncOpenAI
-
-            client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=settings.vision_timeout_seconds)
+            client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
             resp = await client.chat.completions.create(
-                model=settings.openai_model,
+                model=llm_override.openai_model(settings.openai_model),
                 temperature=0.4,
                 messages=[{"role": "user", "content": prompt}],
                 response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}},

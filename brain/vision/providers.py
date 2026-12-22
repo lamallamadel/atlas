@@ -11,6 +11,7 @@ import httpx
 
 import cerebras_client
 import claude_client
+import llm_override
 from config import settings
 from vision.schemas import ANALYSIS_PROMPT, PHOTO_ANALYSIS_JSON_SCHEMA, PhotoAnalysis
 
@@ -26,6 +27,9 @@ class VisionUnsupportedInput(Exception):
 
 
 def engines_enabled() -> list[str]:
+    forced = llm_override.engine_override()
+    if forced is not None:
+        return [forced]
     engines = []
     if settings.openai_enabled and settings.openai_api_key:
         engines.append("openai")
@@ -46,12 +50,10 @@ def _context_text(context: dict | None) -> str:
 
 
 async def _analyze_openai(image_url: str | None, image_b64: str | None, content_type: str, context: dict | None) -> PhotoAnalysis:
-    from openai import AsyncOpenAI
-
-    client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=settings.vision_timeout_seconds)
+    client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
     url = image_url or f"data:{content_type};base64,{image_b64}"
     resp = await client.chat.completions.create(
-        model=settings.openai_vision_model or settings.openai_model,
+        model=llm_override.openai_model(settings.openai_vision_model or settings.openai_model),
         temperature=0,
         messages=[
             {
@@ -170,11 +172,9 @@ async def generate_description(facts: dict, lang: str, short: bool = False) -> t
     for engine in engines_enabled():
         try:
             if engine == "openai":
-                from openai import AsyncOpenAI
-
-                client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=settings.vision_timeout_seconds)
+                client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
                 resp = await client.chat.completions.create(
-                    model=settings.openai_model,
+                    model=llm_override.openai_model(settings.openai_model),
                     temperature=0.3,
                     messages=[{"role": "user", "content": prompt}],
                     response_format={
