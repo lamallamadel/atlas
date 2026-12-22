@@ -309,6 +309,17 @@ public class PublicApiLeadService {
 
     /** Signature d'une écriture de l'API dans l'historique : le nom de la clé. */
     public static String author(String keyName) {
+        // Appel par jeton d'application (SF-28) : la signature est déjà faite (membre ou agence).
+        if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                        instanceof
+                        org.springframework.web.context.request.ServletRequestAttributes r
+                && r.getRequest()
+                                .getAttribute(
+                                        com.example.backend.oauthapps.OAuthCaller
+                                                .AUTHOR_ATTRIBUTE)
+                        instanceof String signed) {
+            return signed;
+        }
         String name = keyName == null || keyName.isBlank() ? "sans nom" : keyName.trim();
         String author = "Clé d'API « " + name + " »";
         return author.length() > 255 ? author.substring(0, 255) : author;

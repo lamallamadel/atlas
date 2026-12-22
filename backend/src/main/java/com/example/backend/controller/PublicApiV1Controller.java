@@ -66,6 +66,8 @@ public class PublicApiV1Controller {
     }
 
     @GetMapping("/dossiers")
+    @com.example.backend.oauthapps.RequiresOAuthScope(
+            com.example.backend.oauthapps.OAuthScope.DOSSIERS_READ)
     @Operation(summary = "List dossiers", description = "Retrieve a paginated list of dossiers")
     public ResponseEntity<Page<DossierResponse>> listDossiers(
             @RequestAttribute("orgId") String orgId, Pageable pageable) {
@@ -83,6 +85,8 @@ public class PublicApiV1Controller {
     }
 
     @GetMapping("/dossiers/{id}")
+    @com.example.backend.oauthapps.RequiresOAuthScope(
+            com.example.backend.oauthapps.OAuthScope.DOSSIERS_READ)
     @Operation(summary = "Get dossier", description = "Retrieve a specific dossier by ID")
     public ResponseEntity<DossierResponse> getDossier(
             @RequestAttribute("orgId") String orgId, @PathVariable Long id) {

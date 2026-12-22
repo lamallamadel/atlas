@@ -1,0 +1,155 @@
+package com.example.backend.oauthapps;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.LinkedHashSet;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Reconnaît un jeton Keycloak délivré à une application d'agence et en tire ses droits (SF-28,
+ * lot 4.2) : l'application doit être active, le membre de l'agence de l'application et membre
+ * d'agence (pas comptable seul), l'autorisation non retirée ; les portées sont celles du jeton,
+ * de l'application et de l'autorisation à la fois.
+ */
+@Component
+public class OAuthCallerResolver {
+
+    /** Préfixe des identifiants client créés par Atlas ({@link OAuthAppService}). */
+    static final String CLIENT_PREFIX = "atlas-app-";
+
+    private static final String SERVICE_ACCOUNT_PREFIX = "service-account-";
+    private static final Duration TOUCH_EVERY = Duration.ofMinutes(1);
+
+    private final OAuthAppRepository apps;
+    private final OAuthGrantRepository grants;
+
+    public OAuthCallerResolver(OAuthAppRepository apps, OAuthGrantRepository grants) {
+        this.apps = apps;
+        this.grants = grants;
+    }
+
+    /** Le client du jeton, s'il est une application d'Atlas ; sinon vide. */
+    public static Optional<String> appClientId(JwtAuthenticationToken auth) {
+        String azp = auth.getToken().getClaimAsString("azp");
+        return azp != null && azp.startsWith(CLIENT_PREFIX) ? Optional.of(azp) : Optional.empty();
+    }
+
+    @Transactional
+    public OAuthCaller resolve(JwtAuthenticationToken auth, String clientId) {
+        Jwt jwt = auth.getToken();
+        OAuthApp app =
+                apps.findByClientId(clientId)
+                        .filter(a -> a.getStatus() == OAuthAppStatus.ACTIVE)
+                        .orElseThrow(
+                                () ->
+                                        new OAuthCaller.Refusal(
+                                                401,
+                                                "OAUTH_APP_INACTIVE",
+                                                "Cette application a été supprimée par"
+                                                        + " l'agence."));
+        if (!app.getOrgId().equals(jwt.getClaimAsString("app_org_id"))) {
+            throw new OAuthCaller.Refusal(
+                    401, "OAUTH_TOKEN_INVALID", "Ce jeton ne correspond pas à l'application.");
+        }
+        String username = jwt.getClaimAsString("preferred_username");
+        boolean forAgency = username != null && username.startsWith(SERVICE_ACCOUNT_PREFIX);
+        String subject = forAgency ? null : jwt.getSubject();
+        if (!forAgency) {
+            if (!app.getOrgId().equals(jwt.getClaimAsString("org_id"))) {
+                throw new OAuthCaller.Refusal(
+                        403,
+                        "OAUTH_APP_OTHER_AGENCY",
+                        "Cette application est réservée aux membres de son agence.");
+            }
+            if (!agencyMember(auth)) {
+                throw new OAuthCaller.Refusal(
+                        403,
+                        "OAUTH_ROLE_REFUSED",
+                        "Votre rôle ne donne pas accès à ces données par une application.");
+            }
+        }
+
+        Set<OAuthScope> granted =
+                new LinkedHashSet<>(OAuthScope.parse(jwt.getClaimAsString("scope")));
+        granted.retainAll(app.scopeSet());
+        OAuthGrant grant = grant(app, subject, granted, jwt);
+
+        Set<OAuthScope> effective = new LinkedHashSet<>(granted);
+        effective.retainAll(grant.scopeSet());
+        LocalDateTime now = LocalDateTime.now();
+        if (grant.getLastUsedAt() == null
+                || grant.getLastUsedAt().isBefore(now.minus(TOUCH_EVERY))) {
+            grant.setLastUsedAt(now);
+        }
+        return new OAuthCaller(app, grants.save(grant), effective, signature(app, jwt, forAgency));
+    }
+
+    /**
+     * L'accord en cours ; le premier appel après le consentement le crée. Un accord retiré reste
+     * retiré : seul un jeton émis après le retrait (donc après un nouveau consentement) en ouvre un
+     * nouveau.
+     */
+    private OAuthGrant grant(OAuthApp app, String subject, Set<OAuthScope> scopes, Jwt jwt) {
+        Optional<OAuthGrant> last =
+                subject == null
+                        ? grants.findFirstByAppIdAndSubjectIsNullOrderByIdDesc(app.getId())
+                        : grants.findFirstByAppIdAndSubjectOrderByIdDesc(app.getId(), subject);
+        if (last.isPresent() && last.get().isActive()) {
+            return last.get();
+        }
+        if (last.isPresent()) {
+            LocalDateTime issued =
+                    jwt.getIssuedAt() == null
+                            ? null
+                            : LocalDateTime.ofInstant(jwt.getIssuedAt(), ZoneId.systemDefault());
+            if (issued == null || !issued.isAfter(last.get().getRevokedAt())) {
+                throw new OAuthCaller.Refusal(
+                        401,
+                        "OAUTH_GRANT_REVOKED",
+                        "L'accès de cette application a été retiré : autorisez-la de nouveau.");
+            }
+        }
+        OAuthGrant grant = new OAuthGrant();
+        grant.setOrgId(app.getOrgId());
+        grant.setAppId(app.getId());
+        grant.setSubject(subject);
+        grant.setScopeSet(scopes);
+        grant.setGrantedAt(LocalDateTime.now());
+        return grant;
+    }
+
+    private static boolean agencyMember(JwtAuthenticationToken auth) {
+        for (GrantedAuthority authority : auth.getAuthorities()) {
+            String name = authority.getAuthority();
+            if ("ROLE_ADMIN".equals(name) || "ROLE_PRO".equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Signature des écritures (EX-OAU-013), 255 caractères au plus. */
+    static String signature(OAuthApp app, Jwt jwt, boolean forAgency) {
+        String text;
+        if (forAgency) {
+            text = "Application « " + app.getName() + " »";
+        } else {
+            String member = jwt.getClaimAsString("name");
+            if (member == null || member.isBlank()) {
+                member = jwt.getClaimAsString("preferred_username");
+            }
+            if (member == null || member.isBlank()) {
+                member = "Un membre";
+            }
+            text = member.trim() + " via « " + app.getName() + " »";
+        }
+        return text.length() > 255 ? text.substring(0, 255) : text;
+    }
+}

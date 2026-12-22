@@ -160,7 +160,10 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
         client.setAttributes(
                 Map.of(
                         "pkce.code.challenge.method", "S256",
-                        "post.logout.redirect.uris", "-"));
+                        "post.logout.redirect.uris", "-",
+                        // Jeton d'accès de 15 min (D-OAU-08) ; rotation des jetons de
+                        // renouvellement réglée pour tout le realm (revokeRefreshToken).
+                        "access.token.lifespan", "900"));
         client.setOptionalClientScopes(
                 spec.scopes().stream().map(OAuthScope::value).toList());
         return client;

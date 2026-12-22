@@ -3,6 +3,9 @@ package com.example.backend.publicapi;
 import com.example.backend.dto.DossierResponse;
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entitlement.Feature;
+import com.example.backend.oauthapps.OAuthCaller;
+import com.example.backend.oauthapps.OAuthScope;
+import com.example.backend.oauthapps.RequiresOAuthScope;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -49,6 +52,7 @@ public class PublicApiLeadController {
     }
 
     @PostMapping("/webhooks")
+    @RequiresOAuthScope(OAuthScope.WEBHOOKS_MANAGE)
     @Operation(
             summary = "Subscribe to an event",
             description =
@@ -57,13 +61,17 @@ public class PublicApiLeadController {
     public ResponseEntity<Map<String, Object>> subscribe(
             @RequestAttribute("orgId") String orgId,
             @RequestAttribute(value = "apiKeyName", required = false) String keyName,
+            @RequestAttribute(value = OAuthCaller.GRANT_ATTRIBUTE, required = false) Long grantId,
             @RequestBody PublicApiWebhookService.SubscribeRequest request) {
         entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(webhooks.subscribe(orgId, keyName == null ? "API" : keyName, request));
+                .body(
+                        webhooks.subscribe(
+                                orgId, keyName == null ? "API" : keyName, grantId, request));
     }
 
     @GetMapping("/webhooks")
+    @RequiresOAuthScope(OAuthScope.WEBHOOKS_MANAGE)
     @Operation(summary = "List subscriptions made by the API")
     public List<Map<String, Object>> subscriptions(@RequestAttribute("orgId") String orgId) {
         entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
@@ -71,6 +79,7 @@ public class PublicApiLeadController {
     }
 
     @DeleteMapping("/webhooks/{id}")
+    @RequiresOAuthScope(OAuthScope.WEBHOOKS_MANAGE)
     @Operation(summary = "Unsubscribe", description = "Seulement un abonnement créé par l'API")
     public ResponseEntity<Void> unsubscribe(
             @RequestAttribute("orgId") String orgId, @PathVariable Long id) {
@@ -80,6 +89,7 @@ public class PublicApiLeadController {
     }
 
     @GetMapping("/annonces")
+    @RequiresOAuthScope(OAuthScope.ANNONCES_READ)
     @Operation(
             summary = "List published listings",
             description =
@@ -95,6 +105,7 @@ public class PublicApiLeadController {
     }
 
     @GetMapping("/appointments")
+    @RequiresOAuthScope(OAuthScope.APPOINTMENTS_READ)
     @Operation(
             summary = "List appointments",
             description =
@@ -112,6 +123,7 @@ public class PublicApiLeadController {
 
     @PostMapping("/leads")
     @RequiresApiScope(ApiScope.WRITE)
+    @RequiresOAuthScope(OAuthScope.DOSSIERS_WRITE)
     @Operation(
             summary = "Create a lead",
             description =
@@ -119,7 +131,7 @@ public class PublicApiLeadController {
                             + " e-mail ; 409 clé d'idempotence déjà utilisée pour un autre lead")
     public ResponseEntity<Map<String, Object>> createLead(
             @RequestAttribute("orgId") String orgId,
-            @RequestAttribute("apiKeyId") Long keyId,
+            @RequestAttribute(value = "apiKeyId", required = false) Long keyId,
             @RequestAttribute("apiKeyName") String keyName,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody PublicApiLeadService.LeadRequest request) {
@@ -131,6 +143,7 @@ public class PublicApiLeadController {
 
     @PostMapping("/dossiers/{id}/notes")
     @RequiresApiScope(ApiScope.WRITE)
+    @RequiresOAuthScope(OAuthScope.DOSSIERS_WRITE)
     @Operation(summary = "Add a note", description = "Note signée du nom de la clé")
     public ResponseEntity<Map<String, Object>> addNote(
             @RequestAttribute("orgId") String orgId,
@@ -143,6 +156,7 @@ public class PublicApiLeadController {
     }
 
     @GetMapping("/dossiers/search")
+    @RequiresOAuthScope(OAuthScope.DOSSIERS_READ)
     @Operation(
             summary = "Find dossiers by phone or e-mail",
             description = "Dossiers ouverts de l'agence, 20 au plus, les plus récents d'abord")

@@ -87,7 +87,9 @@ public class ApiUsageStatsService {
             total.add(u);
             byDay.computeIfAbsent(u.getUsageDate(), d -> new Acc()).add(u);
             byRoute.computeIfAbsent(u.getEndpoint(), e -> new Acc()).add(u);
-            byKey.computeIfAbsent(u.getApiKeyId(), k -> new Acc()).add(u);
+            if (u.getApiKeyId() != null) { // appels d'application : comptés par application
+                byKey.computeIfAbsent(u.getApiKeyId(), k -> new Acc()).add(u);
+            }
         }
 
         List<Day> daily = new ArrayList<>();

@@ -48,3 +48,8 @@ CREATE INDEX idx_oauth_grant_org ON oauth_grant (org_id, revoked_at);
 -- application disparaissent avec son autorisation (EX-OAU-019).
 ALTER TABLE api_usage ADD COLUMN oauth_app_id BIGINT;
 ALTER TABLE webhook_subscription ADD COLUMN oauth_grant_id BIGINT;
+
+-- Appels par jeton (lot 4.2) : ni l'usage ni l'idempotence n'ont alors de clé d'API.
+ALTER TABLE api_usage ALTER COLUMN api_key_id DROP NOT NULL;
+ALTER TABLE api_idempotency ALTER COLUMN api_key_id DROP NOT NULL;
+CREATE INDEX idx_api_usage_app_date ON api_usage (oauth_app_id, usage_date);
