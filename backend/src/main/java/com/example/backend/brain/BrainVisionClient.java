@@ -63,6 +63,7 @@ public class BrainVisionClient {
         factory.setReadTimeout(
                 Duration.ofSeconds(Math.max(10, properties.getVision().getTimeoutSeconds())));
         this.restTemplate = new RestTemplate(factory);
+        llmHeaders.watch(this.restTemplate);
     }
 
     /** Pour les tests. */

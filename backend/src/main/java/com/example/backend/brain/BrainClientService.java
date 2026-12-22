@@ -49,6 +49,7 @@ public class BrainClientService {
         this.restTemplate = restTemplate;
         this.properties = properties;
         this.llmHeaders = llmHeaders;
+        llmHeaders.watch(restTemplate);
     }
 
     public Optional<BienScoreResponse> scoreAnnonce(BienScoreRequest request) {
@@ -56,7 +57,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getScoring().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<BienScoreResponse> response =
                     restTemplate.postForEntity(
@@ -83,7 +83,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getDupli().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<DoublonResultDto[]> response =
                     restTemplate.postForEntity(
@@ -103,7 +102,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getFraud().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<FraudResponse> response =
                     restTemplate.postForEntity(
@@ -122,7 +120,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<MatchResponse> response =
                     restTemplate.postForEntity(
@@ -171,7 +168,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/acheteurs",
@@ -229,7 +225,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getProposal().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<ProposalResponse> response =
                     restTemplate.postForEntity(
@@ -248,7 +243,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getNego().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<NegoResponse> response =
                     restTemplate.postForEntity(
@@ -267,7 +261,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getDocument().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<DocumentVerifyResponse> response =
                     restTemplate.postForEntity(
@@ -286,7 +279,6 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getDocument().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
 
             ResponseEntity<ContractGenerateResponse> response =
                     restTemplate.postForEntity(
@@ -309,6 +301,7 @@ public class BrainClientService {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             ResponseEntity<java.util.Map> response =
                     restTemplate.exchange(
                             properties.getClauses().getBaseUrl() + "/api/document/capabilities",

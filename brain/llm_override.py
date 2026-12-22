@@ -11,6 +11,7 @@ recopiée dans un message d'erreur.
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import ipaddress
 import socket
@@ -28,6 +29,11 @@ OPENAI_FAMILY = {"openai", "openai_compatible"}
 REDACTED = "***"
 
 _current: contextvars.ContextVar["Override | None"] = contextvars.ContextVar("llm_override", default=None)
+
+
+# Échec durable signalé au serveur Atlas ; un dictionnaire par requête, partagé avec ses tâches filles.
+_failure: contextvars.ContextVar["dict | None"] = contextvars.ContextVar("llm_failure", default=None)
+FAILURE_HEADER = b"x-llm-failure"
 
 
 class LlmOverrideError(Exception):
@@ -78,6 +84,11 @@ def openai_client(timeout: float | None = None, max_retries: int | None = None):
             kwargs["base_url"] = ov.base_url
     else:
         kwargs["api_key"] = settings.openai_api_key
+    if ov is not None and ov.base_url:
+        # L'adresse a été contrôlée : une redirection pourrait mener au réseau interne.
+        from openai import DefaultAsyncHttpxClient  # noqa: PLC0415
+
+        kwargs["http_client"] = DefaultAsyncHttpxClient(follow_redirects=False)
     return AsyncOpenAI(**{k: v for k, v in kwargs.items() if v is not None})
 
 
@@ -95,6 +106,33 @@ def set_current(value: Override | None):
 
 def reset(token) -> None:
     _current.reset(token)
+
+
+def failure_code(exc: BaseException) -> str | None:
+    """Code d'un échec qui durera tant que l'agence n'agit pas (clé, modèle, crédit), sinon ``None``."""
+    status = getattr(exc, "status_code", None)
+    text = str(exc).lower()
+    if status == 402 or getattr(exc, "code", None) == "insufficient_quota" or (
+        status in (400, 429) and ("credit balance" in text or "insufficient_quota" in text)
+    ):
+        return "LLM_CREDIT_EXHAUSTED"
+    if status in (401, 403):
+        return "LLM_KEY_REFUSED"
+    if status == 404:
+        return "LLM_MODEL_REFUSED"
+    return None
+
+
+def note_failure(exc: BaseException) -> str:
+    """Retient l'échec durable de la sélection et renvoie un texte sans la clé, bon à journaliser."""
+    text = str(exc)
+    ov = _current.get()
+    if ov is None:
+        return text
+    holder, code = _failure.get(), failure_code(exc)
+    if holder is not None and code:
+        holder["code"] = code
+    return text.replace(ov.api_key, REDACTED) if ov.api_key else text
 
 
 def _is_private_address(address: str) -> bool:
@@ -181,7 +219,8 @@ class LlmOverrideMiddleware:
             if k.lower().startswith(b"x-llm-")
         }
         try:
-            override = from_headers(headers)
+            # Hors de la boucle : le contrôle de l'adresse interroge le DNS.
+            override = await asyncio.to_thread(from_headers, headers) if headers else None
         except LlmOverrideError as exc:
             body = ('{"code":"%s","message":"%s"}' % (exc.code, exc.message)).encode("utf-8")
             await send(
@@ -194,7 +233,17 @@ class LlmOverrideMiddleware:
             await send({"type": "http.response.body", "body": body})
             return
         token = set_current(override)
+        failure: dict = {}
+        failure_token = _failure.set(failure)
+
+        async def send_with_failure(message):
+            if message["type"] == "http.response.start" and failure.get("code"):
+                extra = (FAILURE_HEADER, failure["code"].encode())
+                message = {**message, "headers": [*message.get("headers", []), extra]}
+            await send(message)
+
         try:
-            await self.app(scope, receive, send)
+            await self.app(scope, receive, send_with_failure)
         finally:
+            _failure.reset(failure_token)
             reset(token)

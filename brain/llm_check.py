@@ -21,6 +21,7 @@ CHECK_TIMEOUT = 15.0
 
 KEY_REFUSED = ("LLM_KEY_REFUSED", "La clé du fournisseur est refusée.")
 MODEL_REFUSED = ("LLM_MODEL_REFUSED", "Le modèle demandé n'existe pas chez ce fournisseur.")
+CREDIT_EXHAUSTED = ("LLM_CREDIT_EXHAUSTED", "Le compte n'a plus de crédit chez ce fournisseur.")
 UNAVAILABLE = ("LLM_UNAVAILABLE", "Le fournisseur ne répond pas pour le moment. Réessayez plus tard.")
 NOT_SELECTED = ("LLM_NOT_SELECTED", "Aucun fournisseur à tester.")
 
@@ -32,9 +33,11 @@ def classify(exc: Exception, api_key: str) -> tuple[str, str]:
     text = str(exc)
     if api_key and api_key in text:
         text = text.replace(api_key, llm_override.REDACTED)
-    if status in (401, 403):
-        return KEY_REFUSED
-    if status == 404 or (status == 400 and "model" in text.lower()):
+    code = llm_override.failure_code(exc)
+    for known in (KEY_REFUSED, MODEL_REFUSED, CREDIT_EXHAUSTED):
+        if code == known[0]:
+            return known
+    if status == 400 and "model" in text.lower():
         return MODEL_REFUSED
     return UNAVAILABLE
 

@@ -235,8 +235,9 @@ async def run(req: TurnRequest) -> TurnResponse:
     except (LlmUnavailable, AttachmentUnsupported):
         raise
     except Exception as exc:  # panne, quota, réponse illisible : jamais de réponse inventée
-        logger.warning("Assistant (%s) indisponible : %s", name, exc)
-        raise LlmUnavailable(str(exc)) from exc
+        reason = llm_override.note_failure(exc)
+        logger.warning("Assistant (%s) indisponible : %s", name, reason)
+        raise LlmUnavailable(reason) from exc
     allowed = {t.name for t in req.tools}
     if any(c.name not in allowed for c in result.tool_calls):
         raise LlmUnavailable("outil inconnu demandé")

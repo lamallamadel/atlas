@@ -102,11 +102,13 @@ public class AssistantBrainClient {
         factory.setReadTimeout(
                 Duration.ofSeconds(Math.max(10, properties.getAssistant().getTimeoutSeconds())));
         this.rest = new RestTemplate(factory);
+        llmHeaders.watch(this.rest);
         JdkClientHttpRequestFactory fast =
                 new JdkClientHttpRequestFactory(
                         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         fast.setReadTimeout(Duration.ofSeconds(3));
         this.quick = new RestTemplate(fast);
+        llmHeaders.watch(this.quick);
     }
 
     public record CompleteRequest(String text, String context) {}

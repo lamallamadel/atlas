@@ -45,6 +45,18 @@ public class LlmProviderConfig extends BaseEntity {
     @Column(name = "verified_at", nullable = false)
     private LocalDateTime verifiedAt;
 
+    /** Dernière alerte « clé en échec » envoyée aux administrateurs. */
+    @Column(name = "alerted_at")
+    private LocalDateTime alertedAt;
+
+    public LocalDateTime getAlertedAt() {
+        return alertedAt;
+    }
+
+    public void setAlertedAt(LocalDateTime v) {
+        this.alertedAt = v;
+    }
+
     public Long getId() {
         return id;
     }

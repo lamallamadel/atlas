@@ -1,9 +1,12 @@
 package com.example.backend.llm;
 
+import com.example.backend.util.TenantContext;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * Pose le fournisseur de l'agence sur un appel du brain (SF-29, R-MCP-06). Sans sélection, rien :
@@ -12,10 +15,28 @@ import org.springframework.stereotype.Component;
 @Component
 public class LlmBrainHeaders {
 
-    private final LlmProviderResolver resolver;
+    static final String FAILURE = "X-LLM-Failure";
 
-    public LlmBrainHeaders(LlmProviderResolver resolver) {
+    private final LlmProviderResolver resolver;
+    private final LlmFailureAlerts alerts;
+
+    public LlmBrainHeaders(LlmProviderResolver resolver, LlmFailureAlerts alerts) {
         this.resolver = resolver;
+        this.alerts = alerts;
+    }
+
+    /** Écoute les réponses du brain : une clé d'agence en échec durable prévient l'administrateur. */
+    public void watch(RestTemplate rest) {
+        rest.getInterceptors()
+                .add(
+                        (request, body, execution) -> {
+                            ClientHttpResponse response = execution.execute(request, body);
+                            String code = response.getHeaders().getFirst(FAILURE);
+                            if (code != null) {
+                                alerts.report(TenantContext.getOrgId(), code);
+                            }
+                            return response;
+                        });
     }
 
     public void apply(HttpHeaders headers, String orgId) {

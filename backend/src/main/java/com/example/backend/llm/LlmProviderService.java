@@ -53,6 +53,7 @@ public class LlmProviderService {
         row.setBaseUrl(baseUrl);
         row.setApiKey(candidate.apiKey());
         row.setVerifiedAt(LocalDateTime.now());
+        row.setAlertedAt(null);
         row.setUpdatedBy(actor);
         LlmProviderConfig saved = repository.save(row);
         return view(saved, !LlmProviderConfig.PLATFORM_ORG.equals(orgId));

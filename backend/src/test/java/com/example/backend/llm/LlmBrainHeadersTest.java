@@ -22,7 +22,7 @@ class LlmBrainHeadersTest {
                 .thenReturn(Optional.of(new LlmSelection(LlmProvider.OPENAI, "gpt-x", null, "sk-agency", true)));
         HttpHeaders headers = new HttpHeaders();
 
-        new LlmBrainHeaders(resolver).apply(headers, "ORG-A");
+        new LlmBrainHeaders(resolver, null).apply(headers, "ORG-A");
 
         assertThat(headers.getFirst("X-LLM-Provider")).isEqualTo("openai");
         assertThat(headers.getFirst("X-LLM-Model")).isEqualTo("gpt-x");
@@ -35,7 +35,7 @@ class LlmBrainHeadersTest {
         when(resolver.resolve(any())).thenReturn(Optional.empty());
         HttpHeaders headers = new HttpHeaders();
 
-        new LlmBrainHeaders(resolver).apply(headers, "ORG-A");
+        new LlmBrainHeaders(resolver, null).apply(headers, "ORG-A");
 
         assertThat(headers.toSingleValueMap().keySet().stream().filter(k -> k.startsWith("X-LLM-")).toList()).isEmpty();
     }

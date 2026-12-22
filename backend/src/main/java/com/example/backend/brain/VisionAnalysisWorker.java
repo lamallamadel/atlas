@@ -13,6 +13,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
@@ -99,7 +100,8 @@ public class VisionAnalysisWorker {
                 markFailed(media, unavailableError);
                 continue;
             }
-            BrainVisionClient.Result result = analyzeOne(media, context);
+            BrainVisionClient.Result result =
+                    inOrg(annonce.getOrgId(), () -> analyzeOne(media, context));
             switch (result.outcome()) {
                 case OK -> {
                     media.setAnalysis(asMap(result.body().get("analysis")));
@@ -134,7 +136,11 @@ public class VisionAnalysisWorker {
         }
 
         BrainVisionClient.Result profile =
-                visionClient.buildProfile(analyses, declared(annonce), List.of("fr"));
+                inOrg(
+                        annonce.getOrgId(),
+                        () ->
+                                visionClient.buildProfile(
+                                        analyses, declared(annonce), List.of("fr")));
         if (profile.outcome() != BrainVisionClient.Outcome.OK) {
             log.warn("Profil visuel de l'annonce {} non calculé : {}", annonceId, profile.error());
             return;
@@ -164,17 +170,18 @@ public class VisionAnalysisWorker {
      * Le traitement de fond n'a pas d'agence dans son contexte : on la pose pour l'appel au brain
      * (fournisseur de l'agence, SF-29), puis on la restaure.
      */
-    private BrainVisionClient.Result analyzeOne(AnnonceMedia media, Map<String, Object> context) {
+    private static BrainVisionClient.Result inOrg(
+            String orgId, Supplier<BrainVisionClient.Result> call) {
         String previous = TenantContext.getOrgId();
-        TenantContext.setOrgId(media.getOrgId());
+        TenantContext.setOrgId(orgId);
         try {
-            return analyzeOneInOrg(media, context);
+            return call.get();
         } finally {
             TenantContext.setOrgId(previous);
         }
     }
 
-    private BrainVisionClient.Result analyzeOneInOrg(AnnonceMedia media, Map<String, Object> context) {
+    private BrainVisionClient.Result analyzeOne(AnnonceMedia media, Map<String, Object> context) {
         if (AnnonceMedia.SOURCE_UPLOAD.equals(media.getSource())) {
             try {
                 String b64 = Base64.getEncoder().encodeToString(mediaService.readBytes(media));

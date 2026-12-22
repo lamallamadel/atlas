@@ -79,7 +79,9 @@ async def _analyze_anthropic(image_url: str | None, image_b64: str | None, conte
             {"type": "text", "text": ANALYSIS_PROMPT + _context_text(context)},
         ],
         PHOTO_ANALYSIS_JSON_SCHEMA,
-        model=settings.anthropic_vision_model or settings.anthropic_model,
+        model=claude_client.model_name()
+        if llm_override.current()
+        else settings.anthropic_vision_model or settings.anthropic_model,
     )
     return PhotoAnalysis.model_validate(data)
 
@@ -126,7 +128,7 @@ async def analyze_photo(
     if not engines:
         raise VisionUnavailable("Aucun moteur de vision activé (OPENAI_ENABLED, ANTHROPIC_ENABLED, CEREBRAS_ENABLED ou OLLAMA_ENABLED).")
 
-    last_error: Exception | None = None
+    last_error: str | None = None
     for engine in engines:
         try:
             if engine == "openai":
@@ -139,8 +141,7 @@ async def analyze_photo(
         except VisionUnsupportedInput:
             raise
         except Exception as e:  # on tente le moteur suivant
-            logger.warning("Analyse %s échouée : %s", engine, e)
-            last_error = e
+            logger.warning("Analyse %s échouée : %s", engine, last_error := llm_override.note_failure(e))
     raise VisionUnavailable(f"Tous les moteurs de vision ont échoué : {last_error}")
 
 
@@ -202,5 +203,5 @@ async def generate_description(facts: dict, lang: str, short: bool = False) -> t
                 r.raise_for_status()
                 return json.loads(r.json()["message"]["content"])["description"].strip(), engine
         except Exception as e:
-            logger.warning("Génération de description %s échouée : %s", engine, e)
+            logger.warning("Génération de description %s échouée : %s", engine, llm_override.note_failure(e))
     return None

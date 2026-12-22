@@ -10,6 +10,7 @@ CREATE TABLE llm_provider_config (
     base_url VARCHAR(500),
     api_key_encrypted TEXT NOT NULL,
     verified_at TIMESTAMP NOT NULL,
+    alerted_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     created_by VARCHAR(255),

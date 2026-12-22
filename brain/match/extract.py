@@ -325,7 +325,7 @@ async def _call_llm(prompt: str) -> tuple[dict, str] | None:
                 r.raise_for_status()
                 return json.loads(r.json()["message"]["content"]), engine
         except Exception as e:
-            logger.warning("Extraction %s échouée : %s", engine, e)
+            logger.warning("Extraction %s échouée : %s", engine, llm_override.note_failure(e))
     return None
 
 

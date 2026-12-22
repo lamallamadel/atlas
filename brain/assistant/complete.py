@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 import cerebras_client
 import claude_client
+import llm_override
 from assistant.turn import LlmUnavailable, engine
 from config import settings
 
@@ -87,5 +88,5 @@ async def run(req: CompleteRequest) -> CompleteResponse:
     except LlmUnavailable:
         raise
     except Exception as exc:  # moteur injoignable : pas de suggestion, jamais d'erreur à l'écran
-        raise LlmUnavailable(str(exc)) from exc
+        raise LlmUnavailable(llm_override.note_failure(exc)) from exc
     return CompleteResponse(completion=clean(req.text, raw), engine=name)

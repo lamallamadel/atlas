@@ -128,6 +128,7 @@ async def draft(req: ClausesRequest) -> ClausesResponse:
         runner = {"openai": _openai, claude_client.ENGINE: _anthropic, cerebras_client.ENGINE: _cerebras}.get(e, _ollama)
         clauses = await runner(req)
     except Exception as exc:  # réseau, quota, JSON invalide
+        llm_override.note_failure(exc)
         logger.warning("Clauses non rédigées (%s) : %s", e, type(exc).__name__)
         raise LlmUnavailable() from exc
     return ClausesResponse(clauses=clauses, engine=e)

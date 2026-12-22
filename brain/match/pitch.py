@@ -388,7 +388,7 @@ async def _call_json(engine: str, prompt: str, schema: dict, name: str) -> dict 
             r.raise_for_status()
             return json.loads(r.json()["message"]["content"])
     except Exception as e:
-        logger.warning("Appel %s (%s) échoué : %s", engine, name, e)
+        logger.warning("Appel %s (%s) échoué : %s", engine, name, llm_override.note_failure(e))
         return None
 
 
