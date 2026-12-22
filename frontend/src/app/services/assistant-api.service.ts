@@ -32,6 +32,14 @@ export interface AssistantMessage {
   consulted: string[];
   createdAt: string;
   actions?: AssistantAction[];
+  /** Pièces jointes de la question : nom, type et taille seulement (le fichier n'est pas gardé). */
+  attachments?: AssistantAttachmentInfo[];
+}
+
+export interface AssistantAttachmentInfo {
+  name: string;
+  kind: 'PDF' | 'PHOTO';
+  size: number;
 }
 
 /** Compétence d'Atlas IA, activée ou non pour l'agence par l'administrateur. */
@@ -125,8 +133,15 @@ export class AssistantApiService {
     conversationId: number | null,
     page: AssistantPage | null,
     mentions: AssistantPage[] = [],
+    attachments: { name: string; data: string }[] = [],
   ): Observable<AssistantReply> {
-    const body = { text, conversationId, page, mentions: mentions.map(({ type, id }) => ({ type, id })) };
+    const body = {
+      text,
+      conversationId,
+      page,
+      mentions: mentions.map(({ type, id }) => ({ type, id })),
+      attachments: attachments.map(({ name, data }) => ({ name, data })),
+    };
     return this.http.post<AssistantReply>(`${this.base}/messages`, body, SILENT);
   }
 

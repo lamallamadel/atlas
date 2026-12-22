@@ -16,6 +16,8 @@ async def capabilities(_: str = Depends(verify_api_key)):
 async def assistant_turn(req: turn.TurnRequest, _: str = Depends(verify_api_key)):
     try:
         return await turn.run(req)
+    except turn.AttachmentUnsupported as exc:
+        raise HTTPException(status_code=422, detail="ATTACHMENT_UNSUPPORTED") from exc
     except turn.LlmUnavailable as exc:
         raise HTTPException(status_code=503, detail="LLM_UNAVAILABLE") from exc
 

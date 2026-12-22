@@ -6,10 +6,11 @@ import * as http from 'http';
  * cité entre guillemets (ou prend le dossier cité avec @, donné dans le contexte). Si la question
  * parle de visite ou de tâche, il propose ensuite la carte (`proposer_rendez_vous` demain à 10 h,
  * `proposer_tache`) ; sinon il répond avec un lien vers le dossier. Il garde chaque tour reçu. Le
- * vrai tour est testé dans brain/tests/test_assistant.py.
+ * vrai tour est testé dans brain/tests/test_assistant.py. Une question avec pièces jointes (parcours 31)
+ * reçoit une réponse qui les nomme, sans outil.
  */
 interface Turn {
-  messages: { role: string; text?: string; content?: string }[];
+  messages: { role: string; text?: string; content?: string; attachments?: { name: string; media_type: string; data: string }[] }[];
   tools: { name: string }[];
   context: string;
 }
@@ -37,6 +38,10 @@ export async function fauxBrainAssistant(port = 8095): Promise<FauxAssistant> {
           : { id: 'p1', name: 'proposer_tache', input: { dossier_id: dossierId, titre: 'Rappeler le client', echeance: `${demain} 09:00` } };
         return json(200, { text: '', engine: 'faux', tool_calls: [call] });
       };
+      if (last.role === 'user' && last.attachments?.length) {
+        const noms = last.attachments.map((a) => `« ${a.name} » (${a.media_type})`).join(', ');
+        return json(200, { text: `J’ai lu ${noms} : mandat exclusif de trois mois.`, engine: 'faux', tool_calls: [] });
+      }
       if (last.role === 'user') {
         const cited = /Cité par l'utilisateur : le dossier (\d+)/.exec(String(turn.context ?? ''));
         if (cited && intent) return propose(Number(cited[1]));
