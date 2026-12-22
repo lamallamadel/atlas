@@ -1,0 +1,56 @@
+package com.example.backend.oauthapps;
+
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+/**
+ * Annuaire factice des profils sans Keycloak ({@code atlas.security.mock-auth-enabled=true}) :
+ * garde les clients en mémoire. Aucun jeton n'en sort.
+ */
+@Component
+@ConditionalOnProperty(name = "atlas.security.mock-auth-enabled", havingValue = "true")
+class MockOAuthClientDirectory implements OAuthClientDirectory {
+
+    private static final Logger log = LoggerFactory.getLogger(MockOAuthClientDirectory.class);
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final Map<String, ClientSpec> clients = new ConcurrentHashMap<>();
+
+    @Override
+    public String create(ClientSpec spec) {
+        clients.put(spec.clientId(), spec);
+        log.info("Client OAuth factice {} créé", spec.clientId());
+        return secret();
+    }
+
+    @Override
+    public void update(ClientSpec spec) {
+        clients.put(spec.clientId(), spec);
+    }
+
+    @Override
+    public String rotateSecret(String clientId) {
+        return secret();
+    }
+
+    @Override
+    public void delete(String clientId) {
+        clients.remove(clientId);
+    }
+
+    ClientSpec get(String clientId) {
+        return clients.get(clientId);
+    }
+
+    private static String secret() {
+        byte[] bytes = new byte[24];
+        RANDOM.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+}
