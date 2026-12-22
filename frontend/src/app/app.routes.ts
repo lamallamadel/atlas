@@ -103,6 +103,9 @@ export const routes: Routes = [
       // Suivi des envois : files, délais, échecs et quotas des fournisseurs, réservé aux administrateurs.
       { path: 'observability', loadComponent: () => import('./components/observability-dashboard.component').then(m => m.ObservabilityDashboardComponent), canActivate: [RoleGuard], data: { animation: 'ObservabilityPage', roles: ['ADMIN', 'SUPER_ADMIN'] } },
       { path: 'search',        loadComponent: () => import('./pages/search/search.component').then(m => m.SearchComponent),               data: { animation: 'SearchPage' } },
+      // Atlas IA : accueil et compétences (étape 3).
+      { path: 'assistant',              loadComponent: () => import('./pages/assistant/assistant-home.component').then(m => m.AssistantHomeComponent), data: { animation: 'AssistantPage' } },
+      { path: 'assistant/competences',  loadComponent: () => import('./pages/assistant/assistant-skills.component').then(m => m.AssistantSkillsComponent), data: { animation: 'AssistantSkillsPage' } },
       { path: 'tasks',         loadComponent: () => import('./components/task-list.component').then(m => m.TaskListComponent),             data: { animation: 'TasksPage' } },
       { path: 'calendar',      loadComponent: () => import('./components/calendar-view.component').then(m => m.CalendarViewComponent),         data: { animation: 'CalendarPage' } },
       // Facturation des honoraires et logiciel comptable (SF-25) : administrateur et comptable.

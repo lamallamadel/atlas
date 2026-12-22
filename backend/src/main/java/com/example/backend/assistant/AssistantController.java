@@ -37,10 +37,45 @@ public class AssistantController {
 
     private final AssistantService assistant;
     private final AssistantActions actions;
+    private final AssistantSettings settings;
+    private final AssistantToday today;
 
-    public AssistantController(AssistantService assistant, AssistantActions actions) {
+    public AssistantController(
+            AssistantService assistant,
+            AssistantActions actions,
+            AssistantSettings settings,
+            AssistantToday today) {
         this.assistant = assistant;
         this.actions = actions;
+        this.settings = settings;
+        this.today = today;
+    }
+
+    public record SkillSwitch(@jakarta.validation.constraints.NotNull Boolean enabled) {}
+
+    /** Compétences visibles par l'utilisateur, activées ou non pour l'agence. */
+    @GetMapping("/skills")
+    public List<AssistantSettings.SkillView> skills() {
+        return settings.skills();
+    }
+
+    /** Active ou coupe une compétence pour toute l'agence (administrateur, sinon 403). */
+    @PutMapping("/skills/{code}")
+    public AssistantSettings.SkillView setSkill(
+            @PathVariable String code, @Valid @RequestBody SkillSwitch body) {
+        return settings.setEnabled(code, body.enabled());
+    }
+
+    /** « À traiter aujourd'hui » de l'accueil, tiré des données de l'utilisateur. */
+    @GetMapping("/today")
+    public List<AssistantToday.Card> today() {
+        return today.cards();
+    }
+
+    /** Messages envoyés à l'assistant ce mois par l'agence, et le plafond s'il y en a un. */
+    @GetMapping("/usage")
+    public AssistantSettings.Usage usage() {
+        return settings.usage();
     }
 
     @GetMapping("/conversations")

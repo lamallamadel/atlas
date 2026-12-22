@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
@@ -45,11 +45,13 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
   imports: [FormsModule, DsButtonComponent, DsIconComponent, AssistantActionCardComponent],
   template: `
     @if (!service.open()) {
+      @if (!onAssistantPage()) {
       <button type="button" class="assistant-pill" (click)="service.openPanel()" aria-keyshortcuts="Alt+A"
         title="Demander à Atlas (Alt+A)">
         <ds-icon name="sparkle" [size]="20" aria-hidden="true"></ds-icon>
         <span>Demander à Atlas</span>
       </button>
+      }
     } @else {
       <section class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
         <header class="assistant-head">
@@ -321,6 +323,8 @@ export class AssistantPanelComponent implements OnDestroy {
   readonly renaming = signal<number | null>(null);
   readonly url = signal(this.router.url);
   readonly pageDismissed = signal(false);
+  /** L'accueil d'Atlas IA a sa propre saisie : pas de pastille par-dessus. */
+  readonly onAssistantPage = computed(() => this.url().split(/[?#]/)[0].startsWith('/pro/assistant'));
   readonly page = computed(() => (this.pageDismissed() ? null : assistantPageOf(this.url())));
   readonly suggestions = computed(() => {
     const p = this.page();
@@ -348,9 +352,24 @@ export class AssistantPanelComponent implements OnDestroy {
     effect(() => {
       if (!this.service.open()) return;
       const pending = this.service.pendingQuery();
+      const send = this.service.pendingSend();
+      const conversation = this.service.pendingConversation();
+      if (conversation != null) {
+        this.service.pendingConversation.set(null);
+        untracked(() => this.openConversation(conversation));
+      }
       if (pending) {
-        this.text = pending;
         this.service.pendingQuery.set('');
+        this.service.pendingSend.set(false);
+        if (send) {
+          // Nouvelle conversation pour une question venue de l'accueil.
+          untracked(() => {
+            this.newConversation();
+            this.ask(pending);
+          });
+        } else {
+          this.text = pending;
+        }
       }
       setTimeout(() => this.input()?.nativeElement.focus());
     });
@@ -562,6 +581,7 @@ export class AssistantPanelComponent implements OnDestroy {
       return 'L’assistant ne répond pas pour le moment. Réessayez dans un instant.';
     }
     if (err.status === 403) return 'L’assistant n’est pas activé pour votre agence.';
+    if (err.status === 429) return 'Votre agence a utilisé tous les messages d’Atlas IA de ce mois.';
     if (err.status === 400) return 'Question trop longue ou vide.';
     return 'La question n’a pas pu être envoyée. Réessayez.';
   }

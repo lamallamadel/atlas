@@ -9,9 +9,19 @@ export class AssistantService {
   readonly open = signal(false);
   /** Question à placer dans la saisie à l'ouverture (palette de commandes). */
   readonly pendingQuery = signal('');
+  /** La question est envoyée dès l'ouverture (accueil, compétences, « À traiter aujourd'hui »). */
+  readonly pendingSend = signal(false);
+  /** Conversation à rouvrir dans le panneau (historique de l'accueil). */
+  readonly pendingConversation = signal<number | null>(null);
 
-  openPanel(query = ''): void {
+  openPanel(query = '', send = false): void {
     this.pendingQuery.set(query);
+    this.pendingSend.set(send && !!query.trim());
+    this.open.set(true);
+  }
+
+  openConversation(id: number): void {
+    this.pendingConversation.set(id);
     this.open.set(true);
   }
 

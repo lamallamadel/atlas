@@ -1,6 +1,6 @@
 # Assistant Atlas IA : refonte
 
-État au 2026-12-22 : étapes 1 (lecture) et 2 (actions confirmées) construites. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
+État au 2026-12-22 : étapes 1 (lecture), 2 (actions confirmées) et 3 (accueil et compétences) construites. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
 « Atlas, poste de travail du dossier », rangée « L'assistant Atlas IA »). Fonctions IA en général :
 `02_fonctionnel/specs/SF-10_assistants_ia.md`.
 
@@ -81,8 +81,9 @@ le serveur répond alors 503 `ASSISTANT_UNAVAILABLE`.
 | `proposer_tache` | `TaskService.create` (pour l'utilisateur) | Carte, puis écriture confirmée | 2 |
 | `proposer_rendez_vous` | `AppointmentService.create` | Carte, puis écriture confirmée | 2 |
 | `proposer_statut` | `StatusChangeApprovalService` puis `DossierService.patchStatus` | Carte, puis écriture confirmée | 2 |
-| Relances et score d'un dossier | Prochaines actions, score de conversion | Lecture | 3 |
-| Biens pour un client | `brain/match` | Lecture | 3 |
+| `mes_relances` (dossiers ouverts de l'utilisateur sans activité depuis N jours) | `AssistantWorkQueries` (JPQL, filtres d'agence et « mes dossiers ») | Lecture | 3 |
+| `biens_pour_client` | `DossierMatchingService.findMatches` (`brain/match`) | Lecture | 3 |
+| Score de conversion d'un dossier | Score de conversion | Lecture | plus tard |
 | Rédiger une description, des clauses ; créer un dossier ; e-mail et SMS | `brain/document`, routes existantes | Carte | 3 |
 
 Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modèle.
@@ -100,6 +101,26 @@ Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modè
   validation : la carte part en demande au manager.
 - `@` dans la saisie propose les dossiers et annonces ; ceux choisis partent avec la question
   (`mentions`, 5 au plus) et ne sont donnés au modèle que si l'utilisateur peut les lire.
+
+### Accueil et compétences (étape 3)
+
+- Page `/pro/assistant` (entrée « Atlas IA » sous Accueil, module `module.assistant`) : « Bonjour
+  *prénom* », saisie, compétences actives, « À traiter aujourd'hui », conversations récentes, messages
+  du mois. Une question part dans le panneau (nouvelle conversation). Pas de pastille sur cette page.
+- « À traiter aujourd'hui » (`GET /api/v1/assistant/today`, `AssistantToday`) est lu sans modèle :
+  relances en retard (dossiers ouverts de l'utilisateur sans activité depuis 3 jours), rendez-vous du
+  jour, nouveaux dossiers à lui ou à attribuer, tâches en retard. Une carte vide n'est pas montrée ;
+  chaque carte porte la question envoyée à l'assistant.
+- Sept compétences (`AssistantSkill`) : Brief du matin, Mes relances, Préparer une visite, Résumer un
+  dossier, Rédiger un message, Biens pour un client, Ma semaine en chiffres (managers). Toutes actives
+  sans réglage ; l'administrateur les coupe pour l'agence (`PUT /api/v1/assistant/skills/{code}`,
+  `organization_settings.assistant.skills`). Une compétence coupée disparaît de l'accueil et retire son
+  outil (`mes_relances`, `proposer_whatsapp`, `biens_pour_client`, `chiffres_agence`).
+- Messages du mois (`GET /api/v1/assistant/usage`) : messages des membres de l'agence depuis le 1er
+  (heure du Maroc). Plafond par formule `atlas.assistant.monthly-messages.ESSENTIEL|AGENCE|RESEAU|trial`
+  (0 ou absent : sans limite, réglage actuel) ; au-delà, 429 `ASSISTANT_QUOTA_REACHED` sans appeler le
+  modèle. Les valeurs seront fixées après mesure du coût d'une conversation ; l'écran Réglages de la
+  plateforme dit si elles sont remplies (`ASSISTANT_QUOTA`).
 
 ### Données
 
