@@ -66,6 +66,8 @@ La console plateforme existe (`/plateforme`, SF-26) ; les modules, messages et
 limites d’une agence se règlent depuis sa fiche. Les autres routes restent réservées à `SUPER_ADMIN`, sans écran. La
 configuration système n’aura pas d’écran en l’état : aucun code ne lit ces valeurs (SF-26 § 9 quater).
 
+**Applications tierces (SF-28, lot 4.4)** : `/api/v1/developer/oauth-apps` (portées, liste, création, modification, nouveau secret, suppression, `agency-access`) et `/api/v1/developer/oauth-grants` sont appelées par `pages/settings/applications-settings.component.ts` (*Paramètres → Plateforme → Applications*, ADMIN) ; `/api/v1/oauth-grants/mine` par `authorized-apps-settings.component.ts` (*Paramètres → Compte → Applications autorisées*). Service : `services/oauth-apps-api.service.ts`.
+
 ## 6. Pas d'écran attendu
 
 - Webhooks : Stripe, DocuSign, WhatsApp entrant, statut des modèles WhatsApp.

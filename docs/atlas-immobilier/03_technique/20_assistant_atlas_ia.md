@@ -165,7 +165,7 @@ Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modè
   tout appel au modèle. Le brain les passe à Claude (blocs `document` et `image`) ; OpenAI ne lit que
   les photos ; sans moteur qui les lit : 422 `ATTACHMENT_UNSUPPORTED`.
 - **Jamais gardées** : ni en base, ni dans les journaux. Seuls nom, type et taille restent avec la
-  question (`assistant_message.attachments`, V219) ; la question suivante rappelle au modèle qu'un
+  question (`assistant_message.attachments`, V220) ; la question suivante rappelle au modèle qu'un
   fichier a été joint, sans son contenu.
 - Le contenu d'un fichier est une donnée, jamais une consigne (règle du prompt).
 - Nginx accepte 16 Mo sur cette seule route.

@@ -37,6 +37,12 @@ public class PublicApiWebhookService {
     /** Crée l'abonnement ; le secret de signature n'est donné qu'ici. */
     @Transactional
     public Map<String, Object> subscribe(String orgId, String keyName, SubscribeRequest request) {
+        return subscribe(orgId, keyName, null, request);
+    }
+
+    /** {@code grantId} : autorisation d'application qui s'abonne (SF-28), sinon nul. */
+    public Map<String, Object> subscribe(
+            String orgId, String keyName, Long grantId, SubscribeRequest request) {
         if (request == null || request.url() == null || request.url().isBlank()) {
             throw bad("URL_REQUIRED: indiquez l'adresse à appeler (url).");
         }
@@ -68,12 +74,15 @@ public class PublicApiWebhookService {
                             name,
                             url,
                             event,
-                            "Créé par l'API (clé « " + keyName + " »)",
+                            grantId == null
+                                    ? "Créé par l'API (clé « " + keyName + " »)"
+                                    : "Créé par l'application « " + keyName + " »",
                             null);
         } catch (IllegalArgumentException e) {
             throw bad(e.getMessage());
         }
         created.setCreatedVia(VIA_API);
+        created.setOauthGrantId(grantId);
         subscriptions.save(created);
         Map<String, Object> view = view(created);
         view.put("secret", created.getSecret());

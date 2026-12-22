@@ -1,6 +1,6 @@
 # Changelog — v0.99-assistant-atlas-ia-etape-5b-2026-12-22
 
-**Atlas IA, étape 5b : joindre un PDF ou des photos à une question ; Claude les lit pour la réponse, rien n'est gardé.** Migration V219.
+**Atlas IA, étape 5b : joindre un PDF ou des photos à une question ; Claude les lit pour la réponse, rien n'est gardé.** Migration V220.
 
 - **Panneau** : trombone « Joindre un PDF ou une photo » ou glisser-déposer ; 3 fichiers au plus, 10 Mo en tout. Les photos sont réduites dans le navigateur (1568 px, la taille que lit le modèle). Sans texte, la question devient « Résume ce fichier. ». Un refus rend les fichiers à la saisie.
 - **Rien n'est gardé** : le fichier part au modèle avec la question puis disparaît ; seuls nom, type et taille restent avec la question (`assistant_message.attachments`). À la question suivante, le modèle sait qu'un fichier a été joint mais ne peut plus le relire.

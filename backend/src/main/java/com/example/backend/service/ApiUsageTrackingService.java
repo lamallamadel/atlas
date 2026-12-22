@@ -19,16 +19,37 @@ public class ApiUsageTrackingService {
     @Transactional
     public void trackApiUsage(
             Long apiKeyId, String orgId, String endpoint, int httpStatus, double responseTimeMs) {
+        track(apiKeyId, null, orgId, endpoint, httpStatus, responseTimeMs);
+    }
+
+    /** Appel par jeton d'application (SF-28, EX-OAU-020) : compté pour l'application. */
+    @Transactional
+    public void trackAppUsage(
+            Long appId, String orgId, String endpoint, int httpStatus, double responseTimeMs) {
+        track(null, appId, orgId, endpoint, httpStatus, responseTimeMs);
+    }
+
+    private void track(
+            Long apiKeyId,
+            Long appId,
+            String orgId,
+            String endpoint,
+            int httpStatus,
+            double responseTimeMs) {
         boolean success = httpStatus < 400;
         LocalDate today = LocalDate.now();
 
         ApiUsageEntity usage =
-                apiUsageRepository
-                        .findByApiKeyIdAndUsageDateAndEndpoint(apiKeyId, today, endpoint)
+                (appId != null
+                                ? apiUsageRepository.findByOauthAppIdAndUsageDateAndEndpoint(
+                                        appId, today, endpoint)
+                                : apiUsageRepository.findByApiKeyIdAndUsageDateAndEndpoint(
+                                        apiKeyId, today, endpoint))
                         .orElseGet(
                                 () -> {
                                     ApiUsageEntity newUsage = new ApiUsageEntity();
                                     newUsage.setApiKeyId(apiKeyId);
+                                    newUsage.setOauthAppId(appId);
                                     newUsage.setOrgId(orgId);
                                     newUsage.setUsageDate(today);
                                     newUsage.setEndpoint(endpoint);

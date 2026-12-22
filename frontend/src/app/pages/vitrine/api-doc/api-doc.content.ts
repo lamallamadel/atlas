@@ -2,13 +2,16 @@
  * Documentation publique de l'API d'Atlas Immobilier (SF-20, lot 3.5, EX-API-016), en français.
  * Règle : rien que le code ne fasse. Chaque route décrite ici existe dans
  * `publicapi/PublicApiLeadController` ou `controller/PublicApiV1Controller`, chaque événement dans
- * `publicapi/ApiEvent`. Une route ou un champ qui change doit changer ici aussi.
+ * `publicapi/ApiEvent`. Une route ou un champ qui change doit changer ici aussi. Les portées
+ * d'application suivent `@RequiresOAuthScope` et `oauthapps/OAuthScope` (SF-28).
  */
 export interface ApiRoute {
   method: 'GET' | 'POST' | 'DELETE';
   path: string;
   /** Ce que la clé doit pouvoir faire. */
   scope: 'Lecture' | 'Création';
+  /** Portée qu'une application (OAuth, SF-28) doit avoir reçue pour cette route. */
+  oauth: string;
   summary: string;
   details: string[];
   request?: string;
@@ -23,9 +26,9 @@ export interface ApiEventDoc {
 
 export const API_ERRORS: { code: string; meaning: string }[] = [
   { code: '400', meaning: 'Paramètre manquant ou invalide. Le message commence par un code, par exemple CONTACT_REQUIRED.' },
-  { code: '401', meaning: 'Clé absente, inconnue, révoquée ou expirée (en-tête X-API-Key).' },
+  { code: '401', meaning: 'Clé absente, inconnue, révoquée ou expirée (en-tête X-API-Key) ; ou jeton d’application expiré, d’une application supprimée, ou d’une autorisation retirée (OAUTH_GRANT_REVOKED).' },
   { code: '402', meaning: 'L’abonnement de l’agence est en lecture seule : les lectures marchent, les créations sont refusées.' },
-  { code: '403', meaning: 'La clé ne peut que lire (API_SCOPE_REQUIRED), ou le module API publique est coupé pour l’agence.' },
+  { code: '403', meaning: 'La clé ne peut que lire (API_SCOPE_REQUIRED), l’application n’a pas reçu la portée de la route (OAUTH_SCOPE_REQUIRED), ou le module API publique est coupé pour l’agence.' },
   { code: '404', meaning: 'Introuvable dans l’agence de la clé. Un objet d’une autre agence répond toujours 404.' },
   { code: '409', meaning: 'Clé d’idempotence déjà utilisée pour un autre contenu, ou limite d’abonnements atteinte.' },
   { code: '429', meaning: 'Limite de requêtes par minute atteinte : attendez le nombre de secondes donné par Retry-After.' },
@@ -35,6 +38,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'POST',
     path: '/leads',
+    oauth: 'dossiers.write',
     scope: 'Création',
     summary: 'Créer un lead',
     details: [
@@ -65,6 +69,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'POST',
     path: '/dossiers/{id}/notes',
+    oauth: 'dossiers.write',
     scope: 'Création',
     summary: 'Ajouter une note à un dossier',
     details: ['La note est signée du nom de la clé dans l’historique du dossier (« Clé d’API « Site » »). 5 000 caractères au plus.'],
@@ -77,6 +82,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'GET',
     path: '/dossiers/search?phone=&email=',
+    oauth: 'dossiers.read',
     scope: 'Lecture',
     summary: 'Chercher un dossier ouvert',
     details: ['Par téléphone ou par e-mail, tels qu’ils sont écrits dans le dossier. Dossiers ouverts seulement, du plus récent au plus ancien, 20 au plus.'],
@@ -87,6 +93,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'GET',
     path: '/dossiers et /dossiers/{id}',
+    oauth: 'dossiers.read',
     scope: 'Lecture',
     summary: 'Lire les dossiers',
     details: ['Liste paginée (page, size) ou un dossier par son identifiant.'],
@@ -97,6 +104,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'GET',
     path: '/annonces?updatedSince=&page=&size=',
+    oauth: 'annonces.read',
     scope: 'Lecture',
     summary: 'Lire les annonces publiées',
     details: [
@@ -116,6 +124,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'GET',
     path: '/appointments?updatedSince=&status=&page=&size=',
+    oauth: 'appointments.read',
     scope: 'Lecture',
     summary: 'Lire les rendez-vous',
     details: ['Mêmes règles de tri et de pages que les annonces. status : SCHEDULED, CONFIRMED, COMPLETED, CANCELLED ou RESCHEDULED.'],
@@ -128,6 +137,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'POST',
     path: '/webhooks',
+    oauth: 'webhooks.manage',
     scope: 'Lecture',
     summary: 'S’abonner à un événement',
     details: [
@@ -145,6 +155,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'GET',
     path: '/webhooks',
+    oauth: 'webhooks.manage',
     scope: 'Lecture',
     summary: 'Lister ses abonnements',
     details: ['Les abonnements créés par l’API, sans leur secret. Ceux que l’administrateur a créés dans Paramètres → Accès API n’y figurent pas.'],
@@ -154,6 +165,7 @@ export const API_ROUTES: ApiRoute[] = [
   {
     method: 'DELETE',
     path: '/webhooks/{id}',
+    oauth: 'webhooks.manage',
     scope: 'Lecture',
     summary: 'Se désabonner',
     details: ['Seulement un abonnement créé par l’API.'],
@@ -182,3 +194,13 @@ X-Webhook-Signature: <Base64 du HMAC-SHA256 du corps, avec le secret>
   "occurredAt": "2026-12-22T10:30:02",
   "data": { "dossierId": 4521, "status": "NEW", "source": "Site de l’agence", ... }
 }`;
+
+/** Portées qu'une application peut demander (SF-28) ; offline_access donne un jeton de renouvellement. */
+export const OAUTH_SCOPES: { value: string; label: string }[] = [
+  { value: 'dossiers.read', label: 'Lire et chercher les dossiers' },
+  { value: 'dossiers.write', label: 'Créer des leads et ajouter des notes' },
+  { value: 'annonces.read', label: 'Lire les annonces publiées' },
+  { value: 'appointments.read', label: 'Lire les rendez-vous' },
+  { value: 'webhooks.manage', label: 'S’abonner aux événements que ses autres portées permettent' },
+  { value: 'offline_access', label: 'Rester connectée (jeton de renouvellement, 30 jours)' },
+];

@@ -18,9 +18,13 @@ public class ApiUsageEntity extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotNull
-    @Column(name = "api_key_id", nullable = false)
+    /** Clé appelante ; nulle pour un appel par jeton d'application (SF-28). */
+    @Column(name = "api_key_id")
     private Long apiKeyId;
+
+    /** Application appelante (jeton OAuth, SF-28) ; nulle pour un appel par clé. */
+    @Column(name = "oauth_app_id")
+    private Long oauthAppId;
 
     @NotNull
     @Column(name = "usage_date", nullable = false)
@@ -116,5 +120,13 @@ public class ApiUsageEntity extends BaseEntity {
 
     public void setRateLimitedCount(Long rateLimitedCount) {
         this.rateLimitedCount = rateLimitedCount;
+    }
+
+    public Long getOauthAppId() {
+        return oauthAppId;
+    }
+
+    public void setOauthAppId(Long oauthAppId) {
+        this.oauthAppId = oauthAppId;
     }
 }

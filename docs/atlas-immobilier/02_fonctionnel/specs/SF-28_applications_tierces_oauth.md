@@ -70,29 +70,29 @@ Le standard pour les deux premiers cas est **OAuth 2.0** : *Authorization Code* 
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-001 | L'administrateur d'une agence doit pouvoir créer une **application privée** (nom, description, adresses de retour, portées). Elle n'est utilisable que dans son agence, sans validation par Atlas. | À faire |
+| EX-OAU-001 | L'administrateur d'une agence doit pouvoir créer une **application privée** (nom, description, adresses de retour, portées). Elle n'est utilisable que dans son agence, sans validation par Atlas. | Fait (lot 4.1) : `/api/v1/developer/oauth-apps`, client Keycloak créé par Atlas |
 | EX-OAU-002 | Un **éditeur** doit pouvoir déclarer une application publique (nom, logo, site, contact, politique de confidentialité, adresses de retour, portées demandées, justification de chaque portée). Elle reste « en revue » et n'est autorisable que par ses testeurs (5 agences au plus) tant que l'équipe Atlas ne l'a pas validée. | À faire |
-| EX-OAU-003 | L'identifiant client est public ; le **secret** n'est montré qu'une fois, stocké haché, et peut être renouvelé, l'ancien restant valable 24 h au plus pour permettre la bascule. | À faire |
+| EX-OAU-003 | L'identifiant client est public ; le **secret** n'est montré qu'une fois, stocké haché, et peut être renouvelé, l'ancien restant valable 24 h au plus pour permettre la bascule. | Partiel (lot 4.1) : secret montré une fois et renouvelable ; il est gardé par Keycloak, jamais par Atlas, et l'ancien cesse aussitôt de valoir (pas de délai de 24 h) |
 | EX-OAU-004 | L'équipe Atlas doit pouvoir valider, refuser (avec motif) ou **suspendre** une application publique. Une suspension refuse aussitôt tous ses jetons dans toutes les agences, sans effacer les autorisations : la levée de la suspension les rend valables à nouveau. | À faire |
 
 ### 4.2 Une application agit au nom d'un membre (*Authorization Code*)
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-005 | L'application redirige le membre vers Atlas avec `client_id`, `redirect_uri`, `scope`, `state` et un défi PKCE (`S256`). Atlas refuse toute demande sans PKCE, ou dont l'adresse de retour ne correspond pas exactement à une adresse déclarée en https (`http://localhost` seulement pour une application privée en développement). | À faire |
-| EX-OAU-006 | Le membre se connecte à Atlas (connexion habituelle, double authentification comprise), puis voit un **écran de consentement** en français : nom et logo de l'application, éditeur, « Vérifiée par Atlas » ou « Application privée de votre agence », la liste des portées en phrases simples, et les boutons « Autoriser » et « Refuser ». | À faire |
-| EX-OAU-007 | Le jeton obtenu agit **comme le membre** : ses droits Atlas s'appliquent (rôle, « mes dossiers », comptable confiné), **et** seulement dans les portées accordées. Une portée accordée ne donne jamais plus que ce que le membre peut faire à l'écran. | À faire |
-| EX-OAU-008 | Une nouvelle demande avec des portées déjà accordées ne redemande pas l'accord ; une portée nouvelle le redemande, pour elle seule. | À faire |
+| EX-OAU-005 | L'application redirige le membre vers Atlas avec `client_id`, `redirect_uri`, `scope`, `state` et un défi PKCE (`S256`). Atlas refuse toute demande sans PKCE, ou dont l'adresse de retour ne correspond pas exactement à une adresse déclarée en https (`http://localhost` seulement pour une application privée en développement). | Fait par Keycloak (lot 4.2) : PKCE S256 imposé sur chaque client, adresses de retour exactes |
+| EX-OAU-006 | Le membre se connecte à Atlas (connexion habituelle, double authentification comprise), puis voit un **écran de consentement** en français : nom et logo de l'application, éditeur, « Vérifiée par Atlas » ou « Application privée de votre agence », la liste des portées en phrases simples, et les boutons « Autoriser » et « Refuser ». | Partiel (lot 4.4) : écran de consentement de Keycloak, portées en phrases traduites (fr, ar, en) ; la mention « Application privée de votre agence » n'y est pas encore |
+| EX-OAU-007 | Le jeton obtenu agit **comme le membre** : ses droits Atlas s'appliquent (rôle, « mes dossiers », comptable confiné), **et** seulement dans les portées accordées. Une portée accordée ne donne jamais plus que ce que le membre peut faire à l'écran. | Fait (lot 4.2) : rôle et « mes dossiers » du membre ∩ portées ; un comptable seul est refusé (403 `OAUTH_ROLE_REFUSED`) |
+| EX-OAU-008 | Une nouvelle demande avec des portées déjà accordées ne redemande pas l'accord ; une portée nouvelle le redemande, pour elle seule. | Assuré par Keycloak (consentement mémorisé par portée), à vérifier au lot 4.5 |
 | EX-OAU-009 | L'administrateur choisit si les membres peuvent autoriser **toute application vérifiée**, **seulement celles qu'il a permises**, ou **aucune** (par défaut : seulement celles qu'il a permises). | À faire |
-| EX-OAU-010 | Quand un membre quitte l'agence ou est désactivé, ses autorisations sont retirées dans l'heure et ses jetons refusés aussitôt. | À faire |
+| EX-OAU-010 | Quand un membre quitte l'agence ou est désactivé, ses autorisations sont retirées dans l'heure et ses jetons refusés aussitôt. | Fait (lot 4.3) : tout de suite depuis l'écran Équipe, dans l'heure sinon (`OAuthGrantMaintenance`) ; ses jetons d'avant le retrait sont refusés aussitôt |
 
 ### 4.3 Un serveur agit pour l'agence (*Client Credentials*)
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-011 | Seul l'administrateur peut autoriser une application à agir **pour l'agence** sans membre : il choisit les portées, Atlas lui montre le même écran de consentement, puis l'application obtient ses jetons avec son identifiant et son secret. | À faire |
-| EX-OAU-012 | Un jeton d'agence a les droits d'une clé d'API des mêmes portées (SF-20) : il voit toute l'agence. Une application privée n'agit que pour son agence ; une application publique reçoit un jeton par agence qui l'a autorisée et doit nommer l'agence voulue (paramètre `organization` lors de la demande de jeton, refusé si elle n'a pas d'autorisation). | À faire |
-| EX-OAU-013 | Les écritures d'un jeton d'agence sont signées « Application « nom » » dans l'historique, celles d'un jeton de membre « nom du membre via « application » ». | À faire |
+| EX-OAU-011 | Seul l'administrateur peut autoriser une application à agir **pour l'agence** sans membre : il choisit les portées, Atlas lui montre le même écran de consentement, puis l'application obtient ses jetons avec son identifiant et son secret. | Partiel (lot 4.3) : l'autorisation d'agence naît avec l'application ; l'administrateur la retire et la rouvre (`agency-access`), sans choix de portées plus étroites |
+| EX-OAU-012 | Un jeton d'agence a les droits d'une clé d'API des mêmes portées (SF-20) : il voit toute l'agence. Une application privée n'agit que pour son agence ; une application publique reçoit un jeton par agence qui l'a autorisée et doit nommer l'agence voulue (paramètre `organization` lors de la demande de jeton, refusé si elle n'a pas d'autorisation). | Fait (lot 4.2) pour les applications privées : jeton du compte de service = toute l'agence ; un membre d'une autre agence est refusé (403 `OAUTH_APP_OTHER_AGENCY`) |
+| EX-OAU-013 | Les écritures d'un jeton d'agence sont signées « Application « nom » » dans l'historique, celles d'un jeton de membre « nom du membre via « application » ». | Fait (lot 4.2) |
 
 ### 4.4 Extensions d'écran (phase 2, D-OAU-05)
 
@@ -106,10 +106,10 @@ Le standard pour les deux premiers cas est **OAuth 2.0** : *Authorization Code* 
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-017 | Chaque membre voit, dans *Paramètres → Compte → Applications autorisées*, les applications qui agissent en son nom (portées, date d'accord, dernière utilisation) et peut retirer une autorisation. | À faire |
-| EX-OAU-018 | L'administrateur voit toutes les autorisations de l'agence (par membre et pour l'agence) dans *Paramètres → Plateforme → Accès API*, à côté des clés, et peut en retirer chacune. | À faire |
-| EX-OAU-019 | Retirer une autorisation refuse aussitôt ses jetons, révoque ses jetons de rafraîchissement et supprime ses abonnements aux événements. | À faire |
-| EX-OAU-020 | Chaque appel par jeton est compté dans `api_usage` avec l'application (et le membre s'il y en a un), comme les appels par clé ; la limite par minute s'applique par application et par agence, 60 par défaut, 600 au palier Réseau (D-API-03). | À faire |
+| EX-OAU-017 | Chaque membre voit, dans *Paramètres → Compte → Applications autorisées*, les applications qui agissent en son nom (portées, date d'accord, dernière utilisation) et peut retirer une autorisation. | Fait (lots 4.3-4.4) : écran *Paramètres → Compte → Applications autorisées* |
+| EX-OAU-018 | L'administrateur voit toutes les autorisations de l'agence (par membre et pour l'agence) dans *Paramètres → Plateforme → Accès API*, à côté des clés, et peut en retirer chacune. | Fait (lots 4.3-4.4) : *Paramètres → Plateforme → Applications*, membre nommé par l'annuaire de l'équipe |
+| EX-OAU-019 | Retirer une autorisation refuse aussitôt ses jetons, révoque ses jetons de rafraîchissement et supprime ses abonnements aux événements. | Fait (lot 4.3) : jetons refusés, accord retiré chez Keycloak après validation, abonnements supprimés |
+| EX-OAU-020 | Chaque appel par jeton est compté dans `api_usage` avec l'application (et le membre s'il y en a un), comme les appels par clé ; la limite par minute s'applique par application et par agence, 60 par défaut, 600 au palier Réseau (D-API-03). | Partiel (lot 4.2) : compté par application dans `api_usage` (pas encore par membre), limite de 60/min par application et par agence |
 | EX-OAU-021 | Les routes et les événements de l'API publique sont les mêmes avec une clé ou un jeton ; la documentation `/biz/api` décrit les deux, et une page pour les éditeurs explique l'inscription, le parcours OAuth et la revue. | À faire |
 
 ### UC-OAU1 — Un agent relie son application de signature
@@ -176,6 +176,10 @@ Nouvelles tables (noms indicatifs, migration à partir de la prochaine version l
 Tables existantes touchées : `api_usage` (colonnes `oauth_app_id`, `subject`), `webhook_subscription` (`oauth_grant_id`, supprimé avec l'autorisation), `api_idempotency` (clé rattachée à l'application ou à la clé).
 
 `oauth_grant` porte `org_id` et le filtre `orgIdFilter` ; `oauth_app` et `oauth_publisher` sont des données de plateforme, à inscrire dans `security/UnfilteredEntities`.
+
+**Construit au lot 4.2 (jetons sur l'API publique)** : Keycloak valide le jeton (signature, durée) ; `OAuthCallerResolver` le reconnaît à son `azp` (`atlas-app-…`), vérifie l'application (active, `app_org_id`), le membre (même agence, rôle d'agence) ou le compte de service (agence), puis l'accord : le premier appel après le consentement crée la ligne `oauth_grant` ; un accord retiré refuse les jetons émis avant le retrait (401 `OAUTH_GRANT_REVOKED`). Chaque route de l'API publique déclare sa portée (`@RequiresOAuthScope`) ; une route sans portée reste aux clés d'API. Les droits du membre (« mes dossiers ») s'appliquent par le même intercepteur que l'écran. La rotation des jetons de renouvellement est déjà réglée pour tout le realm (`revokeRefreshToken`) ; le jeton d'accès d'une application dure 15 minutes (attribut du client).
+
+**Construit au lot 4.1 (`V219__Oauth_applications.sql`, paquet `oauthapps/`)** : avec Keycloak comme serveur d'autorisation (D-OAU-01), `oauth_app` ne garde ni secret ni empreinte (le secret vit dans Keycloak) : `org_id`, `client_id`, `name`, `description`, `redirect_uris` (une par ligne), `scopes`, `status` (`ACTIVE`, `DELETED`), `secret_rotated_at`. Elle est sans filtre d'agence (recherche par `client_id` au jeton, agence comparée par `OAuthAppService`). `oauth_grant` est construite telle que ci-dessus, sans `granted_by`. `api_usage.oauth_app_id` et `webhook_subscription.oauth_grant_id` sont ajoutées ; `oauth_refresh_token` n'existe pas (Keycloak tient les jetons). Les tables des applications publiques (`oauth_publisher`, `oauth_app_tester`, politique d'agence) viendront avec elles.
 
 ## 7. Rôles et droits
 
@@ -259,14 +263,14 @@ Portées (à figer avec D-OAU-03) :
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
 | CA-OAU-001 | EX-OAU-005 | Étant donné une demande sans défi PKCE, ou avec une adresse de retour non déclarée, alors Atlas refuse sans montrer l'écran de consentement. | Sans test |
-| CA-OAU-002 | EX-OAU-007, R-OAU-02 | Étant donné un agent en « mes dossiers » qui autorise `dossiers.read`, quand l'application lit un dossier d'un autre agent, alors la réponse est 404. | Sans test |
+| CA-OAU-002 | EX-OAU-007, R-OAU-02 | Étant donné un agent en « mes dossiers » qui autorise `dossiers.read`, quand l'application lit un dossier d'un autre agent, alors la réponse est 404. | `PublicApiOAuthBackendE2ETest` |
 | CA-OAU-003 | EX-OAU-009 | Étant donné une agence en « seulement les applications permises », quand un membre autorise une application non permise, alors l'accord est refusé et les `ADMIN` reçoivent la demande. | Sans test |
 | CA-OAU-004 | EX-OAU-010 | Étant donné un membre désactivé, quand son application appelle l'API, alors la réponse est 401. | Sans test |
 | CA-OAU-005 | EX-OAU-012, R-OAU-01 | Étant donné une application publique autorisée par l'agence A seulement, quand elle demande un jeton pour l'agence B, alors la demande est refusée. | Sans test |
-| CA-OAU-006 | EX-OAU-019 | Étant donné une autorisation avec un abonnement à `dossier.created`, quand l'administrateur la retire, alors le jeton est refusé et l'abonnement n'existe plus. | Sans test |
+| CA-OAU-006 | EX-OAU-019 | Étant donné une autorisation avec un abonnement à `dossier.created`, quand l'administrateur la retire, alors le jeton est refusé et l'abonnement n'existe plus. | `OAuthGrantBackendE2ETest` |
 | CA-OAU-007 | R-OAU-04 | Étant donné un jeton de rafraîchissement déjà utilisé, quand il est présenté de nouveau, alors toute l'autorisation est révoquée. | Sans test |
 | CA-OAU-008 | EX-OAU-004 | Étant donné une application suspendue par Atlas, alors ses jetons en cours sont refusés ; levée la suspension, ils sont acceptés de nouveau tant qu'ils n'ont pas expiré. | Sans test |
-| CA-OAU-009 | EX-OAU-013 | Étant donné un jeton d'agence qui crée un lead, alors l'historique du dossier indique « Application « nom » ». | Sans test |
+| CA-OAU-009 | EX-OAU-013 | Étant donné un jeton d'agence qui crée un lead, alors l'historique du dossier indique « Application « nom » ». | `PublicApiOAuthBackendE2ETest` |
 
 ## 13. Indicateurs
 
@@ -276,11 +280,11 @@ Applications privées et publiques actives ; autorisations par agence (membre, a
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
-| D-OAU-01 | Qui délivre les jetons ? (a) **Keycloak**, déjà serveur d'identité : connexion, double authentification et thème déjà là ; Atlas garde le registre, les politiques d'agence et les autorisations, et le serveur de ressources vérifie à chaque appel que l'autorisation est active. (b) **Spring Authorization Server** dans le backend : contrôle complet du lien à l'agence et de l'écran, mais un composant de sécurité de plus à maintenir. | Proposition : (a) Keycloak, après le passage de ses données de production sur un volume (§ 11) | — | À décider |
-| D-OAU-02 | Applications publiques dès la phase 1, ou seulement les applications privées d'agence d'abord ? | Proposition : privées d'abord (pas de revue, pas d'espace éditeur), publiques ensuite | — | À décider |
-| D-OAU-03 | Liste et noms définitifs des portées (§ 8) ; faut-il séparer `leads.write` et `notes.write` ? | Proposition : la liste du § 8 | — | À décider |
+| D-OAU-01 | Qui délivre les jetons ? (a) **Keycloak**, déjà serveur d'identité : connexion, double authentification et thème déjà là ; Atlas garde le registre, les politiques d'agence et les autorisations, et le serveur de ressources vérifie à chaque appel que l'autorisation est active. (b) **Spring Authorization Server** dans le backend : contrôle complet du lien à l'agence et de l'écran, mais un composant de sécurité de plus à maintenir. | **Keycloak** délivre les jetons ; Atlas garde le registre et les autorisations | 2026-12-22 | Adel |
+| D-OAU-02 | Applications publiques dès la phase 1, ou seulement les applications privées d'agence d'abord ? | Applications privées d’agence d’abord ; publiques ensuite | 2026-12-22 | Adel |
+| D-OAU-03 | Liste et noms définitifs des portées (§ 8) ; faut-il séparer `leads.write` et `notes.write` ? | Appliquée par défaut (lot 4.1) : les six portées du § 8, modifiables | 2026-12-22 | — |
 | D-OAU-04 | Politique par défaut d'une agence pour ses membres | Proposition : « seulement les applications permises » | — | À décider |
-| D-OAU-05 | Extensions d'écran : liens d'application en phase 2, panneaux intégrés plus tard ou jamais ? | Proposition : liens seulement, panneaux après une étude de sécurité | — | À décider |
+| D-OAU-05 | Extensions d'écran : liens d'application en phase 2, panneaux intégrés plus tard ou jamais ? | Plus tard : OAuth sur l’API publique d’abord, liens en phase 2, panneaux après une étude de sécurité | 2026-12-22 | Adel |
 | D-OAU-06 | L'application Zapier (SF-20, vague C) passe-t-elle par OAuth plutôt que par une clé ? Zapier recommande OAuth pour une application publique. | Proposition : clé d'API sur invitation (D-API-04), OAuth à la publication dans l'annuaire Zapier | — | À décider |
 | D-OAU-07 | Priorité et vague | — | — | À décider |
-| D-OAU-08 | Durées : jeton d'accès 15 min, rafraîchissement 30 jours, expiration d'une autorisation inutilisée à 90 jours | Proposition : ces valeurs | — | À décider |
+| D-OAU-08 | Durées : jeton d'accès 15 min, rafraîchissement 30 jours, expiration d'une autorisation inutilisée à 90 jours | Appliquée par défaut, réglée dans Keycloak au lot 4.2 | 2026-12-22 | — |
