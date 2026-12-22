@@ -104,6 +104,13 @@ public class OAuthCallerResolver {
         if (last.isPresent() && last.get().isActive()) {
             return last.get();
         }
+        if (last.isPresent() && subject == null) {
+            // Mode serveur à serveur retiré : seul l'administrateur le rouvre (allowAgency).
+            throw new OAuthCaller.Refusal(
+                    401,
+                    "OAUTH_GRANT_REVOKED",
+                    "L'accès de cette application pour l'agence a été retiré.");
+        }
         if (last.isPresent()) {
             LocalDateTime issued =
                     jwt.getIssuedAt() == null

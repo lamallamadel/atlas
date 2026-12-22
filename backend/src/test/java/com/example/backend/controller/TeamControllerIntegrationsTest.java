@@ -16,18 +16,24 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Un membre désactivé perd tout de suite ses applications reliées (SF-15, EX-INT-011). */
+/**
+ * Un membre désactivé perd tout de suite ses applications reliées (SF-15, EX-INT-011) et ses
+ * autorisations d'applications (SF-28, EX-OAU-010).
+ */
 class TeamControllerIntegrationsTest {
 
     private final TeamAdminService teamAdmin = mock(TeamAdminService.class);
     private final IntegrationConnectionService integrations =
             mock(IntegrationConnectionService.class);
+    private final com.example.backend.oauthapps.OAuthGrantService grants =
+            mock(com.example.backend.oauthapps.OAuthGrantService.class);
     private final TeamController controller =
             new TeamController(
                     mock(TeamDirectoryService.class),
                     teamAdmin,
                     mock(TeamSettingsService.class),
-                    integrations);
+                    integrations,
+                    grants);
 
     @BeforeEach
     void setUp() {
@@ -52,6 +58,7 @@ class TeamControllerIntegrationsTest {
                                 .value())
                 .isEqualTo(200);
         verify(integrations).closeMemberConnections("ORG-A", "agent-1");
+        verify(grants).revokeMember("ORG-A", "agent-1");
     }
 
     @Test
@@ -61,5 +68,6 @@ class TeamControllerIntegrationsTest {
 
         controller.setEnabled("agent-1", new TeamController.EnabledRequest(true));
         verify(integrations, never()).closeMemberConnections("ORG-A", "agent-1");
+        verify(grants, never()).revokeMember("ORG-A", "agent-1");
     }
 }

@@ -66,7 +66,7 @@ La console plateforme existe (`/plateforme`, SF-26) ; les modules, messages et
 limites d’une agence se règlent depuis sa fiche. Les autres routes restent réservées à `SUPER_ADMIN`, sans écran. La
 configuration système n’aura pas d’écran en l’état : aucun code ne lit ces valeurs (SF-26 § 9 quater).
 
-**En attente de son écran (SF-28, lot 4.4)** : `/api/v1/developer/oauth-apps` (6 routes : portées, liste, création, modification, nouveau secret, suppression), applications privées de l'agence (lot 4.1). Leur écran, l'onglet « Applications » d'*Accès API*, arrive au lot 4.4 : ne pas mettre en production sans lui.
+**En attente de son écran (SF-28, lot 4.4)** : `/api/v1/developer/oauth-apps` (6 routes : portées, liste, création, modification, nouveau secret, suppression), applications privées de l'agence (lot 4.1). Et, depuis le lot 4.3, `/api/v1/oauth-grants/mine` (2), `/api/v1/developer/oauth-grants` (2) et `/developer/oauth-apps/{id}/agency-access` : autorisations du membre et de l'agence. Leur écran, l'onglet « Applications » d'*Accès API*, arrive au lot 4.4 : ne pas mettre en production sans lui.
 
 ## 6. Pas d'écran attendu
 

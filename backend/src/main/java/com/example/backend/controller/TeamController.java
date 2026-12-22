@@ -42,16 +42,19 @@ public class TeamController {
     private final TeamAdminService teamAdmin;
     private final TeamSettingsService teamSettings;
     private final IntegrationConnectionService integrations;
+    private final com.example.backend.oauthapps.OAuthGrantService oauthGrants;
 
     public TeamController(
             TeamDirectoryService teamDirectory,
             TeamAdminService teamAdmin,
             TeamSettingsService teamSettings,
-            IntegrationConnectionService integrations) {
+            IntegrationConnectionService integrations,
+            com.example.backend.oauthapps.OAuthGrantService oauthGrants) {
         this.teamDirectory = teamDirectory;
         this.teamAdmin = teamAdmin;
         this.teamSettings = teamSettings;
         this.integrations = integrations;
+        this.oauthGrants = oauthGrants;
     }
 
     @GetMapping("/settings")
@@ -108,6 +111,8 @@ public class TeamController {
             // EX-INT-011 : ses applications reliées sont fermées tout de suite (la tâche horaire
             // rattrape un échec ici).
             integrations.closeMemberConnections(orgId(), userId);
+            // EX-OAU-010 : ses autorisations d'applications sont retirées tout de suite.
+            oauthGrants.revokeMember(orgId(), userId);
         }
         return ResponseEntity.ok(member);
     }
