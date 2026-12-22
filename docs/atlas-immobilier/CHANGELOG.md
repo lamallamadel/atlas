@@ -1,4 +1,4 @@
-# Changelog — v0.93-assistant-atlas-ia-etape-1-2026-12-22
+# Changelog — v0.94-assistant-atlas-ia-etape-1-2026-12-22
 
 **Atlas IA, étape 1 : un assistant qui lit les données de l’agence avec les droits de chacun, et garde ses conversations.** Migration V210.
 
@@ -8,6 +8,13 @@
 - **Retiré** : `/api/ai/agent` et l’assistant par mots-clés de l’écran (`ai-agent.service`, `ai-agent-panel`). `BRAIN_AGENT_URL` devient `BRAIN_ASSISTANT_URL`.
 - **Pas encore** : réponse mot à mot, envoi ou modification (étapes suivantes).
 - **Tests** : `AssistantBackendE2ETest` (12 cas), `brain/tests/test_assistant.py`, Vitest du panneau et du texte, parcours 26 avec un faux modèle sur le port 8095.
+# Changelog — v0.93-spec-amelioration-ia-2026-12-22
+
+**Spec SF-27 de l'amélioration de l'IA et ADR 0014 (ml-service fondu dans brain).** Documentation seule, aucune migration, aucun code.
+
+- **Spec** : `specs/SF-27_amelioration_ia.md` : 17 améliorations en 4 lots (preuves calculées par le code, passerelle unique vers les modèles, journal des appels, liste blanche des champs envoyés, interrupteurs IA et photos par agence, assistant branché en lecture seule, fournisseur traité en Europe, modèle d'absences aux rendez-vous, bus d'événements, file de travail de l'IA). Règles R-IA-06 à 12. Choix d'Adel du 2026-12-21 en section 14.
+- **ADR** : 0014 remplace la partie ml-service de l'ADR 0009 : mêmes routes servies par `brain/conversion/`, derrière la clé API.
+- **Renvois** : SF-10 (section 6), règles métier, index des specs et des ADR.
 
 # Changelog — v0.92-modele-claude-haiku-2026-12-21
 
