@@ -26,7 +26,14 @@ public class AssistantController {
             Long conversationId,
             @NotBlank @Size(max = 4000) String text,
             @Valid PageRef page,
-            @Size(max = 5) List<@Valid PageRef> mentions) {}
+            @Size(max = 5) List<@Valid PageRef> mentions,
+            // Nombre et tailles vérifiés par AssistantAttachments : une erreur de validation ne
+            // doit
+            // jamais renvoyer ni journaliser le contenu d'un fichier.
+            List<AttachmentIn> attachments) {}
+
+    /** Pièce jointe : nom et contenu en base64 (PDF, JPEG, PNG ou WebP ; 10 Mo en tout). */
+    public record AttachmentIn(String name, String data) {}
 
     /** Confirmation d'une carte ; {@code text} : texte modifié (message, titre de tâche). */
     public record ConfirmRequest(@Size(max = 4096) String text) {}
@@ -173,6 +180,11 @@ public class AssistantController {
                         ? List.of()
                         : body.mentions().stream()
                                 .map(m -> new AssistantService.Mention(m.type(), m.id()))
+                                .toList(),
+                body.attachments() == null
+                        ? List.of()
+                        : body.attachments().stream()
+                                .map(a -> new AssistantAttachments.Incoming(a.name(), a.data()))
                                 .toList());
     }
 

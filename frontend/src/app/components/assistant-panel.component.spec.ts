@@ -64,11 +64,11 @@ describe('AssistantPanelComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.ask('Mes relances ?');
     fixture.detectChanges();
-    expect(api.ask).toHaveBeenCalledWith('Mes relances ?', null, null, []);
+    expect(api.ask).toHaveBeenCalledWith('Mes relances ?', null, null, [], []);
     expect(el().querySelector('.msg-text a')?.getAttribute('href')).toBe('/pro/dossiers/12');
     expect(el().querySelector('.msg-consulted')?.textContent).toContain('vos dossiers');
     fixture.componentInstance.ask('Et demain ?');
-    expect(api.ask).toHaveBeenLastCalledWith('Et demain ?', 5, null, []);
+    expect(api.ask).toHaveBeenLastCalledWith('Et demain ?', 5, null, [], []);
   });
 
   it('envoie la page de dossier ouverte comme contexte, sauf si on retire la pastille', async () => {
@@ -77,10 +77,10 @@ describe('AssistantPanelComponent', () => {
     fixture.detectChanges();
     expect(el().querySelector('.assistant-chip')?.textContent).toContain('Dossier n° 12');
     fixture.componentInstance.ask('Résume ce dossier');
-    expect(api.ask).toHaveBeenLastCalledWith('Résume ce dossier', null, { type: 'dossier', id: 12 }, []);
+    expect(api.ask).toHaveBeenLastCalledWith('Résume ce dossier', null, { type: 'dossier', id: 12 }, [], []);
     fixture.componentInstance.pageDismissed.set(true);
     fixture.componentInstance.ask('Et ensuite ?');
-    expect(api.ask).toHaveBeenLastCalledWith('Et ensuite ?', 5, null, []);
+    expect(api.ask).toHaveBeenLastCalledWith('Et ensuite ?', 5, null, [], []);
   });
 
   it('dit que l’assistant ne répond pas et garde la question quand le service est coupé', () => {
@@ -140,7 +140,7 @@ describe('AssistantPanelComponent', () => {
     expect(c.text).toBe('Relance @Ahmed Alami ');
     expect(el().querySelector('.assistant-chip')?.textContent).toContain('@Ahmed Alami');
     c.ask(c.text);
-    expect(api.ask).toHaveBeenLastCalledWith('Relance @Ahmed Alami', null, null, [{ type: 'dossier', id: 12, label: 'Ahmed Alami' }]);
+    expect(api.ask).toHaveBeenLastCalledWith('Relance @Ahmed Alami', null, null, [{ type: 'dossier', id: 12, label: 'Ahmed Alami' }], []);
   });
 
   it('montre la suite proposée en gris, Tab l’ajoute, Échap l’efface', () => {
@@ -172,5 +172,42 @@ describe('AssistantPanelComponent', () => {
     c.onKeydown(plainTab);
     expect(plainTab.defaultPrevented).toBe(false);
     vi.useRealTimers();
+  });
+
+  it('joint un PDF : il part avec la question, son nom reste affiché, un refus le rend', async () => {
+    service.openPanel();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    await c.addFiles([new File(['%PDF-1.7'], 'mandat.pdf', { type: 'application/pdf' })]);
+    fixture.detectChanges();
+    expect(el().querySelector('[aria-label="Fichiers joints à la question"]')?.textContent).toContain('mandat.pdf');
+
+    api.ask.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 422, error: { detail: 'ATTACHMENT_UNSUPPORTED' } })));
+    c.ask('');
+    fixture.detectChanges();
+    expect(api.ask).toHaveBeenLastCalledWith('Résume ce fichier.', null, null, [], [expect.objectContaining({ name: 'mandat.pdf', data: btoa('%PDF-1.7') })]);
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('ne lit pas encore ce fichier');
+    expect(c.files().length).toBe(1);
+
+    api.ask.mockReturnValueOnce(of({
+      ...reply,
+      question: { ...reply.question, content: 'Résume ce fichier.', attachments: [{ name: 'mandat.pdf', kind: 'PDF', size: 8 }] },
+    }));
+    c.ask('');
+    fixture.detectChanges();
+    expect(c.files().length).toBe(0);
+    expect(el().querySelector('.msg--user [aria-label="Pièces jointes"]')?.textContent).toContain('mandat.pdf');
+  });
+
+  it('refuse un quatrième fichier', async () => {
+    service.openPanel();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    const f = (n: string) => new File(['%PDF-1.7'], n, { type: 'application/pdf' });
+    await c.addFiles([f('1.pdf'), f('2.pdf'), f('3.pdf')]);
+    await c.addFiles([f('4.pdf')]);
+    fixture.detectChanges();
+    expect(c.files().length).toBe(3);
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('Trois fichiers au plus');
   });
 });

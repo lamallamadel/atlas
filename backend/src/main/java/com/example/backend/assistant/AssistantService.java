@@ -54,7 +54,8 @@ public class AssistantService {
             String content,
             List<String> consulted,
             LocalDateTime createdAt,
-            List<AssistantActions.ActionView> actions) {}
+            List<AssistantActions.ActionView> actions,
+            List<AssistantAttachments.Kept> attachments) {}
 
     /** Dossier ou annonce cité avec @ dans la question. */
     public record Mention(String type, Long id) {}
@@ -144,6 +145,20 @@ public class AssistantService {
 
     /** Pose une question ; crée la conversation si {@code conversationId} est absent. */
     public Reply ask(Long conversationId, String text, PageContext page, List<Mention> mentions) {
+        return ask(conversationId, text, page, mentions, List.of());
+    }
+
+    /**
+     * Pose une question avec ses pièces jointes (PDF, photos), lues par le modèle pour cette
+     * réponse seulement : seuls leurs noms, types et tailles restent avec la question.
+     */
+    public Reply ask(
+            Long conversationId,
+            String text,
+            PageContext page,
+            List<Mention> mentions,
+            List<AssistantAttachments.Incoming> files) {
+        List<AssistantAttachments.Checked> attached = AssistantAttachments.check(files);
         String question = text.trim();
         List<Message> transcript = new ArrayList<>();
         if (conversationId != null) {
@@ -153,11 +168,19 @@ public class AssistantService {
                     past.subList(Math.max(0, past.size() - HISTORY), past.size())) {
                 transcript.add(
                         AssistantMessage.USER.equals(m.getRole())
-                                ? Message.user(m.getContent())
+                                ? Message.user(withFormerAttachments(m))
                                 : Message.assistant(m.getContent(), null));
             }
         }
-        transcript.add(Message.user(question));
+        transcript.add(
+                Message.user(
+                        question,
+                        attached.stream()
+                                .map(
+                                        a ->
+                                                new AssistantBrainClient.Attachment(
+                                                        a.name(), a.mediaType(), a.data()))
+                                .toList()));
 
         Set<String> consulted = new LinkedHashSet<>();
         List<AssistantActions.Proposal> proposals = new ArrayList<>();
@@ -171,9 +194,15 @@ public class AssistantService {
         offered.forEach(t -> allowed.add(t.name()));
         String answer = null;
         for (int turn = 0; turn < MAX_TURNS && answer == null; turn++) {
-            TurnResponse r =
-                    brain.turn(new TurnRequest(transcript, offered, context(page, mentions)))
-                            .orElseThrow(AssistantService::unavailable);
+            TurnResponse r;
+            try {
+                r =
+                        brain.turn(new TurnRequest(transcript, offered, context(page, mentions)))
+                                .orElseThrow(AssistantService::unavailable);
+            } catch (AssistantBrainClient.AttachmentUnsupported e) {
+                throw new ResponseStatusException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "ATTACHMENT_UNSUPPORTED");
+            }
             List<ToolCall> calls = r.toolCalls() == null ? List.of() : r.toolCalls();
             if (calls.isEmpty()) {
                 answer = r.text();
@@ -205,7 +234,13 @@ public class AssistantService {
                                     ? own(conversationId)
                                     : newConversation(question);
                     conversations.saveAndFlush(touch(c));
-                    AssistantMessage q = save(c, AssistantMessage.USER, question, null);
+                    AssistantMessage q =
+                            save(
+                                    c,
+                                    AssistantMessage.USER,
+                                    question,
+                                    null,
+                                    AssistantAttachments.keep(attached));
                     AssistantMessage a =
                             save(
                                     c,
@@ -350,7 +385,13 @@ public class AssistantService {
 
     private AssistantMessage save(
             AssistantConversation c, String role, String content, String used) {
+        return save(c, role, content, used, null);
+    }
+
+    private AssistantMessage save(
+            AssistantConversation c, String role, String content, String used, String attached) {
         AssistantMessage m = new AssistantMessage();
+        m.setAttachments(attached);
         m.setOrgId(c.getOrgId());
         m.setConversationId(c.getId());
         m.setRole(role);
@@ -387,6 +428,26 @@ public class AssistantService {
                                 .distinct()
                                 .toList();
         return new MessageView(
-                m.getId(), m.getRole(), m.getContent(), used, m.getCreatedAt(), cards);
+                m.getId(),
+                m.getRole(),
+                m.getContent(),
+                used,
+                m.getCreatedAt(),
+                cards,
+                AssistantAttachments.read(m.getAttachments()));
+    }
+
+    /** Une question passée rappelle au modèle ses pièces jointes, qu'il ne peut plus relire. */
+    private static String withFormerAttachments(AssistantMessage m) {
+        List<AssistantAttachments.Kept> kept = AssistantAttachments.read(m.getAttachments());
+        if (kept.isEmpty()) {
+            return m.getContent();
+        }
+        String names =
+                String.join(", ", kept.stream().map(AssistantAttachments.Kept::name).toList());
+        return "(Pièces jointes à cette question, plus disponibles : "
+                + names
+                + ".)\n"
+                + m.getContent();
     }
 }

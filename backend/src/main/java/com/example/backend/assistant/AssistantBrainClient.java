@@ -35,18 +35,40 @@ public class AssistantBrainClient {
             String text,
             @JsonProperty("tool_calls") List<ToolCall> toolCalls,
             @JsonProperty("tool_call_id") String toolCallId,
-            String content) {
+            String content,
+            List<Attachment> attachments) {
 
         static Message user(String text) {
-            return new Message("user", text, null, null, null);
+            return new Message("user", text, null, null, null, null);
+        }
+
+        static Message user(String text, List<Attachment> attachments) {
+            return new Message(
+                    "user",
+                    text,
+                    null,
+                    null,
+                    null,
+                    attachments == null || attachments.isEmpty() ? null : attachments);
         }
 
         static Message assistant(String text, List<ToolCall> calls) {
-            return new Message("assistant", text, calls, null, null);
+            return new Message("assistant", text, calls, null, null, null);
         }
 
         static Message tool(String callId, String content) {
-            return new Message("tool", null, null, callId, content);
+            return new Message("tool", null, null, callId, content, null);
+        }
+    }
+
+    /** Pièce jointe lue par le modèle pour cette question ; {@code data} en base64. */
+    public record Attachment(
+            String name, @JsonProperty("media_type") String mediaType, String data) {}
+
+    /** Le moteur réglé ne lit pas ces pièces jointes (PDF sans Claude, moteur de développement). */
+    public static class AttachmentUnsupported extends RuntimeException {
+        AttachmentUnsupported() {
+            super("ATTACHMENT_UNSUPPORTED");
         }
     }
 
@@ -125,6 +147,10 @@ public class AssistantBrainClient {
                     return Optional.empty();
                 }
             } catch (HttpStatusCodeException e) {
+                if (e.getStatusCode().value() == 422
+                        && e.getResponseBodyAsString().contains("ATTACHMENT_UNSUPPORTED")) {
+                    throw new AttachmentUnsupported();
+                }
                 log.warn("Assistant : brain répond {}", e.getStatusCode().value());
                 return Optional.empty();
             } catch (RuntimeException e) {

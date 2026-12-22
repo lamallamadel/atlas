@@ -17,6 +17,15 @@ import {
 } from '../services/assistant-api.service';
 import { AssistantService } from '../services/assistant.service';
 import { AssistantSuggestionState, ghostStyle } from '../services/assistant-suggestion';
+import {
+  ACCEPTED,
+  AttachmentError,
+  MAX_FILES,
+  PreparedFile,
+  listProblem,
+  prepareFile,
+  sizeText,
+} from '../utils/assistant-attachments';
 import { AssistantActionCardComponent } from './assistant-action-card.component';
 import { assistantHtml, assistantPageOf } from '../utils/assistant-text';
 
@@ -123,7 +132,16 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
             }
             @for (m of messages(); track m.id) {
               @if (m.role === 'USER') {
-                <p class="msg msg--user">{{ m.content }}</p>
+                <div class="msg msg--user">
+                  @if (m.attachments?.length) {
+                    <ul class="msg-files" aria-label="Pièces jointes">
+                      @for (f of m.attachments; track $index) {
+                        <li><ds-icon [name]="f.kind === 'PDF' ? 'file-pdf' : 'image'" [size]="12" aria-hidden="true"></ds-icon>{{ f.name }}</li>
+                      }
+                    </ul>
+                  }
+                  <p>{{ m.content }}</p>
+                </div>
               } @else {
                 <div class="msg msg--assistant">
                   <div class="msg-text" [innerHTML]="m.html"></div>
@@ -144,7 +162,24 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
             }
           </div>
 
-          <form class="assistant-input" (ngSubmit)="ask(text)">
+          <form class="assistant-input" (ngSubmit)="ask(text)" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)"
+            (drop)="onDrop($event)" [class.assistant-input--drop]="dragging()">
+            @if (files().length || preparing()) {
+              <ul class="assistant-files" aria-label="Fichiers joints à la question">
+                @for (f of files(); track $index) {
+                  <li class="assistant-chip">
+                    <ds-icon [name]="f.kind === 'PDF' ? 'file-pdf' : 'image'" [size]="12" aria-hidden="true"></ds-icon>
+                    <span class="file-name">{{ f.name }}</span> <span class="file-size">{{ sizeText(f.size) }}</span>
+                    <button type="button" class="chip-remove" (click)="removeFile($index)" [attr.aria-label]="'Retirer ' + f.name">
+                      <ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon>
+                    </button>
+                  </li>
+                }
+                @if (preparing()) {
+                  <li class="assistant-chip" role="status">Préparation du fichier…</li>
+                }
+              </ul>
+            }
             @if (page() || mentions().length) {
               <div class="assistant-chips">
                 @if (page(); as p) {
@@ -191,7 +226,13 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
                   <span class="sr-only" id="assistant-suggestion">Suggestion : {{ text }}{{ suggestion.completion() }}. Tab pour l’ajouter.</span>
                 }
               </div>
-              <ds-button nativeType="submit" variant="copper" size="sm" ariaLabel="Envoyer" [disabled]="busy() || !text.trim()">
+              <input #fileInput type="file" class="sr-only" [accept]="accepted" multiple tabindex="-1" aria-hidden="true"
+                (change)="onFilesPicked($event)" />
+              <ds-button variant="icon" size="sm" ariaLabel="Joindre un PDF ou une photo" [disabled]="busy() || files().length >= maxFiles"
+                (dsClick)="fileInput.click()">
+                <ds-icon name="paperclip" [size]="16"></ds-icon>
+              </ds-button>
+              <ds-button nativeType="submit" variant="copper" size="sm" ariaLabel="Envoyer" [disabled]="busy() || preparing() || (!text.trim() && !files().length)">
                 <ds-icon name="send" [size]="16"></ds-icon>
               </ds-button>
             </div>
@@ -252,6 +293,13 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
       align-self: flex-end; padding: 8px 12px; border-radius: 12px 12px 2px 12px;
       background: var(--ds-marine-hl); color: var(--ds-text); white-space: pre-wrap;
     }
+    .msg--user p { margin: 0; }
+    .msg-files { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--ds-text-xs, 12px); color: var(--ds-text-muted); }
+    .msg-files li { display: inline-flex; align-items: center; gap: 4px; }
+    .assistant-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .file-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-size { color: var(--ds-text-muted); font-weight: 400; }
+    .assistant-input--drop { outline: 2px dashed var(--ds-primary); outline-offset: -4px; }
     .msg--assistant { align-self: flex-start; color: var(--ds-text); }
     /* Le texte de la réponse est inséré par [innerHTML] : ses balises n'ont pas l'attribut du composant. */
     :host ::ng-deep .msg-text :is(p, ul) { margin: 0 0 var(--ds-space-2, 8px); }
@@ -353,6 +401,13 @@ export class AssistantPanelComponent implements OnDestroy {
   readonly suggestion = new AssistantSuggestionState(this.api);
   readonly ghostStyle = ghostStyle;
   readonly mentions = signal<AssistantMention[]>([]);
+  /** Fichiers joints à la prochaine question ; lus par le modèle puis oubliés. */
+  readonly files = signal<PreparedFile[]>([]);
+  readonly preparing = signal(false);
+  readonly dragging = signal(false);
+  readonly accepted = ACCEPTED;
+  readonly maxFiles = MAX_FILES;
+  readonly sizeText = sizeText;
   readonly mentionOptions = signal<AssistantMention[]>([]);
   readonly mentionIndex = signal(0);
   private mentionQuery = '';
@@ -493,6 +548,55 @@ export class AssistantPanelComponent implements OnDestroy {
     setTimeout(() => this.input()?.nativeElement.focus());
   }
 
+  onFilesPicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    void this.addFiles(Array.from(input.files ?? []));
+    input.value = '';
+  }
+
+  onDragOver(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  onDrop(event: DragEvent): void {
+    this.dragging.set(false);
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    void this.addFiles(Array.from(event.dataTransfer.files));
+  }
+
+  async addFiles(picked: File[]): Promise<void> {
+    if (!picked.length) return;
+    this.error.set('');
+    if (this.files().length + picked.length > MAX_FILES) {
+      this.error.set('Trois fichiers au plus par question.');
+      return;
+    }
+    this.preparing.set(true);
+    try {
+      const ready: PreparedFile[] = [];
+      for (const f of picked) ready.push(await prepareFile(f));
+      const all = [...this.files(), ...ready];
+      const problem = listProblem(all);
+      if (problem) {
+        this.error.set(problem);
+      } else {
+        this.files.set(all);
+      }
+    } catch (e) {
+      this.error.set(e instanceof AttachmentError ? e.message : 'Le fichier n’a pas pu être lu.');
+    } finally {
+      this.preparing.set(false);
+      setTimeout(() => this.input()?.nativeElement.focus());
+    }
+  }
+
+  removeFile(index: number): void {
+    this.files.update((list) => list.filter((_, i) => i !== index));
+  }
+
   removeMention(option: AssistantMention): void {
     this.mentions.update((list) => list.filter((x) => !(x.type === option.type && x.id === option.id)));
   }
@@ -507,18 +611,21 @@ export class AssistantPanelComponent implements OnDestroy {
   }
 
   ask(raw: string): void {
-    const question = raw.trim();
-    if (!question || this.busy()) return;
+    const attached = this.files();
+    const question = raw.trim() || (attached.length ? (attached.length > 1 ? 'Résume ces fichiers.' : 'Résume ce fichier.') : '');
+    if (!question || this.busy() || this.preparing()) return;
     this.busy.set(true);
     this.error.set('');
     this.text = '';
     this.suggestion.clear();
     const pendingId = -Date.now();
-    this.messages.update((list) => [...list, this.shown({ id: pendingId, role: 'USER', content: question, consulted: [], createdAt: '' })]);
+    const shownFiles = attached.map(({ name, kind, size }) => ({ name, kind, size }));
+    this.messages.update((list) => [...list, this.shown({ id: pendingId, role: 'USER', content: question, consulted: [], createdAt: '', attachments: shownFiles })]);
     this.scrollDown();
     const cited = this.mentions();
     this.mentions.set([]);
-    this.api.ask(question, this.conversationId(), this.page(), cited).subscribe({
+    this.files.set([]);
+    this.api.ask(question, this.conversationId(), this.page(), cited, attached).subscribe({
       next: (reply) => {
         this.conversationId.set(reply.conversation.id);
         this.messages.update((list) => [...list.filter((m) => m.id !== pendingId), this.shown(reply.question), this.shown(reply.answer)]);
@@ -527,8 +634,9 @@ export class AssistantPanelComponent implements OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.messages.update((list) => list.filter((m) => m.id !== pendingId));
-        this.text = question;
+        this.text = raw.trim();
         this.mentions.set(cited);
+        this.files.set(attached);
         this.error.set(this.errorText(err));
         this.busy.set(false);
       },
@@ -627,6 +735,13 @@ export class AssistantPanelComponent implements OnDestroy {
     if (err.status === 503 || code === 'ASSISTANT_UNAVAILABLE') {
       return 'L’assistant ne répond pas pour le moment. Réessayez dans un instant.';
     }
+    const detail = (err.error && err.error.detail) || '';
+    if (detail === 'ATTACHMENT_UNSUPPORTED') {
+      return 'Le modèle d’Atlas IA ne lit pas encore ce fichier. Posez la question sans lui, ou collez le passage utile.';
+    }
+    if (err.status === 413 || detail === 'ATTACHMENT_TOO_LARGE') return 'Les fichiers dépassent 10 Mo en tout (5 Mo par photo).';
+    if (err.status === 415 || detail === 'ATTACHMENT_TYPE') return 'Atlas IA lit les PDF et les photos JPEG, PNG ou WebP.';
+    if (String(detail).startsWith('ATTACHMENT_')) return 'Un fichier joint n’a pas pu être lu. Retirez-le ou joignez-le de nouveau.';
     if (err.status === 403) return 'L’assistant n’est pas activé pour votre agence.';
     if (err.status === 429) return 'Votre agence a utilisé tous les messages d’Atlas IA de ce mois.';
     if (err.status === 400) return 'Question trop longue ou vide.';

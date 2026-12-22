@@ -13,8 +13,12 @@
 | Critères lus dans les messages | règles (budget en darija ou en arabe manqué) | règles + modèle, chaque critère garde sa citation |
 | Message de proposition WhatsApp / SMS | texte fixe | texte rédigé, rejeté si un chiffre n'est pas dans la fiche |
 | Lecture des réponses du client | règles | règles, modèle en secours |
+| Atlas IA (`brain/assistant`) : questions, cartes d'action | erreur 503, rien n'est gardé | réponses avec les outils d'Atlas |
+| Atlas IA : pièces jointes (PDF, photos) | refusées (422) | lues pour la question, jamais gardées ; sans Claude, OpenAI lit les photos seulement |
+| Atlas IA : suggestion au Tab en mode « Par Claude » | suggestion sans IA | suite proposée par le modèle |
 
-L'assistant conversationnel (`brain/agent`) n'est pas branché sur Claude.
+L'ancien agent (`brain/agent`) n'est pas branché sur Claude. Les pièces jointes d'Atlas IA partent à
+Anthropic avec la question (même transfert que le reste, voir CNDP ci-dessous).
 
 Le code est dans `brain/claude_client.py`, appelé par `vision/providers.py`, `document/clauses.py`,
 `match/extract.py` et `match/pitch.py`. Les garde-fous existants ne changent pas : le backend vérifie

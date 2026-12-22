@@ -32,6 +32,21 @@ public class AssistantMessage extends BaseEntity {
     @Column(name = "tools", length = 500)
     private String tools;
 
+    /**
+     * Pièces jointes de la question, sans leur contenu : une par ligne, {@code type|taille|nom}
+     * (type PDF ou PHOTO).
+     */
+    @Column(name = "attachments", length = 2000)
+    private String attachments;
+
+    public String getAttachments() {
+        return attachments;
+    }
+
+    public void setAttachments(String attachments) {
+        this.attachments = attachments;
+    }
+
     public Long getId() {
         return id;
     }
