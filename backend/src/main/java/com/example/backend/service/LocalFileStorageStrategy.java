@@ -43,7 +43,7 @@ public class LocalFileStorageStrategy implements FileStorageStrategy {
             String sanitizedFileName = sanitizeFileName(fileName);
             String uniqueFileName = UUID.randomUUID().toString() + "_" + sanitizedFileName;
             String relativePath = buildPath(orgId, folder, uniqueFileName);
-            Path fullPath = Paths.get(basePath, relativePath);
+            Path fullPath = resolve(relativePath);
 
             Files.createDirectories(fullPath.getParent());
 
@@ -60,7 +60,7 @@ public class LocalFileStorageStrategy implements FileStorageStrategy {
     @Override
     public InputStream retrieve(String storagePath) {
         try {
-            Path fullPath = Paths.get(basePath, storagePath);
+            Path fullPath = resolve(storagePath);
             if (!Files.exists(fullPath)) {
                 throw new FileNotFoundException("File not found: " + storagePath);
             }
@@ -74,7 +74,7 @@ public class LocalFileStorageStrategy implements FileStorageStrategy {
     @Override
     public void delete(String storagePath) {
         try {
-            Path fullPath = Paths.get(basePath, storagePath);
+            Path fullPath = resolve(storagePath);
             if (Files.exists(fullPath)) {
                 Files.delete(fullPath);
                 logger.info("File deleted successfully: {}", storagePath);
@@ -87,8 +87,21 @@ public class LocalFileStorageStrategy implements FileStorageStrategy {
 
     @Override
     public boolean exists(String storagePath) {
-        Path fullPath = Paths.get(basePath, storagePath);
+        Path fullPath = resolve(storagePath);
         return Files.exists(fullPath);
+    }
+
+    /**
+     * Resolves a storage path under the base folder and refuses any path that would leave it
+     * (".." segments, absolute paths): the folder and the stored path come from callers.
+     */
+    Path resolve(String relativePath) {
+        Path base = Paths.get(basePath).toAbsolutePath().normalize();
+        Path target = base.resolve(relativePath).normalize();
+        if (!target.startsWith(base) || target.equals(base)) {
+            throw new IllegalArgumentException("Chemin de stockage refusé");
+        }
+        return target;
     }
 
     private String buildPath(String orgId, String folder, String fileName) {
