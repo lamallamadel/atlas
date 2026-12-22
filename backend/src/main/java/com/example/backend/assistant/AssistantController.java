@@ -40,18 +40,52 @@ public class AssistantController {
     private final AssistantSettings settings;
     private final AssistantToday today;
     private final AssistantSchedules schedules;
+    private final AssistantSuggest suggest;
 
     public AssistantController(
             AssistantService assistant,
             AssistantActions actions,
             AssistantSettings settings,
             AssistantToday today,
-            AssistantSchedules schedules) {
+            AssistantSchedules schedules,
+            AssistantSuggest suggest) {
         this.assistant = assistant;
         this.actions = actions;
         this.settings = settings;
         this.today = today;
         this.schedules = schedules;
+        this.suggest = suggest;
+    }
+
+    public record SettingsBody(
+            @jakarta.validation.constraints.NotNull AssistantSettings.SuggestionMode suggestions) {}
+
+    /** Réglages d'Atlas IA de l'agence (suggestion au Tab) ; {@code editable} : administrateur. */
+    @GetMapping("/settings")
+    public AssistantSettings.AgencySettings agencySettings() {
+        return settings.agencySettings();
+    }
+
+    @PutMapping("/settings")
+    public AssistantSettings.AgencySettings setAgencySettings(
+            @Valid @RequestBody SettingsBody body) {
+        return settings.setSuggestionMode(body.suggestions());
+    }
+
+    /**
+     * Suite proposée pour la question tapée (Tab pour l'accepter). {@code completion} null : rien à
+     * proposer. La page ouverte n'est donnée au modèle que si l'utilisateur peut la lire.
+     */
+    @GetMapping("/suggest")
+    public AssistantSuggest.Suggestion suggest(
+            @RequestParam @Size(max = 500) String text,
+            @RequestParam(required = false) String pageType,
+            @RequestParam(required = false) Long pageId) {
+        String label =
+                pageType == null || pageId == null
+                        ? null
+                        : assistant.pageLabelFor(new PageContext(pageType, pageId)).orElse(null);
+        return suggest.suggest(text.length() > 500 ? text.substring(0, 500) : text, label);
     }
 
     public record ScheduleSwitch(

@@ -34,6 +34,17 @@ public class AssistantSettings {
 
     static final String SECTION = "assistant";
     static final String SKILLS = "skills";
+    static final String SUGGESTIONS = "suggestions";
+
+    /** Suggestion au Tab : sans IA (par défaut), rédigée par Claude, ou coupée. */
+    public enum SuggestionMode {
+        SANS_IA,
+        CLAUDE,
+        COUPEE
+    }
+
+    public record AgencySettings(SuggestionMode suggestions, boolean editable) {}
+
     private static final ZoneId MOROCCO = ZoneId.of("Africa/Casablanca");
 
     public record SkillView(
@@ -133,6 +144,73 @@ public class AssistantSettings {
                     settings.save(entity);
                 });
         return view(skill, enabled);
+    }
+
+    public AgencySettings agencySettings() {
+        return new AgencySettings(suggestionMode(), AccessPolicy.isAdmin());
+    }
+
+    public SuggestionMode suggestionMode() {
+        Object v = section(TenantContext.getOrgId()).get(SUGGESTIONS);
+        try {
+            return v == null ? SuggestionMode.SANS_IA : SuggestionMode.valueOf(v.toString());
+        } catch (IllegalArgumentException e) {
+            return SuggestionMode.SANS_IA;
+        }
+    }
+
+    /** Règle la suggestion au Tab pour toute l'agence : administrateur seulement. */
+    public AgencySettings setSuggestionMode(SuggestionMode mode) {
+        if (!AccessPolicy.isAdmin()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "ADMIN_ONLY");
+        }
+        updateSection(section -> section.put(SUGGESTIONS, mode.name()));
+        return agencySettings();
+    }
+
+    private Map<String, Object> section(String orgId) {
+        if (orgId == null) {
+            return Map.of();
+        }
+        return settings.findByOrgId(orgId)
+                .map(OrganizationSettings::getSettings)
+                .map(all -> all.get(SECTION))
+                .filter(Map.class::isInstance)
+                .map(
+                        m -> {
+                            Map<String, Object> out = new HashMap<>();
+                            ((Map<?, ?>) m).forEach((k, v) -> out.put(String.valueOf(k), v));
+                            return out;
+                        })
+                .orElse(Map.of());
+    }
+
+    private void updateSection(java.util.function.Consumer<Map<String, Object>> change) {
+        String orgId = TenantContext.getOrgId();
+        tx.executeWithoutResult(
+                s -> {
+                    OrganizationSettings entity =
+                            settings.findByOrgId(orgId)
+                                    .orElseGet(
+                                            () -> {
+                                                OrganizationSettings created =
+                                                        new OrganizationSettings();
+                                                created.setOrgId(orgId);
+                                                return created;
+                                            });
+                    Map<String, Object> all =
+                            entity.getSettings() == null
+                                    ? new HashMap<>()
+                                    : new HashMap<>(entity.getSettings());
+                    Map<String, Object> section = new HashMap<>();
+                    if (all.get(SECTION) instanceof Map<?, ?> existing) {
+                        existing.forEach((k, v) -> section.put(String.valueOf(k), v));
+                    }
+                    change.accept(section);
+                    all.put(SECTION, section);
+                    entity.setSettings(all);
+                    settings.save(entity);
+                });
     }
 
     private Set<AssistantSkill> disabled(String orgId) {

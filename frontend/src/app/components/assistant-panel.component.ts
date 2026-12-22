@@ -16,6 +16,7 @@ import {
   AssistantPage,
 } from '../services/assistant-api.service';
 import { AssistantService } from '../services/assistant.service';
+import { AssistantSuggestionState, ghostStyle } from '../services/assistant-suggestion';
 import { AssistantActionCardComponent } from './assistant-action-card.component';
 import { assistantHtml, assistantPageOf } from '../utils/assistant-text';
 
@@ -178,11 +179,18 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
             }
             <div class="assistant-row">
               <label class="sr-only" for="assistant-text">Votre question</label>
-              <textarea id="assistant-text" #input [(ngModel)]="text" name="text" rows="2" maxlength="4000"
-                placeholder="Demander, préparer, analyser… @ pour citer un dossier" (ngModelChange)="onTextChange()"
-                (keydown)="onKeydown($event)" role="combobox" aria-autocomplete="list"
-                [attr.aria-expanded]="mentionOptions().length > 0" aria-controls="assistant-mentions"
-                [attr.aria-activedescendant]="mentionOptions().length ? 'mention-' + mentionIndex() : null"></textarea>
+              <div class="ghost-field">
+                <textarea id="assistant-text" #input [(ngModel)]="text" name="text" rows="2" maxlength="4000"
+                  placeholder="Demander, préparer, analyser… @ pour citer un dossier" (ngModelChange)="onTextChange()"
+                  (keydown)="onKeydown($event)" (blur)="suggestion.clear()" (scroll)="ghostScroll($event)" role="combobox" aria-autocomplete="list"
+                  [attr.aria-expanded]="mentionOptions().length > 0" aria-controls="assistant-mentions"
+                  [attr.aria-describedby]="suggestion.completion() ? 'assistant-suggestion' : null"
+                  [attr.aria-activedescendant]="mentionOptions().length ? 'mention-' + mentionIndex() : null"></textarea>
+                @if (suggestion.completion() && !mentionOptions().length) {
+                  <div class="ghost" aria-hidden="true" [style]="ghostStyle(input)"><span class="ghost-typed">{{ text }}</span><wbr><span class="ghost-rest">{{ suggestion.completion() }}</span><kbd class="ghost-key">Tab</kbd></div>
+                  <span class="sr-only" id="assistant-suggestion">Suggestion : {{ text }}{{ suggestion.completion() }}. Tab pour l’ajouter.</span>
+                }
+              </div>
               <ds-button nativeType="submit" variant="copper" size="sm" ariaLabel="Envoyer" [disabled]="busy() || !text.trim()">
                 <ds-icon name="send" [size]="16"></ds-icon>
               </ds-button>
@@ -275,6 +283,17 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
       border: 1px solid var(--ds-border, var(--ds-divider)); background: var(--ds-bg); color: var(--ds-text); font: inherit; font-size: var(--ds-text-sm, 14px);
     }
     .assistant-row textarea:focus { outline: 2px solid var(--ds-primary); outline-offset: 1px; }
+    .ghost-field { position: relative; flex: 1; display: flex; min-width: 0; }
+    .ghost {
+      position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+      white-space: pre-wrap; overflow-wrap: break-word;
+    }
+    .ghost-typed { color: transparent; }
+    .ghost-rest { color: var(--ds-text-muted); }
+    .ghost-key {
+      margin-left: 6px; padding: 0 5px; border: 1px solid var(--ds-divider); border-radius: 4px;
+      font: inherit; font-size: var(--ds-text-xs, 12px); color: var(--ds-text-muted); background: var(--ds-surface, var(--ds-bg));
+    }
 
     .assistant-history { flex: 1; overflow-y: auto; padding: var(--ds-space-4, 16px); display: grid; align-content: start; gap: var(--ds-space-3, 12px); }
     .history-search {
@@ -331,6 +350,8 @@ export class AssistantPanelComponent implements OnDestroy {
     return p ? SUGGESTIONS_PAGE[p.type] : SUGGESTIONS;
   });
 
+  readonly suggestion = new AssistantSuggestionState(this.api);
+  readonly ghostStyle = ghostStyle;
   readonly mentions = signal<AssistantMention[]>([]);
   readonly mentionOptions = signal<AssistantMention[]>([]);
   readonly mentionIndex = signal(0);
@@ -379,6 +400,13 @@ export class AssistantPanelComponent implements OnDestroy {
     this.subs.unsubscribe();
     if (this.searchTimer) clearTimeout(this.searchTimer);
     if (this.mentionTimer) clearTimeout(this.mentionTimer);
+    this.suggestion.destroy();
+  }
+
+  /** La suggestion suit le défilement de la zone de saisie. */
+  ghostScroll(event: Event): void {
+    const ghost = (event.target as HTMLElement).parentElement?.querySelector('.ghost');
+    if (ghost) ghost.scrollTop = (event.target as HTMLElement).scrollTop;
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -393,6 +421,23 @@ export class AssistantPanelComponent implements OnDestroy {
 
   onKeydown(event: KeyboardEvent): void {
     const options = this.mentionOptions();
+    if (!options.length && this.suggestion.completion()) {
+      if (event.key === 'Tab' && !event.shiftKey) {
+        const done = this.suggestion.accept(this.text);
+        if (done !== null) {
+          event.preventDefault();
+          this.text = done;
+          this.onTextChange();
+          return;
+        }
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        this.suggestion.clear();
+        return;
+      }
+    }
     if (options.length) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -420,6 +465,7 @@ export class AssistantPanelComponent implements OnDestroy {
 
   /** « @mot » en fin de saisie : propose les dossiers et annonces qui correspondent. */
   onTextChange(): void {
+    this.suggestion.update(this.text, this.page());
     const m = /(?:^|\s)@([^\s@]{2,40})$/.exec(this.text);
     if (this.mentionTimer) clearTimeout(this.mentionTimer);
     if (!m) {
@@ -466,6 +512,7 @@ export class AssistantPanelComponent implements OnDestroy {
     this.busy.set(true);
     this.error.set('');
     this.text = '';
+    this.suggestion.clear();
     const pendingId = -Date.now();
     this.messages.update((list) => [...list, this.shown({ id: pendingId, role: 'USER', content: question, consulted: [], createdAt: '' })]);
     this.scrollDown();

@@ -1,3 +1,12 @@
+# Changelog — v0.98-assistant-atlas-ia-etape-5a-2026-12-22
+
+**Atlas IA, étape 5a : la suite de la question s'affiche en gris pendant la saisie ; Tab l'ajoute.** Aucune migration.
+
+- **Où** : la saisie du panneau et celle de l'accueil `/pro/assistant`. Échap efface la suggestion ; sans suggestion, Tab garde son rôle. Lue par les lecteurs d'écran (description de la zone).
+- **Réglage de l'agence** (page Compétences, administrateur seul ; les autres le voient) : *Sans IA* (par défaut : questions passées de la personne, compétences actives, tournures courantes, noms de clients que la personne peut ouvrir ; rien ne part au modèle), *Par Claude* (la question en cours part au modèle, sans données de clients ; au plus un appel toutes les 1,5 s par personne, sinon la suggestion sans IA prend le relais), *Coupée*.
+- **Routes** : `GET /api/v1/assistant/suggest`, `GET|PUT /api/v1/assistant/settings` ; brain `POST /api/assistant/complete` (14 mots au plus, 503 sans moteur). Ces appels ne comptent pas dans les messages du mois.
+- **Tests** : `AssistantSuggestBackendE2ETest` (5), `brain/tests/test_assistant_complete.py` (4), Vitest (suggestion, panneau, compétences), parcours 30.
+
 # Changelog — v0.97-assistant-atlas-ia-etape-4-2026-12-22
 
 **Atlas IA, étape 4 : le brief du matin, la préparation des visites et les relances arrivent seuls, à l'heure dite.** Migration V217.
