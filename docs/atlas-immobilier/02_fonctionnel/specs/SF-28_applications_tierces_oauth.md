@@ -84,13 +84,13 @@ Le standard pour les deux premiers cas est **OAuth 2.0** : *Authorization Code* 
 | EX-OAU-007 | Le jeton obtenu agit **comme le membre** : ses droits Atlas s'appliquent (rôle, « mes dossiers », comptable confiné), **et** seulement dans les portées accordées. Une portée accordée ne donne jamais plus que ce que le membre peut faire à l'écran. | Fait (lot 4.2) : rôle et « mes dossiers » du membre ∩ portées ; un comptable seul est refusé (403 `OAUTH_ROLE_REFUSED`) |
 | EX-OAU-008 | Une nouvelle demande avec des portées déjà accordées ne redemande pas l'accord ; une portée nouvelle le redemande, pour elle seule. | À faire |
 | EX-OAU-009 | L'administrateur choisit si les membres peuvent autoriser **toute application vérifiée**, **seulement celles qu'il a permises**, ou **aucune** (par défaut : seulement celles qu'il a permises). | À faire |
-| EX-OAU-010 | Quand un membre quitte l'agence ou est désactivé, ses autorisations sont retirées dans l'heure et ses jetons refusés aussitôt. | À faire |
+| EX-OAU-010 | Quand un membre quitte l'agence ou est désactivé, ses autorisations sont retirées dans l'heure et ses jetons refusés aussitôt. | Fait (lot 4.3) : tout de suite depuis l'écran Équipe, dans l'heure sinon (`OAuthGrantMaintenance`) ; ses jetons d'avant le retrait sont refusés aussitôt |
 
 ### 4.3 Un serveur agit pour l'agence (*Client Credentials*)
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-011 | Seul l'administrateur peut autoriser une application à agir **pour l'agence** sans membre : il choisit les portées, Atlas lui montre le même écran de consentement, puis l'application obtient ses jetons avec son identifiant et son secret. | À faire |
+| EX-OAU-011 | Seul l'administrateur peut autoriser une application à agir **pour l'agence** sans membre : il choisit les portées, Atlas lui montre le même écran de consentement, puis l'application obtient ses jetons avec son identifiant et son secret. | Partiel (lot 4.3) : l'autorisation d'agence naît avec l'application ; l'administrateur la retire et la rouvre (`agency-access`), sans choix de portées plus étroites |
 | EX-OAU-012 | Un jeton d'agence a les droits d'une clé d'API des mêmes portées (SF-20) : il voit toute l'agence. Une application privée n'agit que pour son agence ; une application publique reçoit un jeton par agence qui l'a autorisée et doit nommer l'agence voulue (paramètre `organization` lors de la demande de jeton, refusé si elle n'a pas d'autorisation). | Fait (lot 4.2) pour les applications privées : jeton du compte de service = toute l'agence ; un membre d'une autre agence est refusé (403 `OAUTH_APP_OTHER_AGENCY`) |
 | EX-OAU-013 | Les écritures d'un jeton d'agence sont signées « Application « nom » » dans l'historique, celles d'un jeton de membre « nom du membre via « application » ». | Fait (lot 4.2) |
 
@@ -106,9 +106,9 @@ Le standard pour les deux premiers cas est **OAuth 2.0** : *Authorization Code* 
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-017 | Chaque membre voit, dans *Paramètres → Compte → Applications autorisées*, les applications qui agissent en son nom (portées, date d'accord, dernière utilisation) et peut retirer une autorisation. | À faire |
-| EX-OAU-018 | L'administrateur voit toutes les autorisations de l'agence (par membre et pour l'agence) dans *Paramètres → Plateforme → Accès API*, à côté des clés, et peut en retirer chacune. | À faire |
-| EX-OAU-019 | Retirer une autorisation refuse aussitôt ses jetons, révoque ses jetons de rafraîchissement et supprime ses abonnements aux événements. | À faire |
+| EX-OAU-017 | Chaque membre voit, dans *Paramètres → Compte → Applications autorisées*, les applications qui agissent en son nom (portées, date d'accord, dernière utilisation) et peut retirer une autorisation. | API faite (lot 4.3, `/api/v1/oauth-grants/mine`) ; écran au lot 4.4 |
+| EX-OAU-018 | L'administrateur voit toutes les autorisations de l'agence (par membre et pour l'agence) dans *Paramètres → Plateforme → Accès API*, à côté des clés, et peut en retirer chacune. | API faite (lot 4.3, `/api/v1/developer/oauth-grants`) ; écran au lot 4.4 |
+| EX-OAU-019 | Retirer une autorisation refuse aussitôt ses jetons, révoque ses jetons de rafraîchissement et supprime ses abonnements aux événements. | Fait (lot 4.3) : jetons refusés, accord retiré chez Keycloak après validation, abonnements supprimés |
 | EX-OAU-020 | Chaque appel par jeton est compté dans `api_usage` avec l'application (et le membre s'il y en a un), comme les appels par clé ; la limite par minute s'applique par application et par agence, 60 par défaut, 600 au palier Réseau (D-API-03). | Partiel (lot 4.2) : compté par application dans `api_usage` (pas encore par membre), limite de 60/min par application et par agence |
 | EX-OAU-021 | Les routes et les événements de l'API publique sont les mêmes avec une clé ou un jeton ; la documentation `/biz/api` décrit les deux, et une page pour les éditeurs explique l'inscription, le parcours OAuth et la revue. | À faire |
 
@@ -267,7 +267,7 @@ Portées (à figer avec D-OAU-03) :
 | CA-OAU-003 | EX-OAU-009 | Étant donné une agence en « seulement les applications permises », quand un membre autorise une application non permise, alors l'accord est refusé et les `ADMIN` reçoivent la demande. | Sans test |
 | CA-OAU-004 | EX-OAU-010 | Étant donné un membre désactivé, quand son application appelle l'API, alors la réponse est 401. | Sans test |
 | CA-OAU-005 | EX-OAU-012, R-OAU-01 | Étant donné une application publique autorisée par l'agence A seulement, quand elle demande un jeton pour l'agence B, alors la demande est refusée. | Sans test |
-| CA-OAU-006 | EX-OAU-019 | Étant donné une autorisation avec un abonnement à `dossier.created`, quand l'administrateur la retire, alors le jeton est refusé et l'abonnement n'existe plus. | Sans test |
+| CA-OAU-006 | EX-OAU-019 | Étant donné une autorisation avec un abonnement à `dossier.created`, quand l'administrateur la retire, alors le jeton est refusé et l'abonnement n'existe plus. | `OAuthGrantBackendE2ETest` |
 | CA-OAU-007 | R-OAU-04 | Étant donné un jeton de rafraîchissement déjà utilisé, quand il est présenté de nouveau, alors toute l'autorisation est révoquée. | Sans test |
 | CA-OAU-008 | EX-OAU-004 | Étant donné une application suspendue par Atlas, alors ses jetons en cours sont refusés ; levée la suspension, ils sont acceptés de nouveau tant qu'ils n'ont pas expiré. | Sans test |
 | CA-OAU-009 | EX-OAU-013 | Étant donné un jeton d'agence qui crée un lead, alors l'historique du dossier indique « Application « nom » ». | `PublicApiOAuthBackendE2ETest` |

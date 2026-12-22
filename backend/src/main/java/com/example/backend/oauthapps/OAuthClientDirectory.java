@@ -33,4 +33,13 @@ public interface OAuthClientDirectory {
 
     /** Supprime le client (ses jetons cessent de valoir) ; ne lève rien. */
     void delete(String clientId);
+
+    /**
+     * Retire l'accord d'un membre : consentement et jetons de renouvellement de ce client
+     * (EX-OAU-019). Ne lève rien ; Atlas refuse déjà les jetons de l'accord retiré.
+     */
+    void revokeMember(String clientId, String subject);
+
+    /** Ouvre ou ferme le mode serveur à serveur (compte de service) du client. Ne lève rien. */
+    void setAgencyAccess(String clientId, boolean enabled);
 }

@@ -21,6 +21,8 @@ class MockOAuthClientDirectory implements OAuthClientDirectory {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Map<String, ClientSpec> clients = new ConcurrentHashMap<>();
+    private final java.util.Set<String> revoked = ConcurrentHashMap.newKeySet();
+    private final Map<String, Boolean> agencyAccess = new ConcurrentHashMap<>();
 
     @Override
     public String create(ClientSpec spec) {
@@ -42,6 +44,24 @@ class MockOAuthClientDirectory implements OAuthClientDirectory {
     @Override
     public void delete(String clientId) {
         clients.remove(clientId);
+    }
+
+    @Override
+    public void revokeMember(String clientId, String subject) {
+        revoked.add(clientId + "|" + subject);
+    }
+
+    @Override
+    public void setAgencyAccess(String clientId, boolean enabled) {
+        agencyAccess.put(clientId, enabled);
+    }
+
+    boolean wasRevoked(String clientId, String subject) {
+        return revoked.contains(clientId + "|" + subject);
+    }
+
+    Boolean agencyAccess(String clientId) {
+        return agencyAccess.get(clientId);
     }
 
     ClientSpec get(String clientId) {

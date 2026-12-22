@@ -151,6 +151,27 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
         }
     }
 
+    @Override
+    public void revokeMember(String clientId, String subject) {
+        try {
+            realm().users().get(subject).revokeConsent(clientId);
+        } catch (RuntimeException e) {
+            log.warn("Accord de {} non retiré chez Keycloak : {}", clientId, e.getMessage());
+        }
+    }
+
+    @Override
+    public void setAgencyAccess(String clientId, boolean enabled) {
+        try {
+            ClientResource client = client(realm(), clientId);
+            ClientRepresentation current = client.toRepresentation();
+            current.setServiceAccountsEnabled(enabled);
+            client.update(current);
+        } catch (RuntimeException e) {
+            log.warn("Mode serveur à serveur de {} non changé : {}", clientId, e.getMessage());
+        }
+    }
+
     private static ClientRepresentation representation(ClientSpec spec) {
         ClientRepresentation client = new ClientRepresentation();
         client.setClientId(spec.clientId());
