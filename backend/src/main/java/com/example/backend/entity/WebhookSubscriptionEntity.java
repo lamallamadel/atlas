@@ -72,6 +72,10 @@ public class WebhookSubscriptionEntity extends BaseEntity {
     @Column(name = "created_via", nullable = false, length = 10)
     private String createdVia = "UI";
 
+    /** Autorisation d'application qui a créé l'abonnement (SF-28) ; supprimé avec elle. */
+    @Column(name = "oauth_grant_id")
+    private Long oauthGrantId;
+
     /** Échecs de livraison à la suite ; 50 mettent l'abonnement en pause (R-API-07). */
     @Column(name = "consecutive_failures", nullable = false)
     private Integer consecutiveFailures = 0;
@@ -251,6 +255,14 @@ public class WebhookSubscriptionEntity extends BaseEntity {
 
     public void setCreatedVia(String createdVia) {
         this.createdVia = createdVia;
+    }
+
+    public Long getOauthGrantId() {
+        return oauthGrantId;
+    }
+
+    public void setOauthGrantId(Long oauthGrantId) {
+        this.oauthGrantId = oauthGrantId;
     }
 
     public Integer getConsecutiveFailures() {

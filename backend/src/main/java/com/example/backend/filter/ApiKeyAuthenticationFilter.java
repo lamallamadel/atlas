@@ -17,11 +17,15 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
     private final ApiKeyService apiKeyService;
     private final ApiUsageTrackingService usageTrackingService;
+    private final com.example.backend.oauthapps.OAuthCallerResolver callerResolver;
 
     public ApiKeyAuthenticationFilter(
-            ApiKeyService apiKeyService, ApiUsageTrackingService usageTrackingService) {
+            ApiKeyService apiKeyService,
+            ApiUsageTrackingService usageTrackingService,
+            com.example.backend.oauthapps.OAuthCallerResolver callerResolver) {
         this.apiKeyService = apiKeyService;
         this.usageTrackingService = usageTrackingService;
+        this.callerResolver = callerResolver;
     }
 
     @Override
@@ -35,6 +39,21 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         if (!requestUri.startsWith("/api/public/v1")) {
             filterChain.doFilter(request, response);
             return;
+        }
+
+        // Jeton d'une application d'agence (SF-28) : validé par Keycloak avant ce filtre.
+        if (org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication()
+                instanceof
+                org.springframework.security.oauth2.server.resource.authentication
+                                .JwtAuthenticationToken
+                        jwt) {
+            java.util.Optional<String> clientId =
+                    com.example.backend.oauthapps.OAuthCallerResolver.appClientId(jwt);
+            if (clientId.isPresent()) {
+                handleApp(request, response, filterChain, jwt, clientId.get(), requestUri);
+                return;
+            }
         }
 
         String apiKey = extractApiKey(request);
@@ -76,6 +95,57 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 route(request, requestUri),
                 response.getStatus(),
                 duration);
+    }
+
+    private void handleApp(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain,
+            org.springframework.security.oauth2.server.resource.authentication
+                            .JwtAuthenticationToken
+                    jwt,
+            String clientId,
+            String requestUri)
+            throws IOException, ServletException {
+        com.example.backend.oauthapps.OAuthCaller caller;
+        try {
+            caller = callerResolver.resolve(jwt, clientId);
+        } catch (com.example.backend.oauthapps.OAuthCaller.Refusal refusal) {
+            response.setStatus(refusal.status());
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter()
+                    .write(
+                            "{\"error\":\""
+                                    + refusal.code()
+                                    + "\",\"message\":\""
+                                    + refusal.getMessage()
+                                    + "\"}");
+            return;
+        }
+        String orgId = caller.app().getOrgId();
+        request.setAttribute("orgId", orgId);
+        request.setAttribute("apiKeyName", caller.app().getName());
+        request.setAttribute(
+                com.example.backend.oauthapps.OAuthCaller.APP_ATTRIBUTE, caller.app().getId());
+        request.setAttribute(
+                com.example.backend.oauthapps.OAuthCaller.GRANT_ATTRIBUTE, caller.grant().getId());
+        request.setAttribute(
+                com.example.backend.oauthapps.OAuthCaller.SCOPES_ATTRIBUTE, caller.scopes());
+        request.setAttribute(
+                com.example.backend.oauthapps.OAuthCaller.AUTHOR_ATTRIBUTE, caller.signature());
+        request.setAttribute(
+                PublicApiRateLimitFilter.LIMIT_ATTRIBUTE,
+                com.example.backend.oauthapps.OAuthCaller.REQUESTS_PER_MINUTE);
+
+        long startTime = System.currentTimeMillis();
+        filterChain.doFilter(request, response);
+        usageTrackingService.trackAppUsage(
+                caller.app().getId(),
+                orgId,
+                route(request, requestUri),
+                response.getStatus(),
+                System.currentTimeMillis() - startTime);
     }
 
     /**
