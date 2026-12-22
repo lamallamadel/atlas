@@ -162,6 +162,10 @@ final class UnfilteredEntities {
         add("TenantOnboardingEntity", Kind.KEYED_BY_ORG_OR_USER, "agence et utilisateur du jeton");
         add("PhoneVerificationEntity", Kind.GLOBAL, "inscription d'un propriétaire, par numéro");
         add("PortalAlertEntity", Kind.GLOBAL, "alertes des visiteurs du portail, par numéro");
+        add(
+                "LlmProviderConfig",
+                Kind.KEYED_BY_ORG_OR_USER,
+                "SF-29 : fournisseur d'IA de l'agence ou ligne PLATFORM, lu par orgId explicite");
     }
 
     private UnfilteredEntities() {}
