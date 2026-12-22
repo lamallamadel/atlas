@@ -317,6 +317,35 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void aDeletedAppKeepsNoActiveGrant() {
+        jdbc.update(
+                "INSERT INTO oauth_app (org_id, client_id, name, redirect_uris, scopes, status,"
+                        + " created_at, updated_at) VALUES (?, 'atlas-app-inv', 'App',"
+                        + " 'https://a.b/c', 'dossiers.read', 'ACTIVE', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG);
+        Long app =
+                jdbc.queryForObject(
+                        "SELECT id FROM oauth_app WHERE client_id = 'atlas-app-inv'", Long.class);
+        jdbc.update(
+                "INSERT INTO oauth_grant (org_id, app_id, subject, scopes, granted_at, created_at,"
+                        + " updated_at) VALUES (?, ?, 'membre', 'dossiers.read', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                ORG,
+                app);
+        assertThat(violated()).doesNotContain("oauth-accord-application-supprimee");
+
+        jdbc.update("UPDATE oauth_app SET status = 'DELETED' WHERE id = ?", app);
+        assertThat(violated()).contains("oauth-accord-application-supprimee");
+        jdbc.update("UPDATE oauth_grant SET revoked_at = CURRENT_TIMESTAMP WHERE app_id = ?", app);
+        assertThat(violated()).doesNotContain("oauth-accord-application-supprimee");
+
+        jdbc.update("UPDATE oauth_grant SET org_id = ? WHERE app_id = ?", OTHER, app);
+        assertThat(violated()).contains("oauth-accord-application-supprimee");
+        jdbc.update("UPDATE oauth_grant SET org_id = ? WHERE app_id = ?", ORG, app);
+    }
+
+    @Test
     void statusCodeOutsideTheWorkflowOrBadlyProjected() {
         Dossier outside = dossier(DossierStatus.QUALIFIED);
         jdbc.update(

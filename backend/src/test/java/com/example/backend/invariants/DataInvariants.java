@@ -149,7 +149,14 @@ public final class DataInvariants {
                                     + " SUM(amount_cents) paid FROM fee_payment WHERE status ="
                                     + " 'RECORDED' GROUP BY request_id) p ON p.request_id = r.id"
                                     + " WHERE r.paid_cents <> COALESCE(p.paid, 0) OR r.paid_cents >"
-                                    + " r.total_ttc_cents"));
+                                    + " r.total_ttc_cents"),
+                    new Rule(
+                            "oauth-accord-application-supprimee",
+                            "une application supprimée n'a plus d'accord actif, et un accord est"
+                                    + " de la même agence que son application (SF-28, EX-OAU-004)",
+                            "SELECT g.id FROM oauth_grant g JOIN oauth_app a ON a.id = g.app_id"
+                                    + " WHERE (a.status = 'DELETED' AND g.revoked_at IS NULL)"
+                                    + " OR g.org_id <> a.org_id"));
 
     private final JdbcTemplate jdbc;
 

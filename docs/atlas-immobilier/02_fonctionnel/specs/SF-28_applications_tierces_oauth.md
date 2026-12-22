@@ -70,9 +70,9 @@ Le standard pour les deux premiers cas est **OAuth 2.0** : *Authorization Code* 
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-OAU-001 | L'administrateur d'une agence doit pouvoir créer une **application privée** (nom, description, adresses de retour, portées). Elle n'est utilisable que dans son agence, sans validation par Atlas. | À faire |
+| EX-OAU-001 | L'administrateur d'une agence doit pouvoir créer une **application privée** (nom, description, adresses de retour, portées). Elle n'est utilisable que dans son agence, sans validation par Atlas. | Fait (lot 4.1) : `/api/v1/developer/oauth-apps`, client Keycloak créé par Atlas |
 | EX-OAU-002 | Un **éditeur** doit pouvoir déclarer une application publique (nom, logo, site, contact, politique de confidentialité, adresses de retour, portées demandées, justification de chaque portée). Elle reste « en revue » et n'est autorisable que par ses testeurs (5 agences au plus) tant que l'équipe Atlas ne l'a pas validée. | À faire |
-| EX-OAU-003 | L'identifiant client est public ; le **secret** n'est montré qu'une fois, stocké haché, et peut être renouvelé, l'ancien restant valable 24 h au plus pour permettre la bascule. | À faire |
+| EX-OAU-003 | L'identifiant client est public ; le **secret** n'est montré qu'une fois, stocké haché, et peut être renouvelé, l'ancien restant valable 24 h au plus pour permettre la bascule. | Partiel (lot 4.1) : secret montré une fois et renouvelable ; il est gardé par Keycloak, jamais par Atlas, et l'ancien cesse aussitôt de valoir (pas de délai de 24 h) |
 | EX-OAU-004 | L'équipe Atlas doit pouvoir valider, refuser (avec motif) ou **suspendre** une application publique. Une suspension refuse aussitôt tous ses jetons dans toutes les agences, sans effacer les autorisations : la levée de la suspension les rend valables à nouveau. | À faire |
 
 ### 4.2 Une application agit au nom d'un membre (*Authorization Code*)
@@ -177,6 +177,8 @@ Tables existantes touchées : `api_usage` (colonnes `oauth_app_id`, `subject`), 
 
 `oauth_grant` porte `org_id` et le filtre `orgIdFilter` ; `oauth_app` et `oauth_publisher` sont des données de plateforme, à inscrire dans `security/UnfilteredEntities`.
 
+**Construit au lot 4.1 (`V219__Oauth_applications.sql`, paquet `oauthapps/`)** : avec Keycloak comme serveur d'autorisation (D-OAU-01), `oauth_app` ne garde ni secret ni empreinte (le secret vit dans Keycloak) : `org_id`, `client_id`, `name`, `description`, `redirect_uris` (une par ligne), `scopes`, `status` (`ACTIVE`, `DELETED`), `secret_rotated_at`. Elle est sans filtre d'agence (recherche par `client_id` au jeton, agence comparée par `OAuthAppService`). `oauth_grant` est construite telle que ci-dessus, sans `granted_by`. `api_usage.oauth_app_id` et `webhook_subscription.oauth_grant_id` sont ajoutées ; `oauth_refresh_token` n'existe pas (Keycloak tient les jetons). Les tables des applications publiques (`oauth_publisher`, `oauth_app_tester`, politique d'agence) viendront avec elles.
+
 ## 7. Rôles et droits
 
 | Action | Membre | `ADMIN` | Équipe Atlas |
@@ -276,11 +278,11 @@ Applications privées et publiques actives ; autorisations par agence (membre, a
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
-| D-OAU-01 | Qui délivre les jetons ? (a) **Keycloak**, déjà serveur d'identité : connexion, double authentification et thème déjà là ; Atlas garde le registre, les politiques d'agence et les autorisations, et le serveur de ressources vérifie à chaque appel que l'autorisation est active. (b) **Spring Authorization Server** dans le backend : contrôle complet du lien à l'agence et de l'écran, mais un composant de sécurité de plus à maintenir. | Proposition : (a) Keycloak, après le passage de ses données de production sur un volume (§ 11) | — | À décider |
-| D-OAU-02 | Applications publiques dès la phase 1, ou seulement les applications privées d'agence d'abord ? | Proposition : privées d'abord (pas de revue, pas d'espace éditeur), publiques ensuite | — | À décider |
-| D-OAU-03 | Liste et noms définitifs des portées (§ 8) ; faut-il séparer `leads.write` et `notes.write` ? | Proposition : la liste du § 8 | — | À décider |
+| D-OAU-01 | Qui délivre les jetons ? (a) **Keycloak**, déjà serveur d'identité : connexion, double authentification et thème déjà là ; Atlas garde le registre, les politiques d'agence et les autorisations, et le serveur de ressources vérifie à chaque appel que l'autorisation est active. (b) **Spring Authorization Server** dans le backend : contrôle complet du lien à l'agence et de l'écran, mais un composant de sécurité de plus à maintenir. | **Keycloak** délivre les jetons ; Atlas garde le registre et les autorisations | 2026-12-22 | Adel |
+| D-OAU-02 | Applications publiques dès la phase 1, ou seulement les applications privées d'agence d'abord ? | Applications privées d’agence d’abord ; publiques ensuite | 2026-12-22 | Adel |
+| D-OAU-03 | Liste et noms définitifs des portées (§ 8) ; faut-il séparer `leads.write` et `notes.write` ? | Appliquée par défaut (lot 4.1) : les six portées du § 8, modifiables | 2026-12-22 | — |
 | D-OAU-04 | Politique par défaut d'une agence pour ses membres | Proposition : « seulement les applications permises » | — | À décider |
-| D-OAU-05 | Extensions d'écran : liens d'application en phase 2, panneaux intégrés plus tard ou jamais ? | Proposition : liens seulement, panneaux après une étude de sécurité | — | À décider |
+| D-OAU-05 | Extensions d'écran : liens d'application en phase 2, panneaux intégrés plus tard ou jamais ? | Plus tard : OAuth sur l’API publique d’abord, liens en phase 2, panneaux après une étude de sécurité | 2026-12-22 | Adel |
 | D-OAU-06 | L'application Zapier (SF-20, vague C) passe-t-elle par OAuth plutôt que par une clé ? Zapier recommande OAuth pour une application publique. | Proposition : clé d'API sur invitation (D-API-04), OAuth à la publication dans l'annuaire Zapier | — | À décider |
 | D-OAU-07 | Priorité et vague | — | — | À décider |
-| D-OAU-08 | Durées : jeton d'accès 15 min, rafraîchissement 30 jours, expiration d'une autorisation inutilisée à 90 jours | Proposition : ces valeurs | — | À décider |
+| D-OAU-08 | Durées : jeton d'accès 15 min, rafraîchissement 30 jours, expiration d'une autorisation inutilisée à 90 jours | Appliquée par défaut, réglée dans Keycloak au lot 4.2 | 2026-12-22 | — |

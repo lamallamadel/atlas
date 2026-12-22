@@ -59,6 +59,10 @@ final class UnfilteredEntities {
                 Kind.AGENCY_DATA,
                 "ApiKeyService.getApiKey(id, orgId) ; recherche par empreinte à l'authentification");
         add(
+                "OAuthApp",
+                Kind.AGENCY_DATA,
+                "OAuthAppService (agence comparée) ; recherche par client_id au jeton");
+        add(
                 "CustomDomainMappingEntity",
                 Kind.AGENCY_DATA,
                 "domaine personnalisé de l'agence, ADMIN");
