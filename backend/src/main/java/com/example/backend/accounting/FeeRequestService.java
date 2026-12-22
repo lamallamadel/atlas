@@ -17,6 +17,7 @@ import com.example.backend.security.AccessPolicy;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,7 +44,7 @@ public class FeeRequestService {
     private final BillingPartyService parties;
     private final DossierRepository dossiers;
     private final MandateRepository mandates;
-    private final AccountingConnectionCheck connection;
+    private final AccountingConnectionService connection;
 
     public FeeRequestService(
             FeeInvoiceRequestRepository requests,
@@ -51,7 +52,7 @@ public class FeeRequestService {
             BillingPartyService parties,
             DossierRepository dossiers,
             MandateRepository mandates,
-            AccountingConnectionCheck connection) {
+            AccountingConnectionService connection) {
         this.requests = requests;
         this.payments = payments;
         this.parties = parties;
@@ -187,10 +188,24 @@ public class FeeRequestService {
         if (r.getLines().isEmpty() || r.getTotalTtcCents() <= 0) {
             throw bad("FEE_LINES_REQUIRED: ajoutez au moins une ligne d'un montant positif.");
         }
-        if (!connection.connected(r.getOrgId())) {
+        Set<Integer> rates = new HashSet<>();
+        Set<FeeKind> kinds = new HashSet<>();
+        r.getLines().forEach(
+                l -> {
+                    rates.add(l.getTvaRate());
+                    kinds.add(l.getFeeKind());
+                });
+        List<String> missing = connection.missingFor(r.getOrgId(), rates, kinds, LocalDate.now());
+        if (missing == null) {
             throw conflict(
                     "ACCOUNTING_NOT_CONNECTED: reliez d'abord le logiciel comptable de l'agence ;"
                             + " c'est lui qui émet la facture.");
+        }
+        if (!missing.isEmpty()) {
+            throw conflict(
+                    "ACCOUNTING_MAPPING_MISSING: associez d'abord dans le logiciel comptable "
+                            + String.join(", ", missing)
+                            + ".");
         }
         r.markValidated(CurrentUser.id().orElse(null), LocalDateTime.now());
         return view(r);

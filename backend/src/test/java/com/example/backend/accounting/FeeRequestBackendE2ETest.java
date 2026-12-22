@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.backend.accounting.connector.AccountingEndpoint.Transport;
+import com.example.backend.accounting.connector.AccountingProbe;
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entitlement.Feature;
@@ -46,6 +48,10 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private FeeInvoiceRequestRepository requests;
     @Autowired private IntegrationConnectionRepository connections;
     @Autowired private AgencyStates agencies;
+    @Autowired private AccountingConnectionRepository accountingConnections;
+    @Autowired private AccountingTaxMappingRepository taxMappings;
+    @Autowired private AccountingJournalMappingRepository journalMappings;
+    @Autowired private AccountingFeeMappingRepository feeMappings;
     @Autowired private jakarta.persistence.EntityManager entityManager;
 
     private ResultActions call(MockHttpServletRequestBuilder b, String org, String sub, String role)
@@ -114,12 +120,35 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
                         + "\"rcNumber\":\"45678\",\"rcCourt\":\"Casablanca\"}");
     }
 
-    private void connectAccounting() {
+    /** Logiciel relié, sans correspondance encore. */
+    private AccountingConnection connectAccounting() {
         IntegrationConnection c =
                 IntegrationConnection.forOrg(
                         ORG, IntegrationProvider.ODOO, IntegrationProduct.ACCOUNTING, "odoo-fee");
+        c.storeTokens("cle", null, null);
         c.moveTo(ConnectionStatus.CONNECTEE, LocalDateTime.now());
-        connections.saveAndFlush(c);
+        c = connections.saveAndFlush(c);
+        AccountingConnection a = new AccountingConnection(ORG, c.getId(), IntegrationProvider.ODOO);
+        a.applyProbe(
+                "https://agence.odoo.com",
+                "agence",
+                null,
+                null,
+                new AccountingProbe(
+                        "19.0", Transport.ODOO_JSON2, null, 1L, "Agence", null, null, null, null));
+        return accountingConnections.saveAndFlush(a);
+    }
+
+    /** Journal des ventes, TVA à 20 % et article des honoraires de vente. */
+    private void mapAccounting(AccountingConnection a) {
+        taxMappings.saveAndFlush(
+                new AccountingTaxMapping(ORG, a.getId(), 20, null, 11, "TVA 20 %", "4455"));
+        journalMappings.saveAndFlush(
+                new AccountingJournalMapping(
+                        ORG, a.getId(), JournalUsage.SALES, 21, "Ventes", null));
+        feeMappings.saveAndFlush(
+                new AccountingFeeMapping(
+                        ORG, a.getId(), FeeKind.SALE_COMMISSION, 31, "Honoraires", "7124"));
     }
 
     /** Le logiciel a émis la demande sous ce numéro (ce que fera le lot 2.3). */
@@ -292,7 +321,16 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
         assertThat(requests.findById(id).orElseThrow().getStatus())
                 .isEqualTo(FeeRequestStatus.DRAFT);
 
-        connectAccounting();
+        AccountingConnection software = connectAccounting();
+        as("ACCOUNTANT", post("/api/v1/fee-requests/" + id + "/validate"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("ACCOUNTING_MAPPING_MISSING")))
+                .andExpect(jsonPath("$.detail", containsString("le journal des ventes")))
+                .andExpect(jsonPath("$.detail", containsString("la TVA à 20 %")))
+                .andExpect(
+                        jsonPath("$.detail", containsString("l'article « Honoraires de vente »")));
+
+        mapAccounting(software);
         as("ACCOUNTANT", post("/api/v1/fee-requests/" + id + "/validate"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("READY"))

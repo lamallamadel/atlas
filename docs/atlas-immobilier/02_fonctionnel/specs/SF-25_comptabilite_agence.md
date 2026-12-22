@@ -1,7 +1,7 @@
 # SF-25 Comptabilité de l'agence : facturer ses honoraires depuis le dossier et les retrouver dans son logiciel comptable
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Livré : rôle `ACCOUNTANT` (lot 2.0) ; domaine et API des demandes, avoirs et règlements (lot 2.1, sans écran ni envoi au logiciel). Module construit d'avril à juin 2027, après le lancement, avec un pilote fin juin (« Intégrations d'abord », décision d'Adel du 2026-12-15). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
+> **Statut** : Brouillon. Livré : rôle `ACCOUNTANT` (lot 2.0) ; domaine et API des demandes, avoirs et règlements (lot 2.1) ; connexion à Odoo et correspondances par l'API (lot 2.2). Pas encore d'écran ni d'envoi de documents. Module construit d'avril à juin 2027, après le lancement, avec un pilote fin juin (« Intégrations d'abord », décision d'Adel du 2026-12-15). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
 > **Source de vérité** : Oui (demandes de facture d'honoraires, avoirs, règlements des clients, synchronisation avec le logiciel comptable de l'agence)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
@@ -41,9 +41,9 @@ Calendrier : phase 0 et domaine en avril 2027, envoi vers Odoo en mai, fiabilit�
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-CPT-001 | L'administrateur doit pouvoir relier le logiciel comptable de l'agence (connexion d'agence SF-15, produit `ACCOUNTING`) avec son adresse, sa base et une clé d'API d'un utilisateur technique ; Atlas vérifie la connexion avant de l'enregistrer. | À faire |
-| EX-CPT-002 | Atlas doit lire dans le logiciel ses taxes, journaux, articles et dates de clôture, et l'administrateur doit associer chaque taux de TVA, chaque mode de règlement et chaque type d'honoraire à l'un d'eux. | À faire |
-| EX-CPT-003 | Une demande ne doit pas pouvoir être validée tant qu'un taux, un journal ou un article qu'elle utilise n'a pas de correspondance. | À faire |
+| EX-CPT-001 | L'administrateur doit pouvoir relier le logiciel comptable de l'agence (connexion d'agence SF-15, produit `ACCOUNTING`) avec son adresse, sa base et une clé d'API d'un utilisateur technique ; Atlas vérifie la connexion avant de l'enregistrer. | Partiel (lot 2.2 : API et vérification ; carte de l'écran au lot 2.4) |
+| EX-CPT-002 | Atlas doit lire dans le logiciel ses taxes, journaux, articles et dates de clôture, et l'administrateur doit associer chaque taux de TVA, chaque mode de règlement et chaque type d'honoraire à l'un d'eux. | Partiel (lot 2.2 : lecture et correspondances par l'API ; écran au lot 2.4) |
+| EX-CPT-003 | Une demande ne doit pas pouvoir être validée tant qu'un taux, un journal ou un article qu'elle utilise n'a pas de correspondance. | Fait (lot 2.2, `FeeRequestBackendE2ETest`) |
 | EX-CPT-004 | Depuis un dossier gagné, l'agent doit pouvoir préparer une demande de facture : Atlas propose les lignes à partir du mandat (honoraire en pourcentage ou forfait, payeur) et du prix final saisi. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
 | EX-CPT-005 | Quand le payeur de la commission est partagé, Atlas doit préparer une demande par payeur, selon la répartition saisie. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
 | EX-CPT-006 | La fiche client facturé doit porter le nom légal, l'adresse et, pour une entreprise, l'ICE (15 chiffres, obligatoire), l'IF et le RC avec son tribunal. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
@@ -117,7 +117,7 @@ Proposition, à confirmer au développement (migration à numéroter au moment d
 - `fee_invoice_request` et `fee_invoice_line` : demande de facture ou d'avoir, lignes, totaux, numéro légal rendu, état (`DRAFT`, `READY`, `ISSUING`, `ISSUED`, `PARTIALLY_PAID`, `PAID`, `CREDITED`, `REVIEW`, `CANCELLED`) ; verrou en base sur une facture émise.
 - `fee_payment` : règlement d'un client.
 
-Lot 2.1 (fait, migrations V210 et, en PostgreSQL seulement, V211 pour le verrou) : `billing_party`, `fee_invoice_request`, `fee_invoice_line` et `fee_payment` existent, avec le filtre d'agence et, pour les trois dernières, le filtre « mes dossiers ». Les montants sont en centimes. La référence Atlas (`AT-<agence>-<id>`) se déduit de la demande, sans colonne. Un avoir est une `fee_invoice_request` de type `CREDIT_NOTE` liée à la facture d'origine (`credited_request_id`), ses lignes à celles de la facture (`credited_line_id`). Le verrou d'une facture émise est fait dans l'entité (H2 et PostgreSQL) et par deux triggers PostgreSQL. Les autres tables arrivent avec les lots 2.2 et 2.3.
+Lot 2.1 (fait, migrations V210 et, en PostgreSQL seulement, V211 pour le verrou) : `billing_party`, `fee_invoice_request`, `fee_invoice_line` et `fee_payment` existent, avec le filtre d'agence et, pour les trois dernières, le filtre « mes dossiers ». Les montants sont en centimes. La référence Atlas (`AT-<agence>-<id>`) se déduit de la demande, sans colonne. Un avoir est une `fee_invoice_request` de type `CREDIT_NOTE` liée à la facture d'origine (`credited_request_id`), ses lignes à celles de la facture (`credited_line_id`). Le verrou d'une facture émise est fait dans l'entité (H2 et PostgreSQL) et par deux triggers PostgreSQL. Lot 2.2 (fait, migration V212) : `accounting_connection` (une par agence) garde l'adresse, la base, l'identifiant JSON-RPC, le transport, la version, la société, les dates de clôture et le paramétrage lu (`setup_json`) ; la clé d'API n'y est pas : c'est le jeton chiffré de la connexion d'agence du socle (`integration_connection`, produit `ACCOUNTING`), effacé à la déconnexion. `accounting_tax_mapping` (taux, date de début, taxe), `accounting_journal_mapping` (journal des ventes et un journal par mode de règlement) et `accounting_fee_mapping` (article par type d'honoraire), avec leur compte CGNC indicatif. Les tables de la file comptable arrivent au lot 2.3.
 - `accounting_external_ref` : correspondance entre un objet Atlas, sa référence Atlas et son identifiant dans le logiciel.
 - `accounting_outbox` : file comptable (clé d'idempotence unique, dépendance, essais, état `PENDING`, `IN_PROGRESS`, `SYNCED`, `FAILED`, `MANUAL_REVIEW`, `CANCELLED`).
 - `accounting_sync_log` : journal des échanges en ajout seul, sans secret.
@@ -146,6 +146,15 @@ Lot 2.1 (fait, `accounting/FeeRequestController`, option `addon.integrations`) :
 - `POST /api/v1/fee-requests/{id}/credit-notes` (`ADMIN`, `ACCOUNTANT`) : avoir total ou partiel avec motif, jamais plus que ce qui reste à créditer (avoirs en cours compris).
 - `POST /api/v1/fee-requests/{id}/payments`, `POST /api/v1/fee-payments/{id}/cancel` (`ADMIN`, `ACCOUNTANT`) : règlement d'une facture émise (chèque : numéro et banque) ; au-delà du reste dû, il est gardé en `REVIEW`, ni compté ni envoyé.
 - `GET`/`POST /api/v1/accounting/billing-parties`, `PUT …/{id}` : clients facturés de l'agence (ICE de 15 chiffres pour une entreprise).
+
+Lot 2.2 (fait, `accounting/AccountingConnectionController`, option `addon.integrations`) :
+- `GET /api/v1/integrations/accounting/connection` (`ADMIN`, `MANAGER`) : état, sans clé ; `DECONNECTEE` si rien n'est relié.
+- `POST …/connection` (`ADMIN`) : adresse en https (jamais le réseau interne), base, clé d'API, date d'expiration de la clé, identifiant de l'utilisateur technique pour Odoo 17 et 18. Atlas lit la version (`GET /web/version`, sinon JSON-RPC), choisit JSON-2 (Odoo 19 et plus) ou JSON-RPC (17 et 18), lit la société, vérifie l'accès aux factures, taxes, journaux et articles, puis lit le paramétrage. Un refus répond 400 avec son motif (`ACCOUNTING_KEY_REFUSED`, `ACCOUNTING_RIGHTS_MISSING`, `ACCOUNTING_API_CLOSED` sur Odoo Online sans formule Custom, `ACCOUNTING_VERSION_UNSUPPORTED`, `ACCOUNTING_DATABASE_UNKNOWN`, `ACCOUNTING_URL_REFUSED`…), une panne 503 `ACCOUNTING_UNAVAILABLE` ; rien n'est enregistré. Un autre logiciel relié répond 409 `ACCOUNTING_ALREADY_CONNECTED`. Avertissements sans blocage : ICE de la société d'Odoo différent de celui de l'agence, date d'expiration absente ou au-delà de trois mois.
+- `DELETE …/connection` (`ADMIN`) : clé effacée, correspondances gardées ; reliées à une autre base, elles repartent de zéro.
+- `POST …/connection/refresh-setup` (`ADMIN`) : relit le paramétrage ; une clé refusée passe la connexion à « à reconnecter ».
+- `GET`/`PUT /api/v1/integrations/accounting/mappings` : correspondances proposées et faites ; chaque identifiant doit venir du paramétrage lu, une taxe au même taux et hors TTC, un journal du bon type. La validation d'une demande les exige pour ses taux et ses types d'honoraires, plus le journal des ventes (409 `ACCOUNTING_MAPPING_MISSING`).
+
+Pas encore fait : la vérification des droits de création (contrôlés au premier envoi, lot 2.3), les avertissements avant l'expiration de la clé (lot 2.4).
 
 Point ouvert : la valeur d'honoraire du mandat est lue hors taxes (TVA ajoutée par-dessus) ; à confirmer avec un comptable, comme D-CPT-11.
 
