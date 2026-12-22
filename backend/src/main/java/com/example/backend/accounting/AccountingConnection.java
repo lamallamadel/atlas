@@ -136,7 +136,7 @@ public class AccountingConnection extends BaseEntity {
     /** Point d'appel du logiciel, avec la clé déchiffrée du socle. */
     public AccountingEndpoint endpoint(String apiKey) {
         return new AccountingEndpoint(
-                baseUrl, databaseName, login, apiKey, transport, remoteUserId);
+                baseUrl, databaseName, login, apiKey, transport, remoteUserId, serverVersion);
     }
 
     /** Même logiciel : même adresse et même base. */

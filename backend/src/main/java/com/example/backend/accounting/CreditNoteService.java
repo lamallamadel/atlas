@@ -7,6 +7,8 @@ import com.example.backend.accounting.FeeRequestDtos.CreditLine;
 import com.example.backend.accounting.FeeRequestDtos.CreditNoteRequest;
 import com.example.backend.accounting.FeeRequestDtos.FeeRequestView;
 import com.example.backend.security.AccessPolicy;
+import com.example.backend.util.CurrentUser;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,11 +26,15 @@ public class CreditNoteService {
 
     private final FeeInvoiceRequestRepository requests;
     private final FeeRequestService feeRequests;
+    private final AccountingOutboxService outbox;
 
     public CreditNoteService(
-            FeeInvoiceRequestRepository requests, FeeRequestService feeRequests) {
+            FeeInvoiceRequestRepository requests,
+            FeeRequestService feeRequests,
+            AccountingOutboxService outbox) {
         this.requests = requests;
         this.feeRequests = feeRequests;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -78,7 +84,11 @@ public class CreditNoteService {
         }
         FeeInvoiceRequest note = FeeInvoiceRequest.creditNote(origin, in.reason().trim());
         note.replaceLines(lines);
-        return feeRequests.view(requests.save(note));
+        feeRequests.requireSendable(note);
+        note.markValidated(CurrentUser.id().orElse(null), LocalDateTime.now());
+        note = requests.save(note);
+        outbox.enqueueDocument(note, origin);
+        return feeRequests.view(note);
     }
 
     /** HT restant à créditer par ligne, après les avoirs émis ou en cours (non annulés). */

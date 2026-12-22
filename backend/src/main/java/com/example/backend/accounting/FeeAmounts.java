@@ -33,6 +33,15 @@ public final class FeeAmounts {
                 .longValueExact();
     }
 
+    /** « 1 234,50 MAD » : montant en centimes écrit pour un message. */
+    public static String format(long cents) {
+        java.text.DecimalFormatSymbols s =
+                java.text.DecimalFormatSymbols.getInstance(java.util.Locale.FRANCE);
+        s.setGroupingSeparator(' ');
+        return new java.text.DecimalFormat("#,##0.00", s).format(BigDecimal.valueOf(cents, 2))
+                + " MAD";
+    }
+
     /** Montant en dirhams (deux décimales au plus) en centimes. */
     public static long cents(BigDecimal mad) {
         return mad.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();

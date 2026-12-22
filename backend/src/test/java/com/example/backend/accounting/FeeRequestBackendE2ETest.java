@@ -172,7 +172,11 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
                 .asLong();
     }
 
+    /** Facture émise par le logiciel relié, avec ses correspondances (avoirs, règlements). */
     private long issuedInvoice() throws Exception {
+        if (accountingConnections.findByOrgId(ORG).isEmpty()) {
+            mapAccounting(connectAccounting());
+        }
         long id = preparedInvoice();
         String body = "{\"billingPartyId\":" + company() + "}";
         as("AGENT", put("/api/v1/fee-requests/" + id).content(body))

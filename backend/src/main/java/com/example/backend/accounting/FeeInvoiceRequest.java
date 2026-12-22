@@ -238,6 +238,20 @@ public class FeeInvoiceRequest extends BaseEntity {
         this.status = FeeRequestStatus.ISSUED;
     }
 
+    /** Partie vers le logiciel, en attente de son numéro (EX-CPT-014). */
+    public void markIssuing() {
+        if (status == FeeRequestStatus.READY || status == FeeRequestStatus.REVIEW) {
+            status = FeeRequestStatus.ISSUING;
+        }
+    }
+
+    /** Refusée ou en échec avant émission : à traiter par l'agence (R-CPT-07). */
+    public void markReview() {
+        if (status == FeeRequestStatus.READY || status == FeeRequestStatus.ISSUING) {
+            status = FeeRequestStatus.REVIEW;
+        }
+    }
+
     public void cancel(String reason, LocalDateTime at) {
         if (status.issued()) {
             throw new FeeInvoiceLockedException(

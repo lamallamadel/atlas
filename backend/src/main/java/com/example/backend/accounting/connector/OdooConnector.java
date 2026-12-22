@@ -1,11 +1,21 @@
 package com.example.backend.accounting.connector;
 
+import com.example.backend.accounting.connector.AccountingDocuments.InvoiceDraft;
+import com.example.backend.accounting.connector.AccountingDocuments.LineDraft;
+import com.example.backend.accounting.connector.AccountingDocuments.MoveKind;
+import com.example.backend.accounting.connector.AccountingDocuments.PartnerDraft;
+import com.example.backend.accounting.connector.AccountingDocuments.PaymentDraft;
+import com.example.backend.accounting.connector.AccountingDocuments.RemoteInvoice;
+import com.example.backend.accounting.connector.AccountingDocuments.RemotePayment;
 import com.example.backend.accounting.connector.AccountingEndpoint.Transport;
 import com.example.backend.integrations.connections.IntegrationProvider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,6 +26,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -71,7 +82,8 @@ public class OdooConnector implements AccountingConnector {
                         endpoint.login(),
                         endpoint.apiKey(),
                         transport,
-                        null);
+                        null,
+                        version);
         if (transport == Transport.ODOO_JSONRPC) {
             if (blank(endpoint.login()) || blank(endpoint.database())) {
                 throw new AccountingRejection(
@@ -82,7 +94,7 @@ public class OdooConnector implements AccountingConnector {
                                 + " technique.");
             }
             uid = authenticate(e);
-            e = e.withTransport(transport, uid);
+            e = e.withTransport(transport, uid, version);
         }
         JsonNode companies =
                 searchRead(
@@ -182,6 +194,229 @@ public class OdooConnector implements AccountingConnector {
                 c == null ? null : date(c.get("fiscalyear_lock_date")),
                 c == null ? null : date(c.get("tax_lock_date")));
     }
+
+    // ---- Envois (lot 2.3) ----
+
+    @Override
+    public Optional<Long> findPartner(AccountingEndpoint e, String atlasRef) {
+        JsonNode found =
+                searchRead(e, "res.partner", List.of(List.of("ref", "=", atlasRef)), ID, 1);
+        return firstId(found);
+    }
+
+    @Override
+    public long createPartner(AccountingEndpoint e, PartnerDraft p) {
+        ObjectNode v = json.createObjectNode();
+        v.put("name", p.name());
+        v.put("is_company", p.company());
+        v.put("ref", p.atlasRef());
+        // ICE dans le n° fiscal du client, comme la société lue à la connexion (à confirmer au
+        // pilote selon la localisation marocaine installée).
+        putIfPresent(v, "vat", p.ice());
+        putIfPresent(v, "street", p.street());
+        putIfPresent(v, "city", p.city());
+        putIfPresent(v, "email", p.email());
+        putIfPresent(v, "phone", p.phone());
+        return create(e, "res.partner", v, null);
+    }
+
+    @Override
+    public Optional<RemoteInvoice> findInvoice(
+            AccountingEndpoint e, String atlasRef, MoveKind kind) {
+        JsonNode found =
+                searchRead(
+                        e,
+                        "account.move",
+                        List.of(
+                                List.of("ref", "=", atlasRef),
+                                List.of("move_type", "=", moveType(kind)),
+                                List.of("state", "!=", "cancel")),
+                        MOVE_FIELDS,
+                        1);
+        return found.isArray() && !found.isEmpty()
+                ? Optional.of(invoice(found.get(0)))
+                : Optional.empty();
+    }
+
+    @Override
+    public long createInvoice(AccountingEndpoint e, InvoiceDraft d) {
+        ObjectNode v = json.createObjectNode();
+        v.put("move_type", moveType(d.kind()));
+        v.put("partner_id", d.partnerRemoteId());
+        v.put("journal_id", d.journalRemoteId());
+        v.put("invoice_date", d.date().toString());
+        v.put("ref", d.atlasRef());
+        if (d.reversedRemoteId() != null) {
+            v.put("reversed_entry_id", d.reversedRemoteId());
+        }
+        ArrayNode lines = v.putArray("invoice_line_ids");
+        for (LineDraft l : d.lines()) {
+            ObjectNode line = json.createObjectNode();
+            line.put("name", l.name());
+            line.put("product_id", l.productRemoteId());
+            line.put("quantity", l.quantity());
+            line.put("price_unit", BigDecimal.valueOf(l.unitHtCents(), 2));
+            ArrayNode taxes = line.putArray("tax_ids");
+            taxes.addArray().add(6).add(0).addArray().add(l.taxRemoteId());
+            lines.addArray().add(0).add(0).add(line);
+        }
+        return create(e, "account.move", v, null);
+    }
+
+    @Override
+    public RemoteInvoice readInvoice(AccountingEndpoint e, long remoteId) {
+        JsonNode found =
+                searchRead(
+                        e, "account.move", List.of(List.of("id", "=", remoteId)), MOVE_FIELDS, 1);
+        if (!found.isArray() || found.isEmpty()) {
+            throw new AccountingRejection(
+                    "ACCOUNTING_DOCUMENT_MISSING",
+                    "Le document n'existe plus dans Odoo (supprimé à la main ?).");
+        }
+        return invoice(found.get(0));
+    }
+
+    @Override
+    public RemoteInvoice postInvoice(AccountingEndpoint e, long remoteId) {
+        callOn(e, "account.move", "action_post", remoteId, null);
+        return readInvoice(e, remoteId);
+    }
+
+    @Override
+    public Optional<RemotePayment> findPayment(AccountingEndpoint e, String atlasRef) {
+        JsonNode found =
+                searchRead(
+                        e,
+                        "account.payment",
+                        List.of(List.of(memoField(e), "=", atlasRef)),
+                        List.of("id", "state"),
+                        1);
+        if (!found.isArray() || found.isEmpty()) {
+            return Optional.empty();
+        }
+        JsonNode p = found.get(0);
+        return Optional.of(new RemotePayment(p.path("id").asLong(), text(p.get("state"))));
+    }
+
+    @Override
+    public long registerPayment(AccountingEndpoint e, PaymentDraft d) {
+        // L'assistant de règlement d'Odoo crée le paiement et le lettre avec la facture.
+        ObjectNode context = json.createObjectNode();
+        context.put("active_model", "account.move");
+        context.putArray("active_ids").add(d.invoiceRemoteId());
+        ObjectNode v = json.createObjectNode();
+        v.put("journal_id", d.journalRemoteId());
+        v.put("amount", BigDecimal.valueOf(d.amountCents(), 2));
+        v.put("payment_date", d.date().toString());
+        v.put("communication", d.atlasRef());
+        long wizard = create(e, "account.payment.register", v, context);
+        callOn(e, "account.payment.register", "action_create_payments", wizard, context);
+        return findPayment(e, d.atlasRef())
+                .map(RemotePayment::id)
+                .orElseThrow(
+                        () ->
+                                new AccountingRejection(
+                                        "ACCOUNTING_PAYMENT_NOT_FOUND",
+                                        "Odoo n'a pas créé le paiement attendu."));
+    }
+
+    @Override
+    public void cancelPayment(AccountingEndpoint e, long remoteId) {
+        callOn(e, "account.payment", "action_draft", remoteId, null);
+        callOn(e, "account.payment", "action_cancel", remoteId, null);
+    }
+
+    private long create(AccountingEndpoint e, String model, ObjectNode vals, ObjectNode context) {
+        JsonNode r;
+        if (e.transport() == Transport.ODOO_JSON2) {
+            ObjectNode body = json.createObjectNode();
+            body.putArray("vals_list").add(vals);
+            if (context != null) {
+                body.set("context", context);
+            }
+            r = json2(e, model, "create", body);
+        } else {
+            ObjectNode kwargs = json.createObjectNode();
+            if (context != null) {
+                kwargs.set("context", context);
+            }
+            r = executeKw(e, model, "create", List.of(vals), kwargs);
+        }
+        long id = r.isArray() ? r.path(0).asLong() : r.asLong();
+        if (id <= 0) {
+            throw new AccountingRejection(
+                    "ACCOUNTING_REJECTED", "Odoo n'a pas renvoyé l'identifiant créé.");
+        }
+        return id;
+    }
+
+    private void callOn(
+            AccountingEndpoint e, String model, String method, long id, ObjectNode context) {
+        if (e.transport() == Transport.ODOO_JSON2) {
+            ObjectNode body = json.createObjectNode();
+            body.putArray("ids").add(id);
+            if (context != null) {
+                body.set("context", context);
+            }
+            json2(e, model, method, body);
+            return;
+        }
+        ObjectNode kwargs = json.createObjectNode();
+        if (context != null) {
+            kwargs.set("context", context);
+        }
+        executeKw(e, model, method, List.of(List.of(id)), kwargs);
+    }
+
+    private RemoteInvoice invoice(JsonNode m) {
+        return new RemoteInvoice(
+                m.path("id").asLong(),
+                text(m.get("state")),
+                text(m.get("name")),
+                cents(m.get("amount_untaxed")),
+                cents(m.get("amount_tax")),
+                cents(m.get("amount_total")),
+                cents(m.get("amount_residual")));
+    }
+
+    /** Odoo 18 a renommé {@code ref} en {@code memo} sur les paiements. */
+    private static String memoField(AccountingEndpoint e) {
+        return major(e.serverVersion()) >= 18 ? "memo" : "ref";
+    }
+
+    private static String moveType(MoveKind kind) {
+        return kind == MoveKind.CREDIT_NOTE ? "out_refund" : "out_invoice";
+    }
+
+    private static long cents(JsonNode n) {
+        if (n == null || !n.isNumber()) {
+            return 0;
+        }
+        return n.decimalValue().movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValue();
+    }
+
+    private static Optional<Long> firstId(JsonNode found) {
+        return found.isArray() && !found.isEmpty()
+                ? Optional.of(found.get(0).path("id").asLong())
+                : Optional.empty();
+    }
+
+    private static void putIfPresent(ObjectNode v, String field, String value) {
+        if (value != null && !value.isBlank()) {
+            v.put(field, value);
+        }
+    }
+
+    private static final List<String> ID = List.of("id");
+    private static final List<String> MOVE_FIELDS =
+            List.of(
+                    "id",
+                    "state",
+                    "name",
+                    "amount_untaxed",
+                    "amount_tax",
+                    "amount_total",
+                    "amount_residual");
 
     // ---- Transport ----
 
@@ -358,6 +593,11 @@ public class OdooConnector implements AccountingConnector {
         if (m.contains("database") && (m.contains("not exist") || m.contains("not found"))) {
             return new AccountingRejection(
                     "ACCOUNTING_DATABASE_UNKNOWN", "Odoo ne connaît pas cette base de données.");
+        }
+        if (m.contains("lock date") || m.contains("date de verrouillage")) {
+            return new AccountingRejection(
+                    "ACCOUNTING_PERIOD_CLOSED",
+                    "La période est clôturée dans Odoo : le document ne peut pas y être daté.");
         }
         if (m.contains("custom") && m.contains("plan")) {
             return apiClosed();

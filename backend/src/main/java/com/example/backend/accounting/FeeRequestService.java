@@ -45,6 +45,7 @@ public class FeeRequestService {
     private final DossierRepository dossiers;
     private final MandateRepository mandates;
     private final AccountingConnectionService connection;
+    private final AccountingOutboxService outbox;
 
     public FeeRequestService(
             FeeInvoiceRequestRepository requests,
@@ -52,13 +53,15 @@ public class FeeRequestService {
             BillingPartyService parties,
             DossierRepository dossiers,
             MandateRepository mandates,
-            AccountingConnectionService connection) {
+            AccountingConnectionService connection,
+            AccountingOutboxService outbox) {
         this.requests = requests;
         this.payments = payments;
         this.parties = parties;
         this.dossiers = dossiers;
         this.mandates = mandates;
         this.connection = connection;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -188,6 +191,14 @@ public class FeeRequestService {
         if (r.getLines().isEmpty() || r.getTotalTtcCents() <= 0) {
             throw bad("FEE_LINES_REQUIRED: ajoutez au moins une ligne d'un montant positif.");
         }
+        requireSendable(r);
+        r.markValidated(CurrentUser.id().orElse(null), LocalDateTime.now());
+        outbox.enqueueDocument(r, null);
+        return view(r);
+    }
+
+    /** Logiciel relié et correspondances faites pour les taux et les types de la demande. */
+    void requireSendable(FeeInvoiceRequest r) {
         Set<Integer> rates = new HashSet<>();
         Set<FeeKind> kinds = new HashSet<>();
         r.getLines().forEach(
@@ -207,8 +218,6 @@ public class FeeRequestService {
                             + String.join(", ", missing)
                             + ".");
         }
-        r.markValidated(CurrentUser.id().orElse(null), LocalDateTime.now());
-        return view(r);
     }
 
     /** Abandonne une demande jamais émise ; une facture émise se corrige par un avoir. */

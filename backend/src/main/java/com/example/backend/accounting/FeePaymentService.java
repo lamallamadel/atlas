@@ -24,9 +24,15 @@ public class FeePaymentService {
     private final FeePaymentRepository payments;
     private final FeeRequestService feeRequests;
 
-    public FeePaymentService(FeePaymentRepository payments, FeeRequestService feeRequests) {
+    private final AccountingOutboxService outbox;
+
+    public FeePaymentService(
+            FeePaymentRepository payments,
+            FeeRequestService feeRequests,
+            AccountingOutboxService outbox) {
         this.payments = payments;
         this.feeRequests = feeRequests;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -53,7 +59,8 @@ public class FeePaymentService {
         long credited = feeRequests.creditedCents(invoice);
         long due = invoice.getTotalTtcCents() - credited - invoice.getPaidCents();
         boolean tooMuch = in.amountCents() > due;
-        payments.save(
+        FeePayment saved =
+                payments.save(
                 new FeePayment(
                         invoice,
                         in.method(),
@@ -64,6 +71,7 @@ public class FeePaymentService {
                         tooMuch ? PaymentStatus.REVIEW : PaymentStatus.RECORDED));
         if (!tooMuch) {
             invoice.applySettlement(invoice.getPaidCents() + in.amountCents(), credited);
+            outbox.enqueuePayment(saved);
         }
         return feeRequests.view(invoice);
     }
@@ -87,6 +95,7 @@ public class FeePaymentService {
             invoice.applySettlement(
                     invoice.getPaidCents() - payment.getAmountCents(),
                     feeRequests.creditedCents(invoice));
+            outbox.cancelPayment(payment);
         }
         return feeRequests.view(invoice);
     }

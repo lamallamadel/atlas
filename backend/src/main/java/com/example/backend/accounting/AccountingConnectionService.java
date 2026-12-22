@@ -150,9 +150,11 @@ public class AccountingConnectionService {
         }
 
         AccountingEndpoint asked =
-                new AccountingEndpoint(baseUrl, database, login, in.apiKey(), null, null);
+                new AccountingEndpoint(baseUrl, database, login, in.apiKey(), null, null, null);
         AccountingProbe probe = guard(() -> connector.check(asked));
-        AccountingEndpoint endpoint = asked.withTransport(probe.transport(), probe.remoteUserId());
+        AccountingEndpoint endpoint =
+                asked.withTransport(
+                        probe.transport(), probe.remoteUserId(), probe.serverVersion());
         AccountingSetup setup = guard(() -> connector.readSetup(endpoint));
 
         LocalDateTime now = LocalDateTime.now();

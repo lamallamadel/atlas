@@ -10,6 +10,7 @@ package com.example.backend.accounting.connector;
  * @param apiKey clé d'API de l'utilisateur technique
  * @param transport transport connu (relecture), ou {@code null} pour le détecter
  * @param remoteUserId identifiant de l'utilisateur dans le logiciel, connu après la connexion
+ * @param serverVersion version du logiciel, connue après la connexion (noms de champs)
  */
 public record AccountingEndpoint(
         String baseUrl,
@@ -17,7 +18,8 @@ public record AccountingEndpoint(
         String login,
         String apiKey,
         Transport transport,
-        Long remoteUserId) {
+        Long remoteUserId,
+        String serverVersion) {
 
     /** Manière de parler au logiciel. */
     public enum Transport {
@@ -27,8 +29,8 @@ public record AccountingEndpoint(
         ODOO_JSONRPC
     }
 
-    public AccountingEndpoint withTransport(Transport t, Long uid) {
-        return new AccountingEndpoint(baseUrl, database, login, apiKey, t, uid);
+    public AccountingEndpoint withTransport(Transport t, Long uid, String version) {
+        return new AccountingEndpoint(baseUrl, database, login, apiKey, t, uid, version);
     }
 
     @Override
