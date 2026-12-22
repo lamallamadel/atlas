@@ -117,6 +117,9 @@ twilio:
 brain:
   clauses:
     base-url: http://localhost:8096
+  # Parcours 26 : faux modèle de l'assistant (e2e/parcours/faux-brain-assistant.ts, port 8095).
+  assistant:
+    base-url: http://localhost:8095
 
 # Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
 # et sans ce réglage, l'application refuse de démarrer.

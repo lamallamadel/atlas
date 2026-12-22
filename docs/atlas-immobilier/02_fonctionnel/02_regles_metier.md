@@ -135,6 +135,7 @@ Les règles numérotées propres à un domaine sont dans sa spec ; elles ne sont
 | Document et signature du mandat | R-MAN-01 à 04 | `specs/SF-07_mandat_signature.md` |
 | Messagerie WhatsApp et SMS | R-MSG-01 à 05 | `specs/SF-09_messagerie_whatsapp.md` |
 | Assistants IA | R-IA-01 à 05 | `specs/SF-10_assistants_ia.md` |
+| Amélioration de l'IA | R-IA-06 à 12 | `specs/SF-27_amelioration_ia.md` |
 | API publique et espace client | R-API-01, 02 ; R-ECL-01, 02 | `specs/SF-12_api_publique_portail_client.md` |
 | Socle des intégrations | R-INT-01 à 10 | `specs/SF-15_socle_integrations.md` |
 | Agenda Google et Outlook | R-AGD-01 à 05 | `specs/SF-16_agenda.md` |

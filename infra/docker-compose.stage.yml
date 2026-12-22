@@ -261,7 +261,7 @@ services:
       BRAIN_MATCH_URL: http://brain:8000
       BRAIN_PROPOSAL_URL: http://brain:8000
       BRAIN_NEGO_URL: http://brain:8000
-      BRAIN_AGENT_URL: http://brain:8000
+      BRAIN_ASSISTANT_URL: http://brain:8000
       BRAIN_DOCUMENT_URL: http://brain:8000
       BRAIN_VISION_URL: http://brain:8000
       BRAIN_API_KEY: local-dev

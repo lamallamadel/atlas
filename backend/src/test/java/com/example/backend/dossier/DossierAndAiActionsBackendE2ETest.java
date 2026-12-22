@@ -22,8 +22,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * Lot T4 : statut d'un dossier par l'API v2 ({@code PATCH /api/v2/dossiers/{id}/status}, mêmes
- * règles que la v1), recalcul des acquéreurs d'une annonce et agent IA. Une question à l'agent IA
- * est une lecture : permise à une agence en lecture seule.
+ * règles que la v1), recalcul des acquéreurs d'une annonce (l'assistant Atlas IA est testé dans
+ * {@code AssistantBackendE2ETest}).
  */
 @BackendE2ETest
 class DossierAndAiActionsBackendE2ETest extends BaseBackendE2ETest {
@@ -120,32 +120,5 @@ class DossierAndAiActionsBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(as(post(path), B, "x", "ADMIN")).andExpect(status().isNotFound());
         mockMvc.perform(as(post(path), A, "proprio", "OWNER")).andExpect(status().isForbidden());
-    }
-
-    @Test
-    void theAiAgentAnswersMembersOnlyAndStaysOpenInReadOnly() throws Exception {
-        send(as(post("/api/ai/agent"), A, "nadia", "AGENT"), Map.of("query", "Mes visites demain"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.answer").exists());
-        send(as(post("/api/ai/agent"), A, "nadia", "AGENT"), Map.of("query", ""))
-                .andExpect(status().isBadRequest());
-        send(as(post("/api/ai/agent"), A, "nadia", "AGENT"), Map.of("query", "x".repeat(501)))
-                .andExpect(status().isBadRequest());
-        send(as(post("/api/ai/agent"), A, "proprio", "OWNER"), Map.of("query", "Bonjour"))
-                .andExpect(status().isForbidden());
-
-        agencies.readOnly(A);
-        send(as(post("/api/ai/agent"), A, "nadia", "AGENT"), Map.of("query", "Mes visites demain"))
-                .andExpect(status().isOk());
-        int embed =
-                send(
-                                as(post("/api/v1/analytics/metabase/embed"), A, "nadia", "AGENT"),
-                                Map.of("dashboardId", "3"))
-                        .andReturn()
-                        .getResponse()
-                        .getStatus();
-        assertThat(embed)
-                .as("lecture d'un tableau : pas bloquée par l'abonnement")
-                .isNotEqualTo(402);
     }
 }

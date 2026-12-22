@@ -1,7 +1,5 @@
 package com.example.backend.brain;
 
-import com.example.backend.brain.dto.AgentBrainRequest;
-import com.example.backend.brain.dto.AgentBrainResponse;
 import com.example.backend.brain.dto.BienScoreRequest;
 import com.example.backend.brain.dto.BienScoreResponse;
 import com.example.backend.brain.dto.ContractGenerateRequest;
@@ -244,24 +242,6 @@ public class BrainClientService {
             return Optional.ofNullable(response.getBody());
         } catch (Exception e) {
             log.warn("Nego service unavailable: {}", e.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    public Optional<AgentBrainResponse> processAgentQuery(AgentBrainRequest request) {
-        try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.set(API_KEY_HEADER, properties.getAgent().getApiKey());
-            headers.setContentType(MediaType.APPLICATION_JSON);
-
-            ResponseEntity<AgentBrainResponse> response =
-                    restTemplate.postForEntity(
-                            properties.getAgent().getBaseUrl() + "/api/agent/process",
-                            new HttpEntity<>(request, headers),
-                            AgentBrainResponse.class);
-            return Optional.ofNullable(response.getBody());
-        } catch (Exception e) {
-            log.warn("Agent service unavailable: {}", e.getMessage());
             return Optional.empty();
         }
     }

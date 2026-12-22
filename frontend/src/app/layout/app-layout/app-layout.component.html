@@ -1,10 +1,10 @@
-<div class="ds-app-layout" [class.ds-app-layout--sidebar-closed]="!sidebarOpen()" [class.ds-app-layout--handset]="isHandset$ | async">
+<div class="ds-app-layout" [class.ds-app-layout--sidebar-closed]="!sidebarOpen()" [class.ds-app-layout--handset]="isHandset$ | async" [class.ds-app-layout--assistant]="assistant.open()">
   <a href="#main-content" class="skip-to-content" (click)="skipToContent($event, 'main-content')">Passer au contenu principal</a>
 
   @if (!noAgencyWork) {
     <app-keyboard-shortcuts></app-keyboard-shortcuts>
     <app-command-palette></app-command-palette>
-    <app-ai-agent-panel></app-ai-agent-panel>
+    <app-assistant-panel></app-assistant-panel>
   }
 
   <!-- Sidebar -->

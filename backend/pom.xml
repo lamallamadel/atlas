@@ -25,7 +25,11 @@
         <!-- Spring Boot 4.0.10 gère encore httpcore5 5.3.6 (CVE-2026-54399, CVE-2026-54428). -->
         <httpclient5.version>5.6.6</httpclient5.version>
         <httpcore5.version>5.4.4</httpcore5.version>
+        <!-- Spring Boot 4.0.10 gère encore Tomcat 11.0.27 (CVE-2026-118028, RewriteValve). -->
+        <tomcat.version>11.0.29</tomcat.version>
         <resilience4j.version>2.3.0</resilience4j.version>
+        <!-- Spring Boot 4.0.10 gère encore Tomcat 11.0.27 (CVE-2026-118028, critique). -->
+        <tomcat.version>11.0.29</tomcat.version>
         <sentry.version>8.33.0</sentry.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--

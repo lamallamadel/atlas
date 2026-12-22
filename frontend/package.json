@@ -60,7 +60,21 @@
   "private": true,
   "overrides": {
     "webpack": "5.106.2",
-    "deepmerge-ts": "^8.0.2"
+    "deepmerge-ts": "^8.0.2",
+    "@angular/build": {
+      "@babel/core": "7.29.7",
+      "semver": "7.8.6"
+    },
+    "@angular-devkit/build-angular": {
+      "@babel/core": "7.29.7",
+      "semver": "7.8.6"
+    },
+    "@angular/cli": {
+      "semver": "7.8.6"
+    },
+    "@angular-eslint/schematics": {
+      "semver": "7.8.6"
+    }
   },
   "dependencies": {
     "@angular/animations": "^21.2.27",
@@ -107,7 +121,7 @@
     "leaflet": "^1.9.4",
     "lottie-web": "^5.12.2",
     "ng2-charts": "^5.0.3",
-    "papaparse": "^5.4.1",
+    "papaparse": "^5.7.1",
     "rxjs": "~7.8.0",
     "shepherd.js": "13.0.3",
     "sockjs-client": "^1.6.1",

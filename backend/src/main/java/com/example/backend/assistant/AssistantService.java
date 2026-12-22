@@ -1,0 +1,304 @@
+package com.example.backend.assistant;
+
+import com.example.backend.assistant.AssistantBrainClient.Message;
+import com.example.backend.assistant.AssistantBrainClient.ToolCall;
+import com.example.backend.assistant.AssistantBrainClient.TurnRequest;
+import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
+import com.example.backend.dto.AnnonceResponse;
+import com.example.backend.dto.DossierResponse;
+import com.example.backend.security.AccessPolicy;
+import com.example.backend.service.AnnonceService;
+import com.example.backend.service.DossierService;
+import com.example.backend.util.CurrentUser;
+import com.example.backend.util.TenantContext;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Conversations avec Atlas IA (étape 1 : lecture seule). Le serveur tient la boucle : le modèle
+ * demande des outils, le serveur les exécute avec les droits de l'utilisateur et lui renvoie les
+ * résultats, jusqu'à une réponse ou {@link #MAX_TURNS} tours. Rien n'est gardé si la réponse
+ * n'aboutit pas.
+ */
+@Service
+public class AssistantService {
+
+    static final int MAX_TURNS = 6;
+    static final int HISTORY = 20;
+    static final int MAX_RESULT_CHARS = 20_000;
+    private static final ZoneId MOROCCO = ZoneId.of("Africa/Casablanca");
+    private static final DateTimeFormatter TODAY =
+            DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.FRENCH);
+
+    public record PageContext(String type, Long id) {}
+
+    public record MessageView(
+            Long id,
+            String role,
+            String content,
+            List<String> consulted,
+            LocalDateTime createdAt) {}
+
+    public record ConversationView(Long id, String title, LocalDateTime updatedAt) {}
+
+    public record ConversationDetail(Long id, String title, List<MessageView> messages) {}
+
+    public record Reply(ConversationView conversation, MessageView question, MessageView answer) {}
+
+    private final AssistantConversationRepository conversations;
+    private final AssistantMessageRepository messages;
+    private final AssistantBrainClient brain;
+    private final AssistantTools tools;
+    private final DossierService dossiers;
+    private final AnnonceService annonces;
+    private final TransactionTemplate tx;
+    private final ObjectMapper json = new ObjectMapper();
+
+    public AssistantService(
+            AssistantConversationRepository conversations,
+            AssistantMessageRepository messages,
+            AssistantBrainClient brain,
+            AssistantTools tools,
+            DossierService dossiers,
+            AnnonceService annonces,
+            TransactionTemplate tx) {
+        this.conversations = conversations;
+        this.messages = messages;
+        this.brain = brain;
+        this.tools = tools;
+        this.dossiers = dossiers;
+        this.annonces = annonces;
+        this.tx = tx;
+    }
+
+    public List<ConversationView> list(String q) {
+        String like =
+                q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+        return conversations.findForUser(user(), like, PageRequest.of(0, 50)).stream()
+                .map(AssistantService::view)
+                .toList();
+    }
+
+    public ConversationDetail get(Long id) {
+        AssistantConversation c = own(id);
+        return new ConversationDetail(
+                c.getId(),
+                c.getTitle(),
+                messages.findByConversationIdOrderByIdAsc(c.getId()).stream()
+                        .map(AssistantService::view)
+                        .toList());
+    }
+
+    public ConversationView rename(Long id, String title) {
+        return tx.execute(
+                s -> {
+                    AssistantConversation c = own(id);
+                    c.setTitle(title(title));
+                    return view(conversations.save(c));
+                });
+    }
+
+    public void delete(Long id) {
+        tx.executeWithoutResult(
+                s -> {
+                    AssistantConversation c = own(id);
+                    messages.deleteByConversation(c.getId());
+                    conversations.delete(c);
+                    conversations.flush();
+                });
+    }
+
+    /** Pose une question ; crée la conversation si {@code conversationId} est absent. */
+    public Reply ask(Long conversationId, String text, PageContext page) {
+        String question = text.trim();
+        List<Message> transcript = new ArrayList<>();
+        if (conversationId != null) {
+            List<AssistantMessage> past =
+                    messages.findByConversationIdOrderByIdAsc(own(conversationId).getId());
+            for (AssistantMessage m :
+                    past.subList(Math.max(0, past.size() - HISTORY), past.size())) {
+                transcript.add(
+                        AssistantMessage.USER.equals(m.getRole())
+                                ? Message.user(m.getContent())
+                                : Message.assistant(m.getContent(), null));
+            }
+        }
+        transcript.add(Message.user(question));
+
+        Set<String> consulted = new LinkedHashSet<>();
+        String answer = null;
+        for (int turn = 0; turn < MAX_TURNS && answer == null; turn++) {
+            TurnResponse r =
+                    brain.turn(new TurnRequest(transcript, tools.available(), context(page)))
+                            .orElseThrow(AssistantService::unavailable);
+            List<ToolCall> calls = r.toolCalls() == null ? List.of() : r.toolCalls();
+            if (calls.isEmpty()) {
+                answer = r.text();
+                break;
+            }
+            transcript.add(Message.assistant(r.text(), calls));
+            for (ToolCall call : calls) {
+                consulted.add(call.name());
+                transcript.add(
+                        Message.tool(call.id(), result(tools.run(call.name(), call.input()))));
+            }
+        }
+        if (answer == null || answer.isBlank()) {
+            throw unavailable();
+        }
+        String finalAnswer = answer.trim();
+        return tx.execute(
+                s -> {
+                    AssistantConversation c =
+                            conversationId != null
+                                    ? own(conversationId)
+                                    : newConversation(question);
+                    conversations.saveAndFlush(touch(c));
+                    AssistantMessage q = save(c, AssistantMessage.USER, question, null);
+                    AssistantMessage a =
+                            save(
+                                    c,
+                                    AssistantMessage.ASSISTANT,
+                                    finalAnswer,
+                                    String.join(",", consulted));
+                    return new Reply(view(c), view(q), view(a));
+                });
+    }
+
+    // ------------------------------------------------------------------
+
+    private String context(PageContext page) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Nous sommes le ")
+                .append(LocalDateTime.now(MOROCCO).format(TODAY))
+                .append(" (heure du Maroc).\n");
+        sb.append("Utilisateur : ")
+                .append(CurrentUser.displayName().orElse("inconnu"))
+                .append(
+                        AccessPolicy.isAdmin()
+                                ? ", administrateur de l'agence."
+                                : AccessPolicy.isManagerOrAdmin() ? ", manager." : ", agent.")
+                .append('\n');
+        pageLabel(page).ifPresent(l -> sb.append("Page ouverte : ").append(l).append('\n'));
+        return sb.toString();
+    }
+
+    /** La page ouverte, seulement si l'utilisateur peut la lire. */
+    private Optional<String> pageLabel(PageContext page) {
+        if (page == null || page.id() == null || page.type() == null) {
+            return Optional.empty();
+        }
+        try {
+            if ("dossier".equals(page.type())) {
+                DossierResponse d = dossiers.getById(page.id());
+                return Optional.of(
+                        "le dossier "
+                                + d.getId()
+                                + " ("
+                                + d.getLeadName()
+                                + "), lien /pro/dossiers/"
+                                + d.getId());
+            }
+            if ("annonce".equals(page.type())) {
+                AnnonceResponse a = annonces.getById(page.id());
+                return Optional.of(
+                        "l'annonce "
+                                + a.getId()
+                                + " ("
+                                + a.getTitle()
+                                + "), lien /pro/annonces/"
+                                + a.getId());
+            }
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    private String result(Object value) {
+        try {
+            String s = json.writeValueAsString(value);
+            return s.length() <= MAX_RESULT_CHARS
+                    ? s
+                    : s.substring(0, MAX_RESULT_CHARS) + "…(coupé)";
+        } catch (Exception e) {
+            return "{\"erreur\":\"Résultat illisible.\"}";
+        }
+    }
+
+    private AssistantConversation own(Long id) {
+        return conversations
+                .findByIdAndUserId(id, user())
+                .orElseThrow(
+                        () ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND, "CONVERSATION_NOT_FOUND"));
+    }
+
+    private AssistantConversation newConversation(String question) {
+        AssistantConversation c = new AssistantConversation();
+        c.setOrgId(TenantContext.getOrgId());
+        c.setUserId(user());
+        c.setTitle(title(question));
+        return c;
+    }
+
+    private static AssistantConversation touch(AssistantConversation c) {
+        c.setUpdatedAt(LocalDateTime.now());
+        return c;
+    }
+
+    private AssistantMessage save(
+            AssistantConversation c, String role, String content, String used) {
+        AssistantMessage m = new AssistantMessage();
+        m.setOrgId(c.getOrgId());
+        m.setConversationId(c.getId());
+        m.setRole(role);
+        m.setContent(content);
+        m.setTools(used == null || used.isEmpty() ? null : used);
+        return messages.save(m);
+    }
+
+    private static String title(String text) {
+        String t = text.trim().replaceAll("\\s+", " ");
+        return t.length() <= 80 ? t : t.substring(0, 79) + "…";
+    }
+
+    private static String user() {
+        return CurrentUser.id()
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.FORBIDDEN, "USER_REQUIRED"));
+    }
+
+    private static ResponseStatusException unavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "ASSISTANT_UNAVAILABLE");
+    }
+
+    private static ConversationView view(AssistantConversation c) {
+        return new ConversationView(c.getId(), c.getTitle(), c.getUpdatedAt());
+    }
+
+    private static MessageView view(AssistantMessage m) {
+        List<String> used =
+                m.getTools() == null
+                        ? List.of()
+                        : java.util.Arrays.stream(m.getTools().split(","))
+                                .map(t -> AssistantTools.LABELS.getOrDefault(t, t))
+                                .distinct()
+                                .toList();
+        return new MessageView(m.getId(), m.getRole(), m.getContent(), used, m.getCreatedAt());
+    }
+}

@@ -43,7 +43,7 @@
 
 | Chemin de base | Contrôleur | Points d'accès | Rôles (classe) | Module |
 |---|---|---|---|---|
-| `/api/ai/agent` | [AiAgentController](../../../backend/src/main/java/com/example/backend/controller/AiAgentController.java) | POST 1 | ADMIN, PRO | — |
+| `/api/v1/assistant` | [AssistantController](../../../backend/src/main/java/com/example/backend/assistant/AssistantController.java) | GET 2 POST 1 PATCH 1 DELETE 1 | ADMIN, PRO | `module.assistant` |
 | `/api/comments` | [CommentController](../../../backend/src/main/java/com/example/backend/controller/CommentController.java) | DELETE 1 GET 8 POST 4 | — | — |
 | `/api/document-workflows` | [DocumentWorkflowController](../../../backend/src/main/java/com/example/backend/controller/DocumentWorkflowController.java) | DELETE 1 GET 9 POST 8 PUT 1 | — | — |
 | `/api/dossiers/{id}/activities` | [LeadActivityController](../../../backend/src/main/java/com/example/backend/controller/LeadActivityController.java) | GET 1 POST 1 | — | — |

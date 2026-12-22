@@ -13,7 +13,7 @@ public class BrainProperties {
     private ServiceConfig match = new ServiceConfig();
     private ServiceConfig proposal = new ServiceConfig();
     private ServiceConfig nego = new ServiceConfig();
-    private ServiceConfig agent = new ServiceConfig();
+    private ServiceConfig assistant = new ServiceConfig();
     private ServiceConfig document = new ServiceConfig();
     private ServiceConfig vision = new ServiceConfig();
 
@@ -76,12 +76,12 @@ public class BrainProperties {
         this.nego = nego;
     }
 
-    public ServiceConfig getAgent() {
-        return agent;
+    public ServiceConfig getAssistant() {
+        return assistant;
     }
 
-    public void setAgent(ServiceConfig agent) {
-        this.agent = agent;
+    public void setAssistant(ServiceConfig assistant) {
+        this.assistant = assistant;
     }
 
     public ServiceConfig getDocument() {

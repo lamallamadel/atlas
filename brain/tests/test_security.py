@@ -11,7 +11,7 @@ ENDPOINTS = [
     ("/api/match/calculer", {"client_id": 1, "preferences": {}, "biens": []}),
     ("/api/nego/analyser", {"prix_demande": 1, "prix_offre": 1, "duree_sur_marche_jours": 1}),
     ("/api/proposal/generer", {"client_name": "A", "biens": []}),
-    ("/api/agent/process", {"query": "bonjour"}),
+    ("/api/assistant/turn", {"messages": [{"role": "user", "text": "bonjour"}]}),
     ("/api/document/verify", {"document_id": 1, "category": "DPE", "file_name": "a.pdf"}),
     ("/api/dupli/verifier", []),
 ]

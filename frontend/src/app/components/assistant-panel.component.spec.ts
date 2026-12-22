@@ -1,0 +1,111 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
+import { Component } from '@angular/core';
+import { AssistantPanelComponent } from './assistant-panel.component';
+import { AssistantApiService, AssistantReply } from '../services/assistant-api.service';
+import { AssistantService } from '../services/assistant.service';
+
+@Component({ template: '' })
+class BlankComponent {}
+
+const reply: AssistantReply = {
+  conversation: { id: 5, title: 'Mes relances', updatedAt: '2026-12-22T10:00:00' },
+  question: { id: 1, role: 'USER', content: 'Mes relances ?', consulted: [], createdAt: '' },
+  answer: { id: 2, role: 'ASSISTANT', content: 'Relancez [Ahmed Alami](/pro/dossiers/12).', consulted: ['vos dossiers'], createdAt: '' },
+};
+
+describe('AssistantPanelComponent', () => {
+  let fixture: ComponentFixture<AssistantPanelComponent>;
+  let api: { ask: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; rename: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+  let service: AssistantService;
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  beforeEach(async () => {
+    api = {
+      ask: vi.fn().mockReturnValue(of(reply)),
+      list: vi.fn().mockReturnValue(of([reply.conversation])),
+      get: vi.fn().mockReturnValue(of({ id: 5, title: 'Mes relances', messages: [reply.question, reply.answer] })),
+      rename: vi.fn().mockReturnValue(of(reply.conversation)),
+      remove: vi.fn().mockReturnValue(of(undefined)),
+    };
+    await TestBed.configureTestingModule({
+      imports: [AssistantPanelComponent],
+      providers: [
+        provideRouter([{ path: 'pro/dossiers/:id', component: BlankComponent }, { path: '**', component: BlankComponent }]),
+        { provide: AssistantApiService, useValue: api },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AssistantPanelComponent);
+    service = TestBed.inject(AssistantService);
+    fixture.detectChanges();
+  });
+
+  it('montre la pastille fermée puis ouvre le panneau', () => {
+    const pill = el().querySelector<HTMLButtonElement>('.assistant-pill');
+    expect(pill?.textContent).toContain('Demander à Atlas');
+    pill!.click();
+    fixture.detectChanges();
+    expect(el().querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('Alt+A ouvre et ferme le panneau', () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', altKey: true }));
+    expect(service.open()).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', altKey: true }));
+    expect(service.open()).toBe(false);
+  });
+
+  it('envoie la question et affiche la réponse, ses liens et ce qui a été consulté', () => {
+    service.openPanel();
+    fixture.detectChanges();
+    fixture.componentInstance.ask('Mes relances ?');
+    fixture.detectChanges();
+    expect(api.ask).toHaveBeenCalledWith('Mes relances ?', null, null);
+    expect(el().querySelector('.msg-text a')?.getAttribute('href')).toBe('/pro/dossiers/12');
+    expect(el().querySelector('.msg-consulted')?.textContent).toContain('vos dossiers');
+    fixture.componentInstance.ask('Et demain ?');
+    expect(api.ask).toHaveBeenLastCalledWith('Et demain ?', 5, null);
+  });
+
+  it('envoie la page de dossier ouverte comme contexte, sauf si on retire la pastille', async () => {
+    await TestBed.inject(Router).navigateByUrl('/pro/dossiers/12');
+    service.openPanel();
+    fixture.detectChanges();
+    expect(el().querySelector('.assistant-chip')?.textContent).toContain('Dossier n° 12');
+    fixture.componentInstance.ask('Résume ce dossier');
+    expect(api.ask).toHaveBeenLastCalledWith('Résume ce dossier', null, { type: 'dossier', id: 12 });
+    fixture.componentInstance.pageDismissed.set(true);
+    fixture.componentInstance.ask('Et ensuite ?');
+    expect(api.ask).toHaveBeenLastCalledWith('Et ensuite ?', 5, null);
+  });
+
+  it('dit que l’assistant ne répond pas et garde la question quand le service est coupé', () => {
+    api.ask.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503, error: { code: 'ASSISTANT_UNAVAILABLE' } })));
+    service.openPanel();
+    fixture.detectChanges();
+    fixture.componentInstance.ask('Mes relances ?');
+    fixture.detectChanges();
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('ne répond pas');
+    expect(fixture.componentInstance.text).toBe('Mes relances ?');
+    expect(el().querySelectorAll('.msg').length).toBe(0);
+  });
+
+  it('reprend une conversation depuis l’historique', () => {
+    service.openPanel();
+    fixture.detectChanges();
+    fixture.componentInstance.toggleHistory();
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('.history-open')!.click();
+    fixture.detectChanges();
+    expect(api.get).toHaveBeenCalledWith(5);
+    expect(el().querySelectorAll('.msg').length).toBe(2);
+  });
+
+  it('reprend la question envoyée par la palette de commandes', () => {
+    service.openPanel('Dossiers chauds');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.text).toBe('Dossiers chauds');
+  });
+});

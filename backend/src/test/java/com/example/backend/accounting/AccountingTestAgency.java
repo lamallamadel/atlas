@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Efface une agence de test dont les données ont été réellement validées (tests de la file
- * comptable). Sur PostgreSQL, les triggers de V211 refusent d'effacer un document émis : ils sont
+ * comptable). Sur PostgreSQL, les triggers de V212 refusent d'effacer un document émis : ils sont
  * suspendus le temps du nettoyage, puis rétablis.
  */
 final class AccountingTestAgency {

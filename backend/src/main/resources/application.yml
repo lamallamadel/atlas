@@ -66,10 +66,11 @@ brain:
     base-url: ${BRAIN_NEGO_URL:http://localhost:8000}
     api-key: ${BRAIN_API_KEY:change-me-in-production}
     timeout-seconds: ${BRAIN_NEGO_TIMEOUT:5}
-  agent:
-    base-url: ${BRAIN_AGENT_URL:http://localhost:8000}
+  # Assistant Atlas IA : un tour du modèle (avec appels d'outils) peut prendre une minute
+  assistant:
+    base-url: ${BRAIN_ASSISTANT_URL:http://localhost:8000}
     api-key: ${BRAIN_API_KEY:change-me-in-production}
-    timeout-seconds: ${BRAIN_AGENT_TIMEOUT:15}
+    timeout-seconds: ${BRAIN_ASSISTANT_TIMEOUT:90}
   document:
     base-url: ${BRAIN_DOCUMENT_URL:http://localhost:8000}
     api-key: ${BRAIN_API_KEY:change-me-in-production}

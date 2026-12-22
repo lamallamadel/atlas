@@ -1,26 +1,19 @@
 package com.example.backend.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
-import com.example.backend.dto.AiAgentResponse;
-import com.example.backend.entity.Annonce;
-import com.example.backend.service.AiAgentService;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +31,6 @@ class LegacyInboundRoutesBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private BackendE2ETestDataBuilder testDataBuilder;
     @Autowired private JdbcTemplate jdbc;
-    @MockitoBean private AiAgentService aiAgentService;
 
     /**
      * Données réellement validées (le traitement lit l'annonce depuis un autre fil) : on nettoie.
@@ -72,15 +64,7 @@ class LegacyInboundRoutesBackendE2ETest extends BaseBackendE2ETest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void anAgentOfAnotherAgencyCannotCreateADossierInAgencyA_norMakeAtlasSendAWhatsApp()
             throws Exception {
-        Annonce annonceOfA =
-                testDataBuilder.annonceBuilder().withOrgId(A).withTitle("Villa de A").persist();
-        AiAgentResponse ai = new AiAgentResponse();
-        ai.setAnswer("La villa est disponible, voici l'adresse…");
-        AiAgentResponse.AgentIntent intent = new AiAgentResponse.AgentIntent();
-        intent.setParams(Map.of("annonce_id", annonceOfA.getId()));
-        ai.setIntent(intent);
-        when(aiAgentService.process(any())).thenReturn(ai);
-
+        testDataBuilder.annonceBuilder().withOrgId(A).withTitle("Villa de A").persist();
         mockMvc.perform(
                         post("/api/webhooks/whatsapp")
                                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)

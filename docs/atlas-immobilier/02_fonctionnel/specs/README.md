@@ -30,3 +30,4 @@ Une spec par domaine, sur le gabarit `docs/atlas-immobilier/_gabarits/spec_fonct
 | SF-24 [Notion](SF-24_notion.md) | Base Notion tenue à jour, pages liées aux dossiers | TO-BE (brouillon) | Vague C |
 | SF-25 [Comptabilité de l'agence](SF-25_comptabilite_agence.md) | Factures d'honoraires et avoirs émis par le logiciel comptable de l'agence (Odoo, puis Hisab), règlements saisis dans Atlas, revue des rejets | TO-BE (brouillon) | Après le lancement, avril à juin 2027, pilote fin juin |
 | SF-26 [Console plateforme](SF-26_console_plateforme.md) | Espace `/plateforme`, journal, suspension, rôle modérateur ; puis création d'agence, signalements, accueil | TO-BE, lots 1 à 4 livrés | Lots 1 et 2 avant mars 2027 |
+| SF-27 [Amélioration de l'IA](SF-27_amelioration_ia.md) | Preuves, liste blanche des champs, journal des appels, assistant branché, fusion d'ml-service, modèle d'absences | TO-BE (brouillon) | Lots 0 à 3 visés avant le lancement |

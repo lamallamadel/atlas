@@ -37,7 +37,7 @@ Les fonctions IA d'Atlas aident l'agent sans agir à sa place. Chacune produit u
 | EX-IA-008 | Clauses du compromis | Met en forme les clauses ; les montants sont recalculés et vérifiés par le code | Relit et produit le document | Livré (module `closing`) |
 | EX-IA-009 | Prochaines actions | Règles toutes les 15 min, suggestions par dossier | Suit ou donne son avis | Livré, en observation par défaut |
 | EX-IA-010 | Score de conversion | Probabilité qu'un dossier aboutisse (ml-service, avec contrôle de qualité du modèle) | Priorise | Livré, en observation par défaut |
-| EX-IA-011 | Assistant conversationnel | Répond aux questions de l'agent sur ses données | Agit lui-même | Livré (`/api/ai/agent`) |
+| EX-IA-011 | Assistant conversationnel | Répond aux questions de l'agent sur ses données | Agit lui-même | Étape 1 livrée : lecture seule, conversations gardées (`/api/v1/assistant`, voir `03_technique/20_assistant_atlas_ia.md`) |
 | EX-IA-012 | Score des prospects | Prédiction et tests A/B du modèle | Priorise | Livré, test A/B en échec en CI (table manquante) |
 
 ## 4. Règles
@@ -61,11 +61,13 @@ Les fonctions IA d'Atlas aident l'agent sans agir à sa place. Chacune produit u
 | `/api/v1/dossiers/{id}/closing/**` | Clauses et document du compromis |
 | `/api/v1/next-actions/**` | Prochaines actions, avis de l'agent, mode |
 | `/api/v1/dossiers/{id}/conversion-score`, `/api/v1/learning/conversion-score/**` | Score de conversion, rapport, mode |
-| `/api/ai/agent` | Assistant conversationnel |
+| `/api/v1/assistant/**` | Assistant Atlas IA (conversations, questions) |
 
 Le détail des chemins est dans `03_architecture/09_reference_api.md`.
 
 ## 6. Questions ouvertes
+
+Les évolutions décidées le 2026-12-21 (preuves, liste blanche des champs, journal des appels, assistant branché, fusion d'`ml-service`, modèle d'absences) sont dans `SF-27_amelioration_ia.md` ; ses décisions D2 à D4 répondent aux deux premières questions ci-dessous.
 
 - Quand passer `next_actions` et `conversion_score` du mode observation au mode actif : à l'ouverture, ou après quelques mois de données ?
 - Faut-il un modèle de langage hébergé (OpenAI ou autre) au lancement, avec quelles données envoyées et quel accord des agences ?
