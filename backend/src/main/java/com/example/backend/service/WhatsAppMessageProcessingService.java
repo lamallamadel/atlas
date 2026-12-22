@@ -150,6 +150,12 @@ public class WhatsAppMessageProcessingService {
         messageEntity.setUpdatedAt(now);
 
         messageRepository.save(messageEntity);
+        java.util.Map<String, Object> received = new java.util.LinkedHashMap<>();
+        received.put("messageId", messageEntity.getId());
+        received.put("dossierId", dossier == null ? null : dossier.getId());
+        received.put("channel", "WHATSAPP");
+        com.example.backend.publicapi.ApiEvents.emit(
+                orgId, com.example.backend.publicapi.ApiEvent.MESSAGE_RECEIVED, received);
 
         sessionWindowService.updateSessionWindow(orgId, phoneNumber, timestamp);
 

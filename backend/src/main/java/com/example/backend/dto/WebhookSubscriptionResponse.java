@@ -17,6 +17,8 @@ public class WebhookSubscriptionResponse {
     private LocalDateTime lastFailureAt;
     private Integer failureCount;
     private Integer successCount;
+    private String createdVia;
+    private Integer consecutiveFailures;
     private LocalDateTime createdAt;
     private String secret;
 
@@ -35,6 +37,8 @@ public class WebhookSubscriptionResponse {
         response.setLastFailureAt(entity.getLastFailureAt());
         response.setFailureCount(entity.getFailureCount());
         response.setSuccessCount(entity.getSuccessCount());
+        response.setCreatedVia(entity.getCreatedVia());
+        response.setConsecutiveFailures(entity.getConsecutiveFailures());
         response.setCreatedAt(entity.getCreatedAt());
         if (includeSecret) {
             response.setSecret(entity.getSecret());
@@ -132,6 +136,23 @@ public class WebhookSubscriptionResponse {
 
     public Integer getSuccessCount() {
         return successCount;
+    }
+
+    /** {@code UI} ou {@code API} (abonnement d'un outil par sa clé, SF-20). */
+    public String getCreatedVia() {
+        return createdVia;
+    }
+
+    public void setCreatedVia(String createdVia) {
+        this.createdVia = createdVia;
+    }
+
+    public Integer getConsecutiveFailures() {
+        return consecutiveFailures;
+    }
+
+    public void setConsecutiveFailures(Integer consecutiveFailures) {
+        this.consecutiveFailures = consecutiveFailures;
     }
 
     public void setSuccessCount(Integer successCount) {

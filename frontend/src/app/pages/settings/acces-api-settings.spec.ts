@@ -208,4 +208,20 @@ describe('Paramètres → Accès API', () => {
     expect(deliveries).toContain('3 tentatives');
     expect(text(el)).toContain('whsec_abcdef');
   });
+
+  it('says which webhooks a tool made and why one was paused, and offers only events Atlas sends', () => {
+    const paused = { ...hook(9), createdVia: 'API' as const, status: WebhookStatus.PAUSED, consecutiveFailures: 50 };
+    const { el, fixture } = setup({ listWebhooks: vi.fn(() => of([hook(7), paused])) });
+    const cards = Array.from(el.querySelectorAll('[data-testid="webhook"]')) as HTMLElement[];
+    expect(cards[0].querySelector('[data-testid="webhook-via-api"]')).toBeNull();
+    expect(text(cards[1].querySelector('[data-testid="webhook-via-api"]'))).toContain("clé d'API");
+    expect(text(cards[1].querySelector('[data-testid="webhook-paused-reason"]'))).toContain('50 échecs à la suite');
+
+    button(el, 'Ajouter un webhook').click();
+    fixture.detectChanges();
+    const options = Array.from(el.querySelectorAll('option')).map((o) => o.value);
+    expect(options).toContain('annonce.published');
+    expect(options).not.toContain('dossier.updated');
+    expect(options).not.toContain('message.sent');
+  });
 });

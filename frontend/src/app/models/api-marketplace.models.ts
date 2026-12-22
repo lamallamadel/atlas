@@ -58,6 +58,10 @@ export interface WebhookSubscription {
   lastFailureAt?: string;
   failureCount: number;
   successCount: number;
+  /** 'API' : créé par un outil avec sa clé (Zapier, Make). */
+  createdVia?: 'UI' | 'API';
+  /** Échecs à la suite ; 50 mettent l'abonnement en pause. */
+  consecutiveFailures?: number;
   createdAt: string;
   secret?: string;
 }

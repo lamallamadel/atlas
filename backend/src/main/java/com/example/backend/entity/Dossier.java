@@ -17,7 +17,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Entity
 @Table(name = "dossier")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
-@EntityListeners(AuditingEntityListener.class)
+@EntityListeners({
+    AuditingEntityListener.class,
+    com.example.backend.publicapi.DossierApiEventListener.class
+})
 @Filter(
         name = DossierScope.FILTER,
         condition = DossierScope.DOSSIER_CONDITION,

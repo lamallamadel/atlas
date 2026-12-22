@@ -100,6 +100,10 @@ public class AppointmentService {
         }
 
         eventPublisher.publishEvent(new AppointmentCreatedEvent(this, saved, saved.getCreatedBy()));
+        com.example.backend.publicapi.ApiEvents.emit(
+                orgId,
+                com.example.backend.publicapi.ApiEvent.APPOINTMENT_SCHEDULED,
+                com.example.backend.publicapi.ApiEvents.appointment(saved));
 
         return response;
     }
@@ -180,6 +184,15 @@ public class AppointmentService {
         if (oldStatus != AppointmentStatus.CANCELLED
                 && updated.getStatus() == AppointmentStatus.CANCELLED) {
             eventPublisher.publishEvent(new AppointmentCancelledEvent(updated.getId(), orgId));
+            com.example.backend.publicapi.ApiEvents.emit(
+                    orgId,
+                    com.example.backend.publicapi.ApiEvent.APPOINTMENT_CANCELLED,
+                    com.example.backend.publicapi.ApiEvents.appointment(updated));
+        } else {
+            com.example.backend.publicapi.ApiEvents.emit(
+                    orgId,
+                    com.example.backend.publicapi.ApiEvent.APPOINTMENT_UPDATED,
+                    com.example.backend.publicapi.ApiEvents.appointment(updated));
         }
 
         if (!warnings.isEmpty()) {
@@ -209,6 +222,11 @@ public class AppointmentService {
         }
 
         eventPublisher.publishEvent(new AppointmentCancelledEvent(appointment.getId(), orgId));
+        java.util.Map<String, Object> cancelled =
+                com.example.backend.publicapi.ApiEvents.appointment(appointment);
+        cancelled.put("status", AppointmentStatus.CANCELLED.name());
+        com.example.backend.publicapi.ApiEvents.emit(
+                orgId, com.example.backend.publicapi.ApiEvent.APPOINTMENT_CANCELLED, cancelled);
         appointmentRepository.delete(appointment);
     }
 

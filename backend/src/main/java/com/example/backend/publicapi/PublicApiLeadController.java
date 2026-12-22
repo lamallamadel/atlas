@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,15 +34,49 @@ public class PublicApiLeadController {
 
     private final PublicApiLeadService leads;
     private final PublicApiReadService reads;
+    private final PublicApiWebhookService webhooks;
     private final EntitlementService entitlements;
 
     public PublicApiLeadController(
             PublicApiLeadService leads,
             PublicApiReadService reads,
+            PublicApiWebhookService webhooks,
             EntitlementService entitlements) {
         this.leads = leads;
         this.reads = reads;
+        this.webhooks = webhooks;
         this.entitlements = entitlements;
+    }
+
+    @PostMapping("/webhooks")
+    @Operation(
+            summary = "Subscribe to an event",
+            description =
+                    "Abonne une adresse à un événement de l'agence ; le secret de signature"
+                            + " (X-Webhook-Signature, HMAC-SHA256) n'est donné qu'ici")
+    public ResponseEntity<Map<String, Object>> subscribe(
+            @RequestAttribute("orgId") String orgId,
+            @RequestAttribute(value = "apiKeyName", required = false) String keyName,
+            @RequestBody PublicApiWebhookService.SubscribeRequest request) {
+        entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(webhooks.subscribe(orgId, keyName == null ? "API" : keyName, request));
+    }
+
+    @GetMapping("/webhooks")
+    @Operation(summary = "List subscriptions made by the API")
+    public List<Map<String, Object>> subscriptions(@RequestAttribute("orgId") String orgId) {
+        entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
+        return webhooks.list(orgId);
+    }
+
+    @DeleteMapping("/webhooks/{id}")
+    @Operation(summary = "Unsubscribe", description = "Seulement un abonnement créé par l'API")
+    public ResponseEntity<Void> unsubscribe(
+            @RequestAttribute("orgId") String orgId, @PathVariable Long id) {
+        entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
+        webhooks.unsubscribe(orgId, id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/annonces")

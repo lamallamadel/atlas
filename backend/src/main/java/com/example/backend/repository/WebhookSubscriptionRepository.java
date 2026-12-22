@@ -16,4 +16,12 @@ public interface WebhookSubscriptionRepository
 
     List<WebhookSubscriptionEntity> findByEventTypeAndStatus(
             String eventType, WebhookSubscriptionEntity.WebhookStatus status);
+
+    List<WebhookSubscriptionEntity> findByOrgIdAndEventTypeAndStatus(
+            String orgId, String eventType, WebhookSubscriptionEntity.WebhookStatus status);
+
+    List<WebhookSubscriptionEntity> findByOrgIdAndCreatedViaOrderByIdAsc(
+            String orgId, String createdVia);
+
+    long countByOrgIdAndCreatedVia(String orgId, String createdVia);
 }

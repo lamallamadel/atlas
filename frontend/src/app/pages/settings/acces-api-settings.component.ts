@@ -24,16 +24,22 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { UtilisationApiComponent } from './utilisation-api.component';
 
 /** Événements que le serveur envoie réellement (WebhookService). */
+/** Les événements qu'Atlas envoie vraiment (SF-20, lot 3.4). */
 export const WEBHOOK_EVENTS: { value: string; label: string }[] = [
   { value: 'dossier.created', label: 'Dossier créé' },
-  { value: 'dossier.updated', label: 'Dossier modifié' },
   { value: 'dossier.status_changed', label: 'Statut de dossier changé' },
   { value: 'message.received', label: 'Message reçu' },
-  { value: 'message.sent', label: 'Message envoyé' },
   { value: 'appointment.scheduled', label: 'Rendez-vous planifié' },
   { value: 'appointment.updated', label: 'Rendez-vous modifié' },
   { value: 'appointment.cancelled', label: 'Rendez-vous annulé' },
+  { value: 'annonce.published', label: 'Annonce publiée' },
 ];
+
+/** Événements proposés autrefois, qu'Atlas n'a jamais envoyés. */
+const NEVER_SENT: Record<string, string> = {
+  'dossier.updated': 'Dossier modifié (jamais envoyé)',
+  'message.sent': 'Message envoyé (jamais envoyé)',
+};
 
 const KEY_STATUS: Record<string, { label: string; status: DsBadgeStatus }> = {
   [ApiKeyStatus.ACTIVE]: { label: 'Active', status: 'success' },
@@ -251,7 +257,13 @@ export function webhookUrlError(url: string): string | null {
                 <div>
                   <strong>{{ h.name }}</strong> · {{ eventLabel(h.eventType) }}
                   <div class="api-muted"><code class="api-url">{{ h.url }}</code></div>
-                  <div class="api-muted">{{ h.successCount }} envoi{{ h.successCount > 1 ? 's' : '' }} réussi{{ h.successCount > 1 ? 's' : '' }}, {{ h.failureCount }} en échec depuis la création</div>
+                  <div class="api-muted">{{ h.successCount }} envoi{{ h.successCount > 1 ? 's' : '' }} réussi{{ h.successCount > 1 ? 's' : '' }}, {{ h.failureCount }} échec{{ h.failureCount > 1 ? 's' : '' }} depuis le dernier envoi réussi</div>
+                  @if (h.createdVia === 'API') {
+                    <div class="api-muted" data-testid="webhook-via-api">Créé par un outil avec sa clé d'API</div>
+                  }
+                  @if (h.status === 'PAUSED' && (h.consecutiveFailures ?? 0) >= 50) {
+                    <div class="api-muted" data-testid="webhook-paused-reason">Mis en pause après {{ h.consecutiveFailures }} échecs à la suite : vérifiez l'adresse, puis réactivez-le.</div>
+                  }
                 </div>
                 <ds-badge [status]="hookStatus(h).status" size="sm">{{ hookStatus(h).label }}</ds-badge>
               </div>
@@ -381,7 +393,7 @@ export class ApiAccessSettingsComponent {
 
   keyStatus(k: ApiKey) { return KEY_STATUS[k.status] ?? { label: k.status, status: 'neutral' as DsBadgeStatus }; }
   hookStatus(h: WebhookSubscription) { return HOOK_STATUS[h.status] ?? { label: h.status, status: 'neutral' as DsBadgeStatus }; }
-  eventLabel(e: string): string { return WEBHOOK_EVENTS.find((x) => x.value === e)?.label ?? e; }
+  eventLabel(e: string): string { return WEBHOOK_EVENTS.find((x) => x.value === e)?.label ?? NEVER_SENT[e] ?? e; }
   deliveryLabel(s: string): string { return DELIVERY_STATUS[s] ?? s; }
 
   private loadKeys(): void {

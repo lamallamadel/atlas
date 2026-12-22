@@ -49,6 +49,42 @@ public class WebhookService {
         this.objectMapper = objectMapper;
     }
 
+    /** Échecs de livraison à la suite qui mettent un abonnement en pause (SF-20, R-API-07). */
+    public static final int PAUSE_AFTER_FAILURES = 50;
+
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEventPublisher(org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    /**
+     * Met l'événement en file pour chaque abonnement actif de l'agence (SF-20, lot 3.4) : la
+     * livraison part avec {@code WebhookRetryWorker}, hors de la requête qui l'a causé.
+     */
+    @Transactional
+    public int enqueue(String orgId, String eventType, Map<String, Object> payload) {
+        if (orgId == null || orgId.isBlank()) {
+            return 0;
+        }
+        List<WebhookSubscriptionEntity> subscriptions =
+                subscriptionRepository.findByOrgIdAndEventTypeAndStatus(
+                        orgId, eventType, WebhookSubscriptionEntity.WebhookStatus.ACTIVE);
+        for (WebhookSubscriptionEntity subscription : subscriptions) {
+            WebhookDeliveryEntity delivery = new WebhookDeliveryEntity();
+            delivery.setOrgId(orgId);
+            delivery.setSubscriptionId(subscription.getId());
+            delivery.setEventType(eventType);
+            delivery.setPayload(payload);
+            delivery.setStatus(WebhookDeliveryEntity.DeliveryStatus.PENDING);
+            delivery.setAttemptCount(0);
+            delivery.setNextRetryAt(LocalDateTime.now());
+            deliveryRepository.save(delivery);
+        }
+        return subscriptions.size();
+    }
+
     @Transactional
     public WebhookSubscriptionEntity createSubscription(
             String orgId,
@@ -83,6 +119,9 @@ public class WebhookService {
     public void updateSubscriptionStatus(
             Long id, String orgId, WebhookSubscriptionEntity.WebhookStatus status) {
         WebhookSubscriptionEntity sub = ownSubscription(id, orgId);
+        if (status == WebhookSubscriptionEntity.WebhookStatus.ACTIVE) {
+            sub.setConsecutiveFailures(0);
+        }
         sub.setStatus(status);
         subscriptionRepository.save(sub);
     }
@@ -169,6 +208,8 @@ public class WebhookService {
                 delivery.setStatus(WebhookDeliveryEntity.DeliveryStatus.FAILED);
                 delivery.setErrorMessage(WebhookTargets.REFUSED + " : " + refused.get());
                 deliveryRepository.save(delivery);
+                countFailure(subscription);
+                subscriptionRepository.save(subscription);
                 return;
             }
 
@@ -187,6 +228,7 @@ public class WebhookService {
                 subscription.setLastSuccessAt(LocalDateTime.now());
                 subscription.setSuccessCount(subscription.getSuccessCount() + 1);
                 subscription.setFailureCount(0);
+                subscription.setConsecutiveFailures(0);
             } else {
                 handleFailure(delivery, subscription, "HTTP " + response.getStatusCode());
             }
@@ -209,6 +251,7 @@ public class WebhookService {
         delivery.setErrorMessage(error);
         subscription.setLastFailureAt(LocalDateTime.now());
         subscription.setFailureCount(subscription.getFailureCount() + 1);
+        countFailure(subscription);
 
         WebhookSubscriptionEntity.RetryPolicy retryPolicy = subscription.getRetryPolicy();
         if (delivery.getAttemptCount() < retryPolicy.getMaxRetries()) {
@@ -217,6 +260,40 @@ public class WebhookService {
             delivery.setNextRetryAt(LocalDateTime.now().plusSeconds(delaySeconds));
         } else {
             delivery.setStatus(WebhookDeliveryEntity.DeliveryStatus.FAILED);
+        }
+    }
+
+    /**
+     * Compte un échec à la suite ; au 50ᵉ, l'abonnement passe en pause et les administrateurs sont
+     * prévenus (R-API-07). Une livraison réussie remet le compte à zéro.
+     */
+    private void countFailure(WebhookSubscriptionEntity subscription) {
+        int failures = subscription.getConsecutiveFailures() + 1;
+        subscription.setConsecutiveFailures(failures);
+        if (failures < PAUSE_AFTER_FAILURES
+                || subscription.getStatus() != WebhookSubscriptionEntity.WebhookStatus.ACTIVE) {
+            return;
+        }
+        subscription.setStatus(WebhookSubscriptionEntity.WebhookStatus.PAUSED);
+        logger.warn(
+                "Abonnement webhook {} mis en pause après {} échecs",
+                subscription.getId(),
+                failures);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(
+                    com.example.backend.mandate.AgencyAlert.forRoles(
+                            subscription.getOrgId(),
+                            java.util.Set.of("ADMIN"),
+                            "Webhook mis en pause",
+                            "L'abonnement « "
+                                    + subscription.getName()
+                                    + " » ("
+                                    + subscription.getEventType()
+                                    + ") a échoué "
+                                    + PAUSE_AFTER_FAILURES
+                                    + " fois de suite : il est en pause. Vérifiez l'adresse"
+                                    + " appelée, puis réactivez-le dans Accès API.",
+                            "/pro/parametres/api"));
         }
     }
 
