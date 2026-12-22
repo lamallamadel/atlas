@@ -1,7 +1,7 @@
 import * as http from 'http';
 
 /**
- * Faux contrôle de fournisseur du brain (`POST /api/llm/check`) pour le parcours 31, sur le port de
+ * Faux contrôle de fournisseur du brain (`POST /api/llm/check`) pour le parcours 32, sur le port de
  * l'assistant (8095, voir application-e2e-h2-mock.yml). Une clé « sk-ant-bon » est acceptée ; une
  * autre est refusée avec le code du vrai brain. Le vrai contrôle est testé dans brain/tests/test_llm_check.py.
  */

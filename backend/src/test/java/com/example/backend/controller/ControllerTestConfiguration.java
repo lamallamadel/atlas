@@ -78,7 +78,11 @@ public class ControllerTestConfiguration {
     @Bean
     public ApiKeyAuthenticationFilter apiKeyAuthenticationFilter(
             ApiKeyService apiKeyService, ApiUsageTrackingService apiUsageTrackingService) {
-        return new ApiKeyAuthenticationFilter(apiKeyService, apiUsageTrackingService);
+        return new ApiKeyAuthenticationFilter(
+                apiKeyService,
+                apiUsageTrackingService,
+                org.mockito.Mockito.mock(
+                        com.example.backend.oauthapps.OAuthCallerResolver.class));
     }
 
     @Bean

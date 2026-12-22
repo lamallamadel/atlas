@@ -37,18 +37,40 @@ public class AssistantBrainClient {
             String text,
             @JsonProperty("tool_calls") List<ToolCall> toolCalls,
             @JsonProperty("tool_call_id") String toolCallId,
-            String content) {
+            String content,
+            List<Attachment> attachments) {
 
         static Message user(String text) {
-            return new Message("user", text, null, null, null);
+            return new Message("user", text, null, null, null, null);
+        }
+
+        static Message user(String text, List<Attachment> attachments) {
+            return new Message(
+                    "user",
+                    text,
+                    null,
+                    null,
+                    null,
+                    attachments == null || attachments.isEmpty() ? null : attachments);
         }
 
         static Message assistant(String text, List<ToolCall> calls) {
-            return new Message("assistant", text, calls, null, null);
+            return new Message("assistant", text, calls, null, null, null);
         }
 
         static Message tool(String callId, String content) {
-            return new Message("tool", null, null, callId, content);
+            return new Message("tool", null, null, callId, content, null);
+        }
+    }
+
+    /** Pièce jointe lue par le modèle pour cette question ; {@code data} en base64. */
+    public record Attachment(
+            String name, @JsonProperty("media_type") String mediaType, String data) {}
+
+    /** Le moteur réglé ne lit pas ces pièces jointes (PDF sans Claude, moteur de développement). */
+    public static class AttachmentUnsupported extends RuntimeException {
+        AttachmentUnsupported() {
+            super("ATTACHMENT_UNSUPPORTED");
         }
     }
 
@@ -68,6 +90,9 @@ public class AssistantBrainClient {
     private final RestTemplate rest;
     private final LlmBrainHeaders llmHeaders;
 
+    /** Suggestion au Tab : réponse en moins de 3 s, sinon on s'en passe. */
+    private final RestTemplate quick;
+
     public AssistantBrainClient(BrainProperties properties, LlmBrainHeaders llmHeaders) {
         this.properties = properties;
         this.llmHeaders = llmHeaders;
@@ -77,6 +102,34 @@ public class AssistantBrainClient {
         factory.setReadTimeout(
                 Duration.ofSeconds(Math.max(10, properties.getAssistant().getTimeoutSeconds())));
         this.rest = new RestTemplate(factory);
+        JdkClientHttpRequestFactory fast =
+                new JdkClientHttpRequestFactory(
+                        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
+        fast.setReadTimeout(Duration.ofSeconds(3));
+        this.quick = new RestTemplate(fast);
+    }
+
+    public record CompleteRequest(String text, String context) {}
+
+    public record CompleteResponse(String completion, String engine) {}
+
+    /** Suite proposée par le modèle pour la question tapée ; vide si le modèle ne répond pas. */
+    public Optional<String> complete(String text, String context) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-API-Key", properties.getAssistant().getApiKey());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            llmHeaders.apply(headers, TenantContext.getOrgId());
+            CompleteResponse r =
+                    quick.postForObject(
+                            properties.getAssistant().getBaseUrl() + "/api/assistant/complete",
+                            new HttpEntity<>(new CompleteRequest(text, context), headers),
+                            CompleteResponse.class);
+            return Optional.ofNullable(r).map(CompleteResponse::completion);
+        } catch (RuntimeException e) {
+            log.debug("Assistant : pas de suggestion du modèle ({})", e.getMessage());
+            return Optional.empty();
+        }
     }
 
     public Optional<TurnResponse> turn(TurnRequest request) {
@@ -100,6 +153,10 @@ public class AssistantBrainClient {
                     return Optional.empty();
                 }
             } catch (HttpStatusCodeException e) {
+                if (e.getStatusCode().value() == 422
+                        && e.getResponseBodyAsString().contains("ATTACHMENT_UNSUPPORTED")) {
+                    throw new AttachmentUnsupported();
+                }
                 log.warn("Assistant : brain répond {}", e.getStatusCode().value());
                 return Optional.empty();
             } catch (RuntimeException e) {

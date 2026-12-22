@@ -48,6 +48,8 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
         { path: 'notifications', label: 'Notifications', icon: 'bell' },
         { path: 'agenda', label: 'Agenda', icon: 'calendar' },
         { path: 'securite', label: 'Sécurité', icon: 'lock' },
+        // Applications tierces autorisées par le membre (SF-28).
+        { path: 'applications-autorisees', label: 'Applications autorisées', icon: 'check' },
       ],
     },
   ];
@@ -69,7 +71,10 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
   // MCP et IA (SF-29) : le fournisseur d'IA de l'agence, à l'administrateur et au manager.
   if (manager) plateforme.push({ path: 'mcp', label: 'MCP et IA', icon: 'code' });
   // Clés d'API et webhooks : elles ouvrent les données de l'agence, donc l'administrateur seul.
-  if (admin) plateforme.push({ path: 'api', label: 'Accès API', icon: 'code' });
+  if (admin) {
+    plateforme.push({ path: 'api', label: 'Accès API', icon: 'code' });
+    plateforme.push({ path: 'applications', label: 'Applications', icon: 'monitor' });
+  }
   groups.push({ label: 'Plateforme', links: plateforme });
   return groups;
 }

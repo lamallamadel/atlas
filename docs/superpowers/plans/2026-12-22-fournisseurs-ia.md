@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Migration : `V219__Llm_provider_config.sql` (V218 est la plus haute sur `master` ; vérifier à la fusion, car `feat/oauth-applications` réserve aussi V219).
+- Migration : `V221__Llm_provider_config.sql` (V219 et V220 prises sur `master`).
 - Portable H2/PostgreSQL : SQL standard, pas de `ON CONFLICT`, pas d'index partiel dans `migration/`.
 - Aucune clé dans une réponse, un journal, une URL ou un message d'erreur, y compris dans le texte d'une exception du fournisseur.
 - Adresse de fournisseur compatible : https uniquement, réseau interne refusé (`WebhookTargets`).
@@ -54,7 +54,7 @@ Tests : `backend/src/test/.../llm/LlmProviderServiceTest.java`, `LlmProviderReso
 ### Task 1 : Table, entité et inscription de la table non filtrée
 
 **Files:**
-- Create: `backend/src/main/resources/db/migration/V219__Llm_provider_config.sql`
+- Create: `backend/src/main/resources/db/migration/V221__Llm_provider_config.sql`
 - Create: `backend/src/main/java/com/example/backend/llm/LlmProvider.java`, `LlmProviderConfig.java`, `LlmProviderConfigRepository.java`
 - Modify: `backend/src/test/java/com/example/backend/security/UnfilteredEntities.java` (ajouter `llm_provider_config`, genre « plateforme et agence », protection « lecture par `orgId` explicite dans le service »)
 

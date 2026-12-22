@@ -11,6 +11,9 @@ public interface WebhookSubscriptionRepository
 
     List<WebhookSubscriptionEntity> findByOrgId(String orgId);
 
+    /** Abonnements créés par une autorisation d'application (SF-28, EX-OAU-019). */
+    List<WebhookSubscriptionEntity> findByOrgIdAndOauthGrantId(String orgId, Long oauthGrantId);
+
     List<WebhookSubscriptionEntity> findByOrgIdAndStatus(
             String orgId, WebhookSubscriptionEntity.WebhookStatus status);
 

@@ -255,7 +255,17 @@ public class SecurityConfig {
                             || path.startsWith("/api/v1/public/consent/"))) {
                 return null;
             }
-            return delegate.resolve(request);
+            String token = delegate.resolve(request);
+            // API publique : « Bearer » porte une clé d'API ou un jeton d'application (SF-28).
+            // Seul un jeton (trois parties) passe par la validation des jetons ; une clé va au
+            // filtre des clés.
+            if (token != null
+                    && path != null
+                    && path.startsWith("/api/public/v1/")
+                    && token.chars().filter(c -> c == '.').count() != 2) {
+                return null;
+            }
+            return token;
         };
     }
 

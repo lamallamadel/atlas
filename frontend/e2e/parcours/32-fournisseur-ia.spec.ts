@@ -2,7 +2,7 @@ import { fauxBrainLlm } from './faux-brain-llm';
 import { connecter, expect, sansViolationAxe, test } from './support';
 
 /**
- * Parcours 31 — Administrateur d'agence : il apporte sa propre clé pour Atlas IA. Une clé refusée
+ * Parcours 32 — Administrateur d'agence : il apporte sa propre clé pour Atlas IA. Une clé refusée
  * n'est pas enregistrée ; une clé acceptée l'est, est nettoyée des espaces collés, et ne se relit
  * jamais à l'écran ni dans l'API (SF-29, EX-IAF-002/003).
  */

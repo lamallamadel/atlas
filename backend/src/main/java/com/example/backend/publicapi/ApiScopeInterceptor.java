@@ -24,6 +24,27 @@ public class ApiScopeInterceptor implements HandlerInterceptor {
         if (!(handler instanceof HandlerMethod method)) {
             return true;
         }
+        // Jeton d'application (SF-28) : la route doit déclarer sa portée, et le jeton la porter.
+        Object oauthScopes =
+                request.getAttribute(com.example.backend.oauthapps.OAuthCaller.SCOPES_ATTRIBUTE);
+        if (oauthScopes instanceof Set<?> appScopes) {
+            com.example.backend.oauthapps.RequiresOAuthScope needed =
+                    AnnotatedElementUtils.findMergedAnnotation(
+                            method.getMethod(),
+                            com.example.backend.oauthapps.RequiresOAuthScope.class);
+            if (needed != null && appScopes.contains(needed.value())) {
+                return true;
+            }
+            refuse(
+                    response,
+                    "OAUTH_SCOPE_REQUIRED",
+                    needed == null
+                            ? "Cette route n'est pas ouverte aux applications."
+                            : "Cette application n'a pas l'accès « "
+                                    + needed.value().value()
+                                    + " » : demandez-le à l'utilisateur.");
+            return false;
+        }
         RequiresApiScope required = required(method);
         if (required == null) {
             return true;
@@ -32,15 +53,21 @@ public class ApiScopeInterceptor implements HandlerInterceptor {
         if (granted instanceof Set<?> scopes && scopes.contains(required.value())) {
             return true;
         }
+        refuse(
+                response,
+                "API_SCOPE_REQUIRED",
+                "Cette clé est en lecture seule : donnez-lui la portée écriture dans Paramètres →"
+                        + " Accès API.");
+        return false;
+    }
+
+    private static void refuse(HttpServletResponse response, String code, String message)
+            throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         response.getWriter()
-                .write(
-                        "{\"error\":\"API_SCOPE_REQUIRED\",\"message\":\"Cette clé est en lecture"
-                                + " seule : donnez-lui la portée écriture dans Paramètres → Accès"
-                                + " API.\"}");
-        return false;
+                .write("{\"error\":\"" + code + "\",\"message\":\"" + message + "\"}");
     }
 
     static RequiresApiScope required(HandlerMethod method) {

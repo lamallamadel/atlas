@@ -28,7 +28,7 @@ public class ApiIdempotency extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "api_key_id", nullable = false, updatable = false)
+    @Column(name = "api_key_id", updatable = false)
     private Long apiKeyId;
 
     @Column(name = "idempotency_key", nullable = false, length = 255, updatable = false)

@@ -63,15 +63,23 @@ public class PublicApiRateLimitFilter extends OncePerRequestFilter {
 
         Long apiKeyId = (Long) request.getAttribute("apiKeyId");
         Integer limit = (Integer) request.getAttribute(LIMIT_ATTRIBUTE);
+        // Application (SF-28) : un seau par application et par agence.
+        Object appId =
+                request.getAttribute(com.example.backend.oauthapps.OAuthCaller.APP_ATTRIBUTE);
+        String owner = null;
+        if (apiKeyId != null) {
+            owner = "api_key_" + apiKeyId;
+        } else if (appId != null) {
+            owner = "oauth_app_" + appId + "_" + request.getAttribute("orgId");
+        }
 
-        if (apiKeyId == null || limit == null) {
+        if (owner == null || limit == null) {
             filterChain.doFilter(request, response);
             return;
         }
 
         // La limite fait partie de la clé du seau : une limite changée repart d'un seau neuf.
-        Bucket bucket =
-                buckets.computeIfAbsent("api_key_" + apiKeyId + "_" + limit, k -> bucket(limit));
+        Bucket bucket = buckets.computeIfAbsent(owner + "_" + limit, k -> bucket(limit));
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
 
         response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
@@ -87,11 +95,13 @@ public class PublicApiRateLimitFilter extends OncePerRequestFilter {
                     .write(
                             "{\"error\":\"RATE_LIMITED\",\"message\":\"Limite de "
                                     + limit
-                                    + " requêtes par minute atteinte pour cette clé.\"}");
+                                    + " requêtes par minute atteinte pour cette clé ou"
+                                    + " application.\"}");
             return;
         }
 
-        if (ApiKeyLimitAlerts.crossesWarning(probe.getRemainingTokens(), limit)) {
+        if (apiKeyId != null
+                && ApiKeyLimitAlerts.crossesWarning(probe.getRemainingTokens(), limit)) {
             warn(request, apiKeyId, limit);
         }
         filterChain.doFilter(request, response);

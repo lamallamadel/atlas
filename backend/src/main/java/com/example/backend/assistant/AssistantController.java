@@ -26,7 +26,14 @@ public class AssistantController {
             Long conversationId,
             @NotBlank @Size(max = 4000) String text,
             @Valid PageRef page,
-            @Size(max = 5) List<@Valid PageRef> mentions) {}
+            @Size(max = 5) List<@Valid PageRef> mentions,
+            // Nombre et tailles vérifiés par AssistantAttachments : une erreur de validation ne
+            // doit
+            // jamais renvoyer ni journaliser le contenu d'un fichier.
+            List<AttachmentIn> attachments) {}
+
+    /** Pièce jointe : nom et contenu en base64 (PDF, JPEG, PNG ou WebP ; 10 Mo en tout). */
+    public record AttachmentIn(String name, String data) {}
 
     /** Confirmation d'une carte ; {@code text} : texte modifié (message, titre de tâche). */
     public record ConfirmRequest(@Size(max = 4096) String text) {}
@@ -40,18 +47,52 @@ public class AssistantController {
     private final AssistantSettings settings;
     private final AssistantToday today;
     private final AssistantSchedules schedules;
+    private final AssistantSuggest suggest;
 
     public AssistantController(
             AssistantService assistant,
             AssistantActions actions,
             AssistantSettings settings,
             AssistantToday today,
-            AssistantSchedules schedules) {
+            AssistantSchedules schedules,
+            AssistantSuggest suggest) {
         this.assistant = assistant;
         this.actions = actions;
         this.settings = settings;
         this.today = today;
         this.schedules = schedules;
+        this.suggest = suggest;
+    }
+
+    public record SettingsBody(
+            @jakarta.validation.constraints.NotNull AssistantSettings.SuggestionMode suggestions) {}
+
+    /** Réglages d'Atlas IA de l'agence (suggestion au Tab) ; {@code editable} : administrateur. */
+    @GetMapping("/settings")
+    public AssistantSettings.AgencySettings agencySettings() {
+        return settings.agencySettings();
+    }
+
+    @PutMapping("/settings")
+    public AssistantSettings.AgencySettings setAgencySettings(
+            @Valid @RequestBody SettingsBody body) {
+        return settings.setSuggestionMode(body.suggestions());
+    }
+
+    /**
+     * Suite proposée pour la question tapée (Tab pour l'accepter). {@code completion} null : rien à
+     * proposer. La page ouverte n'est donnée au modèle que si l'utilisateur peut la lire.
+     */
+    @GetMapping("/suggest")
+    public AssistantSuggest.Suggestion suggest(
+            @RequestParam @Size(max = 500) String text,
+            @RequestParam(required = false) String pageType,
+            @RequestParam(required = false) Long pageId) {
+        String label =
+                pageType == null || pageId == null
+                        ? null
+                        : assistant.pageLabelFor(new PageContext(pageType, pageId)).orElse(null);
+        return suggest.suggest(text.length() > 500 ? text.substring(0, 500) : text, label);
     }
 
     public record ScheduleSwitch(
@@ -139,6 +180,11 @@ public class AssistantController {
                         ? List.of()
                         : body.mentions().stream()
                                 .map(m -> new AssistantService.Mention(m.type(), m.id()))
+                                .toList(),
+                body.attachments() == null
+                        ? List.of()
+                        : body.attachments().stream()
+                                .map(a -> new AssistantAttachments.Incoming(a.name(), a.data()))
                                 .toList());
     }
 

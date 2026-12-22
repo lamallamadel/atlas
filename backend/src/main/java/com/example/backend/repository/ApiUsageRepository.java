@@ -11,6 +11,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ApiUsageRepository extends JpaRepository<ApiUsageEntity, Long> {
 
+    Optional<ApiUsageEntity> findByOauthAppIdAndUsageDateAndEndpoint(
+            Long oauthAppId, java.time.LocalDate usageDate, String endpoint);
+
     Optional<ApiUsageEntity> findByApiKeyIdAndUsageDateAndEndpoint(
             Long apiKeyId, LocalDate usageDate, String endpoint);
 

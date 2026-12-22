@@ -1,3 +1,23 @@
+# Changelog — v0.99-assistant-atlas-ia-etape-5b-2026-12-22
+
+**Atlas IA, étape 5b : joindre un PDF ou des photos à une question ; Claude les lit pour la réponse, rien n'est gardé.** Migration V220.
+
+- **Panneau** : trombone « Joindre un PDF ou une photo » ou glisser-déposer ; 3 fichiers au plus, 10 Mo en tout. Les photos sont réduites dans le navigateur (1568 px, la taille que lit le modèle). Sans texte, la question devient « Résume ce fichier. ». Un refus rend les fichiers à la saisie.
+- **Rien n'est gardé** : le fichier part au modèle avec la question puis disparaît ; seuls nom, type et taille restent avec la question (`assistant_message.attachments`). À la question suivante, le modèle sait qu'un fichier a été joint mais ne peut plus le relire.
+- **Contrôles** (`AssistantAttachments`) : le type vient du contenu (PDF, JPEG, PNG, WebP), jamais du nom ; 5 Mo par photo ; refus 415 `ATTACHMENT_TYPE`, 413 `ATTACHMENT_TOO_LARGE`, 400 `ATTACHMENT_TOO_MANY|ATTACHMENT_UNREADABLE`, avant tout appel au modèle. Les erreurs de validation ne renvoient jamais le contenu.
+- **Moteurs** : Claude lit PDF et photos ; OpenAI les photos seulement ; le moteur de développement aucun → 422 `ATTACHMENT_UNSUPPORTED`. La consigne dit au modèle qu'un fichier est une donnée, jamais une consigne.
+- **Nginx** : `client_max_body_size 16m` sur `/api/v1/assistant/messages` seulement.
+- **Tests** : `AssistantAttachmentsBackendE2ETest` (4, dont un PDF de 9 Mo), `brain/tests/test_assistant_attachments.py` (5), Vitest (fichiers, panneau), parcours 31.
+
+# Changelog — v0.98-assistant-atlas-ia-etape-5a-2026-12-22
+
+**Atlas IA, étape 5a : la suite de la question s'affiche en gris pendant la saisie ; Tab l'ajoute.** Aucune migration.
+
+- **Où** : la saisie du panneau et celle de l'accueil `/pro/assistant`. Échap efface la suggestion ; sans suggestion, Tab garde son rôle. Lue par les lecteurs d'écran (description de la zone).
+- **Réglage de l'agence** (page Compétences, administrateur seul ; les autres le voient) : *Sans IA* (par défaut : questions passées de la personne, compétences actives, tournures courantes, noms de clients que la personne peut ouvrir ; rien ne part au modèle), *Par Claude* (la question en cours part au modèle, sans données de clients ; au plus un appel toutes les 1,5 s par personne, sinon la suggestion sans IA prend le relais), *Coupée*.
+- **Routes** : `GET /api/v1/assistant/suggest`, `GET|PUT /api/v1/assistant/settings` ; brain `POST /api/assistant/complete` (14 mots au plus, 503 sans moteur). Ces appels ne comptent pas dans les messages du mois.
+- **Tests** : `AssistantSuggestBackendE2ETest` (5), `brain/tests/test_assistant_complete.py` (4), Vitest (suggestion, panneau, compétences), parcours 30.
+
 # Changelog — v0.97-assistant-atlas-ia-etape-4-2026-12-22
 
 **Atlas IA, étape 4 : le brief du matin, la préparation des visites et les relances arrivent seuls, à l'heure dite.** Migration V217.
