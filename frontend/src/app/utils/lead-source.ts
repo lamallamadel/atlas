@@ -9,6 +9,7 @@ const CODES: Record<string, string> = {
   PORTAIL: 'Portail Atlas',
   VITRINE: 'Site vitrine Atlas',
   BOURSE_MANDATS: 'Bourse aux mandats',
+  API: 'API publique',
   UNKNOWN: 'Non renseignée',
 };
 

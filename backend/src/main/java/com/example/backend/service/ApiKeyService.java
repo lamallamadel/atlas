@@ -31,6 +31,19 @@ public class ApiKeyService {
             ApiKeyEntity.ApiTier tier,
             String scopes,
             LocalDateTime expiresAt) {
+        return createApiKey(orgId, name, description, tier, scopes, expiresAt, null);
+    }
+
+    /** Clé avec sa propre limite par minute (SF-20) ; null = limite de son niveau. */
+    @Transactional
+    public ApiKeyCreateResult createApiKey(
+            String orgId,
+            String name,
+            String description,
+            ApiKeyEntity.ApiTier tier,
+            String scopes,
+            LocalDateTime expiresAt,
+            Integer requestsPerMinute) {
         String apiKey = generateApiKey();
         String keyPrefix = apiKey.substring(0, 12);
         String keyHash = passwordEncoder.encode(apiKey);
@@ -45,6 +58,7 @@ public class ApiKeyService {
         entity.setStatus(ApiKeyEntity.ApiKeyStatus.ACTIVE);
         entity.setScopes(scopes);
         entity.setExpiresAt(expiresAt);
+        entity.setRequestsPerMinute(requestsPerMinute);
 
         ApiKeyEntity saved = apiKeyRepository.save(entity);
 
@@ -87,6 +101,22 @@ public class ApiKeyService {
 
     public Optional<ApiKeyEntity> getApiKey(Long id, String orgId) {
         return apiKeyRepository.findById(id).filter(key -> key.getOrgId().equals(orgId));
+    }
+
+    /** Portée et limite d'une clé active de l'agence ; vide si la clé n'est pas la sienne. */
+    @Transactional
+    public Optional<ApiKeyEntity> updateApiKey(
+            Long id, String orgId, String scopes, Integer requestsPerMinute) {
+        return apiKeyRepository
+                .findById(id)
+                .filter(key -> key.getOrgId().equals(orgId))
+                .filter(key -> key.getStatus() == ApiKeyEntity.ApiKeyStatus.ACTIVE)
+                .map(
+                        key -> {
+                            key.setScopes(scopes);
+                            key.setRequestsPerMinute(requestsPerMinute);
+                            return apiKeyRepository.save(key);
+                        });
     }
 
     @Transactional

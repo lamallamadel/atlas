@@ -24,16 +24,22 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { UtilisationApiComponent } from './utilisation-api.component';
 
 /** Événements que le serveur envoie réellement (WebhookService). */
+/** Les événements qu'Atlas envoie vraiment (SF-20, lot 3.4). */
 export const WEBHOOK_EVENTS: { value: string; label: string }[] = [
   { value: 'dossier.created', label: 'Dossier créé' },
-  { value: 'dossier.updated', label: 'Dossier modifié' },
   { value: 'dossier.status_changed', label: 'Statut de dossier changé' },
   { value: 'message.received', label: 'Message reçu' },
-  { value: 'message.sent', label: 'Message envoyé' },
   { value: 'appointment.scheduled', label: 'Rendez-vous planifié' },
   { value: 'appointment.updated', label: 'Rendez-vous modifié' },
   { value: 'appointment.cancelled', label: 'Rendez-vous annulé' },
+  { value: 'annonce.published', label: 'Annonce publiée' },
 ];
+
+/** Événements proposés autrefois, qu'Atlas n'a jamais envoyés. */
+const NEVER_SENT: Record<string, string> = {
+  'dossier.updated': 'Dossier modifié (jamais envoyé)',
+  'message.sent': 'Message envoyé (jamais envoyé)',
+};
 
 const KEY_STATUS: Record<string, { label: string; status: DsBadgeStatus }> = {
   [ApiKeyStatus.ACTIVE]: { label: 'Active', status: 'success' },
@@ -103,6 +109,17 @@ export function webhookUrlError(url: string): string | null {
               <input class="ds-field__input" name="keyName" [(ngModel)]="keyName" maxlength="100" autocomplete="off"
                      placeholder="Ex. logiciel comptable" [attr.aria-invalid]="keyError() ? true : null" aria-describedby="key-error" />
             </label>
+            <fieldset class="api-scope">
+              <legend class="ds-field__label">Ce que la clé peut faire</legend>
+              <label><input type="radio" name="keyScope" value="READ" [checked]="!keyWrite()" (change)="keyWrite.set(false)"> Lire seulement</label>
+              <label><input type="radio" name="keyScope" value="WRITE" [checked]="keyWrite()" (change)="keyWrite.set(true)"> Lire et créer des leads et des notes</label>
+            </fieldset>
+            <label class="ds-field">
+              <span class="ds-field__label">Requêtes par minute</span>
+              <input class="ds-field__input api-number" type="number" inputmode="numeric" name="keyLimit" min="1" [max]="ceiling()"
+                     [(ngModel)]="keyLimit" aria-describedby="key-limit-help" />
+              <span id="key-limit-help" class="api-muted">Au plus {{ ceiling() }} par minute pour votre offre. Au-delà, les appels sont refusés jusqu’à la minute suivante.</span>
+            </label>
             @if (keyError()) { <p id="key-error" class="api-error" role="alert">{{ keyError() }}</p> }
             <div class="api-actions">
               <ds-button appWriteAction nativeType="submit" variant="marine" size="sm" [loading]="busy()">Créer la clé</ds-button>
@@ -137,15 +154,38 @@ export function webhookUrlError(url: string): string | null {
                     <strong>{{ k.name }}</strong>
                     <div class="api-muted"><code>{{ k.keyPrefix }}…</code> · créée le {{ k.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}
                       · {{ k.lastUsedAt ? 'dernier appel le ' + (k.lastUsedAt | date: 'd MMM y, HH:mm' : '' : 'fr-FR') : 'jamais utilisée' }}</div>
+                    <div class="api-muted" data-testid="api-key-scope">{{ k.canWrite ? 'Lecture et création' : 'Lecture seule' }}
+                      @if (k.requestsPerMinute) { · {{ k.requestsPerMinute }} requêtes par minute }</div>
                   </div>
                   <ds-badge [status]="keyStatus(k).status" size="sm">{{ keyStatus(k).label }}</ds-badge>
                 </div>
                 <div class="api-actions">
                   <ds-button variant="ghost" size="sm" (dsClick)="toggleUsage(k)" [attr.aria-expanded]="usageFor() === k.id">Utilisation</ds-button>
                   @if (k.status === 'ACTIVE' && revoking() !== k.id) {
+                    <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startEdit(k)" [attr.aria-expanded]="editing() === k.id">Modifier</ds-button>
                     <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="revoking.set(k.id)">Révoquer</ds-button>
                   }
                 </div>
+                @if (editing() === k.id) {
+                  <form class="api-form api-edit" (ngSubmit)="saveEdit(k)" [attr.aria-label]="'Modifier la clé ' + k.name">
+                    <fieldset class="api-scope">
+                      <legend class="ds-field__label">Ce que la clé peut faire</legend>
+                      <label><input type="radio" name="editScope" value="READ" [checked]="!editWrite()" (change)="editWrite.set(false)"> Lire seulement</label>
+                      <label><input type="radio" name="editScope" value="WRITE" [checked]="editWrite()" (change)="editWrite.set(true)"> Lire et créer des leads et des notes</label>
+                    </fieldset>
+                    <label class="ds-field">
+                      <span class="ds-field__label">Requêtes par minute</span>
+                      <input class="ds-field__input api-number" type="number" inputmode="numeric" name="editLimit" min="1" [max]="ceiling()"
+                             [(ngModel)]="editLimit" [attr.aria-describedby]="'edit-help-' + k.id" />
+                      <span [id]="'edit-help-' + k.id" class="api-muted">Au plus {{ ceiling() }} par minute pour votre offre.</span>
+                    </label>
+                    @if (editError()) { <p class="api-error" role="alert">{{ editError() }}</p> }
+                    <div class="api-actions">
+                      <ds-button appWriteAction nativeType="submit" variant="marine" size="sm" [loading]="busy()">Enregistrer</ds-button>
+                      <ds-button variant="ghost" size="sm" (dsClick)="editing.set(null)">Annuler</ds-button>
+                    </div>
+                  </form>
+                }
                 @if (revoking() === k.id) {
                   <div class="api-confirm" role="group" aria-label="Confirmer la révocation">
                     <p>Les outils qui l’utilisent perdront l’accès immédiatement. Une clé révoquée ne se réactive pas.</p>
@@ -217,7 +257,13 @@ export function webhookUrlError(url: string): string | null {
                 <div>
                   <strong>{{ h.name }}</strong> · {{ eventLabel(h.eventType) }}
                   <div class="api-muted"><code class="api-url">{{ h.url }}</code></div>
-                  <div class="api-muted">{{ h.successCount }} envoi{{ h.successCount > 1 ? 's' : '' }} réussi{{ h.successCount > 1 ? 's' : '' }}, {{ h.failureCount }} en échec depuis la création</div>
+                  <div class="api-muted">{{ h.successCount }} envoi{{ h.successCount > 1 ? 's' : '' }} réussi{{ h.successCount > 1 ? 's' : '' }}, {{ h.failureCount }} échec{{ h.failureCount > 1 ? 's' : '' }} depuis le dernier envoi réussi</div>
+                  @if (h.createdVia === 'API') {
+                    <div class="api-muted" data-testid="webhook-via-api">Créé par un outil avec sa clé d'API</div>
+                  }
+                  @if (h.status === 'PAUSED' && (h.consecutiveFailures ?? 0) >= 50) {
+                    <div class="api-muted" data-testid="webhook-paused-reason">Mis en pause après {{ h.consecutiveFailures }} échecs à la suite : vérifiez l'adresse, puis réactivez-le.</div>
+                  }
                 </div>
                 <ds-badge [status]="hookStatus(h).status" size="sm">{{ hookStatus(h).label }}</ds-badge>
               </div>
@@ -278,6 +324,9 @@ export function webhookUrlError(url: string): string | null {
     .api-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ds-space-3); }
     .api-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
     .api-form { display: grid; gap: var(--ds-space-3); max-width: 560px; }
+    .api-edit { margin-top: var(--ds-space-3); }
+    .api-scope { border: 0; margin: 0; padding: 0; display: grid; gap: var(--ds-space-1); font-size: var(--ds-text-sm); }
+    .api-number { max-width: 140px; }
     .api-error { margin: 0; color: var(--ds-error); font-size: var(--ds-text-sm); }
     .api-confirm { margin-top: var(--ds-space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
     .api-confirm p { margin: 0; flex-basis: 100%; font-size: var(--ds-text-sm); }
@@ -311,6 +360,14 @@ export class ApiAccessSettingsComponent {
   readonly usageFor = signal<number | null>(null);
   readonly usage = signal<{ requests: number; errors: number } | null>(null);
   keyName = '';
+  keyLimit: number | null = null;
+  readonly keyWrite = signal(false);
+  /** Plus haute limite par minute d'une clé de l'agence (60, 600 au palier Réseau). */
+  readonly ceiling = signal(60);
+  readonly editing = signal<number | null>(null);
+  readonly editWrite = signal(false);
+  readonly editError = signal<string | null>(null);
+  editLimit: number | null = null;
 
   readonly creatingHook = signal(false);
   readonly hookError = signal<string | null>(null);
@@ -325,6 +382,7 @@ export class ApiAccessSettingsComponent {
   constructor() {
     // Les clés servent aussi aux flux Mubawab et Avito : elles restent visibles sans le module.
     this.loadKeys();
+    this.api.getKeyLimits().subscribe({ next: (l) => this.ceiling.set(l.ceiling), error: () => undefined });
     effect(() => {
       if (this.publicApi() && !this.hooksRequested) {
         this.hooksRequested = true;
@@ -335,7 +393,7 @@ export class ApiAccessSettingsComponent {
 
   keyStatus(k: ApiKey) { return KEY_STATUS[k.status] ?? { label: k.status, status: 'neutral' as DsBadgeStatus }; }
   hookStatus(h: WebhookSubscription) { return HOOK_STATUS[h.status] ?? { label: h.status, status: 'neutral' as DsBadgeStatus }; }
-  eventLabel(e: string): string { return WEBHOOK_EVENTS.find((x) => x.value === e)?.label ?? e; }
+  eventLabel(e: string): string { return WEBHOOK_EVENTS.find((x) => x.value === e)?.label ?? NEVER_SENT[e] ?? e; }
   deliveryLabel(s: string): string { return DELIVERY_STATUS[s] ?? s; }
 
   private loadKeys(): void {
@@ -354,6 +412,8 @@ export class ApiAccessSettingsComponent {
 
   startKey(): void {
     this.keyName = '';
+    this.keyLimit = this.ceiling();
+    this.keyWrite.set(false);
     this.keyError.set(null);
     this.creatingKey.set(true);
   }
@@ -361,8 +421,14 @@ export class ApiAccessSettingsComponent {
   createKey(): void {
     const name = this.keyName.trim();
     if (!name) { this.keyError.set('Donnez un nom à la clé (l’outil qui l’utilisera).'); return; }
+    const limitError = this.limitError(this.keyLimit);
+    if (limitError) { this.keyError.set(limitError); return; }
     this.busy.set(true);
-    this.api.createApiKey({ name }).subscribe({
+    this.api.createApiKey({
+      name,
+      scopes: this.keyWrite() ? 'READ,WRITE' : 'READ',
+      requestsPerMinute: this.keyLimit ?? null,
+    }).subscribe({
       next: (k) => {
         this.busy.set(false);
         this.creatingKey.set(false);
@@ -371,6 +437,36 @@ export class ApiAccessSettingsComponent {
       },
       error: (err) => { this.busy.set(false); this.keyError.set(serverMessage(err, 'La clé n’a pas pu être créée.')); },
     });
+  }
+
+  startEdit(k: ApiKey): void {
+    this.revoking.set(null);
+    this.editWrite.set(!!k.canWrite);
+    this.editLimit = k.requestsPerMinute ? Math.min(k.requestsPerMinute, this.ceiling()) : this.ceiling();
+    this.editError.set(null);
+    this.editing.set(k.id);
+  }
+
+  saveEdit(k: ApiKey): void {
+    const limitError = this.limitError(this.editLimit);
+    if (limitError) { this.editError.set(limitError); return; }
+    this.busy.set(true);
+    this.api.updateApiKey(k.id, {
+      scopes: this.editWrite() ? 'READ,WRITE' : 'READ',
+      requestsPerMinute: this.editLimit ?? null,
+    }).subscribe({
+      next: () => { this.busy.set(false); this.editing.set(null); this.toasts.success('Clé modifiée'); this.loadKeys(); },
+      error: (err) => { this.busy.set(false); this.editError.set(serverMessage(err, 'La clé n’a pas pu être modifiée.')); },
+    });
+  }
+
+  /** Vide = le plafond ; sinon un nombre entier entre 1 et le plafond. */
+  private limitError(value: number | null): string | null {
+    if (value === null || value === undefined || (value as unknown) === '') return null;
+    const max = this.ceiling();
+    return Number.isInteger(value) && value >= 1 && value <= max
+      ? null
+      : `Choisissez une limite entre 1 et ${max} requêtes par minute.`;
   }
 
   copy(value: string): void {

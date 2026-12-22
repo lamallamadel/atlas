@@ -2,7 +2,6 @@ package com.example.backend.service;
 
 import com.example.backend.entity.ApiKeyEntity;
 import com.example.backend.entity.ApiUsageEntity;
-import com.example.backend.filter.PublicApiRateLimitFilter;
 import com.example.backend.repository.ApiUsageRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -123,7 +122,7 @@ public class ApiUsageStatsService {
                             k.getKeyPrefix(),
                             tier.name(),
                             k.getStatus() == null ? null : k.getStatus().name(),
-                            PublicApiRateLimitFilter.requestsPerMinute(tier),
+                            com.example.backend.publicapi.ApiKeyLimits.effective(k),
                             a.requests,
                             a.errors,
                             a.rateLimited,

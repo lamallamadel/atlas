@@ -58,7 +58,13 @@ public class TenantFilter extends OncePerRequestFilter {
             if ((orgId == null || orgId.trim().isEmpty()) && path.startsWith("/api/public/v1/")) {
                 // API publique : l'agence est celle de la clé (ApiKeyAuthenticationFilter), pas
                 // un en-tête. Avec l'en-tête, il doit désigner la même agence (403 sinon).
-                filterChain.doFilter(request, response);
+                // L'intercepteur des filtres pose l'agence de la clé : on l'efface à la fin, sinon
+                // l'appel suivant sur ce fil, d'une autre agence, serait refusé ou mal rangé.
+                try {
+                    filterChain.doFilter(request, response);
+                } finally {
+                    TenantContext.clear();
+                }
                 return;
             }
 

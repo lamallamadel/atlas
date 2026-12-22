@@ -52,6 +52,18 @@ public class ApiKeyEntity extends BaseEntity {
     @Column(name = "scopes", length = 1000)
     private String scopes;
 
+    /** Limite propre de la clé (SF-20) ; null = celle de son niveau, pour les clés d'avant. */
+    @Column(name = "requests_per_minute")
+    private Integer requestsPerMinute;
+
+    public Integer getRequestsPerMinute() {
+        return requestsPerMinute;
+    }
+
+    public void setRequestsPerMinute(Integer requestsPerMinute) {
+        this.requestsPerMinute = requestsPerMinute;
+    }
+
     public enum ApiKeyStatus {
         ACTIVE,
         REVOKED,

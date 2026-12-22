@@ -15,6 +15,17 @@ public class CreateApiKeyRequest {
 
     private String scopes;
 
+    /** Limite par minute de la clé (SF-20) ; vide = le plafond de l'agence. */
+    private Integer requestsPerMinute;
+
+    public Integer getRequestsPerMinute() {
+        return requestsPerMinute;
+    }
+
+    public void setRequestsPerMinute(Integer requestsPerMinute) {
+        this.requestsPerMinute = requestsPerMinute;
+    }
+
     private LocalDateTime expiresAt;
 
     public String getName() {

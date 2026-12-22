@@ -35,6 +35,15 @@ public class DeveloperPortalController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.example.backend.service.ApiUsageStatsService usageStats;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.publicapi.ApiKeyLimits keyLimits;
+
+    /** Portée et limite d'une clé (SF-20, EX-API-014 et 015). */
+    public record UpdateApiKeyRequest(String scopes, Integer requestsPerMinute) {}
+
+    /** Plafond de limite par minute des clés de l'agence : 60, 600 pour le palier Réseau. */
+    public record KeyLimits(int ceiling) {}
+
     public DeveloperPortalController(
             ApiKeyService apiKeyService,
             WebhookService webhookService,
@@ -59,8 +68,9 @@ public class DeveloperPortalController {
                         com.example.backend.util.CurrentUser.hasAnyRole("SUPER_ADMIN")
                                 ? request.getTier()
                                 : com.example.backend.entity.ApiKeyEntity.ApiTier.FREE,
-                        request.getScopes(),
-                        request.getExpiresAt());
+                        scopesOf(request.getScopes()),
+                        request.getExpiresAt(),
+                        limitOf(orgId, request.getRequestsPerMinute()));
 
         ApiKeyResponse response = ApiKeyResponse.from(result.getEntity());
         response.setPlainTextKey(result.getPlainTextKey());
@@ -91,6 +101,47 @@ public class DeveloperPortalController {
                 .map(ApiKeyResponse::from)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/api-keys/{id}")
+    @Operation(summary = "Update API key", description = "Change an API key's scope and limit")
+    public ResponseEntity<ApiKeyResponse> updateApiKey(
+            @PathVariable Long id, @RequestBody UpdateApiKeyRequest request) {
+        String orgId = currentOrg();
+        return apiKeyService
+                .updateApiKey(
+                        id,
+                        orgId,
+                        scopesOf(request.scopes()),
+                        limitOf(orgId, request.requestsPerMinute()))
+                .map(ApiKeyResponse::from)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/api-keys/limits")
+    @Operation(summary = "API key limits", description = "Highest per-minute limit of a key")
+    public KeyLimits keyLimits() {
+        return new KeyLimits(keyLimits.ceiling(currentOrg()));
+    }
+
+    private static String scopesOf(String requested) {
+        try {
+            return com.example.backend.publicapi.ApiScope.format(
+                    com.example.backend.publicapi.ApiScope.parse(requested));
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    private Integer limitOf(String orgId, Integer requested) {
+        try {
+            return keyLimits.choose(orgId, requested);
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @DeleteMapping("/api-keys/{id}")

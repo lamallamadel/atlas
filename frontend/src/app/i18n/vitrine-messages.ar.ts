@@ -771,8 +771,15 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
     'يُستورَد عملاؤكم المحتملون من ملف CSV. وتُصدَّر قائمة العملاء المحتملين ومجموع بيانات الوكالة.',
   'La page Changer d’outil donne la marche à suivre et le modèle de fichier.':
     'تقدّم صفحة «تغيير الأداة» الخطوات المتبعة ونموذج الملف.',
-  'Une API pour relier vos propres outils aux dossiers de l’agence.':
-    'واجهة برمجية لربط أدواتكم الخاصة بملفات الوكالة.',
+  'API et webhooks': 'واجهة برمجية وwebhooks',
+  'Vos propres outils': 'أدواتكم الخاصة',
+  'Le site de l’agence ou un outil d’automatisation crée des leads dans Atlas, lit les annonces publiées et les rendez-vous, et reçoit les nouveaux dossiers, messages et rendez-vous dès qu’ils arrivent.':
+    'يُنشئ موقع الوكالة أو أداة أتمتة عملاء محتملين في Atlas، ويقرأ الإعلانات المنشورة والمواعيد، ويتلقى الملفات والرسائل والمواعيد الجديدة فور وصولها.',
+  'L’administrateur crée une clé et ses webhooks dans Paramètres → Accès API.':
+    'يُنشئ المسؤول مفتاحًا وwebhooks الخاصة به من \u2068Paramètres → Accès API\u2069.',
+  'Lire la documentation de l’API': 'قراءة توثيق الواجهة البرمجية (بالفرنسية)',
+  'Documentation de l’API': 'توثيق الواجهة البرمجية (بالفرنسية)',
+  'Accès API et webhooks': 'الوصول إلى الواجهة البرمجية وwebhooks',
   'La publication directe sur Facebook ou Instagram.': 'النشر المباشر على Facebook أو Instagram.',
   'Le lien avec un logiciel de comptabilité.': 'الربط ببرنامج محاسبة.',
   'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda et vos fichiers Excel ou CSV.':
@@ -840,11 +847,14 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
 
 export const VITRINE_AR: Record<string, string> = { ...VITRINE_PAGES_AR, ...VITRINE_RESSOURCES_AR };
 
+/** Documentation de l'API pour les développeurs (SF-20, EX-API-016) : en français. */
+export const API_DOC_SLUG = 'api';
+
 /**
  * Pages de la vitrine qui restent en français : les pages légales, tant que leur texte n'est pas
- * validé (même liste que LEGAL_DOCS, vérifiée par un test).
+ * validé (même liste que LEGAL_DOCS, vérifiée par un test), et la documentation de l'API.
  */
-export const VITRINE_FRENCH_ONLY_SLUGS: readonly string[] = LEGAL_SLUGS;
+export const VITRINE_FRENCH_ONLY_SLUGS: readonly string[] = [...LEGAL_SLUGS, API_DOC_SLUG];
 
 /** Vrai si l'adresse est une page de la vitrine traduite en arabe. */
 export function isVitrineArabicPage(url: string): boolean {

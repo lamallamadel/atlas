@@ -21,18 +21,22 @@ public class WebConfig implements WebMvcConfigurer {
             suspensionGuardProvider;
     private final ObjectProvider<com.example.backend.platform.SupportAccessGuard>
             supportGuardProvider;
+    private final ObjectProvider<com.example.backend.publicapi.ApiScopeInterceptor>
+            apiScopeProvider;
 
     public WebConfig(
             ObjectProvider<HibernateFilterInterceptor> interceptorProvider,
             ObjectProvider<RequiresFeatureInterceptor> featureInterceptorProvider,
             ObjectProvider<com.example.backend.billing.SubscriptionGuard> subscriptionGuardProvider,
             ObjectProvider<com.example.backend.platform.SuspensionGuard> suspensionGuardProvider,
-            ObjectProvider<com.example.backend.platform.SupportAccessGuard> supportGuardProvider) {
+            ObjectProvider<com.example.backend.platform.SupportAccessGuard> supportGuardProvider,
+            ObjectProvider<com.example.backend.publicapi.ApiScopeInterceptor> apiScopeProvider) {
         this.interceptorProvider = interceptorProvider;
         this.featureInterceptorProvider = featureInterceptorProvider;
         this.subscriptionGuardProvider = subscriptionGuardProvider;
         this.suspensionGuardProvider = suspensionGuardProvider;
         this.supportGuardProvider = supportGuardProvider;
+        this.apiScopeProvider = apiScopeProvider;
     }
 
     @Override
@@ -46,6 +50,12 @@ public class WebConfig implements WebMvcConfigurer {
         RequiresFeatureInterceptor features = featureInterceptorProvider.getIfAvailable();
         if (features != null) {
             registry.addInterceptor(features);
+        }
+        // API publique : portée lecture ou écriture de la clé (SF-20, EX-API-015).
+        com.example.backend.publicapi.ApiScopeInterceptor apiScope =
+                apiScopeProvider.getIfAvailable();
+        if (apiScope != null) {
+            registry.addInterceptor(apiScope).addPathPatterns("/api/public/v1/**");
         }
         // Équipe Atlas dans une agence : accès support ouvert, en lecture seule.
         com.example.backend.platform.SupportAccessGuard support =

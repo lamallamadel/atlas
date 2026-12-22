@@ -16,6 +16,26 @@ public class ApiKeyResponse {
     private LocalDateTime expiresAt;
     private LocalDateTime createdAt;
     private String plainTextKey;
+    /** Limite par minute appliquée à la clé (la sienne, ou celle de son ancien niveau). */
+    private Integer requestsPerMinute;
+    /** Vrai si la clé peut créer (leads, notes) ; sinon lecture seule. */
+    private boolean canWrite;
+
+    public Integer getRequestsPerMinute() {
+        return requestsPerMinute;
+    }
+
+    public void setRequestsPerMinute(Integer requestsPerMinute) {
+        this.requestsPerMinute = requestsPerMinute;
+    }
+
+    public boolean isCanWrite() {
+        return canWrite;
+    }
+
+    public void setCanWrite(boolean canWrite) {
+        this.canWrite = canWrite;
+    }
 
     public static ApiKeyResponse from(ApiKeyEntity entity) {
         ApiKeyResponse response = new ApiKeyResponse();
@@ -25,7 +45,12 @@ public class ApiKeyResponse {
         response.setKeyPrefix(entity.getKeyPrefix());
         response.setStatus(entity.getStatus());
         response.setTier(entity.getTier());
-        response.setScopes(entity.getScopes());
+        java.util.Set<com.example.backend.publicapi.ApiScope> scopes =
+                com.example.backend.publicapi.ApiScope.of(entity.getScopes());
+        response.setScopes(com.example.backend.publicapi.ApiScope.format(scopes));
+        response.setCanWrite(scopes.contains(com.example.backend.publicapi.ApiScope.WRITE));
+        response.setRequestsPerMinute(
+                com.example.backend.publicapi.ApiKeyLimits.effective(entity));
         response.setLastUsedAt(entity.getLastUsedAt());
         response.setExpiresAt(entity.getExpiresAt());
         response.setCreatedAt(entity.getCreatedAt());

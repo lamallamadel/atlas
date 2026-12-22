@@ -12,8 +12,10 @@ import { vitrinePageMeta } from '../shared/page-meta';
  *   Paramètres → Intégrations) ;
  * - agenda : abonnement iCal (carte « Mon agenda ») ; connexion directe Google / Microsoft
  *   (`calendar/`) seulement quand elle est activée pour l'agence ;
- * - l'API publique (clés, /api/public/v1/dossiers, webhooks) est coupée au lancement
- *   (`addon.public_api` désactivé par défaut, décision du 2026-12-14) : elle n'est pas présentée ;
+ * - l'API publique (`publicapi/`, SF-20) : clés dans Paramètres → Accès API, leads, notes, lecture
+ *   des annonces et rendez-vous, webhooks ; ouverte à toutes les agences depuis le lot 3.5
+ *   (EX-API-017), documentée sur `/biz/api`. Les applications Zapier et Make n'existent pas encore :
+ *   elles ne sont pas nommées ;
  * - fichiers : import de leads en CSV, export des leads et export complet de l'agence.
  */
 @Component({
@@ -53,6 +55,13 @@ export class IntegrationsComponent {
       help: { label: 'Voir vos rendez-vous dans votre agenda', route: '/biz/aide/agenda' },
     },
     {
+      name: 'API et webhooks',
+      kind: 'Vos propres outils',
+      what: 'Le site de l’agence ou un outil d’automatisation crée des leads dans Atlas, lit les annonces publiées et les rendez-vous, et reçoit les nouveaux dossiers, messages et rendez-vous dès qu’ils arrivent.',
+      setup: 'L’administrateur crée une clé et ses webhooks dans Paramètres → Accès API.',
+      help: { label: 'Lire la documentation de l’API', route: '/biz/api' },
+    },
+    {
       name: 'Excel et CSV',
       kind: 'Fichiers',
       what: 'Vos leads s’importent depuis un fichier CSV. La liste des leads et l’ensemble des données de l’agence s’exportent.',
@@ -63,7 +72,6 @@ export class IntegrationsComponent {
 
   /** Ce qui n'existe pas encore, dit tel quel. */
   readonly notYet = [
-    'Une API pour relier vos propres outils aux dossiers de l’agence.',
     'La publication directe sur Facebook ou Instagram.',
     'Le lien avec un logiciel de comptabilité.',
   ];

@@ -68,6 +68,14 @@ public class WebhookSubscriptionEntity extends BaseEntity {
     @Column(name = "success_count")
     private Integer successCount = 0;
 
+    /** {@code UI} (écran Accès API) ou {@code API} (abonnement d'un outil par sa clé, SF-20). */
+    @Column(name = "created_via", nullable = false, length = 10)
+    private String createdVia = "UI";
+
+    /** Échecs de livraison à la suite ; 50 mettent l'abonnement en pause (R-API-07). */
+    @Column(name = "consecutive_failures", nullable = false)
+    private Integer consecutiveFailures = 0;
+
     public enum WebhookStatus {
         ACTIVE,
         PAUSED,
@@ -235,5 +243,21 @@ public class WebhookSubscriptionEntity extends BaseEntity {
 
     public void setSuccessCount(Integer successCount) {
         this.successCount = successCount;
+    }
+
+    public String getCreatedVia() {
+        return createdVia;
+    }
+
+    public void setCreatedVia(String createdVia) {
+        this.createdVia = createdVia;
+    }
+
+    public Integer getConsecutiveFailures() {
+        return consecutiveFailures == null ? 0 : consecutiveFailures;
+    }
+
+    public void setConsecutiveFailures(Integer consecutiveFailures) {
+        this.consecutiveFailures = consecutiveFailures;
     }
 }

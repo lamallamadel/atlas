@@ -91,8 +91,9 @@ describe('Vitrine en arabe', () => {
     expect(isVitrineArabicPage('/annonces')).toBe(false);
   });
 
-  it('laisse en français exactement les pages légales', () => {
-    expect([...VITRINE_FRENCH_ONLY_SLUGS].sort()).toEqual(LEGAL_DOCS.map(d => d.slug).sort());
+  it('laisse en français exactement les pages légales et la documentation de l’API', () => {
+    expect([...VITRINE_FRENCH_ONLY_SLUGS].sort()).toEqual([...LEGAL_DOCS.map(d => d.slug), 'api'].sort());
+    expect(isVitrineArabicPage('/biz/api')).toBe(false);
   });
 
   it('ne définit pas deux fois la même clé dans les pages et les ressources', () => {

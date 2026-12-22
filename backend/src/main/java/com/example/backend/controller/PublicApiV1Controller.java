@@ -69,7 +69,8 @@ public class PublicApiV1Controller {
     @Operation(summary = "List dossiers", description = "Retrieve a paginated list of dossiers")
     public ResponseEntity<Page<DossierResponse>> listDossiers(
             @RequestAttribute("orgId") String orgId, Pageable pageable) {
-        // Module API publique (coupé par défaut) ; les flux Mubawab et Avito n'en dépendent pas.
+        // Module API publique (actif par défaut depuis SF-20, lot 3.5) ; les flux Mubawab et Avito
+        // n'en dépendent pas.
         entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
         // Set orgId in tenant context for service layer
         TenantContext.setOrgId(orgId);

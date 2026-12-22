@@ -176,6 +176,18 @@ public class AnnoncePublicationService {
             meta(annonce).remove(META_SUSPENSION);
         }
         annonce.setStatus(option.targetStatus());
+        if (T_PUBLISH.equals(transitionCode) && annonce.getId() != null) {
+            java.util.Map<String, Object> data = new java.util.LinkedHashMap<>();
+            data.put("annonceId", annonce.getId());
+            data.put("title", annonce.getTitle());
+            data.put("type", annonce.getType() == null ? null : annonce.getType().name());
+            data.put("city", annonce.getCity());
+            data.put("price", annonce.getPrice());
+            com.example.backend.publicapi.ApiEvents.emit(
+                    annonce.getOrgId(),
+                    com.example.backend.publicapi.ApiEvent.ANNONCE_PUBLISHED,
+                    data);
+        }
     }
 
     /** Ce qui empêche de publier l'annonce dans son état actuel. */

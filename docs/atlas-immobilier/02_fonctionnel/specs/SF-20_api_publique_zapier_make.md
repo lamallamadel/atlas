@@ -35,7 +35,7 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 - Vague B2 : création de leads ; ajout d'une note à un dossier ; lecture des annonces publiées et des rendez-vous ; déclenchement réel des événements ; abonnement et désabonnement programmatiques aux webhooks (attendus par Zapier) ; limites par clé ; documentation publique ; activation de `addon.public_api` par défaut ; retour d'« Accès API » sur la vitrine.
 - Vague C : application Atlas sur Zapier (déclencheurs et actions ci-dessous) et sur Make, d'abord en accès sur invitation, puis publiques après la revue de chaque plateforme.
 
-**Exclu :** modification ou suppression de dossiers par l'API (à rediscuter) ; accès aux e-mails et documents des dossiers ; écriture dans les annonces ; OAuth pour les applications tierces (la clé d'API suffit pour Zapier et Make).
+**Exclu :** modification ou suppression de dossiers par l'API (à rediscuter) ; accès aux e-mails et documents des dossiers ; écriture dans les annonces ; OAuth pour les applications tierces (la clé d'API suffit pour Zapier et Make ; OAuth est spécifié à part dans SF-28).
 
 ## 4. Exigences et parcours
 
@@ -43,17 +43,17 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-API-007 | `POST /api/public/v1/leads` doit créer un dossier « Nouveau » avec au moins un nom et un téléphone ou un e-mail, une source et, au choix, une annonce, un message et un consentement ; il suit les règles d'attribution de l'agence. | À faire |
-| EX-API-008 | La création de lead doit être idempotente : la même clé d'idempotence envoyée deux fois en 24 heures ne crée qu'un dossier. | À faire |
-| EX-API-009 | Un lead dont le téléphone ou l'e-mail correspond à un dossier ouvert de l'agence doit être ajouté à ce dossier comme nouvelle demande, sans créer de doublon. | À faire |
-| EX-API-010 | `POST /api/public/v1/dossiers/{id}/notes` doit ajouter une note à l'historique du dossier, signée du nom de la clé. | À faire |
-| EX-API-011 | L'API doit permettre de lire les annonces publiées de l'agence et ses rendez-vous, avec pagination et filtre par date de modification. | À faire |
-| EX-API-012 | Les événements `dossier.created`, `dossier.status_changed`, `appointment.scheduled`, `appointment.updated`, `appointment.cancelled`, `message.received` et `annonce.published` doivent réellement partir vers les abonnements de l'agence, par la file commune (outbox). | À faire |
-| EX-API-013 | Un outil tiers doit pouvoir s'abonner et se désabonner à un événement par l'API, avec sa clé (`POST` et `DELETE /api/public/v1/webhooks`). | À faire |
-| EX-API-014 | Chaque clé doit avoir sa propre limite de débit, et chaque réponse doit indiquer la limite et le reste (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` sur 429). | À faire |
-| EX-API-015 | Une clé doit pouvoir être limitée en lecture seule ou en lecture et création. | À faire |
-| EX-API-016 | La documentation de l'API doit être publique, en français, avec un exemple par route et le format de chaque événement (complète EX-API-006). | À faire |
-| EX-API-017 | Une fois l'API prête, `addon.public_api` doit être actif par défaut pour toutes les agences et « Accès API » doit revenir sur la vitrine. | À faire |
+| EX-API-007 | `POST /api/public/v1/leads` doit créer un dossier « Nouveau » avec au moins un nom et un téléphone ou un e-mail, une source et, au choix, une annonce, un message et un consentement ; il suit les règles d'attribution de l'agence. | Fait (lot 3.2) |
+| EX-API-008 | La création de lead doit être idempotente : la même clé d'idempotence envoyée deux fois en 24 heures ne crée qu'un dossier. | Fait (lot 3.2 : en-tête `Idempotency-Key`) |
+| EX-API-009 | Un lead dont le téléphone ou l'e-mail correspond à un dossier ouvert de l'agence doit être ajouté à ce dossier comme nouvelle demande, sans créer de doublon. | Fait (lot 3.2 : la demande devient une note du dossier ouvert) |
+| EX-API-010 | `POST /api/public/v1/dossiers/{id}/notes` doit ajouter une note à l'historique du dossier, signée du nom de la clé. | Fait (lot 3.2) |
+| EX-API-011 | L'API doit permettre de lire les annonces publiées de l'agence et ses rendez-vous, avec pagination et filtre par date de modification. | Fait (lot 3.3 : `GET /annonces`, `GET /appointments`, `updatedSince`) |
+| EX-API-012 | Les événements `dossier.created`, `dossier.status_changed`, `appointment.scheduled`, `appointment.updated`, `appointment.cancelled`, `message.received` et `annonce.published` doivent réellement partir vers les abonnements de l'agence, par la file commune (outbox). | Fait (lot 3.4 : mis en file après le commit, envoyés par `WebhookRetryWorker` toutes les 10 s) |
+| EX-API-013 | Un outil tiers doit pouvoir s'abonner et se désabonner à un événement par l'API, avec sa clé (`POST` et `DELETE /api/public/v1/webhooks`). | Fait (lot 3.4 : aussi `GET /webhooks` ; une clé ne voit que les abonnements créés par l'API) |
+| EX-API-014 | Chaque clé doit avoir sa propre limite de débit, et chaque réponse doit indiquer la limite et le reste (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After` sur 429). | Fait (lot 3.1) |
+| EX-API-015 | Une clé doit pouvoir être limitée en lecture seule ou en lecture et création. | Fait (lot 3.1 : portée contrôlée ; les routes de création arrivent au lot 3.2) |
+| EX-API-016 | La documentation de l'API doit être publique, en français, avec un exemple par route et le format de chaque événement (complète EX-API-006). | Fait (lot 3.5 : page publique `/biz/api`, `pages/vitrine/api-doc/` ; en français seulement) |
+| EX-API-017 | Une fois l'API prête, `addon.public_api` doit être actif par défaut pour toutes les agences et « Accès API » doit revenir sur la vitrine. | Fait (lot 3.5 : `addon.public_api` retiré de `atlas.features.off-by-default` ; carte « API et webhooks » sur `/biz/integrations`, ligne « Accès API et webhooks » au tableau des tarifs ; Zapier et Make ne sont pas nommés tant que leurs applications n'existent pas) |
 
 ### Zapier et Make
 
@@ -86,7 +86,7 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 
 ## 6. Modèle de données
 
-Existant : `api_key`, `api_usage`, `webhook_subscription`, `webhook_delivery`, `rate_limit_tier`. À ajouter : sur `api_key`, `scopes` (`READ`, `WRITE`) et `requests_per_minute` ; table `api_idempotency` (clé, agence, réponse, 24 heures) ; sur `webhook_subscription`, `created_via` (`UI` ou `API`) et `consecutive_failures`.
+Existant : `api_key`, `api_usage`, `webhook_subscription`, `webhook_delivery`, `rate_limit_tier`. Ajouté par `V218__Public_api_keys_and_webhooks.sql` (la portée reste dans la colonne `scopes` existante, `READ` ou `READ,WRITE`) : sur `api_key`, `scopes` (`READ`, `WRITE`) et `requests_per_minute` ; table `api_idempotency` (clé, agence, réponse, 24 heures) ; sur `webhook_subscription`, `created_via` (`UI` ou `API`) et `consecutive_failures`.
 
 ## 7. Rôles et droits
 
@@ -131,12 +131,12 @@ Les clés donnent accès à des données personnelles : affichées une seule foi
 
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
-| CA-API-001 | EX-API-007 | Étant donné une clé `WRITE`, quand on envoie un lead avec nom et téléphone, alors un dossier « Nouveau » de l'agence est créé et attribué. | Sans test |
-| CA-API-002 | EX-API-008 | Étant donné la même clé d'idempotence envoyée deux fois, alors un seul dossier existe. | Sans test |
-| CA-API-003 | EX-API-009 | Étant donné un dossier ouvert avec `+212611111111`, quand un lead arrive avec ce numéro, alors la réponse est 200 et aucun dossier n'est créé. | Sans test |
-| CA-API-004 | EX-API-012 | Étant donné un abonnement à `dossier.created`, quand un agent crée un dossier dans l'application, alors une livraison part vers l'adresse abonnée. | Sans test |
-| CA-API-005 | EX-API-014 | Étant donné une clé limitée à 60 requêtes par minute, quand la 61e arrive, alors la réponse est 429 avec `Retry-After`. | Sans test |
-| CA-API-006 | EX-API-015 | Étant donné une clé `READ`, quand elle crée un lead, alors la réponse est 403. | Sans test |
+| CA-API-001 | EX-API-007 | Étant donné une clé `WRITE`, quand on envoie un lead avec nom et téléphone, alors un dossier « Nouveau » de l'agence est créé et attribué. | `PublicApiLeadsBackendE2ETest` (création ; l'attribution passe par `LeadRoutingService`, testé à part) |
+| CA-API-002 | EX-API-008 | Étant donné la même clé d'idempotence envoyée deux fois, alors un seul dossier existe. | `PublicApiLeadsBackendE2ETest` |
+| CA-API-003 | EX-API-009 | Étant donné un dossier ouvert avec `+212611111111`, quand un lead arrive avec ce numéro, alors la réponse est 200 et aucun dossier n'est créé. | `PublicApiLeadsBackendE2ETest` |
+| CA-API-004 | EX-API-012 | Étant donné un abonnement à `dossier.created`, quand un agent crée un dossier dans l'application, alors une livraison part vers l'adresse abonnée. | `PublicApiEventsBackendE2ETest` (livraison mise en file ; dossier enregistré hors écran) |
+| CA-API-005 | EX-API-014 | Étant donné une clé limitée à 60 requêtes par minute, quand la 61e arrive, alors la réponse est 429 avec `Retry-After`. | `PublicApiKeyLimitsBackendE2ETest` (clé limitée à 3) |
+| CA-API-006 | EX-API-015 | Étant donné une clé `READ`, quand elle crée un lead, alors la réponse est 403. | `PublicApiLeadsBackendE2ETest`, `ApiKeyScopeAndAlertTest` |
 | CA-ZAP-001 | EX-ZAP-002, EX-API-013 | Étant donné un scénario Zapier activé sur « Nouveau dossier », alors un abonnement `created_via=API` existe ; désactivé, il disparaît. | Sans test |
 
 ## 13. Indicateurs
@@ -148,6 +148,6 @@ Agences avec une clé active ; leads créés par l'API par semaine et par source
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
 | D-API-01 | Avancer l'API publique pour Zapier et Make | Décidé (Should au lancement) | 2026-12-15 | Adel |
-| D-API-02 | À quel palier l'API est-elle ouverte ? (question de SF-12) | Proposition : tous les paliers, limite plus haute pour Réseau | — | À décider |
-| D-API-03 | Limite de débit par défaut d'une clé | Proposition : 60 requêtes par minute, 600 pour Réseau | — | À décider |
+| D-API-02 | À quel palier l'API est-elle ouverte ? (question de SF-12) | Tous les paliers, limite plus haute pour Réseau | 2026-12-22 | Adel |
+| D-API-03 | Limite de débit par défaut d'une clé | 60 requêtes par minute, 600 pour Réseau ; l'administrateur peut la baisser par clé, jamais la dépasser | 2026-12-22 | Adel |
 | D-API-04 | Publier l'application Zapier dans l'annuaire public dès la vague C, ou la garder sur invitation jusqu'à 10 agences utilisatrices ? | Proposition : sur invitation d'abord | — | À décider |

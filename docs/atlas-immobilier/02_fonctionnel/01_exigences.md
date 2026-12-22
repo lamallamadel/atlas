@@ -42,6 +42,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | API publique (pour Zapier, Make et les outils des agences) | API | SF-12, SF-20 | Should (décidé le 2026-12-15 ; était Won't) | EX-API-001 à 017 | EX-API-006, création de leads et événements leads, rendez-vous et annonces, limites par clé, option `addon.public_api` à activer par défaut une fois prête, « Accès API » à remettre sur la vitrine |
 | Application mobile | — | — | Won't (masquée) | — | — |
 | Applications Zapier et Make | ZAP | SF-20 | Won't au lancement : vague C, juillet à septembre 2027 (décidé le 2026-12-15) | EX-ZAP-001 à 006 | — |
+| Applications tierces et OAuth (Authorization Code, Client Credentials, extensions d'écran) | OAU | SF-28 | À décider (brouillon du 2026-12-22, D-OAU-07) | EX-OAU-001 à 021 | Tout |
 | HubSpot (import puis envoi au fil de l'eau) | HUB | SF-21 | Won't au lancement : vague C | EX-HUB-001 à 010 | — |
 | Google Sheets | SHT | SF-22 | Won't au lancement : vague C | EX-SHT-001 à 007 | — |
 | Slack et Microsoft Teams | COL | SF-23 | Won't au lancement : vague C | EX-COL-001 à 007 | — |
