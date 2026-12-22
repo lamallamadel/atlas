@@ -1,16 +1,17 @@
 import * as http from 'http';
 
 /**
- * Faux modèle de l'assistant Atlas IA pour le parcours 26 (port 8095, voir
+ * Faux modèle de l'assistant Atlas IA pour les parcours 26 et 27 (port 8095, voir
  * application-e2e-h2-mock.yml). À une question, il demande l'outil `chercher_dossiers` avec le nom
- * cité entre guillemets ; au résultat de l'outil, il répond avec un lien vers le premier dossier
- * trouvé. Il garde chaque tour reçu, pour vérifier ce qu'Atlas lui envoie. Le vrai tour est testé
- * dans brain/tests/test_assistant.py.
+ * cité entre guillemets (ou prend le dossier cité avec @, donné dans le contexte). Si la question
+ * parle de visite ou de tâche, il propose ensuite la carte (`proposer_rendez_vous` demain à 10 h,
+ * `proposer_tache`) ; sinon il répond avec un lien vers le dossier. Il garde chaque tour reçu. Le
+ * vrai tour est testé dans brain/tests/test_assistant.py.
  */
 interface Turn {
   messages: { role: string; text?: string; content?: string }[];
   tools: { name: string }[];
-  context: Record<string, string>;
+  context: string;
 }
 export interface FauxAssistant { turns: Turn[]; close: () => Promise<void> }
 
@@ -25,13 +26,30 @@ export async function fauxBrainAssistant(port = 8095): Promise<FauxAssistant> {
       if (req.url !== '/api/assistant/turn') return json(404, {});
       const turn = JSON.parse(body) as Turn;
       turns.push(turn);
-      const last = turn.messages[turn.messages.length - 1];
+      const msgs = turn.messages;
+      const last = msgs[msgs.length - 1];
+      const question = [...msgs].reverse().find((m) => m.role === 'user')?.text ?? '';
+      const intent = /visite/i.test(question) ? 'visite' : /tâche/i.test(question) ? 'tache' : null;
+      const propose = (dossierId: number) => {
+        const demain = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+        const call = intent === 'visite'
+          ? { id: 'p1', name: 'proposer_rendez_vous', input: { dossier_id: dossierId, debut: `${demain} 10:00`, lieu: 'Agence' } }
+          : { id: 'p1', name: 'proposer_tache', input: { dossier_id: dossierId, titre: 'Rappeler le client', echeance: `${demain} 09:00` } };
+        return json(200, { text: '', engine: 'faux', tool_calls: [call] });
+      };
       if (last.role === 'user') {
+        const cited = /Cité par l'utilisateur : le dossier (\d+)/.exec(String(turn.context ?? ''));
+        if (cited && intent) return propose(Number(cited[1]));
         const name = /«\s*(.+?)\s*»/.exec(last.text ?? '')?.[1] ?? last.text ?? '';
         return json(200, { text: '', engine: 'faux', tool_calls: [{ id: 't1', name: 'chercher_dossiers', input: { texte: name } }] });
       }
-      const found = JSON.parse(last.content ?? '{}') as { dossiers?: { client: string; statut: string; lien: string }[] };
-      const d = found.dossiers?.[0];
+      const result = JSON.parse(last.content ?? '{}') as {
+        dossiers?: { id: number; client: string; statut: string; lien: string }[]; carte?: number; erreur?: string;
+      };
+      if (result.carte) return json(200, { text: 'Voici la carte : vérifiez-la, puis confirmez.', engine: 'faux', tool_calls: [] });
+      if (result.erreur) return json(200, { text: `Impossible : ${result.erreur}`, engine: 'faux', tool_calls: [] });
+      const d = result.dossiers?.[0];
+      if (d && intent) return propose(d.id);
       const text = d
         ? `Le dossier de [${d.client}](${d.lien}) est au statut **${d.statut}**.`
         : 'Je ne trouve aucun dossier à ce nom.';

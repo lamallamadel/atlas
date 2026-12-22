@@ -95,6 +95,7 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     com.example.backend.workflow.approval.StatusChangeRequest.class,
                     com.example.backend.voice.VoiceCall.class,
                     com.example.backend.closing.CompromisClause.class,
+                    com.example.backend.assistant.AssistantAction.class,
                     com.example.backend.accounting.FeeInvoiceRequest.class,
                     com.example.backend.accounting.FeeInvoiceLine.class,
                     com.example.backend.accounting.FeePayment.class,
