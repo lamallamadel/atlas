@@ -17,8 +17,10 @@ public class LlmProviderResolver {
     }
 
     public Optional<LlmSelection> resolve(String orgId) {
-        return repository
-                .findByOrgId(orgId)
+        // Sans agence connue (contexte absent), seul le défaut de la plateforme s'applique.
+        Optional<LlmProviderConfig> own =
+                orgId == null ? Optional.empty() : repository.findByOrgId(orgId);
+        return own
                 .map(c -> selection(c, true))
                 .or(
                         () ->

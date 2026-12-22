@@ -1,5 +1,6 @@
 package com.example.backend.brain;
 
+import com.example.backend.util.TenantContext;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceMedia;
 import com.example.backend.repository.AnnonceMediaRepository;
@@ -159,7 +160,21 @@ public class VisionAnalysisWorker {
         }
     }
 
+    /**
+     * Le traitement de fond n'a pas d'agence dans son contexte : on la pose pour l'appel au brain
+     * (fournisseur de l'agence, SF-29), puis on la restaure.
+     */
     private BrainVisionClient.Result analyzeOne(AnnonceMedia media, Map<String, Object> context) {
+        String previous = TenantContext.getOrgId();
+        TenantContext.setOrgId(media.getOrgId());
+        try {
+            return analyzeOneInOrg(media, context);
+        } finally {
+            TenantContext.setOrgId(previous);
+        }
+    }
+
+    private BrainVisionClient.Result analyzeOneInOrg(AnnonceMedia media, Map<String, Object> context) {
         if (AnnonceMedia.SOURCE_UPLOAD.equals(media.getSource())) {
             try {
                 String b64 = Base64.getEncoder().encodeToString(mediaService.readBytes(media));

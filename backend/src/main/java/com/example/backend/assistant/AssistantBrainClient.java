@@ -1,5 +1,7 @@
 package com.example.backend.assistant;
 
+import com.example.backend.llm.LlmBrainHeaders;
+import com.example.backend.util.TenantContext;
 import com.example.backend.brain.BrainProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -64,9 +66,11 @@ public class AssistantBrainClient {
 
     private final BrainProperties properties;
     private final RestTemplate rest;
+    private final LlmBrainHeaders llmHeaders;
 
-    public AssistantBrainClient(BrainProperties properties) {
+    public AssistantBrainClient(BrainProperties properties, LlmBrainHeaders llmHeaders) {
         this.properties = properties;
+        this.llmHeaders = llmHeaders;
         JdkClientHttpRequestFactory factory =
                 new JdkClientHttpRequestFactory(
                         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
@@ -81,6 +85,7 @@ public class AssistantBrainClient {
                 HttpHeaders headers = new HttpHeaders();
                 headers.set("X-API-Key", properties.getAssistant().getApiKey());
                 headers.setContentType(MediaType.APPLICATION_JSON);
+                llmHeaders.apply(headers, TenantContext.getOrgId());
                 TurnResponse r =
                         rest.postForObject(
                                 properties.getAssistant().getBaseUrl() + "/api/assistant/turn",

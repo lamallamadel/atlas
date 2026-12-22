@@ -1,5 +1,6 @@
 package com.example.backend.assistant;
 
+import com.example.backend.llm.LlmProviderResolver;
 import com.example.backend.billing.AgencySubscriptionRepository;
 import com.example.backend.billing.SubscriptionStatus;
 import com.example.backend.entity.OrganizationSettings;
@@ -53,18 +54,21 @@ public class AssistantSettings {
     private final JdbcTemplate jdbc;
     private final Environment env;
     private final TransactionTemplate tx;
+    private final LlmProviderResolver llmProviders;
 
     public AssistantSettings(
             OrganizationSettingsRepository settings,
             AgencySubscriptionRepository subscriptions,
             JdbcTemplate jdbc,
             Environment env,
-            TransactionTemplate tx) {
+            TransactionTemplate tx,
+            LlmProviderResolver llmProviders) {
         this.settings = settings;
         this.subscriptions = subscriptions;
         this.jdbc = jdbc;
         this.env = env;
         this.tx = tx;
+        this.llmProviders = llmProviders;
     }
 
     // ------------------------------------------------------------------ compétences
@@ -177,6 +181,10 @@ public class AssistantSettings {
     /** 429 {@code ASSISTANT_QUOTA_REACHED} quand l'agence a atteint son plafond du mois. */
     public void requireQuota() {
         String orgId = TenantContext.getOrgId();
+        // Une agence qui apporte sa propre clé paie sa consommation : pas de plafond d'Atlas (SF-29).
+        if (llmProviders.resolve(orgId).map(s -> s.ownedByAgency()).orElse(false)) {
+            return;
+        }
         Integer limit = limit(orgId);
         if (limit != null && used(orgId) >= limit) {
             throw new ResponseStatusException(
