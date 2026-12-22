@@ -67,6 +67,8 @@ Le détail des chemins est dans `03_architecture/09_reference_api.md`.
 
 ## 6. Questions ouvertes
 
+Les évolutions décidées le 2026-12-21 (preuves, liste blanche des champs, journal des appels, assistant branché, fusion d'`ml-service`, modèle d'absences) sont dans `SF-27_amelioration_ia.md` ; ses décisions D2 à D4 répondent aux deux premières questions ci-dessous.
+
 - Quand passer `next_actions` et `conversion_score` du mode observation au mode actif : à l'ouverture, ou après quelques mois de données ?
 - Faut-il un modèle de langage hébergé (OpenAI ou autre) au lancement, avec quelles données envoyées et quel accord des agences ?
 - Quelles fonctions IA sont incluses dans chaque palier (SF-08) ?
