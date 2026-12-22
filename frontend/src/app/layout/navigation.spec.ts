@@ -50,9 +50,9 @@ describe('navigation', () => {
     expect(ids({ ...base, moderator: true })).toEqual(expect.arrayContaining(['agenda', 'moderation']));
   });
 
-  it('ne montre au comptable que ses paramètres (SF-25)', () => {
+  it('ne montre au comptable que la comptabilité et ses paramètres (SF-25)', () => {
     const accountant = { ...base, agencyMember: false, accountant: true, hasCoop: true, hasB2bDemos: true };
-    expect(ids(accountant)).toEqual(['parametres']);
+    expect(ids(accountant)).toEqual(['comptabilite', 'parametres']);
   });
 
   it("n'affiche Coop et les demandes de démo que lorsqu'il y en a", () => {

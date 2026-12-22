@@ -8,4 +8,7 @@ public interface FeeInvoiceRequestRepository extends JpaRepository<FeeInvoiceReq
     List<FeeInvoiceRequest> findByDossierIdOrderByIdAsc(Long dossierId);
 
     List<FeeInvoiceRequest> findByCreditedRequestId(Long creditedRequestId);
+
+    List<FeeInvoiceRequest> findByOrgIdAndStatusIn(
+            String orgId, java.util.Collection<FeeRequestStatus> statuses);
 }

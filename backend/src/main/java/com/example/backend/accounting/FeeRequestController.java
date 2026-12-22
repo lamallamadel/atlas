@@ -61,6 +61,11 @@ public class FeeRequestController {
         return requests.prepare(dossierId, body);
     }
 
+    @GetMapping("/api/v1/fee-requests")
+    public List<FeeRequestView> list(@RequestParam("status") List<FeeRequestStatus> statuses) {
+        return requests.list(statuses);
+    }
+
     @GetMapping("/api/v1/fee-requests/{id}")
     public FeeRequestView get(@PathVariable Long id) {
         return requests.get(id);

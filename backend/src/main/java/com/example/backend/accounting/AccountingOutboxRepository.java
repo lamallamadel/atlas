@@ -11,6 +11,9 @@ public interface AccountingOutboxRepository extends JpaRepository<AccountingOutb
 
     Optional<AccountingOutbox> findByConnectionIdAndIdempotencyKey(Long connectionId, String key);
 
+    List<AccountingOutbox> findByOrgIdAndStatusInOrderByIdAsc(
+            String orgId, java.util.Collection<OutboxStatus> statuses);
+
     List<AccountingOutbox> findBySubjectIdAndOperation(Long subjectId, OutboxOperation operation);
 
     /** Connexions qui ont une opération à tenter. */

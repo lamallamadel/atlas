@@ -56,12 +56,12 @@ Calendrier : phase 0 et domaine en avril 2027, envoi vers Odoo en mai, fiabilit�
 | EX-CPT-013 | Chaque envoi doit passer par une file propre à la comptabilité, avec essais espacés, et ne jamais créer deux fois le même client, la même facture ou le même règlement dans le logiciel. | Fait (lot 2.3, `AccountingOutboxBackendE2ETest`) |
 | EX-CPT-014 | Quand le logiciel est injoignable, la demande doit attendre (« En attente d'émission ») sans document provisoire remis au client. | Partiel (lot 2.3 : aucun numéro tant que le logiciel ne répond pas ; libellé « En attente d'émission » à l'écran au lot 2.4) |
 | EX-CPT-015 | Un rejet du logiciel (ICE invalide, période clôturée, taxe absente, totaux différents, client en double, droits insuffisants) doit placer l'opération en revue manuelle, avec le motif en français. | Partiel (lot 2.3 : revue manuelle avec motif en français ; écran au lot 2.4) |
-| EX-CPT-016 | L'écran de revue doit permettre de relancer, de lier à un document existant du logiciel, de marquer comme traité dans le logiciel ou d'annuler une opération jamais émise ; chaque action est tracée. | À faire |
-| EX-CPT-017 | Le dossier doit montrer l'état comptable de ses demandes : brouillon, en attente, émise sous le n° X, payée, à traiter. | À faire |
-| EX-CPT-018 | Atlas doit relire régulièrement l'état des factures dans le logiciel (validée, payée, reste dû) et signaler chaque écart sans le corriger seul. | À faire |
+| EX-CPT-016 | L'écran de revue doit permettre de relancer, de lier à un document existant du logiciel, de marquer comme traité dans le logiciel ou d'annuler une opération jamais émise ; chaque action est tracée. | Fait (lot 2.4) |
+| EX-CPT-017 | Le dossier doit montrer l'état comptable de ses demandes : brouillon, en attente, émise sous le n° X, payée, à traiter. | Fait (lot 2.4) |
+| EX-CPT-018 | Atlas doit relire régulièrement l'état des factures dans le logiciel (validée, payée, reste dû) et signaler chaque écart sans le corriger seul. | Fait (lot 2.4) |
 | EX-CPT-019 | Chaque échange avec le logiciel doit être journalisé, sans clé d'API ni trace technique ; le contenu des échanges est purgé après 24 mois, l'audit des actions est gardé. | Fait (lot 2.3 : `accounting_sync_log`, contenu effacé après 24 mois) |
-| EX-CPT-020 | Atlas doit prévenir l'administrateur avant l'expiration de la clé d'API, puis suspendre les envois à l'échéance sans perdre les opérations en attente. | À faire |
-| EX-CPT-021 | Le module doit être ouvert par l'option `addon.integrations`, sans option à part. | À faire |
+| EX-CPT-020 | Atlas doit prévenir l'administrateur avant l'expiration de la clé d'API, puis suspendre les envois à l'échéance sans perdre les opérations en attente. | Fait (lot 2.4) |
+| EX-CPT-021 | Le module doit être ouvert par l'option `addon.integrations`, sans option à part. | Fait |
 | EX-CPT-022 | Un second connecteur, Hisab, doit pouvoir être ajouté sans changer les demandes, les règlements ni l'écran de revue. | À faire |
 
 ### UC-CPT1 — Facturer les honoraires d'une vente conclue
@@ -154,11 +154,20 @@ Lot 2.2 (fait, `accounting/AccountingConnectionController`, option `addon.integr
 - `POST …/connection/refresh-setup` (`ADMIN`) : relit le paramétrage ; une clé refusée passe la connexion à « à reconnecter ».
 - `GET`/`PUT /api/v1/integrations/accounting/mappings` : correspondances proposées et faites ; chaque identifiant doit venir du paramétrage lu, une taxe au même taux et hors TTC, un journal du bon type. La validation d'une demande les exige pour ses taux et ses types d'honoraires, plus le journal des ventes (409 `ACCOUNTING_MAPPING_MISSING`).
 
-Pas encore fait : la vérification des droits de création (contrôlés au premier envoi, lot 2.3), les avertissements avant l'expiration de la clé (lot 2.4).
+Pas encore fait : la vérification des droits de création (contrôlés au premier envoi, lot 2.3).
 
 Lot 2.3 (fait, `accounting/AccountingOutboxService`, `AccountingOutboxWorker`, migration V213) : file `accounting_outbox` (clé d'idempotence unique par connexion, dépendance client → facture → avoir et règlement), `accounting_external_ref` (objet Atlas ↔ identifiant du logiciel) et `accounting_sync_log` (ajout seul, message en français, effacé après 24 mois). Valider une demande, créer un avoir (qui exige désormais le logiciel relié et ses correspondances, et part validé) ou saisir un règlement compté met en file ; l'envoi part juste après le commit, puis une tâche toutes les 30 s reprend ce qui reste. Une opération par transaction sous le verrou de ligne de `accounting_connection`. Avant de créer, Atlas cherche la référence Atlas dans Odoo (client `AT-<org>-P<id>` dans `ref`, facture et avoir `AT-<org>-<id>` dans `ref`, règlement `AT-<org>-R<id>` dans le mémo) ; une facture n'est validée dans Odoo que si ses totaux sont ceux d'Atlas au centime ; une période clôturée (dates lues dans Odoo) ou un refus d'Odoo passe en revue (`MANUAL_REVIEW`, demande `REVIEW`) ; une panne est réessayée (30 s … 24 h, ou le délai demandé par Odoo), puis `FAILED` au huitième essai ; une clé refusée met la connexion « à reconnecter » sans compter d'essai. Le règlement passe par l'assistant de règlement d'Odoo, qui le lettre avec la facture ; un règlement annulé part annulé s'il était déjà dans Odoo, sinon il ne part plus.
 
 Limites connues du lot 2.3 : pendant une panne à l'étape du client, la demande reste « validée » (`READY`) ; l'envoi juste après le commit se fait dans la requête (elle attend la réponse d'Odoo, 20 s au plus par appel) ; l'alerte à l'administrateur après 2 h sans réponse, l'écran de revue et le libellé « En attente d'émission » viennent au lot 2.4 ; le client facturé n'est pas mis à jour dans Odoo s'il change après son premier envoi ; l'ICE part dans le n° fiscal (`vat`) du client Odoo, à confirmer au pilote selon la localisation marocaine installée.
+
+Lot 2.4 (fait, `AccountingReviewService`, `AccountingReconciliationService`, migration V214) :
+- **Revue** (`GET /api/v1/accounting/review`, ADMIN et ACCOUNTANT) : opérations refusées (`MANUAL_REVIEW`) ou en échec (`FAILED`), écarts du contrôle ouverts et règlements au-delà du reste dû. Actions `POST …/review/{id}/retry` (nouvel essai tout de suite, compteur à zéro, demande `REVIEW` → `READY`), `/link` (document du logiciel déjà validé, totaux égaux au centime ; Atlas reprend son numéro), `/handled` (numéro légal obligatoire pour une facture ou un avoir), `/cancel` (motif ; seulement ce qui n'a jamais été émis), et `POST /api/v1/accounting/findings/{id}/resolve`. Chaque action est écrite au journal des échanges avec son auteur.
+- **Contrôle quotidien** (4 h 15) : relit chaque facture émise non soldée et ouvre un écart `accounting_recon_finding` (introuvable, plus validée, montant changé, reste dû différent) sans rien corriger (R-CPT-10) ; un écart qui n'est plus observé se referme seul. R-CPT-11 n'a rien à surveiller tant qu'Atlas ne lit ni banque ni compte du logiciel.
+- **Clé d'API** : avertissement à l'administrateur et au comptable 15 puis 3 jours avant l'échéance (une fois chacun, `key_warned_days`) ; une clé échue suspend la file et le contrôle sans perdre d'opération (EX-CPT-020).
+- **Alertes** (`AgencyAlert` aux administrateurs et comptables, notification et e-mail) : envoi refusé, envoi en échec, logiciel sans réponse depuis plus de 2 h (6ᵉ essai), premier constat d'un écart.
+- **Écrans** : page *Comptabilité* (`/pro/comptabilite?onglet=valider|encaisser|traiter`, ADMIN et ACCOUNTANT, accueil du comptable) qui lit `GET /api/v1/fee-requests?status=…` ; onglet *Facturation* de la fiche dossier (dossier gagné, module actif) ; carte *Logiciel comptable* de l'onglet *Agence* des intégrations (relier, correspondances, échéance de la clé, relire, délier ; le manager lit).
+
+Limites connues du lot 2.4 : pas d'e-mail de relance si un élément de la revue reste non traité 24 h ; pas de notification « facture émise » à l'auteur de la demande ; le comptable n'ouvre pas la fiche dossier (il travaille depuis la page *Comptabilité*) ; le contrôle quotidien relit au plus les factures émises `ISSUED` et `PARTIALLY_PAID`, une par appel.
 
 Point ouvert : la valeur d'honoraire du mandat est lue hors taxes (TVA ajoutée par-dessus) ; à confirmer avec un comptable, comme D-CPT-11.
 
@@ -167,8 +176,8 @@ Point ouvert : la valeur d'honoraire du mandat est lue hors taxes (TVA ajoutée 
 | Route Angular | Écran | Ce qu'on y fait |
 |---|---|---|
 | `/pro/parametres/integrations` onglet Agence | Carte Comptabilité | Relier, régler les correspondances, voir l'état et l'expiration de la clé |
-| Fiche dossier, onglet Facturation (à créer) | Demandes et règlements du dossier | Préparer, valider, encaisser, émettre un avoir, voir l'état |
-| `/pro/comptabilite/a-traiter` (à créer) | Revue | Relancer, lier, marquer traité, annuler |
+| Fiche dossier, onglet Facturation (`?onglet=facturation`) | Demandes et règlements du dossier | Préparer, valider, encaisser, émettre un avoir, voir l'état |
+| `/pro/comptabilite` (onglets À valider, À encaisser, À traiter) | Comptabilité | Valider, encaisser ; relancer, lier, marquer traité, annuler ; traiter les écarts |
 
 ## 10. Notifications
 

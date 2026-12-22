@@ -21,6 +21,11 @@ const MEMBERS: IntegrationMembers = {
   directoryComplete: true,
 };
 
+const NOT_LINKED = {
+  status: 'DECONNECTEE', provider: null, baseUrl: null, database: null, login: null, transport: null, serverVersion: null,
+  companyName: null, companyVat: null, keyExpiresOn: null, lockDate: null, taxLockDate: null, setupReadAt: null, ready: false, warnings: [],
+};
+
 describe('Paramètres — intégrations : onglet Agence', () => {
   let http: HttpTestingController;
 
@@ -39,6 +44,8 @@ describe('Paramètres — intégrations : onglet Agence', () => {
     http.expectOne('/api/v1/integrations/settings').flush(SETTINGS);
     http.expectOne('/api/v1/integrations/members').flush(MEMBERS);
     fixture.detectChanges();
+    http.expectOne('/api/v1/integrations/accounting/connection').flush(NOT_LINKED);
+    fixture.detectChanges();
     return fixture;
   }
 
@@ -49,6 +56,12 @@ describe('Paramètres — intégrations : onglet Agence', () => {
     expect(text(el)).toContain('Karim Tazi');
     expect(text(el)).toContain('Aucune');
     expect(text(el)).not.toContain('@');
+  });
+
+  it('montre la carte du logiciel comptable (SF-25)', () => {
+    const el = create('MANAGER').nativeElement as HTMLElement;
+    expect(text(el)).toContain('Logiciel comptable');
+    expect(text(el)).toContain('Seul l’administrateur de l’agence le relie.');
   });
 
   it('laisse le manager lire les réglages sans les changer', () => {

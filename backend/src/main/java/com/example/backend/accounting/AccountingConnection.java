@@ -76,6 +76,10 @@ public class AccountingConnection extends BaseEntity {
     @Column(name = "key_expires_on")
     private LocalDate keyExpiresOn;
 
+    /** Dernier avertissement envoyé avant l'échéance de la clé (15 puis 3 jours). */
+    @Column(name = "key_warned_days")
+    private Integer keyWarnedDays;
+
     @Column(name = "lock_date")
     private LocalDate lockDate;
 
@@ -91,6 +95,19 @@ public class AccountingConnection extends BaseEntity {
     private LocalDateTime setupReadAt;
 
     protected AccountingConnection() {}
+
+    /** Clé échue : les envois attendent une nouvelle clé, sans rien perdre (EX-CPT-020). */
+    public boolean keyExpired(LocalDate today) {
+        return keyExpiresOn != null && today.isAfter(keyExpiresOn);
+    }
+
+    public Integer getKeyWarnedDays() {
+        return keyWarnedDays;
+    }
+
+    public void keyWarned(int days) {
+        this.keyWarnedDays = days;
+    }
 
     public AccountingConnection(String orgId, Long integrationConnectionId, IntegrationProvider p) {
         setOrgId(orgId);
@@ -113,6 +130,9 @@ public class AccountingConnection extends BaseEntity {
         this.baseUrl = baseUrl;
         this.databaseName = database;
         this.login = login;
+        if (!java.util.Objects.equals(this.keyExpiresOn, keyExpiresOn)) {
+            this.keyWarnedDays = null;
+        }
         this.keyExpiresOn = keyExpiresOn;
         this.transport = probe.transport();
         this.remoteUserId = probe.remoteUserId();

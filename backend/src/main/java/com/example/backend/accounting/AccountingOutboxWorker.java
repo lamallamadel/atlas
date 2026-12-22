@@ -19,6 +19,8 @@ import com.example.backend.integrations.connections.IntegrationEvent;
 import com.example.backend.integrations.connections.IntegrationEventRepository;
 import com.example.backend.integrations.connections.IntegrationEventType;
 import com.example.backend.integrations.connections.IntegrationProvider;
+import com.example.backend.mandate.AgencyAlert;
+import com.example.backend.security.AgencyRole;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -50,6 +53,14 @@ public class AccountingOutboxWorker {
     /** Opérations envoyées au plus par connexion et par passage. */
     static final int BATCH = 50;
 
+    /** Sixième échec : plus de deux heures sans réponse (30 s + 2 + 10 + 30 min + 2 h). */
+    static final int UNREACHABLE_ALERT_ATTEMPT = 6;
+
+    static final java.util.Set<String> ALERTED_ROLES =
+            java.util.Set.of(AgencyRole.ADMIN.name(), AgencyRole.ACCOUNTANT.name());
+
+    public static final String REVIEW_PATH = "/pro/comptabilite?onglet=traiter";
+
     private final AccountingConnectionRepository accounting;
     private final AccountingOutboxRepository outbox;
     private final AccountingExternalRefRepository refs;
@@ -61,7 +72,8 @@ public class AccountingOutboxWorker {
     private final FeePaymentRepository payments;
     private final BillingPartyRepository parties;
     private final IntegrationConnectionRepository connections;
-    private final IntegrationEventRepository events;
+    private final IntegrationEventRepository integrationEvents;
+    private final ApplicationEventPublisher events;
     private final Map<IntegrationProvider, AccountingConnector> connectors =
             new EnumMap<>(IntegrationProvider.class);
     private final TransactionTemplate tx;
@@ -78,7 +90,8 @@ public class AccountingOutboxWorker {
             FeePaymentRepository payments,
             BillingPartyRepository parties,
             IntegrationConnectionRepository connections,
-            IntegrationEventRepository events,
+            IntegrationEventRepository integrationEvents,
+            ApplicationEventPublisher events,
             List<AccountingConnector> connectorList,
             PlatformTransactionManager transactions) {
         this.accounting = accounting;
@@ -92,6 +105,7 @@ public class AccountingOutboxWorker {
         this.payments = payments;
         this.parties = parties;
         this.connections = connections;
+        this.integrationEvents = integrationEvents;
         this.events = events;
         connectorList.forEach(c -> connectors.put(c.provider(), c));
         this.tx = new TransactionTemplate(transactions);
@@ -140,11 +154,14 @@ public class AccountingOutboxWorker {
         }
         IntegrationConnection link =
                 connections.findById(a.getIntegrationConnectionId()).orElse(null);
-        if (link == null || link.getStatus() != ConnectionStatus.CONNECTEE) {
-            // Logiciel délié ou à reconnecter : les opérations attendent, sans essai perdu.
+        LocalDateTime now = LocalDateTime.now();
+        if (link == null
+                || link.getStatus() != ConnectionStatus.CONNECTEE
+                || a.keyExpired(now.toLocalDate())) {
+            // Logiciel délié, à reconnecter ou clé échue : les opérations attendent, sans essai
+            // perdu.
             return false;
         }
-        LocalDateTime now = LocalDateTime.now();
         AccountingOutbox op = null;
         for (AccountingOutbox candidate : outbox.due(connectionId, now)) {
             if (ready(candidate)) {
@@ -168,7 +185,7 @@ public class AccountingOutboxWorker {
             if ("ACCOUNTING_KEY_REFUSED".equals(e.code())) {
                 link.moveTo(ConnectionStatus.A_RECONNECTER, now);
                 link = connections.save(link);
-                events.save(
+                integrationEvents.save(
                         IntegrationEvent.of(
                                 link, IntegrationEventType.RECONNECT_REQUIRED, e.code()));
                 record(op, Outcome.RETRY, e.getMessage());
@@ -177,6 +194,7 @@ public class AccountingOutboxWorker {
             op.review(e.code(), e.getMessage());
             documentToReview(op);
             record(op, Outcome.REVIEW, e.code() + " : " + e.getMessage());
+            alert(op, "Envoi comptable à traiter", e.getMessage());
         } catch (AccountingUnavailable e) {
             failed(op, e.getMessage(), e.retryAfter(), now);
         } catch (RuntimeException e) {
@@ -205,8 +223,16 @@ public class AccountingOutboxWorker {
         if (op.getStatus() == OutboxStatus.FAILED) {
             documentToReview(op);
             record(op, Outcome.FAILED, message);
+            alert(op, "Envoi comptable en échec", "Huit essais sans réponse : " + message);
         } else {
             record(op, Outcome.RETRY, message);
+            if (op.getAttempts() == UNREACHABLE_ALERT_ATTEMPT) {
+                alert(
+                        op,
+                        "Logiciel comptable injoignable",
+                        "Le logiciel ne répond plus depuis plus de deux heures ; Atlas"
+                                + " réessaie seul.");
+            }
         }
     }
 
@@ -471,6 +497,27 @@ public class AccountingOutboxWorker {
             return;
         }
         requests.findById(op.getSubjectId()).ifPresent(FeeInvoiceRequest::markReview);
+    }
+
+    /** Administrateurs et comptables de l'agence (SF-25 § 10). */
+    private void alert(AccountingOutbox op, String subject, String message) {
+        events.publishEvent(
+                AgencyAlert.forRoles(
+                        op.getOrgId(),
+                        ALERTED_ROLES,
+                        subject,
+                        label(op) + " : " + message,
+                        REVIEW_PATH));
+    }
+
+    private static String label(AccountingOutbox op) {
+        return switch (op.getOperation()) {
+            case PARTNER -> "Client facturé";
+            case INVOICE -> "Facture";
+            case CREDIT_NOTE -> "Avoir";
+            case PAYMENT -> "Règlement";
+            case PAYMENT_CANCEL -> "Annulation d'un règlement";
+        };
     }
 
     private void record(AccountingOutbox op, Outcome outcome, String message) {

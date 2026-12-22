@@ -70,6 +70,25 @@ public class FeeRequestService {
         return requests.findByDossierIdOrderByIdAsc(dossierId).stream().map(this::view).toList();
     }
 
+    /**
+     * Demandes de l'agence dans ces états, des plus anciennes aux plus récentes (écran
+     * Comptabilité : à valider, à encaisser). Le filtre « mes dossiers » s'applique.
+     */
+    @Transactional(readOnly = true)
+    public List<FeeRequestView> list(java.util.Collection<FeeRequestStatus> statuses) {
+        String orgId = TenantContext.getOrgId();
+        if (orgId == null || statuses == null || statuses.isEmpty()) {
+            return List.of();
+        }
+        return requests.findByOrgIdAndStatusIn(orgId, statuses).stream()
+                .sorted(java.util.Comparator.comparing(FeeInvoiceRequest::getId))
+                .limit(LIST_LIMIT)
+                .map(this::view)
+                .toList();
+    }
+
+    static final int LIST_LIMIT = 200;
+
     @Transactional(readOnly = true)
     public FeeRequestView get(Long id) {
         return view(require(id));

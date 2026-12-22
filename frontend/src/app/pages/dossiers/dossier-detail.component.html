@@ -394,6 +394,10 @@
         </div>
       }
 
+      @if (activeTab === 'facturation' && dossier) {
+        <app-dossier-billing [dossierId]="dossier.id" [won]="dossier.status === DossierStatus.WON"></app-dossier-billing>
+      }
+
       @if (activeTab === 'activite') {
         <div class="dd-subnav" role="group" aria-label="Vue de l'activité">
           <ds-filter-chip [active]="activityView === 'chronologie'" (toggled)="activityView = 'chronologie'">Chronologie</ds-filter-chip>

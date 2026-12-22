@@ -27,7 +27,12 @@ public class AccountingSyncLog extends BaseEntity {
         SYNCED,
         RETRY,
         REVIEW,
-        FAILED
+        FAILED,
+        /** Actions de la revue (EX-CPT-016). */
+        RETRIED,
+        LINKED,
+        HANDLED,
+        CANCELLED
     }
 
     @Id

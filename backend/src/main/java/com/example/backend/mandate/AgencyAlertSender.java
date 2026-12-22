@@ -67,7 +67,8 @@ public class AgencyAlertSender {
 
     /** Renvoie le nombre de destinataires prévenus. */
     int send(String orgId, List<TeamMemberResponse> members, AgencyAlert alert) {
-        List<TeamMemberResponse> recipients = recipients(members);
+        List<TeamMemberResponse> recipients =
+                recipients(members, alert.roles() == null ? RECIPIENT_ROLES : alert.roles());
         for (TeamMemberResponse m : recipients) {
             notifications.createInAppNotification(
                     orgId, null, m.userId(), alert.subject(), alert.message(), alert.path());
@@ -93,11 +94,16 @@ public class AgencyAlertSender {
 
     /** Administrateurs et managers ; à défaut de rôles connus, tous les membres actifs. */
     static List<TeamMemberResponse> recipients(List<TeamMemberResponse> members) {
+        return recipients(members, RECIPIENT_ROLES);
+    }
+
+    static List<TeamMemberResponse> recipients(
+            List<TeamMemberResponse> members, Set<String> roles) {
         List<TeamMemberResponse> active =
                 members.stream().filter(TeamMemberResponse::enabled).toList();
         List<TeamMemberResponse> leads =
                 active.stream()
-                        .filter(m -> m.role() != null && RECIPIENT_ROLES.contains(m.role()))
+                        .filter(m -> m.role() != null && roles.contains(m.role()))
                         .toList();
         return leads.isEmpty() ? active : leads;
     }

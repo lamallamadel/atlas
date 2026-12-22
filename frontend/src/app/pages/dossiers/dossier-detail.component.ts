@@ -61,6 +61,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule, DatePipe } from '@angular/common';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { DossierBillingComponent } from '../../components/dossier-billing/dossier-billing.component';
+import { FeatureService } from '../../services/feature.service';
 export interface RendezVous {
   id: number;
   date: Date;
@@ -94,7 +96,7 @@ export interface WhatsAppTemplate {
     standalone: true,
     templateUrl: './dossier-detail.component.html',
     styleUrls: ['./dossier-detail.component.css'],
-    imports: [WriteActionDirective, 
+    imports: [WriteActionDirective, DossierBillingComponent, 
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DossierNextActionsComponent,
@@ -132,6 +134,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   /** Source lisible du dossier (jamais un code comme BOURSE_MANDATS). */
   readonly sourceLabel = dossierOriginLabel;
   private dossierApiService = inject(DossierApiService);
+  private featureService = inject(FeatureService);
   private partiePrenanteApiService = inject(PartiePrenanteApiService);
   private messageApiService = inject(MessageApiService);
   private appointmentApiService = inject(AppointmentApiService);
@@ -247,6 +250,22 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * Onglet « Facturation » (SF-25) : dossier gagné et module des intégrations actif, ou
+   * demandes déjà préparées (l'onglet reste si le dossier change de statut ensuite).
+   */
+  updateBillingTab(): void {
+    const show = !!this.dossier && this.dossier.status === DossierStatus.WON && this.featureService.isEnabled('addon.integrations');
+    const has = this.dossierTabs.some(t => t.value === 'facturation');
+    if (show && !has) {
+      this.dossierTabs = [...this.dossierTabs, { value: 'facturation', label: 'Facturation' }];
+      if (this.pendingTab === 'facturation') this.activeTab = 'facturation';
+    }
+  }
+
+  /** Onglet demandé par l'adresse avant que le dossier ne soit chargé. */
+  private pendingTab: string | null = null;
+
   /** Accepte aussi les anciens noms d'onglets (liens, raccourcis, visite guidée). */
   selectTab(tab: string): void {
     switch (tab) {
@@ -273,6 +292,10 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       case 'matching':
         this.pane = 'biens';
         this.activeTab = 'suivi';
+        break;
+      case 'facturation':
+        this.pendingTab = tab;
+        this.activeTab = this.dossierTabs.some(t => t.value === tab) ? tab : 'suivi';
         break;
       default:
         this.activeTab = this.dossierTabs.some(t => t.value === tab) ? tab : 'suivi';
@@ -464,6 +487,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.dossier = response;
         this.selectedStatus = response.status;
+        this.updateBillingTab();
         this.loading = false;
         // Les onglets dépendent de l'id du dossier : on les charge une fois le dossier connu.
         this.loadRelatedData();

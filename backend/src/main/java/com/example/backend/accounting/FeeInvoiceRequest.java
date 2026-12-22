@@ -245,6 +245,13 @@ public class FeeInvoiceRequest extends BaseEntity {
         }
     }
 
+    /** Relancée depuis la revue. */
+    public void backToReady() {
+        if (status == FeeRequestStatus.REVIEW) {
+            status = FeeRequestStatus.READY;
+        }
+    }
+
     /** Refusée ou en échec avant émission : à traiter par l'agence (R-CPT-07). */
     public void markReview() {
         if (status == FeeRequestStatus.READY || status == FeeRequestStatus.ISSUING) {

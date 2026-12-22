@@ -18,8 +18,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,7 +27,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
@@ -67,56 +64,7 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
     void deleteTheTestAgency() {
         urls.setAllowLocal(false);
         odoo.close();
-        List<String> tables =
-                jdbc.queryForList(
-                        "SELECT LOWER(table_name) FROM information_schema.columns WHERE"
-                                + " LOWER(column_name) = 'org_id' AND LOWER(table_schema) IN"
-                                + " ('public')",
-                        String.class);
-        // Sur PostgreSQL, les triggers de V211 refusent d'effacer un document émis : suspendus
-        // le temps du nettoyage de l'agence de test, puis rétablis.
-        boolean postgres = isPostgres();
-        if (postgres) {
-            jdbc.execute("ALTER TABLE fee_invoice_request DISABLE TRIGGER USER");
-            jdbc.execute("ALTER TABLE fee_invoice_line DISABLE TRIGGER USER");
-        }
-        try {
-            deleteRows(tables);
-        } finally {
-            if (postgres) {
-                jdbc.execute("ALTER TABLE fee_invoice_request ENABLE TRIGGER USER");
-                jdbc.execute("ALTER TABLE fee_invoice_line ENABLE TRIGGER USER");
-            }
-        }
-    }
-
-    private boolean isPostgres() {
-        String product =
-                jdbc.execute(
-                        (java.sql.Connection c) -> c.getMetaData().getDatabaseProductName());
-        return product != null && product.toLowerCase(java.util.Locale.ROOT).contains("postgres");
-    }
-
-    private void deleteRows(List<String> tables) {
-        // Des lignes d'une même table se citent (dépendance, avoir) : H2 contrôle ligne par ligne.
-        jdbc.update("UPDATE accounting_outbox SET depends_on_id = NULL WHERE org_id = ?", ORG);
-        jdbc.update(
-                "UPDATE fee_invoice_request SET credited_request_id = NULL WHERE org_id = ?", ORG);
-        Map<String, String> blocked = new TreeMap<>();
-        for (int pass = 0; pass < 8; pass++) {
-            blocked.clear();
-            for (String table : tables) {
-                try {
-                    jdbc.update("DELETE FROM " + table + " WHERE org_id = ?", ORG);
-                } catch (DataAccessException stillReferenced) {
-                    blocked.put(table, stillReferenced.getMostSpecificCause().getMessage());
-                }
-            }
-            if (blocked.isEmpty()) {
-                return;
-            }
-        }
-        throw new IllegalStateException("Agence de test non effacée : " + blocked);
+        AccountingTestAgency.delete(jdbc, ORG);
     }
 
     // ---- Outils ----

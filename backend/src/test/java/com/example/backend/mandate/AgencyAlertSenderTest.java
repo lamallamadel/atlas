@@ -41,6 +41,19 @@ class AgencyAlertSenderTest {
     }
 
     @Test
+    void anAccountingAlertGoesToTheAdminAndTheAccountant() {
+        List<TeamMemberResponse> team =
+                List.of(
+                        member("a", "ADMIN", true),
+                        member("m", "MANAGER", true),
+                        member("c", "ACCOUNTANT", true),
+                        member("g", "AGENT", true));
+        assertThat(AgencyAlertSender.recipients(team, java.util.Set.of("ADMIN", "ACCOUNTANT")))
+                .extracting(TeamMemberResponse::userId)
+                .containsExactly("a", "c");
+    }
+
+    @Test
     void notifiesInAppAndByEmail_withAnAbsoluteLink() {
         TeamDirectoryService team = mock(TeamDirectoryService.class);
         NotificationService notifications = mock(NotificationService.class);

@@ -134,6 +134,13 @@ public class AccountingOutbox extends BaseEntity {
         status = OutboxStatus.CANCELLED;
     }
 
+    /** Relancée depuis la revue : nouvel essai tout de suite, compteur remis à zéro. */
+    public void restart(LocalDateTime now) {
+        status = OutboxStatus.PENDING;
+        attempts = 0;
+        nextAttemptAt = now;
+    }
+
     private static String shorten(String s) {
         if (s == null) {
             return null;

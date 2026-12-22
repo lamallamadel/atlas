@@ -105,6 +105,13 @@ export const routes: Routes = [
       { path: 'search',        loadComponent: () => import('./pages/search/search.component').then(m => m.SearchComponent),               data: { animation: 'SearchPage' } },
       { path: 'tasks',         loadComponent: () => import('./components/task-list.component').then(m => m.TaskListComponent),             data: { animation: 'TasksPage' } },
       { path: 'calendar',      loadComponent: () => import('./components/calendar-view.component').then(m => m.CalendarViewComponent),         data: { animation: 'CalendarPage' } },
+      // Facturation des honoraires et logiciel comptable (SF-25) : administrateur et comptable.
+      {
+        path: 'comptabilite',
+        loadComponent: () => import('./pages/comptabilite/comptabilite.component').then(m => m.ComptabiliteComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'ComptabilitePage', roles: ['ADMIN', 'ACCOUNTANT'] }
+      },
       // Passages de statut à valider (managers et administrateur).
       {
         path: 'validations',

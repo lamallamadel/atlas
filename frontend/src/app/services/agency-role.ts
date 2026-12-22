@@ -36,6 +36,7 @@ export function isAccountantOnly(auth: RoleSource): boolean {
 
 /** Pages de l'espace Pro ouvertes au comptable seul ; la première est son accueil. */
 export const ACCOUNTANT_PAGES: readonly string[] = [
+  '/pro/comptabilite',
   '/pro/parametres/profil',
   '/pro/parametres/preferences',
   '/pro/parametres/securite',
