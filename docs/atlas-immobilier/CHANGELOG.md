@@ -1,3 +1,14 @@
+# Changelog — v0.93-assistant-atlas-ia-etape-1-2026-12-22
+
+**Atlas IA, étape 1 : un assistant qui lit les données de l’agence avec les droits de chacun, et garde ses conversations.** Migration V210.
+
+- **Écran** : la pastille « Demander à Atlas » (bas de page, Alt+A) ouvre un panneau à droite, plein écran sur téléphone ; la page garde sa place. Questions proposées, page de dossier ou d’annonce prise comme contexte (pastille retirable), liens vers les dossiers et annonces cités, ligne « A consulté : … ». Historique avec recherche, renommage, suppression. La palette de commandes envoie toujours sa question au panneau.
+- **Serveur** : paquet `assistant/` (`/api/v1/assistant`, module `module.assistant`). Le serveur tient la boucle (6 tours au plus) et exécute lui-même les outils en lecture : `chercher_dossiers`, `lire_dossier`, `chercher_biens`, `agenda`, `chiffres_agence` (managers et administrateurs). Filtre d’agence et « mes dossiers » respectés ; ni téléphone ni e-mail de client envoyés au modèle. Une conversation n’est visible que de son auteur. Rien n’est enregistré si le modèle ne répond pas (503 `ASSISTANT_UNAVAILABLE`).
+- **Brain** : `brain/assistant/` (`POST /api/assistant/turn`) choisit les outils et rédige ; Claude en premier, puis OpenAI, Cerebras (développement) ; sans moteur, 503. L’ancien `brain/agent/` est retiré.
+- **Retiré** : `/api/ai/agent` et l’assistant par mots-clés de l’écran (`ai-agent.service`, `ai-agent-panel`). `BRAIN_AGENT_URL` devient `BRAIN_ASSISTANT_URL`.
+- **Pas encore** : réponse mot à mot, envoi ou modification (étapes suivantes).
+- **Tests** : `AssistantBackendE2ETest` (12 cas), `brain/tests/test_assistant.py`, Vitest du panneau et du texte, parcours 26 avec un faux modèle sur le port 8095.
+
 # Changelog — v0.92-modele-claude-haiku-2026-12-21
 
 **Claude Haiku branché dans le brain, Cerebras pour le développement, tous deux coupés par défaut.** Aucune migration.

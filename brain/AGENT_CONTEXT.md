@@ -14,7 +14,8 @@ brain/
 ├── tests/               # Tests transverses (sécurité, nego)
 ├── Dockerfile           # Image unique pour le monolith
 ├── requirements.txt     # Dépendances globales
-├── agent/               # Agent IA conversationnel (routage NLP)
+├── assistant/           # Assistant Atlas IA : un tour du modèle avec appels d'outils (le serveur Atlas exécute les outils)
+│   ├── turn.py
 │   └── router.py
 ├── document/            # Extraction et analyse de documents
 │   └── router.py
@@ -45,8 +46,8 @@ ou un fichier `.env` dans le dossier courant :
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `API_KEY` | **obligatoire** | Clé attendue dans le header `X-API-Key` |
-| `OPENAI_ENABLED` / `OPENAI_API_KEY` / `OPENAI_MODEL` | `false` / vide / `gpt-4o-mini` | LLM distant pour l'agent |
-| `OLLAMA_ENABLED` / `OLLAMA_URL` / `OLLAMA_MODEL` | `false` / `http://ollama:11434` / `mistral:7b` | LLM local pour l'agent |
+| `OPENAI_ENABLED` / `OPENAI_API_KEY` / `OPENAI_MODEL` | `false` / vide / `gpt-4o-mini` | LLM distant (assistant, clauses) |
+| `OLLAMA_ENABLED` / `OLLAMA_URL` / `OLLAMA_MODEL` | `false` / `http://ollama:11434` / `mistral:7b` | LLM local (clauses) |
 | `SEUIL_DOUBLON` | `0.85` | Seuil de similarité pour les doublons |
 | `OPENAI_VISION_MODEL` | vide (= `OPENAI_MODEL`) | Modèle de vision OpenAI |
 | `ANTHROPIC_ENABLED` / `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | `false` / vide / `claude-haiku-5-5` | Claude (photos, clauses, critères, messages) ; traitement aux États-Unis, voir `docs/ops/modele-de-langage.md` |
@@ -79,7 +80,7 @@ brain:
   - `BRAIN_MATCH_URL=http://brain:8000`
   - `BRAIN_PROPOSAL_URL=http://brain:8000`
   - `BRAIN_NEGO_URL=http://brain:8000`
-  - `BRAIN_AGENT_URL=http://brain:8000`
+  - `BRAIN_ASSISTANT_URL=http://brain:8000`
   - `BRAIN_DOCUMENT_URL=http://brain:8000`
 - WebClient avec header `X-API-Key`
 - Retry x2, timeout 5s
@@ -94,10 +95,10 @@ brain:
 | Match | `/api/match/*` | Matching annonces/dossiers |
 | Proposal | `/api/proposal/*` | Génération d'emails et propositions |
 | Nego | `/api/nego/*` | Aide à la négociation |
-| Agent | `/api/agent/*` | Routage NLP, intégration Ollama |
+| Assistant | `/api/assistant/turn`, `/api/assistant/capabilities` | Un tour de l'assistant Atlas IA : Claude, puis OpenAI, puis Cerebras (développement) ; 503 `LLM_UNAVAILABLE` sans moteur |
 | Document | `/api/document/*` | Extraction et analyse de documents |
 
 ## Prochaines étapes (Evolution)
-- Affiner les prompts LLM dans le module agent
+- Affiner la consigne de l'assistant (`assistant/turn.py`) avec le jeu de questions d'essai
 - Entraîner des modèles spécifiques pour le matching (au lieu du random actuel)
 - Intégrer un vrai LLM pour la génération de propositions (emails)

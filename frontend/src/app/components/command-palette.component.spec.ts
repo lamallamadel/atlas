@@ -11,7 +11,7 @@ import { CommandPaletteComponent } from './command-palette.component';
 import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { SearchApiService } from '../services/search-api.service';
 import { RecentNavigationService } from '../services/recent-navigation.service';
-import { AiAgentService } from '../services/ai-agent.service';
+import { AssistantService } from '../services/assistant.service';
 import { AuthService } from '../services/auth.service';
 
 describe('CommandPaletteComponent', () => {
@@ -51,8 +51,8 @@ describe('CommandPaletteComponent', () => {
         .mockName('RecentNavigationService.getRecentItems')};
     mockRecentNavService.getRecentItems.mockReturnValue([]);
 
-    const mockAiAgentService = {
-      openPanel: vi.fn().mockName('AiAgentService.openPanel')};
+    const mockAssistantService = {
+      openPanel: vi.fn().mockName('AssistantService.openPanel')};
 
     await TestBed.configureTestingModule({
       imports: [
@@ -64,7 +64,7 @@ describe('CommandPaletteComponent', () => {
         { provide: KeyboardShortcutService, useValue: mockKeyboardService },
         { provide: SearchApiService, useValue: mockSearchService },
         { provide: RecentNavigationService, useValue: mockRecentNavService },
-        { provide: AiAgentService, useValue: mockAiAgentService },
+        { provide: AssistantService, useValue: mockAssistantService },
         // Agent : le menu de la palette suit ses droits (pas de « Suivi des envois »)
         { provide: AuthService, useValue: { hasRole: (r: string) => r === 'AGENT' } }]}).compileComponents();
 
