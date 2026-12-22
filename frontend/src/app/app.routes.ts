@@ -165,6 +165,11 @@ export const routes: Routes = [
             data: { title: 'Sécurité', description: 'Mot de passe, double authentification et session.' }
           },
           {
+            path: 'applications-autorisees',
+            loadComponent: () => import('./pages/settings/authorized-apps-settings.component').then(m => m.AuthorizedAppsSettingsComponent),
+            data: { title: 'Applications autorisées', description: 'Les outils que vous avez autorisés à agir en votre nom, et le retrait de leur accès.' }
+          },
+          {
             path: 'agence',
             loadComponent: () => import('./pages/settings/agency-info-settings.component').then(m => m.AgencyInfoSettingsComponent),
             canActivate: [RoleGuard],
@@ -235,6 +240,16 @@ export const routes: Routes = [
               roles: ['ADMIN', 'SUPER_ADMIN'],
               title: 'Accès API',
               description: 'Clés d’API et webhooks pour relier vos outils à Atlas. Une clé ouvre les données de l’agence : réservé à l’administrateur.'
+            }
+          },
+          {
+            path: 'applications',
+            loadComponent: () => import('./pages/settings/applications-settings.component').then(m => m.ApplicationsSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'SUPER_ADMIN'],
+              title: 'Applications',
+              description: 'Les applications privées de l’agence : elles agissent au nom d’un membre qui les autorise, ou pour l’agence entière. Réservé à l’administrateur.'
             }
           },
           {
