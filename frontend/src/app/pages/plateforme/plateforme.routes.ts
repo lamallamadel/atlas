@@ -21,6 +21,12 @@ export const PLATEFORME_ROUTES: Routes = [
     data: { animation: 'PlatformSettingsPage', roles: ['SUPER_ADMIN'] }
   },
   {
+    path: 'mcp',
+    loadComponent: () => import('./llm-platform.component').then(m => m.LlmPlatformComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformMcpPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
     path: 'moderation',
     loadComponent: () => import('../moderation/owner-moderation.component').then(m => m.OwnerModerationComponent),
     canActivate: [RoleGuard],

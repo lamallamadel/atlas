@@ -3,6 +3,7 @@ import type { DsSelectOption } from '../../design-system';
 /** Actions du journal de la plateforme : code écrit par le serveur (`@PlatformAction`) → libellé. */
 export const JOURNAL_ACTIONS: Readonly<Record<string, string>> = {
   ORG_SUSPENDED: 'Organisation suspendue',
+  LLM_PLATFORM_SET: 'Fournisseur d’IA par défaut changé',
   ORG_REACTIVATED: 'Organisation réactivée',
   AGENCY_CREATED: 'Agence créée',
   INVITATION_SENT: 'E-mail de mot de passe envoyé',

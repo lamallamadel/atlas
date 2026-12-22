@@ -121,6 +121,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'abonnements', label: 'Abonnements', route: '/plateforme/abonnements', icon: 'coin', hint: 'Abonnements des agences et virements à rapprocher', keywords: ['factures', 'virements', 'paiements'], visible: platform },
       { id: 'parrainages', label: 'Parrainages', route: '/plateforme/parrainages', icon: 'megaphone', hint: 'Parrainages à valider, partenaires, mois offerts et primes à verser', keywords: ['parrainage', 'affiliation', 'partenaires', 'primes'], visible: (c) => c.superAdmin && !!c.referral },
       { id: 'reglages', label: 'Réglages du serveur', route: '/plateforme/reglages', icon: 'sliders', hint: 'Réglages remplis ou manquants : paiement, agendas, signature', keywords: ['configuration', 'stripe', 'rib'], visible: platform },
+      { id: 'mcp-ia', label: 'MCP et IA', route: '/plateforme/mcp', icon: 'code', hint: 'Fournisseur d’IA par défaut de la plateforme', keywords: ['fournisseur', 'llm', 'claude', 'openai', 'clé'], visible: (c) => c.superAdmin },
       { id: 'journal', label: 'Journal de la plateforme', route: '/plateforme/journal', icon: 'clock', hint: 'Actions de l’équipe Atlas : qui, quand et pourquoi', keywords: ['audit', 'historique', 'traçabilité'], visible: platform },
     ],
   },

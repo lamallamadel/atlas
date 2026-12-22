@@ -45,4 +45,15 @@ export class LlmProviderApiService {
   reset(): Observable<void> {
     return this.http.delete<void>(this.base);
   }
+
+  /** Défaut de la plateforme (SUPER_ADMIN) : lecture, puis enregistrement après test serveur. */
+  platformGet(): Observable<LlmProviderView | null> {
+    return this.http.get<LlmProviderView | null>(this.platformBase);
+  }
+
+  platformSave(req: LlmProviderRequest): Observable<LlmProviderView> {
+    return this.http.put<LlmProviderView>(this.platformBase, req, silent());
+  }
+
+  private readonly platformBase = '/api/v1/admin/llm/platform';
 }
