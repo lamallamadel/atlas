@@ -38,7 +38,7 @@ CLIENT_ID="atlas-frontend"
 TEST_CLIENT_ID="atlas-tests"
 FLOW="atlas browser"
 PLATFORM_ROLES=(SUPER_ADMIN MODERATOR)
-AGENCY_ROLES=(ADMIN MANAGER AGENT PRO OWNER SUPER_ADMIN MODERATOR)
+AGENCY_ROLES=(ADMIN MANAGER AGENT PRO ACCOUNTANT OWNER SUPER_ADMIN MODERATOR)
 
 log() { echo "[keycloak-hardening] $*"; }
 
@@ -164,6 +164,15 @@ if ! "$KCADM" get roles/OWNER -r "$REALM" >/dev/null 2>&1; then
     log "Rôle OWNER créé."
     "$KCADM" create roles -r "$REALM" -s name=OWNER \
         -s "description=Propriétaire particulier : son espace seulement" >/dev/null
+fi
+
+# ACCOUNTANT (SF-25) : le backend le crée à la première invitation d'un comptable, mais sans lui ici
+# il manquerait à la liste des rôles autorisés dans le jeton, et le comptable n'aurait aucun droit.
+if ! "$KCADM" get roles/ACCOUNTANT -r "$REALM" >/dev/null 2>&1; then
+    log "Rôle ACCOUNTANT créé."
+    "$KCADM" create roles -r "$REALM" -s name=ACCOUNTANT \
+        -s "description=Comptable d'agence : demandes de facture, règlements et revue comptable" \
+        >/dev/null
 fi
 
 # fullScopeAllowed=false : seuls les rôles d'Atlas entrent dans le jeton (ni default-roles,

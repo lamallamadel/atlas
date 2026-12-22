@@ -56,7 +56,7 @@ public class TeamAdminService {
     private TeamMemberResponse doChangeRole(String orgId, String userId, AgencyRole role) {
         if (role == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "INVALID_ROLE: rôle attendu ADMIN, MANAGER ou AGENT.");
+                    HttpStatus.BAD_REQUEST, AgencyRole.EXPECTED);
         }
         refuseSelf(userId, "SELF_ROLE_CHANGE: vous ne pouvez pas changer votre propre rôle.");
         RealmResource realmResource = realmResource();

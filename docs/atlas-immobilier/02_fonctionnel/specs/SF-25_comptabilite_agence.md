@@ -25,7 +25,7 @@ Calendrier : phase 0 et domaine en avril 2027, envoi vers Odoo en mai, fiabilit�
 | Acteur | Rôle technique | Ce qu'il fait ici |
 |---|---|---|
 | Administrateur d'agence | `ADMIN` | Relie le logiciel comptable, règle les correspondances (taxes, journaux, articles), valide les demandes, saisit les règlements, traite la revue |
-| Comptable de l'agence | `ACCOUNTANT` (nouveau rôle, proposé) | Valide les demandes, émet les avoirs, saisit les règlements, traite la revue ; ne relie pas le logiciel |
+| Comptable de l'agence | `ACCOUNTANT` (rôle livré au lot 2.0) | Valide les demandes, émet les avoirs, saisit les règlements, traite la revue ; ne relie pas le logiciel |
 | Manager | `MANAGER` | Prépare les demandes, voit leur état |
 | Agent | `PRO` | Prépare la demande de ses dossiers, voit l'état comptable du dossier |
 | Équipe Atlas | `SUPER_ADMIN` | Voit le journal technique sans contenu, suspend un connecteur pour toutes les agences en cas d'incident |
@@ -196,4 +196,4 @@ Agences reliées par logiciel ; factures émises par mois ; délai entre validat
 | D-CPT-09 | Logiciel en panne | La facture attend, sans document provisoire | 2026-12-15 | Adel |
 | D-CPT-10 | Conservation des échanges ; second logiciel | 24 mois ; Hisab, après le pilote Odoo (son API reste à lire) | 2026-12-15 | Adel |
 | D-CPT-11 | TVA des honoraires et comptes CGNC par défaut (3421, 4455, 7124 ou 7127, 5141, 5161) | Proposition : 20 % et ces comptes, en correspondances modifiables | — | À confirmer par un comptable |
-| D-CPT-12 | Nom technique du rôle comptable | Proposition : `ACCOUNTANT` | — | À décider |
+| D-CPT-12 | Nom technique du rôle comptable | `ACCOUNTANT` : jamais `ROLE_PRO`, confiné à son compte et à la comptabilité (`AccountantScope`) | 2026-12-18 | Adel |

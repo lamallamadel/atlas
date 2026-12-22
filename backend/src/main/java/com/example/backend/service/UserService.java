@@ -88,7 +88,7 @@ public class UserService {
                         : AgencyRole.parse(request.getRole());
         if (role == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "INVALID_ROLE: rôle attendu ADMIN, MANAGER ou AGENT.");
+                    HttpStatus.BAD_REQUEST, AgencyRole.EXPECTED);
         }
         AccessPolicy.requireCanInvite(role);
 

@@ -26,7 +26,54 @@ public final class AccessPolicy {
         if (CurrentUser.hasAnyRole("AGENT", "PRO")) {
             return AgencyRole.AGENT;
         }
+        if (CurrentUser.hasAnyRole("ACCOUNTANT")) {
+            return AgencyRole.ACCOUNTANT;
+        }
         return null;
+    }
+
+    /** Administrateur ou comptable : ceux qui engagent la comptabilité de l'agence (SF-25 § 7). */
+    private static boolean isAdminOrAccountant() {
+        AgencyRole role = currentRole();
+        return role == AgencyRole.ADMIN || role == AgencyRole.ACCOUNTANT;
+    }
+
+    /** Valider une demande de facture d'honoraires, émettre un avoir (SF-25 § 7). */
+    public static boolean canValidateFeeRequest() {
+        return isAdminOrAccountant();
+    }
+
+    /** Saisir ou annuler un règlement (SF-25 § 7). */
+    public static boolean canRecordPayment() {
+        return isAdminOrAccountant();
+    }
+
+    /** Traiter les opérations comptables en revue (SF-25 § 7). */
+    public static boolean canHandleAccountingReview() {
+        return isAdminOrAccountant();
+    }
+
+    public static void requireCanValidateFeeRequest() {
+        if (!canValidateFeeRequest()) {
+            throw forbidden(
+                    "ACCOUNTANT_REQUIRED: seuls l'administrateur et le comptable valident.");
+        }
+    }
+
+    public static void requireCanRecordPayment() {
+        if (!canRecordPayment()) {
+            throw forbidden(
+                    "ACCOUNTANT_REQUIRED: seuls l'administrateur et le comptable saisissent"
+                            + " les règlements.");
+        }
+    }
+
+    public static void requireCanHandleAccountingReview() {
+        if (!canHandleAccountingReview()) {
+            throw forbidden(
+                    "ACCOUNTANT_REQUIRED: seuls l'administrateur et le comptable traitent la"
+                            + " revue.");
+        }
     }
 
     public static boolean isAdmin() {

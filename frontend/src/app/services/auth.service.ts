@@ -1,5 +1,5 @@
 import { clearSupport } from './support-access';
-import { isPlatformOnly } from './agency-role';
+import { ACCOUNTANT_PAGES, isAccountantOnly, isPlatformOnly } from './agency-role';
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
 import { OAuthService, AuthConfig } from 'angular-oauth2-oidc';
 import { Router } from '@angular/router';
@@ -520,6 +520,7 @@ export class AuthService implements OnDestroy {
   /** Espace d'accueil du compte : propriétaire, plateforme (modérateur) ou espace pro. */
   homeUrl(): string {
     if (isPlatformOnly(this)) return '/plateforme';
+    if (isAccountantOnly(this)) return ACCOUNTANT_PAGES[0];
     return this.hasRole('OWNER') && !this.hasRole('ADMIN') && !this.hasRole('SUPER_ADMIN')
       ? '/proprietaire'
       : '/pro/dashboard';

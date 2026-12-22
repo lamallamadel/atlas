@@ -2,14 +2,15 @@
  * Rôles d'agence (étape 6). Même lecture que le serveur : `PRO` vaut `AGENT`, `SUPER_ADMIN` a les
  * droits d'un administrateur. Le front s'en sert pour masquer des actions ; le serveur décide.
  */
-export type AgencyRole = 'ADMIN' | 'MANAGER' | 'AGENT';
+export type AgencyRole = 'ADMIN' | 'MANAGER' | 'AGENT' | 'ACCOUNTANT';
 
-export const AGENCY_ROLES: readonly AgencyRole[] = ['AGENT', 'MANAGER', 'ADMIN'];
+export const AGENCY_ROLES: readonly AgencyRole[] = ['AGENT', 'MANAGER', 'ADMIN', 'ACCOUNTANT'];
 
 export const AGENCY_ROLE_LABELS: Record<AgencyRole, string> = {
   ADMIN: 'Administrateur',
   MANAGER: 'Manager',
   AGENT: 'Agent',
+  ACCOUNTANT: 'Comptable',
 };
 
 /** Ce dont les règles ont besoin d'AuthService. */
@@ -21,7 +22,29 @@ export function agencyRoleOf(auth: RoleSource): AgencyRole | null {
   if (auth.hasRole('ADMIN') || auth.hasRole('SUPER_ADMIN')) return 'ADMIN';
   if (auth.hasRole('MANAGER')) return 'MANAGER';
   if (auth.hasRole('AGENT') || auth.hasRole('PRO')) return 'AGENT';
+  if (auth.hasRole('ACCOUNTANT')) return 'ACCOUNTANT';
   return null;
+}
+
+/**
+ * Comptable de l'agence sans autre rôle (SF-25) : ni dossiers, ni annonces, ni clients. Le serveur
+ * ne lui ouvre que son compte et la comptabilité, l'écran ne propose donc que ces pages.
+ */
+export function isAccountantOnly(auth: RoleSource): boolean {
+  return agencyRoleOf(auth) === 'ACCOUNTANT' && !auth.hasRole('MODERATOR');
+}
+
+/** Pages de l'espace Pro ouvertes au comptable seul ; la première est son accueil. */
+export const ACCOUNTANT_PAGES: readonly string[] = [
+  '/pro/parametres/profil',
+  '/pro/parametres/preferences',
+  '/pro/parametres/securite',
+];
+
+/** L'adresse (chemin, avec ou sans paramètres) est-elle une page du comptable ? */
+export function isAccountantPage(url: string): boolean {
+  const path = url.split(/[?#]/)[0];
+  return ACCOUNTANT_PAGES.some((p) => path === p || path.startsWith(p + '/'));
 }
 
 /**

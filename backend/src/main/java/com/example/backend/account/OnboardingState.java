@@ -60,7 +60,9 @@ public class OnboardingState {
         }
         AgencyRole role = AccessPolicy.currentRole();
         String persona = role == AgencyRole.ADMIN ? "AGENCY_ADMIN" : "AGENCY_MEMBER";
-        if (org == null
+        // Le comptable (SF-25) n'appelle pas de client : son téléphone n'est pas une étape.
+        if (role == AgencyRole.ACCOUNTANT
+                || org == null
                 || org.isOwner()
                 || OrganizationEntity.TYPE_PLATFORM.equals(org.getOrgType())
                 || !subscriptions.access(orgId).canWrite()) {

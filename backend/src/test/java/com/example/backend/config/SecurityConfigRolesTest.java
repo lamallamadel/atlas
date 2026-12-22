@@ -26,6 +26,12 @@ class SecurityConfigRolesTest {
     }
 
     @Test
+    void accountant_isNotAFieldMember() {
+        // SF-25 : pas de ROLE_PRO, donc aucun « hasAnyRole('ADMIN','PRO') » ne lui est ouvert.
+        assertThat(names("ACCOUNTANT")).containsExactly("ROLE_ACCOUNTANT");
+    }
+
+    @Test
     void otherRoles_unchanged() {
         assertThat(names("ADMIN")).containsExactly("ROLE_ADMIN");
         assertThat(names("super_admin")).containsExactly("ROLE_SUPER_ADMIN");

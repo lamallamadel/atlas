@@ -5,7 +5,7 @@ import { filter } from 'rxjs';
 import { DsIconComponent, PageHeaderComponent } from '../../design-system';
 import type { DsIconName } from '../../design-system';
 import { AuthService } from '../../services/auth.service';
-import { isManagerOrAdmin } from '../../services/agency-role';
+import { isAccountantOnly, isManagerOrAdmin } from '../../services/agency-role';
 import { REFERRAL_ENABLED } from '../../services/referral-api.service';
 
 /** Une rubrique du menu des paramètres. */
@@ -25,7 +25,20 @@ export interface SettingsGroup {
  * managers (le serveur refuse de toute façon ce qui n'est pas permis). {@code referral} : rubrique
  * Parrainage, quand le module est allumé.
  */
-export function settingsGroups(manager: boolean, admin = false, referral = false): SettingsGroup[] {
+export function settingsGroups(manager: boolean, admin = false, referral = false, accountant = false): SettingsGroup[] {
+  // Comptable seul (SF-25) : son profil, ses préférences et la sécurité de son compte.
+  if (accountant) {
+    return [
+      {
+        label: 'Compte',
+        links: [
+          { path: 'profil', label: 'Profil', icon: 'user' },
+          { path: 'preferences', label: 'Préférences', icon: 'settings' },
+          { path: 'securite', label: 'Sécurité', icon: 'lock' },
+        ],
+      },
+    ];
+  }
   const groups: SettingsGroup[] = [
     {
       label: 'Compte',
@@ -71,7 +84,7 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
   template: `
     <div class="pro-page ds-form-stack set-page">
       <ds-page-header eyebrow="Paramètres" titleBefore="Votre" [titleAccent]="manager ? 'agence.' : 'compte.'"
-        [description]="manager ? 'Votre profil, vos préférences, l’agence, son équipe et ses intégrations.' : 'Votre profil, vos préférences, la sécurité de votre compte et votre agenda.'"></ds-page-header>
+        [description]="manager ? 'Votre profil, vos préférences, l’agence, son équipe et ses intégrations.' : accountant ? 'Votre profil, vos préférences et la sécurité de votre compte.' : 'Votre profil, vos préférences, la sécurité de votre compte et votre agenda.'"></ds-page-header>
 
       <div class="set-layout">
         <nav class="set-nav" aria-label="Rubriques des paramètres">
@@ -143,8 +156,10 @@ export class SettingsShellComponent {
   private readonly auth = inject(AuthService);
 
   readonly manager = isManagerOrAdmin(this.auth);
+  readonly accountant = isAccountantOnly(this.auth);
   readonly groups = settingsGroups(
-    this.manager, this.auth.hasRole('ADMIN') || this.auth.hasRole('SUPER_ADMIN'), inject(REFERRAL_ENABLED));
+    this.manager, this.auth.hasRole('ADMIN') || this.auth.hasRole('SUPER_ADMIN'), inject(REFERRAL_ENABLED),
+    this.accountant);
 
   private readonly data = signal<Record<string, unknown>>({});
   readonly title = computed(() => (this.data()['title'] as string | undefined) ?? '');

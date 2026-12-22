@@ -71,6 +71,10 @@
         "description": "Agent : ses dossiers et ceux à attribuer"
       },
       {
+        "name": "ACCOUNTANT",
+        "description": "Comptable d'agence : demandes de facture, règlements et revue comptable"
+      },
+      {
         "name": "SUPER_ADMIN",
         "description": "Équipe Atlas : administration de la plateforme"
       },
@@ -215,6 +219,33 @@
       "requiredActions": [],
       "email": "agent@local",
       "firstName": "Agent",
+      "lastName": "Demo",
+      "attributes": {
+        "orgId": [
+          "ORG-001"
+        ],
+        "tenant_id": [
+          "ORG-001"
+        ]
+      }
+    },
+    {
+      "username": "comptable",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ACCOUNTANT"
+      ],
+      "requiredActions": [],
+      "email": "comptable@local",
+      "firstName": "Comptable",
       "lastName": "Demo",
       "attributes": {
         "orgId": [

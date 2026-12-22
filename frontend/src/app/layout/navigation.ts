@@ -14,6 +14,8 @@ export interface NavContext {
   superAdmin: boolean;
   /** Équipe Atlas, vérifications et modération (SF-26). */
   moderator?: boolean;
+  /** Comptable de l'agence sans autre rôle (SF-25) : seulement les entrées `accountant`. */
+  accountant?: boolean;
   hasCoop: boolean;
   hasB2bDemos: boolean;
   /** Parrainage (SF-14) allumé : suivi des parrainages pour l'équipe Atlas. */
@@ -35,6 +37,8 @@ export interface NavItem {
   shortcut?: string;
   badge?: NavBadge;
   visible?: (c: NavContext) => boolean;
+  /** Proposée au comptable seul (SF-25) ; il ne voit aucune autre entrée. */
+  accountant?: boolean;
 }
 
 export interface NavGroup {
@@ -129,7 +133,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'compte',
     label: null,
     items: [
-      { id: 'parametres', label: 'Paramètres', route: '/pro/parametres', icon: 'settings', hint: 'Votre profil, l’agence, l’équipe, l’abonnement et les intégrations', keywords: ['profil', 'équipe', 'compte', 'settings'] },
+      { id: 'parametres', label: 'Paramètres', route: '/pro/parametres', icon: 'settings', hint: 'Votre profil, l’agence, l’équipe, l’abonnement et les intégrations', keywords: ['profil', 'équipe', 'compte', 'settings'], accountant: true },
     ],
   },
 ];
@@ -138,8 +142,10 @@ export const NAV_GROUPS: NavGroup[] = [
 export function visibleGroups(groups: NavGroup[], c: NavContext): NavGroup[] {
   // Un modérateur sans rôle d'agence n'a que la plateforme : le reste lui serait refusé.
   const shown = c.moderator && !c.agencyMember ? groups.filter((g) => g.id === 'plateforme') : groups;
+  // Un comptable seul n'a que son compte et la comptabilité (SF-25).
+  const allowed = (i: NavItem) => (c.accountant ? !!i.accountant : !i.visible || i.visible(c));
   return shown
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.visible || i.visible(c)) }))
+    .map((g) => ({ ...g, items: g.items.filter(allowed) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -167,6 +173,7 @@ export class NavigationService {
       admin: isAdmin,
       superAdmin,
       moderator: this.auth.hasRole('MODERATOR'),
+      accountant: !isManager && !agent && !superAdmin && this.auth.hasRole('ACCOUNTANT'),
       hasCoop: this.hasCoop(),
       hasB2bDemos: this.hasB2bDemos(),
       referral: this.referral,

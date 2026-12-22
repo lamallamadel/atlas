@@ -31,7 +31,7 @@ public class UserPreferencesController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN', 'ACCOUNTANT')")
     @Operation(
             summary = "Get all user preferences",
             description =
@@ -50,7 +50,7 @@ public class UserPreferencesController {
     }
 
     @GetMapping("/{category}")
-    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN', 'ACCOUNTANT')")
     @Operation(
             summary = "Get preferences by category",
             description =
@@ -77,7 +77,7 @@ public class UserPreferencesController {
     }
 
     @PutMapping("/{category}")
-    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN', 'ACCOUNTANT')")
     @Operation(
             summary = "Update preferences by category",
             description =
@@ -110,7 +110,7 @@ public class UserPreferencesController {
     }
 
     @PostMapping("/reset")
-    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN', 'ACCOUNTANT')")
     @Operation(
             summary = "Reset all preferences to defaults",
             description =
@@ -129,7 +129,7 @@ public class UserPreferencesController {
     }
 
     @GetMapping("/schema")
-    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'PRO', 'ADMIN', 'ACCOUNTANT')")
     @Operation(
             summary = "Get JSON schemas for validation",
             description =

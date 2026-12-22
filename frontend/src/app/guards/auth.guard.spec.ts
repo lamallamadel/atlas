@@ -84,6 +84,17 @@ describe('AuthGuard', () => {
     expect(router.createUrlTree).not.toHaveBeenCalled();
   });
 
+  it("keeps an accountant (SF-25) on its account pages, the rest of the Pro space being closed to it", () => {
+    authService.isAuthenticated.mockReturnValue(true);
+    authService.hasRole.mockImplementation((r: string) => r === 'ACCOUNTANT');
+
+    expect(guard.canActivate(mockRoute, { url: '/pro/dossiers/4' } as RouterStateSnapshot)).toBe(mockUrlTree);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/pro/parametres/profil']);
+    router.createUrlTree.mockClear();
+    expect(guard.canActivate(mockRoute, { url: '/pro/parametres/securite' } as RouterStateSnapshot)).toBe(true);
+    expect(router.createUrlTree).not.toHaveBeenCalled();
+  });
+
   it('lets an owner into /proprietaire, which also starts with « /pro »', () => {
     authService.isAuthenticated.mockReturnValue(true);
     authService.hasRole.mockImplementation((r: string) => r === 'OWNER');

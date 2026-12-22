@@ -57,6 +57,10 @@ class StubSectionComponent {}
 describe('Paramètres — menu des rubriques', () => {
   it('montre le compte à tous et l’agence aux managers', () => {
     expect(settingsGroups(false).map((g) => g.label)).toEqual(['Compte', 'Plateforme']);
+    // Comptable seul (SF-25) : ni agenda, ni notifications, ni intégrations.
+    const accountant = settingsGroups(false, false, false, true);
+    expect(accountant.map((g) => g.label)).toEqual(['Compte']);
+    expect(accountant[0].links.map((l) => l.path)).toEqual(['profil', 'preferences', 'securite']);
     expect(settingsGroups(false)[0].links.map((l) => l.path)).toEqual(['profil', 'preferences', 'notifications', 'agenda', 'securite']);
     const manager = settingsGroups(true);
     expect(manager.map((g) => g.label)).toEqual(['Compte', 'Agence', 'Plateforme']);
