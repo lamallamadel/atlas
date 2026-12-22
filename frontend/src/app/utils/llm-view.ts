@@ -1,0 +1,48 @@
+import type { LlmProviderKind, LlmProviderView } from '../services/llm-provider-api.service';
+
+export const LLM_PROVIDER_OPTIONS: { value: LlmProviderKind; label: string; description: string }[] = [
+  { value: 'ANTHROPIC', label: 'Anthropic (Claude)', description: 'Votre clé de l’API Anthropic.' },
+  { value: 'OPENAI', label: 'OpenAI', description: 'Votre clé de l’API OpenAI.' },
+  {
+    value: 'OPENAI_COMPATIBLE',
+    label: 'Service compatible OpenAI',
+    description: 'Un hébergeur qui parle le même protocole, à une adresse https que vous indiquez.',
+  },
+];
+
+/** Codes renvoyés par le serveur (`ResponseStatusException`) → message en français. */
+const ERROR_MESSAGES: Record<string, string> = {
+  LLM_KEY_REQUIRED: 'Collez la clé d’API.',
+  LLM_MODEL_REQUIRED: 'Indiquez le modèle à utiliser.',
+  LLM_BASE_URL_REQUIRED: 'Indiquez l’adresse du service.',
+  LLM_BASE_URL_REFUSED: 'Adresse refusée : il faut une adresse https publique.',
+  LLM_KEY_REFUSED: 'Le fournisseur a refusé cette clé.',
+  LLM_MODEL_REFUSED: 'Le fournisseur ne connaît pas ce modèle.',
+  LLM_UNAVAILABLE: 'Le fournisseur ne répond pas. Rien n’a été enregistré, réessayez plus tard.',
+  LLM_NOT_SELECTED: 'Aucun fournisseur n’est choisi.',
+};
+
+const FALLBACK = 'Enregistrement impossible. Votre configuration précédente est conservée.';
+
+/** Lit le code de l'erreur serveur dans `detail` et le traduit ; inconnu → message générique. */
+export function llmErrorMessage(err: unknown): string {
+  const detail = (err as { error?: { detail?: unknown } })?.error?.detail;
+  if (typeof detail !== 'string') return FALLBACK;
+  const code = Object.keys(ERROR_MESSAGES).find((k) => detail.includes(k));
+  return code ? ERROR_MESSAGES[code] : FALLBACK;
+}
+
+/** Une clé collée avec espaces ou retours à la ligne est nettoyée avant test et envoi. */
+export function cleanApiKey(raw: string): string {
+  return raw.replace(/\s+/g, '');
+}
+
+export function providerLabel(kind: LlmProviderKind): string {
+  return LLM_PROVIDER_OPTIONS.find((o) => o.value === kind)?.label ?? kind;
+}
+
+/** Ce qui sert Atlas IA aujourd'hui, dit sans jargon. */
+export function currentSourceLabel(view: LlmProviderView | null): string {
+  if (!view) return 'Atlas (défaut)';
+  return view.ownedByAgency ? 'Votre clé' : 'Atlas (défaut)';
+}

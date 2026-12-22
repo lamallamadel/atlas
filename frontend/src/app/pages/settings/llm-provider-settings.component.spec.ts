@@ -1,0 +1,102 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { LlmProviderSettingsComponent } from './llm-provider-settings.component';
+import { AuthService } from '../../services/auth.service';
+import { LlmProviderView } from '../../services/llm-provider-api.service';
+import { cleanApiKey, llmErrorMessage } from '../../utils/llm-view';
+
+const URL_LLM = '/api/v1/integrations/llm/agency';
+const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
+
+const OWN: LlmProviderView = {
+  provider: 'OPENAI', model: 'gpt-x', baseUrl: null, verifiedAt: '2026-12-22T10:00:00Z', ownedByAgency: true,
+};
+
+describe('Paramètres — fournisseur d’IA', () => {
+  let http: HttpTestingController;
+
+  function create(roles: string[], first: LlmProviderView | null) {
+    TestBed.configureTestingModule({
+      imports: [LlmProviderSettingsComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { hasRole: (r: string) => roles.includes(r) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(LlmProviderSettingsComponent);
+    fixture.detectChanges();
+    if (first === null) {
+      http.expectOne(URL_LLM).flush(null, { status: 204, statusText: 'No Content' });
+    } else {
+      http.expectOne(URL_LLM).flush(first);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('montre le défaut d’Atlas quand l’agence n’a pas de configuration', () => {
+    const fixture = create(['ADMIN'], null);
+    expect(text(fixture.nativeElement)).toContain('Atlas (défaut)');
+  });
+
+  it('ne préremplit jamais la clé, même quand une configuration existe', () => {
+    const fixture = create(['ADMIN'], OWN);
+    expect(fixture.componentInstance.apiKey).toBe('');
+    expect(fixture.componentInstance.model).toBe('gpt-x');
+    expect(text(fixture.nativeElement)).toContain('Votre clé');
+  });
+
+  it('vide la clé après un enregistrement réussi', () => {
+    const fixture = create(['ADMIN'], null);
+    const cmp = fixture.componentInstance;
+    cmp.provider = 'ANTHROPIC';
+    cmp.model = 'claude-test';
+    cmp.apiKey = ' sk-ant-1\n23 ';
+    cmp.submit();
+    const req = http.expectOne(URL_LLM);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body.apiKey).toBe('sk-ant-123');
+    req.flush({ ...OWN, provider: 'ANTHROPIC', model: 'claude-test', ownedByAgency: true });
+    expect(cmp.apiKey).toBe('');
+  });
+
+  it('ne renvoie pas deux fois pendant un enregistrement en cours', () => {
+    const fixture = create(['ADMIN'], null);
+    const cmp = fixture.componentInstance;
+    cmp.model = 'claude-test';
+    cmp.apiKey = 'sk-1';
+    cmp.submit();
+    cmp.submit();
+    http.expectOne(URL_LLM).flush({ ...OWN, ownedByAgency: true });
+    http.verify();
+  });
+
+  it('affiche en français le motif de refus renvoyé par le serveur', () => {
+    const fixture = create(['ADMIN'], null);
+    const cmp = fixture.componentInstance;
+    cmp.model = 'claude-test';
+    cmp.apiKey = 'sk-bad';
+    cmp.submit();
+    http.expectOne(URL_LLM).flush({ detail: 'LLM_KEY_REFUSED' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(cmp.error()).toBe('Le fournisseur a refusé cette clé.');
+    expect(text(fixture.nativeElement)).toContain('Le fournisseur a refusé cette clé.');
+  });
+
+  it('n’affiche pas le formulaire au manager, seulement ce qui sert', () => {
+    const fixture = create(['MANAGER'], OWN);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('form')).toBeNull();
+    expect(text(el)).toContain('Seul l’administrateur');
+  });
+
+  it('utils : nettoie la clé collée et traduit les codes inconnus en message générique', () => {
+    expect(cleanApiKey('  sk-a \n b\t')).toBe('sk-ab');
+    expect(llmErrorMessage({ error: { detail: 'SOMETHING_ELSE' } })).toContain('Enregistrement impossible');
+  });
+});

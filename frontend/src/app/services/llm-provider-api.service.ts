@@ -1,0 +1,48 @@
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+/** Fournisseur d'IA qui sert Atlas IA (SF-29). La clé n'est jamais renvoyée. */
+export type LlmProviderKind = 'ANTHROPIC' | 'OPENAI' | 'OPENAI_COMPATIBLE';
+
+export interface LlmProviderView {
+  provider: LlmProviderKind;
+  model: string;
+  baseUrl: string | null;
+  verifiedAt: string | null;
+  /** Vrai quand c'est la clé de l'agence ; faux pour le défaut d'Atlas. */
+  ownedByAgency: boolean;
+}
+
+export interface LlmProviderRequest {
+  provider: LlmProviderKind;
+  model: string;
+  baseUrl: string | null;
+  apiKey: string;
+}
+
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+
+@Injectable({ providedIn: 'root' })
+export class LlmProviderApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = '/api/v1/integrations/llm/agency';
+
+  /** Sans configuration propre, le serveur répond 204 : le corps est alors vide. */
+  get(): Observable<LlmProviderView | null> {
+    return this.http.get<LlmProviderView | null>(this.base);
+  }
+
+  save(req: LlmProviderRequest): Observable<LlmProviderView> {
+    return this.http.put<LlmProviderView>(this.base, req, silent());
+  }
+
+  test(req: LlmProviderRequest): Observable<void> {
+    return this.http.post<void>(`${this.base}/test`, req, silent());
+  }
+
+  reset(): Observable<void> {
+    return this.http.delete<void>(this.base);
+  }
+}

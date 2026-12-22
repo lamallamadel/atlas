@@ -165,6 +165,16 @@ export const routes: Routes = [
             data: { title: 'Sécurité', description: 'Mot de passe, double authentification et session.' }
           },
           {
+            path: 'mcp',
+            loadComponent: () => import('./pages/settings/llm-provider-settings.component').then(m => m.LlmProviderSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'],
+              title: 'MCP et IA',
+              description: 'Le service d’IA qui répond dans Atlas, et la connexion depuis Claude ou ChatGPT.'
+            }
+          },
+          {
             path: 'agence',
             loadComponent: () => import('./pages/settings/agency-info-settings.component').then(m => m.AgencyInfoSettingsComponent),
             canActivate: [RoleGuard],
