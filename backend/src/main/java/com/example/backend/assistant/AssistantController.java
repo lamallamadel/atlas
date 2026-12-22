@@ -23,16 +23,59 @@ import org.springframework.web.bind.annotation.*;
 public class AssistantController {
 
     public record AskRequest(
-            Long conversationId, @NotBlank @Size(max = 4000) String text, @Valid PageRef page) {}
+            Long conversationId,
+            @NotBlank @Size(max = 4000) String text,
+            @Valid PageRef page,
+            @Size(max = 5) List<@Valid PageRef> mentions) {}
+
+    /** Confirmation d'une carte ; {@code text} : texte modifié (message, titre de tâche). */
+    public record ConfirmRequest(@Size(max = 4096) String text) {}
 
     public record PageRef(@Pattern(regexp = "dossier|annonce") String type, Long id) {}
 
     public record RenameRequest(@NotBlank @Size(max = 200) String title) {}
 
     private final AssistantService assistant;
+    private final AssistantActions actions;
+    private final AssistantSettings settings;
+    private final AssistantToday today;
 
-    public AssistantController(AssistantService assistant) {
+    public AssistantController(
+            AssistantService assistant,
+            AssistantActions actions,
+            AssistantSettings settings,
+            AssistantToday today) {
         this.assistant = assistant;
+        this.actions = actions;
+        this.settings = settings;
+        this.today = today;
+    }
+
+    public record SkillSwitch(@jakarta.validation.constraints.NotNull Boolean enabled) {}
+
+    /** Compétences visibles par l'utilisateur, activées ou non pour l'agence. */
+    @GetMapping("/skills")
+    public List<AssistantSettings.SkillView> skills() {
+        return settings.skills();
+    }
+
+    /** Active ou coupe une compétence pour toute l'agence (administrateur, sinon 403). */
+    @PutMapping("/skills/{code}")
+    public AssistantSettings.SkillView setSkill(
+            @PathVariable String code, @Valid @RequestBody SkillSwitch body) {
+        return settings.setEnabled(code, body.enabled());
+    }
+
+    /** « À traiter aujourd'hui » de l'accueil, tiré des données de l'utilisateur. */
+    @GetMapping("/today")
+    public List<AssistantToday.Card> today() {
+        return today.cards();
+    }
+
+    /** Messages envoyés à l'assistant ce mois par l'agence, et le plafond s'il y en a un. */
+    @GetMapping("/usage")
+    public AssistantSettings.Usage usage() {
+        return settings.usage();
     }
 
     @GetMapping("/conversations")
@@ -66,6 +109,26 @@ public class AssistantController {
         return assistant.ask(
                 body.conversationId(),
                 body.text(),
-                p == null ? null : new PageContext(p.type(), p.id()));
+                p == null ? null : new PageContext(p.type(), p.id()),
+                body.mentions() == null
+                        ? List.of()
+                        : body.mentions().stream()
+                                .map(m -> new AssistantService.Mention(m.type(), m.id()))
+                                .toList());
+    }
+
+    /**
+     * Fait l'action d'une carte, par la route habituelle. Un refus laisse la carte proposée avec sa
+     * raison ({@code outcome}). Une agence en lecture seule reçoit 402 avant.
+     */
+    @PostMapping("/actions/{id}/confirm")
+    public AssistantActions.ActionView confirm(
+            @PathVariable Long id, @Valid @RequestBody(required = false) ConfirmRequest body) {
+        return actions.confirm(id, body == null ? null : body.text());
+    }
+
+    @PostMapping("/actions/{id}/cancel")
+    public AssistantActions.ActionView cancel(@PathVariable Long id) {
+        return actions.cancel(id);
     }
 }

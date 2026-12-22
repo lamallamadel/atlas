@@ -65,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: null,
     items: [
       { id: 'accueil', label: 'Accueil', route: '/pro/dashboard', icon: 'home', hint: 'Indicateurs, derniers dossiers et actions rapides', keywords: ['tableau de bord', 'dashboard', 'home'], shortcut: 'g+h' },
+      { id: 'assistant', label: 'Atlas IA', route: '/pro/assistant', icon: 'sparkle', hint: 'L’assistant : questions, relances préparées, à traiter aujourd’hui', keywords: ['assistant', 'ia', 'intelligence artificielle', 'atlas ia', 'chat'], visible: (c) => c.agencyMember && c.feature('module.assistant') },
     ],
   },
   {

@@ -18,13 +18,14 @@ const reply: AssistantReply = {
 
 describe('AssistantPanelComponent', () => {
   let fixture: ComponentFixture<AssistantPanelComponent>;
-  let api: { ask: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; rename: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+  let api: { ask: ReturnType<typeof vi.fn>; mentionCandidates: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; rename: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
   let service: AssistantService;
   const el = () => fixture.nativeElement as HTMLElement;
 
   beforeEach(async () => {
     api = {
       ask: vi.fn().mockReturnValue(of(reply)),
+      mentionCandidates: vi.fn().mockReturnValue(of([{ type: 'dossier', id: 12, label: 'Ahmed Alami' }])),
       list: vi.fn().mockReturnValue(of([reply.conversation])),
       get: vi.fn().mockReturnValue(of({ id: 5, title: 'Mes relances', messages: [reply.question, reply.answer] })),
       rename: vi.fn().mockReturnValue(of(reply.conversation)),
@@ -62,11 +63,11 @@ describe('AssistantPanelComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.ask('Mes relances ?');
     fixture.detectChanges();
-    expect(api.ask).toHaveBeenCalledWith('Mes relances ?', null, null);
+    expect(api.ask).toHaveBeenCalledWith('Mes relances ?', null, null, []);
     expect(el().querySelector('.msg-text a')?.getAttribute('href')).toBe('/pro/dossiers/12');
     expect(el().querySelector('.msg-consulted')?.textContent).toContain('vos dossiers');
     fixture.componentInstance.ask('Et demain ?');
-    expect(api.ask).toHaveBeenLastCalledWith('Et demain ?', 5, null);
+    expect(api.ask).toHaveBeenLastCalledWith('Et demain ?', 5, null, []);
   });
 
   it('envoie la page de dossier ouverte comme contexte, sauf si on retire la pastille', async () => {
@@ -75,10 +76,10 @@ describe('AssistantPanelComponent', () => {
     fixture.detectChanges();
     expect(el().querySelector('.assistant-chip')?.textContent).toContain('Dossier n° 12');
     fixture.componentInstance.ask('Résume ce dossier');
-    expect(api.ask).toHaveBeenLastCalledWith('Résume ce dossier', null, { type: 'dossier', id: 12 });
+    expect(api.ask).toHaveBeenLastCalledWith('Résume ce dossier', null, { type: 'dossier', id: 12 }, []);
     fixture.componentInstance.pageDismissed.set(true);
     fixture.componentInstance.ask('Et ensuite ?');
-    expect(api.ask).toHaveBeenLastCalledWith('Et ensuite ?', 5, null);
+    expect(api.ask).toHaveBeenLastCalledWith('Et ensuite ?', 5, null, []);
   });
 
   it('dit que l’assistant ne répond pas et garde la question quand le service est coupé', () => {
@@ -107,5 +108,37 @@ describe('AssistantPanelComponent', () => {
     service.openPanel('Dossiers chauds');
     fixture.detectChanges();
     expect(fixture.componentInstance.text).toBe('Dossiers chauds');
+  });
+
+  it('montre les cartes d’action de la réponse et les remplace une fois traitées', () => {
+    const card = { id: 9, kind: 'TACHE' as const, summary: 'Créer une tâche', text: 'Rappeler Ahmed', status: 'PROPOSEE' as const, outcome: null, link: null, editable: true };
+    api.ask.mockReturnValue(of({ ...reply, answer: { ...reply.answer, actions: [card] } }));
+    service.openPanel();
+    fixture.detectChanges();
+    fixture.componentInstance.ask('Tâche');
+    fixture.detectChanges();
+    expect(el().querySelector('app-assistant-action-card')?.textContent).toContain('Créer une tâche');
+    fixture.componentInstance.updateCard({ ...card, status: 'FAITE', outcome: 'Tâche créée.', editable: false });
+    fixture.detectChanges();
+    expect(el().querySelector('app-assistant-action-card')?.textContent).toContain('Tâche créée.');
+  });
+
+  it('@ propose des dossiers, le choix devient une pastille envoyée avec la question', async () => {
+    vi.useFakeTimers();
+    service.openPanel();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.text = 'Relance @Ahm';
+    c.onTextChange();
+    vi.advanceTimersByTime(250);
+    fixture.detectChanges();
+    expect(el().querySelector('[role="option"]')?.textContent).toContain('Ahmed Alami');
+    c.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    vi.useRealTimers();
+    fixture.detectChanges();
+    expect(c.text).toBe('Relance @Ahmed Alami ');
+    expect(el().querySelector('.assistant-chip')?.textContent).toContain('@Ahmed Alami');
+    c.ask(c.text);
+    expect(api.ask).toHaveBeenLastCalledWith('Relance @Ahmed Alami', null, null, [{ type: 'dossier', id: 12, label: 'Ahmed Alami' }]);
   });
 });

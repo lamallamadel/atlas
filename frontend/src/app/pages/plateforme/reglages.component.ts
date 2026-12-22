@@ -14,6 +14,7 @@ const LABELS: Readonly<Record<string, { label: string; effect: string }>> = {
   CALENDAR_MICROSOFT: { label: 'Outlook', effect: 'Sans ces identifiants, la connexion n’est pas proposée aux agents.' },
   SIGNATURE: { label: 'Retour des signatures DocuSign', effect: 'Sans cette clé, aucun retour de signature n’est accepté.' },
   REFERRAL: { label: 'Parrainage et partenaires', effect: 'Module fermé tant qu’il n’est pas activé.' },
+  ASSISTANT_QUOTA: { label: 'Messages d’Atlas IA par mois', effect: 'Sans plafond par formule, les agences n’ont pas de limite de messages.' },
 };
 
 /** Plateforme : réglages du serveur remplis ou manquants, sans leur valeur (SF-26, EX-PLT-014). */

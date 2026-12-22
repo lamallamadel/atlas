@@ -86,7 +86,7 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 
 ## 6. Modèle de données
 
-Existant : `api_key`, `api_usage`, `webhook_subscription`, `webhook_delivery`, `rate_limit_tier`. Ajouté par `V216__Public_api_keys_and_webhooks.sql` (la portée reste dans la colonne `scopes` existante, `READ` ou `READ,WRITE`) : sur `api_key`, `scopes` (`READ`, `WRITE`) et `requests_per_minute` ; table `api_idempotency` (clé, agence, réponse, 24 heures) ; sur `webhook_subscription`, `created_via` (`UI` ou `API`) et `consecutive_failures`.
+Existant : `api_key`, `api_usage`, `webhook_subscription`, `webhook_delivery`, `rate_limit_tier`. Ajouté par `V217__Public_api_keys_and_webhooks.sql` (la portée reste dans la colonne `scopes` existante, `READ` ou `READ,WRITE`) : sur `api_key`, `scopes` (`READ`, `WRITE`) et `requests_per_minute` ; table `api_idempotency` (clé, agence, réponse, 24 heures) ; sur `webhook_subscription`, `created_via` (`UI` ou `API`) et `consecutive_failures`.
 
 ## 7. Rôles et droits
 

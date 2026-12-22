@@ -30,6 +30,7 @@ public class PlatformSettingsStatus {
     private final boolean mockAuth;
     private final String ownerTemplate;
     private final String docusignKey;
+    private final org.springframework.core.env.Environment env;
 
     public PlatformSettingsStatus(
             BillingSettings billing,
@@ -38,8 +39,8 @@ public class PlatformSettingsStatus {
             ObjectProvider<Keycloak> keycloak,
             @Value("${atlas.security.mock-auth-enabled:false}") boolean mockAuth,
             @Value("${atlas.owner.alerts.owner-whatsapp-template:}") String ownerTemplate,
-            @Value("${docusign.connect.hmac-key:${DOCUSIGN_CONNECT_HMAC_KEY:}}")
-                    String docusignKey) {
+            @Value("${docusign.connect.hmac-key:${DOCUSIGN_CONNECT_HMAC_KEY:}}") String docusignKey,
+            org.springframework.core.env.Environment env) {
         this.billing = billing;
         this.calendars = calendars;
         this.referral = referral;
@@ -47,6 +48,7 @@ public class PlatformSettingsStatus {
         this.mockAuth = mockAuth;
         this.ownerTemplate = ownerTemplate;
         this.docusignKey = docusignKey;
+        this.env = env;
     }
 
     public List<Setting> list() {
@@ -102,6 +104,17 @@ public class PlatformSettingsStatus {
                         docusignKey != null && !docusignKey.isBlank(),
                         List.of("DOCUSIGN_CONNECT_HMAC_KEY")));
         out.add(new Setting("REFERRAL", referral.enabled(), List.of("atlas.referral.enabled")));
+        // Plafond de messages d'Atlas IA par formule : sans valeur, pas de limite (coût non
+        // mesuré).
+        List<String> quota =
+                java.util.stream.Stream.of("ESSENTIEL", "AGENCE", "RESEAU", "trial")
+                        .map(p -> "atlas.assistant.monthly-messages." + p)
+                        .toList();
+        out.add(
+                new Setting(
+                        "ASSISTANT_QUOTA",
+                        quota.stream().allMatch(k -> env.getProperty(k, Integer.class, 0) > 0),
+                        quota));
         return out;
     }
 }

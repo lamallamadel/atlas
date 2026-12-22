@@ -1,12 +1,27 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 /** Page ouverte, envoyée comme contexte à l'assistant. */
 export interface AssistantPage {
   type: 'dossier' | 'annonce';
   id: number;
+}
+
+/** Carte d'action proposée par l'assistant : rien n'est fait avant « Confirmer ». */
+export interface AssistantAction {
+  id: number;
+  kind: 'WHATSAPP' | 'TACHE' | 'RENDEZ_VOUS' | 'STATUT';
+  summary: string;
+  /** Texte modifiable avant confirmation (message, titre de tâche), ou objet du rendez-vous. */
+  text: string | null;
+  status: 'PROPOSEE' | 'FAITE' | 'ANNULEE';
+  /** Résultat, ou raison du dernier refus quand la carte reste proposée. */
+  outcome: string | null;
+  link: string | null;
+  editable: boolean;
 }
 
 export interface AssistantMessage {
@@ -16,6 +31,40 @@ export interface AssistantMessage {
   /** Ce que l'assistant a consulté pour répondre (« vos dossiers », « l’agenda »…). */
   consulted: string[];
   createdAt: string;
+  actions?: AssistantAction[];
+}
+
+/** Compétence d'Atlas IA, activée ou non pour l'agence par l'administrateur. */
+export interface AssistantSkill {
+  code: string;
+  label: string;
+  description: string;
+  prompt: string;
+  icon: string;
+  enabled: boolean;
+  managersOnly: boolean;
+}
+
+/** Carte de « À traiter aujourd'hui », tirée des données de l'utilisateur. */
+export interface AssistantTodayCard {
+  kind: string;
+  icon: string;
+  count: number;
+  title: string;
+  detail: string;
+  action: string;
+  prompt: string;
+}
+
+/** Messages du mois de l'agence ; limit null = sans limite. */
+export interface AssistantUsage {
+  used: number;
+  limit: number | null;
+}
+
+/** Dossier ou annonce cité avec @. */
+export interface AssistantMention extends AssistantPage {
+  label: string;
 }
 
 export interface AssistantConversation {
@@ -38,8 +87,53 @@ export class AssistantApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/assistant';
 
-  ask(text: string, conversationId: number | null, page: AssistantPage | null): Observable<AssistantReply> {
-    return this.http.post<AssistantReply>(`${this.base}/messages`, { text, conversationId, page }, SILENT);
+  ask(
+    text: string,
+    conversationId: number | null,
+    page: AssistantPage | null,
+    mentions: AssistantPage[] = [],
+  ): Observable<AssistantReply> {
+    const body = { text, conversationId, page, mentions: mentions.map(({ type, id }) => ({ type, id })) };
+    return this.http.post<AssistantReply>(`${this.base}/messages`, body, SILENT);
+  }
+
+  skills(): Observable<AssistantSkill[]> {
+    return this.http.get<AssistantSkill[]>(`${this.base}/skills`, SILENT);
+  }
+
+  setSkill(code: string, enabled: boolean): Observable<AssistantSkill> {
+    return this.http.put<AssistantSkill>(`${this.base}/skills/${code}`, { enabled }, SILENT);
+  }
+
+  today(): Observable<AssistantTodayCard[]> {
+    return this.http.get<AssistantTodayCard[]>(`${this.base}/today`, SILENT);
+  }
+
+  usage(): Observable<AssistantUsage> {
+    return this.http.get<AssistantUsage>(`${this.base}/usage`, SILENT);
+  }
+
+  confirm(id: number, text: string | null): Observable<AssistantAction> {
+    return this.http.post<AssistantAction>(`${this.base}/actions/${id}/confirm`, text ? { text } : {}, SILENT);
+  }
+
+  cancel(id: number): Observable<AssistantAction> {
+    return this.http.post<AssistantAction>(`${this.base}/actions/${id}/cancel`, {}, SILENT);
+  }
+
+  /** Dossiers et annonces à citer avec @ (5 de chaque au plus). */
+  mentionCandidates(q: string): Observable<AssistantMention[]> {
+    const params = { q, size: 5 };
+    type Page<T> = { content: T[] };
+    return forkJoin([
+      this.http.get<Page<{ id: number; leadName?: string }>>('/api/v1/dossiers', { params, ...SILENT }).pipe(catchError(() => of({ content: [] }))),
+      this.http.get<Page<{ id: number; title?: string }>>('/api/v1/annonces', { params, ...SILENT }).pipe(catchError(() => of({ content: [] }))),
+    ]).pipe(
+      map(([d, a]) => [
+        ...d.content.map((x) => ({ type: 'dossier' as const, id: x.id, label: x.leadName || `Dossier n° ${x.id}` })),
+        ...a.content.map((x) => ({ type: 'annonce' as const, id: x.id, label: x.title || `Annonce n° ${x.id}` })),
+      ]),
+    );
   }
 
   list(q = ''): Observable<AssistantConversation[]> {
