@@ -40,4 +40,10 @@ public interface AssistantWorkQueries extends Repository<Dossier, Long> {
     /** Dernière activité d'un dossier, ou null. */
     @Query("SELECT MAX(a.createdAt) FROM ActivityEntity a WHERE a.dossier.id = :dossierId")
     LocalDateTime lastActivity(@Param("dossierId") Long dossierId);
+
+    /** Noms de clients qui commencent par {@code prefix} (en minuscules, suivi de %). */
+    @Query(
+            "SELECT d.leadName FROM Dossier d WHERE d.leadName IS NOT NULL AND LOWER(d.leadName)"
+                    + " LIKE :prefix ORDER BY d.updatedAt DESC")
+    java.util.List<String> namesStartingWith(@Param("prefix") String prefix, Pageable page);
 }

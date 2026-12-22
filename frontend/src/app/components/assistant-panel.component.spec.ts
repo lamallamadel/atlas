@@ -18,7 +18,7 @@ const reply: AssistantReply = {
 
 describe('AssistantPanelComponent', () => {
   let fixture: ComponentFixture<AssistantPanelComponent>;
-  let api: { ask: ReturnType<typeof vi.fn>; mentionCandidates: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; rename: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+  let api: { ask: ReturnType<typeof vi.fn>; mentionCandidates: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; rename: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn>; suggest: ReturnType<typeof vi.fn> };
   let service: AssistantService;
   const el = () => fixture.nativeElement as HTMLElement;
 
@@ -30,6 +30,7 @@ describe('AssistantPanelComponent', () => {
       get: vi.fn().mockReturnValue(of({ id: 5, title: 'Mes relances', messages: [reply.question, reply.answer] })),
       rename: vi.fn().mockReturnValue(of(reply.conversation)),
       remove: vi.fn().mockReturnValue(of(undefined)),
+      suggest: vi.fn().mockReturnValue(of('ossier de ')),
     };
     await TestBed.configureTestingModule({
       imports: [AssistantPanelComponent],
@@ -140,5 +141,36 @@ describe('AssistantPanelComponent', () => {
     expect(el().querySelector('.assistant-chip')?.textContent).toContain('@Ahmed Alami');
     c.ask(c.text);
     expect(api.ask).toHaveBeenLastCalledWith('Relance @Ahmed Alami', null, null, [{ type: 'dossier', id: 12, label: 'Ahmed Alami' }]);
+  });
+
+  it('montre la suite proposée en gris, Tab l’ajoute, Échap l’efface', () => {
+    vi.useFakeTimers();
+    service.openPanel();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.text = 'Résume le d';
+    c.onTextChange();
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(api.suggest).toHaveBeenCalledWith('Résume le d', null);
+    expect(el().querySelector('.ghost-rest')?.textContent).toBe('ossier de ');
+    expect(el().querySelector('#assistant-text')?.getAttribute('aria-describedby')).toBe('assistant-suggestion');
+
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    c.onKeydown(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(c.text).toBe('Résume le dossier de ');
+
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    c.onKeydown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+    expect(el().querySelector('.ghost')).toBeNull();
+    expect(service.open()).toBe(true);
+    // Sans suggestion, Tab garde son rôle : passer au bouton suivant.
+    const plainTab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    c.onKeydown(plainTab);
+    expect(plainTab.defaultPrevented).toBe(false);
+    vi.useRealTimers();
   });
 });

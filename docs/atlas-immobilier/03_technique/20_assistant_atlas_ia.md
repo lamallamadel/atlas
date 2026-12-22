@@ -138,6 +138,24 @@ Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modè
   pour une agence suspendue, sans le module, ou si l'administrateur a coupé la compétence liée.
 - Relances : un jour sans client en retard ne produit ni page ni notification.
 
+### Suggestion au Tab (étape 5a)
+
+- Pendant la saisie (panneau et accueil), la suite proposée s'affiche en gris après le texte ; Tab
+  l'ajoute, Échap l'efface ; sans suggestion, Tab garde son rôle. La zone de saisie la décrit aux
+  lecteurs d'écran (`aria-describedby`). Demandée après 350 ms de pause, à partir de 3 caractères,
+  jamais sur plusieurs lignes (`services/assistant-suggestion.ts`, partagé).
+- `GET /api/v1/assistant/suggest?text=&pageType=&pageId=` (`AssistantSuggest`) selon le réglage de
+  l'agence `organization_settings.assistant.suggestions` (`GET|PUT /api/v1/assistant/settings`,
+  administrateur seul, page Compétences) :
+  - `SANS_IA` (par défaut) : questions passées de la personne, invites des compétences actives,
+    tournures courantes, puis nom d'un client après « de / pour / avec / @… », lu avec le filtre
+    d'agence et « mes dossiers » ; rien ne part au modèle ;
+  - `CLAUDE` : `brain` `POST /api/assistant/complete` reçoit la saisie et le nom de la page ouverte
+    s'il est lisible, jamais de données de clients ; 14 mots au plus ; un appel toutes les 1,5 s par
+    personne au plus, sinon (ou sans moteur) la suggestion sans IA ;
+  - `COUPEE` : rien.
+- Ne compte pas dans les messages du mois.
+
 ### Données
 
 `assistant_conversation` (agence, utilisateur, titre), `assistant_message` (rôle, texte, outils
@@ -169,7 +187,7 @@ réglages des compétences dans `organization_settings`. Module `module.assistan
 | 2. Actions confirmées | Carte de confirmation (message, tâche, rendez-vous, statut), contexte de page, @ | Parcours d'envoi confirmé vert ; aucune écriture sans clic |
 | 3. Accueil et compétences | Page Assistant, 7 compétences, « À traiter aujourd'hui », réglages, quota | Compétences activables par agence |
 | 4. Tâches programmées | Brief du matin, préparation de visite, relances ; notification et e-mail | Premiers briefs jugés utiles |
-| 5. Plus tard | WhatsApp à l'agent, suggestion au Tab, pièces jointes | Après usage des étapes 1 à 4 |
+| 5. Plus tard | Suggestion au Tab (5a, fait), pièces jointes (5b), WhatsApp à l'agent (5c) | Après usage des étapes 1 à 4 |
 
 Chaque étape : tests E2E backend (droits, isolation, invariants), Vitest, un parcours Playwright avec
 contrôle d'accessibilité en clair et en sombre.

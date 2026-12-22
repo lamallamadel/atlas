@@ -255,6 +255,11 @@ public class AssistantService {
         }
     }
 
+    /** Libellé d'une page que l'utilisateur peut lire (« le dossier 12 (Ahmed Alami) »). */
+    public Optional<String> pageLabelFor(PageContext page) {
+        return pageLabel(page);
+    }
+
     private String context(PageContext page, List<Mention> mentions) {
         StringBuilder sb = new StringBuilder();
         sb.append("Nous sommes le ")

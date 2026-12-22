@@ -99,6 +99,19 @@ export interface AssistantReply {
   answer: AssistantMessage;
 }
 
+/** D'où viennent les suggestions au Tab : choisi par l'administrateur de l'agence. */
+export type AssistantSuggestionMode = 'SANS_IA' | 'CLAUDE' | 'COUPEE';
+
+export interface AssistantAgencySettings {
+  suggestions: AssistantSuggestionMode;
+  editable: boolean;
+}
+
+export interface AssistantSuggestion {
+  completion: string | null;
+  source: 'SANS_IA' | 'CLAUDE' | null;
+}
+
 /** Les erreurs sont dites dans le panneau : pas de second message par l'intercepteur. */
 const SILENT = { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
 
@@ -115,6 +128,27 @@ export class AssistantApiService {
   ): Observable<AssistantReply> {
     const body = { text, conversationId, page, mentions: mentions.map(({ type, id }) => ({ type, id })) };
     return this.http.post<AssistantReply>(`${this.base}/messages`, body, SILENT);
+  }
+
+  /** Suite proposée pour la question en cours (Tab pour l'accepter) ; rien en cas d'erreur. */
+  suggest(text: string, page: AssistantPage | null): Observable<string | null> {
+    const params: Record<string, string> = { text };
+    if (page) {
+      params['pageType'] = page.type;
+      params['pageId'] = String(page.id);
+    }
+    return this.http.get<AssistantSuggestion>(`${this.base}/suggest`, { params, ...SILENT }).pipe(
+      map((r) => r?.completion || null),
+      catchError(() => of(null)),
+    );
+  }
+
+  settings(): Observable<AssistantAgencySettings> {
+    return this.http.get<AssistantAgencySettings>(`${this.base}/settings`, SILENT);
+  }
+
+  setSuggestions(mode: AssistantSuggestionMode): Observable<AssistantAgencySettings> {
+    return this.http.put<AssistantAgencySettings>(`${this.base}/settings`, { suggestions: mode }, SILENT);
   }
 
   skills(): Observable<AssistantSkill[]> {

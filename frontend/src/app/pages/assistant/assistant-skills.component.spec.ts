@@ -33,6 +33,8 @@ describe('AssistantSkillsComponent', () => {
       skills: vi.fn().mockReturnValue(of(skills)),
       setSkill: vi.fn().mockReturnValue(of({ ...skills[1], enabled: true })),
       usage: vi.fn().mockReturnValue(of({ used: 214, limit: 1000 })),
+      settings: vi.fn().mockReturnValue(of({ suggestions: 'SANS_IA', editable: false })),
+      setSuggestions: vi.fn().mockReturnValue(of({ suggestions: 'CLAUDE', editable: true })),
     };
   });
 
@@ -61,5 +63,32 @@ describe('AssistantSkillsComponent', () => {
     fixture.detectChanges();
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('n’a pas pu être coupée');
     expect(fixture.componentInstance.skills()[0].enabled).toBe(true);
+  });
+
+  it('l’administrateur choisit la source de la suggestion au Tab', async () => {
+    api['settings'].mockReturnValue(of({ suggestions: 'SANS_IA', editable: true }));
+    await render('ADMIN');
+    const radios = Array.from(el().querySelectorAll<HTMLInputElement>('input[name="tab-mode"]'));
+    expect(radios.map((r) => r.checked)).toEqual([true, false, false]);
+    radios[1].click();
+    fixture.detectChanges();
+    expect(api['setSuggestions']).toHaveBeenCalledWith('CLAUDE');
+    expect(el().querySelector<HTMLFieldSetElement>('fieldset.tab-mode')!.disabled).toBe(false);
+  });
+
+  it('un agent voit le réglage sans pouvoir le changer', async () => {
+    await render('AGENT');
+    expect(el().querySelector<HTMLFieldSetElement>('fieldset.tab-mode')!.disabled).toBe(true);
+    expect(el().textContent).toContain('Seul l’administrateur de l’agence choisit ce réglage.');
+  });
+
+  it('un refus remet le choix enregistré et le dit', async () => {
+    api['settings'].mockReturnValue(of({ suggestions: 'SANS_IA', editable: true }));
+    api['setSuggestions'].mockReturnValue(throwError(() => new Error('x')));
+    await render('ADMIN');
+    el().querySelectorAll<HTMLInputElement>('input[name="tab-mode"]')[2].click();
+    fixture.detectChanges();
+    expect(el().querySelectorAll<HTMLInputElement>('input[name="tab-mode"]')[0].checked).toBe(true);
+    expect(el().textContent).toContain('n’a pas pu être enregistré');
   });
 });

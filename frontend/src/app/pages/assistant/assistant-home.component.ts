@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsButtonComponent, PageHeaderComponent } from '../../design-system';
@@ -11,6 +11,7 @@ import {
   AssistantTodayCard,
 } from '../../services/assistant-api.service';
 import { AssistantService } from '../../services/assistant.service';
+import { AssistantSuggestionState, ghostStyle } from '../../services/assistant-suggestion';
 
 /**
  * Accueil d'Atlas IA (`/pro/assistant`) : saisie, compétences de l'agence, « À traiter
@@ -37,10 +38,18 @@ import { AssistantService } from '../../services/assistant.service';
 
       <form class="home-ask" (ngSubmit)="ask(question)">
         <label class="sr-only" for="home-question">Votre question à Atlas IA</label>
-        <textarea id="home-question" name="question" rows="3" maxlength="4000" [(ngModel)]="question"
-          placeholder="Par exemple : quels clients relancer aujourd’hui ?" (keydown.enter)="onEnter($event)"></textarea>
+        <div class="ghost-field">
+          <textarea #q id="home-question" name="question" rows="3" maxlength="4000" [(ngModel)]="question"
+            (ngModelChange)="suggestion.update(question)" (blur)="suggestion.clear()" (scroll)="ghostScroll($event)"
+            [attr.aria-describedby]="suggestion.completion() ? 'home-suggestion' : null"
+            placeholder="Par exemple : quels clients relancer aujourd’hui ?" (keydown)="onKeydown($event)"></textarea>
+          @if (suggestion.completion()) {
+            <div class="ghost" aria-hidden="true" [style]="ghostStyle(q)"><span class="ghost-typed">{{ question }}</span><wbr><span class="ghost-rest">{{ suggestion.completion() }}</span><kbd class="ghost-key">Tab</kbd></div>
+            <span class="sr-only" id="home-suggestion">Suggestion : {{ question }}{{ suggestion.completion() }}. Tab pour l’ajouter.</span>
+          }
+        </div>
         <div class="home-ask__bar">
-          <span class="home-hint">Entrée pour envoyer · @ dans le panneau pour citer un dossier</span>
+          <span class="home-hint">Entrée pour envoyer · Tab pour accepter la suggestion · @ dans le panneau pour citer un dossier</span>
           <ds-button nativeType="submit" variant="copper" prefixIcon="send" [disabled]="!question.trim()">Demander</ds-button>
         </div>
       </form>
@@ -114,6 +123,13 @@ import { AssistantService } from '../../services/assistant.service';
       border-radius: var(--ds-radius-lg, 14px); background: var(--ds-surface); box-shadow: var(--ds-shadow-sm); }
     .home-ask textarea { resize: vertical; border: 0; background: transparent; color: var(--ds-text); font: inherit; font-size: var(--ds-text-base, 16px); }
     .home-ask textarea:focus { outline: none; }
+    .ghost-field { position: relative; display: grid; }
+    .ghost { position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+      white-space: pre-wrap; overflow-wrap: break-word; }
+    .ghost-typed { color: transparent; }
+    .ghost-rest { color: var(--ds-text-muted); }
+    .ghost-key { margin-left: 6px; padding: 0 5px; border: 1px solid var(--ds-divider); border-radius: 4px;
+      font: inherit; font-size: var(--ds-text-xs, 12px); color: var(--ds-text-muted); }
     .home-ask:focus-within { border-color: var(--ds-primary); }
     .home-ask__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3, 12px); flex-wrap: wrap; }
     .home-hint { font-size: var(--ds-text-xs, 12px); color: var(--ds-text-muted); }
@@ -143,7 +159,7 @@ import { AssistantService } from '../../services/assistant.service';
     @media (max-width: 959px) { .home-columns { grid-template-columns: 1fr; } }
   `],
 })
-export class AssistantHomeComponent implements OnInit {
+export class AssistantHomeComponent implements OnInit, OnDestroy {
   private readonly api = inject(AssistantApiService);
   private readonly accounts = inject(AccountApiService);
   private readonly assistant = inject(AssistantService);
@@ -157,6 +173,8 @@ export class AssistantHomeComponent implements OnInit {
   readonly usageText = signal('');
 
   question = '';
+  readonly suggestion = new AssistantSuggestionState(this.api);
+  readonly ghostStyle = ghostStyle;
 
   ngOnInit(): void {
     // Lien d'une notification ou d'un e-mail de tâche programmée : la page s'ouvre dans le panneau.
@@ -179,16 +197,40 @@ export class AssistantHomeComponent implements OnInit {
     });
   }
 
-  onEnter(event: Event): void {
-    if ((event as KeyboardEvent).shiftKey) return;
+  ngOnDestroy(): void {
+    this.suggestion.destroy();
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Tab' && !event.shiftKey) {
+      const done = this.suggestion.accept(this.question);
+      if (done !== null) {
+        event.preventDefault();
+        this.question = done;
+        this.suggestion.update(done);
+      }
+      return;
+    }
+    if (event.key === 'Escape' && this.suggestion.completion()) {
+      event.preventDefault();
+      this.suggestion.clear();
+      return;
+    }
+    if (event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
     this.ask(this.question);
+  }
+
+  ghostScroll(event: Event): void {
+    const ghost = (event.target as HTMLElement).parentElement?.querySelector('.ghost');
+    if (ghost) ghost.scrollTop = (event.target as HTMLElement).scrollTop;
   }
 
   ask(text: string): void {
     if (!text.trim()) return;
     this.assistant.openPanel(text.trim(), true);
     this.question = '';
+    this.suggestion.clear();
   }
 
   reopen(id: number): void {

@@ -65,6 +65,9 @@ public class AssistantBrainClient {
     private final BrainProperties properties;
     private final RestTemplate rest;
 
+    /** Suggestion au Tab : réponse en moins de 3 s, sinon on s'en passe. */
+    private final RestTemplate quick;
+
     public AssistantBrainClient(BrainProperties properties) {
         this.properties = properties;
         JdkClientHttpRequestFactory factory =
@@ -73,6 +76,33 @@ public class AssistantBrainClient {
         factory.setReadTimeout(
                 Duration.ofSeconds(Math.max(10, properties.getAssistant().getTimeoutSeconds())));
         this.rest = new RestTemplate(factory);
+        JdkClientHttpRequestFactory fast =
+                new JdkClientHttpRequestFactory(
+                        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
+        fast.setReadTimeout(Duration.ofSeconds(3));
+        this.quick = new RestTemplate(fast);
+    }
+
+    public record CompleteRequest(String text, String context) {}
+
+    public record CompleteResponse(String completion, String engine) {}
+
+    /** Suite proposée par le modèle pour la question tapée ; vide si le modèle ne répond pas. */
+    public Optional<String> complete(String text, String context) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-API-Key", properties.getAssistant().getApiKey());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            CompleteResponse r =
+                    quick.postForObject(
+                            properties.getAssistant().getBaseUrl() + "/api/assistant/complete",
+                            new HttpEntity<>(new CompleteRequest(text, context), headers),
+                            CompleteResponse.class);
+            return Optional.ofNullable(r).map(CompleteResponse::completion);
+        } catch (RuntimeException e) {
+            log.debug("Assistant : pas de suggestion du modèle ({})", e.getMessage());
+            return Optional.empty();
+        }
     }
 
     public Optional<TurnResponse> turn(TurnRequest request) {
