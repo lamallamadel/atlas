@@ -1,3 +1,13 @@
+# Changelog — v0.97-assistant-atlas-ia-etape-4-2026-12-22
+
+**Atlas IA, étape 4 : le brief du matin, la préparation des visites et les relances arrivent seuls, à l'heure dite.** Migration V217.
+
+- **Tâches programmées** (`/pro/assistant/programmees`) : Brief du matin (en semaine 8 h), Préparer mes visites (1 h avant chaque rendez-vous), Relances en retard (en semaine 18 h), Ma semaine en chiffres (lundi 9 h, managers). Chacun active les siennes ; e-mail au choix ; « Recevoir maintenant » pour voir la page tout de suite ; aperçu du dernier brief.
+- **Sans modèle** : les pages sont tirées des dossiers, rendez-vous et tâches de la personne ; rien d'inventé, aucun message compté, aucun numéro ni e-mail de client dedans.
+- **Envoi** : nouvelle conversation, notification avec lien, e-mail si voulu. Une seule fois par jour ou par rendez-vous, même avec plusieurs serveurs ; rattrapage dans la fenêtre si le serveur était arrêté. Rien pour une agence suspendue, sans le module, ou si l'administrateur a coupé la compétence liée.
+- **Accueil** : lien « Programmées » ; `/pro/assistant?conversation=<id>` ouvre la page dans le panneau.
+- **Tests** : `AssistantSchedulesBackendE2ETest` (7), Vitest de la page, parcours 29.
+
 # Changelog — v0.96-assistant-atlas-ia-etape-3-2026-12-22
 
 **Atlas IA, étape 3 : un accueil, des compétences que l'administrateur règle, et ce qui est à traiter aujourd'hui.** Aucune migration.

@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsButtonComponent, PageHeaderComponent } from '../../design-system';
 import { DsIconComponent } from '../../design-system/icons/ds-icon.component';
 import { AccountApiService } from '../../services/account-api.service';
@@ -26,6 +26,9 @@ import { AssistantService } from '../../services/assistant.service';
       <ds-page-header eyebrow="Atlas IA" titleBefore="Bonjour" [titleAccent]="firstName()"
         description="Posez une question sur vos dossiers, ou laissez Atlas préparer vos relances et vos visites.">
         <ng-container slot="actions">
+          <a class="home-link" routerLink="/pro/assistant/programmees">
+            <ds-icon name="clock" [size]="16" aria-hidden="true"></ds-icon>Programmées
+          </a>
           <a class="home-link" routerLink="/pro/assistant/competences">
             <ds-icon name="settings" [size]="16" aria-hidden="true"></ds-icon>Compétences
           </a>
@@ -103,6 +106,7 @@ import { AssistantService } from '../../services/assistant.service';
   `,
   styles: [`
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .home-link + .home-link { margin-left: var(--ds-space-2, 8px); }
     .home-link { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-text); font-weight: 600; text-decoration: none;
       padding: 8px 12px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md, 8px); background: var(--ds-surface); }
     .home-link:hover { border-color: var(--ds-primary); }
@@ -143,6 +147,7 @@ export class AssistantHomeComponent implements OnInit {
   private readonly api = inject(AssistantApiService);
   private readonly accounts = inject(AccountApiService);
   private readonly assistant = inject(AssistantService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly firstName = signal<string | null>(null);
   readonly skills = signal<AssistantSkill[]>([]);
@@ -154,6 +159,9 @@ export class AssistantHomeComponent implements OnInit {
   question = '';
 
   ngOnInit(): void {
+    // Lien d'une notification ou d'un e-mail de tâche programmée : la page s'ouvre dans le panneau.
+    const conversation = Number(this.route.snapshot.queryParamMap?.get('conversation'));
+    if (conversation > 0) this.assistant.openConversation(conversation);
     this.accounts.me().subscribe({
       next: (a) => this.firstName.set(a.firstName || a.name?.trim().split(/\s+/)[0] || null),
       error: () => undefined,

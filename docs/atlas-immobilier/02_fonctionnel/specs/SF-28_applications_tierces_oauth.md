@@ -160,7 +160,7 @@ sequenceDiagram
 
 ## 6. Modèle de données
 
-Nouvelles tables (noms indicatifs, migration à partir de la prochaine version libre, V218 au 2026-12-22) :
+Nouvelles tables (noms indicatifs, migration à partir de la prochaine version libre, V219 au 2026-12-22) :
 
 | Table | Rôle | Champs principaux |
 |---|---|---|

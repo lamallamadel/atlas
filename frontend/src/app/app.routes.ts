@@ -105,6 +105,7 @@ export const routes: Routes = [
       { path: 'search',        loadComponent: () => import('./pages/search/search.component').then(m => m.SearchComponent),               data: { animation: 'SearchPage' } },
       // Atlas IA : accueil et compétences (étape 3).
       { path: 'assistant',              loadComponent: () => import('./pages/assistant/assistant-home.component').then(m => m.AssistantHomeComponent), data: { animation: 'AssistantPage' } },
+      { path: 'assistant/programmees',  loadComponent: () => import('./pages/assistant/assistant-schedules.component').then(m => m.AssistantSchedulesComponent), data: { animation: 'AssistantSchedulesPage' } },
       { path: 'assistant/competences',  loadComponent: () => import('./pages/assistant/assistant-skills.component').then(m => m.AssistantSkillsComponent), data: { animation: 'AssistantSkillsPage' } },
       { path: 'tasks',         loadComponent: () => import('./components/task-list.component').then(m => m.TaskListComponent),             data: { animation: 'TasksPage' } },
       { path: 'calendar',      loadComponent: () => import('./components/calendar-view.component').then(m => m.CalendarViewComponent),         data: { animation: 'CalendarPage' } },

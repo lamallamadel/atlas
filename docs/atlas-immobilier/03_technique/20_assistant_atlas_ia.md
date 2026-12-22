@@ -1,6 +1,6 @@
 # Assistant Atlas IA : refonte
 
-État au 2026-12-22 : étapes 1 (lecture), 2 (actions confirmées) et 3 (accueil et compétences) construites. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
+État au 2026-12-22 : étapes 1 (lecture), 2 (actions confirmées), 3 (accueil et compétences) et 4 (tâches programmées) construites. Plan validé par Adel le 2026-12-22, maquettes validées le même jour (canevas
 « Atlas, poste de travail du dossier », rangée « L'assistant Atlas IA »). Fonctions IA en général :
 `02_fonctionnel/specs/SF-10_assistants_ia.md`.
 
@@ -122,11 +122,28 @@ Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modè
   modèle. Les valeurs seront fixées après mesure du coût d'une conversation ; l'écran Réglages de la
   plateforme dit si elles sont remplies (`ASSISTANT_QUOTA`).
 
+### Tâches programmées (étape 4)
+
+- Page `/pro/assistant/programmees` : Brief du matin (en semaine, 8 h), Préparer mes visites (1 h avant
+  chaque rendez-vous), Relances en retard (en semaine, 18 h), Ma semaine en chiffres (lundi 9 h,
+  managers). Heure du Maroc. Chacun active les siennes ; une tâche n'existe qu'une fois activée,
+  personne ne reçoit ce qu'il n'a pas demandé. « Recevoir maintenant » prépare la page tout de suite.
+- La page est écrite **sans modèle** (`AssistantDigests`, SQL avec agence et personne explicites) :
+  rien d'inventé, aucun message compté, rien qui dépende d'un moteur allumé ; pas de téléphone ni
+  d'e-mail de client. Elle est rangée dans une nouvelle conversation de la personne, signalée par une
+  notification (lien `/pro/assistant?conversation=<id>`) et, si elle le veut, par e-mail.
+- `AssistantSchedules.tick` passe toutes les 5 minutes (`atlas.assistant.schedules.cron`) ; un envoi
+  manqué se rattrape dans la fenêtre (8 h-12 h, 18 h-22 h, lundi 9 h-13 h ; visites entre 75 et 45 min
+  avant). Une clé par envoi (`assistant_schedule_run`, V217, unique) empêche tout doublon. Rien ne part
+  pour une agence suspendue, sans le module, ou si l'administrateur a coupé la compétence liée.
+- Relances : un jour sans client en retard ne produit ni page ni notification.
+
 ### Données
 
 `assistant_conversation` (agence, utilisateur, titre), `assistant_message` (rôle, texte, outils
 consultés) et `assistant_action` (V216 : type, dossier, ce qui sera fait, résumé, état PROPOSEE /
-FAITE / ANNULEE, résultat ou raison du refus), filtrées par agence (et « mes dossiers » pour les
+FAITE / ANNULEE, résultat ou raison du refus), `assistant_schedule` et `assistant_schedule_run` (V217),
+filtrées par agence (et « mes dossiers » pour les
 cartes) et lisibles par leur seul auteur. Plus tard : `assistant_schedule`,
 réglages des compétences dans `organization_settings`. Module `module.assistant`.
 
