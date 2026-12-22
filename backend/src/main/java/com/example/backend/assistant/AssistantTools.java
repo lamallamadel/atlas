@@ -52,7 +52,9 @@ public class AssistantTools {
                     "lire_dossier", "un dossier",
                     "chercher_biens", "les annonces",
                     "agenda", "l’agenda",
-                    "chiffres_agence", "les chiffres de l’agence");
+                    "chiffres_agence", "les chiffres de l’agence",
+                    "mes_relances", "vos relances",
+                    "biens_pour_client", "les biens correspondants");
 
     private static final Map<DossierStatus, String> DOSSIER_STATUS =
             Map.of(
@@ -68,18 +70,24 @@ public class AssistantTools {
     private final AppointmentService appointments;
     private final ActivityService activities;
     private final ReportingService reporting;
+    private final AssistantWorkQueries work;
+    private final com.example.backend.service.DossierMatchingService matching;
 
     public AssistantTools(
             DossierService dossiers,
             AnnonceService annonces,
             AppointmentService appointments,
             ActivityService activities,
-            ReportingService reporting) {
+            ReportingService reporting,
+            AssistantWorkQueries work,
+            com.example.backend.service.DossierMatchingService matching) {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.appointments = appointments;
         this.activities = activities;
         this.reporting = reporting;
+        this.work = work;
+        this.matching = matching;
     }
 
     /**
@@ -148,6 +156,20 @@ public class AssistantTools {
                                                 "type", "boolean",
                                                 "description",
                                                         "Seulement ceux de l'utilisateur (vrai par défaut)"))));
+        tools.add(
+                tool(
+                        "mes_relances",
+                        "Dossiers ouverts de l'utilisateur sans activité depuis quelques jours, les plus anciens d'abord.",
+                        Map.of(
+                                "jours", num("Jours sans activité, 3 par défaut"),
+                                "limite", num("Nombre de résultats, 10 par défaut, 20 au plus"))));
+        tools.add(
+                tool(
+                        "biens_pour_client",
+                        "Annonces de l'agence qui correspondent au projet d'un dossier, avec ce qui correspond et ce qui manque.",
+                        Map.of(
+                                "dossier_id", num("Identifiant du dossier"),
+                                "limite", num("Nombre de biens, 5 par défaut, 10 au plus"))));
         if (AccessPolicy.isManagerOrAdmin()) {
             tools.add(
                     tool(
@@ -173,6 +195,8 @@ public class AssistantTools {
                 case "chercher_biens" -> searchListings(in);
                 case "agenda" -> agenda(in);
                 case "chiffres_agence" -> figures(in);
+                case "mes_relances" -> followUps(in);
+                case "biens_pour_client" -> matchesFor(in);
                 default -> error("Outil inconnu.");
             };
         } catch (IllegalArgumentException e) {
@@ -212,6 +236,74 @@ public class AssistantTools {
         m.put("lien", "/pro/dossiers/" + d.getId());
         m.values().removeIf(Objects::isNull);
         return m;
+    }
+
+    private Object followUps(Map<String, Object> in) {
+        int days =
+                in.get("jours") instanceof Number n ? Math.max(1, Math.min(60, n.intValue())) : 3;
+        String user =
+                CurrentUser.id()
+                        .orElseThrow(() -> new IllegalArgumentException("Utilisateur inconnu."));
+        var page =
+                work.waitingForFollowUp(
+                        user,
+                        AssistantToday.OPEN,
+                        LocalDateTime.now().minusDays(days),
+                        PageRequest.of(0, limit(in)));
+        return Map.of(
+                "total",
+                page.getTotalElements(),
+                "dossiers",
+                page.getContent().stream()
+                        .map(
+                                d -> {
+                                    Map<String, Object> m = new LinkedHashMap<>();
+                                    m.put("id", d.getId());
+                                    m.put("client", d.getLeadName());
+                                    m.put(
+                                            "statut",
+                                            DOSSIER_STATUS.getOrDefault(
+                                                    d.getStatus(), String.valueOf(d.getStatus())));
+                                    m.put("derniere_activite", when(work.lastActivity(d.getId())));
+                                    m.put("cree_le", when(d.getCreatedAt()));
+                                    m.put("lien", "/pro/dossiers/" + d.getId());
+                                    m.values().removeIf(Objects::isNull);
+                                    return m;
+                                })
+                        .toList());
+    }
+
+    private Object matchesFor(Map<String, Object> in) {
+        long id = longOf(in, "dossier_id");
+        dossiers.getById(id);
+        int n = in.get("limite") instanceof Number x ? Math.max(1, Math.min(10, x.intValue())) : 5;
+        var found =
+                matching.findMatches(
+                        id, com.example.backend.service.DossierMatchingService.Scope.ALL, n);
+        if (found.isEmpty()) {
+            return error(
+                    "Pas de recherche possible : le projet du client n'est pas décrit, ou le moteur de"
+                            + " correspondance ne répond pas.");
+        }
+        return Map.of(
+                "biens",
+                found.get().matches().stream()
+                        .map(
+                                m -> {
+                                    Map<String, Object> b = new LinkedHashMap<>();
+                                    b.put("id", m.annonceId());
+                                    b.put("titre", m.title());
+                                    b.put("ville", m.city());
+                                    b.put("prix", money(m.price()));
+                                    b.put("surface_m2", m.surface());
+                                    b.put("score", m.score());
+                                    b.put("correspond", m.reasons());
+                                    b.put("a_verifier", m.alerts());
+                                    b.put("lien", "/pro/annonces/" + m.annonceId());
+                                    b.values().removeIf(Objects::isNull);
+                                    return b;
+                                })
+                        .toList());
     }
 
     private Object readDossier(Map<String, Object> in) {

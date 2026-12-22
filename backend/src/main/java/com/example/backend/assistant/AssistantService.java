@@ -71,6 +71,7 @@ public class AssistantService {
     private final AssistantTools tools;
     private final AssistantActions actions;
     private final AssistantActionRepository actionRows;
+    private final AssistantSettings settings;
     private final DossierService dossiers;
     private final AnnonceService annonces;
     private final TransactionTemplate tx;
@@ -83,6 +84,7 @@ public class AssistantService {
             AssistantTools tools,
             AssistantActions actions,
             AssistantActionRepository actionRows,
+            AssistantSettings settings,
             DossierService dossiers,
             AnnonceService annonces,
             TransactionTemplate tx) {
@@ -92,6 +94,7 @@ public class AssistantService {
         this.tools = tools;
         this.actions = actions;
         this.actionRows = actionRows;
+        this.settings = settings;
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.tx = tx;
@@ -158,8 +161,14 @@ public class AssistantService {
 
         Set<String> consulted = new LinkedHashSet<>();
         List<AssistantActions.Proposal> proposals = new ArrayList<>();
+        settings.requireQuota();
+        // Une compétence coupée par l'administrateur retire son outil.
+        Set<String> off = settings.disabledTools();
         List<Tool> offered = new ArrayList<>(tools.available());
         offered.addAll(actions.tools());
+        offered.removeIf(t -> off.contains(t.name()));
+        Set<String> allowed = new java.util.HashSet<>();
+        offered.forEach(t -> allowed.add(t.name()));
         String answer = null;
         for (int turn = 0; turn < MAX_TURNS && answer == null; turn++) {
             TurnResponse r =
@@ -177,9 +186,11 @@ public class AssistantService {
                     consulted.add(call.name());
                 }
                 Object out =
-                        AssistantActions.NAMES.contains(call.name())
-                                ? propose(call, proposals)
-                                : tools.run(call.name(), call.input());
+                        !allowed.contains(call.name())
+                                ? Map.of("erreur", "Outil non disponible pour cet utilisateur.")
+                                : AssistantActions.NAMES.contains(call.name())
+                                        ? propose(call, proposals)
+                                        : tools.run(call.name(), call.input());
                 transcript.add(Message.tool(call.id(), result(out)));
             }
         }

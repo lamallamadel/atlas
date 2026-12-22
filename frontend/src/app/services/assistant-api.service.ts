@@ -34,6 +34,34 @@ export interface AssistantMessage {
   actions?: AssistantAction[];
 }
 
+/** Compétence d'Atlas IA, activée ou non pour l'agence par l'administrateur. */
+export interface AssistantSkill {
+  code: string;
+  label: string;
+  description: string;
+  prompt: string;
+  icon: string;
+  enabled: boolean;
+  managersOnly: boolean;
+}
+
+/** Carte de « À traiter aujourd'hui », tirée des données de l'utilisateur. */
+export interface AssistantTodayCard {
+  kind: string;
+  icon: string;
+  count: number;
+  title: string;
+  detail: string;
+  action: string;
+  prompt: string;
+}
+
+/** Messages du mois de l'agence ; limit null = sans limite. */
+export interface AssistantUsage {
+  used: number;
+  limit: number | null;
+}
+
 /** Dossier ou annonce cité avec @. */
 export interface AssistantMention extends AssistantPage {
   label: string;
@@ -67,6 +95,22 @@ export class AssistantApiService {
   ): Observable<AssistantReply> {
     const body = { text, conversationId, page, mentions: mentions.map(({ type, id }) => ({ type, id })) };
     return this.http.post<AssistantReply>(`${this.base}/messages`, body, SILENT);
+  }
+
+  skills(): Observable<AssistantSkill[]> {
+    return this.http.get<AssistantSkill[]>(`${this.base}/skills`, SILENT);
+  }
+
+  setSkill(code: string, enabled: boolean): Observable<AssistantSkill> {
+    return this.http.put<AssistantSkill>(`${this.base}/skills/${code}`, { enabled }, SILENT);
+  }
+
+  today(): Observable<AssistantTodayCard[]> {
+    return this.http.get<AssistantTodayCard[]>(`${this.base}/today`, SILENT);
+  }
+
+  usage(): Observable<AssistantUsage> {
+    return this.http.get<AssistantUsage>(`${this.base}/usage`, SILENT);
   }
 
   confirm(id: number, text: string | null): Observable<AssistantAction> {
