@@ -62,6 +62,26 @@ export interface AssistantUsage {
   limit: number | null;
 }
 
+/** Tâche programmée de la personne connectée. */
+export interface AssistantSchedule {
+  kind: 'BRIEF' | 'VISITES' | 'RELANCES' | 'SEMAINE';
+  label: string;
+  description: string;
+  when: string;
+  enabled: boolean;
+  email: boolean;
+  /** Faux quand l'administrateur a coupé la compétence dont elle dépend. */
+  available: boolean;
+  lastRunAt: string | null;
+  lastConversationId: number | null;
+}
+
+export interface AssistantRunResult {
+  conversationId: number | null;
+  title: string | null;
+  message: string;
+}
+
 /** Dossier ou annonce cité avec @. */
 export interface AssistantMention extends AssistantPage {
   label: string;
@@ -103,6 +123,18 @@ export class AssistantApiService {
 
   setSkill(code: string, enabled: boolean): Observable<AssistantSkill> {
     return this.http.put<AssistantSkill>(`${this.base}/skills/${code}`, { enabled }, SILENT);
+  }
+
+  schedules(): Observable<AssistantSchedule[]> {
+    return this.http.get<AssistantSchedule[]>(`${this.base}/schedules`, SILENT);
+  }
+
+  setSchedule(kind: string, enabled: boolean, email: boolean): Observable<AssistantSchedule> {
+    return this.http.put<AssistantSchedule>(`${this.base}/schedules/${kind}`, { enabled, email }, SILENT);
+  }
+
+  runSchedule(kind: string): Observable<AssistantRunResult> {
+    return this.http.post<AssistantRunResult>(`${this.base}/schedules/${kind}/run`, {}, SILENT);
   }
 
   today(): Observable<AssistantTodayCard[]> {
