@@ -118,7 +118,38 @@ public final class DataInvariants {
                                     + " pas (SF-15, R-INT-01 et R-INT-02)",
                             "SELECT id FROM integration_connection WHERE (scope_level = 'USER'"
                                     + " AND user_id IS NULL) OR (scope_level = 'ORG' AND user_id IS"
-                                    + " NOT NULL)"));
+                                    + " NOT NULL)"),
+                    new Rule(
+                            "facture-totaux-des-lignes",
+                            "les totaux d'une demande de facture sont la somme de ses lignes, et"
+                                    + " TTC = HT + TVA (SF-25, EX-CPT-007)",
+                            "SELECT r.id FROM fee_invoice_request r LEFT JOIN (SELECT request_id,"
+                                    + " SUM(total_ht_cents) ht, SUM(total_tva_cents) tva,"
+                                    + " SUM(total_ttc_cents) ttc FROM fee_invoice_line GROUP BY"
+                                    + " request_id) l ON l.request_id = r.id WHERE"
+                                    + " r.total_ttc_cents <> r.total_ht_cents + r.total_tva_cents"
+                                    + " OR r.total_ht_cents <> COALESCE(l.ht, 0)"
+                                    + " OR r.total_tva_cents <> COALESCE(l.tva, 0)"
+                                    + " OR r.total_ttc_cents <> COALESCE(l.ttc, 0)"),
+                    new Rule(
+                            "facture-emise-numerotee",
+                            "un document émis porte le numéro légal rendu par le logiciel"
+                                    + " comptable, et seul un document émis en porte un (SF-25,"
+                                    + " R-CPT-02)",
+                            "SELECT id FROM fee_invoice_request WHERE (status IN ('ISSUED',"
+                                    + " 'PARTIALLY_PAID', 'PAID', 'CREDITED') AND (legal_number IS"
+                                    + " NULL OR issued_at IS NULL)) OR (status NOT IN ('ISSUED',"
+                                    + " 'PARTIALLY_PAID', 'PAID', 'CREDITED') AND legal_number IS"
+                                    + " NOT NULL)"),
+                    new Rule(
+                            "facture-regle-au-plus-ttc",
+                            "le réglé d'une facture égale ses règlements comptés et ne dépasse pas"
+                                    + " son TTC (SF-25, EX-CPT-011)",
+                            "SELECT r.id FROM fee_invoice_request r LEFT JOIN (SELECT request_id,"
+                                    + " SUM(amount_cents) paid FROM fee_payment WHERE status ="
+                                    + " 'RECORDED' GROUP BY request_id) p ON p.request_id = r.id"
+                                    + " WHERE r.paid_cents <> COALESCE(p.paid, 0) OR r.paid_cents >"
+                                    + " r.total_ttc_cents"));
 
     private final JdbcTemplate jdbc;
 

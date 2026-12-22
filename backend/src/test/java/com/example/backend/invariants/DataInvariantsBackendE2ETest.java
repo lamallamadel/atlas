@@ -258,6 +258,64 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(violated()).contains("integration-portee-membre");
     }
 
+    private long feeRequest(String status, String legalNumber, long ht, long tva, long paid) {
+        Dossier d = dossier(DossierStatus.WON);
+        jdbc.update(
+                "INSERT INTO fee_invoice_request (org_id, dossier_id, kind, status, total_ht_cents,"
+                        + " total_tva_cents, total_ttc_cents, paid_cents, legal_number, issued_at,"
+                        + " created_at, updated_at) VALUES (?, ?, 'INVOICE', ?, ?, ?, ?, ?, ?, ?,"
+                        + " ?, ?)",
+                ORG,
+                d.getId(),
+                status,
+                ht,
+                tva,
+                ht + tva,
+                paid,
+                legalNumber,
+                legalNumber == null ? null : now,
+                now,
+                now);
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM fee_invoice_request", Long.class);
+        jdbc.update(
+                "INSERT INTO fee_invoice_line (org_id, request_id, dossier_id, position, label,"
+                        + " fee_kind, quantity, unit_ht_cents, tva_rate, total_ht_cents,"
+                        + " total_tva_cents, total_ttc_cents, created_at, updated_at) VALUES (?, ?,"
+                        + " ?, 0, 'Honoraires', 'SALE_COMMISSION', 1, ?, 20, ?, ?, ?, ?, ?)",
+                ORG,
+                id,
+                d.getId(),
+                ht,
+                ht,
+                tva,
+                ht + tva,
+                now,
+                now);
+        return id;
+    }
+
+    @Test
+    void feeRequestsKeepTheirTotalsNumberAndPaidCoherent() {
+        long draft = feeRequest("DRAFT", null, 10_000, 2_000, 0);
+        long issued = feeRequest("ISSUED", "FA-1", 10_000, 2_000, 0);
+        assertThat(violated())
+                .doesNotContain(
+                        "facture-totaux-des-lignes",
+                        "facture-emise-numerotee",
+                        "facture-regle-au-plus-ttc");
+
+        jdbc.update("UPDATE fee_invoice_request SET total_ht_cents = 9999 WHERE id = ?", draft);
+        assertThat(violated()).contains("facture-totaux-des-lignes");
+        jdbc.update("UPDATE fee_invoice_request SET total_ht_cents = 10000 WHERE id = ?", draft);
+
+        jdbc.update("UPDATE fee_invoice_request SET legal_number = 'FA-2' WHERE id = ?", draft);
+        assertThat(violated()).contains("facture-emise-numerotee");
+        jdbc.update("UPDATE fee_invoice_request SET legal_number = NULL WHERE id = ?", draft);
+
+        jdbc.update("UPDATE fee_invoice_request SET paid_cents = 500 WHERE id = ?", issued);
+        assertThat(violated()).contains("facture-regle-au-plus-ttc");
+    }
+
     @Test
     void statusCodeOutsideTheWorkflowOrBadlyProjected() {
         Dossier outside = dossier(DossierStatus.QUALIFIED);

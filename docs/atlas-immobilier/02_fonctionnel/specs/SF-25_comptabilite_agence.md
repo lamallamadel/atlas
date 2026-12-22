@@ -1,7 +1,7 @@
 # SF-25 Comptabilité de l'agence : facturer ses honoraires depuis le dossier et les retrouver dans son logiciel comptable
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Module construit d'avril à juin 2027, après le lancement, avec un pilote fin juin (« Intégrations d'abord », décision d'Adel du 2026-12-15). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
+> **Statut** : Brouillon. Livré : rôle `ACCOUNTANT` (lot 2.0) ; domaine et API des demandes, avoirs et règlements (lot 2.1, sans écran ni envoi au logiciel). Module construit d'avril à juin 2027, après le lancement, avec un pilote fin juin (« Intégrations d'abord », décision d'Adel du 2026-12-15). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
 > **Source de vérité** : Oui (demandes de facture d'honoraires, avoirs, règlements des clients, synchronisation avec le logiciel comptable de l'agence)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
@@ -44,15 +44,15 @@ Calendrier : phase 0 et domaine en avril 2027, envoi vers Odoo en mai, fiabilit�
 | EX-CPT-001 | L'administrateur doit pouvoir relier le logiciel comptable de l'agence (connexion d'agence SF-15, produit `ACCOUNTING`) avec son adresse, sa base et une clé d'API d'un utilisateur technique ; Atlas vérifie la connexion avant de l'enregistrer. | À faire |
 | EX-CPT-002 | Atlas doit lire dans le logiciel ses taxes, journaux, articles et dates de clôture, et l'administrateur doit associer chaque taux de TVA, chaque mode de règlement et chaque type d'honoraire à l'un d'eux. | À faire |
 | EX-CPT-003 | Une demande ne doit pas pouvoir être validée tant qu'un taux, un journal ou un article qu'elle utilise n'a pas de correspondance. | À faire |
-| EX-CPT-004 | Depuis un dossier gagné, l'agent doit pouvoir préparer une demande de facture : Atlas propose les lignes à partir du mandat (honoraire en pourcentage ou forfait, payeur) et du prix final saisi. | À faire |
-| EX-CPT-005 | Quand le payeur de la commission est partagé, Atlas doit préparer une demande par payeur, selon la répartition saisie. | À faire |
-| EX-CPT-006 | La fiche client facturé doit porter le nom légal, l'adresse et, pour une entreprise, l'ICE (15 chiffres, obligatoire), l'IF et le RC avec son tribunal. | À faire |
-| EX-CPT-007 | Chaque ligne doit porter un taux de TVA parmi 0, 7, 10, 14 et 20 % ; Atlas calcule HT, TVA et TTC ligne par ligne, arrondis au centime. | À faire |
-| EX-CPT-008 | Seuls l'administrateur et le comptable doivent pouvoir valider une demande ; la validation l'envoie au logiciel. | À faire |
-| EX-CPT-009 | Atlas ne doit jamais numéroter une facture : la demande affiche « Demande n° … » et le document porte « Demande de facture, ne vaut pas facture » jusqu'au retour du numéro légal du logiciel. | À faire |
-| EX-CPT-010 | Une facture émise ne doit plus être modifiée ni supprimée ; toute correction passe par un avoir total ou partiel lié à la facture d'origine. | À faire |
-| EX-CPT-011 | L'administrateur et le comptable doivent pouvoir saisir un règlement (mode, montant, date, référence du chèque ou du virement, banque) et l'annuler avec un motif ; le règlement est envoyé au logiciel et lettré avec la facture. | À faire |
-| EX-CPT-012 | Un règlement supérieur au reste dû doit partir en revue au lieu d'être envoyé. | À faire |
+| EX-CPT-004 | Depuis un dossier gagné, l'agent doit pouvoir préparer une demande de facture : Atlas propose les lignes à partir du mandat (honoraire en pourcentage ou forfait, payeur) et du prix final saisi. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
+| EX-CPT-005 | Quand le payeur de la commission est partagé, Atlas doit préparer une demande par payeur, selon la répartition saisie. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
+| EX-CPT-006 | La fiche client facturé doit porter le nom légal, l'adresse et, pour une entreprise, l'ICE (15 chiffres, obligatoire), l'IF et le RC avec son tribunal. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
+| EX-CPT-007 | Chaque ligne doit porter un taux de TVA parmi 0, 7, 10, 14 et 20 % ; Atlas calcule HT, TVA et TTC ligne par ligne, arrondis au centime. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
+| EX-CPT-008 | Seuls l'administrateur et le comptable doivent pouvoir valider une demande ; la validation l'envoie au logiciel. | Partiel (lot 2.1 : droits et contrôles ; l'envoi au logiciel vient au lot 2.3) |
+| EX-CPT-009 | Atlas ne doit jamais numéroter une facture : la demande affiche « Demande n° … » et le document porte « Demande de facture, ne vaut pas facture » jusqu'au retour du numéro légal du logiciel. | Partiel (lot 2.1 : aucune numérotation, « Demande n° … » ; émission au lot 2.3) |
+| EX-CPT-010 | Une facture émise ne doit plus être modifiée ni supprimée ; toute correction passe par un avoir total ou partiel lié à la facture d'origine. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
+| EX-CPT-011 | L'administrateur et le comptable doivent pouvoir saisir un règlement (mode, montant, date, référence du chèque ou du virement, banque) et l'annuler avec un motif ; le règlement est envoyé au logiciel et lettré avec la facture. | Partiel (lot 2.1 : domaine et API, écran au lot 2.4) |
+| EX-CPT-012 | Un règlement supérieur au reste dû doit partir en revue au lieu d'être envoyé. | Partiel (lot 2.1 : le trop-perçu reste en revue, non compté ; la file de revue vient au lot 2.4) |
 | EX-CPT-013 | Chaque envoi doit passer par une file propre à la comptabilité, avec essais espacés, et ne jamais créer deux fois le même client, la même facture ou le même règlement dans le logiciel. | À faire |
 | EX-CPT-014 | Quand le logiciel est injoignable, la demande doit attendre (« En attente d'émission ») sans document provisoire remis au client. | À faire |
 | EX-CPT-015 | Un rejet du logiciel (ICE invalide, période clôturée, taxe absente, totaux différents, client en double, droits insuffisants) doit placer l'opération en revue manuelle, avec le motif en français. | À faire |
@@ -116,6 +116,8 @@ Proposition, à confirmer au développement (migration à numéroter au moment d
 - `billing_party` : client facturé, avec ICE, IF, RC et tribunal ; ICE obligatoire pour une entreprise.
 - `fee_invoice_request` et `fee_invoice_line` : demande de facture ou d'avoir, lignes, totaux, numéro légal rendu, état (`DRAFT`, `READY`, `ISSUING`, `ISSUED`, `PARTIALLY_PAID`, `PAID`, `CREDITED`, `REVIEW`, `CANCELLED`) ; verrou en base sur une facture émise.
 - `fee_payment` : règlement d'un client.
+
+Lot 2.1 (fait, migrations V210 et, en PostgreSQL seulement, V211 pour le verrou) : `billing_party`, `fee_invoice_request`, `fee_invoice_line` et `fee_payment` existent, avec le filtre d'agence et, pour les trois dernières, le filtre « mes dossiers ». Les montants sont en centimes. La référence Atlas (`AT-<agence>-<id>`) se déduit de la demande, sans colonne. Un avoir est une `fee_invoice_request` de type `CREDIT_NOTE` liée à la facture d'origine (`credited_request_id`), ses lignes à celles de la facture (`credited_line_id`). Le verrou d'une facture émise est fait dans l'entité (H2 et PostgreSQL) et par deux triggers PostgreSQL. Les autres tables arrivent avec les lots 2.2 et 2.3.
 - `accounting_external_ref` : correspondance entre un objet Atlas, sa référence Atlas et son identifiant dans le logiciel.
 - `accounting_outbox` : file comptable (clé d'idempotence unique, dépendance, essais, état `PENDING`, `IN_PROGRESS`, `SYNCED`, `FAILED`, `MANUAL_REVIEW`, `CANCELLED`).
 - `accounting_sync_log` : journal des échanges en ajout seul, sans secret.
@@ -135,6 +137,17 @@ Proposition, à confirmer au développement (migration à numéroter au moment d
 ## 8. API
 
 Proposition : `POST`/`DELETE /api/v1/integrations/accounting/connection`, `POST /api/v1/integrations/accounting/connection/refresh-setup`, `GET`/`PUT /api/v1/integrations/accounting/mappings` (`ADMIN`) ; `POST /api/v1/dossiers/{id}/fee-requests`, `GET`/`PUT /api/v1/fee-requests/{id}`, `POST /api/v1/fee-requests/{id}/validate`, `POST /api/v1/fee-requests/{id}/credit-notes` ; `POST /api/v1/fee-requests/{id}/payments`, `POST /api/v1/fee-payments/{id}/cancel` ; `GET /api/v1/accounting/review`, `POST /api/v1/accounting/review/{id}/retry|link|handled|cancel` (`ADMIN`, `ACCOUNTANT`).
+
+Lot 2.1 (fait, `accounting/FeeRequestController`, option `addon.integrations`) :
+- `GET`/`POST /api/v1/dossiers/{id}/fee-requests` : lister et préparer (membres de l'agence, comptable). Le dossier doit être gagné (409 `DOSSIER_NOT_WON`) ; un honoraire en pourcentage demande le prix final (400 `SALE_PRICE_REQUIRED`) ; une demande par payeur (409 `FEE_REQUEST_EXISTS`).
+- `GET`/`PUT /api/v1/fee-requests/{id}` : lire, compléter une demande en préparation (client facturé, lignes) ; une facture émise répond 409 `FEE_INVOICE_ISSUED`.
+- `POST /api/v1/fee-requests/{id}/validate` (`ADMIN`, `ACCOUNTANT`) : client facturable, au moins une ligne ; 409 `ACCOUNTING_NOT_CONNECTED` tant que le logiciel n'est pas relié.
+- `POST /api/v1/fee-requests/{id}/cancel` : abandon avec motif avant émission (une demande validée : `ADMIN`, `ACCOUNTANT`).
+- `POST /api/v1/fee-requests/{id}/credit-notes` (`ADMIN`, `ACCOUNTANT`) : avoir total ou partiel avec motif, jamais plus que ce qui reste à créditer (avoirs en cours compris).
+- `POST /api/v1/fee-requests/{id}/payments`, `POST /api/v1/fee-payments/{id}/cancel` (`ADMIN`, `ACCOUNTANT`) : règlement d'une facture émise (chèque : numéro et banque) ; au-delà du reste dû, il est gardé en `REVIEW`, ni compté ni envoyé.
+- `GET`/`POST /api/v1/accounting/billing-parties`, `PUT …/{id}` : clients facturés de l'agence (ICE de 15 chiffres pour une entreprise).
+
+Point ouvert : la valeur d'honoraire du mandat est lue hors taxes (TVA ajoutée par-dessus) ; à confirmer avec un comptable, comme D-CPT-11.
 
 ## 9. Écrans
 
@@ -168,12 +181,12 @@ Proposition : `POST`/`DELETE /api/v1/integrations/accounting/connection`, `POST 
 | CA-CPT-001 | EX-CPT-013, R-CPT-04 | Étant donné un logiciel de test qui coupe la réponse après avoir créé la facture, quand l'envoi est relancé, alors le logiciel ne contient qu'une facture avec cette référence Atlas. | Sans test |
 | CA-CPT-002 | R-CPT-05 | Étant donné deux workers lancés en même temps sur la même file, alors chaque opération n'est envoyée qu'une fois et dans l'ordre client, facture, règlement. | Sans test |
 | CA-CPT-003 | EX-CPT-009, R-CPT-02 | Étant donné une demande validée et un logiciel injoignable, alors aucune facture n'a de numéro dans Atlas et le dossier affiche « En attente d'émission ». | Sans test |
-| CA-CPT-004 | EX-CPT-010, R-CPT-03 | Étant donné une facture émise, quand on tente d'en modifier le montant ou de la supprimer, alors la base refuse ; un avoir lié est proposé. | Sans test |
-| CA-CPT-005 | EX-CPT-006 | Étant donné un client entreprise dont l'ICE n'a pas 15 chiffres, alors la demande ne peut pas être validée. | Sans test |
+| CA-CPT-004 | EX-CPT-010, R-CPT-03 | Étant donné une facture émise, quand on tente d'en modifier le montant ou de la supprimer, alors la base refuse ; un avoir lié est proposé. | `FeeRequestBackendE2ETest` (refus dans l'entité) ; trigger PostgreSQL V211, vérifié par la CI PostgreSQL |
+| CA-CPT-005 | EX-CPT-006 | Étant donné un client entreprise dont l'ICE n'a pas 15 chiffres, alors la demande ne peut pas être validée. | `FeeRequestBackendE2ETest` |
 | CA-CPT-006 | EX-CPT-015, R-CPT-07 | Étant donné une date de facture dans une période clôturée du logiciel, alors l'opération passe en revue manuelle avec le motif « Période clôturée » et n'est pas relancée seule. | Sans test |
 | CA-CPT-007 | R-CPT-09 | Étant donné des totaux rendus par le logiciel différents d'un centime, alors la facture reste en brouillon dans le logiciel et l'opération passe en revue. | Sans test |
-| CA-CPT-008 | EX-CPT-011, 012 | Étant donné un reste dû de 1 000 MAD, quand un chèque de 1 200 MAD est saisi, alors il part en revue et n'est pas envoyé. | Sans test |
-| CA-CPT-009 | EX-CPT-008 | Étant donné un agent `PRO`, quand il tente de valider une demande, alors il reçoit un refus ; un `ACCOUNTANT` de la même agence peut la valider. | Sans test |
+| CA-CPT-008 | EX-CPT-011, 012 | Étant donné un reste dû de 1 000 MAD, quand un chèque de 1 200 MAD est saisi, alors il part en revue et n'est pas envoyé. | `FeeRequestBackendE2ETest` |
+| CA-CPT-009 | EX-CPT-008 | Étant donné un agent `PRO`, quand il tente de valider une demande, alors il reçoit un refus ; un `ACCOUNTANT` de la même agence peut la valider. | `FeeRequestBackendE2ETest` (agent et manager refusés ; le comptable passe les contrôles, refusé tant que le logiciel n'est pas relié) |
 | CA-CPT-010 | R-INT-09 | Étant donné une demande d'une agence A, alors elle n'est jamais envoyée par la connexion d'une agence B. | Sans test |
 | CA-CPT-011 | EX-CPT-019 | Étant donné un échange journalisé, alors il ne contient ni la clé d'API ni la trace technique du logiciel. | Sans test |
 

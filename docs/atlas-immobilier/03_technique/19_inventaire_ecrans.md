@@ -54,6 +54,7 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 | Audit des consentements | `/api/v1/reports/consent-audit` (2) | aucun |
 | Suivi de la mise en route | `/api/v1/onboarding/**` (3) | aucun (le tour guidé est local) |
 | Socle des intégrations (SF-15) | `/api/v1/integrations/catalog`, `/connect`, `/connections/{id}` (+ `/sync`), `/members`, `/settings` (7) | **Fait** : *Paramètres → Intégrations*, onglets « Mes connexions » et « Agence » (lot 1.5). |
+| Facturation des honoraires (SF-25, lot 2.1) | `/api/v1/dossiers/{id}/fee-requests`, `/api/v1/fee-requests/**`, `/api/v1/fee-payments/{id}/cancel`, `/api/v1/accounting/billing-parties` (12) | aucun. **Prévu** : onglet *Facturation* du dossier et carte Comptabilité au lot 2.4 ; ne pas mettre en production sans cet écran. |
 
 ## 5. Plateforme (SUPER_ADMIN) : API sans écran, acceptable pour l'instant
 
