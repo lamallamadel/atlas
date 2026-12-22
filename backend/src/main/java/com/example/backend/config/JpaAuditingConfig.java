@@ -28,8 +28,25 @@ public class JpaAuditingConfig {
      */
     static class AuditorAwareImpl implements AuditorAware<String> {
 
+        private static String apiKeyAuthor() {
+            if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                    instanceof org.springframework.web.context.request.ServletRequestAttributes r) {
+                Object name = r.getRequest().getAttribute("apiKeyName");
+                if (name != null) {
+                    return com.example.backend.publicapi.PublicApiLeadService.author(
+                            name.toString());
+                }
+            }
+            return null;
+        }
+
         @Override
         public Optional<String> getCurrentAuditor() {
+            // Écriture par l'API publique (SF-20) : signée du nom de la clé, pas « system ».
+            String apiKeyAuthor = apiKeyAuthor();
+            if (apiKeyAuthor != null) {
+                return Optional.of(apiKeyAuthor);
+            }
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
             if (authentication == null || !authentication.isAuthenticated()) {

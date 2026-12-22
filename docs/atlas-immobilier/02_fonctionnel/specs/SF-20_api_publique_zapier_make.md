@@ -43,10 +43,10 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-API-007 | `POST /api/public/v1/leads` doit créer un dossier « Nouveau » avec au moins un nom et un téléphone ou un e-mail, une source et, au choix, une annonce, un message et un consentement ; il suit les règles d'attribution de l'agence. | À faire |
-| EX-API-008 | La création de lead doit être idempotente : la même clé d'idempotence envoyée deux fois en 24 heures ne crée qu'un dossier. | À faire |
-| EX-API-009 | Un lead dont le téléphone ou l'e-mail correspond à un dossier ouvert de l'agence doit être ajouté à ce dossier comme nouvelle demande, sans créer de doublon. | À faire |
-| EX-API-010 | `POST /api/public/v1/dossiers/{id}/notes` doit ajouter une note à l'historique du dossier, signée du nom de la clé. | À faire |
+| EX-API-007 | `POST /api/public/v1/leads` doit créer un dossier « Nouveau » avec au moins un nom et un téléphone ou un e-mail, une source et, au choix, une annonce, un message et un consentement ; il suit les règles d'attribution de l'agence. | Fait (lot 3.2) |
+| EX-API-008 | La création de lead doit être idempotente : la même clé d'idempotence envoyée deux fois en 24 heures ne crée qu'un dossier. | Fait (lot 3.2 : en-tête `Idempotency-Key`) |
+| EX-API-009 | Un lead dont le téléphone ou l'e-mail correspond à un dossier ouvert de l'agence doit être ajouté à ce dossier comme nouvelle demande, sans créer de doublon. | Fait (lot 3.2 : la demande devient une note du dossier ouvert) |
+| EX-API-010 | `POST /api/public/v1/dossiers/{id}/notes` doit ajouter une note à l'historique du dossier, signée du nom de la clé. | Fait (lot 3.2) |
 | EX-API-011 | L'API doit permettre de lire les annonces publiées de l'agence et ses rendez-vous, avec pagination et filtre par date de modification. | À faire |
 | EX-API-012 | Les événements `dossier.created`, `dossier.status_changed`, `appointment.scheduled`, `appointment.updated`, `appointment.cancelled`, `message.received` et `annonce.published` doivent réellement partir vers les abonnements de l'agence, par la file commune (outbox). | À faire |
 | EX-API-013 | Un outil tiers doit pouvoir s'abonner et se désabonner à un événement par l'API, avec sa clé (`POST` et `DELETE /api/public/v1/webhooks`). | À faire |
@@ -131,12 +131,12 @@ Les clés donnent accès à des données personnelles : affichées une seule foi
 
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
-| CA-API-001 | EX-API-007 | Étant donné une clé `WRITE`, quand on envoie un lead avec nom et téléphone, alors un dossier « Nouveau » de l'agence est créé et attribué. | Sans test |
-| CA-API-002 | EX-API-008 | Étant donné la même clé d'idempotence envoyée deux fois, alors un seul dossier existe. | Sans test |
-| CA-API-003 | EX-API-009 | Étant donné un dossier ouvert avec `+212611111111`, quand un lead arrive avec ce numéro, alors la réponse est 200 et aucun dossier n'est créé. | Sans test |
+| CA-API-001 | EX-API-007 | Étant donné une clé `WRITE`, quand on envoie un lead avec nom et téléphone, alors un dossier « Nouveau » de l'agence est créé et attribué. | `PublicApiLeadsBackendE2ETest` (création ; l'attribution passe par `LeadRoutingService`, testé à part) |
+| CA-API-002 | EX-API-008 | Étant donné la même clé d'idempotence envoyée deux fois, alors un seul dossier existe. | `PublicApiLeadsBackendE2ETest` |
+| CA-API-003 | EX-API-009 | Étant donné un dossier ouvert avec `+212611111111`, quand un lead arrive avec ce numéro, alors la réponse est 200 et aucun dossier n'est créé. | `PublicApiLeadsBackendE2ETest` |
 | CA-API-004 | EX-API-012 | Étant donné un abonnement à `dossier.created`, quand un agent crée un dossier dans l'application, alors une livraison part vers l'adresse abonnée. | Sans test |
 | CA-API-005 | EX-API-014 | Étant donné une clé limitée à 60 requêtes par minute, quand la 61e arrive, alors la réponse est 429 avec `Retry-After`. | `PublicApiKeyLimitsBackendE2ETest` (clé limitée à 3) |
-| CA-API-006 | EX-API-015 | Étant donné une clé `READ`, quand elle crée un lead, alors la réponse est 403. | Partiel : `ApiKeyScopeAndAlertTest` (contrôle de portée) ; sur `POST /leads` au lot 3.2 |
+| CA-API-006 | EX-API-015 | Étant donné une clé `READ`, quand elle crée un lead, alors la réponse est 403. | `PublicApiLeadsBackendE2ETest`, `ApiKeyScopeAndAlertTest` |
 | CA-ZAP-001 | EX-ZAP-002, EX-API-013 | Étant donné un scénario Zapier activé sur « Nouveau dossier », alors un abonnement `created_via=API` existe ; désactivé, il disparaît. | Sans test |
 
 ## 13. Indicateurs
