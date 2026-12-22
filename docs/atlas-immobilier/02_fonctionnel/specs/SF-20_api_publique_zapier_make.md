@@ -35,7 +35,7 @@ Cette spec définit le complément de l'API, puis les applications Atlas publié
 - Vague B2 : création de leads ; ajout d'une note à un dossier ; lecture des annonces publiées et des rendez-vous ; déclenchement réel des événements ; abonnement et désabonnement programmatiques aux webhooks (attendus par Zapier) ; limites par clé ; documentation publique ; activation de `addon.public_api` par défaut ; retour d'« Accès API » sur la vitrine.
 - Vague C : application Atlas sur Zapier (déclencheurs et actions ci-dessous) et sur Make, d'abord en accès sur invitation, puis publiques après la revue de chaque plateforme.
 
-**Exclu :** modification ou suppression de dossiers par l'API (à rediscuter) ; accès aux e-mails et documents des dossiers ; écriture dans les annonces ; OAuth pour les applications tierces (la clé d'API suffit pour Zapier et Make).
+**Exclu :** modification ou suppression de dossiers par l'API (à rediscuter) ; accès aux e-mails et documents des dossiers ; écriture dans les annonces ; OAuth pour les applications tierces (la clé d'API suffit pour Zapier et Make ; OAuth est spécifié à part dans SF-28).
 
 ## 4. Exigences et parcours
 
