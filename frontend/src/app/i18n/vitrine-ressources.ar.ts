@@ -19,13 +19,13 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
   'Créer le compte de l’agence et démarrer l’essai': 'إنشاء حساب الوكالة وبدء فترة التجربة',
   'L’essai dure 14 jours à partir de la création de l’agence, sans carte bancaire.':
     'تدوم فترة التجربة 14 يومًا ابتداءً من إنشاء الوكالة، دون بطاقة بنكية.',
-  'Le compte de l’agence se crée depuis le bouton « Essayer 14 jours » de la page Tarifs. La personne qui crée le compte devient administrateur de l’agence.':
-    'يُنشأ حساب الوكالة من زر «\u2068Essayer 14 jours\u2069» في صفحة الأسعار. ويصبح من ينشئ الحساب مسؤولًا عن الوكالة.',
+  'L’ouverture du compte se demande depuis la vitrine, avec le bouton « Demander une démo ». L’équipe Atlas Immobilier vous recontacte, crée l’agence, puis vous envoie un e-mail pour choisir votre mot de passe. Ce premier compte est celui de l’administrateur de l’agence.':
+    'يُطلب فتح الحساب من الموقع، بزر «طلب عرض توضيحي». يتواصل معكم فريق Atlas Immobilier، وينشئ الوكالة، ثم يرسل إليكم بريدًا إلكترونيًا لاختيار كلمة المرور. وهذا الحساب الأول هو حساب مسؤول الوكالة.',
   'Ce que comprend l’essai': 'ما تشمله فترة التجربة',
   'Toutes les fonctions de l’outil : il n’y a pas de version réduite pendant l’essai.':
     'جميع ميزات المنصة: لا توجد نسخة مقلَّصة خلال فترة التجربة.',
-  'Une durée de 14 jours, comptée à partir de la création de l’agence.':
-    'مدة 14 يومًا تُحتسب من تاريخ إنشاء الوكالة.',
+  'Une durée de 14 jours, comptée à partir de la création de l’agence par l’équipe Atlas Immobilier.':
+    'مدة 14 يومًا تُحتسب من تاريخ إنشاء فريق Atlas Immobilier للوكالة.',
   'Aucune carte bancaire demandée pour commencer.': 'لا تُطلب أي بطاقة بنكية للبدء.',
   'Après l’essai': 'بعد فترة التجربة',
   'L’administrateur choisit l’offre dans Paramètres → Abonnement : Essentiel, Agence ou Réseau. Les trois offres donnent accès aux mêmes fonctions ; seul le nombre d’utilisateurs inclus change.':
@@ -64,20 +64,26 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
     'في فريق صغير يتابع فيه كل وكيل عقاراته، يجنّبكم خيار «وكيل الإعلان» الازدواجية. وفي فريق استقبال، يوزّع التناوب العمل بالتساوي.',
   'Au quotidien': 'في العمل اليومي',
   'Suivre un dossier, du premier contact à la signature': 'متابعة الملف من أول اتصال إلى التوقيع',
-  'Chaque client a un dossier qui avance par étapes : Nouveau, En qualification, Qualifié, Rendez-vous, puis Gagné ou Perdu.':
-    'لكل عميل ملف يتقدم عبر مراحل: جديد، قيد التأهيل، مؤهَّل، موعد، ثم ناجح أو خاسر.',
-  'Le menu Dossiers regroupe vos clients en cours, gagnés et perdus. Un dossier réunit les coordonnées du client, ses échanges, ses rendez-vous et les biens qui lui ont été proposés.':
-    'تجمع قائمة \u2068Dossiers\u2069 عملاءكم الجارية ملفاتهم والناجحة والخاسرة. ويضم الملف معلومات الاتصال بالعميل ومراسلاته ومواعيده والعقارات المقترحة عليه.',
+  'Chaque client a un dossier qui avance par étapes : Nouveau, En qualification, Qualifié, Visite planifiée, puis Gagné ou Perdu.':
+    'لكل عميل ملف يتقدم عبر مراحل: جديد، قيد التأهيل، مؤهَّل، زيارة مبرمجة، ثم ناجح أو خاسر.',
+  'Le menu Dossiers regroupe vos clients en cours, gagnés et perdus, en liste ou en colonnes par étape. Un dossier réunit les coordonnées du client, ses échanges, ses rendez-vous et les biens qui lui ont été proposés.':
+    'تجمع قائمة \u2068Dossiers\u2069 عملاءكم الجارية ملفاتهم والناجحة والخاسرة، في قائمة أو في أعمدة حسب المرحلة. ويضم الملف معلومات الاتصال بالعميل ومراسلاته ومواعيده والعقارات المقترحة عليه.',
+  'La fiche d’un dossier': 'بطاقة الملف',
+  'En haut, le nom du client, les boutons d’appel et la ligne des étapes : l’étape en cours est marquée, et les étapes permises se choisissent d’un clic. La fiche a cinq onglets : Suivi, Rendez-vous, Compromis et documents, Client et accords, Activité.':
+    'في الأعلى: اسم العميل، وأزرار الاتصال، وسطر المراحل: المرحلة الحالية مميَّزة، والمراحل المسموح بها تُختار بنقرة واحدة. وللبطاقة خمسة تبويبات: \u2068Suivi\u2069، \u2068Rendez-vous\u2069، \u2068Compromis et documents\u2069، \u2068Client et accords\u2069، \u2068Activité\u2069.',
+  'L’onglet Suivi montre à gauche le projet du client, son prochain rendez-vous et vos notes, au centre les échanges, et à droite les biens qui lui correspondent. « Envoyer » propose un bien au client et « Visite » planifie la visite, sans quitter le dossier.':
+    'يعرض تبويب \u2068Suivi\u2069 على اليسار مشروع العميل وموعده القادم وملاحظاتكم، وفي الوسط المراسلات، وعلى اليمين العقارات التي تناسبه. يقترح زر «\u2068Envoyer\u2069» عقارًا على العميل، ويبرمج زر «\u2068Visite\u2069» الزيارة، دون مغادرة الملف.',
   'Les étapes d’un dossier': 'مراحل الملف',
   'Nouveau : le contact vient d’arriver.': 'جديد (\u2068Nouveau\u2069): وصل الطلب للتو.',
   'En qualification : vous échangez pour comprendre le projet.':
     'قيد التأهيل (\u2068En qualification\u2069): تتواصلون معه لفهم مشروعه.',
   'Qualifié : le besoin, le budget et le délai sont connus.':
     'مؤهَّل (\u2068Qualifié\u2069): الحاجة والميزانية والأجل معروفة.',
-  'Rendez-vous : une visite ou une rencontre est prévue.':
-    'موعد (\u2068Rendez-vous\u2069): زيارة أو لقاء مبرمج.',
+  'Visite planifiée : une visite est prévue.': 'زيارة مبرمجة (\u2068Visite planifiée\u2069): زيارة مقرَّرة.',
   'Gagné ou Perdu : le dossier est clos, avec son issue.':
     'ناجح أو خاسر (\u2068Gagné\u2069 أو \u2068Perdu\u2069): أُغلق الملف بنتيجته.',
+  'Un mandat de vente a ses propres étapes : Mandat à signer, Mandat signé, En vente, Visite planifiée, Visite faite, Offre reçue, Négociation, Compromis signé, puis Gagné ou Perdu.':
+    'ولتفويض البيع مراحله الخاصة: \u2068Mandat à signer\u2069، \u2068Mandat signé\u2069، \u2068En vente\u2069، \u2068Visite planifiée\u2069، \u2068Visite faite\u2069، \u2068Offre reçue\u2069، \u2068Négociation\u2069، \u2068Compromis signé\u2069، ثم \u2068Gagné\u2069 أو \u2068Perdu\u2069.',
   'Les passages à valider': 'التغييرات التي تنتظر المصادقة',
   'Selon les règles de l’agence, certains changements de statut demandés par un agent attendent l’accord d’un manager. Ils apparaissent dans Activité → Passages à valider.':
     'حسب قواعد الوكالة، تنتظر بعض تغييرات الحالة التي يطلبها الوكيل موافقة المدير. وتظهر في \u2068Activité → Passages à valider\u2069.',
@@ -86,11 +92,11 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
   'Écrire au client sur WhatsApp depuis son dossier': 'مراسلة العميل عبر WhatsApp من ملفه',
   'Les messages partent réellement sur WhatsApp, par l’API officielle de Meta, et restent dans le dossier.':
     'تُرسَل الرسائل فعلًا عبر WhatsApp، بواسطة الواجهة البرمجية الرسمية لشركة Meta، وتبقى في الملف.',
-  'Une fois le compte WhatsApp Business de l’agence relié, chaque agent écrit au client depuis l’onglet de messages de son dossier. Toute l’équipe voit ainsi l’historique, même si l’agent change.':
-    'بعد ربط حساب WhatsApp Business الخاص بالوكالة، يراسل كل وكيل العميل من تبويب الرسائل في ملفه. وهكذا يرى الفريق كله سجل المراسلات، حتى إذا تغيّر الوكيل.',
+  'Une fois le compte WhatsApp Business de l’agence relié, chaque agent écrit au client depuis l’onglet Suivi de son dossier, où les échanges occupent la colonne du centre. Toute l’équipe voit ainsi l’historique, même si l’agent change.':
+    'بعد ربط حساب WhatsApp Business الخاص بالوكالة، يراسل كل وكيل العميل من تبويب \u2068Suivi\u2069 في ملفه، حيث تشغل المراسلات العمود الأوسط. وهكذا يرى الفريق كله سجل المراسلات، حتى إذا تغيّر الوكيل.',
   'Relier le compte de l’agence': 'ربط حساب الوكالة',
-  'L’administrateur relie le compte WhatsApp Business de l’agence (Meta) dans Paramètres → WhatsApp Business. Ce réglage lui est réservé : les clés donnent le droit d’écrire aux clients au nom de l’agence.':
-    'يربط المسؤول حساب WhatsApp Business الخاص بالوكالة (Meta) من \u2068Paramètres → WhatsApp Business\u2069. وهذا الإعداد مقصور عليه، لأن المفاتيح تخوّل مراسلة العملاء باسم الوكالة.',
+  'L’administrateur relie le compte WhatsApp Business de l’agence (Meta) dans Paramètres → Intégrations, carte WhatsApp Business. Ce réglage lui est réservé : les clés donnent le droit d’écrire aux clients au nom de l’agence.':
+    'يربط المسؤول حساب WhatsApp Business الخاص بالوكالة (Meta) من \u2068Paramètres → Intégrations\u2069، بطاقة WhatsApp Business. وهذا الإعداد مقصور عليه، لأن المفاتيح تخوّل مراسلة العملاء باسم الوكالة.',
   'La règle des 24 heures': 'قاعدة الـ24 ساعة',
   'WhatsApp autorise les messages libres pendant 24 heures après le dernier message du client. Au-delà, WhatsApp refuse les messages libres : il faut attendre que le client réécrive ou utiliser un modèle de message approuvé.':
     'يسمح WhatsApp بالرسائل الحرة خلال 24 ساعة من آخر رسالة للعميل. وبعدها يرفض WhatsApp الرسائل الحرة: يجب انتظار أن يراسلكم العميل من جديد أو استعمال نموذج رسالة معتمد.',
@@ -114,6 +120,20 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
     'حين تعرض الصفحة «\u2068Rien ne vous attend\u2069»، فقد تلقى جميع العملاء ردًا.',
   'Ouvrez cette page en début et en fin de journée : c’est la liste la plus courte entre un contact et un rendez-vous.':
     'افتحوا هذه الصفحة في بداية اليوم ونهايته: إنها أقصر طريق بين أول اتصال والموعد.',
+  'Noter et passer les appels': 'تسجيل المكالمات وإجراؤها',
+  'Chaque appel se note dans le dossier ; avec le compte Twilio de l’agence, l’agent appelle le client avec le numéro de l’agence.':
+    'تُسجَّل كل مكالمة في الملف؛ ومع حساب Twilio الخاص بالوكالة، يتصل الوكيل بالعميل برقم الوكالة.',
+  'Les boutons d’appel sont en haut de chaque dossier. L’agent appelle depuis son téléphone, puis note l’appel : sens, issue, durée et ce qui s’est dit.':
+    'توجد أزرار الاتصال أعلى كل ملف. يتصل الوكيل من هاتفه، ثم يسجّل المكالمة: اتجاهها، ونتيجتها، ومدتها، وما قيل فيها.',
+  'Cochez « À rappeler » pour créer une tâche de rappel à votre nom, à la date choisie.':
+    'اختاروا «\u2068À rappeler\u2069» لإنشاء مهمة معاودة الاتصال باسمكم، في التاريخ الذي تحددونه.',
+  'Un appel noté compte comme premier contact avec le client, dans les rapports aussi.':
+    'تُحتسب المكالمة المسجَّلة أول اتصال بالعميل، في التقارير أيضًا.',
+  'Appeler avec le numéro de l’agence': 'الاتصال برقم الوكالة',
+  'Quand l’administrateur a relié le compte Twilio de l’agence dans Paramètres → Intégrations, carte Téléphonie, le bouton « Appeler avec le numéro de l’agence » apparaît. Atlas fait d’abord sonner votre téléphone, puis appelle le client : il voit le numéro de l’agence, pas le vôtre. L’appel est noté seul dans le dossier.':
+    'حين يربط المسؤول حساب Twilio الخاص بالوكالة من \u2068Paramètres → Intégrations\u2069، بطاقة \u2068Téléphonie\u2069، يظهر زر «\u2068Appeler avec le numéro de l’agence\u2069». يرنّ Atlas هاتفكم أولًا، ثم يتصل بالعميل: فيرى رقم الوكالة لا رقمكم. وتُسجَّل المكالمة تلقائيًا في الملف.',
+  'Renseignez votre numéro de téléphone dans Paramètres → Profil : c’est lui qu’Atlas fait sonner.':
+    'أدخلوا رقم هاتفكم في \u2068Paramètres → Profil\u2069: فهو الرقم الذي يرنّه Atlas.',
   'Annonces et mandats': 'الإعلانات والتفويضات',
   'Diffuser vos annonces sur Mubawab et Avito': 'نشر إعلاناتكم على Mubawab وAvito',
   'Atlas produit un flux XML de vos annonces publiées, que le portail lit régulièrement.':
@@ -135,19 +155,20 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
   'Recevoir des mandats par la bourse aux mandats': 'تلقّي تفويضات عبر سوق التفويضات',
   'Des propriétaires décrivent leur bien et choisissent une agence parmi les propositions reçues.':
     'يصف الملاك عقاراتهم ويختارون وكالة من بين العروض التي يتلقونها.',
-  'La bourse aux mandats met en relation des propriétaires qui cherchent une agence et les agences vérifiées de leur ville. Elle se trouve dans Immobilier → Bourse aux mandats.':
-    'يربط سوق التفويضات بين الملاك الذين يبحثون عن وكالة والوكالات الموثّقة في مدينتهم. وتجدونه في \u2068Immobilier → Bourse aux mandats\u2069.',
+  'La bourse aux mandats met en relation des propriétaires qui cherchent une agence et les agences vérifiées de leur ville. Elle se trouve dans Immobilier → Bourse aux mandats, sur une seule page en quatre onglets : Bourse, Demandes directes, Mes propositions et Mandats. Le nombre affiché sur un onglet compte ce qui attend une réponse de l’agence.':
+    'يربط سوق التفويضات بين ملاك يبحثون عن وكالة والوكالات الموثَّقة في مدينتهم. وتجدونه في \u2068Immobilier → Bourse aux mandats\u2069، في صفحة واحدة بأربعة تبويبات: \u2068Bourse\u2069، \u2068Demandes directes\u2069، \u2068Mes propositions\u2069، \u2068Mandats\u2069. ويعدّ الرقم الظاهر على كل تبويب ما ينتظر ردّ الوكالة.',
   'Faire vérifier l’agence': 'توثيق الوكالة',
   'La bourse est réservée aux agences contrôlées par l’équipe Atlas Immobilier : c’est la promesse faite aux propriétaires. Pour demander la vérification, l’administrateur ou un manager complète le profil et les zones de l’agence, puis indique son registre de commerce et son ICE.':
     'سوق التفويضات مقصور على الوكالات التي تحقّق منها فريق Atlas Immobilier: هذا هو الالتزام تجاه الملاك. ولطلب التوثيق، يُكمل المسؤول أو المدير الملف التعريفي للوكالة ومناطق عملها، ثم يُدخل رقم السجل التجاري والمعرّف الموحد للمقاولة (ICE).',
   'Répondre à une demande': 'الرد على طلب',
   'Ouvrez une demande : la fiche du propriétaire et du bien y est anonymisée.':
     'افتحوا الطلب: تكون فيه بيانات المالك والعقار مجهولة الهوية.',
-  'Choisissez le type de mandat et la commission (pourcentage du prix ou forfait), et qui la paie.':
-    'اختاروا نوع التفويض والعمولة (نسبة من الثمن أو مبلغ جزافي)، ومن يؤديها.',
-  'Envoyez la proposition : le propriétaire est prévenu.': 'أرسلوا عرضكم: يتوصل المالك بإشعار.',
-  'Quand le propriétaire retient votre agence et que le mandat est signé, vous pouvez publier le bien. Les offres d’achat se transmettent ensuite au propriétaire depuis la même fiche.':
-    'حين يختار المالك وكالتكم ويُوقَّع التفويض، يمكنكم نشر العقار. ثم تُبلَّغ عروض الشراء إلى المالك من البطاقة نفسها.',
+  'Dans le formulaire à côté de la demande, choisissez le type de mandat et la commission (pourcentage du prix ou forfait), et qui la paie. Un texte commencé est gardé si vous regardez une autre demande.':
+    'في الاستمارة بجانب الطلب، اختاروا نوع التفويض والعمولة (نسبة من الثمن أو مبلغ جزافي) ومن يؤديها. ويُحفظ النص الذي بدأتم كتابته إذا اطلعتم على طلب آخر.',
+  'Envoyez la proposition : le propriétaire est prévenu. Une demande directe, adressée à votre seule agence, affiche sa date limite de réponse.':
+    'أرسلوا عرضكم: يتوصل المالك بإشعار. ويُظهر الطلب المباشر، الموجَّه إلى وكالتكم وحدها، آخر أجل للرد.',
+  'Quand le propriétaire retient votre agence, le mandat passe dans l’onglet Mandats : coordonnées, avancement de la signature et de l’annonce, puis offres d’achat à transmettre au propriétaire.':
+    'حين يختار المالك وكالتكم، ينتقل التفويض إلى تبويب \u2068Mandats\u2069: معلومات الاتصال، وتقدّم التوقيع والإعلان، ثم عروض الشراء التي تُحال إلى المالك.',
   'Votre indice de performance (délai de proposition, mandats menés à terme…) se compare à la médiane des agences de vos villes, et vous choisissez de le montrer ou non aux propriétaires.':
     'يُقارَن مؤشر أدائكم (مدة تقديم العرض، والتفويضات المنجزة…) بالقيمة الوسيطة لوكالات مدنكم، وتختارون إظهاره للملاك أو إخفاءه.',
   'Compte, agenda et abonnement': 'الحساب والمواعيد والاشتراك',
@@ -203,8 +224,8 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
     '\u2068Paramètres → Informations\u2069: هوية الوكالة وملفها العمومي.',
   'Paramètres → Équipe : invitez les membres, choisissez leur rôle et le mode de distribution des leads.':
     '\u2068Paramètres → Équipe\u2069: ادعوا الأعضاء، واختاروا أدوارهم وطريقة توزيع العملاء المحتملين.',
-  'Paramètres → WhatsApp Business : reliez le compte de l’agence.':
-    '\u2068Paramètres → WhatsApp Business\u2069: اربطوا حساب الوكالة.',
+  'Paramètres → Intégrations, carte WhatsApp Business : reliez le compte de l’agence.':
+    '\u2068Paramètres → Intégrations\u2069، بطاقة WhatsApp Business: اربطوا حساب الوكالة.',
   'Paramètres → Intégrations : créez les adresses de flux Mubawab et Avito si vous diffusez sur ces portails.':
     '\u2068Paramètres → Intégrations\u2069: أنشئوا عناوين تدفق Mubawab وAvito إذا كنتم تنشرون على هاتين البوابتين.',
   'Paramètres → Sécurité : activez la double authentification sur votre compte.':
@@ -228,10 +249,10 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
     'ردّوا على العميل عبر WhatsApp من الملف، خلال الـ24 ساعة التي تلي رسالته.',
   'Quand le besoin, le budget et le délai sont connus, passez-le en « Qualifié ».':
     'حين تُعرف الحاجة والميزانية والأجل، انقلوه إلى «\u2068Qualifié\u2069» (مؤهَّل).',
-  'Proposez un bien et fixez un rendez-vous : le dossier passe en « Rendez-vous ».':
-    'اقترحوا عقارًا وحدّدوا موعدًا: ينتقل الملف إلى «\u2068Rendez-vous\u2069» (موعد).',
-  'Créez un dossier de test à votre nom, faites-le avancer jusqu’à « Rendez-vous », puis retrouvez la visite dans votre Agenda.':
-    'أنشئوا ملفًا تجريبيًا باسمكم، وانقلوه حتى «\u2068Rendez-vous\u2069»، ثم ابحثوا عن الزيارة في \u2068Agenda\u2069.',
+  'Dans l’onglet Suivi, proposez un bien avec « Envoyer », planifiez la visite avec « Visite », puis passez le dossier en « Visite planifiée ».':
+    'في تبويب \u2068Suivi\u2069، اقترحوا عقارًا بزر «\u2068Envoyer\u2069»، وبرمجوا الزيارة بزر «\u2068Visite\u2069»، ثم انقلوا الملف إلى «\u2068Visite planifiée\u2069».',
+  'Créez un dossier de test à votre nom, faites-le avancer jusqu’à « Visite planifiée », puis retrouvez la visite dans votre Agenda.':
+    'أنشئوا ملفًا تجريبيًا باسمكم، وتقدّموا به حتى «\u2068Visite planifiée\u2069»، ثم جدوا الزيارة في \u2068Agenda\u2069.',
   'Le premier message compte : un client qui reçoit une réponse rapide et personnelle compare moins les agences.':
     'الرسالة الأولى مهمة: العميل الذي يتلقى ردًا سريعًا وشخصيًا يقارن بين الوكالات أقل.',
   'Module 3 · Publier et diffuser une annonce': 'الوحدة 3 · نشر الإعلان وتوزيعه',
@@ -239,9 +260,10 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
     'إنشاء الإعلان، ونشره على بوابة Atlas Immobilier وفي تدفقاتكم.',
   'Une annonce part en brouillon, puis passe en ligne quand elle est prête. Une annonce en ligne apparaît sur le portail Atlas Immobilier et dans les flux de diffusion de l’agence.':
     'يبدأ الإعلان مسودةً، ثم يُنشر حين يكون جاهزًا. ويظهر الإعلان المنشور على بوابة Atlas Immobilier وفي تدفقات النشر الخاصة بالوكالة.',
-  'Immobilier → Annonces : créez l’annonce avec ses photos, sa surface, son prix et sa ville.':
-    '\u2068Immobilier → Annonces\u2069: أنشئوا الإعلان مع صوره ومساحته وثمنه ومدينته.',
-  'Relisez-la, puis publiez-la.': 'راجعوه، ثم انشروه.',
+  'Immobilier → Annonces, « Nouvelle annonce » : remplissez les cinq étapes, Infos de base, Localisation, Caractéristiques, Photos, puis Description et publication. Un clic sur le nom d’une étape faite y ramène, sans perdre la saisie.':
+    '\u2068Immobilier → Annonces\u2069، «\u2068Nouvelle annonce\u2069»: املؤوا المراحل الخمس، \u2068Infos de base\u2069، \u2068Localisation\u2069، \u2068Caractéristiques\u2069، \u2068Photos\u2069، ثم \u2068Description et publication\u2069. والنقر على اسم مرحلة منجزة يعيدكم إليها دون فقدان المدخلات.',
+  'Relisez la description à la dernière étape, puis publiez l’annonce.':
+    'راجعوا الوصف في المرحلة الأخيرة، ثم انشروا الإعلان.',
   'Dans Paramètres → Intégrations, vérifiez que le nombre d’annonces du flux a augmenté.':
     'في \u2068Paramètres → Intégrations\u2069، تحققوا من ارتفاع عدد الإعلانات في التدفق.',
   'Revenez sur l’annonce : elle montre les acheteurs compatibles parmi vos dossiers.':

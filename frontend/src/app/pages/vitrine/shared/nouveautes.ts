@@ -18,6 +18,59 @@ export interface Nouveaute {
 
 export const NOUVEAUTES: readonly Nouveaute[] = [
   {
+    date: '2026-12-23',
+    area: 'Sécurité',
+    title: 'Messages WhatsApp signés, photos jusqu’à 10 Mo',
+    points: [
+      'Un message WhatsApp reçu n’est accepté que s’il porte la signature de Meta.',
+      'Photos, documents et logos sont acceptés jusqu’à 10 Mo par fichier ; au-delà, un message clair le dit.',
+    ],
+    link: { label: 'Sécurité et données', route: '/biz/securite' },
+  },
+  {
+    date: '2026-12-22',
+    area: 'Intégrations',
+    title: 'Des outils de l’agence reliés à Atlas',
+    points: [
+      'L’API crée des leads, ajoute des notes, lit les annonces publiées et les rendez-vous, et prévient vos outils des nouveaux dossiers, messages et rendez-vous.',
+      'Chaque clé a sa portée (lecture, ou lecture et écriture) et sa limite de requêtes par minute.',
+      'Un outil développé pour l’agence peut se relier par OAuth : chaque membre l’autorise, puis retire son autorisation quand il veut.',
+    ],
+    link: { label: 'Lire la documentation de l’API', route: '/biz/api' },
+  },
+  {
+    date: '2026-12-18',
+    area: 'Annonces',
+    title: 'Une annonce en cinq étapes, des rapports en français',
+    points: [
+      'La création d’une annonce se fait par étapes : Infos de base, Localisation, Caractéristiques, Photos, Description et publication. La saisie est gardée quand on revient à une étape.',
+      'Les annonces s’affichent en liste avec aperçu ou en cartes.',
+      'Les rapports sont en français, à l’écran comme en CSV et en PDF, et les indicateurs sans donnée affichent « — » au lieu de 0.',
+    ],
+    link: { label: 'Formation : publier et diffuser une annonce', route: '/biz/formation/publier-une-annonce' },
+  },
+  {
+    date: '2026-12-17',
+    area: 'Mandats',
+    title: 'La bourse aux mandats sur une seule page',
+    points: [
+      'Quatre onglets : Bourse, Demandes directes, Mes propositions et Mandats. Le nombre d’un onglet dit ce qui attend l’agence.',
+      'La réponse s’écrit à côté de la demande, et un texte commencé est gardé.',
+    ],
+    link: { label: 'Recevoir des mandats par la bourse aux mandats', route: '/biz/aide/bourse-aux-mandats' },
+  },
+  {
+    date: '2026-12-16',
+    area: 'Dossiers',
+    title: 'La fiche d’un dossier autour de l’onglet Suivi',
+    points: [
+      'En haut, le client, les boutons d’appel et les étapes du dossier, à choisir d’un clic.',
+      'L’onglet Suivi montre le projet du client, les échanges et les biens qui lui correspondent, avec « Envoyer » et « Visite » sur place.',
+      'Cinq onglets au lieu de dix : Suivi, Rendez-vous, Compromis et documents, Client et accords, Activité.',
+    ],
+    link: { label: 'Suivre un dossier, du premier contact à la signature', route: '/biz/aide/suivre-un-dossier' },
+  },
+  {
     date: '2026-12-14',
     area: 'Accès',
     title: 'Un refus d’accès qui dit pourquoi',

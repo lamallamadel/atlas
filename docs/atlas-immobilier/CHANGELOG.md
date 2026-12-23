@@ -1,3 +1,15 @@
+# Changelog — v1.03-vitrine-a-jour-2026-12-23
+
+**La vitrine, les fonctions et le centre d'aide rattrapent la plateforme (comparés aux SFD et à `master`).** Aucune migration, aucun changement de l'application.
+
+- **Fonctions et Tarifs** (`shared/fonctions.ts`) : ajout de la fiche dossier (Suivi, biens qui correspondent), des appels (notés, et avec le numéro de l'agence par Twilio), de la création d'annonce en cinq étapes, de la marque de l'agence (logo et couleurs sur sa page, ses e-mails et ses documents), de l'export CSV et PDF des rapports et des applications reliées par OAuth. **Retiré** : « Suggestions d'action sur les dossiers », calculées mais pas montrées (mode « mesuré, non affiché » par défaut).
+- **Intégrations** : carte Twilio (téléphonie), OAuth pour un outil de l'agence, chemin WhatsApp corrigé (Paramètres → Intégrations, carte WhatsApp Business).
+- **Sécurité et données** : accès du support Atlas (motivé, 60 minutes, lecture seule, journal, bandeau), signature Meta obligatoire, applications limitées aux droits de la personne qui les autorise.
+- **Nouveautés** : cinq entrées, du 16 au 23 décembre (fiche dossier, bourse sur une page, annonces et rapports, API et applications, sécurité des envois).
+- **Centre d'aide** : nouvel article « Noter et passer les appels » ; « Créer le compte » décrit l'ouverture par demande ; « Suivre un dossier » (cinq onglets, « Visite planifiée », étapes d'un mandat) ; « WhatsApp » et « Bourse aux mandats » à jour. **Formation** : modules 1 à 3 alignés (chemin WhatsApp, « Visite planifiée », annonce en cinq étapes).
+- **Arabe** : tous les textes nouveaux ou changés traduits, à faire relire par une personne de langue maternelle arabe.
+- **Pas annoncé**, codé mais pas ouvert aux agences : Atlas IA, Claude et ChatGPT (MCP), comptabilité Odoo, domaine propre, signature en ligne du mandat, parrainage.
+
 # Changelog — v1.02-taille-des-envois-2026-12-23
 
 **Correctif : les photos, documents et logos de plus de 1 Mo étaient refusés.** Aucune migration.

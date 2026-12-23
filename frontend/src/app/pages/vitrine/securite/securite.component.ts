@@ -29,6 +29,8 @@ export class SecuriteComponent {
       points: [
         'Les données d’une agence ne sont visibles que par ses membres : chaque requête est filtrée sur l’agence de la personne connectée.',
         'Une connexion qui ne porte aucune agence est refusée.',
+        'Pour consulter l’espace d’une agence, l’équipe Atlas Immobilier ouvre un accès motivé, limité à 60 minutes, en lecture seule et inscrit au journal de la plateforme. Un bandeau le signale dans l’espace de l’agence.',
+        'Un message WhatsApp reçu n’est accepté que s’il porte la signature de Meta.',
       ],
     },
     {
@@ -47,6 +49,7 @@ export class SecuriteComponent {
         'Un réglage réserve à chaque agent ses propres dossiers ; managers et administrateur gardent la vue d’ensemble.',
         'Les réglages sensibles sont réservés à l’administrateur : WhatsApp Business, abonnement, export des données.',
         'Un compte désactivé ne se connecte plus, et ses dossiers restent dans l’agence.',
+        'Une application reliée à l’agence ne voit que ce que voit la personne qui l’autorise. Chacun retire ses autorisations dans Paramètres → Applications autorisées ; un compte désactivé perd les siennes.',
       ],
       help: { label: 'Inviter l’équipe et choisir les rôles', route: '/biz/aide/inviter-equipe' },
     },
