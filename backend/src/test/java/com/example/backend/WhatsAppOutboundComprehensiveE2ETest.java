@@ -192,6 +192,7 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
                 createDeliveryStatusWebhook(sentMessage.getProviderMessageId(), "sent");
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(sentWebhook))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(sentWebhook))
                 .andExpect(status().isOk());
@@ -204,6 +205,7 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
                 createDeliveryStatusWebhook(sentMessage.getProviderMessageId(), "delivered");
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(deliveredWebhook))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(deliveredWebhook))
                 .andExpect(status().isOk());
@@ -216,6 +218,7 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
                 createDeliveryStatusWebhook(sentMessage.getProviderMessageId(), "read");
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(readWebhook))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(readWebhook))
                 .andExpect(status().isOk());
@@ -259,6 +262,7 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(failedWebhook))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(failedWebhook))
                 .andExpect(status().isOk());
@@ -280,7 +284,8 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
         createConsent(dossier, ConsentementChannel.WHATSAPP, ConsentementStatus.GRANTED);
 
         rateLimitService.updateQuotaLimit(orgId, 3);
-        WhatsAppRateLimitService.QuotaStatus initialQuotaStatus = rateLimitService.getQuotaStatus(orgId);
+        WhatsAppRateLimitService.QuotaStatus initialQuotaStatus =
+                rateLimitService.getQuotaStatus(orgId);
 
         when(mockWhatsAppProvider.send(any(OutboundMessageEntity.class)))
                 .thenReturn(
@@ -318,9 +323,9 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
         assertThat(blockedMessage.getErrorCode()).isEqualTo("QUOTA_EXCEEDED");
         assertThat(blockedMessage.getAttemptCount()).isEqualTo(1);
 
-        WhatsAppRateLimitService.QuotaStatus quotaStatus =
-                rateLimitService.getQuotaStatus(orgId);
-        assertThat(quotaStatus.getMessagesSent() - initialQuotaStatus.getMessagesSent()).isEqualTo(3);
+        WhatsAppRateLimitService.QuotaStatus quotaStatus = rateLimitService.getQuotaStatus(orgId);
+        assertThat(quotaStatus.getMessagesSent() - initialQuotaStatus.getMessagesSent())
+                .isEqualTo(3);
         assertThat(quotaStatus.getQuotaLimit()).isEqualTo(3);
         assertThat(quotaStatus.getRemainingQuota()).isEqualTo(0);
     }
@@ -628,5 +633,24 @@ class WhatsAppOutboundComprehensiveE2ETest extends BaseBackendE2ETest {
             }
             """,
                 messageId, status, TEST_PHONE, errorCode, errorMessage);
+    }
+
+    /** Signature Meta du webhook (obligatoire), avec le secret de la config WhatsApp du test. */
+    private static String metaSignature(String payload) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(
+                    new javax.crypto.spec.SecretKeySpec(
+                            "test-webhook-secret".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "HmacSHA256"));
+            return "sha256="
+                    + java.util.HexFormat.of()
+                            .formatHex(
+                                    mac.doFinal(
+                                            payload.getBytes(
+                                                    java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

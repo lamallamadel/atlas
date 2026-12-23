@@ -52,11 +52,28 @@ class WhatsAppOutboundFlowBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.example.backend.repository.WhatsAppProviderConfigRepository
+            whatsAppProviderConfigRepository;
+
     @MockitoBean(name = "whatsAppCloudApiProvider")
     private OutboundMessageProvider mockWhatsAppProvider;
 
     @BeforeEach
     void setUp() {
+        if (whatsAppProviderConfigRepository.findByOrgId(TENANT_1).isEmpty()) {
+            com.example.backend.entity.WhatsAppProviderConfig config =
+                    new com.example.backend.entity.WhatsAppProviderConfig();
+            config.setOrgId(TENANT_1);
+            config.setPhoneNumberId("flow-phone-number-id");
+            config.setApiKeyEncrypted("test-api-key");
+            config.setApiSecretEncrypted("test-api-secret");
+            config.setWebhookSecretEncrypted("test-webhook-secret");
+            config.setEnabled(true);
+            config.setCreatedAt(java.time.LocalDateTime.now());
+            config.setUpdatedAt(java.time.LocalDateTime.now());
+            whatsAppProviderConfigRepository.save(config);
+        }
         outboundAttemptRepository.deleteAll();
         outboundMessageRepository.deleteAll();
         consentementRepository.deleteAll();
@@ -435,6 +452,7 @@ class WhatsAppOutboundFlowBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(webhookPayload))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(webhookPayload))
                 .andExpect(status().isOk())
@@ -474,6 +492,7 @@ class WhatsAppOutboundFlowBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(webhookPayload))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(webhookPayload))
                 .andExpect(status().isOk());
@@ -510,6 +529,7 @@ class WhatsAppOutboundFlowBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(webhookPayload))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(webhookPayload))
                 .andExpect(status().isOk());
@@ -546,6 +566,7 @@ class WhatsAppOutboundFlowBackendE2ETest extends BaseBackendE2ETest {
 
         mockMvc.perform(
                         withTenantHeaders(post(WEBHOOK_ENDPOINT), TENANT_1)
+                                .header("X-Hub-Signature-256", metaSignature(webhookPayload))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(webhookPayload))
                 .andExpect(status().isOk());
@@ -796,5 +817,24 @@ class WhatsAppOutboundFlowBackendE2ETest extends BaseBackendE2ETest {
             }
             """,
                 messageId, status, TEST_PHONE, errorCode, errorMessage);
+    }
+
+    /** Signature Meta du webhook (obligatoire), avec le secret de la config WhatsApp du test. */
+    private static String metaSignature(String payload) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(
+                    new javax.crypto.spec.SecretKeySpec(
+                            "test-webhook-secret".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "HmacSHA256"));
+            return "sha256="
+                    + java.util.HexFormat.of()
+                            .formatHex(
+                                    mac.doFinal(
+                                            payload.getBytes(
+                                                    java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }
