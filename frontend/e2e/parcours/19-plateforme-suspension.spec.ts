@@ -78,7 +78,7 @@ test('le modérateur ouvre sa file, la modération et les signalements, sans auc
   await page.waitForLoadState('networkidle');
   expect(refus).toEqual([]);
   const menu = page.getByRole('navigation', { name: 'Navigation principale', exact: true });
-  await expect(menu.getByRole('link')).toHaveText(['À traiter', 'Annonces à vérifier', 'Annonces signalées']);
+  await expect(menu.getByRole('link')).toHaveText(['À traiter', 'Annonces à vérifier', 'Annonces signalées', 'MCP et IA']);
   await sansViolationAxe(page, 'main');
 
   await page.goto('/plateforme/journal');
