@@ -78,6 +78,23 @@ public class GlobalExceptionHandler {
                 .body(pd);
     }
 
+    /** Fichier ou envoi au-delà des limites de Spring (10 Mo par fichier, 60 Mo par envoi). */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> handleMaxUploadSize(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex,
+            HttpServletRequest request) {
+        ProblemDetail problemDetail =
+                new ProblemDetail(
+                        "about:blank",
+                        "FILE_TOO_LARGE",
+                        HttpStatus.PAYLOAD_TOO_LARGE.value(),
+                        "Fichier trop volumineux : 10 Mo au plus par fichier, 60 Mo par envoi.",
+                        request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .contentType(MediaType.parseMediaType(PROBLEM_JSON_MEDIA_TYPE))
+                .body(problemDetail);
+    }
+
     @ExceptionHandler(EntityNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleEntityNotFoundException(
             EntityNotFoundException ex, HttpServletRequest request) {
