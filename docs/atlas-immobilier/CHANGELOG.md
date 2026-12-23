@@ -1,3 +1,12 @@
+# Changelog — v1.02-taille-des-envois-2026-12-23
+
+**Correctif : les photos, documents et logos de plus de 1 Mo étaient refusés.** Aucune migration.
+
+- Spring coupait tout fichier au-delà de 1 Mo (sa limite par défaut) et répondait **500**, alors que l'application accepte 10 Mo par photo ou document. `spring.servlet.multipart` : 10 Mo par fichier, 60 Mo par envoi (plusieurs photos d'un coup).
+- Au-delà : réponse **413 `FILE_TOO_LARGE`** en français (« 10 Mo au plus par fichier, 60 Mo par envoi »), plus d'erreur 500.
+- Nginx (`infra/nginx.conf`, `infra/nginx-local.conf`) refusait aussi tout corps de plus de 1 Mo : `client_max_body_size 60m` sur `/api/` (la route des questions à Atlas IA garde 16 Mo).
+- Test : `UploadSizeBackendE2ETest` passe par le vrai serveur web (MockMvc ne voit pas ces limites) : une photo de 3 Mo est acceptée, un fichier de 11 Mo reçoit le 413.
+
 # Changelog — v1.01-whatsapp-signature-obligatoire-2026-12-23
 
 **Sécurité : la signature Meta est obligatoire sur tout message WhatsApp reçu.** Aucune migration.
