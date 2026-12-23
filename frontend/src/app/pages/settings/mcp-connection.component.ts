@@ -52,10 +52,10 @@ import { MCP_ASSISTANTS, mcpErrorMessage } from '../../utils/mcp-view';
               <div class="mc-actions">
                 @if (removing() === c.id) {
                   <p class="mc-confirm">Tous les membres perdent aussitôt l’accès par {{ c.name }}. Pour le rouvrir, il faudra un nouvel identifiant.</p>
-                  <ds-button appWriteAction variant="danger" size="sm" [loading]="busy()" (dsClick)="disconnect(c)">Couper {{ c.name }}</ds-button>
+                  <ds-button variant="danger" size="sm" [loading]="busy()" (dsClick)="disconnect(c)">Couper {{ c.name }}</ds-button>
                   <ds-button variant="ghost" size="sm" (dsClick)="removing.set(null)">Annuler</ds-button>
                 } @else {
-                  <ds-button appWriteAction variant="ghost" size="sm" [ariaLabel]="'Couper ' + c.name + ' pour l’agence'" (dsClick)="removing.set(c.id)">Couper pour l’agence</ds-button>
+                  <ds-button variant="ghost" size="sm" [ariaLabel]="'Couper ' + c.name + ' pour l’agence'" (dsClick)="removing.set(c.id)">Couper pour l’agence</ds-button>
                 }
               </div>
             }

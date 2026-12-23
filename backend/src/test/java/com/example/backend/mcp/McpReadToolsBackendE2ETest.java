@@ -246,5 +246,15 @@ class McpReadToolsBackendE2ETest extends McpTestSupport {
             assertThat(AgencyToolset.masked("Tél " + hidden + "."))
                     .isEqualTo("Tél [téléphone masqué].");
         }
+        for (String note :
+                List.of(
+                        "Écrire au 212661234567",
+                        "https://wa.me/212661234567",
+                        "Tél/0661234567",
+                        "+212 (0)6 61 23 45 67",
+                        "+212 - 661 23 45 67",
+                        "212 6 61 23 45 67")) {
+            assertThat(AgencyToolset.masked(note)).contains("[téléphone masqué]").doesNotContain("23");
+        }
     }
 }

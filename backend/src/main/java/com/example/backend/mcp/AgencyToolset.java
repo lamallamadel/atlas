@@ -32,10 +32,15 @@ public class AgencyToolset {
     private static final Pattern EMAIL =
             Pattern.compile("[\\p{Alnum}._%+-]+@[\\p{Alnum}.-]+\\.\\p{Alpha}{2,}");
 
-    /** Numéro international, ou national marocain ou français à dix chiffres. */
+    /**
+     * Numéro international (« + », « 00 » ou 212 sans rien, comme dans un lien WhatsApp), ou
+     * national marocain ou français à dix chiffres.
+     */
     private static final Pattern PHONE =
             Pattern.compile(
-                    "(?<![\\d/])(?:(?:\\+|00)\\d(?:[\\s.()-]?\\d){7,13}|0[1-9](?:[\\s.-]?\\d){8})(?!\\d)");
+                    "(?<!\\d)(?:(?:\\+|00)\\d(?:[\\s.()-]{0,3}\\d){7,13}"
+                            + "|212[\\s.()-]{0,3}(?:0[\\s.()-]{0,3})?[5-7](?:[\\s.-]{0,3}\\d){8}"
+                            + "|0[1-9](?:[\\s.-]{0,3}\\d){8})(?!\\d)");
 
     private final AssistantTools reads;
     private final AgencyActions actions;

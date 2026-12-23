@@ -80,6 +80,10 @@ public class SubscriptionGuard implements HandlerInterceptor {
                 || !path.startsWith("/api/")) {
             return false;
         }
+        // Couper un assistant pour toute l'agence ; le connecter reste une écriture.
+        if ("DELETE".equals(method) && path.startsWith("/api/v1/integrations/mcp/")) {
+            return false;
+        }
         if (WRITING_EXCEPTIONS.stream().anyMatch(path::startsWith)) {
             return true;
         }

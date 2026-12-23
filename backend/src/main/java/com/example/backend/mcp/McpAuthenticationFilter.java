@@ -92,7 +92,8 @@ public class McpAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         String orgId = caller.app().getOrgId();
-        // Remplace un éventuel X-Org-Id ; effacé par TenantFilter à la fin de l'appel.
+        // Remplace un éventuel X-Org-Id. Effacé ici : un appel arrêté par la limite n'atteint pas
+        // TenantFilter, et l'agence resterait sur le fil pour l'appel suivant.
         TenantContext.setOrgId(orgId);
         request.setAttribute("orgId", orgId);
         request.setAttribute("apiKeyName", caller.app().getName());
@@ -103,7 +104,11 @@ public class McpAuthenticationFilter extends OncePerRequestFilter {
         limitPerPerson(request, "grant_" + caller.grant().getId());
 
         long start = System.currentTimeMillis();
-        chain.doFilter(request, response);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            TenantContext.clear();
+        }
         usage.getObject()
                 .trackAppUsage(
                         caller.app().getId(),

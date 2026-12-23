@@ -132,6 +132,17 @@ describe('Paramètres — MCP et IA', () => {
     expect(submit.closest('[aria-disabled="true"]') ?? (submit.getAttribute('aria-disabled') === 'true' ? submit : null)).not.toBeNull();
   });
 
+  it('laisse couper un assistant quand l’agence est en lecture seule', async () => {
+    const fixture = connection(['ADMIN'], [CLAUDE]);
+    TestBed.inject(AgencyAccessService).set({ state: 'READ_ONLY' } as BillingStatus, { hasRole: () => true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const cut = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Couper Claude pour l’agence"]')!;
+    expect(cut.closest('[aria-disabled="true"]')).toBeNull();
+    cut.click();
+    expect(fixture.componentInstance.removing()).toBe(4);
+  });
+
   it('un membre retire son propre accès', () => {
     setup(['PRO']);
     const fixture = TestBed.createComponent(McpGrantsComponent);

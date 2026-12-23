@@ -213,4 +213,14 @@ class PlatformMcpBackendE2ETest extends McpTestSupport {
                                 .with(asUser(ORG, "u", "ADMIN")))
                 .andExpect(status().isForbidden());
     }
+
+    @Autowired private PlatformToolset toolset;
+
+    /** Le jeu d'outils vérifie lui-même le rôle, en plus du filtre. */
+    @Test
+    void withoutATeamRoleTheToolsetGivesNothing() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        assertThat(toolset.list()).isEmpty();
+        assertThat(toolset.call("verifications", Map.of()).isError()).isTrue();
+    }
 }

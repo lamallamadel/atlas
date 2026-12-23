@@ -163,4 +163,13 @@ class McpConnectionRoutesBackendE2ETest extends McpTestSupport {
         states.moduleOff("ORG-MCP-COUPE", Feature.ADDON_MCP);
         as("ORG-MCP-COUPE", "chef", "ADMIN", get(BASE)).andExpect(status().isForbidden());
     }
+
+    /** EX-MCP-005 : couper l'accès aux données ne dépend jamais d'un paiement. */
+    @Test
+    void aReadOnlyAgencyStillCutsAnAssistant() throws Exception {
+        long id = connect();
+        states.readOnly(ORG);
+        as(ORG, "chef", "ADMIN", delete(BASE + "/" + id)).andExpect(status().isNoContent());
+        assertThat(appService.listMcp(ORG)).isEmpty();
+    }
 }

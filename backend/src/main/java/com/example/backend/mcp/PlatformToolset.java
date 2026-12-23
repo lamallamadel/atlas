@@ -148,6 +148,10 @@ public class PlatformToolset implements McpToolset {
 
     @Override
     public List<McpTool> list() {
+        // Vérifié aussi par le filtre : sans rôle de l'équipe, rien ne sort.
+        if (!CurrentUser.hasAnyRole("SUPER_ADMIN", "MODERATOR")) {
+            return List.of();
+        }
         boolean superAdmin = CurrentUser.hasAnyRole("SUPER_ADMIN");
         return entries.values().stream()
                 .filter(e -> superAdmin || !e.superAdminOnly())
@@ -157,6 +161,9 @@ public class PlatformToolset implements McpToolset {
 
     @Override
     public McpToolResult call(String name, Map<String, Object> input) {
+        if (list().stream().noneMatch(t -> t.name().equals(name))) {
+            return McpToolResult.error("Réservé à l'équipe Atlas.");
+        }
         // Écrit à part : l'appel reste au journal même si la lecture échoue ensuite.
         transaction.executeWithoutResult(s -> journal.record(JOURNAL_ACTION, null, name, null));
         try {

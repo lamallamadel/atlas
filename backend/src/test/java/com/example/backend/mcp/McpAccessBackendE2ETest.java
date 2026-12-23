@@ -250,4 +250,17 @@ class McpAccessBackendE2ETest extends McpTestSupport {
                 .contains(OAuthScope.ANNONCES_READ)
                 .doesNotContain(OAuthScope.WEBHOOKS_MANAGE);
     }
+
+    /** Un appel arrêté par la limite n'atteint pas TenantFilter : l'agence ne reste pas pour autant. */
+    @Test
+    void theAgencyNeverStaysOnTheThreadAfterARefusedCall() throws Exception {
+        Jwt member = token(claude("ORG-MCP-LIMITE"), "pressee", ALL, "AGENT").build();
+        int last = 200;
+        for (int i = 0; i < 70 && last != 429; i++) {
+            com.example.backend.util.TenantContext.clear();
+            last = send(rpc(MCP, "ping", "{}"), member).andReturn().getResponse().getStatus();
+        }
+        assertThat(last).isEqualTo(429);
+        assertThat(com.example.backend.util.TenantContext.getOrgId()).isNull();
+    }
 }
