@@ -38,11 +38,17 @@ public class AgencyToolset {
                     "(?<![\\d/])(?:(?:\\+|00)\\d(?:[\\s.()-]?\\d){7,13}|0[1-9](?:[\\s.-]?\\d){8})(?!\\d)");
 
     private final AssistantTools reads;
+    private final AgencyActions actions;
     private final McpAddresses addresses;
     private final ObjectMapper json;
 
-    public AgencyToolset(AssistantTools reads, McpAddresses addresses, ObjectMapper json) {
+    public AgencyToolset(
+            AssistantTools reads,
+            AgencyActions actions,
+            McpAddresses addresses,
+            ObjectMapper json) {
         this.reads = reads;
+        this.actions = actions;
         this.addresses = addresses;
         this.json = json;
     }
@@ -75,6 +81,7 @@ public class AgencyToolset {
                                 true));
             }
         }
+        tools.addAll(actions.tools());
         return tools;
     }
 
@@ -91,7 +98,7 @@ public class AgencyToolset {
                 .findFirst();
     }
 
-    McpToolset forCaller(Set<OAuthScope> granted) {
+    McpToolset forCaller(Set<OAuthScope> granted, Long grantId, String assistant) {
         return new McpToolset() {
             @Override
             public List<McpTool> list() {
@@ -100,6 +107,11 @@ public class AgencyToolset {
 
             @Override
             public McpToolResult call(String name, Map<String, Object> input) {
+                if (!READINGS.containsKey(name)) {
+                    McpToolResult done = actions.run(name, input, grantId, assistant);
+                    return new McpToolResult(
+                            clean(json.valueToTree(done.content())), done.isError());
+                }
                 Object found = reads.run(name, input);
                 boolean error = found instanceof Map<?, ?> m && m.containsKey("erreur");
                 return new McpToolResult(clean(json.valueToTree(found)), error);

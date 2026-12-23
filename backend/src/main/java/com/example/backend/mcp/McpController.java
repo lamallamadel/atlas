@@ -48,6 +48,8 @@ public class McpController {
     public void handle(
             @RequestBody(required = false) byte[] body,
             @RequestAttribute(OAuthCaller.SCOPES_ATTRIBUTE) Set<OAuthScope> scopes,
+            @RequestAttribute(OAuthCaller.GRANT_ATTRIBUTE) Long grantId,
+            @RequestAttribute("apiKeyName") String assistant,
             HttpServletRequest request,
             HttpServletResponse response)
             throws IOException {
@@ -57,7 +59,12 @@ public class McpController {
             challenge.insufficientScope(response, missing.get());
             return;
         }
-        write(response, protocol.handle(message, McpHeaders.of(request), toolset.forCaller(scopes)));
+        write(
+                response,
+                protocol.handle(
+                        message,
+                        McpHeaders.of(request),
+                        toolset.forCaller(scopes, grantId, assistant)));
     }
 
     static JsonNode read(ObjectMapper json, byte[] body) throws IOException {

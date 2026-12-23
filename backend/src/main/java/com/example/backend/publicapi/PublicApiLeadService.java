@@ -120,7 +120,7 @@ public class PublicApiLeadService {
         subscriptions.requireWritable(orgId);
         String key = idemKey == null || idemKey.isBlank() ? null : idemKey.trim();
         if (key == null) {
-            return inOrg(orgId, () -> create(orgId, keyName, request));
+            return inOrg(orgId, () -> create(orgId, keyName, request, true));
         }
         if (key.length() > 255) {
             throw bad("IDEMPOTENCY_KEY_INVALID: 255 caractères au plus.");
@@ -145,12 +145,22 @@ public class PublicApiLeadService {
         // Enregistrée avant la création : une seconde requête simultanée bute sur la clé unique.
         ApiIdempotency row =
                 idempotency.saveAndFlush(new ApiIdempotency(orgId, keyId, key, hash, now));
-        Answer answer = inOrg(orgId, () -> create(orgId, keyName, request));
+        Answer answer = inOrg(orgId, () -> create(orgId, keyName, request, true));
         row.answer(answer.status(), answer.body());
         return answer;
     }
 
-    private Answer create(String orgId, String keyName, LeadRequest request) {
+    /**
+     * Lead saisi par un membre depuis son assistant (SF-29) : le dossier est à lui, donc ni routage
+     * ni accusé de réception automatique au contact.
+     */
+    @Transactional
+    public Answer createLeadByMember(String orgId, String assistant, LeadRequest request) {
+        subscriptions.requireWritable(orgId);
+        return inOrg(orgId, () -> create(orgId, assistant, request, false));
+    }
+
+    private Answer create(String orgId, String keyName, LeadRequest request, boolean announce) {
         String name = trimmed(request.name());
         String phone = trimmed(request.phone());
         String email = trimmed(request.email());
@@ -182,7 +192,8 @@ public class PublicApiLeadService {
             note(
                     existing,
                     keyName,
-                    "Nouvelle demande reçue par l'API (source : " + source + ")"
+                    (announce ? "Nouvelle demande reçue par l'API" : "Nouvelle demande saisie")
+                            + " (source : " + source + ")"
                             + (message == null ? "" : "\n" + message),
                     Map.of("event", "LEAD_MERGED", "source", source));
             recordConsent(existing.getId(), phone, email, consent, keyName);
@@ -206,10 +217,12 @@ public class PublicApiLeadService {
         note(
                 saved,
                 keyName,
-                "Lead reçu par l'API (source : " + source + ")",
+                (announce ? "Lead reçu par l'API" : "Lead saisi") + " (source : " + source + ")",
                 Map.of("event", "LEAD_CREATED", "source", source));
         recordConsent(saved.getId(), phone, email, consent, keyName);
-        events.publishEvent(new PortalLeadCreatedEvent(saved.getId(), orgId));
+        if (announce) {
+            events.publishEvent(new PortalLeadCreatedEvent(saved.getId(), orgId));
+        }
         return answer(201, saved.getId(), true);
     }
 
