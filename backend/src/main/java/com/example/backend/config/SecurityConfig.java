@@ -176,7 +176,7 @@ public class SecurityConfig {
                                         // Cas d'usage n°1 (ADR 0005) : un propriétaire n'a accès
                                         // qu'à son espace, et seul un propriétaire y a accès.
                                         .requestMatchers("/api/v1/owner/**")
-                                        .hasRole("OWNER")
+                                        .access(SecurityConfig::ownerAccess)
                                         .requestMatchers("/api/**")
                                         .access(SecurityConfig::agencyApiAccess)
                                         .anyRequest()
@@ -601,7 +601,39 @@ public class SecurityConfig {
                     context) {
         org.springframework.security.core.Authentication auth = authentication.get();
         return new org.springframework.security.authorization.AuthorizationDecision(
-                isAuthenticatedNonOwner(auth) && accountantMayOpen(auth, context.getRequest()));
+                isAuthenticatedNonOwner(auth)
+                        && !isApplicationToken(auth)
+                        && accountantMayOpen(auth, context.getRequest()));
+    }
+
+    /** {@code /api/v1/owner/**} : le propriétaire lui-même, jamais une application en son nom. */
+    static org.springframework.security.authorization.AuthorizationDecision ownerAccess(
+            java.util.function.Supplier<
+                            ? extends org.springframework.security.core.Authentication>
+                    authentication,
+            org.springframework.security.web.access.intercept.RequestAuthorizationContext
+                    context) {
+        org.springframework.security.core.Authentication auth = authentication.get();
+        return new org.springframework.security.authorization.AuthorizationDecision(
+                auth != null
+                        && auth.isAuthenticated()
+                        && !isApplicationToken(auth)
+                        && auth.getAuthorities().stream()
+                                .anyMatch(a -> "ROLE_OWNER".equals(a.getAuthority())));
+    }
+
+    /**
+     * Jeton délivré à une application tierce (SF-28) : ses portées ne sont contrôlées que sur
+     * l'API publique. Ailleurs, il aurait tous les droits du membre.
+     */
+    static boolean isApplicationToken(
+            org.springframework.security.core.Authentication authentication) {
+        return authentication
+                        instanceof
+                        org.springframework.security.oauth2.server.resource.authentication
+                                        .JwtAuthenticationToken
+                                jwt
+                && com.example.backend.oauthapps.OAuthCallerResolver.appClientId(jwt).isPresent();
     }
 
     /**
