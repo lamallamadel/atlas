@@ -46,6 +46,16 @@ public enum AssistantScheduleKind {
         this.managersOnly = managersOnly;
     }
 
+    /** Ce que le message WhatsApp annonce : « Bonjour Nadia, {label} est prêt dans Atlas IA ». */
+    public String whatsappLabel() {
+        return switch (this) {
+            case BRIEF -> "votre brief du matin";
+            case VISITES -> "la préparation de votre prochaine visite";
+            case RELANCES -> "la liste de vos relances en retard";
+            case SEMAINE -> "votre semaine en chiffres";
+        };
+    }
+
     public String label() {
         return label;
     }

@@ -34,6 +34,18 @@ public class AssistantSchedule extends BaseEntity {
     @Column(name = "email_enabled", nullable = false)
     private boolean emailEnabled = true;
 
+    /** Aussi par WhatsApp, une fois le numéro relié (étape 5c). */
+    @Column(name = "whatsapp_enabled", nullable = false)
+    private boolean whatsappEnabled;
+
+    public boolean isWhatsappEnabled() {
+        return whatsappEnabled;
+    }
+
+    public void setWhatsappEnabled(boolean whatsappEnabled) {
+        this.whatsappEnabled = whatsappEnabled;
+    }
+
     @Column(name = "last_run_at")
     private LocalDateTime lastRunAt;
 

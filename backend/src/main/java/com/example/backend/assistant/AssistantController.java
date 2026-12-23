@@ -48,6 +48,7 @@ public class AssistantController {
     private final AssistantToday today;
     private final AssistantSchedules schedules;
     private final AssistantSuggest suggest;
+    private final AssistantWhatsApp whatsApp;
 
     public AssistantController(
             AssistantService assistant,
@@ -55,13 +56,15 @@ public class AssistantController {
             AssistantSettings settings,
             AssistantToday today,
             AssistantSchedules schedules,
-            AssistantSuggest suggest) {
+            AssistantSuggest suggest,
+            AssistantWhatsApp whatsApp) {
         this.assistant = assistant;
         this.actions = actions;
         this.settings = settings;
         this.today = today;
         this.schedules = schedules;
         this.suggest = suggest;
+        this.whatsApp = whatsApp;
     }
 
     public record SettingsBody(
@@ -96,7 +99,9 @@ public class AssistantController {
     }
 
     public record ScheduleSwitch(
-            @jakarta.validation.constraints.NotNull Boolean enabled, Boolean email) {}
+            @jakarta.validation.constraints.NotNull Boolean enabled,
+            Boolean email,
+            Boolean whatsapp) {}
 
     /** Tâches programmées de la personne connectée. */
     @GetMapping("/schedules")
@@ -108,13 +113,40 @@ public class AssistantController {
     @PutMapping("/schedules/{kind}")
     public AssistantSchedules.ScheduleView setSchedule(
             @PathVariable String kind, @Valid @RequestBody ScheduleSwitch body) {
-        return schedules.set(kind, body.enabled(), body.email() == null || body.email());
+        return schedules.set(
+                kind, body.enabled(), body.email() == null || body.email(), body.whatsapp());
     }
 
     /** Prépare la page tout de suite et la range dans les conversations (sans e-mail). */
     @PostMapping("/schedules/{kind}/run")
     public AssistantSchedules.RunResult runSchedule(@PathVariable String kind) {
         return schedules.runNow(kind);
+    }
+
+    // ------------------------------------------------------------------ WhatsApp (étape 5c)
+
+    /** Numéro WhatsApp de la personne pour Atlas IA, et modèle de l'agence. */
+    @GetMapping("/whatsapp")
+    public AssistantWhatsApp.Status whatsApp() {
+        return whatsApp.status();
+    }
+
+    /** Code à envoyer depuis son téléphone au numéro de l'agence (15 minutes). */
+    @PostMapping("/whatsapp/link")
+    public AssistantWhatsApp.LinkCode linkWhatsApp() {
+        return whatsApp.startLink();
+    }
+
+    @DeleteMapping("/whatsapp")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlinkWhatsApp() {
+        whatsApp.unlink();
+    }
+
+    /** L'administrateur prépare le modèle « atlas_ia_page » en brouillon. */
+    @PostMapping("/whatsapp/template")
+    public AssistantWhatsApp.Status prepareWhatsAppTemplate() {
+        return whatsApp.prepareTemplate();
     }
 
     public record SkillSwitch(@jakarta.validation.constraints.NotNull Boolean enabled) {}
