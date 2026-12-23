@@ -69,4 +69,16 @@ class KeycloakOAuthClientDirectoryTest {
             assertThat(found.get("app_org_id")).containsEntry("claim.value", "ORG-1");
         }
     }
+
+    /**
+     * Dès qu'un client nomme des portées facultatives, Keycloak n'ajoute plus celles du realm :
+     * sans « roles » et « profile », le jeton n'a ni rôle ni nom et tout appel est refusé (403).
+     */
+    @Test
+    void everyTokenCarriesTheRolesAndTheNameOfTheMember_butNotTheEmail() {
+        for (OAuthAppKind kind : OAuthAppKind.values()) {
+            assertThat(client(kind).getDefaultClientScopes())
+                    .containsExactlyInAnyOrder("roles", "profile");
+        }
+    }
 }

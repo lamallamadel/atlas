@@ -43,6 +43,13 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
 
     private static final String MEMBER_ORG_CLAIM = "org_id";
 
+    /**
+     * Portées du realm toujours présentes : rôles et nom du membre ({@code preferred_username}
+     * reconnaît aussi le compte de service). Il faut les nommer : Keycloak n'ajoute plus les
+     * portées par défaut du realm à un client qui déclare des portées facultatives.
+     */
+    private static final List<String> IDENTITY_SCOPES = List.of("roles", "profile");
+
     private final ObjectProvider<Keycloak> keycloak;
     private final String realm;
     private final String mcpResourceUrl;
@@ -79,6 +86,7 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
             mappers.add(audienceMapper(mcpResourceUrl));
         }
         client.setProtocolMappers(mappers);
+        client.setDefaultClientScopes(IDENTITY_SCOPES);
         return client;
     }
 
@@ -178,6 +186,14 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
                             .collect(
                                     Collectors.toMap(
                                             s -> s.getName(), s -> s.getId(), (a, b) -> a));
+            // Une application créée avant ce réglage le reçoit à sa première modification.
+            List<String> defaults =
+                    Objects.requireNonNullElse(current.getDefaultClientScopes(), List.of());
+            for (String name : IDENTITY_SCOPES) {
+                if (!defaults.contains(name) && ids.containsKey(name)) {
+                    existing.addDefaultClientScope(ids.get(name));
+                }
+            }
             for (String name : before) {
                 if (!wanted.getOptionalClientScopes().contains(name) && ids.containsKey(name)) {
                     existing.removeOptionalClientScope(ids.get(name));
