@@ -3,7 +3,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { LlmProviderSettingsComponent } from './llm-provider-settings.component';
+import { AgencyAccessService } from '../../services/agency-access.service';
 import { AuthService } from '../../services/auth.service';
+import { BillingStatus } from '../../services/billing-api.service';
 import { LlmProviderView } from '../../services/llm-provider-api.service';
 import { cleanApiKey, llmErrorMessage } from '../../utils/llm-view';
 
@@ -119,6 +121,23 @@ describe('Paramètres — fournisseur d’IA', () => {
     const fixture = create(['SUPER_ADMIN'], OWN);
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
     expect(text(fixture.nativeElement)).toContain('Votre clé');
+  });
+
+  it('bloque l’enregistrement quand l’agence est en lecture seule', async () => {
+    const fixture = create(['ADMIN'], null);
+    TestBed.inject(AgencyAccessService).set({ state: 'READ_ONLY' } as BillingStatus, { hasRole: () => true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    TestBed.tick();
+    const cmp = fixture.componentInstance;
+    cmp.model = 'claude-test';
+    cmp.apiKey = 'sk-1';
+    cmp.transferAccepted = true;
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find((b) => b.textContent!.includes('Tester et enregistrer'))!;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    http.verify();
   });
 
   it('n’affiche pas le formulaire au manager, seulement ce qui sert', () => {

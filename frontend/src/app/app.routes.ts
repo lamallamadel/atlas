@@ -171,7 +171,7 @@ export const routes: Routes = [
             data: {
               roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'],
               title: 'MCP et IA',
-              description: 'Le service d’IA qui répond dans Atlas, et la connexion depuis Claude ou ChatGPT.'
+              description: 'Le service d’IA qui répond dans Atlas pour votre agence.'
             }
           },
           {

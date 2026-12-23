@@ -1,12 +1,12 @@
 # SF-29 Connexion MCP et fournisseurs d'IA : piloter Atlas depuis Claude ou ChatGPT, choisir le modèle qui sert Atlas IA
 
 > **Type** : TO-BE (prolonge SF-10 et SF-28)  
-> **Statut** : Brouillon, rien n'est codé. Rédigé le 2026-12-22 à la demande d'Adel.  
+> **Statut** : Fournisseurs d'IA (§ 4.3) codés sur `feat/mcp-fournisseurs-ia`, pas encore fusionnés ; connexion MCP (§ 4.1, 4.2) à faire. Rédigé le 2026-12-22 à la demande d'Adel.  
 > **Source de vérité** : Oui (serveur MCP d'Atlas, fournisseurs de modèles de langage par agence et par plateforme)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-22, sur `master` au commit `7017d385`  
+> **Dernière vérification** : 2026-12-23, sur `master` au commit `481ee3b1`  
 > **Dépendances** :  
-- `docs/atlas-immobilier/02_fonctionnel/specs/SF-28_applications_tierces_oauth.md` (applications OAuth, autorisations, retrait) : **pas encore dans `master`**, lots 4.1 et 4.2 sur `feat/oauth-applications`
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-28_applications_tierces_oauth.md` (applications OAuth, autorisations, retrait) : dans `master`
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-10_assistants_ia.md` (fonctions IA, garde-fous)
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-20_api_publique_zapier_make.md` (routes et portées de l'API publique)
 - `docs/adr/0009-brain-et-ml-service-en-python.md` (service `brain`)
@@ -79,12 +79,12 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-IAF-001 | La plateforme règle un fournisseur par défaut (Anthropic, OpenAI, ou service compatible OpenAI avec son adresse) et son modèle. | À faire |
-| EX-IAF-002 | Un administrateur d'agence peut remplacer ce fournisseur par sa propre clé. L'agence paie alors sa consommation et n'est plus soumise au plafond mensuel de messages d'Atlas (SF-10). | À faire |
-| EX-IAF-003 | Une clé n'est enregistrée qu'après un appel de test réussi. Elle est chiffrée au repos et n'est jamais renvoyée ni journalisée. | À faire |
-| EX-IAF-004 | Si la clé de l'agence échoue, **Atlas ne bascule pas sur sa propre clé** : la fonction répond indisponible et les administrateurs sont prévenus. Les données ne partent pas chez un autre fournisseur sans que l'agence l'ait choisi. | À faire |
-| EX-IAF-005 | Le réglage couvre l'assistant Atlas IA, les clauses du compromis, les pitchs, la lecture des réponses et l'analyse des photos. Les autres fonctions restent sur le réglage du serveur. | À faire |
-| EX-IAF-006 | Une adresse de fournisseur compatible OpenAI doit être en https et ne peut pas viser le réseau interne (comme `WebhookTargets`). | À faire |
+| EX-IAF-001 | La plateforme règle un fournisseur par défaut (Anthropic, OpenAI, ou service compatible OpenAI avec son adresse) et son modèle. | Fait |
+| EX-IAF-002 | Un administrateur d'agence peut remplacer ce fournisseur par sa propre clé. L'agence paie alors sa consommation et n'est plus soumise au plafond mensuel de messages d'Atlas (SF-10). | Fait |
+| EX-IAF-003 | Une clé n'est enregistrée qu'après un appel de test réussi. Elle est chiffrée au repos et n'est jamais renvoyée ni journalisée. | Fait |
+| EX-IAF-004 | Si la clé de l'agence échoue, **Atlas ne bascule pas sur sa propre clé** : l'assistant et les clauses répondent « indisponible » ; les pitchs, descriptions et critères reprennent la version sans IA d'Atlas, signalée comme telle ; les administrateurs sont prévenus. Les données ne partent pas chez un autre fournisseur sans que l'agence l'ait choisi. | Fait |
+| EX-IAF-005 | Le réglage couvre l'assistant Atlas IA, les clauses du compromis, les pitchs, la lecture des réponses, l'analyse des photos, les descriptions d'annonces, la lecture des critères de recherche et la suggestion au Tab. Les fonctions sans modèle de langage (fraude, doublons, rapprochement) ne reçoivent pas la clé. | Fait |
+| EX-IAF-006 | Une adresse de fournisseur compatible OpenAI doit être en https et ne peut pas viser le réseau interne (comme `WebhookTargets`). | Fait |
 
 ## 5. Règles
 
@@ -102,8 +102,8 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 
 | Table | Rôle | Remarques |
 |---|---|---|
-| `oauth_app.kind` (SF-28) | Ajoute la valeur `MCP` : application publique pour un assistant | Migration **à numéroter à la fusion** (V219 est prise sur `feat/oauth-applications`) |
-| `llm_provider_config` | Fournisseur, modèle, adresse (compatible OpenAI seulement), clé chiffrée, portée (plateforme ou `org_id`) | `org_id` filtré, ligne plateforme sans agence ; à inscrire dans `security/UnfilteredEntities` |
+| `oauth_app.kind` (SF-28) | Ajoute la valeur `MCP` : application publique pour un assistant | Migration à numéroter (V223 ou plus) |
+| `llm_provider_config` | Fournisseur, modèle, adresse (compatible OpenAI seulement), clé chiffrée, portée (plateforme ou `org_id`) | `org_id` lu explicitement par les services (sans filtre d'agence), ligne plateforme `org_id = PLATFORM` ; inscrite dans `security/UnfilteredEntities` |
 | `oauth_app` (plateforme) | Client MCP plateforme, unique | Créé par le script du realm, pas par une agence |
 
 Pas de conservation des échanges avec l'assistant externe : Atlas ne garde que `api_usage` et le journal, comme pour l'API publique.
@@ -125,7 +125,7 @@ Pas de conservation des échanges avec l'assistant externe : Atlas ne garde que 
 | `POST` | `/api/public/mcp` | jeton MCP d'agence (lecture, puis écriture) |
 | `POST` | `/api/public/mcp/platform` | jeton MCP plateforme (`SUPER_ADMIN`, `MODERATOR`) |
 | `GET` | `/api/public/mcp/.well-known/oauth-protected-resource` | public (RFC 9728) |
-| `GET`, `PUT` | `/api/v1/integrations/llm/agency` | `ADMIN` (`MANAGER` lit) |
+| `GET`, `PUT`, `DELETE` (retour au défaut) | `/api/v1/integrations/llm/agency` | `ADMIN` (`MANAGER` lit) |
 | `POST` | `/api/v1/integrations/llm/agency/test` | `ADMIN` |
 | `GET`, `PUT` | `/api/v1/admin/llm/platform` | `SUPER_ADMIN`, `@PlatformAction` |
 
@@ -152,17 +152,18 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 
 | ID | Critère | Test |
 |---|---|---|
-| CA-MCP-001 | Étant donné un jeton d'application SF-28 (non MCP), quand il appelle `/api/v1/**`, alors la réponse est 403. | À écrire (faille à corriger, voir § 12) |
+| CA-MCP-001 | Étant donné un jeton d'application SF-28 (non MCP), quand il appelle `/api/v1/**`, alors la réponse est 403. | `PublicApiOAuthBackendE2ETest.anApplicationTokenNeverOpensTheInternalRoutes` |
 | CA-MCP-002 | Étant donné un membre en « mes dossiers », quand l'assistant liste les dossiers, alors ceux d'un autre agent n'apparaissent pas. | À écrire |
 | CA-MCP-003 | Étant donné une agence en lecture seule, quand l'assistant crée une tâche, alors la réponse est 402. | À écrire (après le lot 2) |
 | CA-MCP-004 | Étant donné un `MODERATOR`, quand il appelle un outil de consultation de la plateforme, alors chaque appel est au journal. | À écrire |
-| CA-MCP-005 | Étant donné une clé d'agence invalide, quand une fonction d'IA est demandée, alors elle répond indisponible et ne passe pas à la clé d'Atlas. | À écrire |
-| CA-MCP-006 | Étant donné une clé enregistrée, quand on la relit, alors elle n'apparaît jamais dans la réponse ni dans les journaux. | À écrire |
+| CA-MCP-005 | Étant donné une clé d'agence invalide, quand une fonction d'IA est demandée, alors elle ne passe pas à la clé d'Atlas (EX-IAF-004). | `test_llm_override.py`, `LlmFailureAlertBackendE2ETest` |
+| CA-MCP-006 | Étant donné une clé enregistrée, quand on la relit, alors elle n'apparaît jamais dans la réponse ni dans les journaux. | `LlmProviderBackendE2ETest`, `test_llm_check.py`, parcours 33 |
 
 ## 12. Points à traiter avant de coder
 
-- **Faille à corriger sur `feat/oauth-applications`** (pas encore dans `master`) : un jeton d'application SF-28 est accepté sur `/api/v1/**` avec tous les droits du membre, hors portées. À confirmer par un test qui échoue, puis à corriger avant la fusion de SF-28. Cette faille ne concerne pas `master` aujourd'hui.
-- **Dépendance SF-28** : les lots de connexion MCP attendent la fusion de SF-28 dans `master`. Les fournisseurs d'IA (§ 4.3) ne dépendent pas de SF-28 et peuvent avancer avant.
+- **Faille SF-28 corrigée le 2026-12-23** : un jeton d'application ouvrait `/api/v1/**` avec tous les droits du membre, hors portées (prouvé par un test : 200 au lieu de 403). `SecurityConfig` le refuse maintenant hors de `/api/public/v1/**`. Les futurs clients MCP devront suivre la même règle (R-MCP-02).
+- **Essai réel** : aucune vraie clé de fournisseur n'a encore été essayée.
+- **Dépendance SF-28** : levée, SF-28 est dans `master`.
 - **Migrations** : `V219` à `V221` sont prises sur `master` ; les fournisseurs d’IA utilisent `V222`.
 - **Chatgpt** : la documentation d'OpenAI ne dit pas si son ajout de serveur MCP accepte un identifiant client saisi à la main. À vérifier avec un vrai compte avant de figer EX-MCP-001 ; sinon, il faudra l'enregistrement automatique (DCR ou CIMD), à décider à part.
 - **Keycloak** : la version du dépôt est 24.0.5. Les métadonnées MCP (RFC 9728, audience) doivent être vérifiées sur cette version.
