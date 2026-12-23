@@ -124,6 +124,24 @@ class PublicApiOAuthBackendE2ETest extends BaseBackendE2ETest {
                 .orElseThrow();
     }
 
+    /** CA-MCP-001 : hors de l'API publique, l'application aurait tous les droits du membre. */
+    @Test
+    void anApplicationTokenNeverOpensTheInternalRoutes() throws Exception {
+        for (String path :
+                List.of("/api/v1/dossiers", "/api/v1/me", "/api/v1/team", "/api/v1/oauth-grants/mine")) {
+            call(get(path).header(TENANT_HEADER, ORG), member("openid dossiers.read", "ADMIN"))
+                    .andExpect(status().isForbidden());
+        }
+        call(
+                        get("/api/v1/dossiers").header(TENANT_HEADER, ORG),
+                        token(null, null, "dossiers.read", Instant.now(), "ADMIN"))
+                .andExpect(status().isForbidden());
+        call(
+                        get("/api/v1/owner/mandate-requests").header(TENANT_HEADER, ORG),
+                        member("openid dossiers.read", "OWNER"))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void aMemberReadsWithTheScopesHeGranted_andEachRouteChecksItsOwn() throws Exception {
         Dossier d = dossier(ORG, "Lu");

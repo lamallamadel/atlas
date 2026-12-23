@@ -17,6 +17,7 @@ import httpx
 
 import cerebras_client
 import claude_client
+import llm_override
 from config import settings
 from match.engine import EQUIPMENT_SYNONYMS
 
@@ -276,6 +277,9 @@ Textes :
 
 
 def _llm_engines() -> list[str]:
+    forced = llm_override.engine_override()
+    if forced is not None:
+        return [forced]
     engines = []
     if settings.openai_enabled and settings.openai_api_key:
         engines.append("openai")
@@ -292,12 +296,10 @@ async def _call_llm(prompt: str) -> tuple[dict, str] | None:
     for engine in _llm_engines():
         try:
             if engine == "openai":
-                from openai import AsyncOpenAI
-
-                client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=settings.vision_timeout_seconds)
+                client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
                 resp = await client.chat.completions.create(
-                    model=settings.openai_model,
-                    temperature=0,
+                    model=llm_override.openai_model(settings.openai_model),
+                    **llm_override.openai_options(0),
                     messages=[{"role": "user", "content": prompt}],
                     response_format={
                         "type": "json_schema",
@@ -323,7 +325,7 @@ async def _call_llm(prompt: str) -> tuple[dict, str] | None:
                 r.raise_for_status()
                 return json.loads(r.json()["message"]["content"]), engine
         except Exception as e:
-            logger.warning("Extraction %s échouée : %s", engine, e)
+            logger.warning("Extraction %s échouée : %s", engine, llm_override.note_failure(e))
     return None
 
 

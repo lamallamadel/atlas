@@ -16,12 +16,16 @@ public interface OAuthClientDirectory {
             String name,
             String description,
             List<String> redirectUris,
-            Set<OAuthScope> scopes) {}
+            Set<OAuthScope> scopes,
+            OAuthAppKind kind) {}
 
     /**
      * Crée le client confidentiel (PKCE S256 imposé, consentement demandé, compte de service pour
      * le mode serveur à serveur) et renvoie son secret, à montrer une seule fois. 503 si l'annuaire
      * ne répond pas ; dans ce cas, aucun client ne reste.
+     *
+     * <p>Pour un assistant ({@link OAuthAppKind#MCP}), le client est public : ni secret ({@code
+     * null}), ni compte de service, et ses jetons sont destinés au seul serveur MCP ({@code aud}).
      */
     String create(ClientSpec spec);
 

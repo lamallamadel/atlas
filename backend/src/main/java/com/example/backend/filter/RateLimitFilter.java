@@ -88,6 +88,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         if (path.startsWith(PORTAL_PREFIX)) {
             rateLimitType = checkPortal(request, path);
+        } else if (path.startsWith("/api/public/mcp")) {
+            // Serveur MCP : limité par membre dans PublicApiRateLimitFilter. Pas par adresse IP :
+            // tous les utilisateurs de Claude arrivent par celles d'Anthropic.
         } else if (path.startsWith("/api/public/v1/")) {
             // API publique par clé : limitée par PublicApiRateLimitFilter (palier de la clé).
         } else if (path.startsWith("/api/")) {

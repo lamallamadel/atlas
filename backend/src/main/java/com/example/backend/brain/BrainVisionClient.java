@@ -1,5 +1,7 @@
 package com.example.backend.brain;
 
+import com.example.backend.llm.LlmBrainHeaders;
+import com.example.backend.util.TenantContext;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -50,20 +52,25 @@ public class BrainVisionClient {
 
     private final BrainProperties properties;
     private final RestTemplate restTemplate;
+    private final LlmBrainHeaders llmHeaders;
 
     @Autowired
-    public BrainVisionClient(BrainProperties properties) {
+    public BrainVisionClient(BrainProperties properties, LlmBrainHeaders llmHeaders) {
         this.properties = properties;
+        this.llmHeaders = llmHeaders;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
         factory.setReadTimeout(
                 Duration.ofSeconds(Math.max(10, properties.getVision().getTimeoutSeconds())));
         this.restTemplate = new RestTemplate(factory);
+        llmHeaders.watch(this.restTemplate);
     }
 
     /** Pour les tests. */
-    BrainVisionClient(BrainProperties properties, RestTemplate restTemplate) {
+    BrainVisionClient(
+            BrainProperties properties, RestTemplate restTemplate, LlmBrainHeaders llmHeaders) {
         this.properties = properties;
+        this.llmHeaders = llmHeaders;
         this.restTemplate = restTemplate;
     }
 
@@ -113,6 +120,7 @@ public class BrainVisionClient {
         HttpHeaders headers = new HttpHeaders();
         headers.set(API_KEY_HEADER, cfg.getApiKey());
         headers.setContentType(MediaType.APPLICATION_JSON);
+        llmHeaders.apply(headers, TenantContext.getOrgId());
         try {
             Map<String, Object> response =
                     restTemplate

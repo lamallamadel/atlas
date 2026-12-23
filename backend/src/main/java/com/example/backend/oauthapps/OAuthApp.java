@@ -47,6 +47,15 @@ public class OAuthApp extends BaseEntity {
     @Column(nullable = false, length = 20)
     private OAuthAppStatus status = OAuthAppStatus.ACTIVE;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private OAuthAppKind kind = OAuthAppKind.SERVER;
+
+    /** Assistant d'une connexion MCP ; vide pour une application privée. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private McpAssistant assistant;
+
     @Column(name = "secret_rotated_at")
     private LocalDateTime secretRotatedAt;
 
@@ -102,6 +111,19 @@ public class OAuthApp extends BaseEntity {
 
     public void setStatus(OAuthAppStatus status) {
         this.status = status;
+    }
+
+    public OAuthAppKind getKind() {
+        return kind;
+    }
+
+    public McpAssistant getAssistant() {
+        return assistant;
+    }
+
+    public void setAssistant(McpAssistant assistant) {
+        this.kind = OAuthAppKind.MCP;
+        this.assistant = assistant;
     }
 
     public LocalDateTime getSecretRotatedAt() {

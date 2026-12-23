@@ -56,6 +56,7 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 | Socle des intégrations (SF-15) | `/api/v1/integrations/catalog`, `/connect`, `/connections/{id}` (+ `/sync`), `/members`, `/settings` (7) | **Fait** : *Paramètres → Intégrations*, onglets « Mes connexions » et « Agence » (lot 1.5). |
 | Facturation des honoraires (SF-25, lots 2.1 et 2.4) | `/api/v1/dossiers/{id}/fee-requests`, `/api/v1/fee-requests/**`, `/api/v1/fee-payments/{id}/cancel`, `/api/v1/accounting/billing-parties`, `/api/v1/accounting/review/**`, `/api/v1/accounting/findings/{id}/resolve` | **Fait** : onglet *Facturation* du dossier et page *Comptabilité* (lot 2.4). |
 | Logiciel comptable de l'agence (SF-25, lot 2.2) | `/api/v1/integrations/accounting/connection` (+ `/refresh-setup`), `/mappings` (6) | **Fait** : carte *Logiciel comptable* de l'onglet *Agence* des intégrations (lot 2.4). |
+| Fournisseur d'IA de l'agence (SF-29, lots 5 et 6) | `/api/v1/integrations/llm/agency` (4) | **Fait** : *Paramètres → MCP et IA* (lecture pour le manager, écriture et retour au défaut pour l'administrateur). |
 
 ## 5. Plateforme (SUPER_ADMIN) : API sans écran, acceptable pour l'instant
 
@@ -65,6 +66,10 @@ suspension et testeurs des intégrations (6, SF-15 ; pas encore d'écran dans la
 La console plateforme existe (`/plateforme`, SF-26) ; les modules, messages et
 limites d’une agence se règlent depuis sa fiche. Les autres routes restent réservées à `SUPER_ADMIN`, sans écran. La
 configuration système n’aura pas d’écran en l’état : aucun code ne lit ces valeurs (SF-26 § 9 quater).
+
+Le fournisseur d’IA par défaut (`/api/v1/admin/llm/platform`, SF-29) a son écran : *Console → MCP et IA*.
+
+**Connexion MCP (SF-29, lots 1 à 4)** : `/api/v1/integrations/mcp` (connexions et accès) est appelée par *Paramètres → MCP et IA*, `/api/v1/admin/mcp` par *Console → MCP et IA*. `POST /api/public/mcp` et `/api/public/mcp/platform` n'ont pas d'écran : Claude et ChatGPT les appellent.
 
 **Applications tierces (SF-28, lot 4.4)** : `/api/v1/developer/oauth-apps` (portées, liste, création, modification, nouveau secret, suppression, `agency-access`) et `/api/v1/developer/oauth-grants` sont appelées par `pages/settings/applications-settings.component.ts` (*Paramètres → Plateforme → Applications*, ADMIN) ; `/api/v1/oauth-grants/mine` par `authorized-apps-settings.component.ts` (*Paramètres → Compte → Applications autorisées*). Service : `services/oauth-apps-api.service.ts`.
 

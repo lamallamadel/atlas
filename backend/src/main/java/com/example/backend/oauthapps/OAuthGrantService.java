@@ -121,6 +121,7 @@ public class OAuthGrantService {
         OAuthApp app =
                 apps.findByIdAndOrgId(appId, orgId)
                         .filter(a -> a.getStatus() == OAuthAppStatus.ACTIVE)
+                        .filter(a -> a.getKind() == OAuthAppKind.SERVER)
                         .orElseThrow(OAuthGrantService::notFound);
         OAuthGrant grant =
                 grants.findFirstByAppIdAndSubjectIsNullOrderByIdDesc(appId)

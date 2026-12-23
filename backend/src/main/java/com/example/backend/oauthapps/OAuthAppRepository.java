@@ -6,11 +6,15 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OAuthAppRepository extends JpaRepository<OAuthApp, Long> {
 
-    List<OAuthApp> findByOrgIdAndStatusOrderByIdAsc(String orgId, OAuthAppStatus status);
+    List<OAuthApp> findByOrgIdAndKindAndStatusOrderByIdAsc(
+            String orgId, OAuthAppKind kind, OAuthAppStatus status);
 
     Optional<OAuthApp> findByIdAndOrgId(Long id, String orgId);
 
     Optional<OAuthApp> findByClientId(String clientId);
 
-    long countByOrgIdAndStatus(String orgId, OAuthAppStatus status);
+    long countByOrgIdAndKindAndStatus(String orgId, OAuthAppKind kind, OAuthAppStatus status);
+
+    boolean existsByOrgIdAndAssistantAndStatus(
+            String orgId, McpAssistant assistant, OAuthAppStatus status);
 }

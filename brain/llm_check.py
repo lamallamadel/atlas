@@ -1,0 +1,108 @@
+"""Test d'un fournisseur d'IA avant enregistrement (SF-29, lot 5).
+
+``POST /api/llm/check`` fait un appel minimal avec la sélection de la requête (en-têtes
+``X-LLM-*``) et répond si le fournisseur, la clé et le modèle sont acceptés. Rien n'est gardé.
+Les messages sont en français et ne contiennent jamais la clé.
+"""
+
+import asyncio
+import json
+import logging
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+
+import claude_client
+import llm_override
+from security import verify_api_key
+
+logger = logging.getLogger("llm-check")
+router = APIRouter(prefix="/api/llm", tags=["LLM"])
+
+CHECK_TIMEOUT = 15.0
+
+KEY_REFUSED = ("LLM_KEY_REFUSED", "La clé du fournisseur est refusée.")
+MODEL_REFUSED = ("LLM_MODEL_REFUSED", "Le modèle demandé n'existe pas chez ce fournisseur.")
+CREDIT_EXHAUSTED = ("LLM_CREDIT_EXHAUSTED", "Le compte n'a plus de crédit chez ce fournisseur.")
+UNSUITABLE = ("LLM_MODEL_UNSUITABLE", "Ce modèle ne convient pas aux fonctions d'Atlas.")
+UNAVAILABLE = ("LLM_UNAVAILABLE", "Le fournisseur ne répond pas pour le moment. Réessayez plus tard.")
+NOT_SELECTED = ("LLM_NOT_SELECTED", "Aucun fournisseur à tester.")
+
+
+def classify(exc: Exception) -> tuple[str, str]:
+    """Traduit une erreur du SDK en code Atlas, sans jamais recopier la clé."""
+    logger.warning("Test de fournisseur en échec : %s", type(exc).__name__)
+    code = llm_override.failure_code(exc)
+    for known in (KEY_REFUSED, MODEL_REFUSED, CREDIT_EXHAUSTED, UNSUITABLE):
+        if code == known[0]:
+            return known
+    unreadable = isinstance(exc, (json.JSONDecodeError, claude_client.ClaudeError))
+    if unreadable or getattr(exc, "status_code", None) in (400, 422):
+        return UNSUITABLE
+    return UNAVAILABLE
+
+
+PROBE_TOKENS = 1000
+PROBE_SCHEMA = {
+    "type": "object",
+    "properties": {"ok": {"type": "boolean"}},
+    "required": ["ok"],
+    "additionalProperties": False,
+}
+PROBE_PROMPT = "Réponds {\"ok\": true}."
+
+
+async def probe(ov: llm_override.Override) -> str:
+    """Les deux usages d'Atlas avec le moteur choisi : réponse JSON (textes) et outils (assistant)."""
+    messages = [{"role": "user", "content": PROBE_PROMPT}]
+    if ov.provider == "anthropic":
+        model = claude_client.model_name()
+        client = claude_client._client(CHECK_TIMEOUT)
+        await asyncio.gather(
+            claude_client.json_completion(
+                PROBE_PROMPT, PROBE_SCHEMA, max_tokens=PROBE_TOKENS, timeout=CHECK_TIMEOUT
+            ),
+            client.messages.create(
+                model=model,
+                max_tokens=PROBE_TOKENS,
+                messages=messages,
+                tools=[{"name": "noter", "description": "Note une réponse.", "input_schema": PROBE_SCHEMA}],
+            ),
+        )
+        return model
+    client = llm_override.openai_client(timeout=CHECK_TIMEOUT, max_retries=0)
+    model = llm_override.openai_model("")
+    common = {"model": model, "max_completion_tokens": PROBE_TOKENS, "messages": messages}
+    answer, _ = await asyncio.gather(
+        client.chat.completions.create(
+            **common,
+            response_format={
+                "type": "json_schema",
+                "json_schema": {"name": "controle", "strict": True, "schema": PROBE_SCHEMA},
+            },
+        ),
+        client.chat.completions.create(
+            **common,
+            tools=[
+                {
+                    "type": "function",
+                    "function": {"name": "noter", "description": "Note une réponse.", "parameters": PROBE_SCHEMA},
+                }
+            ],
+        ),
+    )
+    json.loads(answer.choices[0].message.content or "")
+    return model
+
+
+@router.post("/check", dependencies=[Depends(verify_api_key)])
+async def check():
+    ov = llm_override.current()
+    if ov is None:
+        return JSONResponse(status_code=422, content={"code": NOT_SELECTED[0], "message": NOT_SELECTED[1]})
+    try:
+        model = await probe(ov)
+    except Exception as exc:  # noqa: BLE001 (toute erreur du fournisseur devient un code)
+        code, message = classify(exc)
+        return JSONResponse(status_code=422, content={"code": code, "message": message})
+    return {"ok": True, "model": model}

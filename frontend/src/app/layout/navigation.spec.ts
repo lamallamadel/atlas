@@ -45,9 +45,9 @@ describe('navigation', () => {
     expect(groups(base)).not.toContain('plateforme');
   });
 
-  it('montre au modérateur la modération et les signalements seulement', () => {
+  it('montre au modérateur la modération, les signalements et son assistant seulement', () => {
     const moderator = { ...base, agencyMember: false, moderator: true };
-    expect(ids(moderator)).toEqual(['a-traiter', 'moderation', 'signalements']);
+    expect(ids(moderator)).toEqual(['a-traiter', 'moderation', 'signalements', 'mcp-ia']);
     expect(ids({ ...base, moderator: true })).toEqual(expect.arrayContaining(['agenda', 'moderation']));
   });
 

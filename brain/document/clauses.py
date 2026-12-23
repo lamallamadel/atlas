@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 import cerebras_client
 import claude_client
+import llm_override
 from config import settings
 
 logger = logging.getLogger("document-service")
@@ -50,6 +51,9 @@ class LlmUnavailable(Exception):
 
 
 def engine() -> str | None:
+    forced = llm_override.engine_override()
+    if forced is not None:
+        return forced
     if settings.openai_enabled and settings.openai_api_key:
         return "openai"
     if claude_client.enabled():
@@ -76,12 +80,10 @@ def _clean(raw: object) -> list[str]:
 
 
 async def _openai(req: ClausesRequest) -> list[str]:
-    from openai import AsyncOpenAI
-
-    client = AsyncOpenAI(api_key=settings.openai_api_key)
+    client = llm_override.openai_client()
     r = await client.chat.completions.create(
-        model=settings.openai_model,
-        temperature=0.1,
+        model=llm_override.openai_model(settings.openai_model),
+        **llm_override.openai_options(0.1),
         messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": _user(req)}],
         response_format={"type": "json_schema", "json_schema": {"name": "clauses", "strict": True, "schema": SCHEMA}},
     )
@@ -126,6 +128,7 @@ async def draft(req: ClausesRequest) -> ClausesResponse:
         runner = {"openai": _openai, claude_client.ENGINE: _anthropic, cerebras_client.ENGINE: _cerebras}.get(e, _ollama)
         clauses = await runner(req)
     except Exception as exc:  # réseau, quota, JSON invalide
+        llm_override.note_failure(exc)
         logger.warning("Clauses non rédigées (%s) : %s", e, type(exc).__name__)
         raise LlmUnavailable() from exc
     return ClausesResponse(clauses=clauses, engine=e)

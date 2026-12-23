@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 import cerebras_client
 import claude_client
+import llm_override
 from assistant.turn import LlmUnavailable, engine
 from config import settings
 
@@ -62,7 +63,7 @@ async def run(req: CompleteRequest) -> CompleteResponse:
         if name == "anthropic":
             client = claude_client._client(TIMEOUT_SECONDS)
             resp = await client.messages.create(
-                model=settings.anthropic_model,
+                model=claude_client.model_name(),
                 max_tokens=MAX_TOKENS,
                 system=SYSTEM,
                 messages=[{"role": "user", "content": user}],
@@ -76,16 +77,16 @@ async def run(req: CompleteRequest) -> CompleteResponse:
                                      timeout=TIMEOUT_SECONDS, max_retries=0)
                 model = settings.cerebras_model
             else:
-                client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=TIMEOUT_SECONDS, max_retries=0)
-                model = settings.openai_model
+                client = llm_override.openai_client(timeout=TIMEOUT_SECONDS, max_retries=0)
+                model = llm_override.openai_model(settings.openai_model)
             resp = await client.chat.completions.create(
                 model=model,
-                max_tokens=MAX_TOKENS,
+                max_completion_tokens=MAX_TOKENS,
                 messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
             )
             raw = resp.choices[0].message.content or ""
     except LlmUnavailable:
         raise
     except Exception as exc:  # moteur injoignable : pas de suggestion, jamais d'erreur à l'écran
-        raise LlmUnavailable(str(exc)) from exc
+        raise LlmUnavailable(llm_override.note_failure(exc)) from exc
     return CompleteResponse(completion=clean(req.text, raw), engine=name)

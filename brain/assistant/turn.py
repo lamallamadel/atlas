@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 import cerebras_client
 import claude_client
+import llm_override
 from config import settings
 
 logger = logging.getLogger("assistant")
@@ -97,6 +98,9 @@ class TurnResponse(BaseModel):
 
 
 def engine() -> str | None:
+    forced = llm_override.engine_override()
+    if forced is not None:
+        return forced
     if claude_client.enabled():
         return "anthropic"
     if settings.openai_enabled and settings.openai_api_key:
@@ -155,7 +159,7 @@ def to_anthropic(messages: list[Message]) -> list[dict]:
 async def _anthropic(req: TurnRequest) -> TurnResponse:
     client = claude_client._client(TIMEOUT_SECONDS)
     resp = await client.messages.create(
-        model=settings.anthropic_model,
+        model=claude_client.model_name(),
         max_tokens=MAX_TOKENS,
         system=system_prompt(req),
         messages=to_anthropic(req.messages),
@@ -205,8 +209,8 @@ async def _openai_like(req: TurnRequest, name: str) -> TurnResponse:
                              timeout=TIMEOUT_SECONDS, max_retries=settings.cerebras_max_retries)
         model = settings.cerebras_model
     else:
-        client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=TIMEOUT_SECONDS, max_retries=1)
-        model = settings.openai_model
+        client = llm_override.openai_client(timeout=TIMEOUT_SECONDS, max_retries=1)
+        model = llm_override.openai_model(settings.openai_model)
     resp = await client.chat.completions.create(
         model=model,
         messages=to_openai(system_prompt(req), req.messages),
@@ -231,8 +235,9 @@ async def run(req: TurnRequest) -> TurnResponse:
     except (LlmUnavailable, AttachmentUnsupported):
         raise
     except Exception as exc:  # panne, quota, réponse illisible : jamais de réponse inventée
-        logger.warning("Assistant (%s) indisponible : %s", name, exc)
-        raise LlmUnavailable(str(exc)) from exc
+        reason = llm_override.note_failure(exc)
+        logger.warning("Assistant (%s) indisponible : %s", name, reason)
+        raise LlmUnavailable(reason) from exc
     allowed = {t.name for t in req.tools}
     if any(c.name not in allowed for c in result.tool_calls):
         raise LlmUnavailable("outil inconnu demandé")

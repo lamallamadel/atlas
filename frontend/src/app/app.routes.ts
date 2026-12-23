@@ -165,6 +165,14 @@ export const routes: Routes = [
             data: { title: 'Sécurité', description: 'Mot de passe, double authentification et session.' }
           },
           {
+            path: 'mcp',
+            loadComponent: () => import('./pages/settings/mcp-settings.component').then(m => m.McpSettingsComponent),
+            data: {
+              title: 'MCP et IA',
+              description: 'Atlas depuis Claude ou ChatGPT, et le service d’IA qui répond dans Atlas.'
+            }
+          },
+          {
             path: 'applications-autorisees',
             loadComponent: () => import('./pages/settings/authorized-apps-settings.component').then(m => m.AuthorizedAppsSettingsComponent),
             data: { title: 'Applications autorisées', description: 'Les outils que vous avez autorisés à agir en votre nom, et le retrait de leur accès.' }

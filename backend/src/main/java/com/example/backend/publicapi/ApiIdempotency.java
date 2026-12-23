@@ -56,11 +56,21 @@ public class ApiIdempotency extends BaseEntity {
             String idempotencyKey,
             String requestHash,
             LocalDateTime now) {
+        this(orgId, apiKeyId, idempotencyKey, requestHash, now, VALIDITY);
+    }
+
+    public ApiIdempotency(
+            String orgId,
+            Long apiKeyId,
+            String idempotencyKey,
+            String requestHash,
+            LocalDateTime now,
+            java.time.Duration validity) {
         setOrgId(orgId);
         this.apiKeyId = apiKeyId;
         this.idempotencyKey = idempotencyKey;
         this.requestHash = requestHash;
-        this.expiresAt = now.plus(VALIDITY);
+        this.expiresAt = now.plus(validity);
     }
 
     public boolean expired(LocalDateTime now) {

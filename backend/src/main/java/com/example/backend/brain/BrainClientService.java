@@ -1,5 +1,7 @@
 package com.example.backend.brain;
 
+import com.example.backend.llm.LlmBrainHeaders;
+import com.example.backend.util.TenantContext;
 import com.example.backend.brain.dto.BienScoreRequest;
 import com.example.backend.brain.dto.BienScoreResponse;
 import com.example.backend.brain.dto.ContractGenerateRequest;
@@ -38,11 +40,16 @@ public class BrainClientService {
 
     private final RestTemplate restTemplate;
     private final BrainProperties properties;
+    private final LlmBrainHeaders llmHeaders;
 
     public BrainClientService(
-            @Qualifier("brainRestTemplate") RestTemplate restTemplate, BrainProperties properties) {
+            @Qualifier("brainRestTemplate") RestTemplate restTemplate,
+            BrainProperties properties,
+            LlmBrainHeaders llmHeaders) {
         this.restTemplate = restTemplate;
         this.properties = properties;
+        this.llmHeaders = llmHeaders;
+        llmHeaders.watch(restTemplate);
     }
 
     public Optional<BienScoreResponse> scoreAnnonce(BienScoreRequest request) {
@@ -137,6 +144,7 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/extraire-criteres",
@@ -179,6 +187,7 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/reponse",
@@ -198,6 +207,7 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/proposition",
@@ -291,6 +301,7 @@ public class BrainClientService {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             ResponseEntity<java.util.Map> response =
                     restTemplate.exchange(
                             properties.getClauses().getBaseUrl() + "/api/document/capabilities",
@@ -314,6 +325,7 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             java.util.Map<String, Object> body = new java.util.HashMap<>();
             body.put("points", points);
             body.put("context", context);

@@ -13,8 +13,11 @@ import java.util.stream.Collectors;
 public enum OAuthScope {
     DOSSIERS_READ("dossiers.read", "Lire et chercher vos dossiers"),
     DOSSIERS_WRITE("dossiers.write", "Créer des leads et ajouter des notes à vos dossiers"),
-    ANNONCES_READ("annonces.read", "Lire les annonces publiées de l'agence"),
+    ANNONCES_READ("annonces.read", "Lire les annonces de l'agence"),
     APPOINTMENTS_READ("appointments.read", "Lire les rendez-vous"),
+    APPOINTMENTS_WRITE("appointments.write", "Créer des rendez-vous"),
+    TASKS_WRITE("tasks.write", "Créer des tâches"),
+    REPORTS_READ("reports.read", "Lire les chiffres de l'agence"),
     WEBHOOKS_MANAGE("webhooks.manage", "Recevoir les événements que ses autres accès permettent"),
     OFFLINE_ACCESS("offline_access", "Rester connectée sans vous redemander votre accord");
 
@@ -32,6 +35,11 @@ public enum OAuthScope {
 
     public String label() {
         return label;
+    }
+
+    /** Portée des seules connexions d'assistant (SF-29) : aucune route de l'API ne s'en sert. */
+    public boolean assistantOnly() {
+        return this == APPOINTMENTS_WRITE || this == TASKS_WRITE || this == REPORTS_READ;
     }
 
     public static Optional<OAuthScope> of(String value) {

@@ -224,6 +224,9 @@ for entry in \
     'dossiers.write|${atlasScopeDossiersWrite}' \
     'annonces.read|${atlasScopeAnnoncesRead}' \
     'appointments.read|${atlasScopeAppointmentsRead}' \
+    'appointments.write|${atlasScopeAppointmentsWrite}' \
+    'tasks.write|${atlasScopeTasksWrite}' \
+    'reports.read|${atlasScopeReportsRead}' \
     'webhooks.manage|${atlasScopeWebhooksManage}'; do
     name="${entry%%|*}"
     text="${entry#*|}"
@@ -240,6 +243,39 @@ for entry in \
             -s "attributes.\"consent.screen.text\"=${text}" >/dev/null
     fi
 done
+
+# ---------------------------------------------------------------- console Atlas depuis un assistant
+# Client public unique (SF-29) : l'équipe Atlas consulte la console depuis Claude ou ChatGPT. Ses
+# jetons ne valent que pour le serveur MCP de la plateforme (audience) et ne portent que les rôles
+# de la plateforme. Les clients des agences sont créés par Atlas, pas ici.
+MCP_CLIENT_ID="atlas-mcp-platform"
+mcp_resource="${ATLAS_MCP_RESOURCE_URL:-${app_home}api/public/mcp}/platform"
+mcp_settings=(
+    -s "name=Atlas Plateforme (assistant)" -s enabled=true -s publicClient=true
+    -s standardFlowEnabled=true -s implicitFlowEnabled=false
+    -s directAccessGrantsEnabled=false -s serviceAccountsEnabled=false
+    -s consentRequired=true -s fullScopeAllowed=false
+    -s 'redirectUris=["https://claude.ai/api/mcp/auth_callback","http://localhost/callback","http://127.0.0.1/callback","https://chatgpt.com/connector_platform_oauth_redirect"]'
+    -s 'attributes."pkce.code.challenge.method"=S256'
+)
+mcp_id="$(client_uuid "$MCP_CLIENT_ID")"
+if [ -z "$mcp_id" ]; then
+    log "Client ${MCP_CLIENT_ID} créé (${mcp_resource})."
+    "$KCADM" create clients -r "$REALM" -s "clientId=${MCP_CLIENT_ID}" "${mcp_settings[@]}" >/dev/null
+    mcp_id="$(client_uuid "$MCP_CLIENT_ID")"
+    "$KCADM" create "clients/${mcp_id}/protocol-mappers/models" -r "$REALM" \
+        -s name=mcp_audience -s protocol=openid-connect \
+        -s protocolMapper=oidc-audience-mapper \
+        -s "config.\"included.custom.audience\"=${mcp_resource}" \
+        -s 'config."access.token.claim"=true' -s 'config."id.token.claim"=false' >/dev/null
+else
+    "$KCADM" update "clients/${mcp_id}" -r "$REALM" "${mcp_settings[@]}"
+fi
+mcp_roles="$(mktemp)"
+printf '[%s,%s]' "$("$KCADM" get roles/SUPER_ADMIN -r "$REALM")" \
+    "$("$KCADM" get roles/MODERATOR -r "$REALM")" > "$mcp_roles"
+"$KCADM" create "clients/${mcp_id}/scope-mappings/realm" -r "$REALM" -f "$mcp_roles" >/dev/null
+rm -f "$mcp_roles"
 
 # ---------------------------------------------------------------- double authentification
 # Copie du flux « browser » :

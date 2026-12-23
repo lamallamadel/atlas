@@ -1,5 +1,7 @@
 package com.example.backend.assistant;
 
+import com.example.backend.llm.LlmBrainHeaders;
+import com.example.backend.util.TenantContext;
 import com.example.backend.brain.BrainProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -86,23 +88,27 @@ public class AssistantBrainClient {
 
     private final BrainProperties properties;
     private final RestTemplate rest;
+    private final LlmBrainHeaders llmHeaders;
 
     /** Suggestion au Tab : réponse en moins de 3 s, sinon on s'en passe. */
     private final RestTemplate quick;
 
-    public AssistantBrainClient(BrainProperties properties) {
+    public AssistantBrainClient(BrainProperties properties, LlmBrainHeaders llmHeaders) {
         this.properties = properties;
+        this.llmHeaders = llmHeaders;
         JdkClientHttpRequestFactory factory =
                 new JdkClientHttpRequestFactory(
                         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
         factory.setReadTimeout(
                 Duration.ofSeconds(Math.max(10, properties.getAssistant().getTimeoutSeconds())));
         this.rest = new RestTemplate(factory);
+        llmHeaders.watch(this.rest);
         JdkClientHttpRequestFactory fast =
                 new JdkClientHttpRequestFactory(
                         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         fast.setReadTimeout(Duration.ofSeconds(3));
         this.quick = new RestTemplate(fast);
+        llmHeaders.watch(this.quick);
     }
 
     public record CompleteRequest(String text, String context) {}
@@ -115,6 +121,7 @@ public class AssistantBrainClient {
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-API-Key", properties.getAssistant().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
+            llmHeaders.apply(headers, TenantContext.getOrgId());
             CompleteResponse r =
                     quick.postForObject(
                             properties.getAssistant().getBaseUrl() + "/api/assistant/complete",
@@ -133,6 +140,7 @@ public class AssistantBrainClient {
                 HttpHeaders headers = new HttpHeaders();
                 headers.set("X-API-Key", properties.getAssistant().getApiKey());
                 headers.setContentType(MediaType.APPLICATION_JSON);
+                llmHeaders.apply(headers, TenantContext.getOrgId());
                 TurnResponse r =
                         rest.postForObject(
                                 properties.getAssistant().getBaseUrl() + "/api/assistant/turn",

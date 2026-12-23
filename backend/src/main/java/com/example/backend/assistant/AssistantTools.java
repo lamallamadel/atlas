@@ -495,7 +495,7 @@ public class AssistantTools {
         return Map.of("erreur", message);
     }
 
-    static String text(Map<String, Object> in, String key) {
+    public static String text(Map<String, Object> in, String key) {
         Object v = in.get(key);
         return v == null || v.toString().isBlank() ? null : v.toString().trim();
     }
