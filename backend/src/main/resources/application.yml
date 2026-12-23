@@ -236,6 +236,10 @@ atlas:
   # d'Atlas une fois choisi.
   custom-domains:
     cname-target: ${ATLAS_CUSTOM_DOMAINS_CNAME_TARGET:app.atlas-crm.com}
+  # Serveur MCP (SF-29) : adresse exacte saisie dans Claude ou ChatGPT, et destinataire (aud) de
+  # leurs jetons. La changer oblige à recréer les connexions.
+  mcp:
+    resource-url: ${ATLAS_MCP_RESOURCE_URL:${atlas.consent.public-base-url}/api/public/mcp}
   consent:
     public-base-url: ${PUBLIC_BASE_URL:http://localhost:4200}
     link-validity-days: ${CONSENT_LINK_VALIDITY_DAYS:7}

@@ -21,6 +21,7 @@ class MockOAuthClientDirectory implements OAuthClientDirectory {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Map<String, ClientSpec> clients = new ConcurrentHashMap<>();
+    private final java.util.Set<String> withSecret = ConcurrentHashMap.newKeySet();
     private final java.util.Set<String> revoked = ConcurrentHashMap.newKeySet();
     private final Map<String, Boolean> agencyAccess = new ConcurrentHashMap<>();
 
@@ -28,7 +29,15 @@ class MockOAuthClientDirectory implements OAuthClientDirectory {
     public String create(ClientSpec spec) {
         clients.put(spec.clientId(), spec);
         log.info("Client OAuth factice {} créé", spec.clientId());
+        if (spec.kind() == OAuthAppKind.MCP) {
+            return null;
+        }
+        withSecret.add(spec.clientId());
         return secret();
+    }
+
+    boolean hasSecret(String clientId) {
+        return withSecret.contains(clientId);
     }
 
     @Override

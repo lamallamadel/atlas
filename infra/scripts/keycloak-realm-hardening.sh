@@ -224,6 +224,9 @@ for entry in \
     'dossiers.write|${atlasScopeDossiersWrite}' \
     'annonces.read|${atlasScopeAnnoncesRead}' \
     'appointments.read|${atlasScopeAppointmentsRead}' \
+    'appointments.write|${atlasScopeAppointmentsWrite}' \
+    'tasks.write|${atlasScopeTasksWrite}' \
+    'reports.read|${atlasScopeReportsRead}' \
     'webhooks.manage|${atlasScopeWebhooksManage}'; do
     name="${entry%%|*}"
     text="${entry#*|}"

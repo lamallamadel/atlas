@@ -54,7 +54,9 @@ public class OAuthAppController {
 
     @GetMapping("/scopes")
     public List<ScopeView> scopes() {
-        return Arrays.stream(OAuthScope.values()).map(ScopeView::of).toList();
+        return Arrays.stream(OAuthScope.values())
+                .filter(s -> !s.assistantOnly())
+                .map(ScopeView::of).toList();
     }
 
     @GetMapping

@@ -33,6 +33,20 @@ public class OAuthAppService {
     /** Applications actives d'une agence, au plus. */
     static final int MAX_APPS = 20;
 
+    /** Préfixe des clients d'assistant ; {@code atlas-mcp-platform} est celui de la plateforme. */
+    static final String MCP_CLIENT_PREFIX = "atlas-mcp-";
+
+    /** Lecture et actions internes (D-MCP-02) ; jamais les abonnements aux événements. */
+    static final Set<OAuthScope> MCP_SCOPES =
+            java.util.Collections.unmodifiableSet(
+                    java.util.EnumSet.complementOf(
+                            java.util.EnumSet.of(OAuthScope.WEBHOOKS_MANAGE)));
+
+    private static final java.util.regex.Pattern CHATGPT_CALLBACK =
+            java.util.regex.Pattern.compile(
+                    "https://chatgpt\\.com/(connector_platform_oauth_redirect"
+                            + "|connector/oauth/[A-Za-z0-9_-]{1,200})");
+
     static final int MAX_REDIRECT_URIS = 10;
 
     /** Motif inscrit sur un accord retiré parce que l'application a été supprimée. */
@@ -59,7 +73,61 @@ public class OAuthAppService {
 
     @Transactional(readOnly = true)
     public List<OAuthApp> list(String orgId) {
-        return apps.findByOrgIdAndStatusOrderByIdAsc(orgId, OAuthAppStatus.ACTIVE);
+        return apps.findByOrgIdAndKindAndStatusOrderByIdAsc(
+                orgId, OAuthAppKind.SERVER, OAuthAppStatus.ACTIVE);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OAuthApp> listMcp(String orgId) {
+        return apps.findByOrgIdAndKindAndStatusOrderByIdAsc(
+                orgId, OAuthAppKind.MCP, OAuthAppStatus.ACTIVE);
+    }
+
+    /**
+     * Connecte un assistant à l'agence (SF-29, D-MCP-08) : un client public par assistant, dont
+     * chaque membre se sert avec son propre compte. L'adresse de retour ne se choisit que pour
+     * ChatGPT, qui peut en montrer une propre au connecteur.
+     */
+    @Transactional
+    public OAuthApp createMcp(String orgId, McpAssistant assistant, String redirectUri) {
+        List<String> uris = mcpRedirectUris(assistant, redirectUri);
+        if (apps.existsByOrgIdAndAssistantAndStatus(orgId, assistant, OAuthAppStatus.ACTIVE)) {
+            throw conflict(
+                    "MCP_CONNECTION_EXISTS",
+                    assistant.label() + " est déjà connecté à votre agence.");
+        }
+        OAuthApp app = new OAuthApp();
+        app.setOrgId(orgId);
+        app.setClientId(MCP_CLIENT_PREFIX + random(8));
+        app.setAssistant(assistant);
+        app.setName(assistant.label());
+        app.setRedirectUriList(uris);
+        app.setScopeSet(MCP_SCOPES);
+        app = apps.save(app);
+        directory.create(spec(app));
+        String clientId = app.getClientId();
+        afterRollback(() -> directory.delete(clientId));
+        return app;
+    }
+
+    /** Coupe l'assistant pour toute l'agence : ses jetons cessent aussitôt de valoir. */
+    @Transactional
+    public void deleteMcp(String orgId, Long id) {
+        remove(own(orgId, id, OAuthAppKind.MCP));
+    }
+
+    private static List<String> mcpRedirectUris(McpAssistant assistant, String raw) {
+        String uri = raw == null ? "" : raw.strip();
+        if (assistant != McpAssistant.CHATGPT || uri.isEmpty()) {
+            return assistant.redirectUris();
+        }
+        if (!CHATGPT_CALLBACK.matcher(uri).matches()) {
+            throw invalid(
+                    "MCP_REDIRECT_URI",
+                    "Collez l'adresse de retour affichée par ChatGPT : elle commence par"
+                            + " https://chatgpt.com/connector.");
+        }
+        return List.of(uri);
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +137,8 @@ public class OAuthAppService {
 
     @Transactional
     public Created create(String orgId, AppRequest request) {
-        if (apps.countByOrgIdAndStatus(orgId, OAuthAppStatus.ACTIVE) >= MAX_APPS) {
+        if (apps.countByOrgIdAndKindAndStatus(
+                        orgId, OAuthAppKind.SERVER, OAuthAppStatus.ACTIVE) >= MAX_APPS) {
             throw conflict(
                     "OAUTH_APP_LIMIT",
                     "Votre agence a déjà " + MAX_APPS + " applications ; supprimez-en une.");
@@ -110,11 +179,15 @@ public class OAuthAppService {
 
     @Transactional
     public void delete(String orgId, Long id) {
-        OAuthApp app = own(orgId, id);
+        remove(own(orgId, id));
+    }
+
+    private void remove(OAuthApp app) {
         app.setStatus(OAuthAppStatus.DELETED);
         LocalDateTime now = LocalDateTime.now();
         String by = CurrentUser.id().orElse(null);
-        for (OAuthGrant grant : grants.findByOrgIdAndAppIdAndRevokedAtIsNull(orgId, id)) {
+        for (OAuthGrant grant :
+                grants.findByOrgIdAndAppIdAndRevokedAtIsNull(app.getOrgId(), app.getId())) {
             grant.revoke(now, by, REVOKED_APP_DELETED);
         }
         String clientId = app.getClientId();
@@ -122,7 +195,12 @@ public class OAuthAppService {
     }
 
     private OAuthApp own(String orgId, Long id) {
+        return own(orgId, id, OAuthAppKind.SERVER);
+    }
+
+    private OAuthApp own(String orgId, Long id, OAuthAppKind kind) {
         return apps.findByIdAndOrgId(id, orgId)
+                .filter(a -> a.getKind() == kind)
                 .filter(a -> a.getStatus() == OAuthAppStatus.ACTIVE)
                 .orElseThrow(
                         () ->
@@ -202,6 +280,7 @@ public class OAuthAppService {
         for (String value : raw == null ? List.<String>of() : raw) {
             scopes.add(
                     OAuthScope.of(value == null ? "" : value.strip())
+                            .filter(s -> !s.assistantOnly())
                             .orElseThrow(
                                     () ->
                                             invalid(
@@ -221,7 +300,8 @@ public class OAuthAppService {
                 app.getName(),
                 app.getDescription(),
                 app.redirectUriList(),
-                app.scopeSet());
+                app.scopeSet(),
+                app.getKind());
     }
 
     private static void afterRollback(Runnable action) {

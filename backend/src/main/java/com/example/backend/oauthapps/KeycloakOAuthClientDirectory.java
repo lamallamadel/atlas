@@ -41,31 +41,95 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
     private static final List<String> AGENCY_ROLES =
             List.of("ADMIN", "MANAGER", "AGENT", "PRO", "ACCOUNTANT");
 
+    private static final String MEMBER_ORG_CLAIM = "org_id";
+
     private final ObjectProvider<Keycloak> keycloak;
     private final String realm;
+    private final String mcpResourceUrl;
 
     KeycloakOAuthClientDirectory(
             ObjectProvider<Keycloak> keycloak,
-            @Value("${keycloak.admin.realm:${keycloak.realm:myrealm}}") String realm) {
+            @Value("${keycloak.admin.realm:${keycloak.realm:myrealm}}") String realm,
+            @Value("${atlas.mcp.resource-url}") String mcpResourceUrl) {
         this.keycloak = keycloak;
         this.realm = realm;
+        this.mcpResourceUrl = mcpResourceUrl;
+    }
+
+    /** Le client complet, tel que Keycloak le crée. */
+    static ClientRepresentation newClient(ClientSpec spec, String mcpResourceUrl) {
+        boolean assistant = spec.kind() == OAuthAppKind.MCP;
+        ClientRepresentation client = representation(spec);
+        client.setProtocol("openid-connect");
+        client.setPublicClient(assistant);
+        if (!assistant) {
+            client.setClientAuthenticatorType("client-secret");
+        }
+        client.setStandardFlowEnabled(true);
+        client.setImplicitFlowEnabled(false);
+        client.setDirectAccessGrantsEnabled(false);
+        client.setServiceAccountsEnabled(!assistant);
+        client.setConsentRequired(true);
+        client.setFullScopeAllowed(false);
+        client.setWebOrigins(List.of());
+        List<ProtocolMapperRepresentation> mappers = new ArrayList<>();
+        mappers.add(orgMapper(spec.orgId()));
+        mappers.add(memberOrgMapper());
+        if (assistant) {
+            mappers.add(audienceMapper(mcpResourceUrl));
+        }
+        client.setProtocolMappers(mappers);
+        return client;
+    }
+
+    /** Une application créée avant ce réglage le reçoit à sa première modification. */
+    private static void addMemberOrgMapper(ClientResource client) {
+        boolean present =
+                client.getProtocolMappers().getMappers().stream()
+                        .anyMatch(m -> MEMBER_ORG_CLAIM.equals(m.getName()));
+        if (!present) {
+            client.getProtocolMappers().createMapper(List.of(memberOrgMapper()));
+        }
+    }
+
+    /**
+     * Agence du membre qui se connecte (attribut {@code orgId} de son compte) : sans elle dans le
+     * jeton, {@link OAuthCallerResolver} refuse tout appel fait au nom d'un membre.
+     */
+    private static ProtocolMapperRepresentation memberOrgMapper() {
+        ProtocolMapperRepresentation mapper = new ProtocolMapperRepresentation();
+        mapper.setName(MEMBER_ORG_CLAIM);
+        mapper.setProtocol("openid-connect");
+        mapper.setProtocolMapper("oidc-usermodel-attribute-mapper");
+        mapper.setConfig(
+                Map.of(
+                        "user.attribute", "orgId",
+                        "claim.name", MEMBER_ORG_CLAIM,
+                        "jsonType.label", "String",
+                        "access.token.claim", "true",
+                        "id.token.claim", "false",
+                        "userinfo.token.claim", "false"));
+        return mapper;
+    }
+
+    /** Destinataire du jeton : le serveur MCP, et lui seul (R-MCP-02). */
+    private static ProtocolMapperRepresentation audienceMapper(String resourceUrl) {
+        ProtocolMapperRepresentation mapper = new ProtocolMapperRepresentation();
+        mapper.setName("mcp_audience");
+        mapper.setProtocol("openid-connect");
+        mapper.setProtocolMapper("oidc-audience-mapper");
+        mapper.setConfig(
+                Map.of(
+                        "included.custom.audience", resourceUrl,
+                        "access.token.claim", "true",
+                        "id.token.claim", "false"));
+        return mapper;
     }
 
     @Override
     public String create(ClientSpec spec) {
         RealmResource resource = realm();
-        ClientRepresentation client = representation(spec);
-        client.setProtocol("openid-connect");
-        client.setPublicClient(false);
-        client.setClientAuthenticatorType("client-secret");
-        client.setStandardFlowEnabled(true);
-        client.setImplicitFlowEnabled(false);
-        client.setDirectAccessGrantsEnabled(false);
-        client.setServiceAccountsEnabled(true);
-        client.setConsentRequired(true);
-        client.setFullScopeAllowed(false);
-        client.setWebOrigins(List.of());
-        client.setProtocolMappers(List.of(orgMapper(spec.orgId())));
+        ClientRepresentation client = newClient(spec, mcpResourceUrl);
         try (Response response = resource.clients().create(client)) {
             if (response.getStatus() != 201) {
                 log.warn("Client OAuth refusé par Keycloak : {}", response.getStatus());
@@ -86,7 +150,7 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
                 }
             }
             created.getScopeMappings().realmLevel().add(roles);
-            return created.getSecret().getValue();
+            return spec.kind() == OAuthAppKind.MCP ? null : created.getSecret().getValue();
         } catch (RuntimeException e) {
             log.error("Client OAuth {} inachevé, supprimé", spec.clientId(), e);
             delete(spec.clientId());
@@ -106,6 +170,7 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
             current.setRedirectUris(wanted.getRedirectUris());
             current.setAttributes(merge(current.getAttributes(), wanted.getAttributes()));
             existing.update(current);
+            addMemberOrgMapper(existing);
             List<String> before =
                     Objects.requireNonNullElse(current.getOptionalClientScopes(), List.of());
             Map<String, String> ids =

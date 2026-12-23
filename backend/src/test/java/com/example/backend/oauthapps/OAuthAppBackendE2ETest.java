@@ -122,7 +122,7 @@ class OAuthAppBackendE2ETest extends BaseBackendE2ETest {
 
         as(get(APPS + "/scopes"), ORG, "ADMIN")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(OAuthScope.values().length));
+                .andExpect(jsonPath("$.length()").value(6));
     }
 
     @Test
