@@ -1,7 +1,7 @@
 # SF-29 Connexion MCP et fournisseurs d'IA : piloter Atlas depuis Claude ou ChatGPT, choisir le modèle qui sert Atlas IA
 
 > **Type** : TO-BE (prolonge SF-10 et SF-28)  
-> **Statut** : Fournisseurs d'IA (§ 4.3) codés sur `feat/mcp-fournisseurs-ia`, pas encore fusionnés ; connexion MCP (§ 4.1, 4.2) à faire. Rédigé le 2026-12-22 à la demande d'Adel.  
+> **Statut** : Fournisseurs d'IA (§ 4.3) et connexion MCP (§ 4.1, 4.2) codés sur `feat/mcp-fournisseurs-ia`, pas encore fusionnés. Restent les essais avec de vrais comptes Claude et ChatGPT et une vraie clé. Rédigé le 2026-12-22 à la demande d'Adel.  
 > **Source de vérité** : Oui (serveur MCP d'Atlas, fournisseurs de modèles de langage par agence et par plateforme)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-23, sur `master` au commit `481ee3b1`  
@@ -51,11 +51,11 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-MCP-001 | Un membre d'agence peut connecter Claude ou ChatGPT à Atlas, en suivant des étapes écrites dans l'écran *MCP et IA*. Il s'authentifie par OAuth ; aucune clé n'est copiée. | À faire |
-| EX-MCP-002 | Les outils proposés à l'assistant sont ceux que le membre peut utiliser à l'écran, dans les portées qu'il a accordées (SF-28 EX-OAU-007). | À faire |
-| EX-MCP-003 | Une requête sans jeton reçoit 401 avec la métadonnée de ressource protégée (RFC 9728) qui indique le serveur d'autorisation. | À faire |
-| EX-MCP-004 | Le membre voit et retire ses accès MCP depuis *Paramètres → Compte → Applications autorisées* (SF-28 EX-OAU-017). L'administrateur voit ceux de l'agence. | À faire, dépend de SF-28 |
-| EX-MCP-005 | L'administrateur peut couper la connexion MCP pour toute l'agence. Les jetons en cours sont alors refusés. | À faire |
+| EX-MCP-001 | Un membre d'agence peut connecter Claude ou ChatGPT à Atlas, en suivant des étapes écrites dans l'écran *MCP et IA*. Il s'authentifie par OAuth ; aucune clé n'est copiée. | Fait |
+| EX-MCP-002 | Les outils proposés à l'assistant sont ceux que le membre peut utiliser à l'écran, dans les portées qu'il a accordées (SF-28 EX-OAU-007). | Fait |
+| EX-MCP-003 | Une requête sans jeton reçoit 401 avec la métadonnée de ressource protégée (RFC 9728) qui indique le serveur d'autorisation. | Fait |
+| EX-MCP-004 | Le membre voit et retire ses accès MCP depuis *Paramètres → MCP et IA → Mes accès*. L'administrateur voit ceux de l'agence. Retirer reste possible en lecture seule. | Fait |
+| EX-MCP-005 | L'administrateur peut couper la connexion MCP pour toute l'agence. Les jetons en cours sont alors refusés. | Fait |
 
 **Lecture (première version)** : dossiers, annonces, rendez-vous, agenda, chiffres de l'agence, relances. Les outils sont ceux de `AssistantTools` : un changement d'outil se fait à un seul endroit.
 
@@ -63,17 +63,17 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-MCP-006 | Une agence en lecture seule faute d'abonnement refuse les écritures (402), comme pour les clés (SF-28 R-OAU-07). | À faire |
-| EX-MCP-007 | Les réponses ne contiennent ni téléphone ni e-mail de client, comme pour l'assistant à l'écran. | À faire |
+| EX-MCP-006 | Une agence en lecture seule faute d'abonnement refuse les écritures. L'assistant reçoit la raison dans la réponse de l'outil, pas une erreur 402 qu'il prendrait pour une panne (D-MCP-10). | Fait |
+| EX-MCP-007 | Les réponses ne contiennent ni téléphone ni e-mail de client, comme pour l'assistant à l'écran. | Fait |
 
 ### 4.2 Connexion MCP de la plateforme
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-MCP-008 | `SUPER_ADMIN` et `MODERATOR` peuvent connecter leur Claude à la console plateforme. Le rôle est relu dans chaque jeton ; il ne donne aucune agence. | À faire |
-| EX-MCP-009 | Outils de consultation : à traiter, agences, vérifications, annonces signalées, journal plateforme. Aucun outil n'agit sur une donnée métier d'agence. | À faire |
-| EX-MCP-010 | Chaque appel est écrit au journal plateforme, avec le nom de l'outil et la personne, jamais le contenu des données lues. | À faire |
-| EX-MCP-011 | Le `MODERATOR` garde les mêmes limites qu'à l'écran (SF-26). | À faire |
+| EX-MCP-008 | `SUPER_ADMIN` et `MODERATOR` peuvent connecter leur Claude à la console plateforme. Le rôle est relu dans chaque jeton ; il ne donne aucune agence. | Fait |
+| EX-MCP-009 | Outils de consultation : à traiter, agences, vérifications, annonces signalées, journal plateforme. Aucun outil n'agit sur une donnée métier d'agence. | Fait |
+| EX-MCP-010 | Chaque appel est écrit au journal plateforme, avec le nom de l'outil et la personne, jamais le contenu des données lues. | Fait |
+| EX-MCP-011 | Le `MODERATOR` garde les mêmes limites qu'à l'écran (SF-26). | Fait |
 
 ### 4.3 Fournisseur de modèle
 
@@ -102,7 +102,7 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 
 | Table | Rôle | Remarques |
 |---|---|---|
-| `oauth_app.kind` (SF-28) | Ajoute la valeur `MCP` : application publique pour un assistant | Migration à numéroter (V223 ou plus) |
+| `oauth_app.kind` (SF-28) | Ajoute la valeur `MCP` : application publique pour un assistant | `V223__Oauth_app_kind.sql` |
 | `llm_provider_config` | Fournisseur, modèle, adresse (compatible OpenAI seulement), clé chiffrée, portée (plateforme ou `org_id`) | `org_id` lu explicitement par les services (sans filtre d'agence), ligne plateforme `org_id = PLATFORM` ; inscrite dans `security/UnfilteredEntities` |
 | `oauth_app` (plateforme) | Client MCP plateforme, unique | Créé par le script du realm, pas par une agence |
 
@@ -153,9 +153,9 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 | ID | Critère | Test |
 |---|---|---|
 | CA-MCP-001 | Étant donné un jeton d'application SF-28 (non MCP), quand il appelle `/api/v1/**`, alors la réponse est 403. | `PublicApiOAuthBackendE2ETest.anApplicationTokenNeverOpensTheInternalRoutes` |
-| CA-MCP-002 | Étant donné un membre en « mes dossiers », quand l'assistant liste les dossiers, alors ceux d'un autre agent n'apparaissent pas. | À écrire |
-| CA-MCP-003 | Étant donné une agence en lecture seule, quand l'assistant crée une tâche, alors la réponse est 402. | À écrire (après le lot 2) |
-| CA-MCP-004 | Étant donné un `MODERATOR`, quand il appelle un outil de consultation de la plateforme, alors chaque appel est au journal. | À écrire |
+| CA-MCP-002 | Étant donné un membre en « mes dossiers », quand l'assistant liste les dossiers, alors ceux d'un autre agent n'apparaissent pas. | `McpReadToolsBackendE2ETest` |
+| CA-MCP-003 | Étant donné une agence en lecture seule, quand l'assistant crée une tâche, alors rien n'est créé et il reçoit la raison. | `McpActionsBackendE2ETest` |
+| CA-MCP-004 | Étant donné un `MODERATOR`, quand il appelle un outil de consultation de la plateforme, alors chaque appel est au journal. | `PlatformMcpBackendE2ETest` |
 | CA-MCP-005 | Étant donné une clé d'agence invalide, quand une fonction d'IA est demandée, alors elle ne passe pas à la clé d'Atlas (EX-IAF-004). | `test_llm_override.py`, `LlmFailureAlertBackendE2ETest` |
 | CA-MCP-006 | Étant donné une clé enregistrée, quand on la relit, alors elle n'apparaît jamais dans la réponse ni dans les journaux. | `LlmProviderBackendE2ETest`, `test_llm_check.py`, parcours 33 |
 
@@ -180,6 +180,9 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 | D-MCP-05 | Fonctions couvertes par le fournisseur choisi | Assistant, clauses, pitchs, lecture des réponses, photos | 2026-12-22 | Adel |
 | D-MCP-06 | Serveur MCP en Java dans le backend, pas en service à part | Retenu : mêmes droits et même filtre d'agence que l'écran | 2026-12-22 | — |
 | D-MCP-07 | Enregistrement dynamique des clients | Non : identifiant saisi à la main | 2026-12-22 | — |
+| D-MCP-08 | Activation | Par l'administrateur, un assistant à la fois ; le couper retire aussitôt tous les accès | 2026-12-23 | Adel |
+| D-MCP-09 | Comptable | Pas de connexion dans la première version | 2026-12-23 | Adel |
+| D-MCP-10 | Agence en lecture seule | La raison du refus est rendue à l'assistant | 2026-12-23 | Adel |
 
 ## 14. Ordre de travail
 

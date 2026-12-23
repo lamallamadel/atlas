@@ -69,6 +69,8 @@ configuration système n’aura pas d’écran en l’état : aucun code ne lit 
 
 Le fournisseur d’IA par défaut (`/api/v1/admin/llm/platform`, SF-29) a son écran : *Console → MCP et IA*.
 
+**Connexion MCP (SF-29, lots 1 à 4)** : `/api/v1/integrations/mcp` (connexions et accès) est appelée par *Paramètres → MCP et IA*, `/api/v1/admin/mcp` par *Console → MCP et IA*. `POST /api/public/mcp` et `/api/public/mcp/platform` n'ont pas d'écran : Claude et ChatGPT les appellent.
+
 **Applications tierces (SF-28, lot 4.4)** : `/api/v1/developer/oauth-apps` (portées, liste, création, modification, nouveau secret, suppression, `agency-access`) et `/api/v1/developer/oauth-grants` sont appelées par `pages/settings/applications-settings.component.ts` (*Paramètres → Plateforme → Applications*, ADMIN) ; `/api/v1/oauth-grants/mine` par `authorized-apps-settings.component.ts` (*Paramètres → Compte → Applications autorisées*). Service : `services/oauth-apps-api.service.ts`.
 
 ## 6. Pas d'écran attendu
