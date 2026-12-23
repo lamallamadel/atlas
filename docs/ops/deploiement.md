@@ -5,6 +5,11 @@
 - Source de vérité : `.github/workflows/ci-cd.yml`, `infra/scripts/migrate-postgres.sh`, ADR 0007, ADR 0010
 - Dernière vérification : 2026-12-20
 
+> **Déploiement désactivé depuis le 2026-12-23** : Atlas n'est pas encore en service. Les deux jobs de
+> déploiement sont sautés, même au lancement manuel, tant que la variable de dépôt `DEPLOY_ENABLED` ne
+> vaut pas `true` (Settings → Secrets and variables → Actions → Variables). Avant de l'activer, faire
+> les prérequis ci-dessous, dont le secret `DEPLOY_SSH_KEY`.
+
 Deux environnements (décision du 2026-12-20), un seul pipeline : **GitHub Actions**.
 
 | Environnement GitHub | Serveur | Sert à | Déployé |
