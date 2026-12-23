@@ -550,7 +550,7 @@ class WhatsAppWebhookIntegrationTest extends BaseBackendE2ETest {
 
     @Test
     @WithMockUser
-    @DisplayName("Webhook - should accept request without signature")
+    @DisplayName("Webhook - sans signature, refusé même avec X-Org-Id")
     void testWebhook_NoSignature() throws Exception {
         String payload = createInboundMessagePayload("+33612345678", "Test message");
 
@@ -559,10 +559,10 @@ class WhatsAppWebhookIntegrationTest extends BaseBackendE2ETest {
                                 .header("X-Org-Id", TENANT_1)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(payload))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
 
         List<MessageEntity> messages = messageRepository.findAll();
-        assertThat(messages).hasSize(1);
+        assertThat(messages).isEmpty();
     }
 
     @Test

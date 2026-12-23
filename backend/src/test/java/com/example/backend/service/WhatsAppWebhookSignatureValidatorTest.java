@@ -143,16 +143,27 @@ class WhatsAppWebhookSignatureValidatorTest {
         String invalidSignature2 =
                 "sha256=6f54e7d3b6e3c3b2f1d8a9c4b5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e5";
 
-        long start1 = System.nanoTime();
-        validator.validateSignature(payload, invalidSignature1, orgId);
-        long duration1 = System.nanoTime() - start1;
+        // Un seul appel chronométré de chaque côté dépendait du démarrage (algorithme, journal) et
+        // de la charge de la machine : le test échouait au hasard en CI. Échauffement, puis appels
+        // alternés en grand nombre, et l'on compare les totaux.
+        for (int i = 0; i < 500; i++) {
+            validator.validateSignature(payload, invalidSignature1, orgId);
+            validator.validateSignature(payload, invalidSignature2, orgId);
+        }
+        long duration1 = 0;
+        long duration2 = 0;
+        for (int i = 0; i < 3000; i++) {
+            long start1 = System.nanoTime();
+            validator.validateSignature(payload, invalidSignature1, orgId);
+            duration1 += System.nanoTime() - start1;
 
-        long start2 = System.nanoTime();
-        validator.validateSignature(payload, invalidSignature2, orgId);
-        long duration2 = System.nanoTime() - start2;
+            long start2 = System.nanoTime();
+            validator.validateSignature(payload, invalidSignature2, orgId);
+            duration2 += System.nanoTime() - start2;
+        }
 
         double ratio = (double) Math.max(duration1, duration2) / Math.min(duration1, duration2);
         assertTrue(
-                ratio < 10.0, "Timing difference too large, might be vulnerable to timing attacks");
+                ratio < 3.0, "Timing difference too large, might be vulnerable to timing attacks");
     }
 }

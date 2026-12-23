@@ -105,10 +105,8 @@ public class WhatsAppWebhookController {
 
         // Meta n'envoie pas X-Org-Id : l'organisation est celle du numéro WhatsApp qui a reçu le
         // message (metadata.phone_number_id). Dans ce cas la signature Meta est obligatoire.
-        boolean resolvedFromPayload = false;
         if (orgId == null || orgId.isBlank()) {
             orgId = orgFromPayload(payload);
-            resolvedFromPayload = orgId != null;
         }
         log.info("WhatsApp inbound webhook received for orgId={}", orgId);
 
@@ -121,18 +119,18 @@ public class WhatsAppWebhookController {
                     phoneNumberIdOf(payload));
             return ResponseEntity.badRequest().body("Missing organization context");
         }
-        if (resolvedFromPayload && (signature == null || signature.isBlank())) {
+        // Signature Meta toujours exigée, X-Org-Id ou non : sans elle, n'importe qui connaissant
+        // l'identifiant d'une agence pourrait lui faire « recevoir » un faux message (faux dossier,
+        // fausse question à Atlas IA au nom d'un agent relié).
+        if (signature == null || signature.isBlank()) {
             log.warn("Unsigned WhatsApp webhook rejected for orgId={}", orgId);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Missing signature");
         }
 
         try {
-            if (signature != null && !signature.isBlank()) {
-                boolean valid = signatureValidator.validateSignature(payload, signature, orgId);
-                if (!valid) {
-                    log.warn("Invalid WhatsApp webhook signature for orgId={}", orgId);
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid signature");
-                }
+            if (!signatureValidator.validateSignature(payload, signature, orgId)) {
+                log.warn("Invalid WhatsApp webhook signature for orgId={}", orgId);
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid signature");
             }
 
             WhatsAppWebhookPayload webhookPayload =

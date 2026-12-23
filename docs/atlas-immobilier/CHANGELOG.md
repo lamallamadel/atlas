@@ -7,6 +7,13 @@
 - Nginx (`infra/nginx.conf`, `infra/nginx-local.conf`) refusait aussi tout corps de plus de 1 Mo : `client_max_body_size 60m` sur `/api/` (la route des questions à Atlas IA garde 16 Mo).
 - Test : `UploadSizeBackendE2ETest` passe par le vrai serveur web (MockMvc ne voit pas ces limites) : une photo de 3 Mo est acceptée, un fichier de 11 Mo reçoit le 413.
 
+# Changelog — v1.01-whatsapp-signature-obligatoire-2026-12-23
+
+**Sécurité : la signature Meta est obligatoire sur tout message WhatsApp reçu.** Aucune migration.
+
+- `POST /api/v1/webhooks/whatsapp/inbound` acceptait un message non signé quand l'en-tête `X-Org-Id` était donné : n'importe qui connaissant l'identifiant d'une agence pouvait lui faire « recevoir » un faux message (faux dossier, fausse question à Atlas IA au nom d'un agent relié). Désormais 401 `Missing signature` sans `X-Hub-Signature-256` valide, avec ou sans `X-Org-Id`.
+- Tests : les envois de test sont signés ; `WhatsAppWebhookControllerTest` et `WhatsAppWebhookIntegrationTest` vérifient le refus ; le parcours 32 envoie ses messages comme Meta (sans `X-Org-Id`, signés) et vérifie qu'un message non signé est refusé.
+
 # Changelog — v1.00-assistant-atlas-ia-etape-5c-2026-12-22
 
 **Atlas IA, étape 5c : l'agent relie son WhatsApp, y pose ses questions et y reçoit ses pages programmées.** Migration V221.
