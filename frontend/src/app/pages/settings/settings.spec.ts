@@ -62,6 +62,8 @@ describe('Paramètres — menu des rubriques', () => {
     expect(accountant.map((g) => g.label)).toEqual(['Compte']);
     expect(accountant[0].links.map((l) => l.path)).toEqual(['profil', 'preferences', 'securite']);
     expect(settingsGroups(false)[0].links.map((l) => l.path)).toEqual(['profil', 'preferences', 'notifications', 'agenda', 'securite', 'applications-autorisees']);
+    // Chaque membre branche son assistant (SF-29).
+    expect(settingsGroups(false)[1].links.map((l) => l.path)).toEqual(['integrations', 'mcp']);
     const manager = settingsGroups(true);
     expect(manager.map((g) => g.label)).toEqual(['Compte', 'Agence', 'Plateforme']);
     expect(manager[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'abonnement']);
@@ -122,7 +124,7 @@ describe('Paramètres — menu des rubriques', () => {
   it('ne montre pas l’agence à un agent', async () => {
     const el = await shell(['AGENT'], '/p/profil');
     expect(el.querySelector('h1')!.textContent).toContain('compte.');
-    expect(el.querySelectorAll('.set-nav__link').length).toBe(7);
+    expect(el.querySelectorAll('.set-nav__link').length).toBe(8);
     expect(text(el)).not.toContain('Équipe');
     expect(text(el)).toContain('Intégrations');
   });

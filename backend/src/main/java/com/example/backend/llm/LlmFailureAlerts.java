@@ -70,7 +70,7 @@ public class LlmFailureAlerts {
                                             reason
                                                     + " Des fonctions d'Atlas IA ne répondent plus tant"
                                                     + " que ce réglage n'est pas corrigé ou retiré.",
-                                            "/pro/parametres/mcp"));
+                                            "/pro/parametres/mcp?onglet=fournisseur"));
                         }
                     });
             log.warn("Fournisseur d'IA en échec pour {} : {}", orgId, code);

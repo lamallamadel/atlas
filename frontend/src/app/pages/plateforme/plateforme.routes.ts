@@ -24,7 +24,7 @@ export const PLATEFORME_ROUTES: Routes = [
     path: 'mcp',
     loadComponent: () => import('./llm-platform.component').then(m => m.LlmPlatformComponent),
     canActivate: [RoleGuard],
-    data: { animation: 'PlatformMcpPage', roles: ['SUPER_ADMIN'] }
+    data: { animation: 'PlatformMcpPage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
   },
   {
     path: 'moderation',

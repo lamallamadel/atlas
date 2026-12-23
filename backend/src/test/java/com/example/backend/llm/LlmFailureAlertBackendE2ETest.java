@@ -111,7 +111,7 @@ class LlmFailureAlertBackendE2ETest extends BaseBackendE2ETest {
         AgencyAlert alert = alerts.seen.get(0);
         assertThat(alert.agencyOrgIds()).containsExactly(A);
         assertThat(alert.roles()).containsExactly("ADMIN");
-        assertThat(alert.path()).isEqualTo("/pro/parametres/mcp");
+        assertThat(alert.path()).isEqualTo("/pro/parametres/mcp?onglet=fournisseur");
         assertThat(alert.message()).contains("refuse la clé").doesNotContain("sk-agence");
         assertThat(keyByPath.get("/api/assistant/turn")).isEqualTo("sk-agence");
 

@@ -166,12 +166,10 @@ export const routes: Routes = [
           },
           {
             path: 'mcp',
-            loadComponent: () => import('./pages/settings/llm-provider-settings.component').then(m => m.LlmProviderSettingsComponent),
-            canActivate: [RoleGuard],
+            loadComponent: () => import('./pages/settings/mcp-settings.component').then(m => m.McpSettingsComponent),
             data: {
-              roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'],
               title: 'MCP et IA',
-              description: 'Le service d’IA qui répond dans Atlas pour votre agence.'
+              description: 'Atlas depuis Claude ou ChatGPT, et le service d’IA qui répond dans Atlas.'
             }
           },
           {

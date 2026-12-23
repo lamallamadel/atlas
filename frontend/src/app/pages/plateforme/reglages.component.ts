@@ -13,6 +13,7 @@ const LABELS: Readonly<Record<string, { label: string; effect: string }>> = {
   CALENDAR_GOOGLE: { label: 'Google Agenda', effect: 'Sans ces identifiants, la connexion n’est pas proposée aux agents.' },
   CALENDAR_MICROSOFT: { label: 'Outlook', effect: 'Sans ces identifiants, la connexion n’est pas proposée aux agents.' },
   SIGNATURE: { label: 'Retour des signatures DocuSign', effect: 'Sans cette clé, aucun retour de signature n’est accepté.' },
+  MCP: { label: 'Connexion à Claude et ChatGPT (MCP)', effect: 'Sans adresse https publique, les assistants ne peuvent pas joindre Atlas.' },
   REFERRAL: { label: 'Parrainage et partenaires', effect: 'Module fermé tant qu’il n’est pas activé.' },
   ASSISTANT_QUOTA: { label: 'Messages d’Atlas IA par mois', effect: 'Sans plafond par formule, les agences n’ont pas de limite de messages.' },
 };

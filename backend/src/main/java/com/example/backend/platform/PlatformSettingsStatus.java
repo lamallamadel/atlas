@@ -103,6 +103,12 @@ public class PlatformSettingsStatus {
                         "SIGNATURE",
                         docusignKey != null && !docusignKey.isBlank(),
                         List.of("DOCUSIGN_CONNECT_HMAC_KEY")));
+        String mcp = env.getProperty("atlas.mcp.resource-url", "");
+        out.add(
+                new Setting(
+                        "MCP",
+                        mcp.startsWith("https://") && !mcp.contains("localhost"),
+                        List.of("ATLAS_MCP_RESOURCE_URL")));
         out.add(new Setting("REFERRAL", referral.enabled(), List.of("atlas.referral.enabled")));
         // Plafond de messages d'Atlas IA par formule : sans valeur, pas de limite (coût non
         // mesuré).

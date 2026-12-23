@@ -12,7 +12,7 @@ test('administrateur : clé d’IA testée, refusée puis enregistrée, jamais r
     const admin = await connecter(page, 'demo-detroit-directeur');
     const api = apiPour(admin.sub);
 
-    await page.goto('/pro/parametres/mcp');
+    await page.goto('/pro/parametres/mcp?onglet=fournisseur');
     await expect(page.getByRole('heading', { name: 'Fournisseur d’IA' })).toBeVisible();
     await expect(page.getByTestId('llm-current')).toContainText('Atlas (défaut)');
 

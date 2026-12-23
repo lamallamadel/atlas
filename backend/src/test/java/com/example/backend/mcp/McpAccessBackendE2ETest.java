@@ -165,10 +165,7 @@ class McpAccessBackendE2ETest extends McpTestSupport {
                 List.of("/api/v1/dossiers", "/api/v1/me", "/api/v1/owner/mandate-requests")) {
             send(get(path).header(TENANT_HEADER, ORG), admin).andExpect(status().isForbidden());
         }
-        send(
-                        get("/api/public/v1/dossiers/1").header("Authorization", "Bearer a.b.c"),
-                        admin)
-                .andExpect(status().isUnauthorized());
+        send(get("/api/public/v1/annonces"), admin).andExpect(status().isUnauthorized());
         send(
                         post("/api/v1/tasks")
                                 .header(TENANT_HEADER, ORG)

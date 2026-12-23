@@ -24,15 +24,19 @@ describe('Plateforme — fournisseur d’IA par défaut', () => {
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(LlmPlatformComponent);
     fixture.detectChanges();
+    http.expectOne('/api/v1/admin/mcp').flush({ serverUrl: 'https://atlas.example/api/public/mcp/platform', clientId: 'atlas-mcp-platform' });
+    fixture.detectChanges();
     return fixture;
   }
 
-  it('MODERATOR sees no edit form and makes no call', () => {
+  it('un modérateur voit comment brancher son assistant, sans le réglage du fournisseur', () => {
     const fixture = create(['MODERATOR']);
     fixture.detectChanges();
     http.verify();
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
-    expect(text(fixture.nativeElement)).toContain('Réservé à l’équipe plateforme');
+    expect(text(fixture.nativeElement)).toContain('atlas-mcp-platform');
+    expect(text(fixture.nativeElement)).toContain('https://atlas.example/api/public/mcp/platform');
+    expect(text(fixture.nativeElement)).not.toContain('Fournisseur d’IA par défaut');
   });
 
   it('SUPER_ADMIN save shows success and never shows the key', () => {

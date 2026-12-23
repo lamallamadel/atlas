@@ -23,6 +23,11 @@ public class ProtectedResourceMetadataController {
         return m;
     }
 
+    @GetMapping(McpAddresses.PATH + McpAddresses.PLATFORM_SUFFIX + McpAddresses.METADATA_SUFFIX)
+    public Map<String, Object> platform() {
+        return metadata(true, "Atlas Plateforme");
+    }
+
     private Map<String, Object> metadata(boolean platform, String name) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("resource", addresses.resource(platform));

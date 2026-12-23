@@ -37,7 +37,7 @@ import {
     WriteActionDirective,
   ],
   template: `
-    <section class="pro-page ds-form-stack llm-page">
+    <section class="ds-form-stack">
       <ds-card>
         <h2 class="llm-title">Fournisseur d’IA</h2>
         <p class="llm-lead">
@@ -149,7 +149,6 @@ import {
     </section>
   `,
   styles: [`
-    .llm-page { max-width: 720px; }
     .llm-title { margin: 0 0 var(--ds-space-2, 8px); font-size: 1.125rem; font-weight: 600; }
     .llm-lead, .llm-note { color: var(--ds-text-muted); margin: 0 0 var(--ds-space-3, 12px); }
     .llm-current { margin: 0 0 var(--ds-space-3, 12px); }

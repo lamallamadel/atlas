@@ -67,9 +67,11 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
     });
   }
   // Agenda personnel pour tous ; WhatsApp et diffusion des annonces gérés par les managers.
-  const plateforme: SettingsLink[] = [{ path: 'integrations', label: 'Intégrations', icon: 'refresh' }];
-  // MCP et IA (SF-29) : le fournisseur d'IA de l'agence, à l'administrateur et au manager.
-  if (manager) plateforme.push({ path: 'mcp', label: 'MCP et IA', icon: 'code' });
+  // MCP et IA (SF-29) : chaque membre y branche son assistant.
+  const plateforme: SettingsLink[] = [
+    { path: 'integrations', label: 'Intégrations', icon: 'refresh' },
+    { path: 'mcp', label: 'MCP et IA', icon: 'code' },
+  ];
   // Clés d'API et webhooks : elles ouvrent les données de l'agence, donc l'administrateur seul.
   if (admin) {
     plateforme.push({ path: 'api', label: 'Accès API', icon: 'code' });

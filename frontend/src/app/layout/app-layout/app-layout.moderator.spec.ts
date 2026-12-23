@@ -29,7 +29,7 @@ describe('AppLayoutComponent, compte modérateur', () => {
       expect(called).toEqual([]);
 
       const el: HTMLElement = fixture.nativeElement;
-      expect(Array.from(el.querySelectorAll('a[data-nav]')).map((a) => a.getAttribute('data-nav'))).toEqual(['a-traiter', 'moderation', 'signalements']);
+      expect(Array.from(el.querySelectorAll('a[data-nav]')).map((a) => a.getAttribute('data-nav'))).toEqual(['a-traiter', 'moderation', 'signalements', 'mcp-ia']);
       expect(el.querySelector('app-global-search-bar')).toBeNull();
       expect(el.querySelector('app-mobile-bottom-navigation')).toBeNull();
       fixture.destroy();

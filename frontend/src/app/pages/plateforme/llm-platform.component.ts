@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent } from '../../design-system';
+import { DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent, PageHeaderComponent } from '../../design-system';
+import { McpStepsComponent } from '../../components/mcp-steps.component';
+import { McpAssistant, McpConnectionsService, McpPlatformAccess } from '../../services/mcp-connections.service';
+import { MCP_ASSISTANTS } from '../../utils/mcp-view';
 import { AuthService } from '../../services/auth.service';
 import {
   LlmProviderApiService,
@@ -16,26 +19,45 @@ import {
 } from '../../utils/llm-view';
 
 /**
- * Console → MCP et IA : le fournisseur d'IA par défaut, servi à toutes les agences qui n'ont pas
+ * Console → MCP et IA : de quoi consulter la console depuis un assistant (EX-MCP-009), et le fournisseur d'IA par défaut, servi à toutes les agences qui n'ont pas
  * leur propre clé (SF-29, EX-IAF-001). Le serveur teste la clé avant d'enregistrer ; elle ne se relit jamais.
  */
 @Component({
   selector: 'app-llm-platform',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent],
+  imports: [FormsModule, DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent, McpStepsComponent, PageHeaderComponent],
   template: `
-    <section class="pro-page ds-form-stack llm-platform">
-      <ds-card>
+    <div class="pro-page ds-form-stack">
+      <ds-page-header eyebrow="Plateforme" titleBefore="MCP et" titleAccent="IA"
+        description="Consulter la console depuis un assistant, et choisir le service d’IA servi aux agences."></ds-page-header>
+
+      <ds-card [pad]="true">
+        <h2 class="llm-title">La console dans votre assistant</h2>
+        <p class="llm-lead">
+          Ce qui est à traiter, les vérifications et les annonces signalées{{ superAdmin() ? ', les agences et le journal' : '' }} se consultent depuis
+          votre assistant. Les décisions se prennent ici. Chaque consultation est écrite au journal.
+        </p>
+        @if (access(); as a) {
+          <ds-radio-group label="Assistant" name="mcp-platform-assistant" [options]="assistants" [(ngModel)]="assistant"></ds-radio-group>
+          <app-mcp-steps [assistant]="assistant" [serverUrl]="a.serverUrl" [clientId]="a.clientId"></app-mcp-steps>
+        } @else if (accessFailed()) {
+          <p class="llm-error" role="alert">L’adresse de connexion n’a pas pu être lue.</p>
+          <ds-button variant="ghost" (dsClick)="loadAccess()">Réessayer</ds-button>
+        } @else {
+          <ds-skeleton height="96px"></ds-skeleton>
+        }
+      </ds-card>
+
+      @if (superAdmin()) {
+      <ds-card [pad]="true">
         <h2 class="llm-title">Fournisseur d’IA par défaut</h2>
         <p class="llm-lead">
           Ce service répond pour toutes les agences qui n’ont pas apporté leur propre clé. Une agence qui la remplace
           paie sa consommation chez le fournisseur ; les autres utilisent ce défaut.
         </p>
 
-        @if (!superAdmin()) {
-          <p class="llm-note">Réservé à l’équipe plateforme.</p>
-        } @else if (!loaded()) {
+        @if (!loaded()) {
           <ds-skeleton height="96px"></ds-skeleton>
         } @else if (failed()) {
           <p class="llm-error" role="alert">Le réglage actuel n’a pas pu être lu.</p>
@@ -80,11 +102,12 @@ import {
           </form>
         }
       </ds-card>
-    </section>
+      }
+    </div>
   `,
   styles: [`
     .llm-title { margin: 0 0 var(--ds-space-2, 8px); font-size: 1.125rem; font-weight: 600; }
-    .llm-lead, .llm-note { color: var(--ds-text-muted); margin: 0 0 var(--ds-space-3, 12px); }
+    .llm-lead { color: var(--ds-text-muted); margin: 0 0 var(--ds-space-3, 12px); }
     .llm-current { margin: 0 0 var(--ds-space-3, 12px); }
     .llm-form { display: grid; gap: var(--ds-space-3, 12px); }
     .llm-actions { display: flex; gap: var(--ds-space-2, 8px); margin-top: var(--ds-space-3, 12px); }
@@ -113,7 +136,23 @@ export class LlmPlatformComponent implements OnInit {
   baseUrl = '';
   apiKey = '';
 
+  // Consultation de la console depuis un assistant : équipe et modérateurs.
+  private readonly mcp = inject(McpConnectionsService);
+  readonly assistants = MCP_ASSISTANTS.map((a) => ({ ...a }));
+  readonly access = signal<McpPlatformAccess | null>(null);
+  readonly accessFailed = signal(false);
+  assistant: McpAssistant = 'CLAUDE';
+
+  loadAccess(): void {
+    this.accessFailed.set(false);
+    this.mcp.platformAccess().subscribe({
+      next: (a) => this.access.set(a),
+      error: () => this.accessFailed.set(true),
+    });
+  }
+
   ngOnInit(): void {
+    this.loadAccess();
     if (this.superAdmin()) this.load();
   }
 
