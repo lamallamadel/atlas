@@ -170,6 +170,29 @@ Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modè
 - Le contenu d'un fichier est une donnée, jamais une consigne (règle du prompt).
 - Nginx accepte 16 Mo sur cette seule route.
 
+### WhatsApp à l'agent (étape 5c)
+
+- **Liaison** : `POST /api/v1/assistant/whatsapp/link` donne un code de 6 chiffres (haché avec
+  l'agence, 15 min) ; l'agent envoie « ATLAS <code> » depuis son téléphone au numéro de l'agence.
+  `WhatsAppMessageProcessingService` passe d'abord chaque message reçu à `AssistantWhatsApp.onInbound` :
+  le code relie le numéro (expéditeur donné par Meta), un numéro ne sert qu'un membre de l'agence.
+  `GET|DELETE /api/v1/assistant/whatsapp` : état, délier. Lien dans `assistant_whatsapp_link` (V221),
+  avec le rôle d'agence lu dans le jeton à la liaison (et mis à jour à chaque ouverture de la page).
+- **Questions** : un message d'un membre relié n'ouvre aucun dossier ; il est noté sans son texte
+  (`assistant_whatsapp_event`, une fois par identifiant Meta), puis traité après la réponse à Meta
+  dans un autre fil : `AssistantService.ask` exécuté comme une requête du membre (agence, rôle,
+  filtre d'agence et « mes dossiers » sur une session ouverte pour l'occasion). Réponse par WhatsApp
+  (gras `*…*`, liens en adresse complète, 3 800 caractères puis lien vers Atlas). Une carte d'action
+  se confirme dans Atlas. Membre parti (annuaire Keycloak) : lien supprimé, pas de réponse. Module
+  coupé ou agence suspendue : réponse qui le dit. Quota de messages compté comme dans Atlas.
+- **Pages programmées** : case « par WhatsApp » par tâche (409 `WHATSAPP_NOT_LINKED` sans numéro
+  relié). Dans la fenêtre de 24 h : la page entière ; sinon le modèle `atlas_ia_page` approuvé de
+  l'agence (« Bonjour {{1}}, {{2}} est prêt dans Atlas IA : {{3}}. Ouvrir : {{4}} ou répondez… »),
+  et la page entière dès que l'agent répond. `POST /api/v1/assistant/whatsapp/template`
+  (administrateur) crée ce modèle en brouillon ; il part chez Meta depuis Règles et modèles.
+- Envois par `OutboundMessageService` sans dossier (pas de consentement client en jeu), clés
+  d'envoi propres à l'agence.
+
 ### Données
 
 `assistant_conversation` (agence, utilisateur, titre), `assistant_message` (rôle, texte, outils
@@ -201,7 +224,7 @@ réglages des compétences dans `organization_settings`. Module `module.assistan
 | 2. Actions confirmées | Carte de confirmation (message, tâche, rendez-vous, statut), contexte de page, @ | Parcours d'envoi confirmé vert ; aucune écriture sans clic |
 | 3. Accueil et compétences | Page Assistant, 7 compétences, « À traiter aujourd'hui », réglages, quota | Compétences activables par agence |
 | 4. Tâches programmées | Brief du matin, préparation de visite, relances ; notification et e-mail | Premiers briefs jugés utiles |
-| 5. Plus tard | Suggestion au Tab (5a, fait), pièces jointes (5b, fait), WhatsApp à l'agent (5c) | Après usage des étapes 1 à 4 |
+| 5. Plus tard | Suggestion au Tab (5a), pièces jointes (5b), WhatsApp à l'agent (5c) : faits | Après usage des étapes 1 à 4 |
 
 Chaque étape : tests E2E backend (droits, isolation, invariants), Vitest, un parcours Playwright avec
 contrôle d'accessibilité en clair et en sombre.

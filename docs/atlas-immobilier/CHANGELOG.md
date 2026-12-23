@@ -1,3 +1,12 @@
+# Changelog — v1.00-assistant-atlas-ia-etape-5c-2026-12-22
+
+**Atlas IA, étape 5c : l'agent relie son WhatsApp, y pose ses questions et y reçoit ses pages programmées.** Migration V221.
+
+- **Relier son numéro** (page Programmées, carte « Atlas IA sur WhatsApp ») : Atlas affiche un code ; l'agent envoie « ATLAS 123456 » depuis son téléphone au numéro WhatsApp de l'agence, dans les 15 minutes (seul le haché du code est gardé). Le numéro est alors prouvé ; un numéro ne sert qu'un membre de l'agence. « Délier » à tout moment.
+- **Questions par WhatsApp** : les messages d'un membre relié n'ouvrent aucun dossier ; Atlas IA répond avec les droits de son rôle (filtre d'agence, « mes dossiers »), liens en adresse complète, gras WhatsApp. Une carte d'action se confirme toujours dans Atlas (lien vers la conversation). Les questions d'une journée suivent la même conversation. Un message renvoyé par Meta n'est traité qu'une fois ; un membre parti perd son lien.
+- **Pages programmées par WhatsApp** (case par tâche, numéro relié obligatoire) : en entier dans les 24 h qui suivent le dernier message de l'agent ; sinon par le modèle `atlas_ia_page` (une ligne + lien, payant), que l'administrateur prépare en brouillon depuis la carte puis envoie à Meta depuis Règles et modèles. Dès que l'agent répond, la page entière part (gratuit).
+- **Tests** : `AssistantWhatsAppBackendE2ETest` (7, avec commits réels), Vitest (carte, page), parcours 32 (seed `db/e2e/V904`, agence `PARC-WA`).
+
 # Changelog — v0.99-assistant-atlas-ia-etape-5b-2026-12-22
 
 **Atlas IA, étape 5b : joindre un PDF ou des photos à une question ; Claude les lit pour la réponse, rien n'est gardé.** Migration V220.

@@ -163,7 +163,7 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 
 - **Faille à corriger sur `feat/oauth-applications`** (pas encore dans `master`) : un jeton d'application SF-28 est accepté sur `/api/v1/**` avec tous les droits du membre, hors portées. À confirmer par un test qui échoue, puis à corriger avant la fusion de SF-28. Cette faille ne concerne pas `master` aujourd'hui.
 - **Dépendance SF-28** : les lots de connexion MCP attendent la fusion de SF-28 dans `master`. Les fournisseurs d'IA (§ 4.3) ne dépendent pas de SF-28 et peuvent avancer avant.
-- **Migrations** : `V219` et `V220` sont prises sur `master` ; les fournisseurs d’IA utilisent `V221`.
+- **Migrations** : `V219` à `V221` sont prises sur `master` ; les fournisseurs d’IA utilisent `V222`.
 - **Chatgpt** : la documentation d'OpenAI ne dit pas si son ajout de serveur MCP accepte un identifiant client saisi à la main. À vérifier avec un vrai compte avant de figer EX-MCP-001 ; sinon, il faudra l'enregistrement automatique (DCR ou CIMD), à décider à part.
 - **Keycloak** : la version du dépôt est 24.0.5. Les métadonnées MCP (RFC 9728, audience) doivent être vérifiées sur cette version.
 

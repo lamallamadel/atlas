@@ -65,6 +65,7 @@ public class AssistantSchedules {
             String when,
             boolean enabled,
             boolean email,
+            boolean whatsapp,
             boolean available,
             LocalDateTime lastRunAt,
             Long lastConversationId) {}
@@ -80,6 +81,7 @@ public class AssistantSchedules {
     private final AssistantSettings settings;
     private final NotificationService notifications;
     private final PlatformAlertSender mail;
+    private final AssistantWhatsApp whatsApp;
     private final EntitlementService entitlements;
     private final SuspendedOrganizations suspended;
     private final OrgScope orgScope;
@@ -95,6 +97,7 @@ public class AssistantSchedules {
             AssistantSettings settings,
             NotificationService notifications,
             PlatformAlertSender mail,
+            AssistantWhatsApp whatsApp,
             EntitlementService entitlements,
             SuspendedOrganizations suspended,
             OrgScope orgScope,
@@ -108,6 +111,7 @@ public class AssistantSchedules {
         this.settings = settings;
         this.notifications = notifications;
         this.mail = mail;
+        this.whatsApp = whatsApp;
         this.entitlements = entitlements;
         this.suspended = suspended;
         this.orgScope = orgScope;
@@ -137,6 +141,7 @@ public class AssistantSchedules {
                             kind.when(),
                             s.map(AssistantSchedule::isEnabled).orElse(false),
                             s.map(AssistantSchedule::isEmailEnabled).orElse(true),
+                            s.map(AssistantSchedule::isWhatsappEnabled).orElse(false),
                             settings.enabled(kind.skill()),
                             s.map(AssistantSchedule::getLastRunAt).orElse(null),
                             last.map(AssistantScheduleRun::getConversationId).orElse(null)));
@@ -146,8 +151,19 @@ public class AssistantSchedules {
 
     /** Active, coupe, ou choisit l'e-mail d'une tâche ; nom et e-mail repris du jeton. */
     public ScheduleView set(String code, boolean enabled, boolean email) {
+        return set(code, enabled, email, null);
+    }
+
+    /**
+     * Comme {@link #set(String, boolean, boolean)} ; {@code whatsapp} null garde le choix, vrai
+     * demande un numéro relié (409 {@code WHATSAPP_NOT_LINKED}).
+     */
+    public ScheduleView set(String code, boolean enabled, boolean email, Boolean whatsapp) {
         AssistantScheduleKind kind = kind(code);
         String user = user();
+        if (Boolean.TRUE.equals(whatsapp) && !whatsApp.linked(TenantContext.getOrgId(), user)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "WHATSAPP_NOT_LINKED");
+        }
         tx.executeWithoutResult(
                 st -> {
                     AssistantSchedule s =
@@ -163,6 +179,9 @@ public class AssistantSchedules {
                                             });
                     s.setEnabled(enabled);
                     s.setEmailEnabled(email);
+                    if (whatsapp != null) {
+                        s.setWhatsappEnabled(whatsapp);
+                    }
                     s.setUserName(CurrentUser.displayName().orElse(null));
                     s.setUserEmail(CurrentUser.email().orElse(null));
                     schedules.save(s);
@@ -215,7 +234,7 @@ public class AssistantSchedules {
         if (page.isEmpty()) {
             return new RunResult(null, null, "Aucun rendez-vous dans les 24 prochaines heures.");
         }
-        Long conv = deliver(s, "MANUEL:" + System.currentTimeMillis(), page.get(), false);
+        Long conv = deliver(s, "MANUEL:" + System.currentTimeMillis(), page.get(), false, false);
         return new RunResult(conv, page.get().title(), "Page prête dans vos conversations.");
     }
 
@@ -313,14 +332,15 @@ public class AssistantSchedules {
             mark(s, key, null);
             return 0;
         }
-        return deliver(s, key, d.get(), s.isEmailEnabled()) != null ? 1 : 0;
+        return deliver(s, key, d.get(), s.isEmailEnabled(), s.isWhatsappEnabled()) != null ? 1 : 0;
     }
 
     /**
      * Range la page dans une nouvelle conversation de la personne, note l'envoi, puis prévient
      * (notification, e-mail si voulu) une fois tout enregistré. Une clé déjà prise : rien.
      */
-    private Long deliver(AssistantSchedule s, String key, Digest page, boolean email) {
+    private Long deliver(
+            AssistantSchedule s, String key, Digest page, boolean email, boolean byWhatsApp) {
         Long conversationId;
         try {
             conversationId =
@@ -380,6 +400,16 @@ public class AssistantSchedules {
             } catch (RuntimeException e) {
                 log.warn("E-mail de la tâche {} non envoyé : {}", s.getId(), e.getMessage());
             }
+        }
+        if (byWhatsApp) {
+            whatsApp.sendPage(
+                    s.getOrgId(),
+                    s.getUserId(),
+                    conversationId,
+                    page.title(),
+                    s.getKind().whatsappLabel(),
+                    firstLine(page.text()),
+                    page.text());
         }
         return conversationId;
     }

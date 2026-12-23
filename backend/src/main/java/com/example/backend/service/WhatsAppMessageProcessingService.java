@@ -71,6 +71,15 @@ public class WhatsAppMessageProcessingService {
         this.conversationReplies = conversationReplies;
     }
 
+    private com.example.backend.assistant.AssistantWhatsApp assistantWhatsApp;
+
+    /** Atlas IA sur WhatsApp : code de liaison et questions d'un membre relié (étape 5c). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAssistantWhatsApp(
+            com.example.backend.assistant.AssistantWhatsApp assistantWhatsApp) {
+        this.assistantWhatsApp = assistantWhatsApp;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setPitchReplyService(PitchReplyService pitchReplyService) {
         this.pitchReplyService = pitchReplyService;
@@ -123,6 +132,15 @@ public class WhatsAppMessageProcessingService {
         String phoneNumber = message.getFrom();
         String messageContent = extractMessageContent(message);
         LocalDateTime timestamp = parseTimestamp(message.getTimestamp());
+
+        // Un membre de l'agence qui écrit à Atlas IA (ou envoie son code de liaison) : pas de
+        // dossier ouvert, pas de réponse de prospection.
+        if (assistantWhatsApp != null
+                && assistantWhatsApp.onInbound(
+                        orgId, phoneNumber, providerMessageId, message.getType(), messageContent)) {
+            log.info("Message pour Atlas IA traité ({})", providerMessageId);
+            return;
+        }
 
         // « STOP » en réponse à une alerte du portail : on arrête les alertes du numéro, sans
         // ouvrir de dossier pour ce simple désabonnement.

@@ -7,7 +7,7 @@ import { AssistantService } from '../../services/assistant.service';
 
 const brief: AssistantSchedule = {
   kind: 'BRIEF', label: 'Brief du matin', description: 'd', when: 'En semaine à 8 h 00',
-  enabled: true, email: true, available: true, lastRunAt: '2026-12-22T08:00:00', lastConversationId: 9,
+  enabled: true, email: true, whatsapp: false, available: true, lastRunAt: '2026-12-22T08:00:00', lastConversationId: 9,
 };
 const visits: AssistantSchedule = { ...brief, kind: 'VISITES', label: 'Préparer mes visites', enabled: false, lastConversationId: null };
 
@@ -32,6 +32,7 @@ describe('AssistantSchedulesComponent', () => {
       schedules: vi.fn().mockReturnValue(of([brief, visits])),
       setSchedule: vi.fn().mockReturnValue(of({ ...visits, enabled: true })),
       runSchedule: vi.fn().mockReturnValue(of({ conversationId: 12, title: 'Brief', message: 'Page prête dans vos conversations.' })),
+      whatsapp: vi.fn().mockReturnValue(of({ agencyReady: true, agencyNumber: '+212 5 22 00 00 00', linked: false, phone: null, codePending: false, templateStatus: null, canPrepareTemplate: false })),
       get: vi.fn().mockReturnValue(of({ id: 9, title: 'Brief du lundi 21 décembre', messages: [{ role: 'ASSISTANT', content: '**À relancer**\n- [Karim](/pro/dossiers/3) : 5 jours' }] })),
     };
   });
@@ -47,7 +48,7 @@ describe('AssistantSchedulesComponent', () => {
   it('active une tâche et garde l’e-mail choisi', async () => {
     await render();
     fixture.componentInstance.save(visits, true, true);
-    expect(api['setSchedule']).toHaveBeenCalledWith('VISITES', true, true);
+    expect(api['setSchedule']).toHaveBeenCalledWith('VISITES', true, true, undefined);
     expect(fixture.componentInstance.schedules()[1].enabled).toBe(true);
   });
 
@@ -68,5 +69,17 @@ describe('AssistantSchedulesComponent', () => {
     fixture.componentInstance.save(visits, true, true);
     fixture.detectChanges();
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('n’a pas pu être enregistrée');
+  });
+
+  it('la case WhatsApp attend un numéro relié, puis part avec la tâche', async () => {
+    await render();
+    const box = () => Array.from(el().querySelectorAll<HTMLLabelElement>('label.sched-email')).find((l) => l.textContent?.includes('WhatsApp'))!;
+    expect(box().querySelector('input')!.disabled).toBe(true);
+    expect(box().textContent).toContain('reliez d’abord votre WhatsApp');
+
+    fixture.componentInstance.whatsappLinked.set(true);
+    fixture.detectChanges();
+    box().querySelector('input')!.click();
+    expect(api['setSchedule']).toHaveBeenCalledWith('BRIEF', true, true, true);
   });
 });
