@@ -339,7 +339,8 @@ class WhatsAppWebhookControllerTest {
     }
 
     @Test
-    void receiveInboundMessage_NoSignature_ProcessesMessage() throws Exception {
+    void receiveInboundMessage_NoSignature_IsRefusedEvenWithOrgId() throws Exception {
+        // X-Org-Id ne suffit pas : sans signature Meta, un faux message pourrait être « reçu ».
         String payload =
                 createWhatsAppWebhookPayload(
                         "wamid.nosig", "+33612345678", "1234567890", "Test message", "John Doe");
@@ -349,9 +350,10 @@ class WhatsAppWebhookControllerTest {
                                 .header(ORG_ID_HEADER, ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(payload))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().string("Missing signature"));
 
-        assertThat(messageRepository.findAll()).hasSize(1);
+        assertThat(messageRepository.findAll()).isEmpty();
     }
 
     @Test

@@ -2,6 +2,14 @@ spring:
   application:
     name: backend
 
+  # Envois de fichiers : 10 Mo par fichier (photos, documents, logos : chaque service vérifie
+  # aussi sa propre limite), 60 Mo par requête (plusieurs photos d'un coup). Sans ce réglage,
+  # Spring coupe à 1 Mo et répond 500. Nginx laisse passer 60 Mo sur /api/ (infra/nginx.conf).
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 60MB
+
   batch:
     job:
       name: dailyETLJob

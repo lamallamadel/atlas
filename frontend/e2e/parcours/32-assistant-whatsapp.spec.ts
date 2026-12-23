@@ -1,10 +1,11 @@
+import { createHmac } from 'node:crypto';
 import { fauxBrainAssistant } from './faux-brain-assistant';
 import { connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 32 — Agent de l'agence PARC-WA (WhatsApp branché, seed db/e2e/V904) : Atlas IA sur
  * WhatsApp. Il relie son numéro en envoyant depuis son téléphone le code affiché (le message reçu
- * est simulé comme un webhook de Meta), pose une question par WhatsApp, retrouve la réponse dans
+ * est simulé comme un webhook signé de Meta), pose une question par WhatsApp, retrouve la réponse dans
  * ses conversations, coche « par WhatsApp » pour le brief, puis délie le numéro.
  */
 const ORG = 'PARC-WA';
@@ -17,17 +18,24 @@ test('agent : relier son WhatsApp par code, puis questionner Atlas IA par WhatsA
       group: 'Parcours', label: ORG, sub: 'parc-wa-agent', name: 'Nadia Parcours', roles: ['AGENT'], orgId: ORG, email: 'nadia@parc-wa.test',
     } as never);
     const api = apiPour(agent);
-    const recu = (texte: string) => request.post('/api/v1/webhooks/whatsapp/inbound', {
-      headers: { 'X-Org-Id': ORG, 'Content-Type': 'application/json' },
-      data: {
+    // Comme Meta : pas d'X-Org-Id, l'agence vient du numéro qui reçoit, et le corps est signé avec
+    // la clé secrète de l'application (seed V904).
+    const recu = (texte: string) => {
+      const corps = JSON.stringify({
         object: 'whatsapp_business_account',
         entry: [{ id: '1', changes: [{ field: 'messages', value: {
           messaging_product: 'whatsapp',
+          metadata: { display_phone_number: '212522000032', phone_number_id: 'pn-parcours-wa' },
           contacts: [{ profile: { name: 'Nadia' }, wa_id: TELEPHONE }],
           messages: [{ from: TELEPHONE, id: `wamid.parcours-${Date.now()}-${Math.random()}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: texte } }],
         } }] }],
-      },
-    });
+      });
+      const signature = 'sha256=' + createHmac('sha256', 'verification-factice').update(corps).digest('hex');
+      return request.post('/api/v1/webhooks/whatsapp/inbound', {
+        headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': signature },
+        data: corps,
+      });
+    };
 
     // État de départ, même après un passage interrompu : numéro délié, brief coupé.
     await api.raw('DELETE', '/api/v1/assistant/whatsapp');
@@ -39,6 +47,13 @@ test('agent : relier son WhatsApp par code, puis questionner Atlas IA par WhatsA
     const message = carte.getByLabel('Message à envoyer');
     await expect(message).toHaveText(/ATLAS \d{6}/);
     await sansViolationAxe(page, 'main');
+
+    // Un message non signé est refusé, même avec l'identifiant de l'agence : il ne relie rien.
+    const faux = await request.post('/api/v1/webhooks/whatsapp/inbound', {
+      headers: { 'X-Org-Id': ORG, 'Content-Type': 'application/json' },
+      data: { object: 'whatsapp_business_account', entry: [] },
+    });
+    expect(faux.status()).toBe(401);
 
     // Le code part du téléphone de l'agent.
     expect((await recu((await message.textContent())!.trim())).ok()).toBe(true);
