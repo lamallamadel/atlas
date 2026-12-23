@@ -299,7 +299,7 @@ async def _call_llm(prompt: str) -> tuple[dict, str] | None:
                 client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
                 resp = await client.chat.completions.create(
                     model=llm_override.openai_model(settings.openai_model),
-                    temperature=0,
+                    **llm_override.openai_options(0),
                     messages=[{"role": "user", "content": prompt}],
                     response_format={
                         "type": "json_schema",

@@ -25,6 +25,10 @@ public class LlmFailureAlerts {
             Map.of(
                     "LLM_KEY_REFUSED", "Le fournisseur refuse la clé de l'agence.",
                     "LLM_MODEL_REFUSED", "Le fournisseur ne connaît plus le modèle choisi.",
+                    "LLM_MODEL_UNSUITABLE",
+                            "Le modèle choisi ne sait pas faire une partie de ce qu'Atlas demande.",
+                    "LLM_BASE_URL_REFUSED",
+                            "L'adresse du fournisseur mène maintenant à un réseau interdit.",
                     "LLM_CREDIT_EXHAUSTED",
                             "Le compte de l'agence n'a plus de crédit chez le fournisseur.");
 
@@ -62,10 +66,10 @@ public class LlmFailureAlerts {
                                     AgencyAlert.forRoles(
                                             orgId,
                                             Set.of("ADMIN"),
-                                            "Atlas IA est arrêté : clé à vérifier",
+                                            "Fournisseur d'IA de l'agence à vérifier",
                                             reason
-                                                    + " Atlas IA ne répond plus tant que la clé"
-                                                    + " n'est pas remplacée ou retirée.",
+                                                    + " Des fonctions d'Atlas IA ne répondent plus tant"
+                                                    + " que ce réglage n'est pas corrigé ou retiré.",
                                             "/pro/parametres/mcp"));
                         }
                     });

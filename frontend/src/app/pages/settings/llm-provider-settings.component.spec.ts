@@ -57,6 +57,7 @@ describe('Paramètres — fournisseur d’IA', () => {
     cmp.provider = 'ANTHROPIC';
     cmp.model = 'claude-test';
     cmp.apiKey = ' sk-ant-1\n23 ';
+    cmp.transferAccepted = true;
     cmp.submit();
     const req = http.expectOne(URL_LLM);
     expect(req.request.method).toBe('PUT');
@@ -70,6 +71,7 @@ describe('Paramètres — fournisseur d’IA', () => {
     const cmp = fixture.componentInstance;
     cmp.model = 'claude-test';
     cmp.apiKey = 'sk-1';
+    cmp.transferAccepted = true;
     cmp.submit();
     cmp.submit();
     http.expectOne(URL_LLM).flush({ ...OWN, ownedByAgency: true });
@@ -81,11 +83,42 @@ describe('Paramètres — fournisseur d’IA', () => {
     const cmp = fixture.componentInstance;
     cmp.model = 'claude-test';
     cmp.apiKey = 'sk-bad';
+    cmp.transferAccepted = true;
     cmp.submit();
     http.expectOne(URL_LLM).flush({ detail: 'LLM_KEY_REFUSED' }, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
     expect(cmp.error()).toBe('Le fournisseur a refusé cette clé.');
     expect(text(fixture.nativeElement)).toContain('Le fournisseur a refusé cette clé.');
+  });
+
+  it('n’enregistre pas sans l’accord sur l’envoi des données', () => {
+    const fixture = create(['ADMIN'], null);
+    const cmp = fixture.componentInstance;
+    cmp.model = 'claude-test';
+    cmp.apiKey = 'sk-1';
+    cmp.submit();
+    http.verify();
+    expect(cmp.error()).toContain('Acceptez l’envoi des données');
+  });
+
+  it('dit que la lecture a échoué au lieu d’annoncer le défaut d’Atlas, et réessaie', () => {
+    const fixture = create(['ADMIN'], null);
+    fixture.componentInstance.load();
+    http.expectOne(URL_LLM).flush(null, { status: 500, statusText: 'Erreur' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text(el)).toContain('n’a pas pu être lu');
+    expect(text(el)).not.toContain('Atlas (défaut)');
+    fixture.componentInstance.load();
+    http.expectOne(URL_LLM).flush(OWN);
+    fixture.detectChanges();
+    expect(text(el)).toContain('Votre clé');
+  });
+
+  it('montre le réglage sans formulaire à l’équipe plateforme', () => {
+    const fixture = create(['SUPER_ADMIN'], OWN);
+    expect(fixture.nativeElement.querySelector('form')).toBeNull();
+    expect(text(fixture.nativeElement)).toContain('Votre clé');
   });
 
   it('n’affiche pas le formulaire au manager, seulement ce qui sert', () => {

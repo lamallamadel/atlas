@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent } from '../../design-system';
+import { DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { AuthService } from '../../services/auth.service';
-import { agencyRoleOf } from '../../services/agency-role';
 import {
   LlmProviderApiService,
   LlmProviderKind,
@@ -31,6 +30,7 @@ import {
     FormsModule,
     DsButtonComponent,
     DsCardComponent,
+    DsCheckboxComponent,
     DsInputComponent,
     DsRadioGroupComponent,
     DsSkeletonComponent,
@@ -47,6 +47,9 @@ import {
 
         @if (!loaded()) {
           <ds-skeleton height="96px"></ds-skeleton>
+        } @else if (failed()) {
+          <p class="llm-error" role="alert">Le réglage actuel n’a pas pu être lu.</p>
+          <ds-button variant="ghost" (click)="load()">Réessayer</ds-button>
         } @else {
           <p class="llm-current" data-testid="llm-current">
             Service actuel : <strong>{{ sourceLabel() }}</strong>
@@ -95,6 +98,14 @@ import {
                 (ngModelChange)="error.set(null)"
               ></ds-input>
 
+              <ds-checkbox
+                label="J’accepte que les données de l’agence partent chez ce fournisseur"
+                description="Les questions, les messages des clients et les photos lui sont envoyés pour être traités, le plus souvent hors du Maroc."
+                name="llm-transfer"
+                [(ngModel)]="transferAccepted"
+                (ngModelChange)="error.set(null)"
+              ></ds-checkbox>
+
               @if (error(); as msg) {
                 <p class="llm-error" role="alert">{{ msg }}</p>
               }
@@ -139,25 +150,26 @@ import {
   `,
   styles: [`
     .llm-page { max-width: 720px; }
-    .llm-title { margin: 0 0 var(--ds-space-2, 8px); font: var(--ds-font-h3, 600 1.125rem/1.3 sans-serif); }
-    .llm-lead, .llm-note { color: var(--ds-text-muted, #6b6b6b); margin: 0 0 var(--ds-space-3, 12px); }
+    .llm-title { margin: 0 0 var(--ds-space-2, 8px); font-size: 1.125rem; font-weight: 600; }
+    .llm-lead, .llm-note { color: var(--ds-text-muted); margin: 0 0 var(--ds-space-3, 12px); }
     .llm-current { margin: 0 0 var(--ds-space-3, 12px); }
     .llm-form { display: grid; gap: var(--ds-space-3, 12px); }
     .llm-actions, .llm-reset { display: flex; gap: var(--ds-space-2, 8px); flex-wrap: wrap; align-items: center; margin-top: var(--ds-space-3, 12px); }
-    .llm-error { color: var(--ds-danger, #b42318); margin: 0; }
-    .llm-success { color: var(--ds-success, #067647); margin: 0; }
+    .llm-error { color: var(--ds-error); margin: 0; }
+    .llm-success { color: var(--ds-success); margin: 0; }
   `],
 })
 export class LlmProviderSettingsComponent implements OnInit {
   private readonly api = inject(LlmProviderApiService);
   private readonly auth = inject(AuthService);
 
-  readonly admin = computed(() => agencyRoleOf(this.auth) === 'ADMIN');
+  readonly admin = computed(() => this.auth.hasRole('ADMIN'));
   readonly providerOptions = LLM_PROVIDER_OPTIONS.map((o) => ({ value: o.value, label: o.label, description: o.description }));
   readonly providerLabel = providerLabel;
 
   readonly current = signal<LlmProviderView | null>(null);
   readonly loaded = signal(false);
+  readonly failed = signal(false);
   readonly busy = signal(false);
   readonly testing = signal(false);
   readonly saving = signal(false);
@@ -172,8 +184,15 @@ export class LlmProviderSettingsComponent implements OnInit {
   model = '';
   baseUrl = '';
   apiKey = '';
+  transferAccepted = false;
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.loaded.set(false);
+    this.failed.set(false);
     this.api.get().subscribe({
       next: (view) => {
         this.current.set(view);
@@ -184,7 +203,10 @@ export class LlmProviderSettingsComponent implements OnInit {
         }
         this.loaded.set(true);
       },
-      error: () => this.loaded.set(true),
+      error: () => {
+        this.failed.set(true);
+        this.loaded.set(true);
+      },
     });
   }
 
@@ -192,14 +214,19 @@ export class LlmProviderSettingsComponent implements OnInit {
     if (this.busy()) return;
     const req = this.request();
     if (!req) return;
+    if (!this.transferAccepted) {
+      this.error.set('Acceptez l’envoi des données à ce fournisseur pour enregistrer.');
+      return;
+    }
     this.busy.set(true);
     this.saving.set(true);
     this.error.set(null);
     this.success.set(null);
-    this.api.save(req).subscribe({
+    this.api.save({ ...req, transferAccepted: true }).subscribe({
       next: (view) => {
         this.current.set(view);
         this.apiKey = '';
+        this.transferAccepted = false;
         this.success.set('Fournisseur vérifié et enregistré. Atlas IA l’utilise dès maintenant.');
         this.done();
       },

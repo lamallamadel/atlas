@@ -83,7 +83,7 @@ async def _openai(req: ClausesRequest) -> list[str]:
     client = llm_override.openai_client()
     r = await client.chat.completions.create(
         model=llm_override.openai_model(settings.openai_model),
-        temperature=0.1,
+        **llm_override.openai_options(0.1),
         messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": _user(req)}],
         response_format={"type": "json_schema", "json_schema": {"name": "clauses", "strict": True, "schema": SCHEMA}},
     )

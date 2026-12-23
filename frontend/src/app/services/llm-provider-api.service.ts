@@ -20,6 +20,8 @@ export interface LlmProviderRequest {
   model: string;
   baseUrl: string | null;
   apiKey: string;
+  /** Accord de l'agence pour l'envoi de ses données ; exigé à l'enregistrement. */
+  transferAccepted?: boolean;
 }
 
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
@@ -31,7 +33,7 @@ export class LlmProviderApiService {
 
   /** Sans configuration propre, le serveur répond 204 : le corps est alors vide. */
   get(): Observable<LlmProviderView | null> {
-    return this.http.get<LlmProviderView | null>(this.base);
+    return this.http.get<LlmProviderView | null>(this.base, silent());
   }
 
   save(req: LlmProviderRequest): Observable<LlmProviderView> {
@@ -48,7 +50,7 @@ export class LlmProviderApiService {
 
   /** Défaut de la plateforme (SUPER_ADMIN) : lecture, puis enregistrement après test serveur. */
   platformGet(): Observable<LlmProviderView | null> {
-    return this.http.get<LlmProviderView | null>(this.platformBase);
+    return this.http.get<LlmProviderView | null>(this.platformBase, silent());
   }
 
   platformSave(req: LlmProviderRequest): Observable<LlmProviderView> {

@@ -66,4 +66,12 @@ describe('Plateforme — fournisseur d’IA par défaut', () => {
     expect(cmp.error()).toBe('Le fournisseur ne connaît pas ce modèle.');
     expect(cmp.model).toBe('modele-inconnu');
   });
+
+  it('says the read failed instead of claiming no default is set', () => {
+    const fixture = create(['SUPER_ADMIN']);
+    http.expectOne(URL_PLATFORM).flush(null, { status: 500, statusText: 'Erreur' });
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('n’a pas pu être lu');
+    expect(text(fixture.nativeElement)).not.toContain('aucun réglé');
+  });
 });

@@ -32,7 +32,7 @@ class FakeMessages:
         self.calls.append(kwargs)
         if self.error is not None:
             raise self.error
-        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text="pong")])
+        return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text='{"ok": true}')])
 
 
 def _anthropic_with(monkeypatch, messages: FakeMessages) -> None:
@@ -93,7 +93,7 @@ def test_check_openai_compatible_uses_its_model(monkeypatch):
     class FakeCompletions:
         async def create(self, **kwargs):
             calls.append(kwargs)
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="pong"))])
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"ok": true}'))])
 
     fake = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
     monkeypatch.setattr(llm_override, "openai_client", lambda timeout=None, max_retries=None: fake)

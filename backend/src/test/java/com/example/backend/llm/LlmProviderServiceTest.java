@@ -49,7 +49,7 @@ class LlmProviderServiceTest {
     @Test
     void refusesInternalAddress() {
         for (String url : new String[] {"http://api.example.com", "https://localhost", "https://10.0.0.5", "https://169.254.169.254"}) {
-            assertThatThrownBy(() -> service().save(ORG, "admin", new LlmProviderService.SaveRequest(LlmProvider.OPENAI_COMPATIBLE, "m", url, SECRET)))
+            assertThatThrownBy(() -> service().save(ORG, "admin", new LlmProviderService.SaveRequest(LlmProvider.OPENAI_COMPATIBLE, "m", url, SECRET, true)))
                     .isInstanceOfSatisfying(
                             ResponseStatusException.class,
                             e -> {
@@ -87,13 +87,13 @@ class LlmProviderServiceTest {
 
     @Test
     void requiresKeyAndModel() {
-        assertThatThrownBy(() -> service().save(ORG, "admin", new LlmProviderService.SaveRequest(LlmProvider.ANTHROPIC, "m", null, "  ")))
+        assertThatThrownBy(() -> service().save(ORG, "admin", new LlmProviderService.SaveRequest(LlmProvider.ANTHROPIC, "m", null, "  ", true)))
                 .isInstanceOfSatisfying(
                         ResponseStatusException.class,
                         e -> assertThat(e.getReason()).isEqualTo("LLM_KEY_REQUIRED"));
     }
 
     private static LlmProviderService.SaveRequest anthropic(String key) {
-        return new LlmProviderService.SaveRequest(LlmProvider.ANTHROPIC, "claude-test", null, key);
+        return new LlmProviderService.SaveRequest(LlmProvider.ANTHROPIC, "claude-test", null, key, true);
     }
 }

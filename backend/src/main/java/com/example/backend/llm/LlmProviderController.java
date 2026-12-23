@@ -24,7 +24,7 @@ public class LlmProviderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','SUPER_ADMIN')")
     public ResponseEntity<LlmProviderView> current() {
         return service
                 .current(TenantContext.getOrgId())

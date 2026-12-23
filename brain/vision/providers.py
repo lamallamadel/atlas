@@ -54,7 +54,7 @@ async def _analyze_openai(image_url: str | None, image_b64: str | None, content_
     url = image_url or f"data:{content_type};base64,{image_b64}"
     resp = await client.chat.completions.create(
         model=llm_override.openai_model(settings.openai_vision_model or settings.openai_model),
-        temperature=0,
+        **llm_override.openai_options(0),
         messages=[
             {
                 "role": "user",
@@ -176,7 +176,7 @@ async def generate_description(facts: dict, lang: str, short: bool = False) -> t
                 client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
                 resp = await client.chat.completions.create(
                     model=llm_override.openai_model(settings.openai_model),
-                    temperature=0.3,
+                    **llm_override.openai_options(0.3),
                     messages=[{"role": "user", "content": prompt}],
                     response_format={
                         "type": "json_schema",

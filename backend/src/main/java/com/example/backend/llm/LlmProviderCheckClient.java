@@ -33,7 +33,7 @@ public class LlmProviderCheckClient {
         this.mapper = mapper;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
-        factory.setReadTimeout(Duration.ofSeconds(15));
+        factory.setReadTimeout(Duration.ofSeconds(40));
         this.rest = new RestTemplate(factory);
     }
 

@@ -1,5 +1,6 @@
 package com.example.backend.llm;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -44,5 +45,6 @@ class AssistantQuotaOwnKeyTest {
 
         assertThatCode(settings::requireQuota).doesNotThrowAnyException();
         verifyNoInteractions(jdbc);
+        assertThat(settings.usage().limit()).isNull();
     }
 }

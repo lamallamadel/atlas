@@ -253,14 +253,14 @@ public class AssistantSettings {
 
     public Usage usage() {
         String orgId = TenantContext.getOrgId();
-        return new Usage(used(orgId), limit(orgId));
+        return new Usage(used(orgId), ownKey(orgId) ? null : limit(orgId));
     }
 
     /** 429 {@code ASSISTANT_QUOTA_REACHED} quand l'agence a atteint son plafond du mois. */
     public void requireQuota() {
         String orgId = TenantContext.getOrgId();
         // Une agence qui apporte sa propre clé paie sa consommation : pas de plafond d'Atlas (SF-29).
-        if (llmProviders.resolve(orgId).map(s -> s.ownedByAgency()).orElse(false)) {
+        if (ownKey(orgId)) {
             return;
         }
         Integer limit = limit(orgId);
@@ -268,6 +268,10 @@ public class AssistantSettings {
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS, "ASSISTANT_QUOTA_REACHED");
         }
+    }
+
+    private boolean ownKey(String orgId) {
+        return llmProviders.resolve(orgId).map(s -> s.ownedByAgency()).orElse(false);
     }
 
     private long used(String orgId) {

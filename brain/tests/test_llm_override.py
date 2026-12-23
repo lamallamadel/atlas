@@ -126,7 +126,7 @@ def test_middleware_sets_then_clears_selection():
     async def run():
         scope = {
             "type": "http",
-            "headers": [(b"x-llm-provider", b"anthropic"), (b"x-llm-api-key", SECRET.encode())],
+            "headers": [(b"x-api-key", settings.api_key.encode()), (b"x-llm-provider", b"anthropic"), (b"x-llm-api-key", SECRET.encode())],
         }
 
         async def receive():
@@ -155,6 +155,6 @@ def test_headers_never_logged(caplog):
 
 def test_middleware_answers_400_for_unknown_provider():
     with TestClient(app) as client:
-        response = client.get("/health", headers={"X-LLM-Provider": "gemini", "X-LLM-Api-Key": "k"})
+        response = client.get("/health", headers={**HEADERS, "X-LLM-Provider": "gemini", "X-LLM-Api-Key": "k"})
     assert response.status_code == 400
     assert response.json()["code"] == "LLM_PROVIDER_UNKNOWN"

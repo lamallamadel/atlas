@@ -81,7 +81,7 @@ async def run(req: CompleteRequest) -> CompleteResponse:
                 model = llm_override.openai_model(settings.openai_model)
             resp = await client.chat.completions.create(
                 model=model,
-                max_tokens=MAX_TOKENS,
+                max_completion_tokens=MAX_TOKENS,
                 messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
             )
             raw = resp.choices[0].message.content or ""

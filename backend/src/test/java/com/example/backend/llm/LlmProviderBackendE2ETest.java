@@ -33,7 +33,8 @@ class LlmProviderBackendE2ETest extends BaseBackendE2ETest {
 
     private String body(String key) throws Exception {
         return objectMapper.writeValueAsString(
-                Map.of("provider", "ANTHROPIC", "model", "claude-test", "apiKey", key));
+                Map.of("provider", "ANTHROPIC", "model", "claude-test", "apiKey", key,
+                        "transferAccepted", true));
     }
 
     @Test
@@ -74,6 +75,37 @@ class LlmProviderBackendE2ETest extends BaseBackendE2ETest {
                                 .header(TENANT_HEADER, A)
                                 .with(asUser(A, "admin", "ADMIN")))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void savingNeedsTheTransferAgreement() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"provider\":\"ANTHROPIC\",\"model\":\"m\","
+                                                + "\"apiKey\":\"sk-x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("LLM_TRANSFER_REQUIRED"));
+        verify(checkClient, never()).check(any());
+    }
+
+    @Test
+    void platformTeamReadsButDoesNotWrite() throws Exception {
+        mockMvc.perform(
+                        get("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "root", "SUPER_ADMIN")))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(
+                        put("/api/v1/integrations/llm/agency")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "root", "SUPER_ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("sk-x")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

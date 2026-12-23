@@ -37,6 +37,9 @@ import {
           <p class="llm-note">Réservé à l’équipe plateforme.</p>
         } @else if (!loaded()) {
           <ds-skeleton height="96px"></ds-skeleton>
+        } @else if (failed()) {
+          <p class="llm-error" role="alert">Le réglage actuel n’a pas pu être lu.</p>
+          <ds-button variant="ghost" (click)="load()">Réessayer</ds-button>
         } @else {
           <p class="llm-current" data-testid="llm-platform-current">
             Défaut actuel :
@@ -80,13 +83,13 @@ import {
     </section>
   `,
   styles: [`
-    .llm-title { margin: 0 0 var(--ds-space-2, 8px); font: var(--ds-font-h3, 600 1.125rem/1.3 sans-serif); }
-    .llm-lead, .llm-note { color: var(--ds-text-muted, #6b6b6b); margin: 0 0 var(--ds-space-3, 12px); }
+    .llm-title { margin: 0 0 var(--ds-space-2, 8px); font-size: 1.125rem; font-weight: 600; }
+    .llm-lead, .llm-note { color: var(--ds-text-muted); margin: 0 0 var(--ds-space-3, 12px); }
     .llm-current { margin: 0 0 var(--ds-space-3, 12px); }
     .llm-form { display: grid; gap: var(--ds-space-3, 12px); }
     .llm-actions { display: flex; gap: var(--ds-space-2, 8px); margin-top: var(--ds-space-3, 12px); }
-    .llm-error { color: var(--ds-danger, #b42318); margin: 0; }
-    .llm-success { color: var(--ds-success, #067647); margin: 0; }
+    .llm-error { color: var(--ds-error); margin: 0; }
+    .llm-success { color: var(--ds-success); margin: 0; }
   `],
 })
 export class LlmPlatformComponent implements OnInit {
@@ -99,6 +102,7 @@ export class LlmPlatformComponent implements OnInit {
 
   readonly current = signal<LlmProviderView | null>(null);
   readonly loaded = signal(false);
+  readonly failed = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly success = signal<string | null>(null);
@@ -110,7 +114,12 @@ export class LlmPlatformComponent implements OnInit {
   apiKey = '';
 
   ngOnInit(): void {
-    if (!this.superAdmin()) return;
+    if (this.superAdmin()) this.load();
+  }
+
+  load(): void {
+    this.loaded.set(false);
+    this.failed.set(false);
     this.api.platformGet().subscribe({
       next: (view) => {
         this.current.set(view);
@@ -121,7 +130,10 @@ export class LlmPlatformComponent implements OnInit {
         }
         this.loaded.set(true);
       },
-      error: () => this.loaded.set(true),
+      error: () => {
+        this.failed.set(true);
+        this.loaded.set(true);
+      },
     });
   }
 

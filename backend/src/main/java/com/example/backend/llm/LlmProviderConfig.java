@@ -45,6 +45,18 @@ public class LlmProviderConfig extends BaseEntity {
     @Column(name = "verified_at", nullable = false)
     private LocalDateTime verifiedAt;
 
+    /** Accord de l'agence pour l'envoi de ses données au fournisseur (SF-29 § 10). */
+    @Column(name = "transfer_accepted_at")
+    private LocalDateTime transferAcceptedAt;
+
+    public LocalDateTime getTransferAcceptedAt() {
+        return transferAcceptedAt;
+    }
+
+    public void setTransferAcceptedAt(LocalDateTime v) {
+        this.transferAcceptedAt = v;
+    }
+
     /** Dernière alerte « clé en échec » envoyée aux administrateurs. */
     @Column(name = "alerted_at")
     private LocalDateTime alertedAt;

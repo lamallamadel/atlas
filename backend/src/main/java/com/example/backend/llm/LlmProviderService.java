@@ -17,7 +17,20 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class LlmProviderService {
 
-    public record SaveRequest(LlmProvider provider, String model, String baseUrl, String apiKey) {}
+    /** {@code transferAccepted} : l'agence accepte que ses données partent chez ce fournisseur. */
+    public record SaveRequest(
+            LlmProvider provider,
+            String model,
+            String baseUrl,
+            String apiKey,
+            Boolean transferAccepted) {
+
+        /** Sans la clé : une demande journalisée ne doit pas la montrer. */
+        @Override
+        public String toString() {
+            return "SaveRequest[provider=" + provider + ", model=" + model + "]";
+        }
+    }
 
     private final LlmProviderConfigRepository repository;
     private final LlmProviderCheckClient checkClient;
@@ -44,6 +57,10 @@ public class LlmProviderService {
     /** Le test d'abord, hors transaction ; l'enregistrement seulement s'il réussit. */
     public LlmProviderView save(String orgId, String actor, SaveRequest req) {
         LlmSelection candidate = candidate(req);
+        boolean agency = !LlmProviderConfig.PLATFORM_ORG.equals(orgId);
+        if (agency && !Boolean.TRUE.equals(req.transferAccepted())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_TRANSFER_REQUIRED");
+        }
         verify(candidate);
         String baseUrl = candidate.baseUrl();
         LlmProviderConfig row = repository.findByOrgId(orgId).orElseGet(LlmProviderConfig::new);
@@ -54,9 +71,10 @@ public class LlmProviderService {
         row.setApiKey(candidate.apiKey());
         row.setVerifiedAt(LocalDateTime.now());
         row.setAlertedAt(null);
+        row.setTransferAcceptedAt(agency ? LocalDateTime.now() : null);
         row.setUpdatedBy(actor);
         LlmProviderConfig saved = repository.save(row);
-        return view(saved, !LlmProviderConfig.PLATFORM_ORG.equals(orgId));
+        return view(saved, agency);
     }
 
     /** Test seul, sans rien enregistrer (bouton « Tester »). */
@@ -120,7 +138,9 @@ public class LlmProviderService {
         } catch (IllegalArgumentException e) {
             throw refused();
         }
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) {
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+                || uri.getHost() == null
+                || uri.getUserInfo() != null) {
             throw refused();
         }
         if (WebhookTargets.refusal(url, true).isPresent()) {
@@ -134,6 +154,8 @@ public class LlmProviderService {
     }
 
     static HttpStatus refusalStatus(String code) {
-        return "LLM_UNAVAILABLE".equals(code) ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_REQUEST;
+        return "LLM_UNAVAILABLE".equals(code)
+                ? HttpStatus.SERVICE_UNAVAILABLE
+                : HttpStatus.BAD_REQUEST;
     }
 }

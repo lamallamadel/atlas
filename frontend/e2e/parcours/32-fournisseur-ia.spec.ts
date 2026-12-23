@@ -18,8 +18,10 @@ test('administrateur : clé d’IA testée, refusée puis enregistrée, jamais r
 
     await page.getByLabel('Modèle', { exact: true }).fill('claude-sonnet-5-6');
     await page.getByLabel('Clé d’API', { exact: true }).fill('sk-ant-mauvaise');
+    await page.getByRole('checkbox', { name: /J’accepte que les données de l’agence/ }).check({ force: true });
     await page.getByRole('button', { name: 'Tester et enregistrer' }).click();
     await expect(page.getByRole('alert')).toContainText('Le fournisseur a refusé cette clé.');
+    await sansViolationAxe(page, 'main');
 
     await page.getByLabel('Clé d’API', { exact: true }).fill('  sk-ant-bon\n');
     await page.getByRole('button', { name: 'Tester et enregistrer' }).click();

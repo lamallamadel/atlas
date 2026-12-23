@@ -76,7 +76,8 @@ async def json_completion(
         max_tokens=max_tokens,
         messages=[{"role": "user", "content": content}],
         output_config={
-            "effort": settings.anthropic_effort,
+            # Modèle choisi par l'agence : tous n'acceptent pas « effort ».
+            **({} if llm_override.current() else {"effort": settings.anthropic_effort}),
             "format": {"type": "json_schema", "schema": schema},
         },
         **kwargs,
