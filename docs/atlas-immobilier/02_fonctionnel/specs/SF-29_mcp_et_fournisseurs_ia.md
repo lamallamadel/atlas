@@ -165,7 +165,8 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 - **Essai réel** : aucune vraie clé de fournisseur n'a encore été essayée.
 - **Dépendance SF-28** : levée, SF-28 est dans `master`.
 - **Migrations** : `V219` à `V221` sont prises sur `master` ; les fournisseurs d’IA utilisent `V222`.
-- **Chatgpt** : la documentation d'OpenAI ne dit pas si son ajout de serveur MCP accepte un identifiant client saisi à la main. À vérifier avec un vrai compte avant de figer EX-MCP-001 ; sinon, il faudra l'enregistrement automatique (DCR ou CIMD), à décider à part.
+- **ChatGPT** : sa documentation (lue le 2026-12-23) accepte un identifiant client fourni à la main ; elle ne dit pas si un client sans secret convient. À essayer avec un vrai compte (tâche 1 du plan `2026-12-23-connexion-mcp.md`).
+- **Protocole** : la révision MCP `2026-07-28` supprime la poignée de main `initialize` ; le serveur doit accepter les deux époques.
 - **Keycloak** : la version du dépôt est 24.0.5. Les métadonnées MCP (RFC 9728, audience) doivent être vérifiées sur cette version.
 
 ## 13. Décisions
