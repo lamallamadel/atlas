@@ -56,7 +56,8 @@ public class PublicApiRateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String requestUri = request.getRequestURI();
 
-        if (!requestUri.startsWith("/api/public/v1")) {
+        boolean mcp = requestUri.equals("/api/public/mcp");
+        if (!mcp && !requestUri.startsWith("/api/public/v1")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -69,6 +70,12 @@ public class PublicApiRateLimitFilter extends OncePerRequestFilter {
         String owner = null;
         if (apiKeyId != null) {
             owner = "api_key_" + apiKeyId;
+        } else if (mcp && appId != null) {
+            // Une seule connexion sert toute l'agence : un seau par accord, donc par membre.
+            owner =
+                    "mcp_grant_"
+                            + request.getAttribute(
+                                    com.example.backend.oauthapps.OAuthCaller.GRANT_ATTRIBUTE);
         } else if (appId != null) {
             owner = "oauth_app_" + appId + "_" + request.getAttribute("orgId");
         }

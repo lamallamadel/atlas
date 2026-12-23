@@ -52,6 +52,16 @@ public class TenantFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (path.startsWith("/api/public/mcp")) {
+            // Serveur MCP (SF-29) : l'agence est celle de la connexion, jamais un en-tête.
+            try {
+                filterChain.doFilter(request, response);
+            } finally {
+                TenantContext.clear();
+            }
+            return;
+        }
+
         if (path.startsWith("/api/")) {
             String orgId = request.getHeader(ORG_ID_HEADER);
 

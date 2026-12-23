@@ -39,7 +39,10 @@ public class SubscriptionGuard implements HandlerInterceptor {
                     // proposer), lien vers un tableau de bord ; une agence en lecture seule les
                     // garde. Confirmer une carte de l'assistant écrit : voir WRITING_EXCEPTIONS.
                     "/api/v1/assistant",
-                    "/api/v1/analytics/metabase/");
+                    "/api/v1/analytics/metabase/",
+                    // Serveur MCP : lectures en POST ; chaque outil qui écrit vérifie lui-même
+                    // l'abonnement et rend la raison à l'assistant (D-MCP-10).
+                    "/api/public/mcp");
 
     /** Sous un préfixe ouvert, mais écrit : les actions confirmées de l'assistant. */
     private static final List<String> WRITING_EXCEPTIONS = List.of("/api/v1/assistant/actions/");

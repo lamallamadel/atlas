@@ -41,11 +41,25 @@ public class OAuthCallerResolver {
         return azp != null && azp.startsWith(CLIENT_PREFIX) ? Optional.of(azp) : Optional.empty();
     }
 
+    /** Le client du jeton, s'il est un assistant connecté (SF-29) ; sinon vide. */
+    public static Optional<String> assistantClientId(JwtAuthenticationToken auth) {
+        String azp = auth.getToken().getClaimAsString("azp");
+        return azp != null && azp.startsWith(OAuthAppService.MCP_CLIENT_PREFIX)
+                ? Optional.of(azp)
+                : Optional.empty();
+    }
+
     @Transactional
     public OAuthCaller resolve(JwtAuthenticationToken auth, String clientId) {
+        return resolve(auth, clientId, OAuthAppKind.SERVER);
+    }
+
+    @Transactional
+    public OAuthCaller resolve(JwtAuthenticationToken auth, String clientId, OAuthAppKind kind) {
         Jwt jwt = auth.getToken();
         OAuthApp app =
                 apps.findByClientId(clientId)
+                        .filter(a -> a.getKind() == kind)
                         .filter(a -> a.getStatus() == OAuthAppStatus.ACTIVE)
                         .orElseThrow(
                                 () ->
@@ -60,6 +74,10 @@ public class OAuthCallerResolver {
         }
         String username = jwt.getClaimAsString("preferred_username");
         boolean forAgency = username != null && username.startsWith(SERVICE_ACCOUNT_PREFIX);
+        if (forAgency && kind == OAuthAppKind.MCP) {
+            throw new OAuthCaller.Refusal(
+                    401, "OAUTH_TOKEN_INVALID", "Un assistant agit toujours au nom d'un membre.");
+        }
         String subject = forAgency ? null : jwt.getSubject();
         if (!forAgency) {
             if (!app.getOrgId().equals(jwt.getClaimAsString("org_id"))) {
@@ -80,6 +98,12 @@ public class OAuthCallerResolver {
                 new LinkedHashSet<>(OAuthScope.parse(jwt.getClaimAsString("scope")));
         granted.retainAll(app.scopeSet());
         OAuthGrant grant = grant(app, subject, granted, jwt);
+        if (kind == OAuthAppKind.MCP && !grant.scopeSet().containsAll(granted)) {
+            // Le membre a accordé davantage depuis : Keycloak ne met dans le jeton que l'accordé.
+            Set<OAuthScope> wider = new LinkedHashSet<>(grant.scopeSet());
+            wider.addAll(granted);
+            grant.setScopeSet(wider);
+        }
 
         Set<OAuthScope> effective = new LinkedHashSet<>(granted);
         effective.retainAll(grant.scopeSet());

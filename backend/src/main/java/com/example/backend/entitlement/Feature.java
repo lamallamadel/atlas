@@ -45,6 +45,8 @@ public enum Feature {
      * passent aussi par une clé, n'en dépendent pas.
      */
     ADDON_PUBLIC_API("addon.public_api", "API publique : dossiers et webhooks", true),
+    /** Assistants externes (Claude, ChatGPT) reliés à l'agence par le serveur MCP (SF-29). */
+    ADDON_MCP("addon.mcp", "Connexion à Claude et ChatGPT (MCP)", true),
     ADDON_REPORTING_PLUS("addon.reporting_plus", "Reporting avancé", false),
     ADDON_INTEGRATIONS("addon.integrations", "Intégrations", true);
 

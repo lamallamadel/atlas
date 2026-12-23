@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -73,6 +74,8 @@ public class SecurityConfig {
             CorrelationIdFilter correlationIdFilter,
             CsrfCookieFilter csrfCookieFilter,
             ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
+            com.example.backend.mcp.McpAuthenticationFilter mcpAuthenticationFilter,
+            ObjectProvider<com.example.backend.mcp.McpAuthenticationEntryPoint> mcpEntryPoint,
             PublicApiRateLimitFilter publicApiRateLimitFilter)
             throws Exception {
 
@@ -98,6 +101,7 @@ public class SecurityConfig {
                                             .ignoringRequestMatchers(
                                                     "/api/v1/webhooks/**",
                                                     "/api/public/v1/**",
+                                                    "/api/public/mcp/**",
                                                     "/api/v1/portal/**",
                                                     "/api/v1/public/consent/**",
                                                     "/actuator/**",
@@ -170,6 +174,7 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers(
                                                 "/api/public/v1/**",
+                                                "/api/public/mcp/**",
                                                 "/api/v1/portal/**",
                                                 "/api/v1/public/consent/**")
                                         .permitAll()
@@ -184,17 +189,24 @@ public class SecurityConfig {
                 .oauth2ResourceServer(
                         oauth2 ->
                                 oauth2.bearerTokenResolver(webhookAwareBearerTokenResolver())
-                                        .authenticationEntryPoint(
-                                                new BearerTokenAuthenticationEntryPoint())
+                                        .authenticationEntryPoint(entryPoint(mcpEntryPoint))
                                         .jwt(
                                                 jwt ->
                                                         jwt.decoder(jwtDecoder())
                                                                 .jwtAuthenticationConverter(
                                                                         jwtAuthenticationConverter())))
                 .addFilterBefore(apiKeyAuthenticationFilter, BasicAuthenticationFilter.class)
+                .addFilterBefore(mcpAuthenticationFilter, ApiKeyAuthenticationFilter.class)
                 .addFilterAfter(publicApiRateLimitFilter, ApiKeyAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /** Absent des tests en tranche web : l'entrée habituelle suffit alors. */
+    private static org.springframework.security.web.AuthenticationEntryPoint entryPoint(
+            ObjectProvider<com.example.backend.mcp.McpAuthenticationEntryPoint> mcp) {
+        com.example.backend.mcp.McpAuthenticationEntryPoint found = mcp.getIfAvailable();
+        return found != null ? found : new BearerTokenAuthenticationEntryPoint();
     }
 
     @Bean
@@ -633,7 +645,9 @@ public class SecurityConfig {
                         org.springframework.security.oauth2.server.resource.authentication
                                         .JwtAuthenticationToken
                                 jwt
-                && com.example.backend.oauthapps.OAuthCallerResolver.appClientId(jwt).isPresent();
+                && (com.example.backend.oauthapps.OAuthCallerResolver.appClientId(jwt).isPresent()
+                        || com.example.backend.oauthapps.OAuthCallerResolver.assistantClientId(jwt)
+                                .isPresent());
     }
 
     /**
