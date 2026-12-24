@@ -52,7 +52,7 @@ describe('Vitrine — vague 3 : Nouveautés et Intégrations', () => {
     const titles = [...el.querySelectorAll('.ig-card h2')].map(h => h.textContent?.trim());
     expect(titles).toEqual([
       'WhatsApp Business', 'Mubawab', 'Avito Immobilier',
-      'Google Agenda, Outlook, Apple Calendrier', 'API et webhooks', 'Excel et CSV',
+      'Google Agenda, Outlook, Apple Calendrier', 'Twilio', 'API et webhooks', 'Excel et CSV',
     ]);
     const text = el.textContent ?? '';
     expect(text).toContain('Pas encore disponible');

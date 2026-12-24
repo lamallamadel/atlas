@@ -8,7 +8,10 @@ import { CaptureKey } from './captures';
  * Règle : uniquement des fonctions présentes dans le code et qui ne dépendent pas des services d'IA
  * (brain, ml-service). Toutes sont incluses dans chaque palier ; seules les limites changent.
  * Laissés de côté tant qu'ils ne sont pas vérifiés : darija et photos, plafond d'annonces, doublons,
- * rapprochement acheteurs-biens, score. Le flux Mubawab / Avito n'est pas dans le tableau des
+ * rapprochement acheteurs-biens, score. Revue du 2026-12-23 (SFD et master) : les suggestions
+ * d'action sont retirées (mode « mesuré, non affiché » par défaut, NextActionService) ; Atlas IA, MCP,
+ * comptabilité Odoo, domaine propre et signature en ligne restent hors du tableau tant qu'ils ne
+ * sont pas ouverts aux agences. Le flux Mubawab / Avito n'est pas dans le tableau des
  * tarifs (sa lecture dépend des portails) ; la page Fonctions le présente comme un flux, avec son
  * article d'aide.
  */
@@ -30,7 +33,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'annonces',
     title: 'Annonces',
     intro: 'Vos biens en ligne sur le portail Atlas Immobilier, avec la page de votre agence.',
-    rows: ['Annonces et page de l’agence sur le portail Atlas Immobilier', 'Badge Pro Vérifié'],
+    rows: ['Annonces et page de l’agence sur le portail Atlas Immobilier', 'Badge Pro Vérifié', 'Création d’une annonce en cinq étapes, liste avec aperçu ou cartes', 'Logo et couleurs de l’agence sur sa page, ses e-mails et ses documents'],
     help: [
       { label: 'Formation : publier et diffuser une annonce', route: '/biz/formation/publier-une-annonce' },
       { label: 'Diffuser vos annonces sur Mubawab et Avito (flux)', route: '/biz/aide/diffuser-mubawab-avito' },
@@ -40,12 +43,13 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'dossiers',
     title: 'Contacts et dossiers',
     intro: 'Chaque demande devient un dossier qui avance d’étape en étape, avec ses relances et ses visites.',
-    rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads et des annonces depuis Excel ou CSV', 'Suggestions d’action sur les dossiers'],
+    rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads et des annonces depuis Excel ou CSV', 'Fiche dossier : projet du client, échanges et biens qui lui correspondent', 'Appels notés dans le dossier, et appels avec le numéro de l’agence'],
     capture: 'pipeline',
     help: [
       { label: 'Suivre un dossier, du premier contact à la signature', route: '/biz/aide/suivre-un-dossier' },
       { label: 'Ne laisser aucun client sans réponse', route: '/biz/aide/relances-et-visites' },
       { label: 'Voir vos rendez-vous dans votre agenda', route: '/biz/aide/agenda' },
+      { label: 'Noter et passer les appels', route: '/biz/aide/appels' },
     ],
   },
   {
@@ -78,7 +82,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'pilotage',
     title: 'Pilotage',
     intro: 'Ce qui marche, ce qui bloque et où se perdent les dossiers, sans tableur.',
-    rows: ['Tableau de bord et rapports', 'Rapports envoyés par e-mail', 'Gagnés / perdus', 'Parcours des dossiers étape par étape'],
+    rows: ['Tableau de bord et rapports, export CSV et PDF', 'Rapports envoyés par e-mail', 'Gagnés / perdus', 'Parcours des dossiers étape par étape'],
     capture: 'tableau-de-bord',
     help: [{ label: 'Formation : piloter l’agence', route: '/biz/formation/piloter-agence' }],
   },
@@ -93,7 +97,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'donnees',
     title: 'Données et intégrations',
     intro: 'Vos données restent les vôtres : vous les exportez quand vous voulez.',
-    rows: ['Export de vos données', 'Export des leads', 'Accès API et webhooks'],
+    rows: ['Export de vos données', 'Export des leads', 'Accès API et webhooks', 'Applications de l’agence reliées à l’API, autorisations retirables'],
     help: [
       { label: 'Documentation de l’API', route: '/biz/api' },
       { label: 'Abonnement, factures et export des données', route: '/biz/aide/abonnement-et-export' },

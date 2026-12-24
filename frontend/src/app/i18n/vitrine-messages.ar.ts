@@ -231,7 +231,16 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Import des leads': 'استيراد العملاء المحتملين',
   'Import des leads et des annonces depuis Excel ou CSV':
     'استيراد العملاء المحتملين والإعلانات من Excel أو CSV',
-  'Suggestions d’action sur les dossiers': 'اقتراحات إجراءات على الملفات',
+  'Fiche dossier : projet du client, échanges et biens qui lui correspondent':
+    'بطاقة الملف: مشروع العميل، والمراسلات، والعقارات التي تناسبه',
+  'Appels notés dans le dossier, et appels avec le numéro de l’agence':
+    'مكالمات تُسجَّل في الملف، ومكالمات برقم الوكالة',
+  'Création d’une annonce en cinq étapes, liste avec aperçu ou cartes':
+    'إنشاء الإعلان في خمس مراحل، وعرض في قائمة مع معاينة أو في بطاقات',
+  'Logo et couleurs de l’agence sur sa page, ses e-mails et ses documents':
+    'شعار الوكالة وألوانها على صفحتها ورسائلها الإلكترونية ووثائقها',
+  'Applications de l’agence reliées à l’API, autorisations retirables':
+    'تطبيقات الوكالة مربوطة بالواجهة البرمجية، مع أذونات يمكن سحبها',
   'WhatsApp Business par l’API officielle de Meta, dans le dossier client':
     'WhatsApp Business عبر الواجهة البرمجية الرسمية لـ Meta، داخل ملف العميل',
   'Bourse aux mandats et profil de l’agence': 'سوق التفويضات وملف الوكالة التعريفي',
@@ -243,7 +252,7 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Distribution automatique des leads': 'توزيع تلقائي للعملاء المحتملين',
   'Validation des changements d’étape par un manager': 'مصادقة مدير على تغيير المراحل',
   'Règles et modèles d’étapes': 'قواعد ونماذج المراحل',
-  'Tableau de bord et rapports': 'لوحة التحكم والتقارير',
+  'Tableau de bord et rapports, export CSV et PDF': 'لوحة التحكم والتقارير، مع التصدير بصيغتي CSV وPDF',
   'Rapports envoyés par e-mail': 'تقارير تُرسَل بالبريد الإلكتروني',
   'Gagnés / perdus': 'الملفات الناجحة / الخاسرة',
   'Parcours des dossiers étape par étape': 'مسار الملفات مرحلة بمرحلة',
@@ -677,6 +686,10 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Les données d’une agence ne sont visibles que par ses membres : chaque requête est filtrée sur l’agence de la personne connectée.':
     'لا يطّلع على بيانات الوكالة إلا أعضاؤها: كل طلب يُصفّى حسب وكالة الشخص المتصل.',
   'Une connexion qui ne porte aucune agence est refusée.': 'يُرفض كل اتصال لا يرتبط بأي وكالة.',
+  'Pour consulter l’espace d’une agence, l’équipe Atlas Immobilier ouvre un accès motivé, limité à 60 minutes, en lecture seule et inscrit au journal de la plateforme. Un bandeau le signale dans l’espace de l’agence.':
+    'للاطلاع على فضاء وكالة ما، يفتح فريق Atlas Immobilier ولوجًا مُعلَّلًا، محدودًا في 60 دقيقة، للقراءة فقط ومُسجَّلًا في سجل المنصة. ويُنبّه شريط إلى ذلك في فضاء الوكالة.',
+  'Une application reliée à l’agence ne voit que ce que voit la personne qui l’autorise. Chacun retire ses autorisations dans Paramètres → Applications autorisées ; un compte désactivé perd les siennes.':
+    'لا يرى التطبيق المربوط بالوكالة إلا ما يراه الشخص الذي أذن له. ويسحب كل واحد أذوناته من \u2068Paramètres → Applications autorisées\u2069؛ ويفقد الحساب المعطَّل أذوناته.',
   'Des comptes protégés': 'حسابات محمية',
   'La connexion passe par un serveur d’identité dédié, qui gère les mots de passe.':
     'يمر تسجيل الدخول عبر خادم هوية مخصص، يدير كلمات المرور.',
@@ -716,6 +729,37 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Voir l’outil tel qu’il est aujourd’hui': 'شاهدوا المنصة كما هي اليوم',
   'Ce qui change dans Atlas Immobilier, daté : nouvelles fonctions, aide et sécurité.':
     'ما يتغير في Atlas Immobilier، مؤرَّخًا: ميزات جديدة، ومساعدة، وأمان.',
+  'Messages WhatsApp signés, photos jusqu’à 10 Mo': 'رسائل WhatsApp موقَّعة، وصور حتى 10 ميغابايت',
+  'Un message WhatsApp reçu n’est accepté que s’il porte la signature de Meta.':
+    'لا تُقبل رسالة WhatsApp واردة إلا إذا حملت توقيع Meta.',
+  'Photos, documents et logos sont acceptés jusqu’à 10 Mo par fichier ; au-delà, un message clair le dit.':
+    'تُقبل الصور والوثائق والشعارات حتى 10 ميغابايت للملف الواحد؛ وما زاد عن ذلك تُوضّحه رسالة صريحة.',
+  'Des outils de l’agence reliés à Atlas': 'أدوات الوكالة مربوطة بـ Atlas',
+  'L’API crée des leads, ajoute des notes, lit les annonces publiées et les rendez-vous, et prévient vos outils des nouveaux dossiers, messages et rendez-vous.':
+    'تُنشئ الواجهة البرمجية عملاء محتملين، وتضيف ملاحظات، وتقرأ الإعلانات المنشورة والمواعيد، وتُخطر أدواتكم بالملفات والرسائل والمواعيد الجديدة.',
+  'Chaque clé a sa portée (lecture, ou lecture et écriture) et sa limite de requêtes par minute.':
+    'لكل مفتاح نطاقه (قراءة، أو قراءة وكتابة) وحدّه من الطلبات في الدقيقة.',
+  'Un outil développé pour l’agence peut se relier par OAuth : chaque membre l’autorise, puis retire son autorisation quand il veut.':
+    'يمكن لأداة طُوِّرت للوكالة أن تُربط عبر OAuth: يأذن لها كل عضو، ثم يسحب إذنه متى شاء.',
+  'Une annonce en cinq étapes, des rapports en français': 'إعلان في خمس مراحل، وتقارير بالفرنسية',
+  'La création d’une annonce se fait par étapes : Infos de base, Localisation, Caractéristiques, Photos, Description et publication. La saisie est gardée quand on revient à une étape.':
+    'يتم إنشاء الإعلان على مراحل: \u2068Infos de base\u2069، \u2068Localisation\u2069، \u2068Caractéristiques\u2069، \u2068Photos\u2069، \u2068Description et publication\u2069. وتُحفظ المدخلات عند الرجوع إلى مرحلة سابقة.',
+  'Les annonces s’affichent en liste avec aperçu ou en cartes.': 'تُعرض الإعلانات في قائمة مع معاينة أو في بطاقات.',
+  'Les rapports sont en français, à l’écran comme en CSV et en PDF, et les indicateurs sans donnée affichent « — » au lieu de 0.':
+    'التقارير بالفرنسية، على الشاشة وبصيغتي CSV وPDF، والمؤشرات التي لا بيانات لها تعرض «—» بدل 0.',
+  'La bourse aux mandats sur une seule page': 'سوق التفويضات في صفحة واحدة',
+  'Quatre onglets : Bourse, Demandes directes, Mes propositions et Mandats. Le nombre d’un onglet dit ce qui attend l’agence.':
+    'أربعة تبويبات: \u2068Bourse\u2069، \u2068Demandes directes\u2069، \u2068Mes propositions\u2069، \u2068Mandats\u2069. ويدلّ العدد على كل تبويب على ما ينتظر الوكالة.',
+  'La réponse s’écrit à côté de la demande, et un texte commencé est gardé.':
+    'يُكتب الرد بجانب الطلب، ويُحفظ النص الذي بُدئ في كتابته.',
+  'La fiche d’un dossier autour de l’onglet Suivi': 'بطاقة الملف حول تبويب \u2068Suivi\u2069',
+  'En haut, le client, les boutons d’appel et les étapes du dossier, à choisir d’un clic.':
+    'في الأعلى: العميل، وأزرار الاتصال، ومراحل الملف التي تُختار بنقرة واحدة.',
+  'L’onglet Suivi montre le projet du client, les échanges et les biens qui lui correspondent, avec « Envoyer » et « Visite » sur place.':
+    'يعرض تبويب \u2068Suivi\u2069 مشروع العميل، والمراسلات، والعقارات التي تناسبه، مع زرّي «\u2068Envoyer\u2069» و«\u2068Visite\u2069» في المكان نفسه.',
+  'Cinq onglets au lieu de dix : Suivi, Rendez-vous, Compromis et documents, Client et accords, Activité.':
+    'خمسة تبويبات بدل عشرة: \u2068Suivi\u2069، \u2068Rendez-vous\u2069، \u2068Compromis et documents\u2069، \u2068Client et accords\u2069، \u2068Activité\u2069.',
+  'Dossiers': 'الملفات',
   'Accès': 'الولوج',
   'Un refus d’accès qui dit pourquoi': 'رفض الولوج مع ذكر السبب',
   'Quand un compte n’est rattaché à aucune agence ou n’a pas le rôle demandé, la page d’accès refusé en donne la raison.':
@@ -748,8 +792,14 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Messagerie': 'المراسلة',
   'Vos agents écrivent aux clients depuis leur dossier, par l’API officielle de Meta. Les réponses arrivent dans le dossier et l’historique reste dans l’agence.':
     'يراسل وكلاؤكم العملاء من ملفاتهم، عبر الواجهة البرمجية الرسمية لشركة Meta. وتصل الردود إلى الملف ويبقى السجل في الوكالة.',
-  'L’administrateur relie le compte WhatsApp Business de l’agence dans Paramètres → WhatsApp Business.':
-    'يربط المسؤول حساب WhatsApp Business الخاص بالوكالة من \u2068Paramètres → WhatsApp Business\u2069.',
+  'L’administrateur relie le compte WhatsApp Business de l’agence dans Paramètres → Intégrations, carte WhatsApp Business.':
+    'يربط المسؤول حساب WhatsApp Business الخاص بالوكالة من \u2068Paramètres → Intégrations\u2069، بطاقة WhatsApp Business.',
+  'Twilio': 'Twilio',
+  'Téléphonie': 'الهاتف',
+  'Vos agents appellent les clients avec le numéro de l’agence : Atlas fait sonner le téléphone de l’agent, puis appelle le client. L’appel est noté seul dans le dossier.':
+    'يتصل وكلاؤكم بالعملاء برقم الوكالة: يرنّ Atlas هاتف الوكيل أولًا، ثم يتصل بالعميل. وتُسجَّل المكالمة تلقائيًا في الملف.',
+  'L’administrateur relie le compte Twilio de l’agence dans Paramètres → Intégrations, carte Téléphonie.':
+    'يربط المسؤول حساب Twilio الخاص بالوكالة من \u2068Paramètres → Intégrations\u2069، بطاقة \u2068Téléphonie\u2069.',
   'Diffusion d’annonces': 'نشر الإعلانات',
   'Atlas tient à jour un flux de vos annonces publiées, photos comprises, que Mubawab lit régulièrement.':
     'يُحدِّث Atlas باستمرار تدفقًا لإعلاناتكم المنشورة، مع صورها، يقرؤه Mubawab بانتظام.',
@@ -775,15 +825,15 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Vos propres outils': 'أدواتكم الخاصة',
   'Le site de l’agence ou un outil d’automatisation crée des leads dans Atlas, lit les annonces publiées et les rendez-vous, et reçoit les nouveaux dossiers, messages et rendez-vous dès qu’ils arrivent.':
     'يُنشئ موقع الوكالة أو أداة أتمتة عملاء محتملين في Atlas، ويقرأ الإعلانات المنشورة والمواعيد، ويتلقى الملفات والرسائل والمواعيد الجديدة فور وصولها.',
-  'L’administrateur crée une clé et ses webhooks dans Paramètres → Accès API.':
-    'يُنشئ المسؤول مفتاحًا وwebhooks الخاصة به من \u2068Paramètres → Accès API\u2069.',
+  'L’administrateur crée une clé et ses webhooks dans Paramètres → Accès API. Un outil développé pour l’agence peut aussi se relier par OAuth, depuis Paramètres → Applications : chaque membre autorise l’outil, puis retire son autorisation quand il veut.':
+    'يُنشئ المسؤول مفتاحًا وwebhooks الخاصة به من \u2068Paramètres → Accès API\u2069. ويمكن أيضًا لأداة طُوِّرت للوكالة أن تُربط عبر OAuth، من \u2068Paramètres → Applications\u2069: يأذن كل عضو للأداة، ثم يسحب إذنه متى شاء.',
   'Lire la documentation de l’API': 'قراءة توثيق الواجهة البرمجية (بالفرنسية)',
   'Documentation de l’API': 'توثيق الواجهة البرمجية (بالفرنسية)',
   'Accès API et webhooks': 'الوصول إلى الواجهة البرمجية وwebhooks',
   'La publication directe sur Facebook ou Instagram.': 'النشر المباشر على Facebook أو Instagram.',
   'Le lien avec un logiciel de comptabilité.': 'الربط ببرنامج محاسبة.',
-  'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda et vos fichiers Excel ou CSV.':
-    'ما يربطه Atlas Immobilier اليوم: WhatsApp Business، وMubawab، وAvito، وتقويمكم، وملفات Excel أو CSV.',
+  'Ce qu’Atlas Immobilier relie aujourd’hui : WhatsApp Business, Mubawab, Avito, votre agenda, la téléphonie Twilio, l’API et vos fichiers Excel ou CSV.':
+    'ما يربطه Atlas Immobilier اليوم: WhatsApp Business، وMubawab، وAvito، وتقويمكم، وهاتف Twilio، والواجهة البرمجية، وملفات Excel أو CSV.',
   'Vous ne trouvez pas votre réponse ?': 'لم تجدوا جوابكم؟',
   'Écrire à l’équipe Atlas Immobilier': 'راسلوا فريق Atlas Immobilier',
   'Fil d’Ariane': 'مسار التصفح',
