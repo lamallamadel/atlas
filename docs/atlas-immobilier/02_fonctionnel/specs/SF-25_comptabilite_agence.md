@@ -1,7 +1,7 @@
 # SF-25 Comptabilité de l'agence : facturer ses honoraires depuis le dossier et les retrouver dans son logiciel comptable
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Livré : rôle `ACCOUNTANT` (lot 2.0) ; domaine et API des demandes, avoirs et règlements (lot 2.1) ; connexion à Odoo et correspondances par l'API (lot 2.2). Pas encore d'écran ni d'envoi de documents. Module construit d'avril à juin 2027, après le lancement, avec un pilote fin juin (« Intégrations d'abord », décision d'Adel du 2026-12-15). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
+> **Statut** : Brouillon. Livré : rôle `ACCOUNTANT` (lot 2.0) ; domaine et API des demandes, avoirs et règlements (lot 2.1) ; connexion à Odoo et correspondances par l'API (lot 2.2). Pas encore d'écran ni d'envoi de documents. Module construit de fin juillet à fin octobre 2027, après le lancement, avec un pilote fin octobre (D-CPT-13 du 2026-12-24 ; « Intégrations d'abord », décision d'Adel du 2026-12-15, le plaçait d'avril à juin). Décisions D-CPT-01 à 10 prises par Adel le 2026-12-15 ; D-CPT-11 attend un comptable.  
 > **Source de vérité** : Oui (demandes de facture d'honoraires, avoirs, règlements des clients, synchronisation avec le logiciel comptable de l'agence)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
@@ -18,7 +18,7 @@ Quand une vente ou une location aboutit, l'agence doit facturer ses honoraires �
 
 Le logiciel comptable reste maître : il émet la facture légale (numéro, PDF) et génère les écritures du plan comptable marocain (CGNC). Atlas prépare, envoie, suit l'état et ne crée jamais une facture en double, même quand le logiciel est en panne.
 
-Calendrier : phase 0 et domaine en avril 2027, envoi vers Odoo en mai, fiabilité et pilote en juin ; Hisab, copie du PDF et facturation électronique DGI ensuite.
+Calendrier (revu le 2026-12-24) : phase 0 et domaine de fin juillet à fin août 2027, envoi vers Odoo en septembre, fiabilité et pilote en octobre ; Hisab, copie du PDF et facturation électronique DGI ensuite.
 
 ## 2. Acteurs
 
@@ -232,3 +232,4 @@ Agences reliées par logiciel ; factures émises par mois ; délai entre validat
 | D-CPT-10 | Conservation des échanges ; second logiciel | 24 mois ; Hisab, après le pilote Odoo (son API reste à lire) | 2026-12-15 | Adel |
 | D-CPT-11 | TVA des honoraires et comptes CGNC par défaut (3421, 4455, 7124 ou 7127, 5141, 5161) | Proposition : 20 % et ces comptes, en correspondances modifiables | — | À confirmer par un comptable |
 | D-CPT-12 | Nom technique du rôle comptable | `ACCOUNTANT` : jamais `ROLE_PRO`, confiné à son compte et à la comptabilité (`AccountantScope`) | 2026-12-18 | Adel |
+| D-CPT-13 | Calendrier revu | Fin juillet à fin octobre 2027, pilote fin octobre (remplace D-CPT-04) : décalé par les travaux sur l'IA avant le lancement (SF-27) et par le Passeport du bien, construit de mi-juin à mi-juillet 2027 (SF-30, D-PAS-10) | 2026-12-24 | Adel |
