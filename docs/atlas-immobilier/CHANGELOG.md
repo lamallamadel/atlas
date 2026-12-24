@@ -1,3 +1,11 @@
+# Changelog — v1.04-spec-passeport-du-bien-2026-12-24
+
+**Nouvelle spec SF-30, Passeport du bien, et calendrier du module comptable revu.** Documentation seulement : aucune migration, aucun changement de l'application.
+
+- **SF-30** (`specs/SF-30_passeport_du_bien.md`) : des preuves datées par annonce (annonceur, mandat, disponibilité, prix, surface, charges, visites, titre foncier) à la place des badges « Bien vérifié », « Annonce vérifiée » et « Badge Pro Vérifié ». Cinq statuts (Confirmé, Déclaré, Observé, Expiré, Non documenté), disponibilité valable 14 jours et jamais « vendue » à l'expiration, cases « vu » après une visite, comparateur de deux biens, liste « À vérifier avant de vous engager », encadré des limites. 25 exigences, 8 règles, 13 critères d'acceptation ; douze décisions d'Adel du 2026-12-24.
+- **Calendrier** : passeport de mi-juin à mi-juillet 2027, 14 jours réservés aux agences, puis public pour toutes, sans pilote. Les badges actuels restent au lancement.
+- **SF-25** : module comptable de fin juillet à fin octobre 2027, pilote fin octobre (D-CPT-13, remplace D-CPT-04). Exigences, jalons, backlog et registre des changements (CH-019) alignés.
+
 # Changelog — v1.03-vitrine-a-jour-2026-12-23
 
 **La vitrine, les fonctions et le centre d'aide rattrapent la plateforme (comparés aux SFD et à `master`).** Aucune migration, aucun changement de l'application.

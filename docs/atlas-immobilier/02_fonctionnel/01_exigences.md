@@ -47,7 +47,8 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Google Sheets | SHT | SF-22 | Won't au lancement : vague C | EX-SHT-001 à 007 | — |
 | Slack et Microsoft Teams | COL | SF-23 | Won't au lancement : vague C | EX-COL-001 à 007 | — |
 | Notion | NTN | SF-24 | Won't au lancement : vague C | EX-NTN-001 à 006 | — |
-| Comptabilité de l'agence (Odoo, puis Hisab) | CPT | SF-25 | Won't au lancement : avril à juin 2027, pilote fin juin (décidé le 2026-12-15) | EX-CPT-001 à 022 | — |
+| Comptabilité de l'agence (Odoo, puis Hisab) | CPT | SF-25 | Won't au lancement : fin juillet à fin octobre 2027, pilote fin octobre (revu le 2026-12-24, D-CPT-13) | EX-CPT-001 à 022 | — |
+| Passeport du bien (preuves datées, comparateur) | PAS | SF-30 | Won't au lancement : mi-juin à mi-juillet 2027, puis 14 jours réservés aux agences (décidé le 2026-12-24) ; les badges actuels restent au lancement | EX-PAS-001 à 025 | Tout |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
 ## 3. Ce qui reste à faire avant le lancement
