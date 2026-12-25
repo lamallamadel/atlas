@@ -112,3 +112,32 @@ def test_check_openai_compatible_uses_its_model(monkeypatch):
     assert status == 200
     assert body == {"ok": True, "model": "llm-small"}
     assert calls[0]["model"] == "llm-small"
+
+
+def _connection_error(name, cause):
+    """Même forme que les SDK : une erreur de connexion qui garde sa cause."""
+    base = type("APIConnectionError", (Exception,), {})
+    exc = (base if name == "APIConnectionError" else type(name, (base,), {}))("Connection error.")
+    exc.__cause__ = cause
+    return exc
+
+
+def test_check_tells_a_network_failure_from_a_provider_outage(monkeypatch, caplog):
+    failure = _connection_error("APIConnectionError", OSError(-2, f"Name or service not known {SECRET}"))
+    _anthropic_with(monkeypatch, FakeMessages(failure))
+    status, body = _check(_anthropic_headers())
+    assert (status, body["code"]) == (422, "LLM_UNREACHABLE")
+    assert "OSError" in caplog.text and SECRET not in caplog.text
+
+
+def test_check_timeout_stays_a_provider_outage(monkeypatch):
+    _anthropic_with(monkeypatch, FakeMessages(_connection_error("APITimeoutError", None)))
+    status, body = _check(_anthropic_headers())
+    assert (status, body["code"]) == (422, "LLM_UNAVAILABLE")
+
+
+def test_check_connection_never_made_is_a_network_failure(monkeypatch):
+    cause = type("ConnectTimeout", (Exception,), {})()
+    _anthropic_with(monkeypatch, FakeMessages(_connection_error("APITimeoutError", cause)))
+    status, body = _check(_anthropic_headers())
+    assert (status, body["code"]) == (422, "LLM_UNREACHABLE")

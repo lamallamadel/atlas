@@ -108,6 +108,13 @@ describe('Paramètres — fournisseur d’IA', () => {
     expect(text(fixture.nativeElement)).toContain('Le fournisseur a refusé cette clé.');
   });
 
+  it('distingue une clé mal copiée, un réseau coupé et une panne du fournisseur', () => {
+    const message = (detail: string) => llmErrorMessage({ error: { detail } });
+    expect(message('LLM_KEY_INVALID')).toContain('caractère invalide');
+    expect(message('LLM_UNREACHABLE')).toContain('n’arrive pas à joindre');
+    expect(message('LLM_UNAVAILABLE')).toContain('en panne');
+  });
+
   it('n’enregistre pas sans l’accord sur l’envoi des données', () => {
     const fixture = create(['ADMIN'], null);
     const cmp = fixture.componentInstance;
