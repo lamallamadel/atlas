@@ -10,6 +10,14 @@
 #    chaque modification Java, puis relancer avec --build)
 #   Base neuve : docker compose -f docker-compose.stage.yml down -v
 #
+# Migrations : le backend ne les applique pas lui-même (ADR 0007). Sur une base neuve, ou après une
+# nouvelle migration, le backend redémarre en boucle (« Schema validation: missing table »). Avant
+# de le démarrer, depuis la racine du dépôt :
+#   docker compose -f infra/docker-compose.stage.yml up -d postgres
+#   PG_CONTAINER=postgres_stage MIGRATION_DIRS="db/migration db/migration-postgres" \
+#     BACKUP_DIR="$HOME/atlas-stage-sauvegardes" infra/scripts/migrate-postgres.sh migrate
+#   (Git Bash sous Windows : ajouter MSYS_NO_PATHCONV=1 devant la commande)
+#
 # Variables (toutes facultatives, préfixées STAGE_ pour ne pas reprendre les valeurs de
 # production de infra/.env) : STAGE_POSTGRES_PASSWORD, STAGE_KEYCLOAK_ADMIN_PASSWORD,
 # STAGE_SPRING_PROFILES, STAGE_KEYCLOAK_URL…
