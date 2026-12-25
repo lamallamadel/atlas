@@ -7,7 +7,8 @@
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (connexion d'agence)  
-- `docs/atlas-immobilier/02_fonctionnel/specs/SF-18_import_contacts.md` (contrôle des doublons)
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-18_import_contacts.md` (contrôle des doublons)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-31_qualite_des_donnees.md` (doublons, simulation, domaines de messagerie personnelle : EX-QDD-040 à 042)
 
 ## 1. En bref
 

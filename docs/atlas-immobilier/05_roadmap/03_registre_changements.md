@@ -4,7 +4,7 @@
 > **Statut** : Validé  
 > **Source de vérité** : Oui, pour les changements de périmètre, de priorité ou d'organisation décidés depuis le 2026-12-14  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-24  
+> **Dernière vérification** : 2026-12-25  
 > **Dépendances** :  
 - `docs/adr/` (décisions techniques), `02_fonctionnel/01_exigences.md` (priorités), `01_roadmap_jalons.md`
 
@@ -33,3 +33,4 @@ Pour proposer un changement : l'écrire ici avec l'état « Proposé », puis le
 | CH-017 | 2026-12-15 | Module comptable des agences : factures d'honoraires et avoirs émis par le logiciel de chaque agence (Odoo d'abord, Hisab ensuite), règlements saisis dans Atlas, inclus dans `addon.integrations`, nouveau rôle comptable | Adel | Atlas ne numérote jamais une facture ; une facture attend quand le logiciel est en panne ; période clôturée en revue manuelle ; échanges gardés 24 mois ; TVA et comptes à confirmer par un comptable | Accepté | SF-25, architecture du module (pilotage, hors dépôt) |
 | CH-018 | 2026-12-15 | « Intégrations d'abord » : vagues A, B et API publique avant le lancement ; module comptable d'avril à juin 2027 ; vague C décalée à juillet à septembre 2027 (modifie CH-016) | Adel | Le module comptable passe après le lancement (« Avant mars » remplacé le même jour) | Accepté | SF-15, SF-20 à SF-25, jalons, backlog |
 | CH-019 | 2026-12-24 | Passeport du bien : preuves datées à la place des badges « vérifié », construit de mi-juin à mi-juillet 2027, 14 jours réservés aux agences puis mise en service pour toutes, sans pilote ; module comptable décalé à fin juillet à fin octobre 2027 (modifie CH-018) | Adel | Badges actuels gardés au lancement ; contrôle du titre foncier gardé avec un texte qui dit ce qu'il prouve ; « Agence contrôlée par Atlas (RC et ICE) » remplace « vérifié » sur la vitrine | Accepté | SF-30, SF-25, exigences, jalons, backlog |
+| CH-020 | 2026-12-25 | Qualité des données (SF-31) : lot 1 avant le lancement, en janvier 2027 et en premier (doublons de base, import simulé, preuve de consentement, messages de suppression) ; corbeille de 14 jours et fusion de dossiers d'avril à mai 2027 ; une seule spec | Adel | La suppression reste définitive au lancement ; l'import des contacts (SF-18) reprend le contrôle des doublons et la simulation du lot 1 ; l'API publique de la vague B2 est déjà livrée (SF-20, lots 3.1 à 3.5) | Accepté | SF-31, SF-18, SF-21, SF-27, exigences, jalons, backlog |
