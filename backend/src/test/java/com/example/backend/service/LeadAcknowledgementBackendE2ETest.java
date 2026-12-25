@@ -18,6 +18,7 @@ import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.event.PortalLeadCreatedEvent;
+import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.OutboundMessageRepository;
@@ -133,6 +134,12 @@ class LeadAcknowledgementBackendE2ETest extends BaseBackendE2ETest {
                 (List<Map<String, Object>>) m.getPayloadJson().get("components");
         assertThat(components.get(0).get("parameters").toString())
                 .contains("Yasmine", "Appartement Malabata", "Agence du Détroit");
+        assertThat((List<?>) components.get(0).get("parameters"))
+                .as("autant de variables que le modèle fourni")
+                .hasSameSizeAs(
+                        WhatsAppTemplateCatalog.versions(LeadAcknowledgementService.TEMPLATE)
+                                .get(0)
+                                .examples());
     }
 
     @Test

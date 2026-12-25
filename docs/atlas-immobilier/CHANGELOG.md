@@ -1,3 +1,12 @@
+# Changelog — v1.09-modeles-whatsapp-prets-2026-12-25
+
+**Les modèles WhatsApp des messages automatiques sont fournis par Atlas.** Aucune migration.
+
+- *Paramètres → Intégrations* : l'administrateur prépare en un clic le brouillon d'un modèle manquant (accusé de réception, confirmation de visite en français et en arabe, rappel avant signature, pages d'Atlas IA), puis le relit et l'envoie à Meta. Rien ne part chez Meta sans lui ; un modèle existant n'est jamais modifié.
+- L'état est donné langue par langue : un modèle arabe absent n'est plus caché par le français approuvé.
+- **Corrigé** : l'écran *Modèles WhatsApp* appelait `/api/api/whatsapp/templates` et ne pouvait rien charger ni enregistrer.
+- **Corrigé** : modifier un brouillon effaçait les exemples de variables, que Meta exige.
+
 # Changelog — v1.06-messages-ia-et-descriptions-2026-12-25
 
 **Fournisseur d'IA : des refus plus clairs. Descriptions : un texte plus naturel.** Aucune migration.

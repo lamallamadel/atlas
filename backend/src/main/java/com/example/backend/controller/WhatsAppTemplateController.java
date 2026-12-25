@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -94,6 +95,20 @@ public class WhatsAppTemplateController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(WhatsAppTemplateMapper.toResponse(created));
+    }
+
+    public record PrepareRequest(@NotBlank String name) {}
+
+    @PostMapping("/prepare")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Auditable(action = "PREPARE", entityType = "WHATSAPP_TEMPLATE")
+    @Operation(
+            summary = "Prepare an Atlas template",
+            description = "Creates the missing drafts of a template Atlas uses; sends nothing")
+    public ResponseEntity<List<WhatsAppTemplateResponse>> prepareTemplate(
+            @Valid @RequestBody PrepareRequest request) {
+        return ResponseEntity.ok(
+                WhatsAppTemplateMapper.toResponseList(templateService.prepare(request.name())));
     }
 
     @PutMapping("/{id}")

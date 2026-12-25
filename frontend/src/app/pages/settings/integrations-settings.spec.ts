@@ -19,9 +19,9 @@ const MANAGER: Integrations = {
     state: 'CONNECTED', phone: '•••• 2922', sent7d: 12, failed7d: 1,
     lastSentAt: null, lastReceivedAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
     templates: [
-      { name: 'lead_acknowledgement', label: 'Accusé de réception d’un contact', status: 'APPROVED' },
-      { name: 'visit_booking_confirmation', label: 'Confirmation de visite réservée', status: 'PENDING' },
-      { name: 'closing_condition_reminder', label: 'Rappel avant une échéance de signature', status: 'MISSING' },
+      { name: 'lead_acknowledgement', label: 'Accusé de réception d’un contact', language: 'fr', status: 'APPROVED', id: 1 },
+      { name: 'visit_booking_confirmation', label: 'Confirmation de visite réservée', language: 'fr', status: 'PENDING', id: 2 },
+      { name: 'closing_condition_reminder', label: 'Rappel avant une échéance de signature', language: 'fr', status: 'MISSING', id: null },
     ],
   },
   mubawab: feed('MUBAWAB', { state: 'ACTIVE', url: 'https://afroware.app/api/v1/portal/feeds/abc.xml', lastFetchedAt: new Date(Date.now() - 5 * 60_000).toISOString(), fetchCount: 9 }),
@@ -71,6 +71,29 @@ describe('Paramètres — intégrations', () => {
     expect(text(el)).not.toContain('Connecté');
     const link = el.querySelector('a[href="/whatsapp"], a.in-link') as HTMLAnchorElement;
     expect(link.textContent!.trim()).toBe('Connecter WhatsApp Business');
+  });
+
+  it('prépare le brouillon d’un modèle manquant, puis propose de l’envoyer à Meta', async () => {
+    const fixture = await create(MANAGER, 'ADMIN');
+    const el = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(el.querySelectorAll('.in-templates button')) as HTMLButtonElement[];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Préparer le brouillon : Rappel avant une échéance de signature']);
+    buttons[0].click();
+    const req = http.expectOne('/api/whatsapp/templates/prepare');
+    expect(req.request.body).toEqual({ name: 'closing_condition_reminder' });
+    req.flush([]);
+    const [first, second, third] = MANAGER.whatsapp!.templates;
+    http.expectOne('/api/v1/integrations').flush({
+      ...MANAGER, whatsapp: { ...MANAGER.whatsapp!, templates: [first, second, { ...third, status: 'DRAFT', id: 9 }] },
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.in-templates button')).toBeNull();
+    expect(el.querySelector('.in-templates a')!.getAttribute('href')).toBe('/pro/workflow-admin/templates/9');
+  });
+
+  it('ne propose pas à un manager de préparer un modèle', async () => {
+    const el = (await create()).nativeElement as HTMLElement;
+    expect(el.querySelector('.in-templates button, .in-templates a')).toBeNull();
   });
 
   it('renvoie un manager vers l’administrateur pour les clés', async () => {

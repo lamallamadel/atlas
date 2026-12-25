@@ -113,6 +113,9 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
+  /** Exemples de variables du corps, tels qu'enregistrés. */
+  private bodyExample: { body_text: string[][] } | null = null;
+
   loadTemplate(): void {
     if (!this.templateId) return;
     
@@ -129,6 +132,7 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
 
       const body = template.components.find((c: any) => c.type === 'BODY');
       if (body) this.templateForm.patchValue({ bodyText: body.text });
+      this.bodyExample = body?.example ?? null;
 
       const footer = template.components.find((c: any) => c.type === 'FOOTER');
       if (footer) this.templateForm.patchValue({ footerText: footer.text });
@@ -215,6 +219,12 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Meta refuse un modèle à variables sans exemples : on les garde tant qu'ils correspondent au texte. */
+  private keptExample(text: string): { example?: { body_text: string[][] } } {
+    const count = (text.match(/{{\d+}}/g) ?? []).length;
+    return this.bodyExample?.body_text?.[0]?.length === count ? { example: this.bodyExample } : {};
+  }
+
   private buildRequest(): WhatsAppTemplateRequest {
     const formValue = this.templateForm.getRawValue();
     const components: any[] = [];
@@ -223,7 +233,7 @@ export class TemplateEditorComponent implements OnInit, OnDestroy {
       components.push({ type: 'HEADER', format: 'TEXT', text: formValue.headerText });
     }
 
-    components.push({ type: 'BODY', text: formValue.bodyText });
+    components.push({ type: 'BODY', text: formValue.bodyText, ...this.keptExample(formValue.bodyText) });
 
     if (formValue.footerText) {
       components.push({ type: 'FOOTER', text: formValue.footerText });

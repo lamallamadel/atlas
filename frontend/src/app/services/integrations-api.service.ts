@@ -10,8 +10,11 @@ export type FeedKind = 'mubawab' | 'avito' | 'ical';
 export interface WhatsAppTemplateStatus {
   name: string;
   label: string;
+  language: string;
   /** APPROVED, PENDING, REJECTED… ou MISSING quand le modèle n'existe pas. */
   status: string;
+  /** Absent tant que le modèle n'existe pas. */
+  id: number | null;
 }
 
 export interface WhatsAppIntegration {

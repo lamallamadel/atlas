@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -72,7 +73,7 @@ export interface TemplateVersionRequest {
   providedIn: 'root'
 })
 export class WhatsAppTemplateApiService {
-  private apiUrl = `${environment.apiBaseUrl}/api/whatsapp/templates`;
+  private apiUrl = `${environment.apiBaseUrl}/whatsapp/templates`;
 
   constructor(private http: HttpClient) { }
 
@@ -105,6 +106,13 @@ export class WhatsAppTemplateApiService {
     if (filters.searchTerm) params = params.set('searchTerm', filters.searchTerm);
 
     return this.http.get<WhatsAppTemplateResponse[]>(`${this.apiUrl}/search`, { params });
+  }
+
+  /** Brouillons d'un modèle fourni par Atlas, dans chaque langue ; rien n'est envoyé à Meta. */
+  prepareTemplate(name: string): Observable<WhatsAppTemplateResponse[]> {
+    return this.http.post<WhatsAppTemplateResponse[]>(`${this.apiUrl}/prepare`, { name }, {
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   createTemplate(request: WhatsAppTemplateRequest): Observable<WhatsAppTemplateResponse> {

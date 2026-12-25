@@ -15,10 +15,12 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.OrganizationSettings;
 import com.example.backend.entity.OutboundMessageEntity;
+import com.example.backend.entity.WhatsAppProviderConfig;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.MessageChannel;
+import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.AppointmentRepository;
@@ -27,6 +29,7 @@ import com.example.backend.repository.NotificationRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.OutboundMessageRepository;
+import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.AppointmentService;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.example.backend.visits.VisitBookingService.Availability;
@@ -68,6 +71,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private VisitBookingService visits;
     @Autowired private VisitConfirmationService confirmations;
     @Autowired private OrgScope orgScope;
+    @Autowired private WhatsAppProviderConfigRepository whatsAppConfigs;
     @Autowired private AppointmentService appointmentService;
 
     @BeforeEach
@@ -468,6 +472,63 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
         AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
         cancel.setStatus(AppointmentStatus.CANCELLED);
         orgScope.run(ORG, () -> appointmentService.update(appointmentId, cancel));
+    }
+
+    private void whatsApp() {
+        WhatsAppProviderConfig c = new WhatsAppProviderConfig();
+        c.setOrgId(ORG);
+        c.setPhoneNumberId("wa-" + ORG);
+        c.setApiKeyEncrypted("k");
+        c.setApiSecretEncrypted("s");
+        c.setWebhookSecretEncrypted("w");
+        c.setEnabled(true);
+        whatsAppConfigs.save(c);
+    }
+
+    /** Un envoi doit remplir exactement les variables du modèle fourni dans sa langue. */
+    private static void fillsTheTemplate(OutboundMessageEntity m) {
+        Object language = m.getPayloadJson().get("language");
+        List<?> components = (List<?>) m.getPayloadJson().get("components");
+        assertThat((List<?>) ((Map<?, ?>) components.get(0)).get("parameters"))
+                .hasSameSizeAs(
+                        WhatsAppTemplateCatalog.versions(m.getTemplateCode()).stream()
+                                .filter(e -> e.language().equals(language))
+                                .findFirst()
+                                .orElseThrow()
+                                .examples());
+    }
+
+    @Test
+    void whatsAppConfirmationFillsTheTemplateInTheVisitorsLanguage() {
+        open();
+        member("agent-a");
+        whatsApp();
+        Annonce a = annonce("agent-a");
+        int hour = 10;
+        for (String lang : List.of("fr", "ar")) {
+            BookingView v =
+                    visits.book(
+                            a.getId(),
+                            new BookingRequest(
+                                    at(1, hour),
+                                    "Yasmine Bennani",
+                                    "06112233" + hour,
+                                    null,
+                                    true,
+                                    lang),
+                            null,
+                            null,
+                            NOW);
+            VisitBookingEntity b = bookings.findByToken(v.token()).orElseThrow();
+            assertThat(orgScope.as(ORG, () -> confirmations.confirm(b.getId()))).isNull();
+            List<OutboundMessageEntity> sent =
+                    orgScope.as(ORG, () -> outbound.findByDossierId(b.getDossierId()));
+            assertThat(sent).hasSize(1);
+            assertThat(sent.get(0).getChannel()).isEqualTo(MessageChannel.WHATSAPP);
+            assertThat(sent.get(0).getPayloadJson()).containsEntry("language", lang);
+            fillsTheTemplate(sent.get(0));
+            hour++;
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.example.backend.integrations;
 
 import com.example.backend.entity.WhatsAppProviderConfig;
+import com.example.backend.entity.WhatsAppTemplate;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.integrations.IntegrationFeedEntity.Kind;
 import com.example.backend.repository.AnnonceRepository;
@@ -11,11 +12,8 @@ import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityManager;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,17 +38,9 @@ public class IntegrationsService {
     /** Au-delà, un flux lu une fois ne compte plus comme suivi par le portail. */
     static final long ACTIVE_HOURS = 48;
 
-    /** Modèles WhatsApp utilisés par Atlas, avec ce qu'ils servent. */
-    static final Map<String, String> TEMPLATES = new LinkedHashMap<>();
-
-    static {
-        TEMPLATES.put("lead_acknowledgement", "Accusé de réception d'un contact");
-        TEMPLATES.put("visit_booking_confirmation", "Confirmation de visite réservée");
-        TEMPLATES.put("closing_condition_reminder", "Rappel avant une échéance de signature");
-        TEMPLATES.put("atlas_ia_page", "Atlas IA : brief, visites et relances par WhatsApp");
-    }
-
-    public record TemplateView(String name, String label, String status) {}
+    /** Un modèle dans une langue ; {@code id} est nul tant qu'il n'existe pas. */
+    public record TemplateView(
+            String name, String label, String language, String status, Long id) {}
 
     public record WhatsAppView(
             String state,
@@ -190,37 +180,31 @@ public class IntegrationsService {
                 .getSingleResult();
     }
 
-    /** Statut de chaque modèle : approuvé si une version l'est, sinon le plus avancé. */
+    /** État de chaque modèle, langue par langue : un client reçoit celui de la sienne. */
     private List<TemplateView> templates(String orgId) {
-        List<Object[]> rows =
+        List<WhatsAppTemplate> found =
                 em.createQuery(
-                                "select t.name, t.status from WhatsAppTemplate t where t.orgId ="
-                                        + " :org and t.name in :names",
-                                Object[].class)
+                                "select t from WhatsAppTemplate t where t.orgId = :org",
+                                WhatsAppTemplate.class)
                         .setParameter("org", orgId)
-                        .setParameter("names", TEMPLATES.keySet())
                         .getResultList();
-        Map<String, String> best = new LinkedHashMap<>();
-        for (Object[] r : rows) {
-            String name = (String) r[0];
-            String status = String.valueOf(r[1]);
-            best.merge(name, status, (a, b) -> rank(a) >= rank(b) ? a : b);
-        }
-        List<TemplateView> out = new ArrayList<>();
-        TEMPLATES.forEach(
-                (name, label) ->
-                        out.add(new TemplateView(name, label, best.getOrDefault(name, "MISSING"))));
-        return out;
+        return WhatsAppTemplateCatalog.ENTRIES.stream()
+                .map(
+                        e ->
+                                found.stream()
+                                        .filter(
+                                                t ->
+                                                        e.name().equals(t.getName())
+                                                                && e.language()
+                                                                        .equals(t.getLanguage()))
+                                        .findFirst()
+                                        .map(t -> view(e, t.getStatus().name(), t.getId()))
+                                        .orElseGet(() -> view(e, "MISSING", null)))
+                .toList();
     }
 
-    private static int rank(String status) {
-        return switch (status) {
-            case "APPROVED", "ACTIVE" -> 4;
-            case "PENDING" -> 3;
-            case "DRAFT", "PAUSED", "INACTIVE" -> 2;
-            case "REJECTED" -> 1;
-            default -> 0;
-        };
+    private static TemplateView view(WhatsAppTemplateCatalog.Entry e, String status, Long id) {
+        return new TemplateView(e.name(), e.label(), e.language(), status, id);
     }
 
     /** Identifiant du numéro chez Meta : seules les 4 dernières positions s'affichent. */
