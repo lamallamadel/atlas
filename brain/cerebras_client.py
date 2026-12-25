@@ -1,11 +1,12 @@
 """Appels à Cerebras (API compatible OpenAI) partagés par les modules du brain.
 
-Prévu pour le développement : compte Cerebras de développement, données fictives seulement. Coupé par
+Deux usages : le fournisseur choisi par une agence ou la plateforme (SF-29, clé et modèle lus dans
+`llm_override`), ou le moteur du serveur (variables CEREBRAS_*), prévu pour le développement : compte Cerebras de développement, données fictives seulement. Coupé par
 défaut (CEREBRAS_ENABLED=false). La clé est lue dans CEREBRAS_API_KEY, posée dans
 l'environnement et jamais dans le dépôt.
 
 Cerebras est une société américaine et ne publie pas où ses serveurs traitent les requêtes :
-ne pas l'allumer avec des données réelles d'agences (loi 09-08, transfert hors du Maroc).
+ne pas allumer le moteur du serveur avec des données réelles d'agences (loi 09-08, transfert hors du Maroc).
 
 Modèles proposés au compte (21 déc. 2026) :
 - `qwen-3.8-27b` : lit les images, sortie JSON stricte, quotas larges (450 requêtes/minute) ;
@@ -21,6 +22,7 @@ import copy
 import json
 import logging
 
+import llm_override
 from config import settings
 
 logger = logging.getLogger("cerebras-client")
@@ -62,14 +64,28 @@ def to_cerebras_schema(schema: dict) -> dict:
     return walk(copy.deepcopy(schema))
 
 
-def _client(timeout: float):
+def _selected() -> "llm_override.Override | None":
+    """Le choix de la requête en cours, si c'est Cerebras."""
+    ov = llm_override.current()
+    return ov if ov is not None and ov.provider == ENGINE else None
+
+
+def model_name(default: str | None = None) -> str:
+    """Modèle choisi par l'agence ou la plateforme, sinon celui du serveur."""
+    server = default or settings.cerebras_model
+    ov = _selected()
+    return ov.model_or(server) if ov else server
+
+
+def _client(timeout: float, max_retries: int | None = None):
     from openai import AsyncOpenAI  # noqa: PLC0415 (import paresseux : moteur optionnel)
 
+    ov = _selected()
     return AsyncOpenAI(
-        api_key=settings.cerebras_api_key,
+        api_key=ov.api_key if ov else settings.cerebras_api_key,
         base_url=settings.cerebras_base_url,
         timeout=timeout,
-        max_retries=settings.cerebras_max_retries,
+        max_retries=settings.cerebras_max_retries if max_retries is None else max_retries,
     )
 
 
@@ -82,6 +98,7 @@ async def json_completion(
     model: str | None = None,
     max_tokens: int = 8192,
     timeout: float | None = None,
+    max_retries: int | None = None,
 ) -> dict:
     """Envoie un message utilisateur et renvoie le JSON conforme à `schema`."""
     messages: list[dict] = []
@@ -89,12 +106,13 @@ async def json_completion(
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": content})
     extra: dict = {}
-    if settings.cerebras_reasoning_effort:
+    if settings.cerebras_reasoning_effort and not _selected():
         # Passé hors signature : le SDK openai du brain (1.50) ne connaît pas encore ce paramètre.
         extra["extra_body"] = {"reasoning_effort": settings.cerebras_reasoning_effort}
-    client = _client(timeout or settings.vision_timeout_seconds)
+    wait = timeout or settings.vision_timeout_seconds
+    client = _client(wait) if max_retries is None else _client(wait, max_retries)
     resp = await client.chat.completions.create(
-        model=model or settings.cerebras_model,
+        model=model_name(model),
         messages=messages,
         max_completion_tokens=max_tokens,
         response_format={

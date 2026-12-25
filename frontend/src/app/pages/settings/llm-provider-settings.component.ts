@@ -14,6 +14,7 @@ import {
   cleanApiKey,
   currentSourceLabel,
   llmErrorMessage,
+  modelExample,
   providerLabel,
 } from '../../utils/llm-view';
 
@@ -74,7 +75,7 @@ import {
               <ds-input
                 label="Modèle"
                 name="llm-model"
-                placeholder="ex: claude-sonnet-5-6"
+                [placeholder]="modelExample(provider)"
                 [(ngModel)]="model"
                 (ngModelChange)="error.set(null)"
               ></ds-input>
@@ -165,6 +166,7 @@ export class LlmProviderSettingsComponent implements OnInit {
   readonly admin = computed(() => this.auth.hasRole('ADMIN'));
   readonly providerOptions = LLM_PROVIDER_OPTIONS.map((o) => ({ value: o.value, label: o.label, description: o.description }));
   readonly providerLabel = providerLabel;
+  readonly modelExample = modelExample;
 
   readonly current = signal<LlmProviderView | null>(null);
   readonly loaded = signal(false);

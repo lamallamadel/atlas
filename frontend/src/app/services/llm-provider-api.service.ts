@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 /** Fournisseur d'IA qui sert Atlas IA (SF-29). La clé n'est jamais renvoyée. */
-export type LlmProviderKind = 'ANTHROPIC' | 'OPENAI' | 'OPENAI_COMPATIBLE';
+export type LlmProviderKind = 'ANTHROPIC' | 'OPENAI' | 'CEREBRAS' | 'OPENAI_COMPATIBLE';
 
 export interface LlmProviderView {
   provider: LlmProviderKind;

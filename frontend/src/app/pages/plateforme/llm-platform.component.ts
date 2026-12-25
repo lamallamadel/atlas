@@ -15,6 +15,7 @@ import {
   LLM_PROVIDER_OPTIONS,
   cleanApiKey,
   llmErrorMessage,
+  modelExample,
   providerLabel,
 } from '../../utils/llm-view';
 
@@ -81,7 +82,7 @@ import {
               (ngModelChange)="error.set(null)"
             ></ds-radio-group>
 
-            <ds-input label="Modèle" name="llm-platform-model" [(ngModel)]="model" (ngModelChange)="error.set(null)"></ds-input>
+            <ds-input label="Modèle" name="llm-platform-model" [placeholder]="modelExample(provider)" [(ngModel)]="model" (ngModelChange)="error.set(null)"></ds-input>
 
             @if (provider === 'OPENAI_COMPATIBLE') {
               <ds-input label="Adresse du service (https)" name="llm-platform-base-url" [(ngModel)]="baseUrl" (ngModelChange)="error.set(null)"></ds-input>
@@ -122,6 +123,7 @@ export class LlmPlatformComponent implements OnInit {
   readonly superAdmin = computed(() => this.auth.hasRole('SUPER_ADMIN'));
   readonly providerOptions = LLM_PROVIDER_OPTIONS.map((o) => ({ value: o.value, label: o.label, description: o.description }));
   readonly providerLabel = providerLabel;
+  readonly modelExample = modelExample;
 
   readonly current = signal<LlmProviderView | null>(null);
   readonly loaded = signal(false);

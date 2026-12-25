@@ -1,3 +1,11 @@
+# Changelog — v1.05-cerebras-2026-12-25
+
+**Cerebras devient un fournisseur d'IA au choix (SF-29).** Aucune migration.
+
+- *Paramètres → MCP et IA → Fournisseur d'IA* et `/plateforme/mcp` proposent Cerebras : une clé et un modèle, sans adresse à saisir. Comme pour les autres, rien n'est enregistré sans un test réussi, et aucune autre clé ne prend le relais.
+- Le brain réutilise `cerebras_client.py` (schémas adaptés, photos envoyées en entier, nouvel essai quand le quota de la minute est atteint) avec la clé et le modèle choisis, pour toutes les fonctions d'IA. Atlas IA lit aussi les photos jointes ; pas les PDF.
+- Le champ « Modèle » donne un exemple qui correspond au service choisi.
+
 # Changelog — v1.04-spec-passeport-du-bien-2026-12-24
 
 **Nouvelle spec SF-30, Passeport du bien, et calendrier du module comptable revu.** Documentation seulement : aucune migration, aucun changement de l'application.
