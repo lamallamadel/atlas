@@ -64,6 +64,7 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 | ID | Exigence | État |
 |---|---|---|
 | EX-MCP-006 | Une agence en lecture seule faute d'abonnement refuse les écritures. L'assistant reçoit la raison dans la réponse de l'outil, pas une erreur 402 qu'il prendrait pour une panne (D-MCP-10). | Fait |
+| EX-MCP-012 | Un manager ou un administrateur liste l'équipe (`equipe` : identifiant, nom, rôle, sans coordonnées) et confie un dossier (`attribuer_dossier`), avec le même historique et la même notification qu'à l'écran. Un membre absent de l'équipe est refusé, même si l'annuaire ne répond pas. | Fait |
 | EX-MCP-007 | Les réponses ne contiennent ni téléphone ni e-mail de client, comme pour l'assistant à l'écran. | Fait |
 
 ### 4.2 Connexion MCP de la plateforme
@@ -183,6 +184,7 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 | D-MCP-08 | Activation | Par l'administrateur, un assistant à la fois ; le couper retire aussitôt tous les accès | 2026-12-23 | Adel |
 | D-MCP-09 | Comptable | Pas de connexion dans la première version | 2026-12-23 | Adel |
 | D-MCP-10 | Agence en lecture seule | La raison du refus est rendue à l'assistant | 2026-12-23 | Adel |
+| D-MCP-11 | Attribuer un dossier depuis un assistant | Manager et administrateur seulement ; nouvelle portée `dossiers.assign`, que chaque membre accorde en se reconnectant ; le client n'est pas prévenu | 2026-12-25 | Adel |
 
 ## 14. Ordre de travail
 

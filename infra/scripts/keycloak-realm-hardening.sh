@@ -225,6 +225,7 @@ scope_id() {
 for entry in \
     'dossiers.read|${atlasScopeDossiersRead}' \
     'dossiers.write|${atlasScopeDossiersWrite}' \
+    'dossiers.assign|${atlasScopeDossiersAssign}' \
     'annonces.read|${atlasScopeAnnoncesRead}' \
     'appointments.read|${atlasScopeAppointmentsRead}' \
     'appointments.write|${atlasScopeAppointmentsWrite}' \
