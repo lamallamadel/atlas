@@ -1,10 +1,17 @@
-# Changelog — v1.06-spec-qualite-des-donnees-2026-12-25
+# Changelog — v1.07-spec-qualite-des-donnees-2026-12-25
 
 **Nouvelle spec SF-31, Qualité des données.** Documentation seulement : aucune migration, aucun changement de l'application.
 
 - **SF-31** (`specs/SF-31_qualite_des_donnees.md`) : simulation de chaque import avant écriture (créées, complétées, ignorées, refusées), parcours leads aligné sur celui des annonces, « Compléter » au lieu d'« Écraser » ; téléphone normalisé et e-mail comparés partout, fusion de deux dossiers ; corbeille de 14 jours pour dossiers et annonces, effacement 09-08 immédiat ; preuve de consentement dans la langue affichée, imports sans consentement ; domaines de messagerie personnelle pour HubSpot. 27 exigences, 11 règles, 19 critères d'acceptation ; décisions d'Adel du 2026-12-25 (CH-020).
 - **Calendrier** : lot 1 avant le lancement, en janvier 2027 et en premier ; corbeille et fusion d'avril à mai 2027 ; domaines personnels avec SF-21.
 - **Alignements** : SF-18 (R-CTC-02 renvoie à SF-31 : l'import CSV ne compare aujourd'hui que le téléphone tel qu'il est saisi), SF-21, SF-27, exigences, jalons, backlog, registre (CH-020). L'API publique de la vague B2 est notée livrée (SF-20, lots 3.1 à 3.5) dans les exigences, le backlog et SF-15.
+
+# Changelog — v1.06-messages-ia-et-descriptions-2026-12-25
+
+**Fournisseur d'IA : des refus plus clairs. Descriptions : un texte plus naturel.** Aucune migration.
+
+- **Test d'une clé** : trois messages au lieu d'un seul « ne répond pas ». `LLM_KEY_INVALID` (400) : la clé collée contient un caractère invalide, souvent invisible ; `LLM_UNREACHABLE` (503) : Atlas n'arrive pas à joindre le fournisseur (réseau, DNS) ; `LLM_UNAVAILABLE` (503) : le fournisseur est en panne ou trop lent. Le journal du brain note le type de la cause, jamais son texte.
+- **Descriptions par l'IA** : la longueur suit le nombre de faits (2 ou 3 phrases pour une fiche courte, 8 au plus) et s'exprime en phrases : avec un nombre de mots, un modèle qui réfléchit les compte un par un et n'a plus de place pour répondre ; les rubriques vides ne sont plus envoyées et les faits portent un nom français. Le prix n'est plus donné au modèle : il change sans la description.
 
 # Changelog — v1.05-cerebras-2026-12-25
 

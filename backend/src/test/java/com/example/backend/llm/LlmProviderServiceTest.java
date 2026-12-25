@@ -114,6 +114,27 @@ class LlmProviderServiceTest {
                         e -> assertThat(e.getReason()).isEqualTo("LLM_KEY_REQUIRED"));
     }
 
+    @Test
+    void refusesKeyWithInvisibleOrAccentedCharacter() {
+        for (String key : new String[] {"sk-\u200babc", "sk-abc\u00e9", "\u2022\u2022\u2022", "sk-\u0007abc"}) {
+            assertThatThrownBy(() -> service().save(ORG, "admin", anthropic(key)))
+                    .isInstanceOfSatisfying(
+                            ResponseStatusException.class,
+                            e -> {
+                                assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                                assertThat(e.getReason()).isEqualTo("LLM_KEY_INVALID");
+                            });
+        }
+        verify(checkClient, never()).check(any());
+    }
+
+    @Test
+    void networkFailureIsAnOutageNotARefusal() {
+        assertThat(LlmProviderService.refusalStatus("LLM_UNREACHABLE"))
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(LlmProviderService.refusalStatus("LLM_KEY_REFUSED")).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     private static LlmProviderService.SaveRequest anthropic(String key) {
         return new LlmProviderService.SaveRequest(LlmProvider.ANTHROPIC, "claude-test", null, key, true);
     }

@@ -27,13 +27,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   LLM_MODEL_REQUIRED: 'Indiquez le modèle à utiliser.',
   LLM_BASE_URL_REQUIRED: 'Indiquez l’adresse du service.',
   LLM_BASE_URL_REFUSED: 'Adresse refusée : il faut une adresse https publique.',
+  LLM_KEY_INVALID: 'Cette clé contient un caractère invalide, parfois invisible. Recopiez-la depuis le site du fournisseur.',
   LLM_KEY_REFUSED: 'Le fournisseur a refusé cette clé.',
   LLM_MODEL_REFUSED: 'Le fournisseur ne connaît pas ce modèle.',
   LLM_MODEL_UNSUITABLE: 'Ce modèle ne convient pas : Atlas a besoin de réponses structurées et d’outils.',
   LLM_HOST_UNKNOWN: 'Adresse introuvable. Vérifiez-la.',
   LLM_TRANSFER_REQUIRED: 'Acceptez l’envoi des données à ce fournisseur pour enregistrer.',
   LLM_CREDIT_EXHAUSTED: 'Ce compte n’a plus de crédit chez le fournisseur.',
-  LLM_UNAVAILABLE: 'Le fournisseur ne répond pas. Rien n’a été enregistré, réessayez plus tard.',
+  LLM_UNREACHABLE: 'Atlas n’arrive pas à joindre le fournisseur : la connexion a échoué avant l’essai de la clé. Rien n’a été enregistré, réessayez dans un instant.',
+  LLM_UNAVAILABLE: 'Le fournisseur est en panne ou trop lent. Rien n’a été enregistré, réessayez plus tard.',
   LLM_NOT_SELECTED: 'Aucun fournisseur n’est choisi.',
 };
 
