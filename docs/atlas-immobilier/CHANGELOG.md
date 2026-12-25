@@ -1,3 +1,10 @@
+# Changelog — v1.07-suivi-des-envois-exact-2026-12-25
+
+**Suivi des envois : le graphique des échecs montre les vrais chiffres.** Aucune migration.
+
+- Les échecs par jour et par code d'erreur sont comptés en base ; le graphique répartissait jusqu'ici les totaux au hasard.
+- Un échec sans code compte aussi (`UNKNOWN`), dans les deux graphiques. Titres et axes en français.
+
 # Changelog — v1.06-messages-ia-et-descriptions-2026-12-25
 
 **Fournisseur d'IA : des refus plus clairs. Descriptions : un texte plus naturel.** Aucune migration.

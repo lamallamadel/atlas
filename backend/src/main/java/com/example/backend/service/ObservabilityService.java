@@ -22,6 +22,9 @@ public class ObservabilityService {
     private static final long DLQ_ALERT_THRESHOLD = 100L;
     private static final int RECENT_DLQ_LIMIT = 10;
 
+    /** Échec dont le fournisseur n'a donné aucun code. */
+    private static final String NO_CODE = "UNKNOWN";
+
     private final OutboundMessageRepository messageRepository;
     private final OutboundAttemptRepository attemptRepository;
     private final RateLimitTierRepository rateLimitTierRepository;
@@ -155,7 +158,7 @@ public class ObservabilityService {
         for (Object[] row : failuresByError) {
             String errorCode = (String) row[0];
             Long count = (Long) row[1];
-            errorCodeMap.put(errorCode != null ? errorCode : "UNKNOWN", count);
+            errorCodeMap.merge(errorCode != null ? errorCode : NO_CODE, count, Long::sum);
         }
         metrics.setFailuresByErrorCode(errorCodeMap);
 
@@ -170,6 +173,15 @@ public class ObservabilityService {
             trendData.add(point);
         }
         metrics.setFailureTrend(trendData);
+
+        Map<String, Map<String, Long>> trendByCode = new HashMap<>();
+        for (Object[] row : messageRepository.countFailuresTrendByDateAndErrorCode(from)) {
+            String code = row[1] != null ? (String) row[1] : NO_CODE;
+            trendByCode
+                    .computeIfAbsent(code, c -> new TreeMap<>())
+                    .merge(row[0].toString(), (Long) row[2], Long::sum);
+        }
+        metrics.setFailureTrendByErrorCode(trendByCode);
 
         long totalMessages =
                 messageRepository.countByStatusAndCreatedAtAfter(OutboundMessageStatus.SENT, from)
