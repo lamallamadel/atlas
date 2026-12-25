@@ -1,3 +1,10 @@
+# Changelog — v1.06-messages-ia-et-descriptions-2026-12-25
+
+**Fournisseur d'IA : des refus plus clairs. Descriptions : un texte plus naturel.** Aucune migration.
+
+- **Test d'une clé** : trois messages au lieu d'un seul « ne répond pas ». `LLM_KEY_INVALID` (400) : la clé collée contient un caractère invalide, souvent invisible ; `LLM_UNREACHABLE` (503) : Atlas n'arrive pas à joindre le fournisseur (réseau, DNS) ; `LLM_UNAVAILABLE` (503) : le fournisseur est en panne ou trop lent. Le journal du brain note le type de la cause, jamais son texte.
+- **Descriptions par l'IA** : la longueur suit le nombre de faits (2 ou 3 phrases pour une fiche courte, 8 au plus) et s'exprime en phrases : avec un nombre de mots, un modèle qui réfléchit les compte un par un et n'a plus de place pour répondre ; les rubriques vides ne sont plus envoyées et les faits portent un nom français. Le prix n'est plus donné au modèle : il change sans la description.
+
 # Changelog — v1.05-cerebras-2026-12-25
 
 **Cerebras devient un fournisseur d'IA au choix (SF-29).** Aucune migration.

@@ -27,12 +27,24 @@ MODEL_REFUSED = ("LLM_MODEL_REFUSED", "Le modèle demandé n'existe pas chez ce 
 CREDIT_EXHAUSTED = ("LLM_CREDIT_EXHAUSTED", "Le compte n'a plus de crédit chez ce fournisseur.")
 UNSUITABLE = ("LLM_MODEL_UNSUITABLE", "Ce modèle ne convient pas aux fonctions d'Atlas.")
 UNAVAILABLE = ("LLM_UNAVAILABLE", "Le fournisseur ne répond pas pour le moment. Réessayez plus tard.")
+UNREACHABLE = ("LLM_UNREACHABLE", "Atlas n'arrive pas à joindre le fournisseur. Réessayez dans un instant.")
 NOT_SELECTED = ("LLM_NOT_SELECTED", "Aucun fournisseur à tester.")
+
+
+def _unreachable(exc: Exception) -> bool:
+    """Connexion impossible (réseau, DNS). Un délai dépassé une fois connecté vient du fournisseur."""
+    names = {c.__name__ for c in type(exc).__mro__}
+    never_connected = type(exc.__cause__).__name__ == "ConnectTimeout"
+    return "APIConnectionError" in names and ("APITimeoutError" not in names or never_connected)
 
 
 def classify(exc: Exception) -> tuple[str, str]:
     """Traduit une erreur du SDK en code Atlas, sans jamais recopier la clé."""
-    logger.warning("Test de fournisseur en échec : %s", type(exc).__name__)
+    cause = exc.__cause__
+    # Les types seulement : le texte d'une erreur peut recopier la clé.
+    logger.warning(
+        "Test de fournisseur en échec : %s%s", type(exc).__name__, f" ({type(cause).__name__})" if cause else ""
+    )
     code = llm_override.failure_code(exc)
     for known in (KEY_REFUSED, MODEL_REFUSED, CREDIT_EXHAUSTED, UNSUITABLE):
         if code == known[0]:
@@ -40,7 +52,7 @@ def classify(exc: Exception) -> tuple[str, str]:
     unreadable = isinstance(exc, (json.JSONDecodeError, claude_client.ClaudeError, cerebras_client.CerebrasError))
     if unreadable or getattr(exc, "status_code", None) in (400, 422):
         return UNSUITABLE
-    return UNAVAILABLE
+    return UNREACHABLE if _unreachable(exc) else UNAVAILABLE
 
 
 PROBE_TOKENS = 1000

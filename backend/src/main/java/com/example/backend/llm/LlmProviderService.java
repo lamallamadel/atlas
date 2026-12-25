@@ -95,6 +95,10 @@ public class LlmProviderService {
         if (key.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_KEY_REQUIRED");
         }
+        // Un caractère invisible ou accentué ne passe pas dans l'en-tête envoyé au fournisseur.
+        if (!key.chars().allMatch(c -> c > ' ' && c < 127)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_KEY_INVALID");
+        }
         if (model.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_MODEL_REQUIRED");
         }
@@ -154,7 +158,7 @@ public class LlmProviderService {
     }
 
     static HttpStatus refusalStatus(String code) {
-        return "LLM_UNAVAILABLE".equals(code)
+        return "LLM_UNAVAILABLE".equals(code) || "LLM_UNREACHABLE".equals(code)
                 ? HttpStatus.SERVICE_UNAVAILABLE
                 : HttpStatus.BAD_REQUEST;
     }
