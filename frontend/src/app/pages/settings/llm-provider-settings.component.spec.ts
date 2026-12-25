@@ -68,6 +68,21 @@ describe('Paramètres — fournisseur d’IA', () => {
     expect(cmp.apiKey).toBe('');
   });
 
+  it('propose Cerebras avec un exemple de modèle et sans adresse à saisir', () => {
+    const fixture = create(['ADMIN'], { ...OWN, provider: 'CEREBRAS', model: 'qwen-3.8-27b' });
+    const cmp = fixture.componentInstance;
+    expect(text(fixture.nativeElement)).toContain('Cerebras, modèle qwen-3.8-27b');
+    expect(cmp.modelExample('CEREBRAS')).toContain('qwen-3.8-27b');
+    expect(cmp.modelExample('OPENAI')).toBe('');
+    expect(text(fixture.nativeElement)).not.toContain('Adresse du service');
+    cmp.apiKey = 'csk-1';
+    cmp.baseUrl = 'https://reste-d-un-autre-choix.example.com';
+    cmp.transferAccepted = true;
+    cmp.submit();
+    const req = http.expectOne(URL_LLM);
+    expect(req.request.body).toMatchObject({ provider: 'CEREBRAS', model: 'qwen-3.8-27b', baseUrl: null });
+  });
+
   it('ne renvoie pas deux fois pendant un enregistrement en cours', () => {
     const fixture = create(['ADMIN'], null);
     const cmp = fixture.componentInstance;

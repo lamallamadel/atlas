@@ -202,12 +202,9 @@ def to_openai(system: str, messages: list[Message]) -> list[dict]:
 
 
 async def _openai_like(req: TurnRequest, name: str) -> TurnResponse:
-    from openai import AsyncOpenAI  # noqa: PLC0415 (moteur optionnel)
-
     if name == "cerebras":
-        client = AsyncOpenAI(api_key=settings.cerebras_api_key, base_url=settings.cerebras_base_url,
-                             timeout=TIMEOUT_SECONDS, max_retries=settings.cerebras_max_retries)
-        model = settings.cerebras_model
+        client = cerebras_client._client(TIMEOUT_SECONDS)
+        model = cerebras_client.model_name()
     else:
         client = llm_override.openai_client(timeout=TIMEOUT_SECONDS, max_retries=1)
         model = llm_override.openai_model(settings.openai_model)
@@ -228,7 +225,8 @@ async def run(req: TurnRequest) -> TurnResponse:
     name = engine()
     if name is None:
         raise LlmUnavailable("aucun moteur")
-    if name == "cerebras" and any(m.attachments for m in req.messages):
+    # Le moteur du serveur est réservé au développement : aucun fichier. Choisi, il lit les photos.
+    if name == "cerebras" and llm_override.current() is None and any(m.attachments for m in req.messages):
         raise AttachmentUnsupported("cerebras")
     try:
         result = await (_anthropic(req) if name == "anthropic" else _openai_like(req, name))

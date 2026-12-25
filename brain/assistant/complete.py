@@ -70,12 +70,9 @@ async def run(req: CompleteRequest) -> CompleteResponse:
             )
             raw = "".join(b.text for b in resp.content if b.type == "text")
         else:
-            from openai import AsyncOpenAI  # noqa: PLC0415 (moteur optionnel)
-
             if name == "cerebras":
-                client = AsyncOpenAI(api_key=settings.cerebras_api_key, base_url=settings.cerebras_base_url,
-                                     timeout=TIMEOUT_SECONDS, max_retries=0)
-                model = settings.cerebras_model
+                client = cerebras_client._client(TIMEOUT_SECONDS, 0)
+                model = cerebras_client.model_name()
             else:
                 client = llm_override.openai_client(timeout=TIMEOUT_SECONDS, max_retries=0)
                 model = llm_override.openai_model(settings.openai_model)

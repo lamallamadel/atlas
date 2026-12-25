@@ -58,7 +58,17 @@ moins de 100 000 tokens). Pour 50 agences (environ 20 000 photos, 10 000 message
 par mois, hypothèses), de l'ordre de 10 à 20 $ par mois. Estimation à vérifier sur la console après
 un mois d'usage.
 
-## Cerebras, pour le développement
+## Cerebras choisi à l'écran (SF-29)
+
+Cerebras est un choix de *Paramètres → MCP et IA → Fournisseur d'IA* (agence) et de `/plateforme/mcp`
+(défaut de la plateforme) : une clé et un modèle, sans adresse. Le brain passe par `cerebras_client.py`,
+qui adapte les schémas et envoie les photos en entier ; ne pas utiliser « Service compatible OpenAI »
+pour Cerebras. Les variables `CEREBRAS_*` ci-dessous ne comptent alors pas, sauf l'adresse et le nombre
+d'essais. Atlas IA lit les photos jointes si le modèle le peut, jamais les PDF. Avec `gpt-oss-120b`,
+les photos ne sont pas analysées. Les données partent chez une société américaine : l'agence l'accepte
+à l'enregistrement ; pour le défaut de la plateforme, c'est à Atlas d'en répondre (CNDP).
+
+## Cerebras, moteur du serveur pour le développement
 
 Compte Cerebras de développement (21 décembre 2026), API compatible OpenAI (`https://api.cerebras.ai/v1`),
 appelée par `brain/cerebras_client.py` avec le SDK `openai` déjà

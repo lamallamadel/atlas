@@ -19,12 +19,14 @@ import socket
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-PROVIDERS = {"anthropic", "openai", "openai_compatible"}
+PROVIDERS = {"anthropic", "openai", "openai_compatible", "cerebras"}
 # Les deux fournisseurs compatibles OpenAI partagent le moteur « openai » : seule l'adresse change.
 ENGINE_BY_PROVIDER = {
     "anthropic": "anthropic",
     "openai": "openai",
     "openai_compatible": "openai",
+    # Même protocole, mais ses propres règles (schémas, photos) : voir cerebras_client.
+    "cerebras": "cerebras",
 }
 OPENAI_FAMILY = {"openai", "openai_compatible"}
 REDACTED = "***"
