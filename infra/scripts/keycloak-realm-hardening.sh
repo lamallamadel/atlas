@@ -215,9 +215,12 @@ fi
 # Applications privées d'agence (SF-28) : chaque client créé par Atlas peut demander ces portées.
 # Le texte de l'écran de consentement est une clé du thème atlas (messages_fr|ar|en.properties),
 # donc traduit ; il est remis à jour sur une portée déjà créée. offline_access existe déjà.
+# Pas d'awk : l'image de Keycloak ne le fournit pas.
 scope_id() {
     "$KCADM" get client-scopes -r "$REALM" --fields id,name --format csv --noquotes 2>/dev/null \
-        | awk -F, -v n="$1" '$2 == n { print $1 }'
+        | while IFS=, read -r id name; do
+            if [ "$name" = "$1" ]; then printf '%s\n' "$id"; fi
+        done
 }
 for entry in \
     'dossiers.read|${atlasScopeDossiersRead}' \
