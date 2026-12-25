@@ -38,7 +38,7 @@ Aujourd'hui aucun modèle de langage n'est allumé en production : le rapprochem
 
 **Exclu :**
 
-- La corbeille et les règles de doublons par objet : hors IA, à traiter dans une spec produit à part.
+- La corbeille et les règles de doublons par objet : hors IA, traitées par SF-31 (`SF-31_qualite_des_donnees.md`).
 - Les agents créés à partir d'une phrase : pas avant l'été 2027.
 - Ollama sur le serveur : le code reste, coupé (pas de carte graphique).
 - Les actions d'écriture de l'assistant : lecture seule au lancement.
