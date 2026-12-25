@@ -60,6 +60,27 @@ class LlmProviderServiceTest {
         verify(checkClient, never()).check(any());
     }
 
+    /** Adresse connue du brain : celle qu'on enverrait est ignorée. */
+    @Test
+    void cerebrasNeedsNoAddress() {
+        when(repository.findByOrgId(ORG)).thenReturn(Optional.empty());
+        when(repository.save(any(LlmProviderConfig.class))).thenAnswer(i -> i.getArgument(0));
+
+        LlmProviderView view =
+                service()
+                        .save(
+                                ORG,
+                                "admin",
+                                new LlmProviderService.SaveRequest(
+                                        LlmProvider.CEREBRAS, "qwen-3.8-27b", "https://autre.example.com", SECRET, true));
+
+        ArgumentCaptor<LlmSelection> sent = ArgumentCaptor.forClass(LlmSelection.class);
+        verify(checkClient).check(sent.capture());
+        assertThat(sent.getValue().provider()).isEqualTo(LlmProvider.CEREBRAS);
+        assertThat(sent.getValue().baseUrl()).isNull();
+        assertThat(view.baseUrl()).isNull();
+    }
+
     @Test
     void failedCheckKeepsPreviousConfig() {
         org.mockito.Mockito.doThrow(new LlmProviderRefusal("LLM_MODEL_REFUSED")).when(checkClient).check(any());

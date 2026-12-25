@@ -1,10 +1,18 @@
-# Changelog — v1.05-spec-qualite-des-donnees-2026-12-25
+# Changelog — v1.06-spec-qualite-des-donnees-2026-12-25
 
 **Nouvelle spec SF-31, Qualité des données.** Documentation seulement : aucune migration, aucun changement de l'application.
 
 - **SF-31** (`specs/SF-31_qualite_des_donnees.md`) : simulation de chaque import avant écriture (créées, complétées, ignorées, refusées), parcours leads aligné sur celui des annonces, « Compléter » au lieu d'« Écraser » ; téléphone normalisé et e-mail comparés partout, fusion de deux dossiers ; corbeille de 14 jours pour dossiers et annonces, effacement 09-08 immédiat ; preuve de consentement dans la langue affichée, imports sans consentement ; domaines de messagerie personnelle pour HubSpot. 27 exigences, 11 règles, 19 critères d'acceptation ; décisions d'Adel du 2026-12-25 (CH-020).
 - **Calendrier** : lot 1 avant le lancement, en janvier 2027 et en premier ; corbeille et fusion d'avril à mai 2027 ; domaines personnels avec SF-21.
 - **Alignements** : SF-18 (R-CTC-02 renvoie à SF-31 : l'import CSV ne compare aujourd'hui que le téléphone tel qu'il est saisi), SF-21, SF-27, exigences, jalons, backlog, registre (CH-020). L'API publique de la vague B2 est notée livrée (SF-20, lots 3.1 à 3.5) dans les exigences, le backlog et SF-15.
+
+# Changelog — v1.05-cerebras-2026-12-25
+
+**Cerebras devient un fournisseur d'IA au choix (SF-29).** Aucune migration.
+
+- *Paramètres → MCP et IA → Fournisseur d'IA* et `/plateforme/mcp` proposent Cerebras : une clé et un modèle, sans adresse à saisir. Comme pour les autres, rien n'est enregistré sans un test réussi, et aucune autre clé ne prend le relais.
+- Le brain réutilise `cerebras_client.py` (schémas adaptés, photos envoyées en entier, nouvel essai quand le quota de la minute est atteint) avec la clé et le modèle choisis, pour toutes les fonctions d'IA. Atlas IA lit aussi les photos jointes ; pas les PDF.
+- Le champ « Modèle » donne un exemple qui correspond au service choisi.
 
 # Changelog — v1.04-spec-passeport-du-bien-2026-12-24
 

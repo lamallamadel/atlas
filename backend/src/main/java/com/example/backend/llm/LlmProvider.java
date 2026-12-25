@@ -4,5 +4,7 @@ package com.example.backend.llm;
 public enum LlmProvider {
     ANTHROPIC,
     OPENAI,
-    OPENAI_COMPATIBLE
+    OPENAI_COMPATIBLE,
+    /** Adresse connue du brain : l'agence ne saisit que sa clé et le modèle. */
+    CEREBRAS
 }

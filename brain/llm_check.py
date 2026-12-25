@@ -12,6 +12,7 @@ import logging
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+import cerebras_client
 import claude_client
 import llm_override
 from security import verify_api_key
@@ -36,7 +37,7 @@ def classify(exc: Exception) -> tuple[str, str]:
     for known in (KEY_REFUSED, MODEL_REFUSED, CREDIT_EXHAUSTED, UNSUITABLE):
         if code == known[0]:
             return known
-    unreadable = isinstance(exc, (json.JSONDecodeError, claude_client.ClaudeError))
+    unreadable = isinstance(exc, (json.JSONDecodeError, claude_client.ClaudeError, cerebras_client.CerebrasError))
     if unreadable or getattr(exc, "status_code", None) in (400, 422):
         return UNSUITABLE
     return UNAVAILABLE
@@ -70,6 +71,24 @@ async def probe(ov: llm_override.Override) -> str:
             ),
         )
         return model
+    tools = [
+        {
+            "type": "function",
+            "function": {"name": "noter", "description": "Note une réponse.", "parameters": PROBE_SCHEMA},
+        }
+    ]
+    if ov.provider == cerebras_client.ENGINE:
+        model = cerebras_client.model_name()
+        client = cerebras_client._client(CHECK_TIMEOUT, 0)
+        await asyncio.gather(
+            cerebras_client.json_completion(
+                PROBE_PROMPT, PROBE_SCHEMA, "controle", max_tokens=PROBE_TOKENS, timeout=CHECK_TIMEOUT, max_retries=0
+            ),
+            client.chat.completions.create(
+                model=model, max_completion_tokens=PROBE_TOKENS, messages=messages, tools=tools
+            ),
+        )
+        return model
     client = llm_override.openai_client(timeout=CHECK_TIMEOUT, max_retries=0)
     model = llm_override.openai_model("")
     common = {"model": model, "max_completion_tokens": PROBE_TOKENS, "messages": messages}
@@ -83,12 +102,7 @@ async def probe(ov: llm_override.Override) -> str:
         ),
         client.chat.completions.create(
             **common,
-            tools=[
-                {
-                    "type": "function",
-                    "function": {"name": "noter", "description": "Note une réponse.", "parameters": PROBE_SCHEMA},
-                }
-            ],
+            tools=tools,
         ),
     )
     json.loads(answer.choices[0].message.content or "")

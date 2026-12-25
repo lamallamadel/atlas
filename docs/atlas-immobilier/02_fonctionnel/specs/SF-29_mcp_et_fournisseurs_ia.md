@@ -28,7 +28,7 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 | Administrateur d'agence | `ADMIN` | Active la connexion MCP pour l'agence ; choisit le fournisseur d'IA de l'agence et sa clé |
 | Équipe plateforme | `SUPER_ADMIN`, `MODERATOR` | Connecte son propre Claude à la console ; règle le fournisseur par défaut |
 | Assistant externe | Client OAuth public (Claude, ChatGPT, Claude Code) | Appelle le serveur MCP avec un jeton |
-| Fournisseur de modèle | Anthropic, OpenAI, service compatible OpenAI | Fournit le modèle qui répond à Atlas IA |
+| Fournisseur de modèle | Anthropic, OpenAI, Cerebras, service compatible OpenAI | Fournit le modèle qui répond à Atlas IA |
 
 ## 3. Périmètre
 
@@ -79,7 +79,7 @@ Les deux ne se confondent pas : la première fait entrer des assistants externes
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-IAF-001 | La plateforme règle un fournisseur par défaut (Anthropic, OpenAI, ou service compatible OpenAI avec son adresse) et son modèle. | Fait |
+| EX-IAF-001 | La plateforme règle un fournisseur par défaut (Anthropic, OpenAI, Cerebras, ou service compatible OpenAI avec son adresse) et son modèle. | Fait |
 | EX-IAF-002 | Un administrateur d'agence peut remplacer ce fournisseur par sa propre clé. L'agence paie alors sa consommation et n'est plus soumise au plafond mensuel de messages d'Atlas (SF-10). | Fait |
 | EX-IAF-003 | Une clé n'est enregistrée qu'après un appel de test réussi. Elle est chiffrée au repos et n'est jamais renvoyée ni journalisée. | Fait |
 | EX-IAF-004 | Si la clé de l'agence échoue, **Atlas ne bascule pas sur sa propre clé** : l'assistant et les clauses répondent « indisponible » ; les pitchs, descriptions et critères reprennent la version sans IA d'Atlas, signalée comme telle ; les administrateurs sont prévenus. Les données ne partent pas chez un autre fournisseur sans que l'agence l'ait choisi. | Fait |

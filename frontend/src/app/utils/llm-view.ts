@@ -3,12 +3,23 @@ import type { LlmProviderKind, LlmProviderView } from '../services/llm-provider-
 export const LLM_PROVIDER_OPTIONS: { value: LlmProviderKind; label: string; description: string }[] = [
   { value: 'ANTHROPIC', label: 'Anthropic (Claude)', description: 'Votre clé de l’API Anthropic.' },
   { value: 'OPENAI', label: 'OpenAI', description: 'Votre clé de l’API OpenAI.' },
+  { value: 'CEREBRAS', label: 'Cerebras', description: 'Votre clé de l’API Cerebras. Les réponses sont très rapides.' },
   {
     value: 'OPENAI_COMPATIBLE',
     label: 'Service compatible OpenAI',
     description: 'Un hébergeur qui parle le même protocole, à une adresse https que vous indiquez.',
   },
 ];
+
+/** Exemple affiché dans le champ « Modèle » ; vide si Atlas n'en connaît pas pour ce service. */
+const MODEL_EXAMPLES: Partial<Record<LlmProviderKind, string>> = {
+  ANTHROPIC: 'ex : claude-sonnet-5-6',
+  CEREBRAS: 'ex : qwen-3.8-27b',
+};
+
+export function modelExample(kind: LlmProviderKind): string {
+  return MODEL_EXAMPLES[kind] ?? '';
+}
 
 /** Codes renvoyés par le serveur (`ResponseStatusException`) → message en français. */
 const ERROR_MESSAGES: Record<string, string> = {
