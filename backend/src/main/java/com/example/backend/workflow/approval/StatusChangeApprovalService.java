@@ -101,15 +101,8 @@ public class StatusChangeApprovalService {
         Optional<DossierWorkflow> workflow = validation.workflowOf(d.getCaseType());
         boolean needsApproval =
                 workflow
-                        .flatMap(DossierWorkflow::definition)
-                        .map(def -> def.getTransitionsJson())
-                        .orElse(List.of())
-                        .stream()
-                        .anyMatch(
-                                t ->
-                                        Objects.equals(t.get("fromState"), from)
-                                                && Objects.equals(t.get("toState"), target)
-                                                && Boolean.TRUE.equals(t.get("requiresApproval")));
+                        .map(w -> WorkflowValidationService.requiresApproval(w, from, target))
+                        .orElse(false);
         if (!needsApproval) {
             return Optional.empty();
         }

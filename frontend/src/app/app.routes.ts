@@ -318,6 +318,13 @@ export const routes: Routes = [
         canActivate: [RoleGuard],
         data: { animation: 'WinLossPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
       },
+      // Pilotage — barème de points des leads (réglé par l'administrateur)
+      {
+        path: 'score-leads',
+        loadComponent: () => import('./pages/lead-scoring/lead-scoring.component').then(m => m.LeadScoringComponent),
+        canActivate: [RoleGuard],
+        data: { animation: 'LeadScoringPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] }
+      },
       // Pilotage — parcours des dossiers arrivés, étape par étape (phase 6)
       {
         path: 'parcours',
