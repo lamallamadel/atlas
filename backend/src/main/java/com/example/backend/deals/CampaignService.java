@@ -27,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Campagnes de l'agence (ADR 0015) : d'où viennent des leads, et quels contacts y sont inscrits.
  * Les managers les créent ; les chiffres sont comptés sur les dossiers que la personne peut voir.
- * Rien n'est envoyé d'ici.
+ * Les messages partent de {@link CampaignMessageService}.
  */
 @Service
 public class CampaignService {
@@ -179,7 +179,7 @@ public class CampaignService {
                 .orElseThrow(() -> new EntityNotFoundException("Contact introuvable"));
     }
 
-    private static void requireManager() {
+    static void requireManager() {
         if (!AccessPolicy.isManagerOrAdmin()) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,

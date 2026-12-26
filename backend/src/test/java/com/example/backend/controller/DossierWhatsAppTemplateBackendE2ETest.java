@@ -2,7 +2,9 @@ package com.example.backend.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,18 +31,17 @@ import com.example.backend.repository.OutboundMessageRepository;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.repository.WhatsAppTemplateRepository;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.ResultActions;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** Relance, proposition de bien et avis après visite, envoyés par modèle depuis le dossier. */
 @BackendE2ETest
@@ -348,5 +349,84 @@ class DossierWhatsAppTemplateBackendE2ETest extends BaseBackendE2ETest {
         send("WA-AUTRE", "AGENT", FOLLOW_UP, "fr", null).andExpect(status().isNotFound());
         send(ORG, "ACCOUNTANT", FOLLOW_UP, "fr", null).andExpect(status().isForbidden());
         assertThat(sent()).isEmpty();
+    }
+
+    @Test
+    void campagne_ne_part_qu_aux_clients_qui_ont_confirme_leur_accord() throws Exception {
+        approved(FOLLOW_UP, "fr");
+        consent(ConsentementType.MARKETING, true);
+        long willing = qualified(dossier.getId());
+        Dossier silent =
+                testDataBuilder
+                        .dossierBuilder()
+                        .withOrgId(ORG)
+                        .withLeadName("Omar Tazi")
+                        .withLeadPhone("+212600000088")
+                        .persist();
+        long other = qualified(silent.getId());
+        long campaign =
+                objectMapper
+                        .readTree(
+                                as("MANAGER", post("/api/v1/campaigns"), "{\"name\":\"Salon\"}")
+                                        .andExpect(status().isCreated())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .get("id")
+                        .asLong();
+        String url = "/api/v1/campaigns/" + campaign;
+        for (long contact : new long[] {willing, other}) {
+            as("MANAGER", put(url + "/contacts/" + contact), null)
+                    .andExpect(status().isNoContent());
+        }
+
+        as("AGENT", get(url + "/messages/audience"), null).andExpect(status().isForbidden());
+        as("MANAGER", get(url + "/messages/audience"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.ready").value(1))
+                .andExpect(jsonPath("$.excluded[0].count").value(1));
+
+        String send = "{\"language\":\"fr\",\"expected\":%d}";
+        as("AGENT", post(url + "/messages"), send.formatted(1)).andExpect(status().isForbidden());
+        // Le nombre annoncé à l'écran ne correspond plus : rien ne part.
+        as("MANAGER", post(url + "/messages"), send.formatted(2)).andExpect(status().isConflict());
+        assertThat(sent()).isEmpty();
+        as("MANAGER", post(url + "/messages"), send.formatted(1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(1));
+        assertThat(sent()).hasSize(1);
+        assertThat(outbound.findByDossierId(silent.getId())).isEmpty();
+        // Une seule relance par jour.
+        as("MANAGER", get(url + "/messages/audience"), null)
+                .andExpect(jsonPath("$.ready").value(0));
+    }
+
+    private ResultActions as(String role, MockHttpServletRequestBuilder b, String body)
+            throws Exception {
+        b.header("X-Org-Id", ORG).with(asUser(ORG, "u-" + role.toLowerCase(), role));
+        if (body != null) {
+            b.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        return mockMvc.perform(b);
+    }
+
+    /** Qualifie le dossier et rend le contact créé par la conversion. */
+    private long qualified(Long dossierId) throws Exception {
+        for (String code : new String[] {"CRM_QUALIFYING", "CRM_QUALIFIED"}) {
+            as(
+                            "AGENT",
+                            patch("/api/v1/dossiers/" + dossierId + "/status"),
+                            "{\"statusCode\":\"" + code + "\"}")
+                    .andExpect(status().isOk());
+        }
+        return objectMapper
+                .readTree(
+                        as("AGENT", get("/api/v1/dossiers/" + dossierId + "/deal"), null)
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString())
+                .at("/contact/id")
+                .asLong();
     }
 }

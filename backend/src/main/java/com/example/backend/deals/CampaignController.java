@@ -5,6 +5,7 @@ import com.example.backend.deals.CampaignService.CampaignView;
 import com.example.backend.deals.PeopleService.ContactView;
 import com.example.backend.deals.PeopleService.PageView;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,10 +25,17 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyRole('ADMIN','PRO')")
 public class CampaignController {
 
-    private final CampaignService service;
+    /**
+     * @param expected destinataires annoncés à l'écran
+     */
+    public record MessageRequest(@NotNull String language, @NotNull Integer expected) {}
 
-    public CampaignController(CampaignService service) {
+    private final CampaignService service;
+    private final CampaignMessageService messages;
+
+    public CampaignController(CampaignService service, CampaignMessageService messages) {
         this.service = service;
+        this.messages = messages;
     }
 
     @GetMapping
@@ -66,6 +74,18 @@ public class CampaignController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void addContact(@PathVariable Long id, @PathVariable Long contactId) {
         service.addContact(id, contactId);
+    }
+
+    @GetMapping("/{id}/messages/audience")
+    public CampaignMessageService.Audience audience(
+            @PathVariable Long id, @RequestParam(defaultValue = "fr") String language) {
+        return messages.audience(id, language);
+    }
+
+    @PostMapping("/{id}/messages")
+    public CampaignMessageService.SendResult send(
+            @PathVariable Long id, @Valid @RequestBody MessageRequest request) {
+        return messages.send(id, request.language(), request.expected());
     }
 
     @DeleteMapping("/{id}/contacts/{contactId}")

@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { PickerOption, RecordPickerComponent } from '../../components/deals/record-picker.component';
+import { CampaignMessageComponent } from './campaign-message.component';
 import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { isManagerOrAdmin } from '../../services/agency-role';
@@ -17,7 +18,7 @@ import { campaignFigures, contactName } from '../../utils/people-view';
   selector: 'app-campaign-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, RecordPickerComponent, WriteActionDirective],
+  imports: [FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, RecordPickerComponent, CampaignMessageComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       @if (campaign(); as c) {
@@ -54,6 +55,7 @@ import { campaignFigures, contactName } from '../../utils/people-view';
             }
           </section>
         </ds-card>
+        @if (canEdit && total()) { <app-campaign-message [campaignId]="c.id" [contacts]="total()"></app-campaign-message> }
       } @else if (failed()) {
         <ds-page-header eyebrow="Campagnes" eyebrowLink="/pro/campagnes" titleBefore="Campagne" titleAccent="introuvable"></ds-page-header>
       } @else {

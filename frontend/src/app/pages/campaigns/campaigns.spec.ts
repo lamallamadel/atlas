@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { campaignDates, campaignFigures } from '../../utils/people-view';
+import { CampaignMessageComponent } from './campaign-message.component';
 import { CampaignDetailComponent } from './campaign-detail.component';
 
 const campaign = { id: 7, name: 'Salon', startsOn: '2026-11-01', endsOn: null, leads: 2, qualified: 1, won: 0 };
@@ -44,5 +45,26 @@ describe('campagnes', () => {
 
   it('un manager règle la campagne', () => {
     expect(detail('MANAGER').nativeElement.textContent).toContain('Réglages');
+  });
+
+  it('annonce les destinataires, puis envoie à ce nombre exact après confirmation', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(CampaignMessageComponent);
+    f.componentRef.setInput('campaignId', 7);
+    f.componentRef.setInput('contacts', 3);
+    f.detectChanges();
+    f.componentInstance.check();
+    const audience = () => http.expectOne((r) => r.url === '/api/v1/campaigns/7/messages/audience');
+    audience().flush({ total: 3, ready: 2, example: 'Bonjour Salma', excluded: [{ text: 'Pas d’accord.', count: 1 }] });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('2 contacts sur 3');
+    expect(f.nativeElement.textContent).toContain('Pas d’accord.');
+    f.componentInstance.confirming.set(true);
+    f.componentInstance.send();
+    const post = http.expectOne('/api/v1/campaigns/7/messages');
+    expect(post.request.body).toEqual({ language: 'fr', expected: 2 });
+    post.flush({ sent: 2, failed: 0 });
+    audience();
   });
 });

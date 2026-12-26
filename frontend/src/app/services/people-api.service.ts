@@ -110,6 +110,14 @@ export interface Campaign {
   won: number;
 }
 
+/** Qui peut recevoir la relance d'une campagne, et pourquoi les autres non. */
+export interface CampaignAudience {
+  total: number;
+  ready: number;
+  example: string | null;
+  excluded: { text: string; count: number }[];
+}
+
 export type CampaignRequest = Pick<Campaign, 'name' | 'startsOn' | 'endsOn'>;
 
 export interface ContactSheet {
@@ -203,6 +211,14 @@ export class PeopleApiService {
 
   unenrol(id: number, contactId: number): Observable<void> {
     return this.http.delete<void>(`/api/v1/campaigns/${id}/contacts/${contactId}`, this.silent);
+  }
+
+  campaignAudience(id: number, language: string): Observable<CampaignAudience> {
+    return this.http.get<CampaignAudience>(`/api/v1/campaigns/${id}/messages/audience`, { ...this.silent, params: new HttpParams().set('language', language) });
+  }
+
+  sendCampaign(id: number, language: string, expected: number): Observable<{ sent: number; failed: number }> {
+    return this.http.post<{ sent: number; failed: number }>(`/api/v1/campaigns/${id}/messages`, { language, expected }, this.silent);
   }
 
   chooseCampaign(dossierId: number, campaignId: number | null): Observable<Deal> {

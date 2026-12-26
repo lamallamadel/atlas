@@ -16,7 +16,7 @@ test('manager : campagne, origine d’un lead, contact inscrit et société', as
   await creation.getByRole('textbox', { name: 'Nom' }).fill(`Salon ${cle}`);
   await sansViolationAxe(page, 'main');
   await creation.getByRole('button', { name: 'Créer la campagne' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Salon ${cle}`);
+  await expect(page.getByRole('heading', { level: 1, name: `Campagne Salon ${cle}` })).toBeVisible();
   const campagne = Number(page.url().match(/campagnes\/(\d+)/)?.[1]);
 
   // 2. Origine du lead, depuis son dossier.
