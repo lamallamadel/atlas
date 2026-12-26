@@ -16,7 +16,7 @@ const groups = (c: NavContext) => visibleGroups(NAV_GROUPS, c).map((g) => g.id);
 describe('navigation', () => {
   it("donne à l'agent la journée et les objets métier, sans pilotage ni administration", () => {
     expect(ids({ ...base, feature: (k: string) => k !== 'module.assistant' })).not.toContain('assistant');
-    expect(ids(base)).toEqual(['accueil', 'assistant', 'relances', 'agenda', 'taches', 'dossiers', 'contacts', 'annonces', 'bourse', 'programmes', 'parametres']);
+    expect(ids(base)).toEqual(['accueil', 'assistant', 'relances', 'agenda', 'taches', 'dossiers', 'contacts', 'campagnes', 'annonces', 'bourse', 'programmes', 'parametres']);
     expect(groups(base)).toEqual(['home', 'activite', 'immobilier', 'compte']);
   });
 

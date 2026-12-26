@@ -93,8 +93,28 @@ export interface Customer {
   accounts: CustomerAccount[];
 }
 
+export interface Company { id: number; name: string; ice: string | null; rcNumber: string | null }
+
+export interface CompanySheet { company: Company; contacts: Contact[] }
+
+export interface CompanyRequest { name: string; ice: string; rcNumber: string }
+
+/** Chiffres comptés sur les dossiers visibles de la personne. */
+export interface Campaign {
+  id: number;
+  name: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  leads: number;
+  qualified: number;
+  won: number;
+}
+
+export type CampaignRequest = Pick<Campaign, 'name' | 'startsOn' | 'endsOn'>;
+
 export interface ContactSheet {
   contact: Contact;
+  company: Company | null;
   dossiers: { id: number; caseType: string | null; statusCode: string | null; agent: string | null; createdAt: string }[];
   customers: Customer[];
 }
@@ -107,6 +127,9 @@ export interface Deal {
   accounts: CustomerAccount[];
   /** Contacts déjà connus qui ont le même téléphone ou le même e-mail. */
   candidates: Contact[];
+  /** Faux pour un mandat : il ne vient pas d'un lead. */
+  fromLead: boolean;
+  campaign: { id: number; name: string } | null;
 }
 
 export interface PeoplePage<T> {
@@ -153,6 +176,56 @@ export class PeopleApiService {
 
   leads(q: string, page: number): Observable<PeoplePage<Lead>> {
     return this.http.get<PeoplePage<Lead>>('/api/v1/leads', { ...this.silent, params: this.params(q, page) });
+  }
+
+  campaigns(q: string, page: number, size = 20): Observable<PeoplePage<Campaign>> {
+    return this.http.get<PeoplePage<Campaign>>('/api/v1/campaigns', { ...this.silent, params: this.params(q, page).set('size', size) });
+  }
+
+  campaign(id: number): Observable<Campaign> {
+    return this.http.get<Campaign>(`/api/v1/campaigns/${id}`, this.silent);
+  }
+
+  /** Sans identifiant : création. */
+  saveCampaign(id: number | null, request: CampaignRequest): Observable<Campaign> {
+    return id === null
+      ? this.http.post<Campaign>('/api/v1/campaigns', request, this.silent)
+      : this.http.put<Campaign>(`/api/v1/campaigns/${id}`, request, this.silent);
+  }
+
+  campaignContacts(id: number, page: number): Observable<PeoplePage<Contact>> {
+    return this.http.get<PeoplePage<Contact>>(`/api/v1/campaigns/${id}/contacts`, { ...this.silent, params: this.params('', page) });
+  }
+
+  enrol(id: number, contactId: number): Observable<void> {
+    return this.http.put<void>(`/api/v1/campaigns/${id}/contacts/${contactId}`, null, this.silent);
+  }
+
+  unenrol(id: number, contactId: number): Observable<void> {
+    return this.http.delete<void>(`/api/v1/campaigns/${id}/contacts/${contactId}`, this.silent);
+  }
+
+  chooseCampaign(dossierId: number, campaignId: number | null): Observable<Deal> {
+    return this.http.put<Deal>(`/api/v1/dossiers/${dossierId}/deal/campaign`, { campaignId }, this.silent);
+  }
+
+  companies(q: string, page: number): Observable<PeoplePage<Company>> {
+    return this.http.get<PeoplePage<Company>>('/api/v1/companies', { ...this.silent, params: this.params(q, page) });
+  }
+
+  company(id: number): Observable<CompanySheet> {
+    return this.http.get<CompanySheet>(`/api/v1/companies/${id}`, this.silent);
+  }
+
+  /** Sans identifiant : création. */
+  saveCompany(id: number | null, request: CompanyRequest): Observable<Company> {
+    return id === null
+      ? this.http.post<Company>('/api/v1/companies', request, this.silent)
+      : this.http.put<Company>(`/api/v1/companies/${id}`, request, this.silent);
+  }
+
+  chooseCompany(contactId: number, companyId: number | null): Observable<ContactSheet> {
+    return this.http.put<ContactSheet>(`/api/v1/contacts/${contactId}/company`, { companyId }, this.silent);
   }
 
   entrustment(annonceId: number): Observable<Entrustment> {

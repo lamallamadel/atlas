@@ -119,6 +119,9 @@ export const routes: Routes = [
       // Contacts, clients et comptes (ADR 0015).
       { path: 'contacts',      loadComponent: () => import('./pages/contacts/contacts.component').then(m => m.ContactsComponent), data: { animation: 'ContactsPage' } },
       { path: 'contacts/:id',  loadComponent: () => import('./pages/contacts/contact-detail.component').then(m => m.ContactDetailComponent), data: { animation: 'ContactPage' } },
+      { path: 'societes/:id',  loadComponent: () => import('./pages/contacts/company-detail.component').then(m => m.CompanyDetailComponent), data: { animation: 'CompanyPage' } },
+      { path: 'campagnes',     loadComponent: () => import('./pages/campaigns/campaigns.component').then(m => m.CampaignsComponent), data: { animation: 'CampaignsPage' } },
+      { path: 'campagnes/:id', loadComponent: () => import('./pages/campaigns/campaign-detail.component').then(m => m.CampaignDetailComponent), data: { animation: 'CampaignPage' } },
       // Passages de statut à valider (managers et administrateur).
       {
         path: 'validations',

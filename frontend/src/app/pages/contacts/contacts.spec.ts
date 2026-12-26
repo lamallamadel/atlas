@@ -49,16 +49,18 @@ describe('contacts et comptes', () => {
   });
 
   it('propose le contact connu et attend le choix de l’agent', async () => {
-    const deal: Deal = { converted: true, kind: 'PURCHASE', contact: contact(4, 'S. Alami'), others: [], accounts: [account], candidates: [contact(3, 'Samira Alami')] };
+    const deal: Deal = { converted: true, kind: 'PURCHASE', contact: contact(4, 'S. Alami'), others: [], accounts: [account], candidates: [contact(3, 'Samira Alami')], fromLead: true, campaign: null };
     const f = TestBed.createComponent(DossierDealComponent);
     f.componentRef.setInput('dossierId', 9);
     f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/campaigns').flush({ content: [{ id: 2, name: 'Salon', startsOn: null, endsOn: null, leads: 0, qualified: 0, won: 0 }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
     http.expectOne('/api/v1/dossiers/9/deal').flush(deal);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Est-ce la même personne');
     expect(el.textContent).toContain('Ouvert');
 
+    expect(el.querySelector('select')!.textContent).toContain('Salon');
     f.componentInstance.choose(deal.candidates[0]);
     const put = http.expectOne('/api/v1/dossiers/9/deal/contact');
     expect(put.request.body).toEqual({ contactId: 3 });

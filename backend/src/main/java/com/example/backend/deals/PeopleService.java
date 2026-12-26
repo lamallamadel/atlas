@@ -2,6 +2,7 @@ package com.example.backend.deals;
 
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierSource;
+import com.example.backend.people.CampaignRepository;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.people.CustomerContactEntity;
@@ -11,6 +12,7 @@ import com.example.backend.people.CustomerRepository;
 import com.example.backend.people.LeadEntity;
 import com.example.backend.people.LeadRepository;
 import com.example.backend.people.PhoneNumbers;
+import com.example.backend.people.SocieteRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.util.CurrentUser;
@@ -151,7 +153,12 @@ public class PeopleService {
             List<AccountView> accounts) {}
 
     public record ContactSheet(
-            ContactView contact, List<DossierLine> dossiers, List<CustomerView> customers) {}
+            ContactView contact,
+            CompanyService.CompanyView company,
+            List<DossierLine> dossiers,
+            List<CustomerView> customers) {}
+
+    public record CampaignRef(Long id, String name) {}
 
     public record RoleView(ContactView contact, String role) {}
 
@@ -162,7 +169,9 @@ public class PeopleService {
             ContactView contact,
             List<RoleView> others,
             List<AccountView> accounts,
-            List<ContactView> candidates) {}
+            List<ContactView> candidates,
+            boolean fromLead,
+            CampaignRef campaign) {}
 
     public record PageView<T>(
             List<T> content, int page, int size, long totalElements, int totalPages) {}
@@ -176,6 +185,8 @@ public class PeopleService {
     private final ContactOpportunityRepository roles;
     private final AccountRepository accounts;
     private final DealConversionService conversion;
+    private final CampaignRepository campaigns;
+    private final SocieteRepository companies;
 
     public PeopleService(
             DossierRepository dossiers,
@@ -186,7 +197,9 @@ public class PeopleService {
             OpportunityRepository opportunities,
             ContactOpportunityRepository roles,
             AccountRepository accounts,
-            DealConversionService conversion) {
+            DealConversionService conversion,
+            CampaignRepository campaigns,
+            SocieteRepository companies) {
         this.dossiers = dossiers;
         this.leads = leads;
         this.contacts = contacts;
@@ -196,6 +209,8 @@ public class PeopleService {
         this.roles = roles;
         this.accounts = accounts;
         this.conversion = conversion;
+        this.campaigns = campaigns;
+        this.companies = companies;
     }
 
     @Transactional(readOnly = true)
@@ -220,6 +235,12 @@ public class PeopleService {
                         .toList();
         return new ContactSheet(
                 ContactView.of(contact),
+                contact.getSocieteId() == null
+                        ? null
+                        : companies
+                                .findById(contact.getSocieteId())
+                                .map(CompanyService.CompanyView::of)
+                                .orElse(null),
                 dossiers.findByContact(org(), id).stream().map(DossierLine::of).toList(),
                 customerViews(customers.findAllById(customerIds)));
     }
@@ -332,7 +353,51 @@ public class PeopleService {
                         : accounts.findByOpportunityIdOrderById(d.getOpportunityId()).stream()
                                 .map(a -> view(a, Map.of(d.getOpportunityId(), d.getId())))
                                 .toList(),
-                candidates);
+                candidates,
+                lead != null,
+                lead == null || lead.getCampaignId() == null
+                        ? null
+                        : campaigns
+                                .findById(lead.getCampaignId())
+                                .map(c -> new CampaignRef(c.getId(), c.getName()))
+                                .orElse(null));
+    }
+
+    /** Campagne d'où vient ce lead ; {@code null} : aucune. */
+    @Transactional
+    public DealView chooseCampaign(Long dossierId, Long campaignId) {
+        Dossier d = requireDossier(dossierId);
+        LeadEntity lead = d.getLeadId() == null ? null : leads.findById(d.getLeadId()).orElse(null);
+        if (lead == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Un mandat ne vient pas d'un lead de campagne.");
+        }
+        if (campaignId != null
+                && campaigns
+                        .findById(campaignId)
+                        .filter(c -> org().equals(c.getOrgId()))
+                        .isEmpty()) {
+            throw new EntityNotFoundException("Campagne introuvable");
+        }
+        lead.setCampaignId(campaignId);
+        leads.saveAndFlush(lead);
+        return deal(dossierId);
+    }
+
+    /** Société du contact ; {@code null} : aucune. */
+    @Transactional
+    public ContactSheet chooseCompany(Long contactId, Long companyId) {
+        ContactEntity contact = requireContact(contactId);
+        if (companyId != null
+                && companies
+                        .findById(companyId)
+                        .filter(c -> org().equals(c.getOrgId()))
+                        .isEmpty()) {
+            throw new EntityNotFoundException("Société introuvable");
+        }
+        contact.setSocieteId(companyId);
+        contacts.saveAndFlush(contact);
+        return contact(contactId);
     }
 
     @Transactional
@@ -454,7 +519,7 @@ public class PeopleService {
                 NEXT.get(a.getStatus()).stream().sorted().toList());
     }
 
-    private static boolean seen(ContactEntity c) {
+    static boolean seen(ContactEntity c) {
         return AccessPolicy.canSeeContact(c.isConfidential(), c.getCreatedBy());
     }
 
@@ -471,7 +536,7 @@ public class PeopleService {
                 .orElseThrow(() -> new EntityNotFoundException("Dossier introuvable"));
     }
 
-    private static String org() {
+    static String org() {
         String org = TenantContext.getOrgId();
         if (org == null) {
             throw new IllegalStateException("Organization ID not found in context");
@@ -479,14 +544,14 @@ public class PeopleService {
         return org;
     }
 
-    private static PageRequest page(int page, int size) {
+    static PageRequest page(int page, int size) {
         return PageRequest.of(
                 Math.max(0, page),
                 Math.min(MAX_PAGE, Math.max(1, size)),
                 Sort.by("displayName").and(Sort.by("id")));
     }
 
-    private static String like(String q) {
+    static String like(String q) {
         return "%"
                 + q.strip()
                         .toLowerCase(Locale.ROOT)
@@ -496,11 +561,11 @@ public class PeopleService {
                 + "%";
     }
 
-    private static String blankToNull(String s) {
+    static String blankToNull(String s) {
         return s.isBlank() ? null : s.strip();
     }
 
-    private static <T> PageView<T> view(Page<?> page, List<T> content) {
+    static <T> PageView<T> view(Page<?> page, List<T> content) {
         return new PageView<>(
                 content,
                 page.getNumber(),

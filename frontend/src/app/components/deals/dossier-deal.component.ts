@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, signal } fro
 import { RouterLink } from '@angular/router';
 import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
-import { Contact, Deal, PeopleApiService } from '../../services/people-api.service';
+import { Campaign, Contact, Deal, PeopleApiService } from '../../services/people-api.service';
 import { DEAL_KIND, contactName, contactRole } from '../../utils/people-view';
 import { serverMessage } from '../annonce-publication-panel.component';
 import { AccountListComponent } from './account-list.component';
@@ -30,6 +30,15 @@ import { AccountListComponent } from './account-list.component';
           }
           @for (o of d.others; track o.contact.id + o.role) {
             <p class="dl-line"><a [routerLink]="['/pro/contacts', o.contact.id]">{{ name(o.contact) }}</a><span class="dl-muted"> · {{ role(o.role) }}</span></p>
+          }
+          @if (d.fromLead && (campaigns().length || d.campaign)) {
+            <label class="ds-field dl-campaign"><span class="ds-field__label">Campagne d’origine</span>
+              <select class="ds-field__input ds-field__select" [disabled]="busy()" (change)="campaign($event)">
+                <option value="" [selected]="!d.campaign">Aucune</option>
+                @if (d.campaign && !listed(d.campaign.id)) { <option [value]="d.campaign.id" selected>{{ d.campaign.name }}</option> }
+                @for (c of campaigns(); track c.id) { <option [value]="c.id" [selected]="d.campaign?.id === c.id">{{ c.name }}</option> }
+              </select>
+            </label>
           }
           @if (d.candidates.length) {
             <div class="dl-known" role="group" aria-label="Contacts déjà connus">
@@ -59,6 +68,7 @@ import { AccountListComponent } from './account-list.component';
     .dl-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ds-marine); }
     .dl-line { margin: 0 0 8px; font-size: 14px; overflow-wrap: anywhere; }
     .dl-muted { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--ds-text-muted); }
+    .dl-campaign { margin-bottom: 12px; }
     .dl-known { padding: 12px; margin-bottom: 8px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); }
     .dl-candidate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
   `],
@@ -71,6 +81,7 @@ export class DossierDealComponent {
   private readonly api = inject(PeopleApiService);
   private readonly toasts = inject(DsToastService);
   readonly deal = signal<Deal | null>(null);
+  readonly campaigns = signal<Campaign[]>([]);
   readonly failed = signal(false);
   readonly busy = signal(false);
   readonly kinds = DEAL_KIND;
@@ -78,6 +89,7 @@ export class DossierDealComponent {
   readonly role = contactRole;
 
   constructor() {
+    this.api.campaigns('', 0, 100).subscribe({ next: (r) => this.campaigns.set(r.content), error: () => this.campaigns.set([]) });
     effect(() => { this.status(); this.load(this.dossierId()); });
   }
 
@@ -85,6 +97,21 @@ export class DossierDealComponent {
     this.api.deal(id).subscribe({
       next: (d) => { if (id === this.dossierId()) { this.failed.set(false); this.deal.set(d); } },
       error: () => { this.deal.set(null); this.failed.set(true); },
+    });
+  }
+
+  listed(id: number): boolean { return this.campaigns().some((c) => c.id === id); }
+
+  campaign(e: Event): void {
+    const select = e.target as HTMLSelectElement;
+    this.busy.set(true);
+    this.api.chooseCampaign(this.dossierId(), Number(select.value) || null).subscribe({
+      next: (d) => { this.busy.set(false); this.deal.set(d); this.toasts.success('Campagne enregistrée'); },
+      error: (err) => {
+        this.busy.set(false);
+        select.value = String(this.deal()?.campaign?.id ?? '');
+        this.toasts.error(serverMessage(err, 'La campagne n’a pas pu être enregistrée.'));
+      },
     });
   }
 

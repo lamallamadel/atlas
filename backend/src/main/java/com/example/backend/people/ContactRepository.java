@@ -40,4 +40,15 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
             @Param("userId") String userId,
             @Param("all") boolean all,
             Pageable pageable);
+
+    java.util.List<ContactEntity> findByOrgIdAndSocieteIdAndArchivedAtIsNullOrderByDisplayName(
+            String orgId, Long societeId);
+
+    /** Contacts inscrits dans une campagne ; un contact confidentiel ne s'y inscrit pas. */
+    @Query(
+            "SELECT c FROM ContactEntity c WHERE c.orgId = :orgId AND c.archivedAt IS NULL AND"
+                    + " c.confidential = FALSE AND c.id IN (SELECT m.contactId FROM"
+                    + " CampaignContactEntity m WHERE m.campaignId = :campaignId)")
+    Page<ContactEntity> findOfCampaign(
+            @Param("orgId") String orgId, @Param("campaignId") Long campaignId, Pageable pageable);
 }
