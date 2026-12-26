@@ -4,7 +4,7 @@
 > **Statut** : **Priorités validées par le produit le 2026-12-14** (« Oui, ça me va »), à partir des décisions du pilotage (lancement en mars 2027 ; marque blanche et IA visibles ; Coop et mobile masqués). **Mise à jour le 2026-12-15** : API publique passée de *Won't* à *Should* pour Zapier et Make, et intégrations des utilisateurs (Gmail, Outlook, agenda, contacts, Drive, OneDrive) ajoutées avant le lancement (CH-015, CH-016).  
 > **Source de vérité** : Oui (identifiants et priorités des exigences ; le détail est dans chaque spec)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-15, sur `master` au commit `222454a`  
+> **Dernière vérification** : 2026-12-25, sur `master` au commit `2a1c879`  
 > **Dépendances** : `specs/README.md` (index des specs), `02_regles_metier.md`, `../05_roadmap/00_etat_avancement_mvp.md`
 
 Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonctionnel/`).
@@ -48,6 +48,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Slack et Microsoft Teams | COL | SF-23 | Won't au lancement : vague C | EX-COL-001 à 007 | — |
 | Notion | NTN | SF-24 | Won't au lancement : vague C | EX-NTN-001 à 006 | — |
 | Comptabilité de l'agence (Odoo, puis Hisab) | CPT | SF-25 | Won't au lancement : fin juillet à fin octobre 2027, pilote fin octobre (revu le 2026-12-24, D-CPT-13) | EX-CPT-001 à 022 | — |
+| Qualité des données (import simulé, doublons, consentement) | QDD | SF-31 | Must pour le lot 1, avant le lancement (décidé le 2026-12-25, CH-020) ; corbeille et fusion après, d'avril à mai 2027 | EX-QDD-001 à 042 | Tout |
 | Passeport du bien (preuves datées, comparateur) | PAS | SF-30 | Won't au lancement : mi-juin à mi-juillet 2027, puis 14 jours réservés aux agences (décidé le 2026-12-24) ; les badges actuels restent au lancement | EX-PAS-001 à 025 | Tout |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
@@ -55,13 +56,14 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 
 | Exigence | Ce qui manque | Priorité | Qui |
 |---|---|---|---|
+| EX-QDD-001 à 005, 010 à 014, 020, 030 à 033 | SF-31 lot 1 : téléphone normalisé et e-mail comparés partout, simulation de chaque import, preuve de consentement dans la langue affichée, messages de suppression (janvier 2027) | Must | Développement |
 | EX-MAN-007 | Faire valider le modèle de mandat par un juriste, puis passer `ATLAS_MANDATE_TEMPLATE_VALIDATED=true` | Must | Produit (juriste à trouver) |
 | EX-MSG-013 | Écrire la procédure d'installation WhatsApp d'une nouvelle agence | Must | Produit |
 | EX-MSG-012, 014 | Deux façons d'envoyer (décidé le 2026-12-14) : compte de l'agence (livré, hors quota) ou compte Atlas avec quota inclus. Quotas validés (SF-08) ; compteur mensuel et mode « compte Atlas » livrés (PR #142, migration V197) ; reste à ouvrir les comptes Meta et Twilio d'Atlas et à brancher le paiement du pack | Must | Produit, puis développement |
 | EX-MB-005, 006 | Délivrer le certificat du domaine propre à la demande sur le serveur web, et envoyer les e-mails depuis l'adresse de l'agence ; couleurs, domaine et écran d'administration livrés (PR #143) | Should | Développement |
 | EX-IA-009, 010 | Décider quand passer en mode actif | Could | Produit |
 | SF-03, SF-04 | Écrire les specs du CRM et du pipeline démo | Should | Documentation |
-| EX-API-006 à 017 | Ouvrir l'API publique (SF-20) : documentation, création de leads, événements réellement envoyés, limites par clé ; puis activer `addon.public_api` par défaut et remettre « Accès API » sur la vitrine. Peut glisser juste après le lancement | Should | Développement |
+| EX-API-006 à 017 | Livrée en décembre 2026 (SF-20, lots 3.1 à 3.5 : création de leads, événements, limites par clé, documentation `/biz/api`, `addon.public_api` actif par défaut) ; restent les applications Zapier et Make en vague C | Should | Fait (constaté le 2026-12-25) |
 | Intégrations A et B (SF-15 à SF-19) | Socle commun des connexions et écran unique (janvier), puis Gmail et Outlook, contacts, Drive et OneDrive (février). Décisions ouvertes dans chaque spec, § 14. Vérification Google, audit CASA et vérification d'éditeur Microsoft à lancer dès le choix du domaine | Should | Produit (démarches), puis développement |
 | EX-PAR-001 à 021 | Valider les onze décisions de SF-14 § 14, faire relire les conditions du programme et le contrat d'apporteur d'affaires par l'avocat, ajouter la finalité à la déclaration CNDP, puis développer la phase 1 | Should (proposé) | Produit, puis développement |
 
