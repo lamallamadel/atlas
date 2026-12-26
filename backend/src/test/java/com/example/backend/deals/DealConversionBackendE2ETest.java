@@ -151,8 +151,15 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
         long id = create(admin, "CRM_MANDATE_SALE", "0611000003");
         assertThat(dossier(id).getLeadId()).isNull();
         assertThat(dossier(id).getOpportunityId()).isNull();
+        // Le propriétaire est un contact dès l'ouverture, et le reste à la signature.
+        Long owner = dossier(id).getContactId();
+        assertThat(owner).isNotNull();
+        call(get("/api/v1/contacts/" + owner), admin)
+                .andExpect(jsonPath("$.dossiers[0].id").value(id));
+        deal(admin, id).andExpect(jsonPath("$.contact.id").value(owner));
 
         move(id, "CRM_MANDATE_SIGNED");
+        deal(admin, id).andExpect(jsonPath("$.contact.id").value(owner));
         deal(admin, id)
                 .andExpect(jsonPath("$.kind").value("MANDATE"))
                 .andExpect(jsonPath("$.accounts[0].kind").value("SALE"))

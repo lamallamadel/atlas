@@ -39,6 +39,13 @@ public class Dossier extends BaseEntity {
     @Column(name = "lead_id")
     private Long leadId;
 
+    /**
+     * Propriétaire d'un dossier de mandat, qui n'a pas de lead (ADR 0015) ; vide s'il est anonyme.
+     * Toujours la personne principale de l'affaire, une fois celle-ci ouverte.
+     */
+    @Column(name = "contact_id")
+    private Long contactId;
+
     /** Affaire portée par le dossier, à partir de la qualification (ADR 0015). */
     @Column(name = "opportunity_id")
     private Long opportunityId;
@@ -139,6 +146,14 @@ public class Dossier extends BaseEntity {
 
     public void setLeadId(Long leadId) {
         this.leadId = leadId;
+    }
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
     }
 
     public Long getOpportunityId() {

@@ -739,7 +739,9 @@ public class DossierService {
         activityRepository.deleteByDossier_Id(id);
         dossierRepository.delete(dossier);
         if (deals != null) {
-            deals.dossierDeleted(dossier.getLeadId());
+            deals.dossierDeleted(
+                    dossier.getLeadId(),
+                    dossier.getOpportunityId() == null ? dossier.getContactId() : null);
         }
         if (searchService != null) {
             searchService.deleteDossierIndex(id);

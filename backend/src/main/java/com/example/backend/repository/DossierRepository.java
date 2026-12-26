@@ -46,12 +46,14 @@ public interface DossierRepository
             @Param("q") String q,
             Pageable pageable);
 
-    /** Dossiers d'un contact, par son lead ou par son affaire (ADR 0015). */
+    boolean existsByContactId(Long contactId);
+
+    /** Dossiers d'un contact, par son lead, son affaire ou son mandat (ADR 0015). */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
                     + " LeadEntity l WHERE l.contactId = :contactId) OR d.opportunityId IN (SELECT"
                     + " o.opportunityId FROM ContactOpportunityEntity o WHERE o.contactId ="
-                    + " :contactId)) ORDER BY d.createdAt DESC")
+                    + " :contactId) OR d.contactId = :contactId) ORDER BY d.createdAt DESC")
     List<Dossier> findByContact(@Param("orgId") String orgId, @Param("contactId") Long contactId);
 
     /**
@@ -60,6 +62,9 @@ public interface DossierRepository
     @Query(
             "SELECT d.id FROM Dossier d WHERE (d.leadId IS NULL AND (d.caseType IS NULL OR"
                     + " d.caseType NOT IN ('CRM_MANDATE_SALE', 'CRM_MANDATE_RENT'))) OR"
+                    + " (d.contactId IS NULL AND d.opportunityId IS NULL AND d.caseType IN"
+                    + " ('CRM_MANDATE_SALE', 'CRM_MANDATE_RENT') AND d.leadName IS NOT NULL AND"
+                    + " d.leadName <> 'Bien confié à l''agence') OR"
                     + " (d.opportunityId IS NULL AND d.statusCode NOT IN ('CRM_NEW',"
                     + " 'CRM_QUALIFYING', 'CRM_MANDATE_PENDING', 'B2B_NEW', 'CRM_CLOSED_LOST',"
                     + " 'B2B_LOST')) ORDER BY d.id")

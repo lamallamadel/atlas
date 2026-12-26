@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -154,10 +155,14 @@ public class DealConversionService {
         }
     }
 
-    /** Lead du dossier, créé s'il manque ; un mandat n'en a pas. */
+    /** Lead du dossier, créé s'il manque ; pour un mandat, le contact de son propriétaire. */
     @Transactional
     public void openLead(Dossier dossier) {
-        if (dossier.getLeadId() != null || isMandate(dossier)) {
+        if (isMandate(dossier)) {
+            openOwner(dossier);
+            return;
+        }
+        if (dossier.getLeadId() != null) {
             return;
         }
         LeadEntity lead = new LeadEntity();
@@ -165,6 +170,32 @@ public class DealConversionService {
         copyIdentity(dossier, lead);
         dossier.setLeadId(leads.save(lead).getId());
         dossiers.save(dossier);
+    }
+
+    private void openOwner(Dossier dossier) {
+        if (dossier.getContactId() != null
+                || dossier.getOpportunityId() != null
+                || !hasIdentity(dossier)) {
+            return;
+        }
+        dossier.setContactId(newContact(dossier).getId());
+        dossiers.save(dossier);
+    }
+
+    /** Un bien confié sans nom de propriétaire n'a personne à enregistrer. */
+    private static boolean hasIdentity(Dossier d) {
+        return !UNNAMED_OWNER.equals(d.getLeadName())
+                && Stream.of(d.getLeadName(), d.getLeadPhone(), d.getLeadEmail())
+                        .anyMatch(v -> v != null && !v.isBlank());
+    }
+
+    private ContactEntity newContact(Dossier dossier) {
+        ContactEntity contact = new ContactEntity();
+        contact.setOrgId(dossier.getOrgId());
+        contact.setDisplayName(dossier.getLeadName());
+        contact.setPhone(dossier.getLeadPhone());
+        contact.setEmail(dossier.getLeadEmail());
+        return contacts.save(contact);
     }
 
     private void convert(Dossier dossier) {
@@ -175,17 +206,13 @@ public class DealConversionService {
                 dossier.getLeadId() == null
                         ? null
                         : leads.findById(dossier.getLeadId()).orElse(null);
-        ContactEntity contact =
-                lead == null || lead.getContactId() == null
-                        ? null
-                        : contacts.findById(lead.getContactId()).orElse(null);
+        Long known = lead == null ? dossier.getContactId() : lead.getContactId();
+        ContactEntity contact = known == null ? null : contacts.findById(known).orElse(null);
         if (contact == null) {
-            contact = new ContactEntity();
-            contact.setOrgId(dossier.getOrgId());
-            contact.setDisplayName(dossier.getLeadName());
-            contact.setPhone(dossier.getLeadPhone());
-            contact.setEmail(dossier.getLeadEmail());
-            contacts.save(contact);
+            contact = newContact(dossier);
+        }
+        if (isMandate(dossier)) {
+            dossier.setContactId(contact.getId());
         }
         if (lead != null) {
             copyIdentity(dossier, lead);
@@ -333,7 +360,15 @@ public class DealConversionService {
                 .filter(t -> !chosen.getId().equals(t.getContactId()))
                 .forEach(t -> t.setContactId(null));
         links.flush();
+        Long owner = dossier.getContactId();
+        if (isMandate(dossier)) {
+            dossier.setContactId(chosen.getId());
+            dossiers.saveAndFlush(dossier);
+        }
         if (dossier.getOpportunityId() == null) {
+            if (owner != null && !owner.equals(chosen.getId())) {
+                deleteIfUnused(owner);
+            }
             return;
         }
         ContactOpportunityEntity main = mainLink(dossier);
@@ -381,19 +416,21 @@ public class DealConversionService {
      */
     @Transactional
     public void identityChanged(Dossier dossier, String oldName, String oldPhone) {
-        if (dossier.getLeadId() == null) {
+        LeadEntity lead =
+                dossier.getLeadId() == null
+                        ? null
+                        : leads.findById(dossier.getLeadId()).orElse(null);
+        if (lead != null) {
+            copyIdentity(dossier, lead);
+            leads.save(lead);
+            if (lead.getContactId() == null || lead.getConvertedAt() == null) {
+                return;
+            }
+        } else if (dossier.getContactId() == null) {
+            openLead(dossier);
             return;
         }
-        LeadEntity lead = leads.findById(dossier.getLeadId()).orElse(null);
-        if (lead == null) {
-            return;
-        }
-        copyIdentity(dossier, lead);
-        leads.save(lead);
-        if (lead.getContactId() == null || lead.getConvertedAt() == null) {
-            return;
-        }
-        contacts.findById(lead.getContactId())
+        contacts.findById(lead != null ? lead.getContactId() : dossier.getContactId())
                 .ifPresent(
                         c -> {
                             if (Objects.equals(c.getDisplayName(), oldName)) {
@@ -406,9 +443,18 @@ public class DealConversionService {
                         });
     }
 
-    /** Dossier supprimé : son lead jamais converti part avec lui. */
+    /**
+     * Dossier supprimé : son lead jamais converti part avec lui, comme le propriétaire d'un mandat
+     * jamais signé.
+     *
+     * @param pendingOwner contact d'un mandat sans affaire, sinon null
+     */
     @Transactional
-    public void dossierDeleted(Long leadId) {
+    public void dossierDeleted(Long leadId, Long pendingOwner) {
+        if (pendingOwner != null) {
+            dossiers.flush();
+            deleteIfUnused(pendingOwner);
+        }
         if (leadId != null) {
             dossiers.flush();
             leads.findById(leadId).filter(l -> l.getConvertedAt() == null).ifPresent(leads::delete);
@@ -434,7 +480,7 @@ public class DealConversionService {
             return main == null ? null : main.getContactId();
         }
         return dossier.getLeadId() == null
-                ? null
+                ? dossier.getContactId()
                 : leads.findById(dossier.getLeadId()).map(LeadEntity::getContactId).orElse(null);
     }
 
@@ -610,6 +656,7 @@ public class DealConversionService {
 
     private boolean isUsed(Long contactId) {
         return roles.existsByContactId(contactId)
+                || dossiers.existsByContactId(contactId)
                 || leads.existsByContactId(contactId)
                 || campaignContacts.existsByContactId(contactId)
                 || consents.existsByContactId(contactId)

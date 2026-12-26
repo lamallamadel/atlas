@@ -52,6 +52,10 @@ public final class DealScope {
             "SELECT 1 FROM dossier dsf JOIN contact_opportunity dsc ON dsc.opportunity_id ="
                     + " dsf.opportunity_id WHERE dsc.contact_id = {alias}.id";
 
+    /** Propriétaire d'un mandat, connu avant que l'affaire existe. */
+    private static final String CONTACT_MANDATES =
+            "SELECT 1 FROM dossier dsf WHERE dsf.contact_id = {alias}.id";
+
     public static final String CONTACT =
             "(EXISTS ("
                     + CONTACT_LEADS
@@ -59,10 +63,15 @@ public final class DealScope {
                     + ") OR EXISTS ("
                     + CONTACT_DEALS
                     + VISIBLE
+                    + ") OR EXISTS ("
+                    + CONTACT_MANDATES
+                    + VISIBLE
                     + ") OR (NOT EXISTS ("
                     + CONTACT_LEADS
                     + ") AND NOT EXISTS ("
                     + CONTACT_DEALS
+                    + ") AND NOT EXISTS ("
+                    + CONTACT_MANDATES
                     + ")))";
 
     private static final String CUSTOMER_DEALS =
@@ -94,6 +103,9 @@ public final class DealScope {
      */
     public static final String CONSENT =
             "(EXISTS (SELECT 1 FROM dossier dsf WHERE dsf.id = {alias}.dossier_id"
+                    + VISIBLE
+                    + ") OR EXISTS (SELECT 1 FROM dossier dsf WHERE dsf.contact_id ="
+                    + " {alias}.contact_id"
                     + VISIBLE
                     + ") OR EXISTS (SELECT 1 FROM dossier dsf JOIN lead dsl ON dsl.id = dsf.lead_id"
                     + " WHERE dsl.contact_id = {alias}.contact_id"

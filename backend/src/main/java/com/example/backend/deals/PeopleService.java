@@ -369,7 +369,7 @@ public class PeopleService {
         Long mainId =
                 !links.isEmpty()
                         ? links.get(0).getContactId()
-                        : lead == null ? null : lead.getContactId();
+                        : lead == null ? d.getContactId() : lead.getContactId();
         Map<Long, ContactEntity> known =
                 contacts
                         .findAllById(
@@ -465,13 +465,6 @@ public class PeopleService {
     public DealView chooseContact(Long dossierId, Long contactId) {
         Dossier d = requireDossier(dossierId);
         ContactEntity chosen = requireContact(contactId);
-        if (d.getLeadId() == null
-                && d.getOpportunityId() == null
-                && DealConversionService.isMandate(d)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Le contact d'un mandat se choisit une fois le mandat signé.");
-        }
         if (chosen.isConfidential() || conversion.isConfidential(d)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
