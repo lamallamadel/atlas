@@ -12,7 +12,7 @@ import { PAGE_LOADER, agencySheetUrl, clearSupport, supportSession } from '../se
   imports: [DsButtonComponent, DsIconComponent],
   template: `
     @if (session(); as s) {
-      <div class="spb" role="region" aria-label="Accès support">
+      <div class="spb" role="region" aria-label="Accès support en cours">
         <ds-icon name="eye" [size]="16" aria-hidden="true"></ds-icon>
         <p class="spb__text"><strong>Accès support : {{ s.agencyName }}</strong>, en lecture seule jusqu’à {{ time(s.endsAt) }}. L’ouverture est inscrite au journal.
           @if (failed()) { <span role="alert"> L’accès n’a pas pu être fermé. Vérifiez la connexion, puis recommencez.</span> }</p>

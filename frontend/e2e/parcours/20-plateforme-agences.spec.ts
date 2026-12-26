@@ -55,7 +55,7 @@ test('une demande devient une agence, que l’équipe Atlas consulte sans la mod
   await atlas.getByRole('button', { name: 'Entrer dans l’agence' }).click();
 
   // 4. Dans l'agence : le bandeau la nomme, le serveur lit et refuse d'écrire.
-  const bandeau = atlas.getByRole('region', { name: 'Accès support' });
+  const bandeau = atlas.getByRole('region', { name: 'Accès support en cours' });
   await expect(bandeau).toContainText(nom);
   await expect(atlas).toHaveURL(/\/pro\/dashboard$/);
   await sansViolationAxe(atlas, 'main');
