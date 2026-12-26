@@ -1,7 +1,8 @@
 package com.example.backend.deals;
 
 import com.example.backend.entity.BaseEntity;
-
+import com.example.backend.security.DealScope;
+import com.example.backend.security.DossierScope;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -11,18 +12,20 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
+import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.LocalDateTime;
-
 /** Compte : ce que l'agence gère pour un client, de l'ouverture à la clôture (ADR 0015). */
 @Entity
 @Table(name = "account")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+@Filter(
+        name = DossierScope.FILTER,
+        condition = DealScope.OPPORTUNITY_CHILD,
+        deduceAliasInjectionPoints = false)
 @EntityListeners(AuditingEntityListener.class)
 public class AccountEntity extends BaseEntity {
 

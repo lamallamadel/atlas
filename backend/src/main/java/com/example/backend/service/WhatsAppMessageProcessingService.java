@@ -37,6 +37,14 @@ public class WhatsAppMessageProcessingService {
     private final AuditEventService auditEventService;
     private final ActivityService activityService;
 
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
+    }
+
     public WhatsAppMessageProcessingService(
             MessageRepository messageRepository,
             DossierRepository dossierRepository,
@@ -263,7 +271,11 @@ public class WhatsAppMessageProcessingService {
         newDossier.setCreatedAt(now);
         newDossier.setUpdatedAt(now);
 
-        return dossierRepository.save(newDossier);
+        Dossier saved = dossierRepository.save(newDossier);
+        if (deals != null) {
+            deals.openLead(saved);
+        }
+        return saved;
     }
 
     private void processDeliveryStatus(WhatsAppWebhookPayload.Status status, String orgId) {

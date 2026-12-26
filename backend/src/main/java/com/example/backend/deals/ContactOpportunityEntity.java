@@ -1,7 +1,8 @@
 package com.example.backend.deals;
 
 import com.example.backend.entity.BaseEntity;
-
+import com.example.backend.security.DealScope;
+import com.example.backend.security.DossierScope;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -9,7 +10,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import org.hibernate.annotations.Filter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -17,6 +17,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Entity
 @Table(name = "contact_opportunity")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+@Filter(
+        name = DossierScope.FILTER,
+        condition = DealScope.OPPORTUNITY_CHILD,
+        deduceAliasInjectionPoints = false)
 @EntityListeners(AuditingEntityListener.class)
 public class ContactOpportunityEntity extends BaseEntity {
 

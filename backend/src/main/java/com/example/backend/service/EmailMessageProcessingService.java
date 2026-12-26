@@ -33,6 +33,14 @@ public class EmailMessageProcessingService {
     private final AuditEventService auditEventService;
     private final ActivityService activityService;
 
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
+    }
+
     public EmailMessageProcessingService(
             MessageRepository messageRepository,
             DossierRepository dossierRepository,
@@ -164,6 +172,9 @@ public class EmailMessageProcessingService {
             dossier.setUpdatedAt(now);
 
             dossier = dossierRepository.save(dossier);
+            if (deals != null) {
+                deals.openLead(dossier);
+            }
             log.info(
                     "Created new dossier {} for email {} in org {}", dossier.getId(), email, orgId);
         } else {

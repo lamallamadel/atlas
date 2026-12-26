@@ -1,6 +1,9 @@
 package com.example.backend.security;
 
 import com.example.backend.closing.ClosingConditionEntity;
+import com.example.backend.deals.AccountEntity;
+import com.example.backend.deals.ContactOpportunityEntity;
+import com.example.backend.deals.OpportunityEntity;
 import com.example.backend.entity.ActivityEntity;
 import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.AppointmentEntity;
@@ -28,11 +31,16 @@ import com.example.backend.entity.VisitProposalEntity;
 import com.example.backend.entity.WorkflowTransition;
 import com.example.backend.learning.DossierOutcomeEntity;
 import com.example.backend.learning.NextActionSignalEntity;
+import com.example.backend.people.ContactEntity;
+import com.example.backend.people.CustomerContactEntity;
+import com.example.backend.people.CustomerEntity;
+import com.example.backend.people.LeadEntity;
 import com.example.backend.visits.VisitBookingEntity;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManagerFactory;
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
@@ -45,6 +53,7 @@ import org.hibernate.event.spi.PreInsertEventListener;
 import org.hibernate.proxy.HibernateProxy;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -101,6 +110,26 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     com.example.backend.accounting.FeePayment.class,
                     WorkflowTransition.class);
 
+    /** Personnes, clients, affaires et comptes : visibles par les dossiers liés (ADR 0015). */
+    public static final Map<Class<?>, Linked> LINKED =
+            Map.of(
+                    LeadEntity.class,
+                    new Linked("lead", DealScope.LEAD),
+                    ContactEntity.class,
+                    new Linked("contact", DealScope.CONTACT),
+                    CustomerEntity.class,
+                    new Linked("customer", DealScope.CUSTOMER),
+                    CustomerContactEntity.class,
+                    new Linked("customer_contact", DealScope.CUSTOMER_CHILD),
+                    OpportunityEntity.class,
+                    new Linked("opportunity", DealScope.OPPORTUNITY),
+                    AccountEntity.class,
+                    new Linked("account", DealScope.OPPORTUNITY_CHILD),
+                    ContactOpportunityEntity.class,
+                    new Linked("contact_opportunity", DealScope.OPPORTUNITY_CHILD));
+
+    public record Linked(String table, String condition) {}
+
     private static final ClassValue<Function<Object, Long>> DOSSIER_ID =
             new ClassValue<>() {
                 @Override
@@ -132,6 +161,26 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
     public void onPostLoad(PostLoadEvent event) {
         if (DossierScope.isRestricted()) {
             check(event.getEntity());
+            checkLinked(event.getEntity(), event.getId());
+        }
+    }
+
+    private void checkLinked(Object entity, Object id) {
+        Linked linked = entity == null ? null : LINKED.get(entity.getClass());
+        if (linked == null) {
+            return;
+        }
+        Integer visible =
+                new NamedParameterJdbcTemplate(jdbcTemplate)
+                        .queryForObject(
+                                "SELECT COUNT(*) FROM "
+                                        + linked.table()
+                                        + " x WHERE x.id = :id AND "
+                                        + linked.condition().replace("{alias}", "x"),
+                                Map.of("id", id, DossierScope.PARAM, DossierScope.userId()),
+                                Integer.class);
+        if (visible == null || visible == 0) {
+            throw notFound();
         }
     }
 

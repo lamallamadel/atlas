@@ -1,7 +1,8 @@
 package com.example.backend.people;
 
 import com.example.backend.entity.BaseEntity;
-
+import com.example.backend.security.DealScope;
+import com.example.backend.security.DossierScope;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -9,11 +10,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
+import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
-import java.time.LocalDateTime;
 
 /**
  * Personne qui s'est manifestée, jusqu'à la qualification ; son statut est celui du dossier (ADR
@@ -22,6 +21,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "lead")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+@Filter(name = DossierScope.FILTER, condition = DealScope.LEAD, deduceAliasInjectionPoints = false)
 @EntityListeners(AuditingEntityListener.class)
 public class LeadEntity extends BaseEntity {
 
