@@ -200,9 +200,15 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
                 }
             }
             for (String name : wanted.getOptionalClientScopes()) {
-                if (!before.contains(name) && ids.containsKey(name)) {
-                    existing.addOptionalClientScope(ids.get(name));
+                if (before.contains(name)) {
+                    continue;
                 }
+                if (!ids.containsKey(name)) {
+                    // Sans cela Atlas croirait la portée posée et ne la redemanderait jamais.
+                    log.warn("Portée {} absente du realm : lancer keycloak-realm-hardening", name);
+                    throw unavailable();
+                }
+                existing.addOptionalClientScope(ids.get(name));
             }
         } catch (ProcessingException | WebApplicationException e) {
             log.warn("Client OAuth {} non mis à jour : {}", spec.clientId(), e.getMessage());

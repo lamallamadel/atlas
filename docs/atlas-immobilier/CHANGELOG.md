@@ -1,3 +1,11 @@
+# Changelog — v1.08-attribution-depuis-un-assistant-2026-12-25
+
+**Un manager ou un administrateur peut confier un dossier depuis Claude ou ChatGPT (SF-29, D-MCP-11).** Aucune migration.
+
+- Deux outils : `equipe` (membres actifs, sans téléphone ni e-mail) et `attribuer_dossier`. Mêmes droits, historique et notification qu'à l'écran ; le client n'est pas prévenu. Un agent ne voit pas ces outils.
+- **Au déploiement** : relancer `infra/scripts/keycloak-realm-hardening.sh` (portée `dossiers.assign`). Les connexions existantes la reçoivent dans l'heure, sans être recréées.
+- **Chaque membre doit reconnecter son assistant** pour accorder ce nouvel accès ; sans cela, tout le reste continue de fonctionner.
+
 # Changelog — v1.12-suivi-des-envois-exact-2026-12-25
 
 **Suivi des envois : le graphique des échecs montre les vrais chiffres.** Aucune migration.
