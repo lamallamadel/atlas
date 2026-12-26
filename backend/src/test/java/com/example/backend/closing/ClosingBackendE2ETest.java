@@ -11,18 +11,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.OutboundMessageEntity;
 import com.example.backend.entity.TaskEntity;
+import com.example.backend.entity.WhatsAppProviderConfig;
+import com.example.backend.entity.enums.ConsentementChannel;
+import com.example.backend.entity.enums.ConsentementStatus;
+import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.enums.TaskStatus;
+import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.loader.DemoSeedLoader;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.OutboundMessageRepository;
 import com.example.backend.repository.TaskRepository;
+import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.util.TenantContext;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +54,8 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private DossierRepository dossiers;
     @Autowired private TaskRepository tasks;
     @Autowired private DataSource dataSource;
+    @Autowired private WhatsAppProviderConfigRepository whatsAppConfigs;
+    @Autowired private OutboundMessageRepository outbound;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private com.example.backend.support.AgencyStates agencyStates;
 
@@ -204,6 +215,56 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
                         "Bonjour Karim, rappel de Agence : « Obtention du prêt immobilier par"
                                 + " l'acquéreur » est attendu pour le 9 décembre 2026. Si c'est déjà"
                                 + " fait, répondez simplement à ce message.");
+    }
+
+    private void whatsApp() {
+        WhatsAppProviderConfig c = new WhatsAppProviderConfig();
+        c.setOrgId(ORG);
+        c.setPhoneNumberId("wa-" + ORG);
+        c.setApiKeyEncrypted("k");
+        c.setApiSecretEncrypted("s");
+        c.setWebhookSecretEncrypted("w");
+        c.setEnabled(true);
+        whatsAppConfigs.save(c);
+    }
+
+    /** Un envoi doit remplir exactement les variables du modèle fourni dans sa langue. */
+    private static void fillsTheTemplate(OutboundMessageEntity m) {
+        Object language = m.getPayloadJson().get("language");
+        List<?> components = (List<?>) m.getPayloadJson().get("components");
+        assertThat((List<?>) ((Map<?, ?>) components.get(0)).get("parameters"))
+                .hasSameSizeAs(
+                        WhatsAppTemplateCatalog.versions(m.getTemplateCode()).stream()
+                                .filter(e -> e.language().equals(language))
+                                .findFirst()
+                                .orElseThrow()
+                                .examples());
+    }
+
+    @Test
+    void aWhatsAppReminderFillsTheProvidedTemplate() {
+        Dossier d = dossier();
+        whatsApp();
+        testDataBuilder
+                .consentementBuilder()
+                .withOrgId(ORG)
+                .withDossier(d)
+                .withChannel(ConsentementChannel.WHATSAPP)
+                .withConsentType(ConsentementType.TRANSACTIONNEL)
+                .withStatus(ConsentementStatus.GRANTED)
+                .persist();
+        closing.initialize(
+                d.getId(), new ClosingService.InitBody(LocalDate.now().minusDays(38), true));
+        ClosingConditionEntity loan =
+                conditions.findByDossierIdOrderByPositionAscIdAsc(d.getId()).get(0);
+
+        assertThat(reminders.remind(loan.getId(), LocalDate.now()))
+                .as(loan.getReminderIssue())
+                .isTrue();
+
+        OutboundMessageEntity sent = outbound.findByDossierId(d.getId()).get(0);
+        assertThat(sent.getTemplateCode()).isEqualTo(ClosingReminderService.TEMPLATE);
+        fillsTheTemplate(sent);
     }
 
     @Test

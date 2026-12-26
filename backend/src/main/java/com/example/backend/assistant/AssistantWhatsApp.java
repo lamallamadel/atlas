@@ -6,7 +6,6 @@ import com.example.backend.entity.WhatsAppProviderConfig;
 import com.example.backend.entity.WhatsAppTemplate;
 import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.MessageChannel;
-import com.example.backend.entity.enums.TemplateCategory;
 import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.security.AccessPolicy;
@@ -71,9 +70,6 @@ public class AssistantWhatsApp {
 
     public static final String TEMPLATE = "atlas_ia_page";
     static final String TEMPLATE_LANGUAGE = "fr";
-    static final String TEMPLATE_TEXT =
-            "Bonjour {{1}}, {{2}} est prêt dans Atlas IA : {{3}}. Ouvrir : {{4}} ou répondez à ce"
-                    + " message pour le recevoir ici.";
     static final int CODE_MINUTES = 15;
 
     /** Une réponse WhatsApp tient en 4 096 caractères ; au-delà, la suite est dans Atlas. */
@@ -236,27 +232,7 @@ public class AssistantWhatsApp {
         }
         String org = TenantContext.getOrgId();
         if (templateStatus(org).isEmpty()) {
-            WhatsAppTemplate t = new WhatsAppTemplate();
-            t.setName(TEMPLATE);
-            t.setLanguage(TEMPLATE_LANGUAGE);
-            t.setCategory(TemplateCategory.UTILITY);
-            t.setDescription(
-                    "Atlas IA : une page programmée (brief, visites, relances) est prête.");
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("type", "BODY");
-            body.put("text", TEMPLATE_TEXT);
-            body.put(
-                    "example",
-                    Map.of(
-                            "body_text",
-                            List.of(
-                                    List.of(
-                                            "Nadia",
-                                            "votre brief du matin",
-                                            "3 relances et 2 visites aujourd'hui",
-                                            publicBaseUrl + "/pro/assistant"))));
-            t.setComponents(new ArrayList<>(List.of(body)));
-            templates.createTemplate(t);
+            templates.prepare(TEMPLATE);
         }
         return status();
     }

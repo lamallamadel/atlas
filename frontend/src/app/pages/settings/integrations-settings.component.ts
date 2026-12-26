@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { switchMap } from 'rxjs';
+import { WriteActionDirective } from '../../directives/write-action.directive';
+import { WhatsAppTemplateApiService } from '../../services/whatsapp-template-api.service';
 import { VoiceConfigCardComponent } from './voice-config-card.component';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, DsToastService } from '../../design-system';
 import type { DsBadgeStatus, DsIconName, DsTab } from '../../design-system';
@@ -107,7 +110,7 @@ const FEEDS: FeedCopy[] = [
   selector: 'app-integrations-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, VoiceConfigCardComponent,
+  imports: [RouterLink, WriteActionDirective, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, VoiceConfigCardComponent,
     IntegrationAppsComponent, IntegrationAgencyComponent],
   template: `
     @if (outcome(); as o) {
@@ -157,10 +160,24 @@ const FEEDS: FeedCopy[] = [
             <div>
               <h4 class="in-subtitle">Modèles de messages</h4>
               <ul class="in-templates">
-                @for (t of w.templates; track t.name) {
-                  <li><span>{{ t.label }}</span><ds-badge size="sm" [status]="templateBadge(t.status).status">{{ templateBadge(t.status).label }}</ds-badge></li>
+                @for (t of w.templates; track t.name + t.language) {
+                  <li>
+                    <span>{{ t.label }}</span>
+                    <span class="in-template__state">
+                      <ds-badge size="sm" [status]="templateBadge(t.status).status">{{ templateBadge(t.status).label }}</ds-badge>
+                      @if (admin && t.status === 'MISSING') {
+                        <ds-button appWriteAction variant="ghost" size="sm" [loading]="preparing() === t.name"
+                          [ariaLabel]="'Préparer le brouillon : ' + t.label" (dsClick)="prepare(t.name)">Préparer le brouillon</ds-button>
+                      } @else if (admin && t.id && (t.status === 'DRAFT' || t.status === 'REJECTED')) {
+                        <a class="in-link" [routerLink]="['/pro/workflow-admin/templates', t.id]" [attr.aria-label]="'Relire et envoyer à Meta : ' + t.label">Relire et envoyer à Meta</a>
+                      }
+                    </span>
+                  </li>
                 }
               </ul>
+              @if (admin) {
+                <p class="in-hint">Atlas fournit le texte de ces modèles. Un brouillon ne part chez Meta que lorsque vous l’envoyez, et ne sert qu’une fois approuvé.</p>
+              }
             </div>
           </section>
         </ds-card>
@@ -255,6 +272,7 @@ const FEEDS: FeedCopy[] = [
     .in-templates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
     .in-templates li { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); font-size: var(--ds-text-sm); color: var(--ds-text);
       padding-bottom: var(--ds-space-2); border-bottom: 1px solid var(--ds-divider); }
+    .in-template__state { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--ds-space-2); }
     .in-url { display: flex; flex-direction: column; gap: var(--ds-space-2); }
     .in-label { font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ds-text-muted); }
     .in-url__row { display: flex; gap: var(--ds-space-2); align-items: center; }
@@ -282,6 +300,7 @@ export class IntegrationsSettingsComponent {
   /** Seul l'administrateur saisit les clés WhatsApp. */
   readonly admin = this.role === 'ADMIN';
   /** L'onglet « Agence » : administrateur, et manager en lecture. */
+  private readonly templates = inject(WhatsAppTemplateApiService);
   readonly showTabs = this.role === 'ADMIN' || this.role === 'MANAGER';
   readonly tabs: DsTab[] = [
     { value: 'moi', label: 'Mes connexions' },
@@ -302,12 +321,29 @@ export class IntegrationsSettingsComponent {
   readonly data = signal<Integrations | null>(null);
   readonly error = signal<string | null>(null);
   readonly busy = signal<FeedKind | null>(null);
+  /** Modèle WhatsApp en cours de préparation. */
+  readonly preparing = signal<string | null>(null);
   readonly confirming = signal<{ kind: FeedKind; action: 'renew' | 'disable' } | null>(null);
 
   constructor() {
     this.api.status().subscribe({
       next: (d) => this.data.set(d),
       error: () => this.error.set('Impossible de charger les intégrations. Réessayez dans un instant.'),
+    });
+  }
+
+  prepare(name: string): void {
+    this.preparing.set(name);
+    this.templates.prepareTemplate(name).pipe(switchMap(() => this.api.status())).subscribe({
+      next: (d) => {
+        this.preparing.set(null);
+        this.data.set(d);
+        this.toast.success('Brouillon prêt : relisez-le, puis envoyez-le à Meta.');
+      },
+      error: (err) => {
+        this.preparing.set(null);
+        this.toast.error(serverMessage(err, 'Le brouillon n’a pas pu être préparé.'));
+      },
     });
   }
 
