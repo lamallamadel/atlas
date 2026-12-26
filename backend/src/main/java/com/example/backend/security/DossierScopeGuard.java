@@ -81,7 +81,6 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     CommentThreadEntity.class,
                     ConsentEventEntity.class,
                     ConsentRequest.class,
-                    ConsentementEntity.class,
                     ConversationStateEntity.class,
                     DocumentEntity.class,
                     DocumentWorkflowEntity.class,
@@ -126,7 +125,9 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     AccountEntity.class,
                     new Linked("account", DealScope.OPPORTUNITY_CHILD),
                     ContactOpportunityEntity.class,
-                    new Linked("contact_opportunity", DealScope.OPPORTUNITY_CHILD));
+                    new Linked("contact_opportunity", DealScope.OPPORTUNITY_CHILD),
+                    ConsentementEntity.class,
+                    new Linked("consentement", DealScope.CONSENT));
 
     public record Linked(String table, String condition) {}
 

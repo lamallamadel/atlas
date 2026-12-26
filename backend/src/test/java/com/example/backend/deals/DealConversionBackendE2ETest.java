@@ -8,11 +8,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.backend.accounting.FeeInvoiceRequest;
+import com.example.backend.accounting.FeeInvoiceRequestRepository;
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.ConsentementChannel;
+import com.example.backend.entity.enums.ConsentementStatus;
+import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.people.LeadRepository;
+import com.example.backend.repository.ConsentementRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import java.util.Map;
@@ -20,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -37,6 +44,11 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private EntityManager em;
     @Autowired private LeadRepository leads;
     @Autowired private ContactRepository contacts;
+    @Autowired private AccountRepository accounts;
+    @Autowired private ConsentementRepository consents;
+    @Autowired private FeeInvoiceRequestRepository invoices;
+    @Autowired private DealConversionService conversion;
+    @Autowired private JdbcTemplate jdbc;
 
     private RequestPostProcessor admin;
     private RequestPostProcessor amine;
@@ -226,6 +238,105 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
         call(get("/api/v1/contacts/" + contact), salma).andExpect(status().isNotFound());
         call(get("/api/v1/contacts"), salma).andExpect(jsonPath("$.totalElements").value(0));
         call(get("/api/v1/customers"), salma).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void refusalInAnotherDossier_ofTheSamePerson_wins() throws Exception {
+        long first = won("0611000010");
+        long known = json(deal(admin, first)).at("/contact/id").asLong();
+        long second = create(amine, "CRM_LEAD_BUY", "0611000010");
+        long old = consent(second, "GRANTED");
+        jdbc.update(
+                "UPDATE consentement SET updated_at = TIMESTAMP '2026-01-01 10:00:00' WHERE id = ?",
+                old);
+        assertThat(latestConsent(second)).isEqualTo(ConsentementStatus.GRANTED);
+
+        // Le refus vient du dossier d'un collègue ; le rattachement ne redate pas l'ancien accord.
+        consent(first, "DENIED");
+        choose(second, known);
+        fresh();
+        assertThat(latestConsent(second)).isEqualTo(ConsentementStatus.DENIED);
+
+        // Agent restreint : il voit le refus de son client, pas le dossier du collègue.
+        call(json(put("/api/v1/team/settings"), Map.of("restrictAgentsToOwnDossiers", true)), admin)
+                .andExpect(status().isOk());
+        call(get("/api/v1/consentements").param("dossierId", String.valueOf(second)), amine)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        call(get("/api/v1/dossiers/" + first), amine).andExpect(status().isNotFound());
+        call(get("/api/v1/consentements").param("dossierId", String.valueOf(first)), amine)
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void consentOfAStranger_changesNothing() throws Exception {
+        long first = won("0611000011");
+        long second = create(admin, "CRM_LEAD_BUY", "0611000012");
+        consent(second, "GRANTED");
+        consent(first, "DENIED");
+        fresh();
+        assertThat(latestConsent(second)).isEqualTo(ConsentementStatus.GRANTED);
+    }
+
+    @Test
+    void settledFees_closeTheAccount_andACancelledPaymentReopensIt() throws Exception {
+        long id = won("0611000013");
+        Dossier d = dossier(id);
+        FeeInvoiceRequest invoice = FeeInvoiceRequest.invoice(ORG, id, null);
+        Long account = conversion.accountOfPayer(d, "BUYER");
+        assertThat(conversion.accountOfPayer(d, "SELLER")).isNull();
+        invoice.setAccountId(account);
+        invoices.saveAndFlush(invoice);
+
+        invoiceStatus(id, "PAID");
+        assertThat(accounts.findById(account).orElseThrow().getStatus())
+                .isEqualTo(AccountEntity.Status.CLOSED);
+        invoiceStatus(id, "ISSUED");
+        assertThat(accounts.findById(account).orElseThrow().getStatus())
+                .isEqualTo(AccountEntity.Status.ACTIVE);
+    }
+
+    private void invoiceStatus(long dossierId, String state) {
+        fresh();
+        jdbc.update(
+                "UPDATE fee_invoice_request SET status = ? WHERE dossier_id = ?", state, dossierId);
+        conversion.feesChanged(ORG, dossierId);
+        fresh();
+    }
+
+    private long consent(long dossierId, String state) throws Exception {
+        return json(call(
+                                json(
+                                        post("/api/v1/consentements"),
+                                        Map.of(
+                                                "dossierId",
+                                                dossierId,
+                                                "channel",
+                                                "WHATSAPP",
+                                                "consentType",
+                                                "TRANSACTIONNEL",
+                                                "status",
+                                                state)),
+                                admin)
+                        .andExpect(status().isCreated()))
+                .get("id")
+                .asLong();
+    }
+
+    private ConsentementStatus latestConsent(long dossierId) {
+        return consents.findByDossierIdAndChannelAndConsentTypeOrderByUpdatedAtDesc(
+                        dossierId, ConsentementChannel.WHATSAPP, ConsentementType.TRANSACTIONNEL)
+                .get(0)
+                .getStatus();
+    }
+
+    private void choose(long dossierId, long contactId) throws Exception {
+        call(
+                        json(
+                                put("/api/v1/dossiers/" + dossierId + "/deal/contact"),
+                                Map.of("contactId", contactId)),
+                        admin)
+                .andExpect(status().isOk());
     }
 
     private long won(String phone) throws Exception {

@@ -1,6 +1,11 @@
 package com.example.backend.deals;
 
+import com.example.backend.accounting.FeeDocumentKind;
+import com.example.backend.accounting.FeeInvoiceRequest;
+import com.example.backend.accounting.FeeInvoiceRequestRepository;
+import com.example.backend.accounting.FeeRequestStatus;
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.event.DossierStatusChangedEvent;
@@ -15,6 +20,7 @@ import com.example.backend.people.LeadEntity;
 import com.example.backend.people.LeadRepository;
 import com.example.backend.people.PhoneNumbers;
 import com.example.backend.repository.AnnonceRepository;
+import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.workflow.DossierStatusCodes;
@@ -54,6 +60,8 @@ public class DealConversionService {
 
     private static final String LOST_REASON = "Affaire perdue";
 
+    private static final String SETTLED_REASON = "Honoraires réglés";
+
     private final DossierRepository dossiers;
     private final AnnonceRepository annonces;
     private final PartiePrenanteRepository parties;
@@ -65,6 +73,8 @@ public class DealConversionService {
     private final OpportunityRepository opportunities;
     private final ContactOpportunityRepository roles;
     private final AccountRepository accounts;
+    private final ConsentementRepository consents;
+    private final FeeInvoiceRequestRepository invoices;
 
     public DealConversionService(
             DossierRepository dossiers,
@@ -77,7 +87,9 @@ public class DealConversionService {
             CustomerContactRepository customerContacts,
             OpportunityRepository opportunities,
             ContactOpportunityRepository roles,
-            AccountRepository accounts) {
+            AccountRepository accounts,
+            ConsentementRepository consents,
+            FeeInvoiceRequestRepository invoices) {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.parties = parties;
@@ -89,6 +101,8 @@ public class DealConversionService {
         this.opportunities = opportunities;
         this.roles = roles;
         this.accounts = accounts;
+        this.consents = consents;
+        this.invoices = invoices;
     }
 
     @EventListener
@@ -169,6 +183,7 @@ public class DealConversionService {
         link(dossier.getOrgId(), contact.getId(), opportunity.getId(), mainRole(dossier));
         dossier.setOpportunityId(opportunity.getId());
         dossiers.save(dossier);
+        attachConsents(dossier, contact.getId());
         for (PartiePrenanteEntity party : parties.findByDossierId(dossier.getId())) {
             addParty(dossier, party);
         }
@@ -214,6 +229,7 @@ public class DealConversionService {
             lead.setContactId(chosen.getId());
             leads.saveAndFlush(lead);
         }
+        attachConsents(dossier, chosen.getId());
         if (dossier.getOpportunityId() == null) {
             return;
         }
@@ -296,6 +312,88 @@ public class DealConversionService {
         }
     }
 
+    /** Nouveau consentement : il garde le lead, et la personne si elle est connue. */
+    @Transactional(readOnly = true)
+    public void stampConsent(Dossier dossier, ConsentementEntity consent) {
+        consent.setLeadId(dossier.getLeadId());
+        consent.setContactId(personOf(dossier));
+    }
+
+    private void attachConsents(Dossier dossier, Long contactId) {
+        consents.attachToPerson(dossier.getId(), contactId, dossier.getLeadId());
+    }
+
+    private Long personOf(Dossier dossier) {
+        if (dossier.getOpportunityId() != null) {
+            ContactOpportunityEntity main = mainLink(dossier);
+            return main == null ? null : main.getContactId();
+        }
+        return dossier.getLeadId() == null
+                ? null
+                : leads.findById(dossier.getLeadId()).map(LeadEntity::getContactId).orElse(null);
+    }
+
+    /** Compte de celui qui paie : le vendeur ou bailleur d'un mandat, l'acheteur ou locataire. */
+    @Transactional(readOnly = true)
+    public Long accountOfPayer(Dossier dossier, String payer) {
+        if (dossier.getOpportunityId() == null || payer == null) {
+            return null;
+        }
+        Set<AccountEntity.Kind> kinds =
+                "SELLER".equals(payer)
+                        ? Set.of(AccountEntity.Kind.SALE, AccountEntity.Kind.MANAGEMENT)
+                        : Set.of(AccountEntity.Kind.PURCHASE, AccountEntity.Kind.TENANCY);
+        return accounts.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                .filter(a -> kinds.contains(a.getKind()))
+                .map(AccountEntity::getId)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Un compte de vente ou d'achat se clôt quand tous les honoraires du dossier sont réglés, et se
+     * rouvre si un règlement est annulé. Un compte clos par l'agence ne bouge pas.
+     */
+    @Transactional
+    public void feesChanged(String orgId, Long dossierId) {
+        Dossier dossier =
+                dossiers.findById(dossierId)
+                        .filter(d -> d.getOrgId().equals(orgId) && d.getOpportunityId() != null)
+                        .orElse(null);
+        if (dossier == null) {
+            return;
+        }
+        List<FeeRequestStatus> states =
+                invoices.findByDossierIdOrderByIdAsc(dossierId).stream()
+                        .filter(r -> r.getKind() == FeeDocumentKind.INVOICE)
+                        .map(FeeInvoiceRequest::getStatus)
+                        .filter(s -> s != FeeRequestStatus.CANCELLED)
+                        .toList();
+        boolean settled =
+                states.contains(FeeRequestStatus.PAID)
+                        && states.stream()
+                                .allMatch(
+                                        s ->
+                                                s == FeeRequestStatus.PAID
+                                                        || s == FeeRequestStatus.CREDITED);
+        for (AccountEntity a : accounts.findByOpportunityIdOrderById(dossier.getOpportunityId())) {
+            if (a.getKind() != AccountEntity.Kind.SALE
+                    && a.getKind() != AccountEntity.Kind.PURCHASE) {
+                continue;
+            }
+            if (settled && a.getStatus() != AccountEntity.Status.CLOSED) {
+                a.setStatus(AccountEntity.Status.CLOSED);
+                a.setClosedAt(LocalDateTime.now());
+                a.setCloseReason(SETTLED_REASON);
+            } else if (!settled && SETTLED_REASON.equals(a.getCloseReason())) {
+                a.setStatus(AccountEntity.Status.ACTIVE);
+                a.setClosedAt(null);
+                a.setCloseReason(null);
+            }
+            accounts.save(a);
+        }
+    }
+
     /** Lien de la personne principale : le premier de l'affaire, créé avec elle. */
     ContactOpportunityEntity mainLink(Dossier dossier) {
         return roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
@@ -371,6 +469,7 @@ public class DealConversionService {
         return roles.existsByContactId(contactId)
                 || leads.existsByContactId(contactId)
                 || campaignContacts.existsByContactId(contactId)
+                || consents.existsByContactId(contactId)
                 || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
     }
 

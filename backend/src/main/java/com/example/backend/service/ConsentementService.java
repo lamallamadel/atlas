@@ -90,6 +90,14 @@ public class ConsentementService {
         }
     }
 
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
+    }
+
     @Transactional
     public ConsentementResponse create(ConsentementCreateRequest request) {
         String orgId = TenantContext.getOrgId();
@@ -114,6 +122,9 @@ public class ConsentementService {
         ConsentementEntity consentement = consentementMapper.toEntity(request);
         consentement.setOrgId(orgId);
         consentement.setDossier(dossier);
+        if (deals != null) {
+            deals.stampConsent(dossier, consentement);
+        }
 
         LocalDateTime now = LocalDateTime.now();
         consentement.setCreatedAt(now);
@@ -502,7 +513,8 @@ public class ConsentementService {
 
         String messageContent =
                 String.format(
-                        "Bonjour %s, votre consentement pour %s via %s expire le %s. Veuillez le renouveler pour continuer à recevoir nos communications.",
+                        "Bonjour %s, votre consentement pour %s via %s expire le %s. Veuillez le"
+                            + " renouveler pour continuer à recevoir nos communications.",
                         clientName, consentTypeLabel, channelLabel, expiryDate);
 
         String recipientContact = getRecipientContact(dossier, consent);

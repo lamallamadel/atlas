@@ -71,8 +71,8 @@ public class FeeRequestService {
     }
 
     /**
-     * Demandes de l'agence dans ces états, des plus anciennes aux plus récentes (écran
-     * Comptabilité : à valider, à encaisser). Le filtre « mes dossiers » s'applique.
+     * Demandes de l'agence dans ces états, des plus anciennes aux plus récentes (écran Comptabilité
+     * : à valider, à encaisser). Le filtre « mes dossiers » s'applique.
      */
     @Transactional(readOnly = true)
     public List<FeeRequestView> list(java.util.Collection<FeeRequestStatus> statuses) {
@@ -140,6 +140,9 @@ public class FeeRequestService {
             Long mandateId = mandate == null ? null : mandate.getId();
             FeeInvoiceRequest r =
                     FeeInvoiceRequest.invoice(dossier.getOrgId(), dossierId, mandateId);
+            if (deals != null) {
+                r.setAccountId(deals.accountOfPayer(dossier, share.payer()));
+            }
             boolean split = shares.size() > 1;
             r.setShare(share.payer(), split ? share.percent() : null);
             r.setSalePriceCents(req.salePriceCents());
@@ -220,11 +223,12 @@ public class FeeRequestService {
     void requireSendable(FeeInvoiceRequest r) {
         Set<Integer> rates = new HashSet<>();
         Set<FeeKind> kinds = new HashSet<>();
-        r.getLines().forEach(
-                l -> {
-                    rates.add(l.getTvaRate());
-                    kinds.add(l.getFeeKind());
-                });
+        r.getLines()
+                .forEach(
+                        l -> {
+                            rates.add(l.getTvaRate());
+                            kinds.add(l.getFeeKind());
+                        });
         List<String> missing = connection.missingFor(r.getOrgId(), rates, kinds, LocalDate.now());
         if (missing == null) {
             throw conflict(
@@ -259,6 +263,14 @@ public class FeeRequestService {
                         () ->
                                 new ResponseStatusException(
                                         HttpStatus.NOT_FOUND, "Demande de facture introuvable."));
+    }
+
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
     }
 
     private Dossier requireDossier(Long dossierId) {

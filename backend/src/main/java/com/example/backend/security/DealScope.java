@@ -88,5 +88,21 @@ public final class DealScope {
                     + CUSTOMER_DEALS
                     + " = {alias}.customer_id))";
 
+    /**
+     * Consentement : visible avec son dossier, ou parce qu'il vient d'une personne qui a un dossier
+     * visible. Un refus donné chez un collègue doit bloquer l'envoi, même pour un agent restreint.
+     */
+    public static final String CONSENT =
+            "(EXISTS (SELECT 1 FROM dossier dsf WHERE dsf.id = {alias}.dossier_id"
+                    + VISIBLE
+                    + ") OR EXISTS (SELECT 1 FROM dossier dsf JOIN lead dsl ON dsl.id = dsf.lead_id"
+                    + " WHERE dsl.contact_id = {alias}.contact_id"
+                    + VISIBLE
+                    + ") OR EXISTS (SELECT 1 FROM dossier dsf JOIN contact_opportunity dsc ON"
+                    + " dsc.opportunity_id = dsf.opportunity_id WHERE dsc.contact_id ="
+                    + " {alias}.contact_id"
+                    + VISIBLE
+                    + "))";
+
     private DealScope() {}
 }

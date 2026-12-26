@@ -63,7 +63,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE p.phone = :phone AND d.status"
-                + " NOT IN :excludedStatuses")
+                    + " NOT IN :excludedStatuses")
     List<Dossier> findByPartiesPhoneAndStatusNotIn(
             @Param("phone") String phone,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
@@ -74,14 +74,14 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.status NOT IN"
-                + " :excludedStatuses")
+                    + " :excludedStatuses")
     List<Dossier> findByLeadPhoneAndStatusNotIn(
             @Param("phone") String phone,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.orgId = :orgId AND"
-                + " d.status NOT IN :excludedStatuses")
+                    + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
             @Param("phone") String phone,
             @Param("orgId") String orgId,
@@ -89,7 +89,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE d.leadEmail = :email AND d.orgId = :orgId AND"
-                + " d.status NOT IN :excludedStatuses")
+                    + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadEmailAndOrgIdAndStatusNotIn(
             @Param("email") String email,
             @Param("orgId") String orgId,
@@ -121,7 +121,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.annonceId = :annonceId AND d.createdAt >="
-                + " :startDate")
+                    + " :startDate")
     Long countByAnnonceIdAndCreatedAtAfter(
             @Param("annonceId") Long annonceId, @Param("startDate") LocalDateTime startDate);
 
@@ -133,7 +133,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.status = :status AND d.orgId = :orgId AND"
-                + " d.createdAt >= :startDate")
+                    + " d.createdAt >= :startDate")
     Long countByStatusAndCreatedAtAfter(
             @Param("status") DossierStatus status,
             @Param("orgId") String orgId,
@@ -141,7 +141,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.status = :status AND d.createdAt >= :startDate"
-                + " AND d.createdAt < :endDate")
+                    + " AND d.createdAt < :endDate")
     Long countByStatusAndCreatedAtBetween(
             @Param("status") DossierStatus status,
             @Param("startDate") LocalDateTime startDate,
@@ -149,14 +149,14 @@ public interface DossierRepository
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.createdAt >="
-                + " :startDate")
+                    + " :startDate")
     Long countByStatusInAndCreatedAtAfter(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("startDate") LocalDateTime startDate);
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.orgId = :orgId AND"
-                + " d.createdAt >= :startDate")
+                    + " d.createdAt >= :startDate")
     Long countByStatusInAndCreatedAtAfter(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("orgId") String orgId,
@@ -164,7 +164,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.createdAt >="
-                + " :startDate AND d.createdAt < :endDate")
+                    + " :startDate AND d.createdAt < :endDate")
     Long countByStatusInAndCreatedAtBetween(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("startDate") LocalDateTime startDate,
@@ -172,7 +172,7 @@ public interface DossierRepository
 
     @Query(
             "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.orgId = :orgId AND"
-                + " d.createdAt >= :startDate AND d.createdAt < :endDate")
+                    + " d.createdAt >= :startDate AND d.createdAt < :endDate")
     Long countByStatusInAndCreatedAtBetween(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("orgId") String orgId,
