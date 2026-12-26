@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -73,6 +74,7 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private DocumentService documentService;
     @Autowired private AgencyStates agencyStates;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.example.backend.deals.DealConversionService conversion;
     @Autowired private EntityManager em;
 
     @AfterEach
@@ -165,7 +167,8 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
         // Le jeton n'est gardé qu'en condensé dans la colonne de recherche.
         String stored =
                 jdbc.queryForObject(
-                        "SELECT token FROM client_auth_token WHERE dossier_id = ? AND revoked_at IS NULL",
+                        "SELECT token FROM client_auth_token WHERE dossier_id = ? AND revoked_at IS"
+                            + " NULL",
                         String.class,
                         d.getId());
         assertThat(stored).isEqualTo(ClientSpaceLinks.hash(token)).doesNotContain(token);
@@ -328,7 +331,8 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
                                                 + start
                                                 + "\",\"end\":\""
                                                 + start.plusHours(1)
-                                                + "\",\"notes\":\"Pour signer le mandat de recherche\"}"))
+                                                + "\",\"notes\":\"Pour signer le mandat de"
+                                                + " recherche\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.requests[0].status").value("PENDING"));
 
@@ -601,7 +605,8 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
                         client(post("/api/v1/portal/espace-client/surveys/" + surveyId), token)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
-                                        "{\"overall\":5,\"communication\":4,\"comments\":\"Très réactif\"}"))
+                                        "{\"overall\":5,\"communication\":4,\"comments\":\"Très"
+                                            + " réactif\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.surveys.length()").value(0));
         mockMvc.perform(
@@ -664,6 +669,107 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
                                 .content(
                                         "{\"channel\":\"EMAIL\",\"type\":\"PROFILING\",\"granted\":true}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ------------------------------------------------------------------ par personne
+
+    private long contactOf(Dossier d) throws Exception {
+        return json(mockMvc.perform(pro(get(base(d) + "/deal"), ORG, "ADMIN"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString())
+                .at("/contact/id")
+                .asLong();
+    }
+
+    private void samePerson(Dossier d, long contactId) throws Exception {
+        mockMvc.perform(
+                        pro(put(base(d) + "/deal/contact"), ORG, "ADMIN")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"contactId\":" + contactId + "}"))
+                .andExpect(status().isOk());
+        newSession();
+    }
+
+    private Dossier qualified() {
+        Dossier d = dossier(ORG);
+        conversion.sync(d, "CRM_QUALIFIED");
+        newSession();
+        return dossiers.findById(d.getId()).orElseThrow();
+    }
+
+    @Test
+    void aLinkOpensTheDossiersOfItsPerson_andNoOther() throws Exception {
+        Dossier first = qualified();
+        Dossier second = qualified();
+        Dossier stranger = qualified();
+        samePerson(second, contactOf(first));
+        String token = link(first);
+        newSession();
+
+        mockMvc.perform(client(get(PORTAL), token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dossiers.length()").value(2));
+        mockMvc.perform(
+                        client(post(PORTAL + "/messages"), token)
+                                .header("X-Client-Dossier", second.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"body\":\"Pour le second dossier\"}"))
+                .andExpect(status().isOk());
+        newSession();
+        mockMvc.perform(pro(get(base(second) + "/client-space"), ORG))
+                .andExpect(jsonPath("$.link.active").value(true))
+                .andExpect(jsonPath("$.messages.length()").value(1));
+        mockMvc.perform(pro(get(base(first) + "/client-space"), ORG))
+                .andExpect(jsonPath("$.messages.length()").value(0));
+        mockMvc.perform(client(get(PORTAL), token).header("X-Client-Dossier", stranger.getId()))
+                .andExpect(status().isNotFound());
+
+        // Accès retiré depuis le second dossier : le lien du premier ne marche plus non plus.
+        mockMvc.perform(pro(delete(base(second) + "/client-space/link"), ORG))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.link.active").value(false));
+        newSession();
+        mockMvc.perform(client(get(PORTAL), token)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void changingThePerson_neverOpensHerDossiersToAnOldLink() throws Exception {
+        Dossier known = qualified();
+        Dossier mistaken = qualified();
+        String token = link(mistaken);
+        samePerson(mistaken, contactOf(known));
+
+        mockMvc.perform(client(get(PORTAL), token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dossiers.length()").value(0));
+        mockMvc.perform(client(get(PORTAL), token).header("X-Client-Dossier", known.getId()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aRestrictedAgent_getsALinkLimitedToHisDossier() throws Exception {
+        Dossier mine = qualified();
+        Dossier colleague = qualified();
+        samePerson(colleague, contactOf(mine));
+        Dossier other = dossiers.findById(colleague.getId()).orElseThrow();
+        other.setAssignedTo("agent-autre");
+        dossiers.saveAndFlush(other);
+        mockMvc.perform(
+                        pro(put("/api/v1/team/settings"), ORG, "ADMIN")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"restrictAgentsToOwnDossiers\":true}"))
+                .andExpect(status().isOk());
+        newSession();
+
+        String token = link(mine);
+        newSession();
+        mockMvc.perform(client(get(PORTAL), token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dossiers.length()").value(0));
+        mockMvc.perform(client(get(PORTAL), token).header("X-Client-Dossier", colleague.getId()))
+                .andExpect(status().isNotFound());
     }
 
     // ------------------------------------------------------------------ droits

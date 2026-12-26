@@ -236,6 +236,7 @@ public class SecurityConfig {
                         "X-Correlation-Id",
                         "X-Conversation-Token",
                         "X-Client-Token",
+                        "X-Client-Dossier",
                         "X-XSRF-TOKEN"));
         configuration.setExposedHeaders(
                 List.of(

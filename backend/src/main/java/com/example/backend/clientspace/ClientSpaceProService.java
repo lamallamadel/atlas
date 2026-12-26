@@ -5,6 +5,7 @@ import com.example.backend.clientspace.ClientSpaceViews.LinkStatus;
 import com.example.backend.clientspace.ClientSpaceViews.Message;
 import com.example.backend.clientspace.ClientSpaceViews.ProView;
 import com.example.backend.clientspace.ClientSpaceViews.SurveyResult;
+import com.example.backend.deals.DealConversionService;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
 import com.example.backend.entity.ActivityEntity;
@@ -26,6 +27,7 @@ import com.example.backend.repository.ClientSecureMessageRepository;
 import com.example.backend.repository.DocumentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.TaskRepository;
+import com.example.backend.security.DossierScope;
 import com.example.backend.service.AppointmentService;
 import com.example.backend.util.TenantContext;
 import java.time.LocalDateTime;
@@ -68,6 +70,7 @@ public class ClientSpaceProService {
     private final AppointmentService appointments;
     private final ActivityRepository activities;
     private final ClientSpaceNotifier notifier;
+    private final DealConversionService deals;
 
     public ClientSpaceProService(
             DossierRepository dossiers,
@@ -80,7 +83,8 @@ public class ClientSpaceProService {
             TaskRepository tasks,
             AppointmentService appointments,
             ActivityRepository activities,
-            ClientSpaceNotifier notifier) {
+            ClientSpaceNotifier notifier,
+            DealConversionService deals) {
         this.dossiers = dossiers;
         this.links = links;
         this.tokens = tokens;
@@ -92,6 +96,7 @@ public class ClientSpaceProService {
         this.appointments = appointments;
         this.activities = activities;
         this.notifier = notifier;
+        this.deals = deals;
     }
 
     @Transactional(readOnly = true)
@@ -114,12 +119,15 @@ public class ClientSpaceProService {
         if (!LINK.equals(ch)) {
             notifier.invite(d, ch, links.url(token), expiresAt.format(DAY));
         }
-        revokeActive(d, now);
+        replaceActive(d, now);
         ClientAuthToken t = new ClientAuthToken();
         t.setToken(ClientSpaceLinks.hash(token));
         t.setTokenEncrypted(token);
         t.setOrgId(d.getOrgId());
         t.setDossierId(d.getId());
+        // Un agent limité à ses dossiers voit l'adresse du lien : elle ne doit pas lui ouvrir ceux
+        // d'un collègue.
+        t.setContactId(DossierScope.isRestricted() ? null : deals.personOf(d));
         t.setClientEmail(d.getLeadEmail());
         t.setClientPhone(d.getLeadPhone());
         t.setExpiresAt(expiresAt);
@@ -173,7 +181,7 @@ public class ClientSpaceProService {
         m.setSenderId(currentUser());
         ClientSecureMessage saved = messages.save(m);
         if (!alreadyWaiting) {
-            links.activeUrl(d.getOrgId(), d.getId())
+            links.activeUrl(d)
                     .ifPresent(
                             url ->
                                     notifier.update(
@@ -268,7 +276,7 @@ public class ClientSpaceProService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Un avis est déjà demandé au client.");
         }
-        if (links.active(d.getOrgId(), d.getId()).isEmpty()) {
+        if (links.active(d).isEmpty()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Le client n'a pas d'accès à son espace : envoyez-le d'abord.");
@@ -289,11 +297,14 @@ public class ClientSpaceProService {
     // ------------------------------------------------------------------ outils
 
     ProView view(Dossier d) {
-        ClientAuthToken active = links.active(d.getOrgId(), d.getId()).orElse(null);
+        ClientAuthToken active = links.active(d).orElse(null);
         LinkStatus link =
                 new LinkStatus(
                         active != null,
-                        active == null || active.getTokenEncrypted() == null
+                        active == null
+                                        || active.getTokenEncrypted() == null
+                                        || (active.getContactId() != null
+                                                && DossierScope.isRestricted())
                                 ? null
                                 : links.url(active.getTokenEncrypted()),
                         active == null ? null : active.getChannel(),
@@ -406,20 +417,21 @@ public class ClientSpaceProService {
     }
 
     private void tellClient(Dossier d, String news, String key) {
-        links.activeUrl(d.getOrgId(), d.getId())
-                .ifPresent(url -> notifier.update(d, news, url, key));
+        links.activeUrl(d).ifPresent(url -> notifier.update(d, news, url, key));
     }
 
+    /** Nouveau lien : seul l'ancien lien de ce dossier est remplacé. */
+    private void replaceActive(Dossier d, LocalDateTime now) {
+        links.opening(d).stream()
+                .filter(t -> t.getDossierId().equals(d.getId()))
+                .forEach(t -> t.setRevokedAt(now));
+    }
+
+    /** Accès retiré : tous les liens de la personne qui ouvrent ce dossier. */
     private int revokeActive(Dossier d, LocalDateTime now) {
-        int n = 0;
-        for (ClientAuthToken t :
-                tokens.findByOrgIdAndDossierIdOrderByCreatedAtDesc(d.getOrgId(), d.getId())) {
-            if (t.getRevokedAt() == null && t.getExpiresAt().isAfter(now)) {
-                t.setRevokedAt(now);
-                n++;
-            }
-        }
-        return n;
+        List<ClientAuthToken> open = links.opening(d);
+        open.forEach(t -> t.setRevokedAt(now));
+        return open.size();
     }
 
     private void note(Dossier d, String text) {

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { AccountKind, AccountStatus } from './people-api.service';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 // ── Côté client (lien personnel, sans compte) ─────────────────────────
@@ -114,6 +115,31 @@ export interface ClientSpace {
   surveys: ClientSpaceSurvey[];
   consents: ClientSpaceConsent[];
   linkExpiresAt: string;
+  /** Dossiers que le même lien ouvre ; vide quand il n'y en a qu'un. */
+  dossiers: ClientSpaceDossier[];
+  accounts: ClientSpaceAccount[];
+}
+
+export interface ClientSpaceDossier {
+  id: number;
+  kind: string;
+  stage: 'OPEN' | 'WON' | 'LOST';
+  createdAt: string;
+  current: boolean;
+}
+
+export interface ClientSpaceAccount {
+  id: number;
+  kind: AccountKind;
+  status: AccountStatus;
+  openedAt: string;
+  closedAt: string | null;
+}
+
+/** Jeton du lien, et dossier choisi parmi ceux qu'il ouvre (absent : celui du lien). */
+export interface ClientSpaceAccess {
+  token: string;
+  dossierId: number | null;
 }
 
 export interface SurveyAnswer {
@@ -171,8 +197,9 @@ export class ClientSpaceApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/portal/espace-client';
 
-  private headers(token: string): HttpHeaders {
-    return new HttpHeaders({ 'X-Client-Token': token });
+  private headers(access: ClientSpaceAccess): HttpHeaders {
+    const headers = new HttpHeaders({ 'X-Client-Token': access.token });
+    return access.dossierId == null ? headers : headers.set('X-Client-Dossier', String(access.dossierId));
   }
 
   /** La page affiche elle-même le lien périmé et les refus : pas de notification globale. */
@@ -180,40 +207,40 @@ export class ClientSpaceApiService {
     return new HttpContext().set(SILENT_HTTP_ERRORS, true);
   }
 
-  private post(token: string, path: string, body: unknown): Observable<ClientSpace> {
-    return this.http.post<ClientSpace>(`${this.base}${path}`, body, { headers: this.headers(token), context: this.silent() });
+  private post(access: ClientSpaceAccess, path: string, body: unknown): Observable<ClientSpace> {
+    return this.http.post<ClientSpace>(`${this.base}${path}`, body, { headers: this.headers(access), context: this.silent() });
   }
 
-  view(token: string): Observable<ClientSpace> {
-    return this.http.get<ClientSpace>(this.base, { headers: this.headers(token), context: this.silent() });
+  view(access: ClientSpaceAccess): Observable<ClientSpace> {
+    return this.http.get<ClientSpace>(this.base, { headers: this.headers(access), context: this.silent() });
   }
 
-  sendMessage(token: string, body: string): Observable<ClientSpace> {
-    return this.post(token, '/messages', { body });
+  sendMessage(access: ClientSpaceAccess, body: string): Observable<ClientSpace> {
+    return this.post(access, '/messages', { body });
   }
 
-  requestAppointment(token: string, req: { start: string; end: string; location?: string | null; notes?: string | null }): Observable<ClientSpace> {
-    return this.post(token, '/appointment-requests', req);
+  requestAppointment(access: ClientSpaceAccess, req: { start: string; end: string; location?: string | null; notes?: string | null }): Observable<ClientSpace> {
+    return this.post(access, '/appointment-requests', req);
   }
 
-  cancelRequest(token: string, id: number): Observable<ClientSpace> {
-    return this.post(token, `/appointment-requests/${id}/cancel`, {});
+  cancelRequest(access: ClientSpaceAccess, id: number): Observable<ClientSpace> {
+    return this.post(access, `/appointment-requests/${id}/cancel`, {});
   }
 
-  document(token: string, id: number): Observable<Blob> {
-    return this.http.get(`${this.base}/documents/${id}`, { headers: this.headers(token), responseType: 'blob', context: this.silent() });
+  document(access: ClientSpaceAccess, id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/documents/${id}`, { headers: this.headers(access), responseType: 'blob', context: this.silent() });
   }
 
-  interest(token: string, annonceId: number, interested: boolean): Observable<ClientSpace> {
-    return this.post(token, `/recommendations/${annonceId}/interest`, { interested });
+  interest(access: ClientSpaceAccess, annonceId: number, interested: boolean): Observable<ClientSpace> {
+    return this.post(access, `/recommendations/${annonceId}/interest`, { interested });
   }
 
-  answerSurvey(token: string, id: number, answer: SurveyAnswer): Observable<ClientSpace> {
-    return this.post(token, `/surveys/${id}`, answer);
+  answerSurvey(access: ClientSpaceAccess, id: number, answer: SurveyAnswer): Observable<ClientSpace> {
+    return this.post(access, `/surveys/${id}`, answer);
   }
 
-  setConsent(token: string, channel: ConsentChannel, type: ConsentUse, granted: boolean): Observable<ClientSpace> {
-    return this.post(token, '/consents', { channel, type, granted });
+  setConsent(access: ClientSpaceAccess, channel: ConsentChannel, type: ConsentUse, granted: boolean): Observable<ClientSpace> {
+    return this.post(access, '/consents', { channel, type, granted });
   }
 
   // ── Agence ──

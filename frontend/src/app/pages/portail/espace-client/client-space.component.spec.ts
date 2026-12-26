@@ -32,6 +32,8 @@ const SPACE: ClientSpace = {
     { channel: 'EMAIL', type: 'MARKETING', granted: false },
   ],
   linkExpiresAt: '2027-03-01T10:00:00',
+  dossiers: [],
+  accounts: [],
 };
 
 describe('ClientSpaceComponent', () => {
@@ -68,6 +70,33 @@ describe('ClientSpaceComponent', () => {
   });
 
   afterEach(() => httpMock.verify());
+
+  it('opens another dossier of the same person, and later actions stay on it', () => {
+    const two = (currentId: number): ClientSpace => ({
+      ...SPACE,
+      dossiers: [
+        { id: 12, kind: 'Vente de votre bien', stage: 'WON', createdAt: '2026-06-01T09:00:00', current: currentId === 12 },
+        { id: 11, kind: "Projet d'achat", stage: 'OPEN', createdAt: '2026-05-01T09:00:00', current: currentId === 11 },
+      ],
+      accounts: [{ id: 4, kind: 'SALE', status: 'ACTIVE', openedAt: '2026-06-20T09:00:00', closedAt: null }],
+    });
+    const fixture = create(two(11));
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).toContain('Vos comptes');
+    expect(el.querySelector('.cs-dossier[aria-current]')!.textContent).toContain("Projet d'achat");
+
+    button(el, 'Vente de votre bien').click();
+    const opened = httpMock.expectOne('/api/v1/portal/espace-client');
+    expect(opened.request.headers.get('X-Client-Dossier')).toBe('12');
+    opened.flush(two(12));
+    fixture.detectChanges();
+    expect(el.querySelector('.cs-dossier[aria-current]')!.textContent).toContain('Vente de votre bien');
+
+    fixture.componentInstance.sendMessage('Bonjour');
+    const sent = httpMock.expectOne('/api/v1/portal/espace-client/messages');
+    expect(sent.request.headers.get('X-Client-Dossier')).toBe('12');
+    sent.flush(two(12));
+  });
 
   it('shows where the dossier stands, the next appointment and the adviser', () => {
     const el: HTMLElement = create(SPACE).nativeElement;

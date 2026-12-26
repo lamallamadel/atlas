@@ -20,6 +20,13 @@ public class ClientAuthToken {
     @Column(name = "dossier_id", nullable = false)
     private Long dossierId;
 
+    /**
+     * Personne à qui le lien a été remis (ADR 0015) : il ouvre alors tous ses dossiers. Vide, il
+     * n'ouvre que le sien.
+     */
+    @Column(name = "contact_id")
+    private Long contactId;
+
     @Column(name = "client_email", length = 255)
     private String clientEmail;
 
@@ -65,6 +72,14 @@ public class ClientAuthToken {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
     }
 
     public String getToken() {

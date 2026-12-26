@@ -6,15 +6,18 @@ import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.clientspace.ClientSpaceViews.Agency;
 import com.example.backend.clientspace.ClientSpaceViews.Agent;
 import com.example.backend.clientspace.ClientSpaceViews.Appointment;
+import com.example.backend.clientspace.ClientSpaceViews.ClientAccount;
 import com.example.backend.clientspace.ClientSpaceViews.ClientView;
 import com.example.backend.clientspace.ClientSpaceViews.Consent;
 import com.example.backend.clientspace.ClientSpaceViews.Document;
 import com.example.backend.clientspace.ClientSpaceViews.Listing;
+import com.example.backend.clientspace.ClientSpaceViews.OtherDossier;
 import com.example.backend.clientspace.ClientSpaceViews.Progress;
 import com.example.backend.clientspace.ClientSpaceViews.Recommendation;
 import com.example.backend.clientspace.ClientSpaceViews.Step;
 import com.example.backend.clientspace.ClientSpaceViews.Survey;
 import com.example.backend.clientspace.ClientSpaceViews.Update;
+import com.example.backend.deals.AccountRepository;
 import com.example.backend.dto.ConsentementCreateRequest;
 import com.example.backend.dto.ConsentementUpdateRequest;
 import com.example.backend.dto.PublicAnnonceResponse;
@@ -39,6 +42,8 @@ import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.TaskPriority;
 import com.example.backend.entity.enums.TaskStatus;
 import com.example.backend.mandate.OrgScope;
+import com.example.backend.people.CustomerContactEntity;
+import com.example.backend.people.CustomerContactRepository;
 import com.example.backend.repository.ActivityRepository;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
 import com.example.backend.repository.AnnonceRepository;
@@ -120,6 +125,8 @@ public class ClientSpaceService {
     private final ConsentementService consentService;
     private final TaskRepository tasks;
     private final ClientSpaceNotifier notifier;
+    private final CustomerContactRepository customerContacts;
+    private final AccountRepository accounts;
 
     public ClientSpaceService(
             ClientSpaceLinks links,
@@ -142,7 +149,9 @@ public class ClientSpaceService {
             ConsentementRepository consents,
             ConsentementService consentService,
             TaskRepository tasks,
-            ClientSpaceNotifier notifier) {
+            ClientSpaceNotifier notifier,
+            CustomerContactRepository customerContacts,
+            AccountRepository accounts) {
         this.links = links;
         this.dossiers = dossiers;
         this.orgScope = orgScope;
@@ -164,13 +173,16 @@ public class ClientSpaceService {
         this.consentService = consentService;
         this.tasks = tasks;
         this.notifier = notifier;
+        this.customerContacts = customerContacts;
+        this.accounts = accounts;
     }
 
     /** Ouvre l'espace : les réponses du conseiller sont marquées lues. */
     @Transactional
-    public ClientView view(String token) {
+    public ClientView view(String token, Long dossierId) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     LocalDateTime now = LocalDateTime.now();
                     if (link.getUsedAt() == null) {
@@ -188,9 +200,10 @@ public class ClientSpaceService {
     }
 
     @Transactional
-    public ClientView sendMessage(String token, String body) {
+    public ClientView sendMessage(String token, Long dossierId, String body) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     String text = body == null ? "" : body.strip();
                     if (text.isEmpty() || text.length() > MAX_BODY) {
@@ -234,9 +247,15 @@ public class ClientSpaceService {
     /** Demande de rendez-vous : une tâche pour l'agent, qui accepte ou refuse. */
     @Transactional
     public ClientView requestAppointment(
-            String token, LocalDateTime start, LocalDateTime end, String location, String notes) {
+            String token,
+            Long dossierId,
+            LocalDateTime start,
+            LocalDateTime end,
+            String location,
+            String notes) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     LocalDateTime now = LocalDateTime.now();
                     if (start == null || end == null || !end.isAfter(start)) {
@@ -262,7 +281,8 @@ public class ClientSpaceService {
                                 HttpStatus.CONFLICT,
                                 "Vous avez déjà "
                                         + MAX_PENDING_REQUESTS
-                                        + " demandes en attente : votre conseiller va vous répondre.");
+                                        + " demandes en attente : votre conseiller va vous"
+                                        + " répondre.");
                     }
                     ClientAppointmentRequest r = new ClientAppointmentRequest();
                     r.setOrgId(d.getOrgId());
@@ -300,9 +320,10 @@ public class ClientSpaceService {
     }
 
     @Transactional
-    public ClientView cancelRequest(String token, Long requestId) {
+    public ClientView cancelRequest(String token, Long dossierId, Long requestId) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     ClientAppointmentRequest r =
                             requests.findById(requestId)
@@ -328,9 +349,10 @@ public class ClientSpaceService {
     }
 
     @Transactional(readOnly = true)
-    public Download document(String token, Long documentId) {
+    public Download document(String token, Long dossierId, Long documentId) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     DocumentEntity doc =
                             documents
@@ -351,9 +373,11 @@ public class ClientSpaceService {
 
     /** « Ça m'intéresse » / « Pas pour moi » sur un bien recommandé : l'agent est prévenu. */
     @Transactional
-    public ClientView recommendationInterest(String token, Long annonceId, boolean interested) {
+    public ClientView recommendationInterest(
+            String token, Long dossierId, Long annonceId, boolean interested) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     AnnonceDossierMatch m =
                             matches.findByOrgIdAndDossierIdAndAnnonceId(
@@ -397,6 +421,7 @@ public class ClientSpaceService {
     @Transactional
     public ClientView answerSurvey(
             String token,
+            Long dossierId,
             Long surveyId,
             Integer overall,
             Integer communication,
@@ -405,6 +430,7 @@ public class ClientSpaceService {
             String comments) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     ClientSatisfactionSurvey s =
                             surveys.findById(surveyId)
@@ -441,6 +467,7 @@ public class ClientSpaceService {
     @Transactional
     public ClientView setConsent(
             String token,
+            Long dossierId,
             String channel,
             String type,
             boolean granted,
@@ -448,6 +475,7 @@ public class ClientSpaceService {
             String userAgent) {
         return within(
                 token,
+                dossierId,
                 (link, d) -> {
                     ConsentementChannel ch = parse(ConsentementChannel.class, channel);
                     ConsentementType ty = parse(ConsentementType.class, type);
@@ -575,7 +603,9 @@ public class ClientSpaceService {
                                                 s.getCreatedAt()))
                         .toList(),
                 consentView(d),
-                link.getExpiresAt());
+                link.getExpiresAt(),
+                dossiersOf(link, d),
+                accountsOf(link));
     }
 
     private Agency agency(String orgId) {
@@ -801,14 +831,79 @@ public class ClientSpaceService {
         T apply(ClientAuthToken link, Dossier dossier);
     }
 
-    /** Résout le lien, puis travaille dans l'organisation du dossier. */
-    private <T> T within(String token, Work<T> work) {
+    /**
+     * Résout le lien, choisit le dossier demandé parmi ceux qu'il ouvre (le sien par défaut), puis
+     * travaille dans l'organisation du dossier.
+     */
+    private <T> T within(String token, Long dossierId, Work<T> work) {
         ClientAuthToken link = links.resolve(token);
-        Dossier d =
+        Dossier home =
                 dossiers.findById(link.getDossierId())
                         .filter(x -> link.getOrgId().equals(x.getOrgId()))
                         .orElseThrow(ClientSpaceLinks::invalid);
-        return orgScope.as(link.getOrgId(), () -> work.apply(link, d));
+        return orgScope.as(
+                link.getOrgId(),
+                () -> {
+                    Dossier d =
+                            dossierId == null || dossierId.equals(home.getId())
+                                    ? home
+                                    : links.dossiersOf(link, home).stream()
+                                            .filter(x -> x.getId().equals(dossierId))
+                                            .findFirst()
+                                            .orElseThrow(() -> notFound("Dossier introuvable."));
+                    return work.apply(link, d);
+                });
+    }
+
+    /** Dossiers ouverts par le lien, du plus récent au plus ancien ; vide s'il n'y en a qu'un. */
+    private List<OtherDossier> dossiersOf(ClientAuthToken link, Dossier current) {
+        Dossier home =
+                link.getDossierId().equals(current.getId())
+                        ? current
+                        : dossiers.findById(link.getDossierId()).orElseThrow();
+        List<Dossier> all = links.dossiersOf(link, home);
+        if (all.size() < 2) {
+            return List.of();
+        }
+        return all.stream()
+                .sorted(Comparator.comparing(Dossier::getId).reversed())
+                .map(
+                        x -> {
+                            Progress p = progress(x);
+                            return new OtherDossier(
+                                    x.getId(),
+                                    p.kind(),
+                                    p.stage(),
+                                    x.getCreatedAt(),
+                                    x.getId().equals(current.getId()));
+                        })
+                .toList();
+    }
+
+    /** Ce que l'agence gère pour cette personne ; vide si le lien n'est pas celui d'un contact. */
+    private List<ClientAccount> accountsOf(ClientAuthToken link) {
+        if (!links.personConfirmed(link)) {
+            return List.of();
+        }
+        List<Long> customers =
+                customerContacts.findByContactIdOrderById(link.getContactId()).stream()
+                        .map(CustomerContactEntity::getCustomerId)
+                        .distinct()
+                        .toList();
+        if (customers.isEmpty()) {
+            return List.of();
+        }
+        return accounts.findByCustomerIdInOrderByOpenedAtDesc(customers).stream()
+                .filter(a -> link.getOrgId().equals(a.getOrgId()))
+                .map(
+                        a ->
+                                new ClientAccount(
+                                        a.getId(),
+                                        a.getKind().name(),
+                                        a.getStatus().name(),
+                                        a.getOpenedAt(),
+                                        a.getClosedAt()))
+                .toList();
     }
 
     private static boolean rating(Integer value, boolean required) {

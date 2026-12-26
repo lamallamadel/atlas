@@ -20,6 +20,7 @@ import com.example.backend.people.LeadEntity;
 import com.example.backend.people.LeadRepository;
 import com.example.backend.people.PhoneNumbers;
 import com.example.backend.repository.AnnonceRepository;
+import com.example.backend.repository.ClientAuthTokenRepository;
 import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
@@ -75,6 +76,7 @@ public class DealConversionService {
     private final AccountRepository accounts;
     private final ConsentementRepository consents;
     private final FeeInvoiceRequestRepository invoices;
+    private final ClientAuthTokenRepository links;
 
     public DealConversionService(
             DossierRepository dossiers,
@@ -89,7 +91,8 @@ public class DealConversionService {
             ContactOpportunityRepository roles,
             AccountRepository accounts,
             ConsentementRepository consents,
-            FeeInvoiceRequestRepository invoices) {
+            FeeInvoiceRequestRepository invoices,
+            ClientAuthTokenRepository links) {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.parties = parties;
@@ -103,6 +106,7 @@ public class DealConversionService {
         this.accounts = accounts;
         this.consents = consents;
         this.invoices = invoices;
+        this.links = links;
     }
 
     @EventListener
@@ -230,6 +234,14 @@ public class DealConversionService {
             leads.saveAndFlush(lead);
         }
         attachConsents(dossier, chosen.getId());
+        // Les liens déjà remis n'ouvrent pas les dossiers de la personne choisie : seul un nouveau
+        // lien le fait.
+        links
+                .findByOrgIdAndDossierIdOrderByCreatedAtDesc(dossier.getOrgId(), dossier.getId())
+                .stream()
+                .filter(t -> !chosen.getId().equals(t.getContactId()))
+                .forEach(t -> t.setContactId(null));
+        links.flush();
         if (dossier.getOpportunityId() == null) {
             return;
         }
@@ -323,7 +335,9 @@ public class DealConversionService {
         consents.attachToPerson(dossier.getId(), contactId, dossier.getLeadId());
     }
 
-    private Long personOf(Dossier dossier) {
+    /** Client principal du dossier, s'il est connu : celui de l'affaire, sinon celui du lead. */
+    @Transactional(readOnly = true)
+    public Long personOf(Dossier dossier) {
         if (dossier.getOpportunityId() != null) {
             ContactOpportunityEntity main = mainLink(dossier);
             return main == null ? null : main.getContactId();
@@ -470,6 +484,7 @@ public class DealConversionService {
                 || leads.existsByContactId(contactId)
                 || campaignContacts.existsByContactId(contactId)
                 || consents.existsByContactId(contactId)
+                || links.existsByContactId(contactId)
                 || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
     }
 
