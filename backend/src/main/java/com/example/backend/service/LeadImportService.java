@@ -112,6 +112,7 @@ public class LeadImportService {
                             Dossier existingDossier = existingDossiers.get(0);
                             updateDossierFromRow(existingDossier, row);
                             dossierRepository.save(existingDossier);
+                            dossierService.identityChanged(existingDossier);
                             successCount++;
                             continue;
                         }
@@ -247,6 +248,7 @@ public class LeadImportService {
                 dossier.setScore(Integer.parseInt(score));
             }
             dossierRepository.save(dossier);
+            dossierService.identityChanged(dossier);
         }
     }
 

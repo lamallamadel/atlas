@@ -153,6 +153,7 @@ public class EmailMessageProcessingService {
                         dossier.setLeadEmail(email);
                         dossier.setUpdatedAt(LocalDateTime.now());
                         dossierRepository.save(dossier);
+                        identityChanged(dossier);
                     }
                     return dossier;
                 }
@@ -183,16 +184,24 @@ public class EmailMessageProcessingService {
                 dossier.setLeadName(name);
                 dossier.setUpdatedAt(LocalDateTime.now());
                 dossierRepository.save(dossier);
+                identityChanged(dossier);
             }
 
             if (dossier.getLeadEmail() == null || dossier.getLeadEmail().isEmpty()) {
                 dossier.setLeadEmail(email);
                 dossier.setUpdatedAt(LocalDateTime.now());
                 dossierRepository.save(dossier);
+                identityChanged(dossier);
             }
         }
 
         return dossier;
+    }
+
+    private void identityChanged(Dossier dossier) {
+        if (deals != null) {
+            deals.identityChanged(dossier);
+        }
     }
 
     private void logEmailActivity(Dossier dossier, EmailParserService.ParsedEmail email) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,8 @@ class CorrelationIdIdempotenceTest {
     void setUp() {
         logger = (Logger) LoggerFactory.getLogger("com.example.backend");
         listAppender = new ListAppender<>();
+        // Les tâches de fond écrivent dans les journaux pendant que le test les parcourt.
+        listAppender.list = new CopyOnWriteArrayList<>();
         listAppender.start();
         logger.addAppender(listAppender);
     }
@@ -106,4 +109,3 @@ class CorrelationIdIdempotenceTest {
         assertThat(foundInLogs).as("Generated correlation ID should appear in logs").isTrue();
     }
 }
-

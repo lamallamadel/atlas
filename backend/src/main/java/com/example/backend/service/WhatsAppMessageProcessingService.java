@@ -255,6 +255,9 @@ public class WhatsAppMessageProcessingService {
                 dossier.setLeadName(contactName);
                 dossier.setUpdatedAt(LocalDateTime.now());
                 dossierRepository.save(dossier);
+                if (deals != null) {
+                    deals.identityChanged(dossier);
+                }
             }
 
             return dossier;

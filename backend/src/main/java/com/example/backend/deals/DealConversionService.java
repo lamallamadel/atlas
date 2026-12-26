@@ -410,6 +410,19 @@ public class DealConversionService {
         }
     }
 
+    /** Nom, téléphone ou e-mail complétés après la création du dossier. */
+    @Transactional
+    public void identityChanged(Dossier dossier) {
+        LeadEntity lead =
+                dossier.getLeadId() == null
+                        ? null
+                        : leads.findById(dossier.getLeadId()).orElse(null);
+        identityChanged(
+                dossier,
+                lead == null ? null : lead.getName(),
+                lead == null ? null : lead.getPhone());
+    }
+
     /**
      * L'identité corrigée sur le dossier suit sur le lead, et sur le contact tant qu'il porte
      * encore l'ancienne valeur (un contact choisi par l'agent garde la sienne).
@@ -420,6 +433,7 @@ public class DealConversionService {
                 dossier.getLeadId() == null
                         ? null
                         : leads.findById(dossier.getLeadId()).orElse(null);
+        String oldEmail = lead == null ? null : lead.getEmail();
         if (lead != null) {
             copyIdentity(dossier, lead);
             leads.save(lead);
@@ -438,6 +452,9 @@ public class DealConversionService {
                             }
                             if (Objects.equals(c.getPhone(), oldPhone)) {
                                 c.setPhone(dossier.getLeadPhone());
+                            }
+                            if (Objects.equals(c.getEmail(), oldEmail)) {
+                                c.setEmail(dossier.getLeadEmail());
                             }
                             contacts.save(c);
                         });

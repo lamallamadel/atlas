@@ -111,8 +111,8 @@ public class PublicApiLeadService {
 
     /**
      * Crée le dossier « Nouveau » d'un lead, ou l'ajoute comme nouvelle demande au dossier ouvert
-     * du même téléphone ou e-mail (200). Avec une clé d'idempotence, le même contenu renvoyé dans les
-     * 24 heures reçoit la même réponse sans rien créer ; un autre contenu est refusé (409).
+     * du même téléphone ou e-mail (200). Avec une clé d'idempotence, le même contenu renvoyé dans
+     * les 24 heures reçoit la même réponse sans rien créer ; un autre contenu est refusé (409).
      */
     @Transactional
     public Answer createLead(
@@ -170,7 +170,8 @@ public class PublicApiLeadService {
         if (phone == null && email == null) {
             throw bad("CONTACT_REQUIRED: indiquez un téléphone ou une adresse e-mail.");
         }
-        if (name.length() > 255 || (phone != null && phone.length() > 50)
+        if (name.length() > 255
+                || (phone != null && phone.length() > 50)
                 || (email != null && email.length() > 255)) {
             throw bad("FIELD_TOO_LONG: nom et e-mail 255 caractères au plus, téléphone 50.");
         }
@@ -193,7 +194,9 @@ public class PublicApiLeadService {
                     existing,
                     keyName,
                     (announce ? "Nouvelle demande reçue par l'API" : "Nouvelle demande saisie")
-                            + " (source : " + source + ")"
+                            + " (source : "
+                            + source
+                            + ")"
                             + (message == null ? "" : "\n" + message),
                     Map.of("event", "LEAD_MERGED", "source", source));
             recordConsent(existing.getId(), phone, email, consent, keyName);
@@ -213,6 +216,7 @@ public class PublicApiLeadService {
         if (email != null) {
             saved.setLeadEmail(email);
             dossierRepository.save(saved);
+            dossiers.identityChanged(saved);
         }
         note(
                 saved,
@@ -328,8 +332,7 @@ public class PublicApiLeadService {
                         org.springframework.web.context.request.ServletRequestAttributes r
                 && r.getRequest()
                                 .getAttribute(
-                                        com.example.backend.oauthapps.OAuthCaller
-                                                .AUTHOR_ATTRIBUTE)
+                                        com.example.backend.oauthapps.OAuthCaller.AUTHOR_ATTRIBUTE)
                         instanceof String signed) {
             return signed;
         }
@@ -434,8 +437,7 @@ public class PublicApiLeadService {
     private String hash(LeadRequest request) {
         try {
             byte[] json = objectMapper.writeValueAsBytes(request);
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(json));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json));
         } catch (NoSuchAlgorithmException | com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

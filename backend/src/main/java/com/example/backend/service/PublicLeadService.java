@@ -271,6 +271,7 @@ public class PublicLeadService {
                                         d.setLeadDetails(new java.util.HashMap<>(details));
                                     }
                                     dossierRepository.save(d);
+                                    dossierService.identityChanged(d);
                                 });
             }
             recordContactConsent(created.getId(), phone, email, source, ipAddress, userAgent);

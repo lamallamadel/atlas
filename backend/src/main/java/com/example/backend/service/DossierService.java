@@ -748,6 +748,14 @@ public class DossierService {
         }
     }
 
+    /** Nom, téléphone ou e-mail posés sur le dossier après sa création : la fiche suit. */
+    @Transactional
+    public void identityChanged(Dossier dossier) {
+        if (deals != null) {
+            deals.identityChanged(dossier);
+        }
+    }
+
     @Transactional(readOnly = true)
     public Dossier findEntityById(Long id) {
         String orgId = TenantContext.getOrgId();
