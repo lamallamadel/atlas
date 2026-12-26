@@ -27,6 +27,11 @@ public class PeopleController {
 
     public record ContactChoice(@NotNull Long contactId) {}
 
+    /** Valeur absente : aucune campagne, aucune société. */
+    public record CampaignChoice(Long campaignId) {}
+
+    public record CompanyChoice(Long companyId) {}
+
     public record AccountStatusChange(
             @NotNull AccountEntity.Status status, @Size(max = 500) String reason) {}
 
@@ -62,6 +67,16 @@ public class PeopleController {
         return people.leads(q, page, size);
     }
 
+    @GetMapping("/api/v1/opportunities")
+    public PageView<PeopleService.OpportunityView> opportunities(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) OpportunityEntity.Kind kind,
+            @RequestParam(defaultValue = "OPEN") PeopleService.DealState state,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return people.deals(q, kind, state, page, size);
+    }
+
     @GetMapping("/api/v1/customers")
     public PageView<CustomerView> customers(
             @RequestParam(required = false) String q,
@@ -84,5 +99,15 @@ public class PeopleController {
     @PutMapping("/api/v1/dossiers/{id}/deal/contact")
     public DealView chooseContact(@PathVariable Long id, @Valid @RequestBody ContactChoice choice) {
         return people.chooseContact(id, choice.contactId());
+    }
+
+    @PutMapping("/api/v1/dossiers/{id}/deal/campaign")
+    public DealView chooseCampaign(@PathVariable Long id, @RequestBody CampaignChoice choice) {
+        return people.chooseCampaign(id, choice.campaignId());
+    }
+
+    @PutMapping("/api/v1/contacts/{id}/company")
+    public ContactSheet chooseCompany(@PathVariable Long id, @RequestBody CompanyChoice choice) {
+        return people.chooseCompany(id, choice.companyId());
     }
 }

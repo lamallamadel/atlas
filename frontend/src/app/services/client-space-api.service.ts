@@ -118,6 +118,8 @@ export interface ClientSpace {
   /** Dossiers que le même lien ouvre ; vide quand il n'y en a qu'un. */
   dossiers: ClientSpaceDossier[];
   accounts: ClientSpaceAccount[];
+  /** Lien d'un cotitulaire : suivi et documents, en lecture. */
+  coHolder: boolean;
 }
 
 export interface ClientSpaceDossier {
@@ -179,6 +181,15 @@ export interface ClientSpaceSurveyResult {
   comments: string | null;
 }
 
+export interface ClientSpaceCoHolder {
+  contactId: number;
+  name: string;
+  /** Vide tant qu'il n'a pas de lien. */
+  url: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+}
+
 export interface ClientSpacePro {
   link: ClientSpaceLinkStatus;
   messages: ClientSpaceMessage[];
@@ -186,6 +197,7 @@ export interface ClientSpacePro {
   requests: ClientSpaceAppointmentRequest[];
   surveys: ClientSpaceSurveyResult[];
   sharedDocuments: number;
+  coHolders: ClientSpaceCoHolder[];
 }
 
 /**
@@ -259,6 +271,14 @@ export class ClientSpaceApiService {
 
   revoke(dossierId: number): Observable<ClientSpacePro> {
     return this.http.delete<ClientSpacePro>(`${this.pro(dossierId)}/link`, { context: this.silent() });
+  }
+
+  inviteCoHolder(dossierId: number, contactId: number): Observable<ClientSpacePro> {
+    return this.http.post<ClientSpacePro>(`${this.pro(dossierId)}/co-holders/${contactId}/link`, {}, { context: this.silent() });
+  }
+
+  revokeCoHolder(dossierId: number, contactId: number): Observable<ClientSpacePro> {
+    return this.http.delete<ClientSpacePro>(`${this.pro(dossierId)}/co-holders/${contactId}/link`, { context: this.silent() });
   }
 
   reply(dossierId: number, body: string): Observable<ClientSpacePro> {

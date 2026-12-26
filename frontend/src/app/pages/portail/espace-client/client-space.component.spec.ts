@@ -34,6 +34,7 @@ const SPACE: ClientSpace = {
   linkExpiresAt: '2027-03-01T10:00:00',
   dossiers: [],
   accounts: [],
+  coHolder: false,
 };
 
 describe('ClientSpaceComponent', () => {
@@ -70,6 +71,16 @@ describe('ClientSpaceComponent', () => {
   });
 
   afterEach(() => httpMock.verify());
+
+  it('shows a co-holder the follow-up and documents only', () => {
+    const fixture = create({ ...SPACE, coHolder: true, firstName: 'Karim', recommendations: [], surveys: [], consents: [] });
+    const el: HTMLElement = fixture.nativeElement;
+    const tabs = Array.from(el.querySelectorAll('[role="tab"]')).map(t => t.textContent!.replace(/[\d\s]+/g, ''));
+    expect(tabs).toEqual(['Suivi', 'Documents']);
+    expect(text(el)).toContain('Bonjour Karim');
+    expect(button(el, 'Écrire un message')).toBeUndefined();
+    expect(button(el, 'Demander un rendez-vous')).toBeUndefined();
+  });
 
   it('opens another dossier of the same person, and later actions stay on it', () => {
     const two = (currentId: number): ClientSpace => ({

@@ -44,6 +44,16 @@ public class ClientSpaceProController {
         return service.revoke(dossierId);
     }
 
+    @PostMapping("/co-holders/{contactId}/link")
+    public ProView inviteCoHolder(@PathVariable Long dossierId, @PathVariable Long contactId) {
+        return service.inviteCoHolder(dossierId, contactId);
+    }
+
+    @DeleteMapping("/co-holders/{contactId}/link")
+    public ProView revokeCoHolder(@PathVariable Long dossierId, @PathVariable Long contactId) {
+        return service.revokeCoHolder(dossierId, contactId);
+    }
+
     @PostMapping("/messages")
     public ProView reply(
             @PathVariable Long dossierId, @RequestBody(required = false) MessageBody body) {

@@ -29,6 +29,14 @@ test('agent : un lead reconnu devient le même client, avec un compte de plus', 
   await expect(carte.getByRole('link', { name: premier.leadName })).toBeVisible();
   for (const s of ['CRM_QUALIFYING', 'CRM_QUALIFIED', 'CRM_VISIT_PLANNED', 'CRM_CLOSED_WON']) await statut(second.id, s);
 
+  // L'affaire conclue se retrouve parmi les opportunités gagnées.
+  await page.goto('/pro/contacts?onglet=opportunites&etat=gagnees&type=achat');
+  await page.getByRole('searchbox').first().fill(second.leadName);
+  const affaires = page.getByRole('list', { name: 'Opportunités' });
+  await expect(affaires.getByRole('listitem')).toHaveCount(1);
+  await expect(affaires.getByRole('link', { name: second.leadName })).toBeVisible();
+  await sansViolationAxe(page, 'main');
+
   // 3. Une seule fiche, deux dossiers, deux comptes.
   await page.goto(`/pro/contacts/${connu.id}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Parcours Client');

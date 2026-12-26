@@ -48,17 +48,37 @@ describe('contacts et comptes', () => {
     expect(f.componentInstance.count()).toBe('1 lead');
   });
 
+  it('liste les opportunités en cours, avec leur type et leur étape', async () => {
+    const f = TestBed.createComponent(ContactsComponent);
+    f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/contacts').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.componentInstance.tab.set('opportunites');
+    f.componentInstance.kind.set('achat');
+    f.componentInstance.load();
+    const req = http.expectOne((r) => r.url === '/api/v1/opportunities');
+    expect(req.request.params.get('state')).toBe('OPEN');
+    expect(req.request.params.get('kind')).toBe('PURCHASE');
+    req.flush({ content: [{ id: 1, kind: 'PURCHASE', dossierId: 9, name: 'Omar', statusCode: 'CRM_QUALIFIED', agent: 'Amine', createdAt: '2026-12-26T10:00:00' }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+    f.detectChanges();
+    const row = (f.nativeElement as HTMLElement).querySelector('.ct-row')!;
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/pro/dossiers/9');
+    expect(row.textContent).toContain('Achat · ');
+    expect(row.textContent).not.toContain('CRM_');
+  });
+
   it('propose le contact connu et attend le choix de l’agent', async () => {
-    const deal: Deal = { converted: true, kind: 'PURCHASE', contact: contact(4, 'S. Alami'), others: [], accounts: [account], candidates: [contact(3, 'Samira Alami')] };
+    const deal: Deal = { converted: true, kind: 'PURCHASE', contact: contact(4, 'S. Alami'), others: [], accounts: [account], candidates: [contact(3, 'Samira Alami')], fromLead: true, campaign: null };
     const f = TestBed.createComponent(DossierDealComponent);
     f.componentRef.setInput('dossierId', 9);
     f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/campaigns').flush({ content: [{ id: 2, name: 'Salon', startsOn: null, endsOn: null, leads: 0, qualified: 0, won: 0 }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
     http.expectOne('/api/v1/dossiers/9/deal').flush(deal);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Est-ce la même personne');
     expect(el.textContent).toContain('Ouvert');
 
+    expect(el.querySelector('select')!.textContent).toContain('Salon');
     f.componentInstance.choose(deal.candidates[0]);
     const put = http.expectOne('/api/v1/dossiers/9/deal/contact');
     expect(put.request.body).toEqual({ contactId: 3 });

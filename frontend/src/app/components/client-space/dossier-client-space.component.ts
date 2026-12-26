@@ -14,11 +14,13 @@ import type { DsBadgeStatus } from '../../design-system';
 import {
   AppointmentRequestStatus,
   ClientSpaceApiService,
+  ClientSpaceCoHolder,
   ClientSpaceAppointmentRequest,
   ClientSpacePro,
   ClientSpaceSurveyResult,
   InviteChannel,
 } from '../../services/client-space-api.service';
+import { WriteActionDirective } from '../../directives/write-action.directive';
 import { serverMessage } from '../annonce-publication-panel.component';
 import { ConversationThreadComponent } from '../../pages/owner/conversation-thread.component';
 
@@ -30,7 +32,7 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
   selector: 'app-dossier-client-space',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTextareaComponent, ConversationThreadComponent],
+  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTextareaComponent, ConversationThreadComponent, WriteActionDirective],
   template: `
     @if (view(); as v) {
       @if (part() === 'requests') {
@@ -101,6 +103,31 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
           @if (v.link.active) { <p class="dcs-hint">Un nouvel envoi crée un nouveau lien : l'ancien cesse de fonctionner.</p> }
         </ds-card>
 
+        @if (v.coHolders.length) {
+          <ds-card [pad]="true" elevation="xs">
+            <h3 class="dcs-title">Accès des cotitulaires</h3>
+            <p class="dcs-muted">Chacun a son propre lien, à lui transmettre vous-même. Il lit l’avancement, les rendez-vous et tous les documents partagés, sans voir les messages ni les accords du client.</p>
+            <ul class="dcs-list dcs-holders" aria-label="Cotitulaires">
+              @for (h of v.coHolders; track h.contactId) {
+                <li class="dcs-item__row">
+                  <span><span class="dcs-strong">{{ h.name }}</span>
+                    <span class="dcs-muted">{{ !h.url ? 'Pas d’accès' : h.lastUsedAt ? 'Dernière visite le ' + (h.lastUsedAt | date: 'd MMM, HH:mm') : 'Lien pas encore ouvert' }}</span></span>
+                  <span class="dcs-actions dcs-actions--row">
+                    <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="copy" [ariaLabel]="(h.url ? 'Copier le lien de ' : 'Créer un lien pour ') + h.name" [disabled]="!!busy()" [loading]="busy() === 'holder-' + h.contactId" (dsClick)="copyCoHolder(h)">{{ h.url ? 'Copier le lien' : 'Créer un lien' }}</ds-button>
+                    @if (h.url) { <ds-button appWriteAction variant="danger" size="sm" [ariaLabel]="'Retirer l’accès de ' + h.name" [disabled]="!!busy()" (dsClick)="revokeCoHolder(h)">Retirer</ds-button> }
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (holderUrl(); as url) {
+              <label class="dcs-manual">
+                <span class="dcs-muted">Copiez ce lien et transmettez-le au cotitulaire :</span>
+                <input class="dcs-manual__input" readonly [value]="url" (focus)="$any($event.target).select()" />
+              </label>
+            }
+          </ds-card>
+        }
+
         <div class="dcs-grid">
           <ds-card [pad]="true" elevation="xs">
             <div class="dcs-head">
@@ -168,6 +195,9 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
     .dcs-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
     .dcs-strong { margin: 0; font-weight: 600; color: var(--ds-text); }
     .dcs-quote { margin: var(--ds-space-1) 0 0; font-size: var(--ds-text-sm); color: var(--ds-text); font-style: italic; }
+    .dcs-holders { margin-top: var(--ds-space-3); }
+    .dcs-actions--row { margin-top: 0; }
+    .dcs-holders .dcs-muted { display: block; }
     .dcs-hint { display: flex; align-items: center; gap: var(--ds-space-2); margin: var(--ds-space-2) 0 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .dcs-manual { display: flex; flex-direction: column; gap: var(--ds-space-1); margin-top: var(--ds-space-3); }
     .dcs-manual__input { min-height: 40px; padding: 0 var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-text); font-size: var(--ds-text-sm); }
@@ -200,6 +230,7 @@ export class DossierClientSpaceComponent implements OnChanges {
   readonly declining = signal<number | null>(null);
   /** Lien affiché quand le presse-papiers est indisponible. */
   readonly manualUrl = signal<string | null>(null);
+  readonly holderUrl = signal<string | null>(null);
   declineMessage = '';
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -242,6 +273,28 @@ export class DossierClientSpaceComponent implements OnChanges {
 
   revoke(): void {
     this.run('revoke', this.api.revoke(this.dossierId), "Accès retiré : l'ancien lien ne fonctionne plus.");
+  }
+
+  /** Copie le lien du cotitulaire, créé au besoin. */
+  copyCoHolder(h: ClientSpaceCoHolder): void {
+    if (h.url) {
+      this.writeClipboard(h.url, this.holderUrl);
+      return;
+    }
+    this.busy.set('holder-' + h.contactId);
+    this.api.inviteCoHolder(this.dossierId, h.contactId).subscribe({
+      next: v => {
+        this.busy.set(null);
+        this.set(v);
+        const url = v.coHolders.find(x => x.contactId === h.contactId)?.url;
+        if (url) this.writeClipboard(url, this.holderUrl);
+      },
+      error: err => { this.busy.set(null); this.toast.error(serverMessage(err, "Le lien n'a pas pu être créé.")); },
+    });
+  }
+
+  revokeCoHolder(h: ClientSpaceCoHolder): void {
+    this.run('revoke-holder', this.api.revokeCoHolder(this.dossierId, h.contactId), `Accès retiré à ${h.name}.`, () => this.holderUrl.set(null));
   }
 
   reply(body: string): void {
@@ -297,14 +350,14 @@ export class DossierClientSpaceComponent implements OnChanges {
     if (this.part() === 'space') this.unreadChange.emit(v.unread);
   }
 
-  private writeClipboard(url: string): void {
+  private writeClipboard(url: string, manual = this.manualUrl): void {
     if (!navigator.clipboard) {
-      this.manualUrl.set(url);
+      manual.set(url);
       return;
     }
     navigator.clipboard.writeText(url).then(
-      () => this.toast.success('Lien copié. Il est personnel : transmettez-le au client seulement.'),
-      () => this.manualUrl.set(url),
+      () => this.toast.success('Lien copié. Il est personnel : transmettez-le à cette personne seulement.'),
+      () => manual.set(url),
     );
   }
 

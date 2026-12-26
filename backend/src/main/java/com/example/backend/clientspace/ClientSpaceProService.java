@@ -1,6 +1,7 @@
 package com.example.backend.clientspace;
 
 import com.example.backend.clientspace.ClientSpaceViews.AppointmentRequest;
+import com.example.backend.clientspace.ClientSpaceViews.CoHolder;
 import com.example.backend.clientspace.ClientSpaceViews.LinkStatus;
 import com.example.backend.clientspace.ClientSpaceViews.Message;
 import com.example.backend.clientspace.ClientSpaceViews.ProView;
@@ -19,6 +20,7 @@ import com.example.backend.entity.enums.ActivityVisibility;
 import com.example.backend.entity.enums.AppointmentRequestStatus;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.TaskStatus;
+import com.example.backend.people.ContactEntity;
 import com.example.backend.repository.ActivityRepository;
 import com.example.backend.repository.ClientAppointmentRequestRepository;
 import com.example.backend.repository.ClientAuthTokenRepository;
@@ -156,6 +158,95 @@ public class ClientSpaceProService {
             note(d, "Accès à l'espace client retiré : l'ancien lien ne fonctionne plus.");
         }
         return view(d);
+    }
+
+    /**
+     * Lien d'un cotitulaire, à transmettre par l'agent : Atlas ne lui écrit pas, l'accord du
+     * dossier est celui du client principal. Le lien précédent de cette personne cesse de marcher.
+     */
+    @Transactional
+    public ProView inviteCoHolder(Long dossierId, Long contactId) {
+        Dossier d = dossier(dossierId);
+        ContactEntity contact = coHolder(d, contactId);
+        if (deals.isConfidential(d)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Le propriétaire de ce dossier est confidentiel : Atlas n'ouvre pas d'espace"
+                            + " client.");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        revokeCoHolder(d, contactId, now);
+        String token = links.newToken();
+        ClientAuthToken t = new ClientAuthToken();
+        t.setToken(ClientSpaceLinks.hash(token));
+        t.setTokenEncrypted(token);
+        t.setOrgId(d.getOrgId());
+        t.setDossierId(d.getId());
+        t.setContactId(contactId);
+        t.setCoHolder(true);
+        t.setExpiresAt(now.plusDays(links.validityDays()));
+        t.setChannel(LINK);
+        t.setCreatedBy(currentUser());
+        tokens.saveAndFlush(t);
+        note(d, "Accès en lecture à l'espace client créé pour " + label(contact) + ".");
+        return view(d);
+    }
+
+    @Transactional
+    public ProView revokeCoHolder(Long dossierId, Long contactId) {
+        Dossier d = dossier(dossierId);
+        ContactEntity contact = coHolder(d, contactId);
+        if (revokeCoHolder(d, contactId, LocalDateTime.now())) {
+            note(d, "Accès à l'espace client retiré à " + label(contact) + ".");
+        }
+        return view(d);
+    }
+
+    private boolean revokeCoHolder(Dossier d, Long contactId, LocalDateTime now) {
+        ClientAuthToken t = links.ofCoHolder(d, contactId).orElse(null);
+        if (t == null) {
+            return false;
+        }
+        t.setRevokedAt(now);
+        tokens.saveAndFlush(t);
+        return true;
+    }
+
+    private ContactEntity coHolder(Dossier d, Long contactId) {
+        return deals.coHolders(d).stream()
+                .filter(c -> c.getId().equals(contactId))
+                .findFirst()
+                .orElseThrow(
+                        () ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND,
+                                        "Cette personne n'est pas cotitulaire du dossier."));
+    }
+
+    private static String label(ContactEntity c) {
+        return c.getDisplayName() == null || c.getDisplayName().isBlank()
+                ? "un cotitulaire"
+                : c.getDisplayName();
+    }
+
+    private List<CoHolder> coHolders(Dossier d) {
+        if (deals.isConfidential(d)) {
+            return List.of();
+        }
+        return deals.coHolders(d).stream()
+                .map(
+                        c -> {
+                            ClientAuthToken t = links.ofCoHolder(d, c.getId()).orElse(null);
+                            return new CoHolder(
+                                    c.getId(),
+                                    label(c),
+                                    t == null || t.getTokenEncrypted() == null
+                                            ? null
+                                            : links.url(t.getTokenEncrypted()),
+                                    t == null ? null : t.getExpiresAt(),
+                                    t == null ? null : t.getLastUsedAt());
+                        })
+                .toList();
     }
 
     @Transactional
@@ -359,7 +450,8 @@ public class ClientSpaceProService {
                                                 s.getProfessionalismRating(),
                                                 s.getComments()))
                         .toList(),
-                shared);
+                shared,
+                coHolders(d));
     }
 
     static Message message(ClientSecureMessage m) {

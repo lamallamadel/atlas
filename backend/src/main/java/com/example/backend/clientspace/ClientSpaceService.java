@@ -42,6 +42,7 @@ import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.TaskPriority;
 import com.example.backend.entity.enums.TaskStatus;
 import com.example.backend.mandate.OrgScope;
+import com.example.backend.people.ContactEntity;
 import com.example.backend.people.CustomerContactEntity;
 import com.example.backend.people.CustomerContactRepository;
 import com.example.backend.repository.ActivityRepository;
@@ -189,6 +190,9 @@ public class ClientSpaceService {
                         link.setUsedAt(now);
                     }
                     link.setLastUsedAt(now);
+                    if (link.isCoHolder()) {
+                        return build(link, d);
+                    }
                     messages
                             .findByOrgIdAndDossierIdOrderByCreatedAtAsc(d.getOrgId(), d.getId())
                             .stream()
@@ -201,7 +205,7 @@ public class ClientSpaceService {
 
     @Transactional
     public ClientView sendMessage(String token, Long dossierId, String body) {
-        return within(
+        return write(
                 token,
                 dossierId,
                 (link, d) -> {
@@ -253,7 +257,7 @@ public class ClientSpaceService {
             LocalDateTime end,
             String location,
             String notes) {
-        return within(
+        return write(
                 token,
                 dossierId,
                 (link, d) -> {
@@ -321,7 +325,7 @@ public class ClientSpaceService {
 
     @Transactional
     public ClientView cancelRequest(String token, Long dossierId, Long requestId) {
-        return within(
+        return write(
                 token,
                 dossierId,
                 (link, d) -> {
@@ -375,7 +379,7 @@ public class ClientSpaceService {
     @Transactional
     public ClientView recommendationInterest(
             String token, Long dossierId, Long annonceId, boolean interested) {
-        return within(
+        return write(
                 token,
                 dossierId,
                 (link, d) -> {
@@ -428,7 +432,7 @@ public class ClientSpaceService {
             Integer responsiveness,
             Integer professionalism,
             String comments) {
-        return within(
+        return write(
                 token,
                 dossierId,
                 (link, d) -> {
@@ -473,7 +477,7 @@ public class ClientSpaceService {
             boolean granted,
             String ip,
             String userAgent) {
-        return within(
+        return write(
                 token,
                 dossierId,
                 (link, d) -> {
@@ -527,6 +531,7 @@ public class ClientSpaceService {
     // ------------------------------------------------------------------ vue
 
     private ClientView build(ClientAuthToken link, Dossier d) {
+        boolean reader = link.isCoHolder();
         LocalDateTime now = LocalDateTime.now();
         String orgId = d.getOrgId();
         Annonce annonce =
@@ -578,7 +583,9 @@ public class ClientSpaceService {
                                                 x.getCreatedAt()))
                         .toList();
         return new ClientView(
-                ClientSpaceNotifier.firstName(d),
+                reader
+                        ? links.coHolder(link, d).map(ClientSpaceService::firstName).orElse("")
+                        : ClientSpaceNotifier.firstName(d),
                 agency(orgId),
                 agent(d),
                 progress(d),
@@ -586,26 +593,47 @@ public class ClientSpaceService {
                 upcoming,
                 updates,
                 docs,
-                messages.findByOrgIdAndDossierIdOrderByCreatedAtAsc(orgId, d.getId()).stream()
-                        .map(ClientSpaceProService::message)
-                        .toList(),
-                requests.findByOrgIdAndDossierIdOrderByCreatedAtDesc(orgId, d.getId()).stream()
-                        .map(ClientSpaceProService::request)
-                        .toList(),
-                recommendations(d, annonce),
-                surveys.findByOrgIdAndDossierIdOrderByCreatedAtDesc(orgId, d.getId()).stream()
-                        .filter(s -> s.getCompletedAt() == null)
-                        .map(
-                                s ->
-                                        new Survey(
-                                                s.getId(),
-                                                ClientSpaceProService.SURVEY_TITLE,
-                                                s.getCreatedAt()))
-                        .toList(),
-                consentView(d),
+                reader
+                        ? List.of()
+                        : messages
+                                .findByOrgIdAndDossierIdOrderByCreatedAtAsc(orgId, d.getId())
+                                .stream()
+                                .map(ClientSpaceProService::message)
+                                .toList(),
+                reader
+                        ? List.of()
+                        : requests
+                                .findByOrgIdAndDossierIdOrderByCreatedAtDesc(orgId, d.getId())
+                                .stream()
+                                .map(ClientSpaceProService::request)
+                                .toList(),
+                reader ? List.of() : recommendations(d, annonce),
+                reader
+                        ? List.of()
+                        : surveys
+                                .findByOrgIdAndDossierIdOrderByCreatedAtDesc(orgId, d.getId())
+                                .stream()
+                                .filter(s -> s.getCompletedAt() == null)
+                                .map(
+                                        s ->
+                                                new Survey(
+                                                        s.getId(),
+                                                        ClientSpaceProService.SURVEY_TITLE,
+                                                        s.getCreatedAt()))
+                                .toList(),
+                reader ? List.of() : consentView(d),
                 link.getExpiresAt(),
                 dossiersOf(link, d),
-                accountsOf(link));
+                accountsOf(link),
+                reader);
+    }
+
+    private static String firstName(ContactEntity c) {
+        String name =
+                c.getFirstName() != null && !c.getFirstName().isBlank()
+                        ? c.getFirstName()
+                        : c.getDisplayName();
+        return name == null || name.isBlank() ? "" : name.strip().split("\\s+")[0];
     }
 
     private Agency agency(String orgId) {
@@ -851,6 +879,25 @@ public class ClientSpaceService {
                                             .filter(x -> x.getId().equals(dossierId))
                                             .findFirst()
                                             .orElseThrow(() -> notFound("Dossier introuvable."));
+                    if (link.isCoHolder() && links.coHolder(link, d).isEmpty()) {
+                        throw ClientSpaceLinks.invalid();
+                    }
+                    return work.apply(link, d);
+                });
+    }
+
+    /** Action du client : un cotitulaire lit seulement. */
+    private <T> T write(String token, Long dossierId, Work<T> work) {
+        return within(
+                token,
+                dossierId,
+                (link, d) -> {
+                    if (link.isCoHolder()) {
+                        throw new ResponseStatusException(
+                                HttpStatus.FORBIDDEN,
+                                "Votre accès permet de suivre le dossier. Pour le reste, contactez"
+                                        + " votre conseiller.");
+                    }
                     return work.apply(link, d);
                 });
     }

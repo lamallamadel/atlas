@@ -5,8 +5,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
 import { AccountListComponent } from '../../components/deals/account-list.component';
+import { PickerOption, RecordPickerComponent } from '../../components/deals/record-picker.component';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { Observable, map, switchMap } from 'rxjs';
 import { ContactSheet, PeopleApiService } from '../../services/people-api.service';
 import { statusLabel } from '../../utils/activity-view';
 import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
@@ -16,7 +18,7 @@ import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
   selector: 'app-contact-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, WriteActionDirective],
+  imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, RecordPickerComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       @if (sheet(); as s) {
@@ -36,6 +38,29 @@ import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
             <label class="ds-field"><span class="ds-field__label">Adresse</span><input class="ds-field__input" name="address" maxlength="500" [(ngModel)]="form.address" /></label>
             <div class="cd-save"><ds-button appWriteAction variant="marine" size="sm" [disabled]="busy() || !form.displayName.trim()" (dsClick)="save()">Enregistrer</ds-button></div>
           </form>
+        </ds-card>
+        <ds-card [pad]="true">
+          <section aria-labelledby="cd-company">
+            <h2 class="cd-title" id="cd-company">Société</h2>
+            @if (s.company; as co) {
+              <div class="cd-secret">
+                <a [routerLink]="['/pro/societes', co.id]">{{ co.name }}</a>
+                <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="company(null)">Détacher</ds-button>
+              </div>
+            } @else if (adding()) {
+              <form class="cd-form" aria-label="Nouvelle société" (ngSubmit)="createCompany()">
+                <label class="ds-field"><span class="ds-field__label">Raison sociale</span><input class="ds-field__input" name="coName" maxlength="255" required [(ngModel)]="newCompany.name" /></label>
+                <label class="ds-field"><span class="ds-field__label">ICE (15 chiffres, facultatif)</span><input class="ds-field__input" name="coIce" inputmode="numeric" maxlength="30" [(ngModel)]="newCompany.ice" /></label>
+                <div class="cd-save">
+                  <ds-button variant="ghost" size="sm" (dsClick)="adding.set(false)">Annuler</ds-button>
+                  <ds-button appWriteAction variant="marine" size="sm" [disabled]="busy() || !newCompany.name.trim()" (dsClick)="createCompany()">Créer et relier</ds-button>
+                </div>
+              </form>
+            } @else {
+              <app-record-picker label="Relier à une société" action="Relier" [busy]="busy()" [search]="searchCompany" (picked)="company($event.id)"></app-record-picker>
+              <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="adding.set(true)">Nouvelle société</ds-button>
+            }
+          </section>
         </ds-card>
         <ds-card [pad]="true">
           <h2 class="cd-title">Dossiers</h2>
@@ -79,6 +104,11 @@ export class ContactDetailComponent {
   readonly sheet = signal<ContactSheet | null>(null);
   readonly failed = signal(false);
   readonly busy = signal(false);
+  readonly adding = signal(false);
+  newCompany = { name: '', ice: '', rcNumber: '' };
+  readonly searchCompany = (q: string): Observable<PickerOption[]> => this.api.companies(q, 0).pipe(
+    map((r) => r.content.map((c) => ({ id: c.id, label: c.name, detail: c.ice ?? undefined }))),
+  );
   readonly name = contactName;
   readonly roles = CUSTOMER_ROLE;
   form = { displayName: '', phone: '', email: '', address: '' };
@@ -101,6 +131,25 @@ export class ContactDetailComponent {
         this.sheet.set(s);
       },
       error: () => { this.sheet.set(null); this.failed.set(true); },
+    });
+  }
+
+  company(id: number | null): void {
+    this.saveCompany(this.api.chooseCompany(this.sheet()!.contact.id, id), id ? 'Société reliée' : 'Société détachée');
+  }
+
+  createCompany(): void {
+    if (!this.newCompany.name.trim()) return;
+    const contact = this.sheet()!.contact.id;
+    this.saveCompany(this.api.saveCompany(null, this.newCompany).pipe(switchMap((c) => this.api.chooseCompany(contact, c.id))), 'Société créée et reliée');
+  }
+
+  private saveCompany(call: Observable<ContactSheet>, done: string): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    call.subscribe({
+      next: (s) => { this.busy.set(false); this.adding.set(false); this.newCompany = { name: '', ice: '', rcNumber: '' }; this.sheet.set(s); this.toasts.success(done); },
+      error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'La société n’a pas pu être enregistrée.')); },
     });
   }
 

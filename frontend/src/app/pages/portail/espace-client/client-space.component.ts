@@ -149,9 +149,11 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
                     } @else {
                       <p class="cs-muted">Aucun rendez-vous prévu.</p>
                     }
-                    <div class="cs-actions">
-                      <ds-button variant="ghost" size="sm" prefixIcon="calendar" (dsClick)="go('rendez-vous')">Demander un rendez-vous</ds-button>
-                    </div>
+                    @if (!s.coHolder) {
+                      <div class="cs-actions">
+                        <ds-button variant="ghost" size="sm" prefixIcon="calendar" (dsClick)="go('rendez-vous')">Demander un rendez-vous</ds-button>
+                      </div>
+                    }
                   </ds-card>
 
                   @if (s.listing; as l) {
@@ -204,7 +206,7 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
                     } @else {
                       <p class="cs-muted">Un conseiller de {{ s.agency.name }} suit votre dossier.</p>
                     }
-                    <ds-button variant="marine" size="md" prefixIcon="send" (dsClick)="go('messages')">Écrire un message</ds-button>
+                    @if (!s.coHolder) { <ds-button variant="marine" size="md" prefixIcon="send" (dsClick)="go('messages')">Écrire un message</ds-button> }
                   </ds-card>
                   @if (s.accounts.length) {
                     <ds-card [pad]="true" elevation="xs">
@@ -494,6 +496,7 @@ export class ClientSpaceComponent implements OnInit {
   readonly tabs = computed<DsTab[]>(() => {
     const s = this.space();
     if (!s) return [];
+    if (s.coHolder) return [{ value: 'suivi', label: 'Suivi' }, { value: 'documents', label: 'Documents', badge: s.documents.length || undefined }];
     const tabs: DsTab[] = [
       { value: 'suivi', label: 'Suivi' },
       { value: 'messages', label: 'Messages' },
@@ -521,7 +524,10 @@ export class ClientSpaceComponent implements OnInit {
     start.setHours(10, 0, 0, 0);
     this.draft.start = localInputValue(start);
     this.api.view(this.access).subscribe({
-      next: s => this.space.set(s),
+      next: s => {
+        if (s.coHolder && this.tab() !== 'documents') this.tab.set('suivi');
+        this.space.set(s);
+      },
       error: err => this.error.set(serverMessage(err, "Ce lien n'existe pas ou n'est plus valable. Demandez-en un nouveau à votre conseiller.")),
     });
   }

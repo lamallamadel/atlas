@@ -128,6 +128,7 @@ Gestion locative (V1.5) : le contrat de gestion sera le détail du compte du bai
 
 - Migration par étapes : ajouter les tables, recopier, basculer le code, puis retirer `lead_*` et `partie_prenante`. Les API v1, v2 et publique gardent leurs réponses pendant la bascule.
 - Phase 1, avant le lancement : tables, dossier enveloppe, conversion, comptes et clients, imports, écrans Leads, Contacts et Convertir. Phase 2 : campagnes, autres écrans, retrait des anciennes colonnes.
+- Décision d'Adel, le 2026-12-26 : `dossier_id` facultatif sur les consentements et les factures attend la gestion locative (V1.5), rien ne s'en sert avant. Le retrait de `lead_*` et de `partie_prenante` se fait dans une PR séparée, après la fusion de la phase 2 (#222).
 - Ampleur mesurée dans le code au commit `ebd2ccfc`, modifications en cours comprises : 227 fichiers Java, 82 fichiers d'écran et 198 fichiers de tests citent un objet qui change (identité du client, consentement, espace client, honoraires, bien, mandat, « mes dossiers »). C'est un plafond : tous ne seront pas modifiés.
 - Effort réestimé le 2026-12-26 : 12 à 25 heures de travail de Claude Code, tests et CI compris, en huit lots, dont 9 à 18 heures avant le lancement. La relecture et les décisions d'Adel s'y ajoutent. Remplace l'estimation de 35 à 51 jours.
 - `DossierScope` (« mes dossiers ») doit être étendu aux contacts, clients, opportunités et comptes : sinon un agent restreint verrait ceux des autres.

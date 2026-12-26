@@ -32,6 +32,20 @@ public interface DossierRepository
                     + " DESC, d.id DESC")
     Page<Dossier> findLeads(@Param("orgId") String orgId, @Param("q") String q, Pageable pageable);
 
+    /** Dossiers qui portent une affaire de ces types, dans ces états (ADR 0015). */
+    @Query(
+            "SELECT d FROM Dossier d, OpportunityEntity o WHERE o.id = d.opportunityId AND d.orgId"
+                + " = :orgId AND o.kind IN :kinds AND d.status IN :statuses AND"
+                + " (LOWER(COALESCE(d.leadName, '')) LIKE :q ESCAPE '\\' OR COALESCE(d.leadPhone,"
+                + " '') LIKE :q ESCAPE '\\') ORDER BY d.createdAt DESC, d.id DESC")
+    Page<Dossier> findDeals(
+            @Param("orgId") String orgId,
+            @Param("kinds")
+                    java.util.Collection<com.example.backend.deals.OpportunityEntity.Kind> kinds,
+            @Param("statuses") java.util.Collection<DossierStatus> statuses,
+            @Param("q") String q,
+            Pageable pageable);
+
     /** Dossiers d'un contact, par son lead ou par son affaire (ADR 0015). */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
