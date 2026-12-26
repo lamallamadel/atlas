@@ -7,6 +7,7 @@ import com.example.backend.accounting.FeeRequestStatus;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.MandateEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.event.DossierStatusChangedEvent;
 import com.example.backend.people.CampaignContactRepository;
@@ -23,6 +24,7 @@ import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.ClientAuthTokenRepository;
 import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.MandateRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.workflow.DossierStatusCodes;
 import com.example.backend.workflow.DossierWorkflowCatalog;
@@ -59,6 +61,11 @@ public class DealConversionService {
     private static final Set<String> LOST =
             Set.of(DossierStatusCodes.CRM_CLOSED_LOST, DossierWorkflowCatalog.B2B_LOST);
 
+    /** Nom du dossier d'un bien confié dont le propriétaire est anonyme ou confidentiel. */
+    public static final String UNNAMED_OWNER = "Bien confié à l'agence";
+
+    static final String CONFIDENTIAL = "Propriétaire confidentiel";
+
     private static final String LOST_REASON = "Affaire perdue";
 
     private static final String SETTLED_REASON = "Honoraires réglés";
@@ -77,6 +84,8 @@ public class DealConversionService {
     private final ConsentementRepository consents;
     private final FeeInvoiceRequestRepository invoices;
     private final ClientAuthTokenRepository links;
+    private final MandateRepository mandates;
+    private final PropertyOwnerRepository propertyOwners;
 
     public DealConversionService(
             DossierRepository dossiers,
@@ -92,7 +101,9 @@ public class DealConversionService {
             AccountRepository accounts,
             ConsentementRepository consents,
             FeeInvoiceRequestRepository invoices,
-            ClientAuthTokenRepository links) {
+            ClientAuthTokenRepository links,
+            MandateRepository mandates,
+            PropertyOwnerRepository propertyOwners) {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.parties = parties;
@@ -107,6 +118,8 @@ public class DealConversionService {
         this.consents = consents;
         this.invoices = invoices;
         this.links = links;
+        this.mandates = mandates;
+        this.propertyOwners = propertyOwners;
     }
 
     @EventListener
@@ -183,8 +196,19 @@ public class DealConversionService {
         OpportunityEntity opportunity = new OpportunityEntity();
         opportunity.setOrgId(dossier.getOrgId());
         opportunity.setKind(kind(dossier));
+        MandateEntity mandate =
+                isMandate(dossier) ? mandates.findByDossierId(dossier.getId()).orElse(null) : null;
+        if (mandate != null) {
+            opportunity.setOrigin(OpportunityEntity.Origin.ATLAS);
+            opportunity.setPropertyId(mandate.getPropertyId());
+        }
         opportunities.save(opportunity);
-        link(dossier.getOrgId(), contact.getId(), opportunity.getId(), mainRole(dossier));
+        ContactOpportunityEntity main =
+                link(dossier.getOrgId(), contact.getId(), opportunity.getId(), mainRole(dossier));
+        if (mandate != null) {
+            main.setPropertyOwnerId(ownerRow(mandate).getId());
+            roles.save(main);
+        }
         dossier.setOpportunityId(opportunity.getId());
         dossiers.save(dossier);
         attachConsents(dossier, contact.getId());
@@ -428,9 +452,14 @@ public class DealConversionService {
         account.setOrgId(dossier.getOrgId());
         account.setCustomerId(customerOf(holder).getId());
         account.setOpportunityId(dossier.getOpportunityId());
+        Long entrusted =
+                opportunities
+                        .findById(dossier.getOpportunityId())
+                        .map(OpportunityEntity::getPropertyId)
+                        .orElse(null);
         account.setPropertyId(
-                dossier.getAnnonceId() == null
-                        ? null
+                entrusted != null || dossier.getAnnonceId() == null
+                        ? entrusted
                         : annonces.findById(dossier.getAnnonceId())
                                 .map(Annonce::getPropertyId)
                                 .orElse(null));
@@ -438,6 +467,39 @@ public class DealConversionService {
         account.setStatus(AccountEntity.Status.OPEN);
         account.setOpenedAt(LocalDateTime.now());
         accounts.save(account);
+    }
+
+    /** Ligne du propriétaire de l'espace Atlas sur son bien, la même pour toutes les agences. */
+    private PropertyOwnerEntity ownerRow(MandateEntity mandate) {
+        return propertyOwners
+                .findByPropertyIdAndEndedOnIsNullOrderById(mandate.getPropertyId())
+                .stream()
+                .filter(o -> mandate.getOwnerOrgId().equals(o.getOwnerOrgId()))
+                .findFirst()
+                .orElseGet(
+                        () ->
+                                propertyOwners.save(
+                                        new PropertyOwnerEntity(
+                                                mandate.getPropertyId(),
+                                                mandate.getOwnerOrgId(),
+                                                null,
+                                                null)));
+    }
+
+    /** Le client principal du dossier est-il un propriétaire confidentiel ? */
+    @Transactional(readOnly = true)
+    public boolean isConfidential(Dossier dossier) {
+        Long person = personOf(dossier);
+        return person != null
+                && contacts.findById(person).filter(ContactEntity::isConfidential).isPresent();
+    }
+
+    /** Efface un contact que plus rien ne cite. */
+    @Transactional
+    public void deleteIfUnused(Long contactId) {
+        if (!isUsed(contactId)) {
+            contacts.deleteById(contactId);
+        }
     }
 
     /** Client dont ce contact est titulaire, créé s'il n'existe pas. */
@@ -454,7 +516,7 @@ public class DealConversionService {
         }
         CustomerEntity customer = new CustomerEntity();
         customer.setOrgId(contact.getOrgId());
-        customer.setDisplayName(contact.getDisplayName());
+        customer.setDisplayName(contact.isConfidential() ? CONFIDENTIAL : contact.getDisplayName());
         customers.save(customer);
         CustomerContactEntity holder = new CustomerContactEntity();
         holder.setOrgId(contact.getOrgId());
@@ -488,13 +550,14 @@ public class DealConversionService {
                 || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
     }
 
-    private void link(String orgId, Long contactId, Long opportunityId, String role) {
+    private ContactOpportunityEntity link(
+            String orgId, Long contactId, Long opportunityId, String role) {
         ContactOpportunityEntity link = new ContactOpportunityEntity();
         link.setOrgId(orgId);
         link.setContactId(contactId);
         link.setOpportunityId(opportunityId);
         link.setRole(role);
-        roles.save(link);
+        return roles.save(link);
     }
 
     private static boolean isMainPerson(Dossier dossier, PartiePrenanteEntity party) {

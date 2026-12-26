@@ -37,6 +37,18 @@ public class ContactOpportunityEntity extends BaseEntity {
     @Column(name = "role", nullable = false, length = 50)
     private String role;
 
+    /** Ligne du bien où sa quote-part est écrite ; propriétaires seulement. */
+    @Column(name = "property_owner_id")
+    private Long propertyOwnerId;
+
+    public Long getPropertyOwnerId() {
+        return propertyOwnerId;
+    }
+
+    public void setPropertyOwnerId(Long propertyOwnerId) {
+        this.propertyOwnerId = propertyOwnerId;
+    }
+
     public Long getId() {
         return id;
     }

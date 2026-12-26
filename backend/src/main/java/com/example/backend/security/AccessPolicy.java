@@ -85,6 +85,13 @@ public final class AccessPolicy {
         return role == AgencyRole.ADMIN || role == AgencyRole.MANAGER;
     }
 
+    /** Nom d'un contact confidentiel : celui qui l'a saisi, un manager ou l'administrateur. */
+    public static boolean canSeeContact(boolean confidential, String createdBy) {
+        return !confidential
+                || isManagerOrAdmin()
+                || CurrentUser.id().filter(id -> id.equals(createdBy)).isPresent();
+    }
+
     /** Réassigner un dossier à un autre agent (ou le remettre à attribuer). */
     public static boolean canAssign() {
         return isManagerOrAdmin();

@@ -53,6 +53,18 @@ public class ContactEntity extends BaseEntity {
     @Column(name = "archived_at")
     private LocalDateTime archivedAt;
 
+    /** Nom réservé à celui qui l'a saisi, aux managers et à l'administrateur. */
+    @Column(name = "confidential", nullable = false)
+    private boolean confidential;
+
+    public boolean isConfidential() {
+        return confidential;
+    }
+
+    public void setConfidential(boolean confidential) {
+        this.confidential = confidential;
+    }
+
     public Long getId() {
         return id;
     }

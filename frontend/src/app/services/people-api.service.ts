@@ -18,9 +18,41 @@ export interface Contact {
   email: string | null;
   address: string | null;
   createdAt: string;
+  /** Nom réservé à la personne qui l'a saisi, aux managers et à l'administrateur. */
+  confidential: boolean;
+}
+
+/** Bien confié à l'agence hors de la bourse d'Atlas. */
+export type EntrustOrigin = 'ATLAS' | 'PAPER' | 'VERBAL';
+
+export interface PropertyOwner {
+  id: number;
+  contactId: number | null;
+  /** Absent si le propriétaire est anonyme, ou confidentiel pour vous. */
+  name: string | null;
+  confidential: boolean;
+  share: number | null;
+}
+
+export interface Entrustment {
+  entrusted: boolean;
+  /** Absent si le dossier du bien est hors de vos droits. */
+  origin: EntrustOrigin | null;
+  agent: string | null;
+  dossierId: number | null;
+  owners: PropertyOwner[];
+}
+
+export interface OwnerRequest {
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  share: number | null;
+  confidential: boolean;
 }
 
 export interface ContactPatch {
+  confidential?: boolean;
   displayName?: string;
   phone?: string;
   email?: string;
@@ -103,6 +135,26 @@ export class PeopleApiService {
 
   chooseContact(dossierId: number, contactId: number): Observable<Deal> {
     return this.http.put<Deal>(`/api/v1/dossiers/${dossierId}/deal/contact`, { contactId }, this.silent);
+  }
+
+  entrustment(annonceId: number): Observable<Entrustment> {
+    return this.http.get<Entrustment>(this.entrustmentUrl(annonceId), this.silent);
+  }
+
+  entrust(annonceId: number, origin: EntrustOrigin): Observable<Entrustment> {
+    return this.http.put<Entrustment>(this.entrustmentUrl(annonceId), { origin }, this.silent);
+  }
+
+  addOwner(annonceId: number, owner: OwnerRequest): Observable<Entrustment> {
+    return this.http.post<Entrustment>(`${this.entrustmentUrl(annonceId)}/owners`, owner, this.silent);
+  }
+
+  removeOwner(annonceId: number, ownerId: number): Observable<Entrustment> {
+    return this.http.delete<Entrustment>(`${this.entrustmentUrl(annonceId)}/owners/${ownerId}`, this.silent);
+  }
+
+  private entrustmentUrl(annonceId: number): string {
+    return `/api/v1/annonces/${annonceId}/entrustment`;
   }
 
   private params(q: string, page: number): HttpParams {

@@ -11,6 +11,8 @@ import com.example.backend.people.LeadEntity;
 import com.example.backend.people.LeadRepository;
 import com.example.backend.people.PhoneNumbers;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.security.AccessPolicy;
+import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
@@ -57,9 +59,22 @@ public class PeopleService {
             String phone,
             String email,
             String address,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            boolean confidential) {
 
         static ContactView of(ContactEntity c) {
+            if (!seen(c)) {
+                return new ContactView(
+                        c.getId(),
+                        DealConversionService.CONFIDENTIAL,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        c.getCreatedAt(),
+                        true);
+            }
             return new ContactView(
                     c.getId(),
                     c.getDisplayName(),
@@ -68,7 +83,8 @@ public class PeopleService {
                     c.getPhone(),
                     c.getEmail(),
                     c.getAddress(),
-                    c.getCreatedAt());
+                    c.getCreatedAt(),
+                    c.isConfidential());
         }
     }
 
@@ -156,10 +172,12 @@ public class PeopleService {
     @Transactional(readOnly = true)
     public PageView<ContactView> contacts(String q, int page, int size) {
         PageRequest request = page(page, size);
+        String user = CurrentUser.id().orElse("");
+        boolean all = AccessPolicy.isManagerOrAdmin();
         Page<ContactEntity> found =
                 q == null || q.isBlank()
-                        ? contacts.findActive(org(), request)
-                        : contacts.search(org(), like(q), request);
+                        ? contacts.findActive(org(), user, all, request)
+                        : contacts.search(org(), like(q), user, all, request);
         return view(found, found.map(ContactView::of).getContent());
     }
 
@@ -195,6 +213,19 @@ public class PeopleService {
         }
         if (patch.address() != null) {
             c.setAddress(blankToNull(patch.address()));
+        }
+        if (Boolean.TRUE.equals(patch.confidential()) && !c.isConfidential()) {
+            throw new IllegalArgumentException(
+                    "Un contact se marque confidentiel à la saisie : ce nom est déjà partagé.");
+        }
+        if (Boolean.FALSE.equals(patch.confidential()) && c.isConfidential()) {
+            c.setConfidential(false);
+            for (CustomerContactEntity link : customerContacts.findByContactIdOrderById(id)) {
+                customers
+                        .findById(link.getCustomerId())
+                        .filter(x -> DealConversionService.CONFIDENTIAL.equals(x.getDisplayName()))
+                        .ifPresent(x -> x.setDisplayName(c.getDisplayName()));
+            }
         }
         return ContactView.of(contacts.save(c));
     }
@@ -236,6 +267,7 @@ public class PeopleService {
                                 email.isEmpty() ? "-" : email.toLowerCase(Locale.ROOT))
                         .stream()
                         .filter(c -> !c.getId().equals(mainId))
+                        .filter(c -> !c.isConfidential())
                         .map(ContactView::of)
                         .toList();
         return new DealView(
@@ -275,6 +307,11 @@ public class PeopleService {
                     HttpStatus.CONFLICT,
                     "Le contact d'un mandat se choisit une fois le mandat signé.");
         }
+        if (chosen.isConfidential() || conversion.isConfidential(d)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Un propriétaire confidentiel ne se choisit pas comme contact d'un dossier.");
+        }
         conversion.chooseContact(d, chosen);
         return deal(dossierId);
     }
@@ -305,7 +342,8 @@ public class PeopleService {
             @jakarta.validation.constraints.Size(max = 50) String phone,
             @jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max = 255)
                     String email,
-            @jakarta.validation.constraints.Size(max = 500) String address) {}
+            @jakarta.validation.constraints.Size(max = 500) String address,
+            Boolean confidential) {}
 
     private List<CustomerView> customerViews(List<CustomerEntity> found) {
         List<Long> ids = found.stream().map(CustomerEntity::getId).toList();
@@ -345,8 +383,11 @@ public class PeopleService {
                                                     l ->
                                                             new CustomerContactView(
                                                                     l.getContactId(),
-                                                                    people.get(l.getContactId())
-                                                                            .getDisplayName(),
+                                                                    ContactView.of(
+                                                                                    people.get(
+                                                                                            l
+                                                                                                    .getContactId()))
+                                                                            .displayName(),
                                                                     l.getRole()))
                                             .toList(),
                                     mine);
@@ -374,9 +415,14 @@ public class PeopleService {
                 NEXT.get(a.getStatus()).stream().sorted().toList());
     }
 
+    private static boolean seen(ContactEntity c) {
+        return AccessPolicy.canSeeContact(c.isConfidential(), c.getCreatedBy());
+    }
+
     private ContactEntity requireContact(Long id) {
         return contacts.findById(id)
                 .filter(c -> org().equals(c.getOrgId()) && c.getArchivedAt() == null)
+                .filter(PeopleService::seen)
                 .orElseThrow(() -> new EntityNotFoundException("Contact introuvable"));
     }
 

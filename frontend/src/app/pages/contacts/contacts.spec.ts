@@ -7,7 +7,7 @@ import { Contact, CustomerAccount, Deal } from '../../services/people-api.servic
 import { accountAction, contactName, contactRole } from '../../utils/people-view';
 import { ContactsComponent } from './contacts.component';
 
-const contact = (id: number, displayName: string | null): Contact => ({ id, displayName, firstName: null, lastName: null, phone: '0611', email: null, address: null, createdAt: '2026-12-26T10:00:00' });
+const contact = (id: number, displayName: string | null): Contact => ({ id, displayName, firstName: null, lastName: null, phone: '0611', email: null, address: null, createdAt: '2026-12-26T10:00:00', confidential: false });
 const account: CustomerAccount = { id: 5, kind: 'PURCHASE', status: 'OPEN', dossierId: 9, openedAt: '2026-12-26T10:00:00', closedAt: null, closeReason: null, next: ['ACTIVE', 'CLOSED'] };
 
 describe('contacts et comptes', () => {

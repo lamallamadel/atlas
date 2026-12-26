@@ -35,6 +35,13 @@ public class OpportunityEntity extends BaseEntity {
         B2B
     }
 
+    /** Comment un bien a été confié : bourse d'Atlas, mandat papier ou accord verbal. */
+    public enum Origin {
+        ATLAS,
+        PAPER,
+        VERBAL
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -43,6 +50,31 @@ public class OpportunityEntity extends BaseEntity {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "kind", nullable = false, length = 16)
     private Kind kind;
+
+    /** Mandat seulement ; vide quand l'agence ne l'a pas dit. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "origin", length = 16)
+    private Origin origin;
+
+    @Column(name = "property_id")
+    private Long propertyId;
+
+    public Origin getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(Origin origin) {
+        this.origin = origin;
+    }
+
+    public Long getPropertyId() {
+        return propertyId;
+    }
+
+    public void setPropertyId(Long propertyId) {
+        this.propertyId = propertyId;
+    }
 
     public Long getId() {
         return id;

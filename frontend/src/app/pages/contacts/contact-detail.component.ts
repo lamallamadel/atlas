@@ -23,6 +23,12 @@ import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
         <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Fiche de" [titleAccent]="name(s.contact)"></ds-page-header>
         <ds-card [pad]="true">
           <h2 class="cd-title">Coordonnées</h2>
+          @if (s.contact.confidential) {
+            <div class="cd-secret">
+              <p class="pro-muted">Confidentiel : seuls la personne qui l’a saisi, les managers et l’administrateur voient ce nom.</p>
+              <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="reveal()">Montrer ce nom à toute l’agence</ds-button>
+            </div>
+          }
           <form class="cd-form" (ngSubmit)="save()">
             <label class="ds-field"><span class="ds-field__label">Nom</span><input class="ds-field__input" name="displayName" maxlength="255" required [(ngModel)]="form.displayName" /></label>
             <label class="ds-field"><span class="ds-field__label">Téléphone</span><input class="ds-field__input" name="phone" type="tel" maxlength="50" [(ngModel)]="form.phone" /></label>
@@ -61,6 +67,7 @@ import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
   styles: [`
     .cd-title { margin: 0 0 var(--ds-space-3); font-size: 15px; font-weight: 700; color: var(--ds-marine); }
     .cd-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ds-space-3); }
+    .cd-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
     .cd-save { grid-column: 1 / -1; }
     .cd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }
     .cd-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-4); }
@@ -94,6 +101,16 @@ export class ContactDetailComponent {
         this.sheet.set(s);
       },
       error: () => { this.sheet.set(null); this.failed.set(true); },
+    });
+  }
+
+  reveal(): void {
+    const s = this.sheet();
+    if (!s || this.busy()) return;
+    this.busy.set(true);
+    this.api.updateContact(s.contact.id, { confidential: false }).subscribe({
+      next: () => { this.busy.set(false); this.toasts.success('Ce nom est maintenant visible de toute l’agence'); this.load(s.contact.id); },
+      error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'Le contact n’a pas pu être enregistré.')); },
     });
   }
 

@@ -1,5 +1,6 @@
 package com.example.backend.closing;
 
+import com.example.backend.deals.DealConversionService;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MandateEntity;
@@ -137,7 +138,12 @@ public class CompromisDraftService {
         // --- Parties
         String seller =
                 party(ps, PartiePrenanteRole.SELLER, PartiePrenanteRole.OWNER)
-                        .orElse(caseType.startsWith("CRM_MANDATE") ? d.getLeadName() : null);
+                        .orElse(
+                                caseType.startsWith("CRM_MANDATE")
+                                                && !DealConversionService.UNNAMED_OWNER.equals(
+                                                        d.getLeadName())
+                                        ? d.getLeadName()
+                                        : null);
         String buyer =
                 party(ps, PartiePrenanteRole.BUYER)
                         .orElse(caseType.startsWith("CRM_LEAD_BUY") ? d.getLeadName() : null);

@@ -112,6 +112,11 @@ public class ClientSpaceProService {
             throw bad("Canal attendu : WHATSAPP, EMAIL ou LINK.");
         }
         Dossier d = dossier(dossierId);
+        if (deals.isConfidential(d)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ce propriétaire est confidentiel : Atlas ne lui ouvre pas d'espace client.");
+        }
         LocalDateTime now = LocalDateTime.now();
         String token = links.newToken();
         LocalDateTime expiresAt = now.plusDays(links.validityDays());

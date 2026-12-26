@@ -8,6 +8,7 @@ import { RecentNavigationService } from '../../services/recent-navigation.servic
 import { DateFormatPipe } from '../../pipes/date-format.pipe';
 import { conditionSentences, isRentType, categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
 import { ListingMapComponent } from '../../components/listing-map/listing-map.component';
+import { EntrustedPropertyComponent } from '../../components/deals/entrusted-property.component';
 import { ListingActivityComponent } from '../../components/listing-activity.component';
 import { ListingThumbComponent } from '../../components/listing-thumb.component';
 import { ListingTrustComponent } from '../../components/listing-trust.component';
@@ -41,6 +42,7 @@ import {
     DsIconComponent,
     EntityDetailLayoutComponent,
     WriteActionDirective,
+    EntrustedPropertyComponent,
     ListingActivityComponent,
     ListingThumbComponent,
     ListingTrustComponent,
