@@ -299,7 +299,10 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
     private void invoiceStatus(long dossierId, String state) {
         fresh();
         jdbc.update(
-                "UPDATE fee_invoice_request SET status = ? WHERE dossier_id = ?", state, dossierId);
+                "UPDATE fee_invoice_request SET status = ?, legal_number = 'FA-TEST-1', issued_at ="
+                        + " TIMESTAMP '2026-01-05 10:00:00' WHERE dossier_id = ?",
+                state,
+                dossierId);
         conversion.feesChanged(ORG, dossierId);
         fresh();
     }

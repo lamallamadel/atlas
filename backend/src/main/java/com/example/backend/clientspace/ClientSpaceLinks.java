@@ -33,7 +33,7 @@ public class ClientSpaceLinks {
 
     static final String INVALID =
             "Ce lien n'existe pas ou n'est plus valable. Demandez-en un nouveau à votre"
-                + " conseiller.";
+                    + " conseiller.";
 
     private final ClientAuthTokenRepository tokens;
     private final DossierRepository dossiers;

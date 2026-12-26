@@ -168,7 +168,7 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
         String stored =
                 jdbc.queryForObject(
                         "SELECT token FROM client_auth_token WHERE dossier_id = ? AND revoked_at IS"
-                            + " NULL",
+                                + " NULL",
                         String.class,
                         d.getId());
         assertThat(stored).isEqualTo(ClientSpaceLinks.hash(token)).doesNotContain(token);
@@ -606,7 +606,7 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
                                         "{\"overall\":5,\"communication\":4,\"comments\":\"Très"
-                                            + " réactif\"}"))
+                                                + " réactif\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.surveys.length()").value(0));
         mockMvc.perform(
@@ -764,6 +764,12 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
         newSession();
 
         String token = link(mine);
+        // Remis tout de suite : le réglage reste en mémoire pour les tests suivants.
+        mockMvc.perform(
+                        pro(put("/api/v1/team/settings"), ORG, "ADMIN")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"restrictAgentsToOwnDossiers\":false}"))
+                .andExpect(status().isOk());
         newSession();
         mockMvc.perform(client(get(PORTAL), token))
                 .andExpect(status().isOk())
