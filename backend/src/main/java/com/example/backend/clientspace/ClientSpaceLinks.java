@@ -4,6 +4,7 @@ import com.example.backend.deals.DealConversionService;
 import com.example.backend.entity.ClientAuthToken;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.people.ContactEntity;
 import com.example.backend.repository.ClientAuthTokenRepository;
 import com.example.backend.repository.DossierRepository;
 import java.nio.charset.StandardCharsets;
@@ -87,6 +88,7 @@ public class ClientSpaceLinks {
                     .forEach(all::add);
         }
         return all.stream()
+                .filter(t -> !t.isCoHolder())
                 .filter(t -> t.getRevokedAt() == null && t.getExpiresAt().isAfter(now))
                 .toList();
     }
@@ -108,7 +110,8 @@ public class ClientSpaceLinks {
      * reconnu quelqu'un d'autre depuis : le lien ne donne plus que son propre dossier.
      */
     public boolean personConfirmed(ClientAuthToken link) {
-        return link.getContactId() != null
+        return !link.isCoHolder()
+                && link.getContactId() != null
                 && dossiers.findById(link.getDossierId())
                         .filter(d -> d.getOrgId().equals(link.getOrgId()))
                         .map(deals::personOf)
@@ -130,6 +133,24 @@ public class ClientSpaceLinks {
                     .forEach(all::add);
         }
         return all;
+    }
+
+    /** Lien en cours de ce cotitulaire pour ce dossier. */
+    public Optional<ClientAuthToken> ofCoHolder(Dossier dossier, Long contactId) {
+        LocalDateTime now = LocalDateTime.now();
+        return tokens
+                .findByOrgIdAndDossierIdOrderByCreatedAtDesc(dossier.getOrgId(), dossier.getId())
+                .stream()
+                .filter(t -> t.isCoHolder() && contactId.equals(t.getContactId()))
+                .filter(t -> t.getRevokedAt() == null && t.getExpiresAt().isAfter(now))
+                .findFirst();
+    }
+
+    /** Cotitulaire à qui ce lien a été remis ; vide s'il ne l'est plus. */
+    public Optional<ContactEntity> coHolder(ClientAuthToken link, Dossier dossier) {
+        return deals.coHolders(dossier).stream()
+                .filter(c -> c.getId().equals(link.getContactId()))
+                .findFirst();
     }
 
     /** Lien valable correspondant au jeton reçu, sinon 404 (sans dire pourquoi). */

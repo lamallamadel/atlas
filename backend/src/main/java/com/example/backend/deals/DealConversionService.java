@@ -242,6 +242,72 @@ public class DealConversionService {
                 party.getRole().name());
     }
 
+    /** Partie retirée du dossier : son contact quitte l'affaire, et son accès s'arrête. */
+    @Transactional
+    public void partyRemoved(Dossier dossier, PartiePrenanteEntity party) {
+        if (dossier.getOpportunityId() == null) {
+            return;
+        }
+        List<ContactOpportunityEntity> links =
+                roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                        .skip(1)
+                        .filter(r -> r.getRole().equals(party.getRole().name()))
+                        .toList();
+        ContactOpportunityEntity gone = null;
+        int best = 0;
+        for (ContactOpportunityEntity link : links) {
+            ContactEntity c = contacts.findById(link.getContactId()).orElse(null);
+            if (c == null) {
+                continue;
+            }
+            int score =
+                    (same(c.getDisplayName(), party.getName()) ? 4 : 0)
+                            + (same(c.getPhone(), party.getPhone()) ? 2 : 0)
+                            + (same(c.getEmail(), party.getEmail()) ? 1 : 0);
+            if (score > best) {
+                best = score;
+                gone = link;
+            }
+        }
+        if (gone != null) {
+            roles.delete(gone);
+            roles.flush();
+            deleteIfUnused(gone.getContactId());
+        }
+    }
+
+    /**
+     * Personnes du même côté que le client principal : coacheteur, colocataire, copropriétaire.
+     * Jamais l'autre partie, le notaire ou la banque, ni un contact confidentiel.
+     */
+    @Transactional(readOnly = true)
+    public List<ContactEntity> coHolders(Dossier dossier) {
+        if (dossier.getOpportunityId() == null) {
+            return List.of();
+        }
+        List<ContactOpportunityEntity> links =
+                roles.findByOpportunityIdOrderById(dossier.getOpportunityId());
+        if (links.isEmpty()) {
+            return List.of();
+        }
+        Set<String> side =
+                switch (mainRole(dossier)) {
+                    case "OWNER" -> Set.of("OWNER", "SELLER", "LANDLORD");
+                    case "BUYER" -> Set.of("BUYER");
+                    case "TENANT" -> Set.of("TENANT");
+                    default -> Set.of();
+                };
+        Long main = links.get(0).getContactId();
+        return links.stream()
+                .filter(r -> side.contains(r.getRole()) && !r.getContactId().equals(main))
+                .map(ContactOpportunityEntity::getContactId)
+                .distinct()
+                .map(id -> contacts.findById(id).orElse(null))
+                .filter(c -> c != null && dossier.getOrgId().equals(c.getOrgId()))
+                .filter(c -> !c.isConfidential() && c.getArchivedAt() == null)
+                .toList();
+    }
+
     /**
      * L'agent reconnaît une personne déjà connue. Avant la qualification, le choix attend sur le
      * lead ; après, le contact créé par la conversion est remplacé, puis effacé s'il ne sert plus.
@@ -263,6 +329,7 @@ public class DealConversionService {
         links
                 .findByOrgIdAndDossierIdOrderByCreatedAtDesc(dossier.getOrgId(), dossier.getId())
                 .stream()
+                .filter(t -> !t.isCoHolder())
                 .filter(t -> !chosen.getId().equals(t.getContactId()))
                 .forEach(t -> t.setContactId(null));
         links.flush();

@@ -12,6 +12,7 @@ const NO_ACCESS: ClientSpacePro = {
   requests: [{ id: 4, start: '2026-12-10T10:00:00', end: '2026-12-10T11:00:00', notes: 'Pour le mandat', status: 'PENDING', agentResponse: null, appointmentId: null, createdAt: '2026-12-05T09:00:00' }],
   surveys: [],
   sharedDocuments: 2,
+  coHolders: [{ contactId: 8, name: 'Karim Idrissi', url: null, expiresAt: null, lastUsedAt: null }],
 };
 
 describe('DossierClientSpaceComponent', () => {
@@ -58,6 +59,22 @@ describe('DossierClientSpaceComponent', () => {
     fixture.detectChanges();
     expect(text(el)).toContain('Envoyé par e-mail');
     expect(text(el)).toContain("Retirer l'accès");
+  });
+
+  it('creates then withdraws a co-holder link', () => {
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Créer un lien').click();
+    const url = 'https://afroware.app/espace-client/k';
+    const holder = { contactId: 8, name: 'Karim Idrissi', url, expiresAt: '2027-03-05T10:00:00', lastUsedAt: null };
+    httpMock.expectOne({ method: 'POST', url: '/api/v1/dossiers/12/client-space/co-holders/8/link' }).flush({ ...NO_ACCESS, unread: 0, coHolders: [holder] });
+    fixture.detectChanges();
+    expect(text(el)).toContain('Lien pas encore ouvert');
+    button(el, 'Retirer').click();
+    httpMock.expectOne({ method: 'DELETE', url: '/api/v1/dossiers/12/client-space/co-holders/8/link' }).flush({ ...NO_ACCESS, unread: 0 });
+    fixture.detectChanges();
+    expect(text(el)).toContain('Karim Idrissi');
+    expect(button(el, 'Retirer')).toBeUndefined();
   });
 
   it('accepts a pending appointment request', () => {

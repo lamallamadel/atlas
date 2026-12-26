@@ -778,6 +778,99 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isNotFound());
     }
 
+    private long party(Dossier d, String role, String first) throws Exception {
+        String body =
+                mockMvc.perform(
+                                pro(post("/api/v1/parties-prenantes"), ORG, "ADMIN")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"dossierId\":%d,\"role\":\"%s\",\"firstName\":\"%s\",\"lastName\":\"Idrissi\",\"phone\":\"+212661000222\"}"
+                                                        .formatted(d.getId(), role, first)))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        newSession();
+        return json(body).get("id").asLong();
+    }
+
+    @Test
+    void aCoHolder_readsTheDossierWithHisOwnLink_andNothingPrivate() throws Exception {
+        Dossier d = qualified();
+        long partyId = party(d, "BUYER", "Karim");
+        party(d, "SELLER", "Vendeur");
+        String main = link(d);
+        mockMvc.perform(
+                        client(post(PORTAL + "/messages"), main)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"body\":\"Entre nous\"}"))
+                .andExpect(status().isOk());
+
+        // Le vendeur n'est pas du côté du client : il n'est pas proposé.
+        String before =
+                mockMvc.perform(pro(get(base(d) + "/client-space"), ORG))
+                        .andExpect(jsonPath("$.coHolders.length()").value(1))
+                        .andExpect(jsonPath("$.coHolders[0].url").doesNotExist())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        long contact = json(before).at("/coHolders/0/contactId").asLong();
+        String url = base(d) + "/client-space/co-holders/" + contact + "/link";
+        mockMvc.perform(pro(post(base(d) + "/client-space/co-holders/999999/link"), ORG))
+                .andExpect(status().isNotFound());
+        String token =
+                json(mockMvc.perform(pro(post(url), ORG))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.link.active").value(true))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString())
+                        .at("/coHolders/0/url")
+                        .asText()
+                        .replaceAll(".*/", "");
+        newSession();
+
+        mockMvc.perform(client(get(PORTAL), token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.firstName").value("Karim"))
+                .andExpect(jsonPath("$.coHolder").value(true))
+                .andExpect(jsonPath("$.messages.length()").value(0))
+                .andExpect(jsonPath("$.consents.length()").value(0))
+                .andExpect(jsonPath("$.accounts.length()").value(0));
+        for (String action : new String[] {"/messages", "/consents"}) {
+            mockMvc.perform(
+                            client(post(PORTAL + action), token)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            "{\"body\":\"x\",\"channel\":\"EMAIL\",\"type\":\"MARKETING\",\"granted\":true}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        // Le lien du client et celui du cotitulaire vivent chacun leur vie.
+        mockMvc.perform(pro(delete(url), ORG)).andExpect(status().isOk());
+        newSession();
+        mockMvc.perform(client(get(PORTAL), token)).andExpect(status().isNotFound());
+        mockMvc.perform(client(get(PORTAL), main))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coHolder").value(false));
+
+        // Personne retirée du dossier : son nouveau lien ne marche plus.
+        String again =
+                json(mockMvc.perform(pro(post(url), ORG))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString())
+                        .at("/coHolders/0/url")
+                        .asText()
+                        .replaceAll(".*/", "");
+        newSession();
+        mockMvc.perform(client(get(PORTAL), again)).andExpect(status().isOk());
+        mockMvc.perform(pro(delete("/api/v1/parties-prenantes/" + partyId), ORG, "ADMIN"))
+                .andExpect(status().is2xxSuccessful());
+        newSession();
+        mockMvc.perform(client(get(PORTAL), again)).andExpect(status().isNotFound());
+    }
+
     // ------------------------------------------------------------------ droits
 
     @Test

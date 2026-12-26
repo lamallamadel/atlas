@@ -27,6 +27,10 @@ public class ClientAuthToken {
     @Column(name = "contact_id")
     private Long contactId;
 
+    /** Lien d'un cotitulaire : lecture de ce seul dossier, sans les échanges du client. */
+    @Column(name = "co_holder", nullable = false)
+    private boolean coHolder;
+
     @Column(name = "client_email", length = 255)
     private String clientEmail;
 
@@ -80,6 +84,14 @@ public class ClientAuthToken {
 
     public void setContactId(Long contactId) {
         this.contactId = contactId;
+    }
+
+    public boolean isCoHolder() {
+        return coHolder;
+    }
+
+    public void setCoHolder(boolean coHolder) {
+        this.coHolder = coHolder;
     }
 
     public String getToken() {

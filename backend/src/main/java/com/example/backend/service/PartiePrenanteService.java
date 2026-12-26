@@ -142,6 +142,9 @@ public class PartiePrenanteService {
         }
 
         partiePrenanteRepository.delete(entity);
+        if (entity.getDossier() != null) {
+            deals.partyRemoved(entity.getDossier(), entity);
+        }
     }
 
     @Transactional(readOnly = true)

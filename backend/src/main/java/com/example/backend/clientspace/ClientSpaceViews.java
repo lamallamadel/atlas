@@ -75,6 +75,9 @@ public final class ClientSpaceViews {
     public record ClientAccount(
             Long id, String kind, String status, LocalDateTime openedAt, LocalDateTime closedAt) {}
 
+    /**
+     * @param coHolder lien d'un cotitulaire : suivi et documents seulement, en lecture
+     */
     public record ClientView(
             String firstName,
             Agency agency,
@@ -91,7 +94,8 @@ public final class ClientSpaceViews {
             List<Consent> consents,
             LocalDateTime linkExpiresAt,
             List<OtherDossier> dossiers,
-            List<ClientAccount> accounts) {}
+            List<ClientAccount> accounts,
+            boolean coHolder) {}
 
     // ------------------------------------------------------------------ côté agence
 
@@ -118,11 +122,20 @@ public final class ClientSpaceViews {
             Integer professionalism,
             String comments) {}
 
+    /** Cotitulaire du dossier ; {@code url} vide tant qu'il n'a pas de lien. */
+    public record CoHolder(
+            Long contactId,
+            String name,
+            String url,
+            LocalDateTime expiresAt,
+            LocalDateTime lastUsedAt) {}
+
     public record ProView(
             LinkStatus link,
             List<Message> messages,
             long unread,
             List<AppointmentRequest> requests,
             List<SurveyResult> surveys,
-            long sharedDocuments) {}
+            long sharedDocuments,
+            List<CoHolder> coHolders) {}
 }
