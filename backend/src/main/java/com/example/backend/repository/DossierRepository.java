@@ -18,6 +18,11 @@ import org.springframework.stereotype.Repository;
 public interface DossierRepository
         extends JpaRepository<Dossier, Long>, JpaSpecificationExecutor<Dossier> {
 
+    /** Dossiers d'un statut, toutes agences, par tranches après {@code after} (tâches de fond). */
+    @Query("SELECT d.id FROM Dossier d WHERE d.status = :status AND d.id > :after ORDER BY d.id")
+    List<Long> findIdsByStatusAfter(
+            @Param("status") DossierStatus status, @Param("after") Long after, Pageable page);
+
     /** Nombre de dossiers de l'agence, quel que soit leur statut (liste de démarrage). */
     long countByOrgId(String orgId);
 

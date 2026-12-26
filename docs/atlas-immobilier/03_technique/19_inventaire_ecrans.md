@@ -47,7 +47,6 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 | Signature électronique (DocuSign) | `/api/v1/esignature/**` (9) | dialogue de demande et suivi de signature. **À préparer** : fonctionne avec un vrai compte DocuSign (clé d'intégration, compte, clé HMAC Connect) et des modèles de contrat déposés ; sans clé, l'envoi est refusé. |
 | Circuits de validation des documents | `/api/document-workflows` (19) | historique de versions, piste d'audit |
 | Commentaires et fils de discussion | `/api/comments/**` (13) | composants de fil et de recherche |
-| Réglage du score de leads | `/api/lead-scoring/config` (10) | page et dialogue complets |
 | Suggestions de réponses | `/api/v1/smart-suggestions/**` (6) | service seul |
 | Requêtes et rapports personnalisés, Metabase | `/api/v1/custom-queries` (9, plateforme), `/api/v1/analytics/**` (8) | constructeur de requêtes et de rapports |
 | Rapport des rappels de rendez-vous | `/api/v1/reports/appointment-reminders` (5) | aucun |
