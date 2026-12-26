@@ -12,6 +12,7 @@ test('agent : bien confié sans mandat Atlas, propriétaire confidentiel', async
     title: `Villa ${nom}`, category: 'VILLA', type: 'SALE', city: 'Tanger', address: 'Marshan, Tanger', price: 4_200_000, currency: 'MAD',
   });
   await page.goto(`/pro/annonces/${annonce.id}`);
+  await page.getByRole('tab', { name: 'Le bien' }).click();
   const carte = page.getByRole('region', { name: 'Propriétaire', exact: true });
   await carte.getByRole('button', { name: 'Accord verbal' }).click();
   await expect(carte.getByText(/Confié à l’agence/)).toBeVisible();
@@ -32,6 +33,7 @@ test('agent : bien confié sans mandat Atlas, propriétaire confidentiel', async
   // Un collègue : le bien, mais pas le nom.
   const collegue = await connecter(page, 'demo-detroit-agent2');
   await page.goto(`/pro/annonces/${annonce.id}`);
+  await page.getByRole('tab', { name: 'Le bien' }).click();
   await expect(carte.getByText('Propriétaire confidentiel')).toBeVisible();
   await expect(carte.getByText(nom)).toHaveCount(0);
   await sansViolationAxe(page, 'main');
