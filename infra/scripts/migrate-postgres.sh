@@ -16,9 +16,10 @@
 #   PG_CONTAINER     conteneur PostgreSQL (défaut : postgres_db)
 #   FLYWAY_IMAGE     image Docker de Flyway (défaut : flyway/flyway:11, la version majeure
 #                    utilisée par Spring Boot 4.0)
-#   MIGRATION_DIRS   dossiers de backend/src/main/resources à jouer (défaut : « db/migration »,
-#                    comme application.yml ; « db/migration db/migration-postgres » pour le profil
-#                    prod, voir ADR 0007 avant de le changer)
+#   MIGRATION_DIRS   dossiers de backend/src/main/resources à jouer (défaut : « db/migration
+#                    db/migration-postgres », comme les profils prod et staging). Le second porte
+#                    les verrous des factures émises et des index : ne pas l'omettre, Flyway refuse
+#                    ensuite de le rattraper (numéros dépassés). Voir ADR 0007.
 #   MIGRATE_YES=1    ne demande pas de confirmation (à éviter)
 #
 # Le mot de passe de la base est lu dans le conteneur PostgreSQL et passé à Flyway par
@@ -36,7 +37,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RESOURCES="$REPO_DIR/backend/src/main/resources"
 PG_CONTAINER="${PG_CONTAINER:-postgres_db}"
 FLYWAY_IMAGE="${FLYWAY_IMAGE:-flyway/flyway:11}"
-MIGRATION_DIRS="${MIGRATION_DIRS:-db/migration}"
+MIGRATION_DIRS="${MIGRATION_DIRS:-db/migration db/migration-postgres}"
 
 if ! docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" 2>/dev/null | grep -q true; then
     echo "ERREUR : le conteneur $PG_CONTAINER ne tourne pas." >&2

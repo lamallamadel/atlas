@@ -1,0 +1,112 @@
+package com.example.backend.people;
+
+import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DealScope;
+import com.example.backend.security.DossierScope;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDateTime;
+import org.hibernate.annotations.Filter;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+/**
+ * Personne qui s'est manifestée, jusqu'à la qualification ; son statut est celui du dossier (ADR
+ * 0015).
+ */
+@Entity
+@Table(name = "lead")
+@Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+@Filter(name = DossierScope.FILTER, condition = DealScope.LEAD, deduceAliasInjectionPoints = false)
+@EntityListeners(AuditingEntityListener.class)
+public class LeadEntity extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "campaign_id")
+    private Long campaignId;
+
+    @Column(name = "contact_id")
+    private Long contactId;
+
+    @Column(name = "name", length = 255)
+    private String name;
+
+    @Column(name = "phone", length = 50)
+    private String phone;
+
+    @Column(name = "email", length = 255)
+    private String email;
+
+    @Column(name = "source", length = 100)
+    private String source;
+
+    @Column(name = "converted_at")
+    private LocalDateTime convertedAt;
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getCampaignId() {
+        return campaignId;
+    }
+
+    public void setCampaignId(Long campaignId) {
+        this.campaignId = campaignId;
+    }
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
+    }
+
+    public LocalDateTime getConvertedAt() {
+        return convertedAt;
+    }
+
+    public void setConvertedAt(LocalDateTime convertedAt) {
+        this.convertedAt = convertedAt;
+    }
+}

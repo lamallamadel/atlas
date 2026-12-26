@@ -56,26 +56,31 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
     void volumes() {
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'DEMO-%' AND org_type = 'AGENCY' AND org_id <> 'DEMO-PLATFORM'"))
+                                "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'DEMO-%' AND"
+                                        + " org_type = 'AGENCY' AND org_id <> 'DEMO-PLATFORM'"))
                 .isEqualTo(10);
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'OWN-DEMO%' AND org_type = 'OWNER'"))
+                                "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'OWN-DEMO%'"
+                                        + " AND org_type = 'OWNER'"))
                 .isEqualTo(10);
         // L'équipe Atlas n'est pas une agence : ni parrainage, ni compteur d'agences du portail.
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM organization WHERE org_id = 'DEMO-PLATFORM' AND org_type = 'PLATFORM'"))
+                                "SELECT COUNT(*) FROM organization WHERE org_id = 'DEMO-PLATFORM'"
+                                        + " AND org_type = 'PLATFORM'"))
                 .isEqualTo(1);
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'DEMO-%' AND verified = FALSE"))
+                                "SELECT COUNT(*) FROM organization WHERE org_id LIKE 'DEMO-%' AND"
+                                        + " verified = FALSE"))
                 .isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM property WHERE org_id LIKE 'OWN-DEMO%'"))
+        assertThat(count("SELECT COUNT(*) FROM property WHERE owner_org_id LIKE 'OWN-DEMO%'"))
                 .isEqualTo(20);
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM property WHERE org_id LIKE 'OWN-DEMO%' AND transaction_type = 'RENT'"))
+                                "SELECT COUNT(*) FROM property WHERE owner_org_id LIKE 'OWN-DEMO%'"
+                                        + " AND transaction_type = 'RENT'"))
                 .isEqualTo(9);
         assertThat(count("SELECT COUNT(*) FROM agency_zone WHERE org_id LIKE 'DEMO-%'"))
                 .isGreaterThanOrEqualTo(20);
@@ -83,15 +88,18 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .isEqualTo(9);
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM mandate WHERE dossier_id IS NULL AND agency_org_id LIKE 'DEMO-%'"))
+                                "SELECT COUNT(*) FROM mandate WHERE dossier_id IS NULL AND"
+                                        + " agency_org_id LIKE 'DEMO-%'"))
                 .isZero();
         assertThat(
                         count(
-                                "SELECT COUNT(*) FROM dossier WHERE org_id LIKE 'DEMO-%' AND case_type LIKE 'CRM_LEAD_%'"))
+                                "SELECT COUNT(*) FROM dossier WHERE org_id LIKE 'DEMO-%' AND"
+                                        + " case_type LIKE 'CRM_LEAD_%'"))
                 .isEqualTo(76);
         assertThat(
                         count(
-                                "SELECT COUNT(DISTINCT assigned_to) FROM dossier WHERE org_id LIKE 'DEMO-%'"))
+                                "SELECT COUNT(DISTINCT assigned_to) FROM dossier WHERE org_id LIKE"
+                                        + " 'DEMO-%'"))
                 .isGreaterThanOrEqualTo(25);
         assertThat(count("SELECT COUNT(*) FROM mandate_offer WHERE agency_org_id LIKE 'DEMO-%'"))
                 .isEqualTo(5);
@@ -228,7 +236,8 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
     void priceReference_usesDistrictAskingPrices() throws Exception {
         Long p01 =
                 jdbc.queryForObject(
-                        "SELECT id FROM property WHERE org_id = 'OWN-DEMO01' AND district = 'Malabata'",
+                        "SELECT id FROM property WHERE owner_org_id = 'OWN-DEMO01' AND district ="
+                                + " 'Malabata'",
                         Long.class);
         mockMvc.perform(
                         as(
@@ -363,11 +372,13 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
     void verificationPage_vouchesForVerifiedAgencies_only() throws Exception {
         Long detroit =
                 jdbc.queryForObject(
-                        "SELECT MIN(id) FROM annonce WHERE org_id = 'DEMO-DETROIT' AND status = 'PUBLISHED'",
+                        "SELECT MIN(id) FROM annonce WHERE org_id = 'DEMO-DETROIT' AND status ="
+                                + " 'PUBLISHED'",
                         Long.class);
         Long kech =
                 jdbc.queryForObject(
-                        "SELECT MIN(id) FROM annonce WHERE org_id = 'DEMO-KECH' AND status = 'PUBLISHED'",
+                        "SELECT MIN(id) FROM annonce WHERE org_id = 'DEMO-KECH' AND status ="
+                                + " 'PUBLISHED'",
                         Long.class);
         mockMvc.perform(get("/api/v1/portal/verification/" + detroit))
                 .andExpect(status().isOk())
@@ -433,7 +444,8 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
     void mandateDossierFollowsTheMandateWorkflow() throws Exception {
         Long dossierId =
                 jdbc.queryForObject(
-                        "SELECT dossier_id FROM mandate m JOIN property p ON p.id = m.property_id WHERE p.title = 'Appartement 3 pièces vue mer'",
+                        "SELECT dossier_id FROM mandate m JOIN property p ON p.id = m.property_id"
+                                + " WHERE p.title = 'Appartement 3 pièces vue mer'",
                         Long.class);
         mockMvc.perform(
                         as(

@@ -191,7 +191,7 @@ P = {p[0]: dict(key=p[0], own=OWN[p[1]], title=p[2], type=p[3], tx=p[4], city=p[
 
 def prop_id(k):
     p = P[k]
-    return f"(SELECT id FROM property WHERE org_id = {q(p['own']['org'])} AND title = {q(p['title'])})"
+    return f"(SELECT id FROM property WHERE owner_org_id = {q(p['own']['org'])} AND title = {q(p['title'])})"
 
 def req_id(k):
     return f"(SELECT id FROM mandate_request WHERE property_id = {prop_id(k)})"
@@ -277,7 +277,7 @@ insert("organization_settings", [dict(org_id=q("DEMO-ATLANTIC"), settings=js({"q
 # ------------------------------------------------------------------ biens
 
 w("-- Biens des propriétaires (20)")
-insert("property", [dict(org_id=q(p["own"]["org"]), title=q(p["title"]), property_type=q(p["type"]), transaction_type=q(p["tx"]),
+insert("property", [dict(owner_org_id=q(p["own"]["org"]), title=q(p["title"]), property_type=q(p["type"]), transaction_type=q(p["tx"]),
                          city=q(p["city"]), district=q(p["district"]), address=q(p["address"]), surface=q(float(p["surface"])),
                          rooms=q(p["rooms"]), expected_price=q(p["price"]), currency=q("MAD"), description=q(p["desc"]),
                          land_title_number=q(p["land"]), verification_status=q(p["verif"]),

@@ -2,17 +2,18 @@ package com.example.backend.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import org.hibernate.annotations.Filter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * Bien d'un propriétaire (cas d'usage n°1). Il appartient à l'organisation personnelle du
- * propriétaire ; ses annonces le référencent par {@code property_id}. L'adresse et le titre foncier
- * sont privés : aucun DTO public ne les expose.
+ * Bien (ADR 0015) : il appartient à ses propriétaires, jamais à une agence. {@code orgId} est
+ * l'espace personnel du propriétaire, vide s'il n'utilise pas Atlas ; {@code enteredByOrgId}
+ * l'agence qui a saisi la fiche. Sans filtre d'agence : l'accès passe par l'espace propriétaire, le
+ * mandat ou {@code EntrustedPropertyService}. L'adresse et le titre foncier sont privés : aucun DTO
+ * public ne les expose.
  */
 @Entity
 @Table(name = "property")
-@Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+@AttributeOverride(name = "orgId", column = @Column(name = "owner_org_id"))
 @EntityListeners(AuditingEntityListener.class)
 public class PropertyEntity extends BaseEntity {
 
@@ -25,6 +26,9 @@ public class PropertyEntity extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "entered_by_org_id", updatable = false)
+    private String enteredByOrgId;
 
     @Column(name = "title", nullable = false, length = 255)
     private String title;
@@ -68,6 +72,14 @@ public class PropertyEntity extends BaseEntity {
 
     public Long getId() {
         return id;
+    }
+
+    public String getEnteredByOrgId() {
+        return enteredByOrgId;
+    }
+
+    public void setEnteredByOrgId(String enteredByOrgId) {
+        this.enteredByOrgId = enteredByOrgId;
     }
 
     public String getTitle() {

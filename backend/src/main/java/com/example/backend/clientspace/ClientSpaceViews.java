@@ -67,6 +67,14 @@ public final class ClientSpaceViews {
     /** Accord par canal (WHATSAPP, EMAIL, SMS) et par usage (TRANSACTIONNEL, MARKETING). */
     public record Consent(String channel, String type, boolean granted) {}
 
+    /** Dossier que le lien ouvre aussi. {@code stage} : OPEN, WON ou LOST. */
+    public record OtherDossier(
+            Long id, String kind, String stage, LocalDateTime createdAt, boolean current) {}
+
+    /** {@code kind} : SALE, PURCHASE, MANAGEMENT, TENANCY. */
+    public record ClientAccount(
+            Long id, String kind, String status, LocalDateTime openedAt, LocalDateTime closedAt) {}
+
     public record ClientView(
             String firstName,
             Agency agency,
@@ -81,7 +89,9 @@ public final class ClientSpaceViews {
             List<Recommendation> recommendations,
             List<Survey> surveys,
             List<Consent> consents,
-            LocalDateTime linkExpiresAt) {}
+            LocalDateTime linkExpiresAt,
+            List<OtherDossier> dossiers,
+            List<ClientAccount> accounts) {}
 
     // ------------------------------------------------------------------ côté agence
 

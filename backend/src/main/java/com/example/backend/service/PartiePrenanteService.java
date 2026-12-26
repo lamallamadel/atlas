@@ -32,6 +32,14 @@ public class PartiePrenanteService {
         this.partiePrenanteMapper = partiePrenanteMapper;
     }
 
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
+    }
+
     @Transactional
     public PartiePrenanteResponse create(PartiePrenanteCreateRequest request) {
         String orgId = TenantContext.getOrgId();
@@ -70,6 +78,9 @@ public class PartiePrenanteService {
         }
 
         PartiePrenanteEntity saved = partiePrenanteRepository.save(entity);
+        if (deals != null) {
+            deals.addParty(dossier, saved);
+        }
         return partiePrenanteMapper.toResponse(saved);
     }
 

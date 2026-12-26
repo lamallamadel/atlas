@@ -1,0 +1,511 @@
+package com.example.backend.deals;
+
+import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.DossierSource;
+import com.example.backend.people.ContactEntity;
+import com.example.backend.people.ContactRepository;
+import com.example.backend.people.CustomerContactEntity;
+import com.example.backend.people.CustomerContactRepository;
+import com.example.backend.people.CustomerEntity;
+import com.example.backend.people.CustomerRepository;
+import com.example.backend.people.LeadEntity;
+import com.example.backend.people.LeadRepository;
+import com.example.backend.people.PhoneNumbers;
+import com.example.backend.repository.DossierRepository;
+import com.example.backend.security.AccessPolicy;
+import com.example.backend.util.CurrentUser;
+import com.example.backend.util.TenantContext;
+import jakarta.persistence.EntityNotFoundException;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Contacts, clients et comptes de l'agence (ADR 0015), pour les écrans. Le filtre d'agence et « mes
+ * dossiers » s'appliquent à toutes les lectures.
+ */
+@Service
+public class PeopleService {
+
+    private static final int MAX_PAGE = 100;
+
+    /** Cycle de vie du compte ; clos est définitif. */
+    private static final Map<AccountEntity.Status, Set<AccountEntity.Status>> NEXT =
+            Map.of(
+                    AccountEntity.Status.OPEN,
+                    Set.of(AccountEntity.Status.ACTIVE, AccountEntity.Status.CLOSED),
+                    AccountEntity.Status.ACTIVE,
+                    Set.of(AccountEntity.Status.SUSPENDED, AccountEntity.Status.CLOSED),
+                    AccountEntity.Status.SUSPENDED,
+                    Set.of(AccountEntity.Status.ACTIVE, AccountEntity.Status.CLOSED),
+                    AccountEntity.Status.CLOSED,
+                    Set.of());
+
+    public record ContactView(
+            Long id,
+            String displayName,
+            String firstName,
+            String lastName,
+            String phone,
+            String email,
+            String address,
+            LocalDateTime createdAt,
+            boolean confidential) {
+
+        static ContactView of(ContactEntity c) {
+            if (!seen(c)) {
+                return new ContactView(
+                        c.getId(),
+                        DealConversionService.CONFIDENTIAL,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        c.getCreatedAt(),
+                        true);
+            }
+            return new ContactView(
+                    c.getId(),
+                    c.getDisplayName(),
+                    c.getFirstName(),
+                    c.getLastName(),
+                    c.getPhone(),
+                    c.getEmail(),
+                    c.getAddress(),
+                    c.getCreatedAt(),
+                    c.isConfidential());
+        }
+    }
+
+    /** Personne qui s'est manifestée, pas encore qualifiée ; son statut est celui du dossier. */
+    public record LeadView(
+            Long dossierId,
+            String name,
+            String phone,
+            String email,
+            String leadSource,
+            String source,
+            String statusCode,
+            String agent,
+            LocalDateTime createdAt) {
+
+        static LeadView of(Dossier d) {
+            return new LeadView(
+                    d.getId(),
+                    d.getLeadName(),
+                    d.getLeadPhone(),
+                    d.getLeadEmail(),
+                    d.getLeadSource(),
+                    d.getSource() == null || d.getSource() == DossierSource.UNKNOWN
+                            ? null
+                            : d.getSource().name(),
+                    d.getStatusCode(),
+                    d.getAssignedToName(),
+                    d.getCreatedAt());
+        }
+    }
+
+    public record DossierLine(
+            Long id, String caseType, String statusCode, String agent, LocalDateTime createdAt) {
+
+        static DossierLine of(Dossier d) {
+            return new DossierLine(
+                    d.getId(),
+                    d.getCaseType(),
+                    d.getStatusCode(),
+                    d.getAssignedToName(),
+                    d.getCreatedAt());
+        }
+    }
+
+    public record AccountView(
+            Long id,
+            AccountEntity.Kind kind,
+            AccountEntity.Status status,
+            Long dossierId,
+            LocalDateTime openedAt,
+            LocalDateTime closedAt,
+            String closeReason,
+            List<AccountEntity.Status> next) {}
+
+    public record CustomerContactView(
+            Long contactId, String displayName, CustomerContactEntity.Role role) {}
+
+    public record CustomerView(
+            Long id,
+            String displayName,
+            boolean active,
+            List<CustomerContactView> contacts,
+            List<AccountView> accounts) {}
+
+    public record ContactSheet(
+            ContactView contact, List<DossierLine> dossiers, List<CustomerView> customers) {}
+
+    public record RoleView(ContactView contact, String role) {}
+
+    /** Personnes et affaire d'un dossier ; {@code candidates} : contacts connus à proposer. */
+    public record DealView(
+            boolean converted,
+            OpportunityEntity.Kind kind,
+            ContactView contact,
+            List<RoleView> others,
+            List<AccountView> accounts,
+            List<ContactView> candidates) {}
+
+    public record PageView<T>(
+            List<T> content, int page, int size, long totalElements, int totalPages) {}
+
+    private final DossierRepository dossiers;
+    private final LeadRepository leads;
+    private final ContactRepository contacts;
+    private final CustomerRepository customers;
+    private final CustomerContactRepository customerContacts;
+    private final OpportunityRepository opportunities;
+    private final ContactOpportunityRepository roles;
+    private final AccountRepository accounts;
+    private final DealConversionService conversion;
+
+    public PeopleService(
+            DossierRepository dossiers,
+            LeadRepository leads,
+            ContactRepository contacts,
+            CustomerRepository customers,
+            CustomerContactRepository customerContacts,
+            OpportunityRepository opportunities,
+            ContactOpportunityRepository roles,
+            AccountRepository accounts,
+            DealConversionService conversion) {
+        this.dossiers = dossiers;
+        this.leads = leads;
+        this.contacts = contacts;
+        this.customers = customers;
+        this.customerContacts = customerContacts;
+        this.opportunities = opportunities;
+        this.roles = roles;
+        this.accounts = accounts;
+        this.conversion = conversion;
+    }
+
+    @Transactional(readOnly = true)
+    public PageView<ContactView> contacts(String q, int page, int size) {
+        PageRequest request = page(page, size);
+        String user = CurrentUser.id().orElse("");
+        boolean all = AccessPolicy.isManagerOrAdmin();
+        Page<ContactEntity> found =
+                q == null || q.isBlank()
+                        ? contacts.findActive(org(), user, all, request)
+                        : contacts.search(org(), like(q), user, all, request);
+        return view(found, found.map(ContactView::of).getContent());
+    }
+
+    @Transactional(readOnly = true)
+    public ContactSheet contact(Long id) {
+        ContactEntity contact = requireContact(id);
+        List<Long> customerIds =
+                customerContacts.findByContactIdOrderById(id).stream()
+                        .map(CustomerContactEntity::getCustomerId)
+                        .distinct()
+                        .toList();
+        return new ContactSheet(
+                ContactView.of(contact),
+                dossiers.findByContact(org(), id).stream().map(DossierLine::of).toList(),
+                customerViews(customers.findAllById(customerIds)));
+    }
+
+    /** Champ absent : inchangé ; vide : effacé. Le nom affiché ne peut pas être effacé. */
+    @Transactional
+    public ContactView update(Long id, ContactPatch patch) {
+        ContactEntity c = requireContact(id);
+        if (patch.displayName() != null) {
+            if (patch.displayName().isBlank()) {
+                throw new IllegalArgumentException("Le nom du contact est obligatoire.");
+            }
+            c.setDisplayName(patch.displayName().strip());
+        }
+        if (patch.phone() != null) {
+            c.setPhone(blankToNull(patch.phone()));
+        }
+        if (patch.email() != null) {
+            c.setEmail(blankToNull(patch.email()));
+        }
+        if (patch.address() != null) {
+            c.setAddress(blankToNull(patch.address()));
+        }
+        if (Boolean.TRUE.equals(patch.confidential()) && !c.isConfidential()) {
+            throw new IllegalArgumentException(
+                    "Un contact se marque confidentiel à la saisie : ce nom est déjà partagé.");
+        }
+        if (Boolean.FALSE.equals(patch.confidential()) && c.isConfidential()) {
+            c.setConfidential(false);
+            for (CustomerContactEntity link : customerContacts.findByContactIdOrderById(id)) {
+                customers
+                        .findById(link.getCustomerId())
+                        .filter(x -> DealConversionService.CONFIDENTIAL.equals(x.getDisplayName()))
+                        .ifPresent(x -> x.setDisplayName(c.getDisplayName()));
+            }
+        }
+        return ContactView.of(contacts.save(c));
+    }
+
+    @Transactional(readOnly = true)
+    public PageView<LeadView> leads(String q, int page, int size) {
+        Page<Dossier> found =
+                dossiers.findLeads(
+                        org(),
+                        q == null || q.isBlank() ? "%" : like(q),
+                        page(page, size).withSort(Sort.unsorted()));
+        return view(found, found.map(LeadView::of).getContent());
+    }
+
+    @Transactional(readOnly = true)
+    public PageView<CustomerView> customers(String q, int page, int size) {
+        Page<CustomerEntity> found =
+                customers.search(org(), q == null ? "%" : like(q), page(page, size));
+        return view(found, customerViews(found.getContent()));
+    }
+
+    @Transactional(readOnly = true)
+    public DealView deal(Long dossierId) {
+        Dossier d = requireDossier(dossierId);
+        LeadEntity lead = d.getLeadId() == null ? null : leads.findById(d.getLeadId()).orElse(null);
+        List<ContactOpportunityEntity> links =
+                d.getOpportunityId() == null
+                        ? List.of()
+                        : roles.findByOpportunityIdOrderById(d.getOpportunityId());
+        Long mainId =
+                !links.isEmpty()
+                        ? links.get(0).getContactId()
+                        : lead == null ? null : lead.getContactId();
+        Map<Long, ContactEntity> known =
+                contacts
+                        .findAllById(
+                                links.stream().map(ContactOpportunityEntity::getContactId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(ContactEntity::getId, Function.identity()));
+        ContactEntity main = mainId == null ? null : contacts.findById(mainId).orElse(null);
+        String email = d.getLeadEmail() == null ? "" : d.getLeadEmail().strip();
+        List<String> phones = PhoneNumbers.variants(d.getLeadPhone());
+        // Les valeurs vides ne doivent rapprocher personne : « - » n'est le numéro de personne.
+        List<ContactView> candidates =
+                contacts
+                        .findMatching(
+                                org(),
+                                phones.isEmpty() ? List.of("-") : phones,
+                                email.isEmpty() ? "-" : email.toLowerCase(Locale.ROOT))
+                        .stream()
+                        .filter(c -> !c.getId().equals(mainId))
+                        .filter(c -> !c.isConfidential())
+                        .map(ContactView::of)
+                        .toList();
+        return new DealView(
+                d.getOpportunityId() != null,
+                d.getOpportunityId() == null
+                        ? null
+                        : opportunities
+                                .findById(d.getOpportunityId())
+                                .map(OpportunityEntity::getKind)
+                                .orElse(null),
+                main == null ? null : ContactView.of(main),
+                links.stream()
+                        .skip(1)
+                        .filter(l -> known.containsKey(l.getContactId()))
+                        .map(
+                                l ->
+                                        new RoleView(
+                                                ContactView.of(known.get(l.getContactId())),
+                                                l.getRole()))
+                        .toList(),
+                d.getOpportunityId() == null
+                        ? List.of()
+                        : accounts.findByOpportunityIdOrderById(d.getOpportunityId()).stream()
+                                .map(a -> view(a, Map.of(d.getOpportunityId(), d.getId())))
+                                .toList(),
+                candidates);
+    }
+
+    @Transactional
+    public DealView chooseContact(Long dossierId, Long contactId) {
+        Dossier d = requireDossier(dossierId);
+        ContactEntity chosen = requireContact(contactId);
+        if (d.getLeadId() == null
+                && d.getOpportunityId() == null
+                && DealConversionService.isMandate(d)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Le contact d'un mandat se choisit une fois le mandat signé.");
+        }
+        if (chosen.isConfidential() || conversion.isConfidential(d)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Un propriétaire confidentiel ne se choisit pas comme contact d'un dossier.");
+        }
+        conversion.chooseContact(d, chosen);
+        return deal(dossierId);
+    }
+
+    @Transactional
+    public AccountView changeStatus(Long id, AccountEntity.Status target, String reason) {
+        AccountEntity a =
+                accounts.findById(id)
+                        .filter(x -> org().equals(x.getOrgId()))
+                        .orElseThrow(() -> new EntityNotFoundException("Compte introuvable"));
+        if (!NEXT.get(a.getStatus()).contains(target)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Ce changement d'état n'est pas possible.");
+        }
+        if (target == AccountEntity.Status.CLOSED) {
+            if (reason == null || reason.isBlank()) {
+                throw new IllegalArgumentException("Le motif de clôture est obligatoire.");
+            }
+            a.setClosedAt(LocalDateTime.now());
+            a.setCloseReason(reason.strip());
+        }
+        a.setStatus(target);
+        return view(accounts.save(a), dossierIds(List.of(a)));
+    }
+
+    public record ContactPatch(
+            @jakarta.validation.constraints.Size(max = 255) String displayName,
+            @jakarta.validation.constraints.Size(max = 50) String phone,
+            @jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max = 255)
+                    String email,
+            @jakarta.validation.constraints.Size(max = 500) String address,
+            Boolean confidential) {}
+
+    private List<CustomerView> customerViews(List<CustomerEntity> found) {
+        List<Long> ids = found.stream().map(CustomerEntity::getId).toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        List<CustomerContactEntity> links = customerContacts.findByCustomerIdInOrderById(ids);
+        Map<Long, ContactEntity> people =
+                contacts
+                        .findAllById(
+                                links.stream()
+                                        .map(CustomerContactEntity::getContactId)
+                                        .distinct()
+                                        .toList())
+                        .stream()
+                        .collect(Collectors.toMap(ContactEntity::getId, Function.identity()));
+        List<AccountEntity> owned = accounts.findByCustomerIdInOrderByOpenedAtDesc(ids);
+        Map<Long, Long> dossierIds = dossierIds(owned);
+        return found.stream()
+                .map(
+                        c -> {
+                            List<AccountView> mine =
+                                    owned.stream()
+                                            .filter(a -> a.getCustomerId().equals(c.getId()))
+                                            .map(a -> view(a, dossierIds))
+                                            .toList();
+                            return new CustomerView(
+                                    c.getId(),
+                                    c.getDisplayName(),
+                                    mine.stream()
+                                            .anyMatch(
+                                                    a -> a.status() != AccountEntity.Status.CLOSED),
+                                    links.stream()
+                                            .filter(l -> l.getCustomerId().equals(c.getId()))
+                                            .filter(l -> people.containsKey(l.getContactId()))
+                                            .map(
+                                                    l ->
+                                                            new CustomerContactView(
+                                                                    l.getContactId(),
+                                                                    ContactView.of(
+                                                                                    people.get(
+                                                                                            l
+                                                                                                    .getContactId()))
+                                                                            .displayName(),
+                                                                    l.getRole()))
+                                            .toList(),
+                                    mine);
+                        })
+                .toList();
+    }
+
+    private Map<Long, Long> dossierIds(List<AccountEntity> list) {
+        List<Long> deals = list.stream().map(AccountEntity::getOpportunityId).distinct().toList();
+        return deals.isEmpty()
+                ? Map.of()
+                : dossiers.findByOpportunityIdIn(deals).stream()
+                        .collect(Collectors.toMap(Dossier::getOpportunityId, Dossier::getId));
+    }
+
+    private static AccountView view(AccountEntity a, Map<Long, Long> dossierIds) {
+        return new AccountView(
+                a.getId(),
+                a.getKind(),
+                a.getStatus(),
+                dossierIds.get(a.getOpportunityId()),
+                a.getOpenedAt(),
+                a.getClosedAt(),
+                a.getCloseReason(),
+                NEXT.get(a.getStatus()).stream().sorted().toList());
+    }
+
+    private static boolean seen(ContactEntity c) {
+        return AccessPolicy.canSeeContact(c.isConfidential(), c.getCreatedBy());
+    }
+
+    private ContactEntity requireContact(Long id) {
+        return contacts.findById(id)
+                .filter(c -> org().equals(c.getOrgId()) && c.getArchivedAt() == null)
+                .filter(PeopleService::seen)
+                .orElseThrow(() -> new EntityNotFoundException("Contact introuvable"));
+    }
+
+    private Dossier requireDossier(Long id) {
+        return dossiers.findById(id)
+                .filter(d -> org().equals(d.getOrgId()))
+                .orElseThrow(() -> new EntityNotFoundException("Dossier introuvable"));
+    }
+
+    private static String org() {
+        String org = TenantContext.getOrgId();
+        if (org == null) {
+            throw new IllegalStateException("Organization ID not found in context");
+        }
+        return org;
+    }
+
+    private static PageRequest page(int page, int size) {
+        return PageRequest.of(
+                Math.max(0, page),
+                Math.min(MAX_PAGE, Math.max(1, size)),
+                Sort.by("displayName").and(Sort.by("id")));
+    }
+
+    private static String like(String q) {
+        return "%"
+                + q.strip()
+                        .toLowerCase(Locale.ROOT)
+                        .replace("\\", "\\\\")
+                        .replace("%", "\\%")
+                        .replace("_", "\\_")
+                + "%";
+    }
+
+    private static String blankToNull(String s) {
+        return s.isBlank() ? null : s.strip();
+    }
+
+    private static <T> PageView<T> view(Page<?> page, List<T> content) {
+        return new PageView<>(
+                content,
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages());
+    }
+}

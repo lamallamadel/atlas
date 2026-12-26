@@ -39,7 +39,8 @@ const STATUS: Record<string, string> = {
 const CHANNEL: Record<string, string> = { WHATSAPP: 'WhatsApp', EMAIL: 'e-mail', SMS: 'SMS', PHONE: 'téléphone', CHAT: 'espace client', IN_APP: 'Atlas' };
 const PURPOSE: Record<string, string> = { MARKETING: 'prospection', TRANSACTIONNEL: 'suivi du dossier', PROFILING: 'profilage' };
 
-const status = (code: string) => STATUS[code] ?? code;
+export const statusLabel = (code: string) => STATUS[code] ?? code;
+const status = statusLabel;
 const channel = (code: string) => CHANNEL[code] ?? code;
 const dateFr = (iso: string) => {
   const d = new Date(iso);

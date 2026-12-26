@@ -47,6 +47,7 @@ class DossierScopeGuardTest {
             }
         }
         Set<Class<?>> expected = new HashSet<>(DossierScopeGuard.GUARDED);
+        expected.addAll(DossierScopeGuard.LINKED.keySet());
         expected.add(Dossier.class);
         assertThat(filtered).containsExactlyInAnyOrderElementsOf(expected);
     }

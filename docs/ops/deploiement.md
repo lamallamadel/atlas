@@ -86,6 +86,10 @@ infra/scripts/migrate-postgres.sh migrate   # demande OUI, sauvegarde la base, m
 Puis relancer le job (Actions → CI/CD Pipeline → Run workflow, branche `master`, même cible).
 Toujours répéter une migration en préprod avant de la lancer en production.
 
+Le script joue `db/migration` **et** `db/migration-postgres` (verrous des factures émises, index).
+Sur une base déjà migrée sans le second dossier, `info` le montre et `migrate` refuse : voir la note
+du 2026-12-26 de l'ADR 0007.
+
 Règles pour écrire une migration :
 
 - elle doit fonctionner avec la version du backend encore en service (ajouter avant de retirer :

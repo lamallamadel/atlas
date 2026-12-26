@@ -54,6 +54,10 @@ public class FeeInvoiceRequest extends BaseEntity {
     @Column(name = "dossier_id", nullable = false, updatable = false)
     private Long dossierId;
 
+    /** Compte du client facturé (ADR 0015) ; vide quand le payeur n'a pas de compte. */
+    @Column(name = "account_id", updatable = false)
+    private Long accountId;
+
     @Column(name = "mandate_id", updatable = false)
     private Long mandateId;
 
@@ -149,10 +153,19 @@ public class FeeInvoiceRequest extends BaseEntity {
         r.setOrgId(origin.getOrgId());
         r.creditedRequestId = origin.id;
         r.mandateId = origin.mandateId;
+        r.accountId = origin.accountId;
         r.billingParty = origin.billingParty;
         r.payer = origin.payer;
         r.reason = reason;
         return r;
+    }
+
+    public Long getAccountId() {
+        return accountId;
+    }
+
+    public void setAccountId(Long accountId) {
+        this.accountId = accountId;
     }
 
     /** Référence Atlas unique du document, cherchée dans le logiciel avant toute création. */

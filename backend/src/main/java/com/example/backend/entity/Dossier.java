@@ -35,6 +35,14 @@ public class Dossier extends BaseEntity {
     @Column(name = "annonce_id")
     private Long annonceId;
 
+    /** Lead à l'origine du dossier ; absent pour un mandat (ADR 0015). */
+    @Column(name = "lead_id")
+    private Long leadId;
+
+    /** Affaire portée par le dossier, à partir de la qualification (ADR 0015). */
+    @Column(name = "opportunity_id")
+    private Long opportunityId;
+
     @Column(name = "lead_phone", length = 50)
     private String leadPhone;
 
@@ -123,6 +131,22 @@ public class Dossier extends BaseEntity {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getLeadId() {
+        return leadId;
+    }
+
+    public void setLeadId(Long leadId) {
+        this.leadId = leadId;
+    }
+
+    public Long getOpportunityId() {
+        return opportunityId;
+    }
+
+    public void setOpportunityId(Long opportunityId) {
+        this.opportunityId = opportunityId;
     }
 
     public Long getAnnonceId() {

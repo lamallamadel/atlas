@@ -16,4 +16,9 @@ public interface ClientAuthTokenRepository extends JpaRepository<ClientAuthToken
 
     java.util.List<ClientAuthToken> findByOrgIdAndDossierIdOrderByCreatedAtDesc(
             String orgId, Long dossierId);
+
+    java.util.List<ClientAuthToken> findByOrgIdAndContactIdOrderByCreatedAtDesc(
+            String orgId, Long contactId);
+
+    boolean existsByContactId(Long contactId);
 }

@@ -23,3 +23,4 @@ ADR 0008 à 0013 sont rétroactifs : ils écrivent, le 2026-12-14, des choix dé
 | [0012](0012-signature-electronique-simple-loi-43-20.md) | Signature électronique simple des mandats (loi 43-20) | Accepté (rétroactif) |
 | [0013](0013-whatsapp-cloud-api-et-twilio.md) | Messagerie : WhatsApp Cloud API de Meta, SMS et appels par Twilio | Accepté (rétroactif) |
 | [0014](0014-modele-de-conversion-dans-brain.md) | Le modèle de conversion rejoint brain, ml-service est retiré | Accepté |
+| [0015](0015-modele-client-compte-opportunite.md) | Client, compte et opportunité : le dossier devient une enveloppe | Accepté |

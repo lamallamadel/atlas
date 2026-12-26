@@ -28,7 +28,9 @@ import {
   ClientSpaceListing,
   ClientSpaceRecommendation,
   ClientSpaceSurvey,
+  ClientSpaceAccess,
 } from '../../../services/client-space-api.service';
+import { ACCOUNT_BADGE, ACCOUNT_KIND, ACCOUNT_STATUS } from '../../../utils/people-view';
 import { serverMessage } from '../../../components/annonce-publication-panel.component';
 import { ConversationThreadComponent } from '../../owner/conversation-thread.component';
 import { addMinutes, localInputValue } from '../../owner/owner-visit-dialog.component';
@@ -76,6 +78,17 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
           </p>
           <ds-stage-stepper [stages]="stages()" ariaLabel="Étapes de votre dossier"></ds-stage-stepper>
         </header>
+
+        @if (s.dossiers.length) {
+          <nav class="cs-dossiers" aria-label="Vos dossiers">
+            @for (d of s.dossiers; track d.id) {
+              <button type="button" class="cs-dossier" [attr.aria-current]="d.current ? 'true' : null" [disabled]="!!busy()" (click)="d.current || openDossier(d.id)">
+                <span class="cs-strong">{{ d.kind }}</span>
+                <span class="cs-muted">{{ stageLabel(d.stage) }} · depuis le {{ d.createdAt | date: 'd MMM yyyy' }}</span>
+              </button>
+            }
+          </nav>
+        }
 
         @if (s.surveys.length) {
           <div class="cs-banner" role="region" aria-label="Avis demandé">
@@ -193,6 +206,22 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
                     }
                     <ds-button variant="marine" size="md" prefixIcon="send" (dsClick)="go('messages')">Écrire un message</ds-button>
                   </ds-card>
+                  @if (s.accounts.length) {
+                    <ds-card [pad]="true" elevation="xs">
+                      <h2 class="cs-card-title">Vos comptes à l'agence</h2>
+                      <ul class="cs-plain" role="list">
+                        @for (a of s.accounts; track a.id) {
+                          <li class="cs-item">
+                            <span class="cs-item__text">
+                              <span class="cs-strong">{{ accountKind[a.kind] }}</span>
+                              <span class="cs-muted">{{ a.closedAt ? 'Clos le ' + (a.closedAt | date: 'd MMM yyyy') : 'Ouvert le ' + (a.openedAt | date: 'd MMM yyyy') }}</span>
+                            </span>
+                            <ds-badge [status]="accountBadge[a.status]" size="sm">{{ accountStatus[a.status] }}</ds-badge>
+                          </li>
+                        }
+                      </ul>
+                    </ds-card>
+                  }
                   <ds-card [pad]="true" elevation="xs">
                     <h2 class="cs-card-title">{{ s.agency.name }}</h2>
                     <ul class="cs-plain" role="list">
@@ -367,6 +396,11 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
     .cs-headline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin: 0; font-size: var(--ds-text-lg); color: var(--ds-text); }
     .cs-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-lg); background: var(--ds-surface-2); border: 1px solid var(--ds-border); color: var(--ds-text); }
     .cs-banner > span { flex: 1 1 220px; }
+    .cs-dossiers { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+    .cs-dossier { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-1); min-height: 44px; padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-text); font: inherit; text-align: start; cursor: pointer; }
+    .cs-dossier[aria-current] { border-color: var(--ds-marine); box-shadow: inset 0 0 0 1px var(--ds-marine); }
+    .cs-dossier:hover { background: var(--ds-surface-2); }
+    .cs-dossier:focus-visible { outline: 2px solid var(--ds-focus-ring, var(--ds-marine)); outline-offset: 2px; }
     .cs-body { display: flex; flex-direction: column; gap: var(--ds-space-4); }
     .cs-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ds-space-4); align-items: start; }
     .cs-col { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
@@ -444,7 +478,11 @@ export class ClientSpaceComponent implements OnInit {
   surveyComments = '';
   draft = { start: '', minutes: 60, location: '', notes: '' };
 
-  private token = '';
+  private access: ClientSpaceAccess = { token: '', dossierId: null };
+
+  readonly accountKind = ACCOUNT_KIND;
+  readonly accountStatus = ACCOUNT_STATUS;
+  readonly accountBadge = ACCOUNT_BADGE;
 
   readonly stages = computed<DsStage[]>(() =>
     (this.space()?.progress.steps ?? []).map(s => ({
@@ -475,14 +513,14 @@ export class ClientSpaceComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.token = this.route.snapshot.paramMap.get('token') ?? '';
+    this.access.token = this.route.snapshot.paramMap.get('token') ?? '';
     const tab = this.route.snapshot.queryParamMap.get('onglet') as Tab | null;
     if (tab) this.tab.set(tab);
     const start = new Date();
     start.setDate(start.getDate() + 2);
     start.setHours(10, 0, 0, 0);
     this.draft.start = localInputValue(start);
-    this.api.view(this.token).subscribe({
+    this.api.view(this.access).subscribe({
       next: s => this.space.set(s),
       error: err => this.error.set(serverMessage(err, "Ce lien n'existe pas ou n'est plus valable. Demandez-en un nouveau à votre conseiller.")),
     });
@@ -492,8 +530,29 @@ export class ClientSpaceComponent implements OnInit {
     this.tab.set(tab);
   }
 
+  /** Un message ou une demande en cours de saisie appartient au dossier affiché : on repart à vide. */
+  openDossier(id: number): void {
+    if (this.busy()) return;
+    this.busy.set('dossier');
+    const access = { ...this.access, dossierId: id };
+    this.api.view(access).subscribe({
+      next: s => {
+        this.access = access;
+        this.surveyOpen.set(false);
+        this.draft = { ...this.draft, location: '', notes: '' };
+        this.space.set(s);
+        this.tab.set('suivi');
+        this.busy.set(null);
+      },
+      error: err => {
+        this.busy.set(null);
+        this.toast.error(serverMessage(err, "Ce dossier n'a pas pu être ouvert. Réessayez."));
+      },
+    });
+  }
+
   sendMessage(body: string): void {
-    this.run('message', this.api.sendMessage(this.token, body), 'Message envoyé.');
+    this.run('message', this.api.sendMessage(this.access, body), 'Message envoyé.');
   }
 
   requestAppointment(form: NgForm): void {
@@ -504,7 +563,7 @@ export class ClientSpaceComponent implements OnInit {
     }
     this.run(
       'request',
-      this.api.requestAppointment(this.token, {
+      this.api.requestAppointment(this.access, {
         start: this.draft.start,
         end: addMinutes(this.draft.start, minutes),
         location: this.draft.location || null,
@@ -519,13 +578,13 @@ export class ClientSpaceComponent implements OnInit {
   }
 
   cancelRequest(id: number): void {
-    this.run('cancel', this.api.cancelRequest(this.token, id), 'Demande annulée.');
+    this.run('cancel', this.api.cancelRequest(this.access, id), 'Demande annulée.');
   }
 
   interest(r: ClientSpaceRecommendation, interested: boolean): void {
     this.run(
       'interest',
-      this.api.interest(this.token, r.listing.id, interested),
+      this.api.interest(this.access, r.listing.id, interested),
       interested ? 'Votre conseiller est prévenu de votre intérêt.' : 'Noté : ce bien ne vous intéresse pas.',
     );
   }
@@ -534,7 +593,7 @@ export class ClientSpaceComponent implements OnInit {
     if (!this.ratings['overall']) return;
     this.run(
       'survey',
-      this.api.answerSurvey(this.token, survey.id, {
+      this.api.answerSurvey(this.access, survey.id, {
         overall: Number(this.ratings['overall']),
         communication: this.num(this.ratings['communication']),
         responsiveness: this.num(this.ratings['responsiveness']),
@@ -547,12 +606,12 @@ export class ClientSpaceComponent implements OnInit {
   }
 
   setConsent(c: ClientSpaceConsent, granted: boolean): void {
-    this.run('consent', this.api.setConsent(this.token, c.channel, c.type, granted), 'Préférence enregistrée.');
+    this.run('consent', this.api.setConsent(this.access, c.channel, c.type, granted), 'Préférence enregistrée.');
   }
 
   download(d: ClientSpaceDocument): void {
     this.busy.set('doc-' + d.id);
-    this.api.document(this.token, d.id).subscribe({
+    this.api.document(this.access, d.id).subscribe({
       next: blob => {
         this.busy.set(null);
         const url = URL.createObjectURL(blob);

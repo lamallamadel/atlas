@@ -1,5 +1,7 @@
 package com.example.backend.owner;
 
+import com.example.backend.deals.PropertyOwnerEntity;
+import com.example.backend.deals.PropertyOwnerRepository;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.repository.PropertyRepository;
 import java.math.BigDecimal;
@@ -18,8 +20,13 @@ public class OwnerPropertyService {
 
     private final OwnerContext ownerContext;
     private final PropertyRepository properties;
+    private final PropertyOwnerRepository owners;
 
-    public OwnerPropertyService(OwnerContext ownerContext, PropertyRepository properties) {
+    public OwnerPropertyService(
+            OwnerContext ownerContext,
+            PropertyRepository properties,
+            PropertyOwnerRepository owners) {
+        this.owners = owners;
         this.ownerContext = ownerContext;
         this.properties = properties;
     }
@@ -40,9 +47,7 @@ public class OwnerPropertyService {
     @Transactional(readOnly = true)
     public List<PropertyEntity> list() {
         String orgId = ownerContext.requireOwnerOrg().getOrgId();
-        return properties.findAllByOrderByCreatedAtDesc().stream()
-                .filter(p -> orgId.equals(p.getOrgId()))
-                .toList();
+        return properties.findByOrgIdOrderByCreatedAtDesc(orgId);
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +68,9 @@ public class OwnerPropertyService {
         PropertyEntity p = new PropertyEntity();
         p.setOrgId(orgId);
         apply(p, request);
-        return properties.save(p);
+        properties.save(p);
+        owners.save(new PropertyOwnerEntity(p.getId(), orgId, null, p.getCreatedBy()));
+        return p;
     }
 
     @Transactional

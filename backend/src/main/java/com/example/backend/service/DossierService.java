@@ -87,6 +87,14 @@ public class DossierService {
         this.localeDetectionService = localeDetectionService;
     }
 
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
+    }
+
     @Transactional
     public DossierResponse create(DossierCreateRequest request) {
         String orgId = TenantContext.getOrgId();
@@ -605,10 +613,15 @@ public class DossierService {
             throw new EntityNotFoundException("Dossier not found with id: " + id);
         }
 
+        String oldName = dossier.getLeadName();
+        String oldPhone = dossier.getLeadPhone();
         dossier.setLeadName(request.getLeadName());
         dossier.setLeadPhone(request.getLeadPhone());
         dossier.setUpdatedAt(LocalDateTime.now());
         Dossier updated = dossierRepository.save(dossier);
+        if (deals != null) {
+            deals.identityChanged(updated, oldName, oldPhone);
+        }
         if (searchService != null) {
             searchService.indexDossier(updated);
         }
@@ -725,6 +738,9 @@ public class DossierService {
 
         activityRepository.deleteByDossier_Id(id);
         dossierRepository.delete(dossier);
+        if (deals != null) {
+            deals.dossierDeleted(dossier.getLeadId());
+        }
         if (searchService != null) {
             searchService.deleteDossierIndex(id);
         }

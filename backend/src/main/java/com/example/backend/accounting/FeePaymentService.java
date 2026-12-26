@@ -35,6 +35,14 @@ public class FeePaymentService {
         this.outbox = outbox;
     }
 
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
+    }
+
     @Transactional
     public FeeRequestView record(Long invoiceId, PaymentRequest in) {
         AccessPolicy.requireCanRecordPayment();
@@ -61,17 +69,18 @@ public class FeePaymentService {
         boolean tooMuch = in.amountCents() > due;
         FeePayment saved =
                 payments.save(
-                new FeePayment(
-                        invoice,
-                        in.method(),
-                        in.amountCents(),
-                        in.paidOn(),
-                        trim(in.reference()),
-                        trim(in.bank()),
-                        tooMuch ? PaymentStatus.REVIEW : PaymentStatus.RECORDED));
+                        new FeePayment(
+                                invoice,
+                                in.method(),
+                                in.amountCents(),
+                                in.paidOn(),
+                                trim(in.reference()),
+                                trim(in.bank()),
+                                tooMuch ? PaymentStatus.REVIEW : PaymentStatus.RECORDED));
         if (!tooMuch) {
             invoice.applySettlement(invoice.getPaidCents() + in.amountCents(), credited);
             outbox.enqueuePayment(saved);
+            settled(invoice);
         }
         return feeRequests.view(invoice);
     }
@@ -96,8 +105,15 @@ public class FeePaymentService {
                     invoice.getPaidCents() - payment.getAmountCents(),
                     feeRequests.creditedCents(invoice));
             outbox.cancelPayment(payment);
+            settled(invoice);
         }
         return feeRequests.view(invoice);
+    }
+
+    private void settled(FeeInvoiceRequest invoice) {
+        if (deals != null) {
+            deals.feesChanged(invoice.getOrgId(), invoice.getDossierId());
+        }
     }
 
     private static boolean blank(String s) {

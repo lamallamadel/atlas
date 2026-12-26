@@ -34,7 +34,7 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 ## 3. Périmètre
 
 **Inclus :** imports Excel et CSV d'annonces, de propriétaires et de leads ; doublons de personnes (dossier et parties prenantes) et fusion de deux dossiers ; corbeille des dossiers et des annonces ; textes des confirmations de suppression ; preuve de consentement de toutes les entrées ; liste des domaines de messagerie personnelle pour SF-17 et SF-21.  
-**Exclu :** doublons d'annonces (`brain/dupli`, SF-05 EX-ANN-003) ; un objet « contact » ou « société » séparé du dossier (question Q-QDD-01) ; suppression en masse.
+**Exclu :** doublons d'annonces (`brain/dupli`, SF-05 EX-ANN-003) ; l'objet « contact » séparé du dossier, décidé depuis par l'ADR 0015 (Q-QDD-01) ; suppression en masse.
 
 ## 4. Exigences et parcours
 
@@ -210,7 +210,7 @@ La preuve de consentement doit montrer, en cas de plainte à la CNDP, ce que la 
 | D-QDD-02 | Une seule spec | SF-31 regroupe import, doublons, suppression et consentement (Adel, 2026-12-25) | Décidé |
 | D-QDD-03 | Durée de la corbeille | 14 jours (Adel, 2026-12-25) | Décidé |
 | D-QDD-04 | Calendrier | Lot 1 en janvier 2027, en premier ; lots 2 et 3a d'avril à mai 2027 ; lot 3b avec SF-21 (validé par Adel le 2026-12-25, CH-020) | Décidé |
-| Q-QDD-01 | Faut-il un objet « contact » séparé du dossier ? SF-18 et SF-21 parlent de contacts sans dossier, qu'Atlas n'a pas. | À trancher en janvier, avant SF-18 ; d'ici là, un contact importé devient un dossier « Nouveau » | À décider |
+| Q-QDD-01 | Faut-il un objet « contact » séparé du dossier ? SF-18 et SF-21 parlent de contacts sans dossier, qu'Atlas n'a pas. | Oui : contact, lead, opportunité, client et compte séparés (ADR 0015) | Décidé le 2026-12-26 |
 | Q-QDD-02 | Si le lot 1 dépasse sa place en janvier, que reporte-t-on ? | EX-QDD-033 puis EX-QDD-013 au lot 2 | À décider |
 | Q-QDD-03 | Qui peut choisir « Remplacer » à l'import ? | L'administrateur seul ; l'agent n'a que « Compléter » et « Ignorer » | À décider |
 | Q-QDD-04 | Qu'est-ce qu'un « nom très proche » ? | Même nom sans accents ni majuscules, dans la même agence, sans IA au départ | À décider |

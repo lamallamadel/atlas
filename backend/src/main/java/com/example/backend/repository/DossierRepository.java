@@ -19,6 +19,38 @@ public interface DossierRepository
         extends JpaRepository<Dossier, Long>, JpaSpecificationExecutor<Dossier> {
 
     /** Dossiers d'un statut, toutes agences, par tranches après {@code after} (tâches de fond). */
+    List<Dossier> findByOpportunityIdIn(java.util.Collection<Long> opportunityIds);
+
+    /** Leads : dossiers pas encore qualifiés ni perdus (ADR 0015), les plus récents d'abord. */
+    @Query(
+            "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND d.leadId IS NOT NULL AND"
+                    + " d.opportunityId IS NULL AND d.status <>"
+                    + " com.example.backend.entity.enums.DossierStatus.LOST AND"
+                    + " (LOWER(COALESCE(d.leadName, '')) LIKE :q ESCAPE '\\' OR"
+                    + " COALESCE(d.leadPhone, '') LIKE :q ESCAPE '\\' OR"
+                    + " LOWER(COALESCE(d.leadEmail, '')) LIKE :q ESCAPE '\\') ORDER BY d.createdAt"
+                    + " DESC, d.id DESC")
+    Page<Dossier> findLeads(@Param("orgId") String orgId, @Param("q") String q, Pageable pageable);
+
+    /** Dossiers d'un contact, par son lead ou par son affaire (ADR 0015). */
+    @Query(
+            "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
+                    + " LeadEntity l WHERE l.contactId = :contactId) OR d.opportunityId IN (SELECT"
+                    + " o.opportunityId FROM ContactOpportunityEntity o WHERE o.contactId ="
+                    + " :contactId)) ORDER BY d.createdAt DESC")
+    List<Dossier> findByContact(@Param("orgId") String orgId, @Param("contactId") Long contactId);
+
+    /**
+     * Dossiers sans lead ou sans affaire alors que leur type et leur statut l'exigent (ADR 0015).
+     */
+    @Query(
+            "SELECT d.id FROM Dossier d WHERE (d.leadId IS NULL AND (d.caseType IS NULL OR"
+                    + " d.caseType NOT IN ('CRM_MANDATE_SALE', 'CRM_MANDATE_RENT'))) OR"
+                    + " (d.opportunityId IS NULL AND d.statusCode NOT IN ('CRM_NEW',"
+                    + " 'CRM_QUALIFYING', 'CRM_MANDATE_PENDING', 'B2B_NEW', 'CRM_CLOSED_LOST',"
+                    + " 'B2B_LOST')) ORDER BY d.id")
+    List<Long> findIdsWithoutDeal();
+
     @Query("SELECT d.id FROM Dossier d WHERE d.status = :status AND d.id > :after ORDER BY d.id")
     List<Long> findIdsByStatusAfter(
             @Param("status") DossierStatus status, @Param("after") Long after, Pageable page);
@@ -41,7 +73,8 @@ public interface DossierRepository
             @Param("since") java.time.LocalDateTime since);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE p.phone = :phone AND d.status NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE p.phone = :phone AND d.status"
+                    + " NOT IN :excludedStatuses")
     List<Dossier> findByPartiesPhoneAndStatusNotIn(
             @Param("phone") String phone,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
@@ -51,20 +84,23 @@ public interface DossierRepository
             String orgId, java.util.Collection<DossierStatus> statuses);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.status NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.status NOT IN"
+                    + " :excludedStatuses")
     List<Dossier> findByLeadPhoneAndStatusNotIn(
             @Param("phone") String phone,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.orgId = :orgId AND d.status NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.orgId = :orgId AND"
+                    + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
             @Param("phone") String phone,
             @Param("orgId") String orgId,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d WHERE d.leadEmail = :email AND d.orgId = :orgId AND d.status NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d WHERE d.leadEmail = :email AND d.orgId = :orgId AND"
+                    + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadEmailAndOrgIdAndStatusNotIn(
             @Param("email") String email,
             @Param("orgId") String orgId,
@@ -95,7 +131,8 @@ public interface DossierRepository
     List<Dossier> findByStatusCode(String statusCode);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.annonceId = :annonceId AND d.createdAt >= :startDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.annonceId = :annonceId AND d.createdAt >="
+                    + " :startDate")
     Long countByAnnonceIdAndCreatedAtAfter(
             @Param("annonceId") Long annonceId, @Param("startDate") LocalDateTime startDate);
 
@@ -106,41 +143,47 @@ public interface DossierRepository
             @Param("status") DossierStatus status, @Param("startDate") LocalDateTime startDate);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.status = :status AND d.orgId = :orgId AND d.createdAt >= :startDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.status = :status AND d.orgId = :orgId AND"
+                    + " d.createdAt >= :startDate")
     Long countByStatusAndCreatedAtAfter(
             @Param("status") DossierStatus status,
             @Param("orgId") String orgId,
             @Param("startDate") LocalDateTime startDate);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.status = :status AND d.createdAt >= :startDate AND d.createdAt < :endDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.status = :status AND d.createdAt >= :startDate"
+                    + " AND d.createdAt < :endDate")
     Long countByStatusAndCreatedAtBetween(
             @Param("status") DossierStatus status,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.createdAt >= :startDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.createdAt >="
+                    + " :startDate")
     Long countByStatusInAndCreatedAtAfter(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("startDate") LocalDateTime startDate);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.orgId = :orgId AND d.createdAt >= :startDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.orgId = :orgId AND"
+                    + " d.createdAt >= :startDate")
     Long countByStatusInAndCreatedAtAfter(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("orgId") String orgId,
             @Param("startDate") LocalDateTime startDate);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.createdAt >= :startDate AND d.createdAt < :endDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.createdAt >="
+                    + " :startDate AND d.createdAt < :endDate")
     Long countByStatusInAndCreatedAtBetween(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate);
 
     @Query(
-            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.orgId = :orgId AND d.createdAt >= :startDate AND d.createdAt < :endDate")
+            "SELECT COUNT(d) FROM Dossier d WHERE d.status IN :statuses AND d.orgId = :orgId AND"
+                    + " d.createdAt >= :startDate AND d.createdAt < :endDate")
     Long countByStatusInAndCreatedAtBetween(
             @Param("statuses") List<DossierStatus> statuses,
             @Param("orgId") String orgId,

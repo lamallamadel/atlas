@@ -1,0 +1,40 @@
+import { connecter, expect, sansViolationAxe, test } from './support';
+
+/**
+ * Parcours 37 : un lead dont le téléphone est déjà connu. L'agent reconnaît la personne avant de
+ * qualifier ; l'affaire gagnée ouvre un deuxième compte au même client.
+ */
+test('agent : un lead reconnu devient le même client, avec un compte de plus', async ({ page, apiPour }) => {
+  const agent = await connecter(page, 'demo-detroit-agent1');
+  const api = apiPour(agent.sub);
+  const statut = (id: number, statusCode: string) => api.send('PATCH', `/api/v1/dossiers/${id}/status`, { statusCode });
+  const telephone = '+2126' + String(Date.now()).slice(-8);
+  const premier = await api.nouveauLead('Parcours Client', { leadPhone: telephone });
+  for (const s of ['CRM_QUALIFYING', 'CRM_QUALIFIED', 'CRM_VISIT_PLANNED', 'CRM_CLOSED_WON']) await statut(premier.id, s);
+  const connu = (await api.get(`/api/v1/dossiers/${premier.id}/deal`)).contact;
+  // Dossier gagné : le même téléphone peut revenir dans un nouveau dossier.
+  const second = await api.nouveauLead('Parcours Retour', { leadPhone: telephone });
+
+  // 1. Le lead attend dans son onglet.
+  await page.goto('/pro/contacts?onglet=leads');
+  await page.getByRole('searchbox').first().fill(second.leadName);
+  const leads = page.getByRole('list', { name: 'Leads' });
+  await expect(leads.getByRole('listitem')).toHaveCount(1);
+  await sansViolationAxe(page, 'main');
+  await leads.getByRole('link', { name: second.leadName }).click();
+
+  // 2. Atlas propose la personne connue, l'agent confirme.
+  const carte = page.getByRole('region', { name: 'Client et comptes' });
+  await carte.getByRole('button', { name: `Utiliser le contact ${premier.leadName}` }).click();
+  await expect(carte.getByRole('link', { name: premier.leadName })).toBeVisible();
+  for (const s of ['CRM_QUALIFYING', 'CRM_QUALIFIED', 'CRM_VISIT_PLANNED', 'CRM_CLOSED_WON']) await statut(second.id, s);
+
+  // 3. Une seule fiche, deux dossiers, deux comptes.
+  await page.goto(`/pro/contacts/${connu.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Parcours Client');
+  await sansViolationAxe(page, 'main');
+  const fiche = await api.get(`/api/v1/contacts/${connu.id}`);
+  expect(fiche.dossiers).toHaveLength(2);
+  expect(fiche.customers).toHaveLength(1);
+  expect(fiche.customers[0].accounts).toHaveLength(2);
+});

@@ -57,7 +57,8 @@ final class UnfilteredEntities {
         add(
                 "ApiKeyEntity",
                 Kind.AGENCY_DATA,
-                "ApiKeyService.getApiKey(id, orgId) ; recherche par empreinte à l'authentification");
+                "ApiKeyService.getApiKey(id, orgId) ; recherche par empreinte à"
+                        + " l'authentification");
         add(
                 "OAuthApp",
                 Kind.AGENCY_DATA,
@@ -94,6 +95,11 @@ final class UnfilteredEntities {
                 Kind.AGENCY_DATA,
                 "modèles de l'agence ou partagés (default), listés avec l'agence");
 
+        add(
+                "PropertyEntity",
+                Kind.CROSS_ORG,
+                "ADR 0015 : espace propriétaire, mandat ou EntrustedPropertyService");
+        add("PropertyOwnerEntity", Kind.CROSS_ORG, "ADR 0015 : EntrustedPropertyService");
         add("MandateEntity", Kind.CROSS_ORG, "ADR 0005 : MandateLifecycleService");
         add("MandateRequestEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
         add("MandateProposalEntity", Kind.CROSS_ORG, "ADR 0005 : MandateMarketplaceService");
@@ -132,7 +138,8 @@ final class UnfilteredEntities {
         add(
                 "MessageQuotaUsageEntity",
                 Kind.PLATFORM,
-                "messages inclus (compte Atlas) : MessageQuotaService par agence, routes SUPER_ADMIN");
+                "messages inclus (compte Atlas) : MessageQuotaService par agence, routes"
+                        + " SUPER_ADMIN");
         add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
         add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");

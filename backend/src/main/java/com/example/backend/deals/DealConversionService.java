@@ -1,0 +1,637 @@
+package com.example.backend.deals;
+
+import com.example.backend.accounting.FeeDocumentKind;
+import com.example.backend.accounting.FeeInvoiceRequest;
+import com.example.backend.accounting.FeeInvoiceRequestRepository;
+import com.example.backend.accounting.FeeRequestStatus;
+import com.example.backend.entity.Annonce;
+import com.example.backend.entity.ConsentementEntity;
+import com.example.backend.entity.Dossier;
+import com.example.backend.entity.MandateEntity;
+import com.example.backend.entity.PartiePrenanteEntity;
+import com.example.backend.event.DossierStatusChangedEvent;
+import com.example.backend.people.CampaignContactRepository;
+import com.example.backend.people.ContactEntity;
+import com.example.backend.people.ContactRepository;
+import com.example.backend.people.CustomerContactEntity;
+import com.example.backend.people.CustomerContactRepository;
+import com.example.backend.people.CustomerEntity;
+import com.example.backend.people.CustomerRepository;
+import com.example.backend.people.LeadEntity;
+import com.example.backend.people.LeadRepository;
+import com.example.backend.people.PhoneNumbers;
+import com.example.backend.repository.AnnonceRepository;
+import com.example.backend.repository.ClientAuthTokenRepository;
+import com.example.backend.repository.ConsentementRepository;
+import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.MandateRepository;
+import com.example.backend.repository.PartiePrenanteRepository;
+import com.example.backend.workflow.DossierStatusCodes;
+import com.example.backend.workflow.DossierWorkflowCatalog;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Conversion en deux temps (ADR 0015), dans la transaction du changement de statut : à Qualifié, le
+ * lead donne un contact et une opportunité ; à la conclusion (affaire gagnée ou mandat signé), le
+ * compte s'ouvre et le client est créé s'il n'existe pas. Le dossier reste le même et garde seul le
+ * statut (ADR 0004).
+ *
+ * <p>Une personne déjà connue n'est jamais reprise d'office, même avec le même téléphone : l'agent
+ * la choisit ({@link #chooseContact}). Appelable hors requête (webhooks, rattrapage) : l'agence est
+ * toujours celle du dossier.
+ */
+@Service
+public class DealConversionService {
+
+    /** États d'avant la qualification : rien à convertir. */
+    private static final Set<String> BEFORE_CONVERSION =
+            Set.of(
+                    DossierStatusCodes.CRM_NEW,
+                    DossierStatusCodes.CRM_QUALIFYING,
+                    DossierWorkflowCatalog.MANDATE_PENDING,
+                    DossierWorkflowCatalog.B2B_NEW);
+
+    private static final Set<String> LOST =
+            Set.of(DossierStatusCodes.CRM_CLOSED_LOST, DossierWorkflowCatalog.B2B_LOST);
+
+    /** Nom du dossier d'un bien confié dont le propriétaire est anonyme ou confidentiel. */
+    public static final String UNNAMED_OWNER = "Bien confié à l'agence";
+
+    static final String CONFIDENTIAL = "Propriétaire confidentiel";
+
+    private static final String LOST_REASON = "Affaire perdue";
+
+    private static final String SETTLED_REASON = "Honoraires réglés";
+
+    private final DossierRepository dossiers;
+    private final AnnonceRepository annonces;
+    private final PartiePrenanteRepository parties;
+    private final LeadRepository leads;
+    private final ContactRepository contacts;
+    private final CampaignContactRepository campaignContacts;
+    private final CustomerRepository customers;
+    private final CustomerContactRepository customerContacts;
+    private final OpportunityRepository opportunities;
+    private final ContactOpportunityRepository roles;
+    private final AccountRepository accounts;
+    private final ConsentementRepository consents;
+    private final FeeInvoiceRequestRepository invoices;
+    private final ClientAuthTokenRepository links;
+    private final MandateRepository mandates;
+    private final PropertyOwnerRepository propertyOwners;
+
+    public DealConversionService(
+            DossierRepository dossiers,
+            AnnonceRepository annonces,
+            PartiePrenanteRepository parties,
+            LeadRepository leads,
+            ContactRepository contacts,
+            CampaignContactRepository campaignContacts,
+            CustomerRepository customers,
+            CustomerContactRepository customerContacts,
+            OpportunityRepository opportunities,
+            ContactOpportunityRepository roles,
+            AccountRepository accounts,
+            ConsentementRepository consents,
+            FeeInvoiceRequestRepository invoices,
+            ClientAuthTokenRepository links,
+            MandateRepository mandates,
+            PropertyOwnerRepository propertyOwners) {
+        this.dossiers = dossiers;
+        this.annonces = annonces;
+        this.parties = parties;
+        this.leads = leads;
+        this.contacts = contacts;
+        this.campaignContacts = campaignContacts;
+        this.customers = customers;
+        this.customerContacts = customerContacts;
+        this.opportunities = opportunities;
+        this.roles = roles;
+        this.accounts = accounts;
+        this.consents = consents;
+        this.invoices = invoices;
+        this.links = links;
+        this.mandates = mandates;
+        this.propertyOwners = propertyOwners;
+    }
+
+    @EventListener
+    @Transactional
+    public void onStatus(DossierStatusChangedEvent event) {
+        if (event.getDossier() == null || event.getDossier().getId() == null) {
+            return;
+        }
+        String code =
+                event.getToCode() != null
+                        ? event.getToCode()
+                        : DossierStatusCodes.toCode(event.getToStatus());
+        dossiers.findById(event.getDossier().getId()).ifPresent(d -> sync(d, code));
+    }
+
+    /** Met les personnes, l'affaire et les comptes au niveau du statut du dossier ; rejouable. */
+    @Transactional
+    public void sync(Dossier dossier, String rawCode) {
+        String code = DossierStatusCodes.normalize(rawCode);
+        openLead(dossier);
+        if (code == null || BEFORE_CONVERSION.contains(code)) {
+            return;
+        }
+        if (LOST.contains(code)) {
+            closeAccounts(dossier);
+            return;
+        }
+        convert(dossier);
+        AccountEntity.Kind account = accountKind(dossier, code);
+        if (account != null) {
+            openAccount(dossier, account);
+        }
+    }
+
+    /** Lead du dossier, créé s'il manque ; un mandat n'en a pas. */
+    @Transactional
+    public void openLead(Dossier dossier) {
+        if (dossier.getLeadId() != null || isMandate(dossier)) {
+            return;
+        }
+        LeadEntity lead = new LeadEntity();
+        lead.setOrgId(dossier.getOrgId());
+        copyIdentity(dossier, lead);
+        dossier.setLeadId(leads.save(lead).getId());
+        dossiers.save(dossier);
+    }
+
+    private void convert(Dossier dossier) {
+        if (dossier.getOpportunityId() != null) {
+            return;
+        }
+        LeadEntity lead =
+                dossier.getLeadId() == null
+                        ? null
+                        : leads.findById(dossier.getLeadId()).orElse(null);
+        ContactEntity contact =
+                lead == null || lead.getContactId() == null
+                        ? null
+                        : contacts.findById(lead.getContactId()).orElse(null);
+        if (contact == null) {
+            contact = new ContactEntity();
+            contact.setOrgId(dossier.getOrgId());
+            contact.setDisplayName(dossier.getLeadName());
+            contact.setPhone(dossier.getLeadPhone());
+            contact.setEmail(dossier.getLeadEmail());
+            contacts.save(contact);
+        }
+        if (lead != null) {
+            copyIdentity(dossier, lead);
+            lead.setContactId(contact.getId());
+            lead.setConvertedAt(LocalDateTime.now());
+            leads.save(lead);
+        }
+        OpportunityEntity opportunity = new OpportunityEntity();
+        opportunity.setOrgId(dossier.getOrgId());
+        opportunity.setKind(kind(dossier));
+        MandateEntity mandate =
+                isMandate(dossier) ? mandates.findByDossierId(dossier.getId()).orElse(null) : null;
+        if (mandate != null) {
+            opportunity.setOrigin(OpportunityEntity.Origin.ATLAS);
+            opportunity.setPropertyId(mandate.getPropertyId());
+        }
+        opportunities.save(opportunity);
+        ContactOpportunityEntity main =
+                link(dossier.getOrgId(), contact.getId(), opportunity.getId(), mainRole(dossier));
+        if (mandate != null) {
+            main.setPropertyOwnerId(ownerRow(mandate).getId());
+            roles.save(main);
+        }
+        dossier.setOpportunityId(opportunity.getId());
+        dossiers.save(dossier);
+        attachConsents(dossier, contact.getId());
+        for (PartiePrenanteEntity party : parties.findByDossierId(dossier.getId())) {
+            addParty(dossier, party);
+        }
+    }
+
+    /**
+     * Partie d'un dossier converti : devient un contact avec son rôle, sauf si c'est la personne
+     * principale elle-même.
+     */
+    @Transactional
+    public void addParty(Dossier dossier, PartiePrenanteEntity party) {
+        if (dossier.getOpportunityId() == null || isMainPerson(dossier, party)) {
+            return;
+        }
+        ContactEntity contact = new ContactEntity();
+        contact.setOrgId(dossier.getOrgId());
+        contact.setFirstName(cut(party.getFirstName()));
+        contact.setLastName(cut(party.getLastName()));
+        contact.setDisplayName(party.getName());
+        contact.setPhone(party.getPhone());
+        contact.setEmail(party.getEmail());
+        contact.setAddress(party.getAddress());
+        contacts.save(contact);
+        link(
+                dossier.getOrgId(),
+                contact.getId(),
+                dossier.getOpportunityId(),
+                party.getRole().name());
+    }
+
+    /**
+     * L'agent reconnaît une personne déjà connue. Avant la qualification, le choix attend sur le
+     * lead ; après, le contact créé par la conversion est remplacé, puis effacé s'il ne sert plus.
+     */
+    @Transactional
+    public void chooseContact(Dossier dossier, ContactEntity chosen) {
+        openLead(dossier);
+        LeadEntity lead =
+                dossier.getLeadId() == null
+                        ? null
+                        : leads.findById(dossier.getLeadId()).orElse(null);
+        if (lead != null) {
+            lead.setContactId(chosen.getId());
+            leads.saveAndFlush(lead);
+        }
+        attachConsents(dossier, chosen.getId());
+        // Les liens déjà remis n'ouvrent pas les dossiers de la personne choisie : seul un nouveau
+        // lien le fait.
+        links
+                .findByOrgIdAndDossierIdOrderByCreatedAtDesc(dossier.getOrgId(), dossier.getId())
+                .stream()
+                .filter(t -> !chosen.getId().equals(t.getContactId()))
+                .forEach(t -> t.setContactId(null));
+        links.flush();
+        if (dossier.getOpportunityId() == null) {
+            return;
+        }
+        ContactOpportunityEntity main = mainLink(dossier);
+        if (main == null || main.getContactId().equals(chosen.getId())) {
+            return;
+        }
+        Long previous = main.getContactId();
+        // Déjà lié avec ce rôle : un seul lien suffit.
+        roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                .filter(r -> !r.getId().equals(main.getId()))
+                .filter(r -> r.getContactId().equals(chosen.getId()))
+                .filter(r -> r.getRole().equals(main.getRole()))
+                .forEach(roles::delete);
+        roles.flush();
+        main.setContactId(chosen.getId());
+        roles.saveAndFlush(main);
+
+        for (AccountEntity account :
+                accounts.findByOpportunityIdOrderById(dossier.getOpportunityId())) {
+            Long before = account.getCustomerId();
+            boolean ofPrevious =
+                    customerContacts.findByContactIdOrderById(previous).stream()
+                            .anyMatch(cc -> cc.getCustomerId().equals(before));
+            if (!ofPrevious) {
+                continue;
+            }
+            account.setCustomerId(customerOf(chosen).getId());
+            accounts.saveAndFlush(account);
+            if (!accounts.existsByCustomerId(before)) {
+                customerContacts.deleteAll(
+                        customerContacts.findByCustomerIdInOrderById(List.of(before)));
+                customerContacts.flush();
+                customers.deleteById(before);
+                customers.flush();
+            }
+        }
+        if (!isUsed(previous)) {
+            contacts.deleteById(previous);
+        }
+    }
+
+    /**
+     * L'identité corrigée sur le dossier suit sur le lead, et sur le contact tant qu'il porte
+     * encore l'ancienne valeur (un contact choisi par l'agent garde la sienne).
+     */
+    @Transactional
+    public void identityChanged(Dossier dossier, String oldName, String oldPhone) {
+        if (dossier.getLeadId() == null) {
+            return;
+        }
+        LeadEntity lead = leads.findById(dossier.getLeadId()).orElse(null);
+        if (lead == null) {
+            return;
+        }
+        copyIdentity(dossier, lead);
+        leads.save(lead);
+        if (lead.getContactId() == null || lead.getConvertedAt() == null) {
+            return;
+        }
+        contacts.findById(lead.getContactId())
+                .ifPresent(
+                        c -> {
+                            if (Objects.equals(c.getDisplayName(), oldName)) {
+                                c.setDisplayName(dossier.getLeadName());
+                            }
+                            if (Objects.equals(c.getPhone(), oldPhone)) {
+                                c.setPhone(dossier.getLeadPhone());
+                            }
+                            contacts.save(c);
+                        });
+    }
+
+    /** Dossier supprimé : son lead jamais converti part avec lui. */
+    @Transactional
+    public void dossierDeleted(Long leadId) {
+        if (leadId != null) {
+            dossiers.flush();
+            leads.findById(leadId).filter(l -> l.getConvertedAt() == null).ifPresent(leads::delete);
+        }
+    }
+
+    /** Nouveau consentement : il garde le lead, et la personne si elle est connue. */
+    @Transactional(readOnly = true)
+    public void stampConsent(Dossier dossier, ConsentementEntity consent) {
+        consent.setLeadId(dossier.getLeadId());
+        consent.setContactId(personOf(dossier));
+    }
+
+    private void attachConsents(Dossier dossier, Long contactId) {
+        consents.attachToPerson(dossier.getId(), contactId, dossier.getLeadId());
+    }
+
+    /** Client principal du dossier, s'il est connu : celui de l'affaire, sinon celui du lead. */
+    @Transactional(readOnly = true)
+    public Long personOf(Dossier dossier) {
+        if (dossier.getOpportunityId() != null) {
+            ContactOpportunityEntity main = mainLink(dossier);
+            return main == null ? null : main.getContactId();
+        }
+        return dossier.getLeadId() == null
+                ? null
+                : leads.findById(dossier.getLeadId()).map(LeadEntity::getContactId).orElse(null);
+    }
+
+    /** Compte de celui qui paie : le vendeur ou bailleur d'un mandat, l'acheteur ou locataire. */
+    @Transactional(readOnly = true)
+    public Long accountOfPayer(Dossier dossier, String payer) {
+        if (dossier.getOpportunityId() == null || payer == null) {
+            return null;
+        }
+        Set<AccountEntity.Kind> kinds =
+                "SELLER".equals(payer)
+                        ? Set.of(AccountEntity.Kind.SALE, AccountEntity.Kind.MANAGEMENT)
+                        : Set.of(AccountEntity.Kind.PURCHASE, AccountEntity.Kind.TENANCY);
+        return accounts.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                .filter(a -> kinds.contains(a.getKind()))
+                .map(AccountEntity::getId)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Un compte de vente ou d'achat se clôt quand tous les honoraires du dossier sont réglés, et se
+     * rouvre si un règlement est annulé. Un compte clos par l'agence ne bouge pas.
+     */
+    @Transactional
+    public void feesChanged(String orgId, Long dossierId) {
+        Dossier dossier =
+                dossiers.findById(dossierId)
+                        .filter(d -> d.getOrgId().equals(orgId) && d.getOpportunityId() != null)
+                        .orElse(null);
+        if (dossier == null) {
+            return;
+        }
+        List<FeeRequestStatus> states =
+                invoices.findByDossierIdOrderByIdAsc(dossierId).stream()
+                        .filter(r -> r.getKind() == FeeDocumentKind.INVOICE)
+                        .map(FeeInvoiceRequest::getStatus)
+                        .filter(s -> s != FeeRequestStatus.CANCELLED)
+                        .toList();
+        boolean settled =
+                states.contains(FeeRequestStatus.PAID)
+                        && states.stream()
+                                .allMatch(
+                                        s ->
+                                                s == FeeRequestStatus.PAID
+                                                        || s == FeeRequestStatus.CREDITED);
+        for (AccountEntity a : accounts.findByOpportunityIdOrderById(dossier.getOpportunityId())) {
+            if (a.getKind() != AccountEntity.Kind.SALE
+                    && a.getKind() != AccountEntity.Kind.PURCHASE) {
+                continue;
+            }
+            if (settled && a.getStatus() != AccountEntity.Status.CLOSED) {
+                a.setStatus(AccountEntity.Status.CLOSED);
+                a.setClosedAt(LocalDateTime.now());
+                a.setCloseReason(SETTLED_REASON);
+            } else if (!settled && SETTLED_REASON.equals(a.getCloseReason())) {
+                a.setStatus(AccountEntity.Status.ACTIVE);
+                a.setClosedAt(null);
+                a.setCloseReason(null);
+            }
+            accounts.save(a);
+        }
+    }
+
+    /** Lien de la personne principale : le premier de l'affaire, créé avec elle. */
+    ContactOpportunityEntity mainLink(Dossier dossier) {
+        return roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void openAccount(Dossier dossier, AccountEntity.Kind kind) {
+        boolean opened =
+                accounts.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                        .anyMatch(a -> a.getKind() == kind);
+        ContactOpportunityEntity main = opened ? null : mainLink(dossier);
+        if (main == null) {
+            return;
+        }
+        ContactEntity holder = contacts.findById(main.getContactId()).orElseThrow();
+        AccountEntity account = new AccountEntity();
+        account.setOrgId(dossier.getOrgId());
+        account.setCustomerId(customerOf(holder).getId());
+        account.setOpportunityId(dossier.getOpportunityId());
+        Long entrusted =
+                opportunities
+                        .findById(dossier.getOpportunityId())
+                        .map(OpportunityEntity::getPropertyId)
+                        .orElse(null);
+        account.setPropertyId(
+                entrusted != null || dossier.getAnnonceId() == null
+                        ? entrusted
+                        : annonces.findById(dossier.getAnnonceId())
+                                .map(Annonce::getPropertyId)
+                                .orElse(null));
+        account.setKind(kind);
+        account.setStatus(AccountEntity.Status.OPEN);
+        account.setOpenedAt(LocalDateTime.now());
+        accounts.save(account);
+    }
+
+    /** Ligne du propriétaire de l'espace Atlas sur son bien, la même pour toutes les agences. */
+    private PropertyOwnerEntity ownerRow(MandateEntity mandate) {
+        return propertyOwners
+                .findByPropertyIdAndEndedOnIsNullOrderById(mandate.getPropertyId())
+                .stream()
+                .filter(o -> mandate.getOwnerOrgId().equals(o.getOwnerOrgId()))
+                .findFirst()
+                .orElseGet(
+                        () ->
+                                propertyOwners.save(
+                                        new PropertyOwnerEntity(
+                                                mandate.getPropertyId(),
+                                                mandate.getOwnerOrgId(),
+                                                null,
+                                                null)));
+    }
+
+    /** Le client principal du dossier est-il un propriétaire confidentiel ? */
+    @Transactional(readOnly = true)
+    public boolean isConfidential(Dossier dossier) {
+        Long person = personOf(dossier);
+        return person != null
+                && contacts.findById(person).filter(ContactEntity::isConfidential).isPresent();
+    }
+
+    /** Efface un contact que plus rien ne cite. */
+    @Transactional
+    public void deleteIfUnused(Long contactId) {
+        if (!isUsed(contactId)) {
+            contacts.deleteById(contactId);
+        }
+    }
+
+    /** Client dont ce contact est titulaire, créé s'il n'existe pas. */
+    private CustomerEntity customerOf(ContactEntity contact) {
+        for (CustomerContactEntity link :
+                customerContacts.findByContactIdOrderById(contact.getId())) {
+            if (link.getRole() == CustomerContactEntity.Role.REPRESENTATIVE) {
+                continue;
+            }
+            CustomerEntity known = customers.findById(link.getCustomerId()).orElse(null);
+            if (known != null && known.getArchivedAt() == null) {
+                return known;
+            }
+        }
+        CustomerEntity customer = new CustomerEntity();
+        customer.setOrgId(contact.getOrgId());
+        customer.setDisplayName(contact.isConfidential() ? CONFIDENTIAL : contact.getDisplayName());
+        customers.save(customer);
+        CustomerContactEntity holder = new CustomerContactEntity();
+        holder.setOrgId(contact.getOrgId());
+        holder.setCustomerId(customer.getId());
+        holder.setContactId(contact.getId());
+        holder.setRole(CustomerContactEntity.Role.HOLDER);
+        customerContacts.save(holder);
+        return customer;
+    }
+
+    private void closeAccounts(Dossier dossier) {
+        if (dossier.getOpportunityId() == null) {
+            return;
+        }
+        for (AccountEntity a : accounts.findByOpportunityIdOrderById(dossier.getOpportunityId())) {
+            if (a.getStatus() != AccountEntity.Status.CLOSED) {
+                a.setStatus(AccountEntity.Status.CLOSED);
+                a.setClosedAt(LocalDateTime.now());
+                a.setCloseReason(LOST_REASON);
+                accounts.save(a);
+            }
+        }
+    }
+
+    private boolean isUsed(Long contactId) {
+        return roles.existsByContactId(contactId)
+                || leads.existsByContactId(contactId)
+                || campaignContacts.existsByContactId(contactId)
+                || consents.existsByContactId(contactId)
+                || links.existsByContactId(contactId)
+                || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
+    }
+
+    private ContactOpportunityEntity link(
+            String orgId, Long contactId, Long opportunityId, String role) {
+        ContactOpportunityEntity link = new ContactOpportunityEntity();
+        link.setOrgId(orgId);
+        link.setContactId(contactId);
+        link.setOpportunityId(opportunityId);
+        link.setRole(role);
+        return roles.save(link);
+    }
+
+    private static boolean isMainPerson(Dossier dossier, PartiePrenanteEntity party) {
+        String phone = PhoneNumbers.key(party.getPhone());
+        return !phone.isEmpty() && phone.equals(PhoneNumbers.key(dossier.getLeadPhone()))
+                || same(party.getEmail(), dossier.getLeadEmail())
+                || same(party.getName(), dossier.getLeadName());
+    }
+
+    private static boolean same(String a, String b) {
+        return a != null
+                && b != null
+                && !a.isBlank()
+                && a.strip().toLowerCase(Locale.ROOT).equals(b.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static String cut(String name) {
+        return name != null && name.length() > 120 ? name.substring(0, 120) : name;
+    }
+
+    private static void copyIdentity(Dossier dossier, LeadEntity lead) {
+        lead.setName(dossier.getLeadName());
+        lead.setPhone(dossier.getLeadPhone());
+        lead.setEmail(dossier.getLeadEmail());
+        lead.setSource(
+                dossier.getLeadSource() != null || dossier.getSource() == null
+                        ? dossier.getLeadSource()
+                        : dossier.getSource().name());
+    }
+
+    private static String type(Dossier dossier) {
+        return DossierStatusCodes.effectiveCaseType(dossier.getCaseType());
+    }
+
+    static boolean isMandate(Dossier dossier) {
+        return DossierWorkflowCatalog.MANDATE_CASE_TYPES.contains(type(dossier));
+    }
+
+    private static OpportunityEntity.Kind kind(Dossier dossier) {
+        if (isMandate(dossier)) {
+            return OpportunityEntity.Kind.MANDATE;
+        }
+        return switch (type(dossier)) {
+            case "CRM_LEAD_RENT" -> OpportunityEntity.Kind.RENTAL;
+            case DossierWorkflowCatalog.B2B_CASE_TYPE -> OpportunityEntity.Kind.B2B;
+            default -> OpportunityEntity.Kind.PURCHASE;
+        };
+    }
+
+    private static String mainRole(Dossier dossier) {
+        return switch (kind(dossier)) {
+            case MANDATE -> "OWNER";
+            case RENTAL -> "TENANT";
+            case B2B -> "PROSPECT";
+            case PURCHASE -> "BUYER";
+        };
+    }
+
+    /** Compte ouvert par ce statut : dès la signature pour un mandat, au gain pour le reste. */
+    private static AccountEntity.Kind accountKind(Dossier dossier, String code) {
+        return switch (kind(dossier)) {
+            case MANDATE ->
+                    "CRM_MANDATE_RENT".equals(type(dossier))
+                            ? AccountEntity.Kind.MANAGEMENT
+                            : AccountEntity.Kind.SALE;
+            case B2B -> null;
+            case RENTAL ->
+                    DossierStatusCodes.CRM_CLOSED_WON.equals(code)
+                            ? AccountEntity.Kind.TENANCY
+                            : null;
+            case PURCHASE ->
+                    DossierStatusCodes.CRM_CLOSED_WON.equals(code)
+                            ? AccountEntity.Kind.PURCHASE
+                            : null;
+        };
+    }
+}

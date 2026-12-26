@@ -350,10 +350,21 @@ public class AccountingOutboxWorker {
         if (r.getKind() == FeeDocumentKind.CREDIT_NOTE) {
             requests.findById(r.getCreditedRequestId())
                     .ifPresent(
-                            origin ->
-                                    origin.applySettlement(
-                                            origin.getPaidCents(), credited(origin)));
+                            origin -> {
+                                origin.applySettlement(origin.getPaidCents(), credited(origin));
+                                if (deals != null) {
+                                    deals.feesChanged(origin.getOrgId(), origin.getDossierId());
+                                }
+                            });
         }
+    }
+
+    private com.example.backend.deals.DealConversionService deals;
+
+    /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeals(com.example.backend.deals.DealConversionService deals) {
+        this.deals = deals;
     }
 
     private InvoiceDraft draft(

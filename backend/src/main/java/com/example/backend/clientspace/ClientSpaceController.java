@@ -24,6 +24,9 @@ public class ClientSpaceController {
 
     public static final String TOKEN_HEADER = "X-Client-Token";
 
+    /** Dossier choisi parmi ceux que le lien ouvre ; absent : celui du lien. */
+    public static final String DOSSIER_HEADER = "X-Client-Dossier";
+
     private final ClientSpaceService service;
 
     public ClientSpaceController(ClientSpaceService service) {
@@ -47,37 +50,44 @@ public class ClientSpaceController {
     public record ConsentBody(String channel, String type, Boolean granted) {}
 
     @GetMapping
-    public ClientView view(@RequestHeader(value = TOKEN_HEADER, required = false) String token) {
-        return service.view(token);
+    public ClientView view(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId) {
+        return service.view(token, dossierId);
     }
 
     @PostMapping("/messages")
     public ClientView send(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @RequestBody(required = false) MessageBody body) {
-        return service.sendMessage(token, body == null ? null : body.body());
+        return service.sendMessage(token, dossierId, body == null ? null : body.body());
     }
 
     @PostMapping("/appointment-requests")
     public ClientView requestAppointment(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @RequestBody(required = false) AppointmentBody body) {
         AppointmentBody b = body == null ? new AppointmentBody(null, null, null, null) : body;
-        return service.requestAppointment(token, b.start(), b.end(), b.location(), b.notes());
+        return service.requestAppointment(
+                token, dossierId, b.start(), b.end(), b.location(), b.notes());
     }
 
     @PostMapping("/appointment-requests/{id}/cancel")
     public ClientView cancelRequest(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @PathVariable Long id) {
-        return service.cancelRequest(token, id);
+        return service.cancelRequest(token, dossierId, id);
     }
 
     @GetMapping("/documents/{id}")
     public ResponseEntity<InputStreamResource> document(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @PathVariable Long id) {
-        ClientSpaceService.Download d = service.document(token, id);
+        ClientSpaceService.Download d = service.document(token, dossierId, id);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentDisposition(
                 ContentDisposition.attachment()
@@ -102,6 +112,7 @@ public class ClientSpaceController {
     @PostMapping("/recommendations/{annonceId}/interest")
     public ClientView interest(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @PathVariable Long annonceId,
             @RequestBody(required = false) InterestBody body) {
         if (body == null || body.interested() == null) {
@@ -109,17 +120,19 @@ public class ClientSpaceController {
                     org.springframework.http.HttpStatus.BAD_REQUEST,
                     "Indiquez si le bien vous intéresse.");
         }
-        return service.recommendationInterest(token, annonceId, body.interested());
+        return service.recommendationInterest(token, dossierId, annonceId, body.interested());
     }
 
     @PostMapping("/surveys/{id}")
     public ClientView survey(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @PathVariable Long id,
             @RequestBody(required = false) SurveyBody body) {
         SurveyBody b = body == null ? new SurveyBody(null, null, null, null, null) : body;
         return service.answerSurvey(
                 token,
+                dossierId,
                 id,
                 b.overall(),
                 b.communication(),
@@ -131,6 +144,7 @@ public class ClientSpaceController {
     @PostMapping("/consents")
     public ClientView consent(
             @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @RequestHeader(value = DOSSIER_HEADER, required = false) Long dossierId,
             @RequestBody(required = false) ConsentBody body,
             HttpServletRequest request) {
         if (body == null || body.granted() == null) {
@@ -140,6 +154,7 @@ public class ClientSpaceController {
         }
         return service.setConsent(
                 token,
+                dossierId,
                 body.channel(),
                 body.type(),
                 body.granted(),

@@ -1,5 +1,6 @@
 package com.example.backend.listingimport;
 
+import com.example.backend.deals.EntrustedPropertyService;
 import com.example.backend.dto.AnnonceCreateRequest;
 import com.example.backend.dto.DossierCreateRequest;
 import com.example.backend.dto.PartiePrenanteRequest;
@@ -8,6 +9,7 @@ import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.PartiePrenanteRole;
 import com.example.backend.listingimport.ListingImportResult.RowMessage;
+import com.example.backend.people.PhoneNumbers;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.service.AnnonceService;
@@ -20,6 +22,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -44,16 +47,19 @@ public class ListingImportService {
     private final AnnonceRepository annonceRepository;
     private final DossierService dossierService;
     private final DossierRepository dossierRepository;
+    private final EntrustedPropertyService entrusted;
 
     public ListingImportService(
             AnnonceService annonceService,
             AnnonceRepository annonceRepository,
             DossierService dossierService,
-            DossierRepository dossierRepository) {
+            DossierRepository dossierRepository,
+            EntrustedPropertyService entrusted) {
         this.annonceService = annonceService;
         this.annonceRepository = annonceRepository;
         this.dossierService = dossierService;
         this.dossierRepository = dossierRepository;
+        this.entrusted = entrusted;
     }
 
     public ListingImportPreview preview(String filename, byte[] bytes) {
@@ -106,8 +112,8 @@ public class ListingImportService {
         Map<ListingImportField, Integer> map = checkMapping(mapping, table.headers().size());
         if (!map.containsKey(ListingImportField.TYPE) && defaultType == null) {
             throw new IllegalArgumentException(
-                    "Choisissez si les annonces sont en vente ou en location, ou associez la colonne"
-                            + " Transaction.");
+                    "Choisissez si les annonces sont en vente ou en location, ou associez la"
+                            + " colonne Transaction.");
         }
 
         List<RowMessage> errors = new ArrayList<>();
@@ -117,6 +123,9 @@ public class ListingImportService {
         int duplicates = 0;
         int total = 0;
         Set<String> seenInFile = new HashSet<>();
+        // Même nom et même téléphone dans le fichier : une seule personne. Un contact déjà connu de
+        // l'agence reste proposé sur le dossier, jamais fusionné ici (ADR 0015).
+        Map<String, Long> ownersInFile = new HashMap<>();
 
         for (int i = 0; i < table.rows().size(); i++) {
             List<String> row = table.rows().get(i);
@@ -149,7 +158,7 @@ public class ListingImportService {
                                 "Annonce déjà présente (même titre, ville et adresse) : ignorée."));
                 continue;
             }
-            if (createRow(parsed)) {
+            if (createRow(parsed, ownersInFile)) {
                 owners++;
             }
             created++;
@@ -157,7 +166,7 @@ public class ListingImportService {
         return new ListingImportResult(total, created, owners, duplicates, errors, warnings);
     }
 
-    private boolean createRow(ParsedRow parsed) {
+    private boolean createRow(ParsedRow parsed, Map<String, Long> ownersInFile) {
         Long annonceId = annonceService.create(parsed.listing).getId();
         if (parsed.owner == null) {
             return false;
@@ -169,6 +178,16 @@ public class ListingImportService {
         dossier.setAnnonceId(annonceId);
         dossier.setLeadEmail(parsed.ownerEmail);
         dossierRepository.save(dossier);
+        if (dossier.getLeadName() != null) {
+            String person =
+                    dossier.getLeadName().strip().toLowerCase(Locale.ROOT)
+                            + "|"
+                            + PhoneNumbers.variants(dossier.getLeadPhone()).stream()
+                                    .min(String::compareTo)
+                                    .orElse(dossier.getLeadPhone());
+            ownersInFile.put(
+                    person, entrusted.linkImported(annonceId, dossier, ownersInFile.get(person)));
+        }
         return true;
     }
 
