@@ -18,6 +18,7 @@ import { AuditEventApiService, AuditEventResponse, AuditEntityType, AuditAction 
 import { PartiePrenanteFormDialogComponent, PartiePrenanteFormData } from '../../components/partie-prenante-form-dialog.component';
 import { MessageFormDialogComponent } from '../../components/message-form-dialog.component';
 import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
+import { DossierDealComponent } from '../../components/deals/dossier-deal.component';
 import { DossierProjectComponent } from '../../components/dossier-workspace/dossier-project.component';
 import { DossierPropertiesComponent } from '../../components/dossier-workspace/dossier-properties.component';
 import { DossierNotesComponent } from '../../components/dossier-workspace/dossier-notes.component';
@@ -108,6 +109,7 @@ export interface WhatsAppTemplate {
       CommonModule,
       RouterLink,
       DossierProjectComponent,
+      DossierDealComponent,
       DossierPropertiesComponent,
       DossierNotesComponent,
       LastCallComponent,

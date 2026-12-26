@@ -83,6 +83,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Immobilier',
     items: [
       { id: 'dossiers', label: 'Dossiers', route: '/pro/dossiers', icon: 'folder', hint: 'Vos dossiers clients, en cours, gagnés et perdus', keywords: ['leads', 'clients', 'prospects'], shortcut: 'g+d', badge: 'dossiers' },
+      { id: 'contacts', label: 'Contacts', route: '/pro/contacts', icon: 'users', hint: 'Les personnes de vos dossiers, vos clients et leurs comptes', keywords: ['clients', 'comptes', 'personnes', 'carnet'], visible: member },
       { id: 'annonces', label: 'Annonces', route: '/pro/annonces', icon: 'megaphone', hint: 'Vos annonces, leur publication et les acheteurs compatibles', keywords: ['biens', 'propriétés'], shortcut: 'g+a' },
       { id: 'bourse', label: 'Bourse aux mandats', route: '/pro/mandats', icon: 'target', hint: 'Les propriétaires qui cherchent une agence et vos propositions', keywords: ['mandats', 'propriétaires', 'propositions'], visible: member },
       { id: 'programmes', label: 'Programmes neufs', route: '/pro/programmes', icon: 'area', hint: 'Programmes, lots et réservations', keywords: ['neuf', 'promoteur', 'lots', 'réservation'], visible: (c) => c.feature('module.neuf') },

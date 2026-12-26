@@ -16,7 +16,7 @@ const groups = (c: NavContext) => visibleGroups(NAV_GROUPS, c).map((g) => g.id);
 describe('navigation', () => {
   it("donne à l'agent la journée et les objets métier, sans pilotage ni administration", () => {
     expect(ids({ ...base, feature: (k: string) => k !== 'module.assistant' })).not.toContain('assistant');
-    expect(ids(base)).toEqual(['accueil', 'assistant', 'relances', 'agenda', 'taches', 'dossiers', 'annonces', 'bourse', 'programmes', 'parametres']);
+    expect(ids(base)).toEqual(['accueil', 'assistant', 'relances', 'agenda', 'taches', 'dossiers', 'contacts', 'annonces', 'bourse', 'programmes', 'parametres']);
     expect(groups(base)).toEqual(['home', 'activite', 'immobilier', 'compte']);
   });
 
@@ -67,6 +67,7 @@ describe('navigation', () => {
     const none = { ...base, agencyMember: false };
     expect(ids(none)).not.toContain('relances');
     expect(ids(none)).not.toContain('bourse');
+    expect(ids(none)).not.toContain('contacts');
   });
 
   it('a des identifiants uniques et des adresses de l’espace Pro ou de la plateforme', () => {

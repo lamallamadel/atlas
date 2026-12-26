@@ -1,0 +1,109 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
+import { AccountListComponent } from '../../components/deals/account-list.component';
+import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { WriteActionDirective } from '../../directives/write-action.directive';
+import { ContactSheet, PeopleApiService } from '../../services/people-api.service';
+import { statusLabel } from '../../utils/activity-view';
+import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
+
+/** Fiche d'un contact : coordonnées, dossiers, et comptes quand il est client. */
+@Component({
+  selector: 'app-contact-detail',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, WriteActionDirective],
+  template: `
+    <div class="pro-page ds-form-stack">
+      @if (sheet(); as s) {
+        <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Fiche de" [titleAccent]="name(s.contact)"></ds-page-header>
+        <ds-card [pad]="true">
+          <h2 class="cd-title">Coordonnées</h2>
+          <form class="cd-form" (ngSubmit)="save()">
+            <label class="ds-field"><span class="ds-field__label">Nom</span><input class="ds-field__input" name="displayName" maxlength="255" required [(ngModel)]="form.displayName" /></label>
+            <label class="ds-field"><span class="ds-field__label">Téléphone</span><input class="ds-field__input" name="phone" type="tel" maxlength="50" [(ngModel)]="form.phone" /></label>
+            <label class="ds-field"><span class="ds-field__label">E-mail</span><input class="ds-field__input" name="email" type="email" maxlength="255" [(ngModel)]="form.email" /></label>
+            <label class="ds-field"><span class="ds-field__label">Adresse</span><input class="ds-field__input" name="address" maxlength="500" [(ngModel)]="form.address" /></label>
+            <div class="cd-save"><ds-button appWriteAction variant="marine" size="sm" [disabled]="busy() || !form.displayName.trim()" (dsClick)="save()">Enregistrer</ds-button></div>
+          </form>
+        </ds-card>
+        <ds-card [pad]="true">
+          <h2 class="cd-title">Dossiers</h2>
+          @if (s.dossiers.length) {
+            <ul class="cd-list" aria-label="Dossiers du contact">
+              @for (d of s.dossiers; track d.id) {
+                <li><a [routerLink]="['/pro/dossiers', d.id]">Dossier {{ d.id }}</a><span class="pro-muted">{{ status(d.statusCode) }} · {{ d.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}@if (d.agent) { · {{ d.agent }} }</span></li>
+              }
+            </ul>
+          } @else { <p class="pro-muted">Aucun dossier.</p> }
+        </ds-card>
+        @for (c of s.customers; track c.id) {
+          <ds-card [pad]="true">
+            <h2 class="cd-title">Comptes de {{ c.displayName || name(s.contact) }}</h2>
+            @if (c.contacts.length > 1) {
+              <p class="pro-muted">@for (p of c.contacts; track p.contactId; let last = $last) { {{ p.displayName || 'Sans nom' }} ({{ roles[p.role].toLowerCase() }}){{ last ? '' : ', ' }} }</p>
+            }
+            <app-account-list [accounts]="c.accounts" (changed)="load(s.contact.id)"></app-account-list>
+          </ds-card>
+        }
+      } @else if (failed()) {
+        <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Contact" titleAccent="introuvable" description="Il n’existe pas, ou il est hors de vos droits."></ds-page-header>
+      } @else {
+        <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Fiche du" titleAccent="contact"></ds-page-header>
+        <ds-skeleton variant="rect" height="200px"></ds-skeleton>
+      }
+    </div>
+  `,
+  styles: [`
+    .cd-title { margin: 0 0 var(--ds-space-3); font-size: 15px; font-weight: 700; color: var(--ds-marine); }
+    .cd-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ds-space-3); }
+    .cd-save { grid-column: 1 / -1; }
+    .cd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }
+    .cd-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-4); }
+  `],
+})
+export class ContactDetailComponent {
+  private readonly api = inject(PeopleApiService);
+  private readonly toasts = inject(DsToastService);
+  readonly sheet = signal<ContactSheet | null>(null);
+  readonly failed = signal(false);
+  readonly busy = signal(false);
+  readonly name = contactName;
+  readonly roles = CUSTOMER_ROLE;
+  form = { displayName: '', phone: '', email: '', address: '' };
+
+  constructor() {
+    inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((p) => {
+      this.sheet.set(null);
+      this.load(Number(p.get('id')));
+    });
+  }
+
+  status(code: string | null): string { return code ? statusLabel(code) : 'Sans statut'; }
+
+  load(id: number): void {
+    this.failed.set(false);
+    this.api.contact(id).subscribe({
+      next: (s) => {
+        const c = s.contact;
+        this.form = { displayName: c.displayName ?? '', phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '' };
+        this.sheet.set(s);
+      },
+      error: () => { this.sheet.set(null); this.failed.set(true); },
+    });
+  }
+
+  save(): void {
+    const s = this.sheet();
+    if (!s || this.busy() || !this.form.displayName.trim()) return;
+    this.busy.set(true);
+    this.api.updateContact(s.contact.id, this.form).subscribe({
+      next: (contact) => { this.busy.set(false); this.sheet.set({ ...s, contact }); this.toasts.success('Contact enregistré'); },
+      error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'Le contact n’a pas pu être enregistré.')); },
+    });
+  }
+}

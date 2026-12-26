@@ -116,6 +116,9 @@ export const routes: Routes = [
         canActivate: [RoleGuard],
         data: { animation: 'ComptabilitePage', roles: ['ADMIN', 'ACCOUNTANT'] }
       },
+      // Contacts, clients et comptes (ADR 0015).
+      { path: 'contacts',      loadComponent: () => import('./pages/contacts/contacts.component').then(m => m.ContactsComponent), data: { animation: 'ContactsPage' } },
+      { path: 'contacts/:id',  loadComponent: () => import('./pages/contacts/contact-detail.component').then(m => m.ContactDetailComponent), data: { animation: 'ContactPage' } },
       // Passages de statut à valider (managers et administrateur).
       {
         path: 'validations',
