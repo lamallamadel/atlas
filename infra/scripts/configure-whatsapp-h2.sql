@@ -17,7 +17,7 @@ VALUES
      '<PHONE_NUMBER_ID>', '<WABA_ID>', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- Après votre premier message « Bonjour » au numéro de test, votre dossier existe :
-SELECT id, lead_name, lead_phone, org_id FROM dossier ORDER BY id DESC LIMIT 5;
+SELECT d.id, l.name, l.phone, d.org_id FROM dossier d JOIN lead l ON l.id = d.lead_id ORDER BY d.id DESC LIMIT 5;
 
 -- TEST UNIQUEMENT : accord marketing WhatsApp pour ce dossier (remplacer <DOSSIER_ID>)
 INSERT INTO consentement

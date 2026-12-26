@@ -203,7 +203,17 @@ def mandate_id(k):
     return f"(SELECT id FROM mandate WHERE property_id = {prop_id(k)})"
 
 def dossier_id(org, lead_name):
-    return f"(SELECT id FROM dossier WHERE org_id = {q(org)} AND lead_name = {q(lead_name)})"
+    return (f"(SELECT d.id FROM dossier d LEFT JOIN lead l ON l.id = d.lead_id LEFT JOIN contact c ON c.id = d.contact_id"
+            f" WHERE d.org_id = {q(org)} AND COALESCE(l.name, c.display_name) = {q(lead_name)})")
+
+def is_mandate(d):
+    return d["case"].startswith("CRM_MANDATE_")
+
+def person_id(d, mandate):
+    """Fiche de la personne d'un dossier (ADR 0015) : contact d'un mandat, sinon lead."""
+    if is_mandate(d) != mandate: return "NULL"
+    table, col = ("contact", "display_name") if mandate else ("lead", "name")
+    return f"(SELECT id FROM {table} WHERE org_id = {q(d['org'])} AND {col} = {q(d['lead_name'])})"
 
 def annonce_id(org, title):
     return f"(SELECT id FROM annonce WHERE org_id = {q(org)} AND title = {q(title)})"
@@ -751,11 +761,22 @@ for k, name, code, d, _ in OWNER_LEADS:
             notes="Contact reçu depuis l'annonce du portail.", created_by="anonymousUser")
 
 w("-- Dossiers : mandats côté agence, acquéreurs et locataires, contacts des propriétaires")
+for mandate in (False, True):
+    rows = []
+    for d in DOSSIERS:
+        if is_mandate(d) != mandate: continue
+        r = dict(org_id=q(d["org"]))
+        r["display_name" if mandate else "name"] = q(d["lead_name"])
+        r.update(phone=q(d["phone"]), email=q(d["email"]))
+        r.update(dict(confidential="FALSE") if mandate else dict(source=q(d["lead_source"])))
+        r.update(created_at=ago(d["created"]), updated_at=ago(d["created"]), created_by=q("system"), updated_by=q("system"))
+        rows.append(r)
+    insert("contact" if mandate else "lead", rows)
 rows = []
 for d in DOSSIERS:
     a = d["assignee"]
     rows.append(dict(org_id=q(d["org"]), annonce_id=annonce_id(*d["annonce"]) if d["annonce"] else "NULL",
-                     lead_phone=q(d["phone"]), lead_name=q(d["lead_name"]), lead_email=q(d["email"]), lead_source=q(d["lead_source"]),
+                     lead_id=person_id(d, False), contact_id=person_id(d, True), lead_source=q(d["lead_source"]),
                      source=q(d["source"]), status=q(STATUS_ENUM[d["code"]]), case_type=q(d["case"]), status_code=q(d["code"]),
                      notes=q(d["notes"]), loss_reason=q(d["loss"]), won_reason=q(d["won"]),
                      search_criteria=js(d["criteria"]) if d["criteria"] else "NULL",

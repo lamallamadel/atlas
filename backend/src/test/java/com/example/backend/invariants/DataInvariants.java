@@ -88,13 +88,11 @@ public final class DataInvariants {
                             "SELECT i.number FROM agency_invoice i WHERE i.amount_ttc_cents <>"
                                     + " i.amount_ht_cents + i.tva_cents"),
                     new Rule(
-                            "identite-du-lead",
-                            "le lead porte la même identité que son dossier (ADR 0015, avant le"
-                                    + " retrait des colonnes lead_* du dossier)",
-                            "SELECT d.id FROM dossier d JOIN lead l ON l.id = d.lead_id WHERE"
-                                    + " COALESCE(d.lead_name, '') <> COALESCE(l.name, '') OR"
-                                    + " COALESCE(d.lead_phone, '') <> COALESCE(l.phone, '') OR"
-                                    + " COALESCE(d.lead_email, '') <> COALESCE(l.email, '')"),
+                            "dossier-avec-personne",
+                            "un dossier a un lead ; un mandat n'en a pas (ADR 0015)",
+                            "SELECT id FROM dossier WHERE (lead_id IS NULL) <>"
+                                    + " (COALESCE(case_type, '') IN ('CRM_MANDATE_SALE',"
+                                    + " 'CRM_MANDATE_RENT'))"),
                     new Rule(
                             "espace-client-meme-agence",
                             "liens, messages, demandes et avis de l'espace client sont dans"

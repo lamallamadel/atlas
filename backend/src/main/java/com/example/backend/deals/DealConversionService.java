@@ -183,19 +183,23 @@ public class DealConversionService {
     }
 
     /** Un bien confié sans nom de propriétaire n'a personne à enregistrer. */
-    private static boolean hasIdentity(Dossier d) {
+    static boolean hasIdentity(Dossier d) {
         return !UNNAMED_OWNER.equals(d.getLeadName())
                 && Stream.of(d.getLeadName(), d.getLeadPhone(), d.getLeadEmail())
                         .anyMatch(v -> v != null && !v.isBlank());
     }
 
     private ContactEntity newContact(Dossier dossier) {
+        return contacts.save(contactOf(dossier, dossier.getOrgId()));
+    }
+
+    static ContactEntity contactOf(Dossier dossier, String orgId) {
         ContactEntity contact = new ContactEntity();
-        contact.setOrgId(dossier.getOrgId());
+        contact.setOrgId(orgId);
         contact.setDisplayName(dossier.getLeadName());
         contact.setPhone(dossier.getLeadPhone());
         contact.setEmail(dossier.getLeadEmail());
-        return contacts.save(contact);
+        return contact;
     }
 
     private void convert(Dossier dossier) {
@@ -709,10 +713,11 @@ public class DealConversionService {
         return name != null && name.length() > 120 ? name.substring(0, 120) : name;
     }
 
-    private static void copyIdentity(Dossier dossier, LeadEntity lead) {
+    static void copyIdentity(Dossier dossier, LeadEntity lead) {
         lead.setName(dossier.getLeadName());
         lead.setPhone(dossier.getLeadPhone());
         lead.setEmail(dossier.getLeadEmail());
+        lead.setDetails(dossier.getLeadDetails());
         lead.setSource(
                 dossier.getLeadSource() != null || dossier.getSource() == null
                         ? dossier.getLeadSource()

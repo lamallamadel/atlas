@@ -43,11 +43,7 @@ class CustomQueryBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void agencyMembersCannotWriteApproveOrRunSql() throws Exception {
         for (String role : new String[] {"AGENT", "MANAGER", "ADMIN"}) {
-            as(
-                            post("/api/v1/custom-queries")
-                                    .content(query("SELECT lead_name FROM dossier")),
-                            ORG,
-                            role)
+            as(post("/api/v1/custom-queries").content(query("SELECT name FROM lead")), ORG, role)
                     .andExpect(status().isForbidden());
             as(post("/api/v1/custom-queries/1/approve"), ORG, role)
                     .andExpect(status().isForbidden());
@@ -65,7 +61,8 @@ class CustomQueryBackendE2ETest extends BaseBackendE2ETest {
                                 post("/api/v1/custom-queries")
                                         .content(
                                                 query(
-                                                        "SELECT COUNT(*) FROM dossier WHERE lead_name = :name")),
+                                                        "SELECT COUNT(*) FROM lead WHERE name ="
+                                                                + " :name")),
                                 PLATFORM,
                                 "SUPER_ADMIN")
                         .andExpect(status().isCreated())

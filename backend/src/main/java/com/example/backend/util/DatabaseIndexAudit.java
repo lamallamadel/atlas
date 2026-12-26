@@ -25,14 +25,7 @@ public class DatabaseIndexAudit {
         foreignKeyColumns.put(
                 "dossier",
                 Arrays.asList(
-                        "annonce_id",
-                        "lead_phone",
-                        "lead_email",
-                        "status",
-                        "case_type",
-                        "created_by",
-                        "org_id",
-                        "source"));
+                        "annonce_id", "status", "case_type", "created_by", "org_id", "source"));
         foreignKeyColumns.put(
                 "partie_prenante", Arrays.asList("dossier_id", "role", "phone", "email", "org_id"));
         foreignKeyColumns.put(
@@ -97,9 +90,7 @@ public class DatabaseIndexAudit {
         compositeIndexCandidates.put(
                 "dossier",
                 Arrays.asList(
-                        Arrays.asList("org_id", "status"),
-                        Arrays.asList("org_id", "lead_phone"),
-                        Arrays.asList("org_id", "created_at")));
+                        Arrays.asList("org_id", "status"), Arrays.asList("org_id", "created_at")));
         compositeIndexCandidates.put(
                 "annonce",
                 Arrays.asList(

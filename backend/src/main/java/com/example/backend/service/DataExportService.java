@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.*;
 import com.example.backend.repository.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -156,6 +157,16 @@ public class DataExportService {
         return metadata;
     }
 
+    /** Le client du dossier, lu sur sa fiche ; jamais un propriétaire confidentiel. */
+    private static final String IDENTITY =
+            ", "
+                    + DossierIdentity.of(DossierIdentity.NAME, "x")
+                    + " AS lead_name, "
+                    + DossierIdentity.of(DossierIdentity.PHONE, "x")
+                    + " AS lead_phone, "
+                    + DossierIdentity.of(DossierIdentity.EMAIL, "x")
+                    + " AS lead_email";
+
     /** Tables exportées, clé du fichier → table (chacune porte org_id). */
     private static final Map<String, String> TABLES = new LinkedHashMap<>();
 
@@ -192,7 +203,13 @@ public class DataExportService {
     private List<Map<String, Object>> rows(String table, String orgId) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> row :
-                jdbc.queryForList("SELECT * FROM " + table + " WHERE org_id = ?", orgId)) {
+                jdbc.queryForList(
+                        "SELECT x.*"
+                                + ("dossier".equals(table) ? IDENTITY : "")
+                                + " FROM "
+                                + table
+                                + " x WHERE x.org_id = ?",
+                        orgId)) {
             Map<String, Object> clean = new LinkedHashMap<>();
             row.forEach(
                     (k, v) -> {

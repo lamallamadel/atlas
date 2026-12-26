@@ -30,7 +30,7 @@ ON CONFLICT (org_id) DO UPDATE SET
 -- ── TEST UNIQUEMENT : accord marketing WhatsApp pour un dossier de test ──────────────
 -- L'onglet « Consentements » du dossier ne permet pas encore d'enregistrer un accord
 -- marketing complet (type et métadonnées RGPD manquants). Pour tester avec VOTRE numéro :
---   <DOSSIER_ID> : SELECT id, lead_name, lead_phone FROM dossier WHERE lead_phone LIKE '%6XXXXXXXX%';
+--   <DOSSIER_ID> : SELECT d.id, l.name, l.phone FROM dossier d JOIN lead l ON l.id = d.lead_id WHERE l.phone LIKE '%6XXXXXXXX%';
 INSERT INTO consentement
     (org_id, dossier_id, channel, consent_type, status, granted, granted_at, meta_json, created_at, updated_at)
 VALUES
