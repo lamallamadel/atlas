@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { AnnoncePitchComposerComponent, apiErrorMessage, engineLabel } from './annonce-pitch-composer.component';
 import { AnnonceBuyerMatchesApiService, BuyerMatch, PitchDraft, PitchPhoto } from '../services/annonce-buyer-matches-api.service';
 import { AnnonceMediaApiService } from '../services/annonce-media-api.service';
+import { DossierWhatsAppApiService } from '../services/dossier-whatsapp-api.service';
 import { DsToastService } from '../design-system';
 
 const MATCH: BuyerMatch = {
@@ -39,6 +40,7 @@ describe('AnnoncePitchComposerComponent', () => {
   let fixture: ComponentFixture<AnnoncePitchComposerComponent>;
   let api: { draftPitch: ReturnType<typeof vi.fn>; sendPitch: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
+  let whatsApp: { templates: ReturnType<typeof vi.fn>; sendTemplate: ReturnType<typeof vi.fn> };
   let mediaApi: { content: ReturnType<typeof vi.fn> };
 
   function create(d: PitchDraft = draft(), match: BuyerMatch = MATCH) {
@@ -54,11 +56,13 @@ describe('AnnoncePitchComposerComponent', () => {
     api = { draftPitch: vi.fn(), sendPitch: vi.fn() };
     toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     mediaApi = { content: vi.fn().mockReturnValue(of(new Blob(['x'], { type: 'image/jpeg' }))) };
+    whatsApp = { templates: vi.fn().mockReturnValue(of([])), sendTemplate: vi.fn() };
     TestBed.configureTestingModule({
       imports: [AnnoncePitchComposerComponent],
       providers: [
         { provide: AnnonceBuyerMatchesApiService, useValue: api },
         { provide: DsToastService, useValue: toast },
+        { provide: DossierWhatsAppApiService, useValue: whatsApp },
         { provide: AnnonceMediaApiService, useValue: mediaApi },
       ],
     });
@@ -89,6 +93,19 @@ describe('AnnoncePitchComposerComponent', () => {
     c.switchToSms();
     expect(api.draftPitch).toHaveBeenLastCalledWith(5, 3, 'fr', 'SMS', 'PITCH');
     expect(c.canSend()).toBe(true);
+  });
+
+  it('hors fenêtre WhatsApp, le modèle approuvé part pour ce bien', () => {
+    whatsApp.templates.mockReturnValue(of([{ name: 'property_suggestion', language: 'fr', text: 'Bonjour Youssef', blockers: [] }]));
+    const c = create(draft({ whatsappWindowOpen: false, blockers: ['24 h'] }));
+    fixture.detectChanges();
+    expect(whatsApp.templates).toHaveBeenCalledWith(10, 5);
+    const sent = vi.fn();
+    c.sent.subscribe(sent);
+    whatsApp.sendTemplate.mockReturnValue(of({ outboundMessageId: 4, messageId: 5, status: 'QUEUED' }));
+    ((fixture.nativeElement as HTMLElement).querySelector('.ts-actions button') as HTMLButtonElement).click();
+    expect(whatsApp.sendTemplate).toHaveBeenCalledWith(10, 'property_suggestion', 'fr', 5);
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ outboundMessageId: 4, channel: 'WHATSAPP' }));
   });
 
   it('message vide ou trop long : envoi impossible', () => {

@@ -56,7 +56,8 @@ import { DocumentListComponent } from '../../components/document-list.component'
 import { WhatsappMessagingContainerComponent } from '../../components/whatsapp-messaging-container.component';
 import { OutboundMessageApiService, DossierOutboundMessage } from '../../services/outbound-message-api.service';
 import { ConsentLinkApiService, ConsentLinkResponse, ConsentPurpose } from '../../services/consent-link-api.service';
-import { DossierWhatsAppApiService } from '../../services/dossier-whatsapp-api.service';
+import { DossierWhatsAppApiService, WhatsAppReplyResponse } from '../../services/dossier-whatsapp-api.service';
+import { WhatsappTemplateDialogComponent } from '../../components/whatsapp-template-dialog.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule, DatePipe } from '@angular/common';
 
@@ -400,6 +401,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { id: 'document_request', name: 'Demande de documents', content: 'Bonjour {{name}}, pourriez-vous nous transmettre les documents suivants : {{documents}} ?', variables: ['name', 'documents'], description: 'Demande de documents au client' }
   ];
 
+  readonly whatsappConversation = viewChild(WhatsappMessagingContainerComponent);
   readonly auditPaginator = viewChild<HTMLElement>('auditPaginator');
 
   showPartieForm = false;
@@ -1026,6 +1028,19 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       next: (m) => { this.toastService.success('Message WhatsApp envoyé'); this.whatsappMessages.push(m); this.resetWhatsAppForm(); this.sendingWhatsAppMessage = false; },
       error: (err: any) => { this.toastService.error(err.error?.message || 'Échec envoi'); this.sendingWhatsAppMessage = false; }
     });
+  }
+
+  /** Relance ou avis après visite : modèle approuvé par Meta, possible hors de la fenêtre de 24 h. */
+  openTemplateDialog(): void {
+    if (!this.dossier) return;
+    this.dsDialogService
+      .open<WhatsAppReplyResponse>(WhatsappTemplateDialogComponent, { width: '620px', data: { dossierId: this.dossier.id } })
+      .closed.subscribe(sent => {
+        if (!sent) return;
+        this.whatsappConversation()?.loadMessages();
+        this.loadMessages();
+        this.loadOutboundMessages();
+      });
   }
 
   retryWhatsAppMessage(message: MessageResponse): void {
