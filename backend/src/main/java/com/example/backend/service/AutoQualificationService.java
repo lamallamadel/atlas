@@ -4,120 +4,136 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.LeadScore;
 import com.example.backend.entity.LeadScoringConfig;
 import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.exception.WorkflowValidationException;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.LeadScoreRepository;
 import com.example.backend.repository.LeadScoringConfigRepository;
 import com.example.backend.util.TenantContext;
 import com.example.backend.workflow.DossierStatusCodes;
+import com.example.backend.workflow.DossierWorkflow;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class AutoQualificationService {
 
     private static final Logger log = LoggerFactory.getLogger(AutoQualificationService.class);
+    private static final Pageable SLICE = PageRequest.of(0, 100);
 
     private final DossierRepository dossierRepository;
     private final LeadScoringEngine scoringEngine;
     private final LeadScoringConfigRepository configRepository;
     private final LeadScoreRepository leadScoreRepository;
     private final DossierStatusTransitionService transitionService;
+    private final WorkflowValidationService validation;
+    private final TransactionTemplate tx;
 
     public AutoQualificationService(
             DossierRepository dossierRepository,
             LeadScoringEngine scoringEngine,
             LeadScoringConfigRepository configRepository,
             LeadScoreRepository leadScoreRepository,
-            DossierStatusTransitionService transitionService) {
+            DossierStatusTransitionService transitionService,
+            WorkflowValidationService validation,
+            PlatformTransactionManager transactions) {
         this.dossierRepository = dossierRepository;
         this.scoringEngine = scoringEngine;
         this.configRepository = configRepository;
         this.leadScoreRepository = leadScoreRepository;
         this.transitionService = transitionService;
+        this.validation = validation;
+        this.tx = new TransactionTemplate(transactions);
     }
 
+    /**
+     * Note tous les dossiers nouveaux. Le statut ne change que si l'administrateur l'a demandé
+     * ({@code autoQualificationEnabled}). Une transaction par dossier : un échec n'arrête pas les
+     * autres.
+     */
     @Scheduled(
             fixedDelayString = "${lead.qualification.check.interval:300000}",
             initialDelayString = "${lead.qualification.check.initial.delay:60000}")
-    @Transactional
     public void autoQualifyLeads() {
-        log.info("Starting auto-qualification job");
-
-        try {
-            Specification<Dossier> spec =
-                    (root, query, criteriaBuilder) ->
-                            criteriaBuilder.equal(root.get("status"), DossierStatus.NEW);
-
-            Pageable pageable = PageRequest.of(0, 100);
-            Page<Dossier> newDossiers = dossierRepository.findAll(spec, pageable);
-
-            int qualifiedCount = 0;
-            int scoredCount = 0;
-
-            for (Dossier dossier : newDossiers.getContent()) {
+        int scored = 0;
+        int qualified = 0;
+        long last = 0;
+        List<Long> ids;
+        do {
+            ids = dossierRepository.findIdsByStatusAfter(DossierStatus.NEW, last, SLICE);
+            for (Long id : ids) {
+                last = id;
                 try {
-                    String originalOrgId = TenantContext.getOrgId();
-                    TenantContext.setOrgId(dossier.getOrgId());
-
-                    try {
-                        LeadScore score = scoringEngine.calculateScore(dossier);
-                        scoredCount++;
-
-                        LeadScoringConfig config =
-                                configRepository.findActiveConfig(dossier.getOrgId()).orElse(null);
-
-                        if (config != null
-                                && score.getTotalScore() >= config.getAutoQualificationThreshold()
-                                && transitionService.workflowAllows(
-                                        dossier, DossierStatusCodes.CRM_QUALIFYING)) {
-                            DossierStatus currentStatus = dossier.getStatus();
-                            String currentCode = dossier.getStatusCode();
-                            dossier.setStatus(DossierStatus.QUALIFYING);
-                            dossier.setUpdatedAt(LocalDateTime.now());
-                            dossierRepository.save(dossier);
-
-                            transitionService.recordTransition(
-                                    dossier,
-                                    currentStatus,
-                                    DossierStatus.QUALIFYING,
-                                    currentCode,
-                                    DossierStatusCodes.CRM_QUALIFYING,
-                                    "system",
-                                    "Auto-qualified based on lead score: " + score.getTotalScore());
-
-                            qualifiedCount++;
-                            log.info(
-                                    "Auto-qualified dossier {} with score {}",
-                                    dossier.getId(),
-                                    score.getTotalScore());
-                        }
-                    } finally {
-                        TenantContext.setOrgId(originalOrgId);
+                    if (Boolean.TRUE.equals(tx.execute(s -> scoreAndQualify(id)))) {
+                        qualified++;
                     }
-                } catch (Exception e) {
-                    log.error(
-                            "Error auto-qualifying dossier {}: {}",
-                            dossier.getId(),
-                            e.getMessage(),
-                            e);
+                    scored++;
+                } catch (RuntimeException e) {
+                    log.error("Error auto-qualifying dossier {}: {}", id, e.getMessage(), e);
                 }
             }
+        } while (!ids.isEmpty());
+        log.info("Lead scoring job completed. Scored: {}, Qualified: {}", scored, qualified);
+    }
 
-            log.info(
-                    "Auto-qualification job completed. Scored: {}, Qualified: {}",
-                    scoredCount,
-                    qualifiedCount);
-        } catch (Exception e) {
-            log.error("Error in auto-qualification job: {}", e.getMessage(), e);
+    private boolean scoreAndQualify(Long dossierId) {
+        Dossier dossier = dossierRepository.findById(dossierId).orElse(null);
+        if (dossier == null || dossier.getStatus() != DossierStatus.NEW) {
+            return false;
+        }
+        String originalOrgId = TenantContext.getOrgId();
+        TenantContext.setOrgId(dossier.getOrgId());
+        try {
+            LeadScore score = scoringEngine.calculateScore(dossier);
+            LeadScoringConfig config =
+                    configRepository.findActiveConfig(dossier.getOrgId()).orElse(null);
+            if (config == null
+                    || !Boolean.TRUE.equals(config.getAutoQualificationEnabled())
+                    || config.getAutoQualificationThreshold() == null
+                    || score.getTotalScore() < config.getAutoQualificationThreshold()
+                    || !systemMayQualify(dossier)) {
+                return false;
+            }
+            String fromCode = dossier.getStatusCode();
+            dossier.setStatus(DossierStatus.QUALIFYING);
+            dossier.setUpdatedAt(LocalDateTime.now());
+            dossierRepository.save(dossier);
+            transitionService.recordTransition(
+                    dossier,
+                    DossierStatus.NEW,
+                    DossierStatus.QUALIFYING,
+                    fromCode,
+                    DossierStatusCodes.CRM_QUALIFYING,
+                    "system",
+                    "Qualification automatique : " + score.getTotalScore() + " points");
+            return true;
+        } finally {
+            TenantContext.setOrgId(originalOrgId);
+        }
+    }
+
+    /** Passage ouvert à tous, sans validation d'un manager ni condition non remplie. */
+    private boolean systemMayQualify(Dossier dossier) {
+        String to = DossierStatusCodes.CRM_QUALIFYING;
+        if (!transitionService.workflowAllows(dossier, to)) {
+            return false;
+        }
+        try {
+            DossierWorkflow workflow =
+                    validation.checkTransition(dossier, dossier.getStatusCode(), to);
+            return !WorkflowValidationService.requiresApproval(
+                    workflow, DossierStatusCodes.normalize(dossier.getStatusCode()), to);
+        } catch (WorkflowValidationException e) {
+            return false;
         }
     }
 

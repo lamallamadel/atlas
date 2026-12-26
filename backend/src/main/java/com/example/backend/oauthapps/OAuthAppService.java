@@ -110,6 +110,30 @@ public class OAuthAppService {
         return app;
     }
 
+    /**
+     * Donne aux connexions déjà faites les portées ajoutées depuis à Atlas ; chaque membre garde
+     * l'accord qu'il a donné tant qu'il n'en donne pas un nouveau. Keycloak d'abord : une connexion
+     * qu'il refuse de mettre à jour est reprise au passage suivant.
+     */
+    @Transactional
+    public int completeMcpScopes() {
+        int done = 0;
+        for (OAuthApp app : apps.findByKindAndStatus(OAuthAppKind.MCP, OAuthAppStatus.ACTIVE)) {
+            if (app.scopeSet().containsAll(MCP_SCOPES)) {
+                continue;
+            }
+            try {
+                directory.update(spec(app, MCP_SCOPES));
+            } catch (ResponseStatusException e) {
+                log.warn("Portées de {} non complétées : {}", app.getClientId(), e.getReason());
+                continue;
+            }
+            app.setScopeSet(MCP_SCOPES);
+            done++;
+        }
+        return done;
+    }
+
     /** Coupe l'assistant pour toute l'agence : ses jetons cessent aussitôt de valoir. */
     @Transactional
     public void deleteMcp(String orgId, Long id) {
@@ -294,13 +318,17 @@ public class OAuthAppService {
     }
 
     private static OAuthClientDirectory.ClientSpec spec(OAuthApp app) {
+        return spec(app, app.scopeSet());
+    }
+
+    private static OAuthClientDirectory.ClientSpec spec(OAuthApp app, Set<OAuthScope> scopes) {
         return new OAuthClientDirectory.ClientSpec(
                 app.getClientId(),
                 app.getOrgId(),
                 app.getName(),
                 app.getDescription(),
                 app.redirectUriList(),
-                app.scopeSet(),
+                scopes,
                 app.getKind());
     }
 

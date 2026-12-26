@@ -27,7 +27,7 @@ abstract class McpTestSupport extends BaseBackendE2ETest {
     static final String MCP = "/api/public/mcp";
     static final String ALL =
             "openid offline_access dossiers.read dossiers.write annonces.read appointments.read"
-                    + " appointments.write tasks.write reports.read";
+                    + " appointments.write tasks.write reports.read dossiers.assign";
     static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired OAuthAppService appService;

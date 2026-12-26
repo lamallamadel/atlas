@@ -79,7 +79,7 @@ public interface OutboundMessageRepository extends JpaRepository<OutboundMessage
             @Param("afterTime") LocalDateTime afterTime);
 
     @Query(
-            "SELECT om.errorCode, COUNT(om) FROM OutboundMessageEntity om WHERE om.status = 'FAILED' AND om.createdAt >= :afterTime AND om.errorCode IS NOT NULL GROUP BY om.errorCode ORDER BY COUNT(om) DESC")
+            "SELECT om.errorCode, COUNT(om) FROM OutboundMessageEntity om WHERE om.status = 'FAILED' AND om.createdAt >= :afterTime GROUP BY om.errorCode ORDER BY COUNT(om) DESC")
     List<Object[]> countFailuresByErrorCode(@Param("afterTime") LocalDateTime afterTime);
 
     @Query(
@@ -94,6 +94,12 @@ public interface OutboundMessageRepository extends JpaRepository<OutboundMessage
             // CAST … AS LocalDate : portable H2 / PostgreSQL (DATE() n'existe pas en H2).
             "SELECT CAST(om.createdAt AS LocalDate), COUNT(om) FROM OutboundMessageEntity om WHERE om.status = 'FAILED' AND om.createdAt >= :afterTime GROUP BY CAST(om.createdAt AS LocalDate) ORDER BY CAST(om.createdAt AS LocalDate)")
     List<Object[]> countFailuresTrendByDate(@Param("afterTime") LocalDateTime afterTime);
+
+    /** Échecs par jour et par code d'erreur (code nul : échec sans code). */
+    @Query(
+            "SELECT CAST(om.createdAt AS LocalDate), om.errorCode, COUNT(om) FROM OutboundMessageEntity om WHERE om.status = 'FAILED' AND om.createdAt >= :afterTime GROUP BY CAST(om.createdAt AS LocalDate), om.errorCode ORDER BY CAST(om.createdAt AS LocalDate)")
+    List<Object[]> countFailuresTrendByDateAndErrorCode(
+            @Param("afterTime") LocalDateTime afterTime);
 
     long countByStatusAndCreatedAtAfter(OutboundMessageStatus status, LocalDateTime afterTime);
 

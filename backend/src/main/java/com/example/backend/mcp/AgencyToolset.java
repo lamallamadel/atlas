@@ -112,6 +112,10 @@ public class AgencyToolset {
 
             @Override
             public McpToolResult call(String name, Map<String, Object> input) {
+                if (AgencyActions.TEAM.equals(name)) {
+                    // Pas de masquage : un identifiant peut ressembler à un téléphone.
+                    return actions.team();
+                }
                 if (!READINGS.containsKey(name)) {
                     McpToolResult done = actions.run(name, input, grantId, assistant);
                     return new McpToolResult(

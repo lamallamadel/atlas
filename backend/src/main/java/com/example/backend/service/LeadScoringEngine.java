@@ -46,7 +46,7 @@ public class LeadScoringEngine {
         LeadScoringConfig config =
                 configRepository
                         .findActiveConfig(orgId)
-                        .orElseGet(() -> createDefaultConfig(orgId));
+                        .orElseGet(() -> configRepository.save(defaultConfig(orgId)));
 
         LeadScore leadScore =
                 leadScoreRepository.findByDossierId(dossier.getId()).orElse(new LeadScore());
@@ -185,10 +185,11 @@ public class LeadScoringEngine {
         return score;
     }
 
-    private LeadScoringConfig createDefaultConfig(String orgId) {
+    /** Barème appliqué tant que l'agence n'a rien réglé (non enregistré). */
+    public static LeadScoringConfig defaultConfig(String orgId) {
         LeadScoringConfig config = new LeadScoringConfig();
         config.setOrgId(orgId);
-        config.setConfigName("Default Configuration");
+        config.setConfigName("Barème de l'agence");
         config.setIsActive(true);
         config.setAutoQualificationThreshold(70);
         config.setResponseTimeWeight(20);
@@ -222,7 +223,7 @@ public class LeadScoringEngine {
         config.setCreatedAt(LocalDateTime.now());
         config.setUpdatedAt(LocalDateTime.now());
 
-        return configRepository.save(config);
+        return config;
     }
 
     @Transactional(readOnly = true)

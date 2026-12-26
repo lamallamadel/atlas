@@ -440,14 +440,14 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
             display: true,
             title: {
               display: true,
-              text: 'Time (1-min intervals)'
+              text: 'Heure (une mesure par minute)'
             }
           },
           y: {
             display: true,
             title: {
               display: true,
-              text: 'Queue Depth'
+              text: 'Messages en attente'
             },
             beginAtZero: true
           }
@@ -521,14 +521,14 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
           x: {
             title: {
               display: true,
-              text: 'Channel'
+              text: 'Canal'
             }
           },
           y: {
             beginAtZero: true,
             title: {
               display: true,
-              text: 'Latency (ms)'
+              text: 'Délai (ms)'
             }
           }
         },
@@ -539,7 +539,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
           },
           title: {
             display: true,
-            text: 'Message Delivery Latency Distribution'
+            text: 'Délais de livraison'
           }
         }
       }
@@ -565,11 +565,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     // Create stacked dataset for each error code
     const datasets = errorCodes.map((errorCode, idx) => ({
       label: errorCode,
-      data: data.failureTrend.map(() => {
-        // Simulate distribution across time periods
-        // In real implementation, this would come from the API
-        return Math.round((data.failuresByErrorCode[errorCode] / data.failureTrend.length) * (0.8 + Math.random() * 0.4));
-      }),
+      data: labels.map(day => data.failureTrendByErrorCode?.[errorCode]?.[day] ?? 0),
       backgroundColor: this.getChannelColor(idx, 0.7),
       borderColor: this.getChannelColor(idx, 1),
       borderWidth: 1
@@ -594,7 +590,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
             beginAtZero: true,
             title: {
               display: true,
-              text: 'Failure Count'
+              text: 'Échecs'
             }
           }
         },
@@ -605,7 +601,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
           },
           title: {
             display: true,
-            text: 'Failure Rate Trends by Error Code'
+            text: 'Échecs par jour et par code d’erreur'
           }
         }
       }
@@ -648,7 +644,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
           },
           title: {
             display: true,
-            text: 'Error Code Distribution'
+            text: 'Répartition par code d’erreur'
           },
           tooltip: {
             callbacks: {
@@ -714,7 +710,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
             beginAtZero: true,
             title: {
               display: true,
-              text: 'Message Count'
+              text: 'Messages'
             }
           }
         },
@@ -805,7 +801,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
             max: 100,
             title: {
               display: true,
-              text: 'Usage (%)'
+              text: 'Utilisation (%)'
             },
             ticks: {
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -819,7 +815,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
           },
           title: {
             display: true,
-            text: 'Provider Quota Consumption'
+            text: 'Quotas utilisés chez les fournisseurs'
           },
           annotation: {
             annotations: {

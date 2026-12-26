@@ -8,6 +8,7 @@ public class LeadScoringConfigResponse {
     private String configName;
     private Boolean isActive;
     private Integer autoQualificationThreshold;
+    private Boolean autoQualificationEnabled;
     private Map<String, Integer> sourceWeights;
     private Map<String, Integer> engagementWeights;
     private Map<String, Integer> propertyMatchWeights;
@@ -39,6 +40,14 @@ public class LeadScoringConfigResponse {
 
     public void setIsActive(Boolean isActive) {
         this.isActive = isActive;
+    }
+
+    public Boolean getAutoQualificationEnabled() {
+        return autoQualificationEnabled;
+    }
+
+    public void setAutoQualificationEnabled(Boolean autoQualificationEnabled) {
+        this.autoQualificationEnabled = autoQualificationEnabled;
     }
 
     public Integer getAutoQualificationThreshold() {

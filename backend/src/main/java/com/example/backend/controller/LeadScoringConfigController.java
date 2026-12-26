@@ -70,11 +70,11 @@ public class LeadScoringConfigController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        LeadScoringConfig config = configRepository.findActiveConfig(orgId).orElse(null);
-
-        if (config == null) {
-            return ResponseEntity.notFound().build();
-        }
+        // Rien de réglé : le barème par défaut, sans identifiant ni enregistrement.
+        LeadScoringConfig config =
+                configRepository
+                        .findActiveConfig(orgId)
+                        .orElseGet(() -> LeadScoringEngine.defaultConfig(orgId));
 
         return ResponseEntity.ok(configMapper.toResponse(config));
     }
@@ -109,6 +109,7 @@ public class LeadScoringConfigController {
         config.setUpdatedAt(LocalDateTime.now());
 
         LeadScoringConfig saved = configRepository.save(config);
+        keepOneActive(saved);
         return ResponseEntity.status(HttpStatus.CREATED).body(configMapper.toResponse(saved));
     }
 
@@ -130,6 +131,7 @@ public class LeadScoringConfigController {
         config.setUpdatedAt(LocalDateTime.now());
 
         LeadScoringConfig updated = configRepository.save(config);
+        keepOneActive(updated);
         return ResponseEntity.ok(configMapper.toResponse(updated));
     }
 
@@ -226,6 +228,20 @@ public class LeadScoringConfigController {
 
         return ResponseEntity.ok(
                 Map.of("message", "Score recalculation initiated", "orgId", orgId));
+    }
+
+    /** Une seule configuration active par agence : la dernière activée. */
+    private void keepOneActive(LeadScoringConfig chosen) {
+        if (!Boolean.TRUE.equals(chosen.getIsActive())) {
+            return;
+        }
+        for (LeadScoringConfig other :
+                configRepository.findByOrgIdAndIsActiveTrue(chosen.getOrgId())) {
+            if (!other.getId().equals(chosen.getId())) {
+                other.setIsActive(false);
+                configRepository.save(other);
+            }
+        }
     }
 
     private String determineUrgencyLevel(int score, int threshold) {

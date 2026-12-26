@@ -561,16 +561,7 @@ public class DossierService {
         if (com.example.backend.security.AccessPolicy.isManagerOrAdmin()) {
             return false;
         }
-        return w
-                .definition()
-                .map(com.example.backend.entity.WorkflowDefinition::getTransitionsJson)
-                .orElse(List.of())
-                .stream()
-                .anyMatch(
-                        t ->
-                                java.util.Objects.equals(t.get("fromState"), from)
-                                        && java.util.Objects.equals(t.get("toState"), to)
-                                        && Boolean.TRUE.equals(t.get("requiresApproval")));
+        return WorkflowValidationService.requiresApproval(w, from, to);
     }
 
     /**
