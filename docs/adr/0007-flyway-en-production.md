@@ -17,7 +17,12 @@ qui en a besoin, avec `infra/scripts/migrate-postgres.sh` :
    reconstruire et de redémarrer le backend. L'ancienne version reste en service ; on lance la
    migration, puis on relance le déploiement.
 
-Le script joue les mêmes dossiers et le même réglage que `application.yml` (`db/migration`,
+**Note du 2026-12-26 (ADR 0015, lot 1).** Le script joue désormais aussi `db/migration-postgres` par
+défaut : sans lui, il manquait 12 index et les 2 déclencheurs qui figent les factures émises (V212),
+et Flyway refusait de les rattraper ensuite. Une base déjà migrée sans ce dossier demande un passage
+unique avec `-outOfOrder=true`, après sauvegarde et répétition sur une copie.
+
+À l'origine, le script jouait les mêmes dossiers et le même réglage que `application.yml` (`db/migration`,
 `json_type=JSONB`, `baseline-on-migrate`). Avant la première utilisation, la vérification en lecture
 seule décrite plus bas (`flyway_prod_check.py`) reste à faire : elle dit si l'historique de la base
 de production est propre.
