@@ -1,4 +1,4 @@
-# Changelog — v1.07-suivi-des-envois-exact-2026-12-25
+# Changelog — v1.12-suivi-des-envois-exact-2026-12-25
 
 **Suivi des envois : le graphique des échecs montre les vrais chiffres.** Aucune migration.
 
