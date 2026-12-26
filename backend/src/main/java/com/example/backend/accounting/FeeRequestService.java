@@ -238,32 +238,75 @@ public class FeeRequestService {
         if (billed) {
             throw conflict("FEE_PERIOD_EXISTS: ce mois a déjà sa demande de facture.");
         }
-        FeeInvoiceRequest r =
-                FeeInvoiceRequest.management(account.getOrgId(), accountId, month.toString());
-        r.setBillingParty(
+        return save(
+                account,
+                month,
+                in.amountHtCents(),
+                rate,
+                null,
                 in.billingPartyId() != null
                         ? parties.require(in.billingPartyId())
-                        : known.stream()
-                                .map(FeeInvoiceRequest::getBillingParty)
-                                .filter(java.util.Objects::nonNull)
-                                .findFirst()
-                                .orElse(null));
+                        : lastParty(known));
+    }
+
+    /** Une demande existe pour ce mois, même annulée ou créditée. */
+    boolean hasMonth(Long accountId, java.time.YearMonth month) {
+        return requests.findByAccountIdAndDossierIdIsNullOrderByIdDesc(accountId).stream()
+                .anyMatch(r -> month.toString().equals(r.getPeriod()));
+    }
+
+    /** Mois préparé par le contrat de gestion ; {@code basis} dit le calcul sur la ligne. */
+    void prepareMonth(
+            AccountEntity account,
+            java.time.YearMonth month,
+            long amountHtCents,
+            int rate,
+            String basis) {
+        save(
+                account,
+                month,
+                amountHtCents,
+                rate,
+                basis,
+                lastParty(
+                        requests.findByAccountIdAndDossierIdIsNullOrderByIdDesc(account.getId())));
+    }
+
+    private static BillingParty lastParty(List<FeeInvoiceRequest> known) {
+        return known.stream()
+                .map(FeeInvoiceRequest::getBillingParty)
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private FeeRequestView save(
+            AccountEntity account,
+            java.time.YearMonth month,
+            long amountHtCents,
+            int rate,
+            String basis,
+            BillingParty party) {
+        FeeInvoiceRequest r =
+                FeeInvoiceRequest.management(account.getOrgId(), account.getId(), month.toString());
+        r.setBillingParty(party);
         r.replaceLines(
                 List.of(
                         new FeeInvoiceLine(
                                 "Honoraires de gestion : "
                                         + month.format(
                                                 java.time.format.DateTimeFormatter.ofPattern(
-                                                        "MMMM yyyy", Locale.FRENCH)),
+                                                        "MMMM yyyy", Locale.FRENCH))
+                                        + (basis == null ? "" : " (" + basis + ")"),
                                 FeeKind.MANAGEMENT_FEE,
                                 1,
-                                in.amountHtCents(),
+                                amountHtCents,
                                 rate,
                                 null)));
         return view(requests.save(r));
     }
 
-    private static ResponseStatusException noAccount() {
+    static ResponseStatusException noAccount() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Compte introuvable.");
     }
 

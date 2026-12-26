@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ContactConsentsComponent } from './contact-consents.component';
+import { ManagementContractComponent } from './management-contract.component';
 import { ManagementFeesComponent } from './management-fees.component';
 
 describe('contact sans dossier', () => {
@@ -34,6 +35,7 @@ describe('contact sans dossier', () => {
     f.componentRef.setInput('account', { id: 5, kind: 'MANAGEMENT', status: 'ACTIVE', dossierId: 9, openedAt: '', closedAt: null, closeReason: null, next: [] });
     f.detectChanges();
     http.expectOne('/api/v1/accounts/5/fee-requests').flush([]);
+    http.expectOne('/api/v1/accounts/5/management-contracts').flush([]);
     const cmp = f.componentInstance;
     cmp.prepare();
     expect(cmp.error()).toContain('Montant');
@@ -41,5 +43,31 @@ describe('contact sans dossier', () => {
     cmp.amount = '1 500,00';
     cmp.prepare();
     expect(http.expectOne({ method: 'POST', url: '/api/v1/accounts/5/fee-requests' }).request.body).toEqual({ period: '2027-01', amountHtCents: 150_000, tvaRate: 20 });
+  });
+
+  it('crée un contrat au pourcentage puis dit ce qui sera préparé', () => {
+    const f = TestBed.createComponent(ManagementContractComponent);
+    f.componentRef.setInput('account', { id: 5, kind: 'MANAGEMENT', status: 'ACTIVE', dossierId: 9, openedAt: '', closedAt: null, closeReason: null, next: [] });
+    f.detectChanges();
+    http.expectOne('/api/v1/accounts/5/management-contracts').flush([]);
+    const cmp = f.componentInstance;
+    cmp.edit(null);
+    cmp.save();
+    expect(cmp.error()).toContain('Loyer');
+    cmp.form.rent = '6 500';
+    cmp.form.percent = '8,5';
+    cmp.form.startsOn = '2027-01-01';
+    cmp.save();
+    const input = { feeMode: 'PERCENT', monthlyRentCents: 650_000, feePercent: 8.5, flatFeeCents: null, tvaRate: 20, startsOn: '2027-01-01', endsOn: null };
+    const post = http.expectOne({ method: 'POST', url: '/api/v1/accounts/5/management-contracts' });
+    expect(post.request.body).toEqual(input);
+    post.flush({});
+    http.expectOne({ method: 'GET', url: '/api/v1/accounts/5/management-contracts' })
+      .flush([{ ...input, id: 1, accountId: 5, monthlyFeeCents: 55_250, ended: false, nextPeriod: '2027-01' }]);
+    f.detectChanges();
+    const text = (f.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('8,5 % du loyer');
+    expect(text).toContain('552,50 MAD');
+    expect(text).toContain('janvier 2027');
   });
 });

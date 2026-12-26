@@ -227,6 +227,26 @@ export interface MappingsInput {
 
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 
+export interface ManagementContractInput {
+  feeMode: 'PERCENT' | 'FLAT';
+  monthlyRentCents: number | null;
+  feePercent: number | null;
+  flatFeeCents: number | null;
+  tvaRate: number;
+  startsOn: string;
+  endsOn: string | null;
+}
+
+/** Contrat de gestion d'un compte : les honoraires qu'Atlas prépare chaque mois. */
+export interface ManagementContract extends ManagementContractInput {
+  id: number;
+  accountId: number;
+  monthlyFeeCents: number;
+  ended: boolean;
+  /** Prochain mois préparé (AAAA-MM), vide si le contrat est terminé. */
+  nextPeriod: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AccountingApiService {
   private readonly http = inject(HttpClient);
@@ -239,6 +259,18 @@ export class AccountingApiService {
 
   forAccount(accountId: number): Observable<FeeRequest[]> {
     return this.http.get<FeeRequest[]>(`/api/v1/accounts/${accountId}/fee-requests`, silent());
+  }
+
+  managementContracts(accountId: number): Observable<ManagementContract[]> {
+    return this.http.get<ManagementContract[]>(`/api/v1/accounts/${accountId}/management-contracts`, silent());
+  }
+
+  createManagementContract(accountId: number, input: ManagementContractInput): Observable<ManagementContract> {
+    return this.http.post<ManagementContract>(`/api/v1/accounts/${accountId}/management-contracts`, input, silent());
+  }
+
+  updateManagementContract(id: number, input: ManagementContractInput): Observable<ManagementContract> {
+    return this.http.put<ManagementContract>(`/api/v1/management-contracts/${id}`, input, silent());
   }
 
   prepareForAccount(accountId: number, input: { period: string; amountHtCents: number; tvaRate: number }): Observable<FeeRequest> {
