@@ -89,6 +89,7 @@ public class ObservabilityMetricsResponse {
         private Map<String, Long> failuresByChannel;
         private Map<String, Long> failuresByErrorCode;
         private List<TimeSeriesDataPointDto> failureTrend;
+        private Map<String, Map<String, Long>> failureTrendByErrorCode;
         private Double overallFailureRate;
 
         public Map<String, Long> getFailuresByChannel() {
@@ -113,6 +114,16 @@ public class ObservabilityMetricsResponse {
 
         public void setFailureTrend(List<TimeSeriesDataPointDto> failureTrend) {
             this.failureTrend = failureTrend;
+        }
+
+        /** Échecs par code d'erreur, puis par jour (AAAA-MM-JJ) ; les jours sans échec manquent. */
+        public Map<String, Map<String, Long>> getFailureTrendByErrorCode() {
+            return failureTrendByErrorCode;
+        }
+
+        public void setFailureTrendByErrorCode(
+                Map<String, Map<String, Long>> failureTrendByErrorCode) {
+            this.failureTrendByErrorCode = failureTrendByErrorCode;
         }
 
         public Double getOverallFailureRate() {

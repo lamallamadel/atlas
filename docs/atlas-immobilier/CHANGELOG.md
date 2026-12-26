@@ -1,3 +1,10 @@
+# Changelog — v1.12-suivi-des-envois-exact-2026-12-25
+
+**Suivi des envois : le graphique des échecs montre les vrais chiffres.** Aucune migration.
+
+- Les échecs par jour et par code d'erreur sont comptés en base ; le graphique répartissait jusqu'ici les totaux au hasard.
+- Un échec sans code compte aussi (`UNKNOWN`), dans les deux graphiques. Titres et axes en français.
+
 # Changelog — v1.10-score-des-leads-2026-12-25
 
 **Le score des leads a sa page, et ne change plus un statut sans l'accord de l'administrateur.** Migration `V224`.
