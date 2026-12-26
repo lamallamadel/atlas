@@ -3,11 +3,14 @@ package com.example.backend.accounting;
 import com.example.backend.accounting.FeeRequestDtos.FeeRequestView;
 import com.example.backend.accounting.FeeRequestDtos.LineInput;
 import com.example.backend.accounting.FeeRequestDtos.LineView;
+import com.example.backend.accounting.FeeRequestDtos.ManagementRequest;
 import com.example.backend.accounting.FeeRequestDtos.PartyView;
 import com.example.backend.accounting.FeeRequestDtos.PaymentView;
 import com.example.backend.accounting.FeeRequestDtos.PrepareRequest;
 import com.example.backend.accounting.FeeRequestDtos.Share;
 import com.example.backend.accounting.FeeRequestDtos.UpdateRequest;
+import com.example.backend.deals.AccountEntity;
+import com.example.backend.deals.AccountRepository;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MandateEntity;
 import com.example.backend.entity.enums.DossierStatus;
@@ -172,6 +175,98 @@ public class FeeRequestService {
         return created;
     }
 
+    private AccountRepository accounts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAccounts(AccountRepository accounts) {
+        this.accounts = accounts;
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeeRequestView> forAccount(Long accountId) {
+        accounts.findById(accountId)
+                .filter(a -> a.getOrgId().equals(TenantContext.getOrgId()))
+                .orElseThrow(FeeRequestService::noAccount);
+        return requests.findByAccountIdAndDossierIdIsNullOrderByIdDesc(accountId).stream()
+                .limit(LIST_LIMIT)
+                .map(this::view)
+                .toList();
+    }
+
+    /**
+     * Honoraires de gestion d'un mois, facturés au bailleur sans dossier (ADR 0015). Un mois ne se
+     * facture qu'une fois ; sans client indiqué, celui du mois précédent est repris.
+     */
+    @Transactional
+    public FeeRequestView prepareForAccount(Long accountId, ManagementRequest in) {
+        AccountEntity account =
+                accounts.lockById(accountId)
+                        .filter(a -> a.getOrgId().equals(TenantContext.getOrgId()))
+                        .orElseThrow(FeeRequestService::noAccount);
+        if (account.getKind() != AccountEntity.Kind.MANAGEMENT) {
+            throw conflict(
+                    "ACCOUNT_NOT_MANAGEMENT: seul un compte de gestion se facture au mois ; les"
+                            + " autres honoraires se préparent depuis le dossier.");
+        }
+        if (account.getStatus() == AccountEntity.Status.CLOSED) {
+            throw conflict("ACCOUNT_CLOSED: ce compte est clos.");
+        }
+        java.time.YearMonth month;
+        try {
+            month = java.time.YearMonth.parse(in.period());
+        } catch (RuntimeException e) {
+            throw bad("PERIOD_INVALID: mois attendu au format AAAA-MM.");
+        }
+        if (in.amountHtCents() == null || in.amountHtCents() <= 0) {
+            throw bad("AMOUNT_INVALID: montant HT positif attendu.");
+        }
+        int rate = in.tvaRate() == null ? FeeAmounts.DEFAULT_TVA_RATE : in.tvaRate();
+        if (!FeeAmounts.TVA_RATES.contains(rate)) {
+            throw bad("TVA_RATE_INVALID: taux de TVA attendu 0, 7, 10, 14 ou 20 %.");
+        }
+        List<FeeInvoiceRequest> known =
+                requests.findByAccountIdAndDossierIdIsNullOrderByIdDesc(accountId);
+        // Une facture entièrement annulée par un avoir peut être refaite.
+        boolean billed =
+                known.stream()
+                        .filter(r -> r.getKind() == FeeDocumentKind.INVOICE)
+                        .filter(
+                                r ->
+                                        r.getStatus() != FeeRequestStatus.CANCELLED
+                                                && r.getStatus() != FeeRequestStatus.CREDITED)
+                        .anyMatch(r -> month.toString().equals(r.getPeriod()));
+        if (billed) {
+            throw conflict("FEE_PERIOD_EXISTS: ce mois a déjà sa demande de facture.");
+        }
+        FeeInvoiceRequest r =
+                FeeInvoiceRequest.management(account.getOrgId(), accountId, month.toString());
+        r.setBillingParty(
+                in.billingPartyId() != null
+                        ? parties.require(in.billingPartyId())
+                        : known.stream()
+                                .map(FeeInvoiceRequest::getBillingParty)
+                                .filter(java.util.Objects::nonNull)
+                                .findFirst()
+                                .orElse(null));
+        r.replaceLines(
+                List.of(
+                        new FeeInvoiceLine(
+                                "Honoraires de gestion : "
+                                        + month.format(
+                                                java.time.format.DateTimeFormatter.ofPattern(
+                                                        "MMMM yyyy", Locale.FRENCH)),
+                                FeeKind.MANAGEMENT_FEE,
+                                1,
+                                in.amountHtCents(),
+                                rate,
+                                null)));
+        return view(requests.save(r));
+    }
+
+    private static ResponseStatusException noAccount() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Compte introuvable.");
+    }
+
     /** Complète une demande en préparation : client facturé et lignes (EX-CPT-007). */
     @Transactional
     public FeeRequestView update(Long id, UpdateRequest in) {
@@ -310,6 +405,8 @@ public class FeeRequestService {
                 r.title(),
                 r.getLegalNumber() == null ? FeeInvoiceRequest.NOT_AN_INVOICE : null,
                 r.getDossierId(),
+                r.getAccountId(),
+                r.getPeriod(),
                 r.getMandateId(),
                 r.getKind(),
                 r.getCreditedRequestId(),

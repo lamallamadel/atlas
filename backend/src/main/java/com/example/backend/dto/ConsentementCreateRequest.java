@@ -9,8 +9,10 @@ import java.util.Map;
 
 public class ConsentementCreateRequest {
 
-    @NotNull(message = "Dossier ID is required")
+    /** Dossier où l'accord est donné ; sans dossier, {@code contactId} est obligatoire. */
     private Long dossierId;
+
+    private Long contactId;
 
     @NotNull(message = "Channel is required")
     private ConsentementChannel channel;
@@ -26,6 +28,14 @@ public class ConsentementCreateRequest {
     private Map<String, Object> meta;
 
     public ConsentementCreateRequest() {}
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
+    }
 
     public Long getDossierId() {
         return dossierId;

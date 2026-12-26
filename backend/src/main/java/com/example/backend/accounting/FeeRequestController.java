@@ -2,6 +2,7 @@ package com.example.backend.accounting;
 
 import com.example.backend.accounting.FeeRequestDtos.CreditNoteRequest;
 import com.example.backend.accounting.FeeRequestDtos.FeeRequestView;
+import com.example.backend.accounting.FeeRequestDtos.ManagementRequest;
 import com.example.backend.accounting.FeeRequestDtos.PartyInput;
 import com.example.backend.accounting.FeeRequestDtos.PartyView;
 import com.example.backend.accounting.FeeRequestDtos.PaymentRequest;
@@ -59,6 +60,19 @@ public class FeeRequestController {
     public List<FeeRequestView> prepare(
             @PathVariable Long dossierId, @RequestBody(required = false) PrepareRequest body) {
         return requests.prepare(dossierId, body);
+    }
+
+    /** Honoraires de gestion d'un compte, sans dossier. */
+    @GetMapping("/api/v1/accounts/{accountId}/fee-requests")
+    public List<FeeRequestView> forAccount(@PathVariable Long accountId) {
+        return requests.forAccount(accountId);
+    }
+
+    @PostMapping("/api/v1/accounts/{accountId}/fee-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    public FeeRequestView prepareForAccount(
+            @PathVariable Long accountId, @RequestBody ManagementRequest body) {
+        return requests.prepareForAccount(accountId, body);
     }
 
     @GetMapping("/api/v1/fee-requests")

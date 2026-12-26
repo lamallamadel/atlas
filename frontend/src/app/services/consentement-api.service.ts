@@ -20,7 +20,9 @@ export enum ConsentementStatus {
 }
 
 export interface ConsentementCreateRequest {
-  dossierId: number;
+  dossierId?: number;
+  /** Sans dossier : la personne qui a répondu. */
+  contactId?: number;
   channel: ConsentementChannel;
   /** MARKETING (prospection) ou TRANSACTIONNEL (suivi du dossier) ; exigé par l'API. */
   consentType?: string;
@@ -37,7 +39,7 @@ export interface ConsentementUpdateRequest {
 export interface ConsentementResponse {
   id: number;
   orgId: string;
-  dossierId: number;
+  dossierId: number | null;
   channel: ConsentementChannel;
   consentType?: string;
   status: ConsentementStatus;
@@ -116,6 +118,11 @@ export class ConsentementApiService {
     }
 
     return this.http.get<Page<ConsentementResponse>>(this.apiUrl, { params: httpParams });
+  }
+
+  /** Accords et refus d'une personne, tous dossiers confondus. */
+  ofContact(contactId: number): Observable<ConsentementResponse[]> {
+    return this.http.get<ConsentementResponse[]>(this.apiUrl, { params: { contactId } });
   }
 
   getById(id: number): Observable<ConsentementResponse> {

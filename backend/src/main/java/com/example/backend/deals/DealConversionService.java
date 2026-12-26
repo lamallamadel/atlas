@@ -572,6 +572,20 @@ public class DealConversionService {
                         });
     }
 
+    private com.example.backend.repository.ConsentEventRepository consentEvents;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setConsentEvents(com.example.backend.repository.ConsentEventRepository consentEvents) {
+        this.consentEvents = consentEvents;
+    }
+
+    /** Avant de supprimer un dossier : les accords et refus d'une personne connue lui restent. */
+    @Transactional
+    public void keepProofs(Long dossierId) {
+        consentEvents.keepWithoutDossier(dossierId);
+        consents.keepWithoutDossier(dossierId);
+    }
+
     /**
      * Dossier supprimé : son lead jamais converti part avec lui, comme le propriétaire d'un mandat
      * jamais signé.
@@ -588,7 +602,13 @@ public class DealConversionService {
         others.stream().filter(id -> !id.equals(pendingOwner)).forEach(this::deleteIfUnused);
         if (leadId != null) {
             dossiers.flush();
-            leads.findById(leadId).filter(l -> l.getConvertedAt() == null).ifPresent(leads::delete);
+            leads.findById(leadId)
+                    .filter(l -> l.getConvertedAt() == null)
+                    .ifPresent(
+                            l -> {
+                                consents.forgetLead(leadId);
+                                leads.delete(l);
+                            });
         }
     }
 
@@ -638,6 +658,10 @@ public class DealConversionService {
      */
     @Transactional
     public void feesChanged(String orgId, Long dossierId) {
+        if (dossierId == null) {
+            // Honoraires de gestion : le compte vit au-delà d'un mois réglé.
+            return;
+        }
         Dossier dossier =
                 dossiers.findById(dossierId)
                         .filter(d -> d.getOrgId().equals(orgId) && d.getOpportunityId() != null)

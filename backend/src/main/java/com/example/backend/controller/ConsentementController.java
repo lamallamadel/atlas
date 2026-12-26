@@ -101,7 +101,8 @@ public class ConsentementController {
     @Operation(
             summary = "Update consent",
             description =
-                    "Updates an existing consent record. Stores previousStatus, changedBy, and changedAt in meta JSONB field.")
+                    "Updates an existing consent record. Stores previousStatus, changedBy, and"
+                        + " changedAt in meta JSONB field.")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -139,14 +140,20 @@ public class ConsentementController {
     @Operation(
             summary = "List consents",
             description =
-                    "Retrieves a list of consent records filtered by dossier ID and optionally by channel. Results are sorted by updatedAt in descending order (most recent first). Supports pagination via page and size query parameters.")
+                    "Retrieves a list of consent records filtered by dossier ID and optionally by"
+                        + " channel. Results are sorted by updatedAt in descending order (most"
+                        + " recent first). Supports pagination via page and size query parameters.")
     @ApiResponses(
             value = {
                 @ApiResponse(responseCode = "200", description = "Consents retrieved successfully")
             })
     public ResponseEntity<?> list(
-            @Parameter(description = "Filter by dossier ID", required = true) @RequestParam
+            @Parameter(description = "Filter by dossier ID (this or contactId)")
+                    @RequestParam(required = false)
                     Long dossierId,
+            @Parameter(description = "Consents of one contact, all dossiers")
+                    @RequestParam(required = false)
+                    Long contactId,
             @Parameter(description = "Filter by consent channel (optional)")
                     @RequestParam(required = false)
                     ConsentementChannel channel,
@@ -155,6 +162,12 @@ public class ConsentementController {
                     Integer page,
             @Parameter(description = "Page size (optional)") @RequestParam(required = false)
                     Integer size) {
+        if (dossierId == null) {
+            if (contactId == null) {
+                throw new IllegalArgumentException("Dossier ID or contact ID is required");
+            }
+            return ResponseEntity.ok(consentementService.listByContact(contactId));
+        }
         if (page != null || size != null) {
             int pageNumber = page != null ? page : 0;
             int pageSize = size != null ? size : 20;
@@ -174,7 +187,9 @@ public class ConsentementController {
     @Operation(
             summary = "Renew consent",
             description =
-                    "Renews a consent by updating its expiration date (expires_at) to 1 year from now. Logs a CONSENT_RENEWED activity event with previous and new expiration timestamps.")
+                    "Renews a consent by updating its expiration date (expires_at) to 1 year from"
+                        + " now. Logs a CONSENT_RENEWED activity event with previous and new"
+                        + " expiration timestamps.")
     @ApiResponses(
             value = {
                 @ApiResponse(

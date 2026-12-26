@@ -40,7 +40,8 @@ type Panel = 'cancel' | 'credit' | 'payment' | 'party' | null;
             <p class="fr-muted">
               Réf. Atlas {{ r.atlasRef }}
               @if (r.payer) { · payeur : {{ r.payer }}@if (r.sharePercent !== null) { ({{ r.sharePercent }} %) } }
-              @if (showDossier()) { · <a [routerLink]="['/pro/dossiers', r.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ r.dossierId }}</a> }
+              @if (r.period) { · gestion de {{ r.period + '-01' | date: 'MMMM y' : '' : 'fr-FR' }} }
+              @if (showDossier() && r.dossierId) { · <a [routerLink]="['/pro/dossiers', r.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ r.dossierId }}</a> }
             </p>
             @if (r.notice) { <p class="fr-notice">{{ r.notice }}</p> }
             @if (r.issuedAt) { <p class="fr-muted">Émise le {{ r.issuedAt | date: 'd MMMM y' : '' : 'fr-FR' }} par le logiciel comptable.</p> }
@@ -269,7 +270,7 @@ export class FeeRequestCardComponent {
   readonly showDossier = input(false);
   readonly changed = output<FeeRequest>();
 
-  readonly feeKinds: FeeKind[] = ['SALE_COMMISSION', 'RENTAL_COMMISSION', 'FLAT_FEE'];
+  readonly feeKinds: FeeKind[] = ['SALE_COMMISSION', 'RENTAL_COMMISSION', 'FLAT_FEE', 'MANAGEMENT_FEE'];
   readonly methods: PaymentMethod[] = ['TRANSFER', 'CHECK', 'CARD_TERMINAL', 'CASH'];
   readonly tvaRates = TVA_RATES;
   readonly feeKindLabel = FEE_KIND_LABEL;

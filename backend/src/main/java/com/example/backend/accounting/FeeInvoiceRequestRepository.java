@@ -7,6 +7,9 @@ public interface FeeInvoiceRequestRepository extends JpaRepository<FeeInvoiceReq
 
     List<FeeInvoiceRequest> findByDossierIdOrderByIdAsc(Long dossierId);
 
+    /** Honoraires de gestion d'un compte, du plus récent au plus ancien. */
+    List<FeeInvoiceRequest> findByAccountIdAndDossierIdIsNullOrderByIdDesc(Long accountId);
+
     List<FeeInvoiceRequest> findByCreditedRequestId(Long creditedRequestId);
 
     List<FeeInvoiceRequest> findByOrgIdAndStatusIn(

@@ -142,6 +142,10 @@ public final class FeeRequestDtos {
             String email,
             String phone) {}
 
+    /** Honoraires de gestion d'un mois : {@code period} au format AAAA-MM. */
+    public record ManagementRequest(
+            String period, Long amountHtCents, Integer tvaRate, Long billingPartyId) {}
+
     /**
      * Une demande telle que l'écran la montre. {@code title} est « Demande n° … » et {@code notice}
      * « Demande de facture, ne vaut pas facture » tant que le logiciel n'a pas rendu de numéro.
@@ -152,6 +156,8 @@ public final class FeeRequestDtos {
             String title,
             String notice,
             Long dossierId,
+            Long accountId,
+            String period,
             Long mandateId,
             FeeDocumentKind kind,
             Long creditedRequestId,

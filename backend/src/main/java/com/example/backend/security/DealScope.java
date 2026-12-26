@@ -46,22 +46,23 @@ public final class DealScope {
 
     private static final String CONTACT_LEADS =
             "SELECT 1 FROM dossier dsf JOIN lead dsl ON dsl.id = dsf.lead_id WHERE dsl.contact_id ="
-                    + " {alias}.id";
+                    + " dsk.id";
 
     private static final String CONTACT_DEALS =
             "SELECT 1 FROM dossier dsf JOIN contact_opportunity dsc ON dsc.opportunity_id ="
-                    + " dsf.opportunity_id WHERE dsc.contact_id = {alias}.id";
+                    + " dsf.opportunity_id WHERE dsc.contact_id = dsk.id";
 
     /** Propriétaire d'un mandat, connu avant que l'affaire existe. */
     private static final String CONTACT_MANDATES =
-            "SELECT 1 FROM dossier dsf WHERE dsf.contact_id = {alias}.id";
+            "SELECT 1 FROM dossier dsf WHERE dsf.contact_id = dsk.id";
 
     /** Personne ajoutée à un dossier, même avant sa qualification. */
     private static final String CONTACT_PARTIES =
             "SELECT 1 FROM dossier dsf JOIN partie_prenante dsp ON dsp.dossier_id = dsf.id WHERE"
-                    + " dsp.contact_id = {alias}.id";
+                    + " dsp.contact_id = dsk.id";
 
-    public static final String CONTACT =
+    /** Contact {@code dsk} : un de ses dossiers est visible, ou il n'en a aucun. */
+    private static final String CONTACT_VISIBLE =
             "(EXISTS ("
                     + CONTACT_LEADS
                     + VISIBLE
@@ -83,6 +84,11 @@ public final class DealScope {
                     + ") AND NOT EXISTS ("
                     + CONTACT_PARTIES
                     + ")))";
+
+    private static final String CONTACT_BY_ID =
+            "EXISTS (SELECT 1 FROM contact dsk WHERE " + CONTACT_VISIBLE + " AND dsk.id = ";
+
+    public static final String CONTACT = CONTACT_BY_ID + "{alias}.id)";
 
     private static final String CUSTOMER_DEALS =
             "SELECT 1 FROM dossier dsf JOIN account dsa ON dsa.opportunity_id = dsf.opportunity_id"
@@ -107,24 +113,63 @@ public final class DealScope {
                     + CUSTOMER_DEALS
                     + " = {alias}.customer_id))";
 
+    private static final String BY_DOSSIER = "EXISTS (SELECT 1 FROM dossier dsf WHERE dsf.id = ";
+
     /**
-     * Consentement : visible avec son dossier, ou parce qu'il vient d'une personne qui a un dossier
-     * visible. Un refus donné chez un collègue doit bloquer l'envoi, même pour un agent restreint.
+     * Consentement : visible avec son dossier, ou avec la personne qui l'a donné. Un refus donné
+     * chez un collègue doit bloquer l'envoi, même pour un agent restreint.
      */
     public static final String CONSENT =
-            "(EXISTS (SELECT 1 FROM dossier dsf WHERE dsf.id = {alias}.dossier_id"
+            "("
+                    + BY_DOSSIER
+                    + "{alias}.dossier_id"
                     + VISIBLE
-                    + ") OR EXISTS (SELECT 1 FROM dossier dsf WHERE dsf.contact_id ="
-                    + " {alias}.contact_id"
+                    + ") OR "
+                    + CONTACT_BY_ID
+                    + "{alias}.contact_id))";
+
+    /** Journal d'un consentement : avec son dossier ; sans dossier, avec la personne. */
+    public static final String CONSENT_EVENT =
+            "("
+                    + BY_DOSSIER
+                    + "{alias}.dossier_id"
                     + VISIBLE
-                    + ") OR EXISTS (SELECT 1 FROM dossier dsf JOIN lead dsl ON dsl.id = dsf.lead_id"
-                    + " WHERE dsl.contact_id = {alias}.contact_id"
+                    + ") OR ({alias}.dossier_id IS NULL AND EXISTS (SELECT 1 FROM consentement dse"
+                    + " WHERE dse.id = {alias}.consentement_id AND "
+                    + CONTACT_BY_ID
+                    + "dse.contact_id))))";
+
+    private static final String ACCOUNT_VISIBLE =
+            "(EXISTS ("
+                    + BY_OPPORTUNITY
+                    + " = dsa.opportunity_id"
                     + VISIBLE
-                    + ") OR EXISTS (SELECT 1 FROM dossier dsf JOIN contact_opportunity dsc ON"
-                    + " dsc.opportunity_id = dsf.opportunity_id WHERE dsc.contact_id ="
-                    + " {alias}.contact_id"
+                    + ") OR NOT EXISTS ("
+                    + BY_OPPORTUNITY
+                    + " = dsa.opportunity_id))";
+
+    /** Demande de facture : avec son dossier ; sans dossier, avec son compte. */
+    public static final String FEE_REQUEST =
+            "("
+                    + BY_DOSSIER
+                    + "{alias}.dossier_id"
                     + VISIBLE
-                    + "))";
+                    + ") OR ({alias}.dossier_id IS NULL AND EXISTS (SELECT 1 FROM account dsa WHERE"
+                    + " dsa.id = {alias}.account_id AND "
+                    + ACCOUNT_VISIBLE
+                    + ")))";
+
+    /** Ligne ou règlement : porte {@code request_id}. */
+    public static final String FEE_CHILD =
+            "("
+                    + BY_DOSSIER
+                    + "{alias}.dossier_id"
+                    + VISIBLE
+                    + ") OR ({alias}.dossier_id IS NULL AND EXISTS (SELECT 1 FROM"
+                    + " fee_invoice_request dsr JOIN account dsa ON dsa.id = dsr.account_id WHERE"
+                    + " dsr.id = {alias}.request_id AND "
+                    + ACCOUNT_VISIBLE
+                    + ")))";
 
     private DealScope() {}
 }

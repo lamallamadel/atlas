@@ -3,6 +3,7 @@ package com.example.backend.entity;
 import com.example.backend.entity.enums.ConsentementChannel;
 import com.example.backend.entity.enums.ConsentementStatus;
 import com.example.backend.entity.enums.ConsentementType;
+import com.example.backend.security.DealScope;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -16,7 +17,7 @@ import org.hibernate.type.SqlTypes;
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
 @Filter(
         name = DossierScope.FILTER,
-        condition = DossierScope.CHILD_CONDITION,
+        condition = DealScope.CONSENT_EVENT,
         deduceAliasInjectionPoints = false)
 public class ConsentEventEntity {
 
@@ -28,7 +29,7 @@ public class ConsentEventEntity {
     @Column(name = "org_id", nullable = false, updatable = false)
     private String orgId;
 
-    @Column(name = "dossier_id", nullable = false, updatable = false)
+    @Column(name = "dossier_id", updatable = false)
     private Long dossierId;
 
     @Column(name = "consentement_id", nullable = false, updatable = false)
