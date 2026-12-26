@@ -15,7 +15,9 @@ import com.example.backend.people.LeadRepository;
 import com.example.backend.people.PhoneNumbers;
 import com.example.backend.people.SocieteRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.security.AccessPolicy;
+import com.example.backend.security.DossierScope;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
@@ -185,7 +187,11 @@ public class PeopleService {
             ContactView contact,
             CompanyService.CompanyView company,
             List<DossierLine> dossiers,
-            List<CustomerView> customers) {}
+            List<CustomerView> customers,
+            List<RolePeriod> roles) {}
+
+    /** Rôle d'un contact dans un dossier ; {@code to} vide : toujours en cours. */
+    public record RolePeriod(Long dossierId, String role, LocalDateTime from, LocalDateTime to) {}
 
     public record CampaignRef(Long id, String name) {}
 
@@ -204,6 +210,30 @@ public class PeopleService {
 
     public record PageView<T>(
             List<T> content, int page, int size, long totalElements, int totalPages) {}
+
+    private PartiePrenanteRepository parties;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setParties(PartiePrenanteRepository parties) {
+        this.parties = parties;
+    }
+
+    private List<RolePeriod> rolesOf(Long contactId) {
+        String only = DossierScope.isRestricted() ? DossierScope.userId() : null;
+        return parties.rolesOf(org(), contactId, only).stream()
+                .map(
+                        r ->
+                                new RolePeriod(
+                                        ((Number) r[0]).longValue(),
+                                        (String) r[1],
+                                        time(r[2]),
+                                        time(r[3])))
+                .toList();
+    }
+
+    private static LocalDateTime time(Object v) {
+        return v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) v;
+    }
 
     private final DossierRepository dossiers;
     private final LeadRepository leads;
@@ -271,7 +301,8 @@ public class PeopleService {
                                 .map(CompanyService.CompanyView::of)
                                 .orElse(null),
                 dossiers.findByContact(org(), id).stream().map(DossierLine::of).toList(),
-                customerViews(customers.findAllById(customerIds)));
+                customerViews(customers.findAllById(customerIds)),
+                rolesOf(id));
     }
 
     /** Champ absent : inchangé ; vide : effacé. Le nom affiché ne peut pas être effacé. */
@@ -369,7 +400,7 @@ public class PeopleService {
         Long mainId =
                 !links.isEmpty()
                         ? links.get(0).getContactId()
-                        : lead == null ? null : lead.getContactId();
+                        : lead == null ? d.getContactId() : lead.getContactId();
         Map<Long, ContactEntity> known =
                 contacts
                         .findAllById(
@@ -465,13 +496,6 @@ public class PeopleService {
     public DealView chooseContact(Long dossierId, Long contactId) {
         Dossier d = requireDossier(dossierId);
         ContactEntity chosen = requireContact(contactId);
-        if (d.getLeadId() == null
-                && d.getOpportunityId() == null
-                && DealConversionService.isMandate(d)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Le contact d'un mandat se choisit une fois le mandat signé.");
-        }
         if (chosen.isConfidential() || conversion.isConfidential(d)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,

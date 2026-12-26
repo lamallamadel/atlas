@@ -1,7 +1,7 @@
 <ds-dialog-header (close)="onCancel()">
   <div style="display: flex; align-items: center; gap: 12px;">
     <ds-icon name="user" [size]="24" aria-hidden="true"></ds-icon>
-    <span>{{ isEditMode ? 'Modifier' : 'Ajouter' }} une partie prenante</span>
+    <span>{{ isEditMode ? 'Modifier' : 'Ajouter' }} une personne du dossier</span>
   </div>
 </ds-dialog-header>
 
@@ -14,6 +14,11 @@
       prefixIcon="user"
       [required]="true">
     </ds-select>
+
+    @if (!isEditMode) {
+      <app-record-picker label="Personne déjà connue" action="Choisir" [search]="searchContact" (picked)="choose($event)"></app-record-picker>
+      <p class="pro-muted">Ou saisissez une nouvelle personne : elle rejoint vos contacts.</p>
+    }
 
     <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
       <ds-input

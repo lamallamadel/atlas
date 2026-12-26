@@ -866,8 +866,14 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  partyName(p: PartiePrenanteResponse): string {
+    return p.name || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.phone || p.email || 'Sans nom';
+  }
+
   openPartiePrenanteDialog(partie?: PartiePrenanteResponse): void {
-    const dialogData = partie ? { id: partie.id, role: partie.role, firstName: partie.firstName || '', lastName: partie.lastName || '', phone: partie.phone || '', email: partie.email || '' } : null;
+    // Une fiche connue par son seul nom complet : le premier mot fait office de prénom.
+    const [first, ...rest] = (partie?.name ?? '').split(' ');
+    const dialogData = partie ? { id: partie.id, role: partie.role, firstName: partie.firstName || first, lastName: partie.lastName || rest.join(' '), phone: partie.phone || '', email: partie.email || '' } : null;
     const dialogRef = this.dsDialogService.open<PartiePrenanteFormData>(PartiePrenanteFormDialogComponent, { width: '500px', data: dialogData });
     dialogRef.closed.subscribe((result: PartiePrenanteFormData | undefined) => {
       if (result) {
@@ -895,8 +901,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   deletePartie(partie: PartiePrenanteResponse): void {
     const dialogRef = this.dsDialogService.open<boolean>(ConfirmDeleteDialogComponent, {
       data: {
-        title: 'Supprimer la partie prenante',
-        message: `Voulez-vous vraiment supprimer ${partie.firstName} ${partie.lastName} ?`
+        title: 'Retirer du dossier',
+        message: `Retirer ${this.partyName(partie)} de ce dossier ? Sa fiche contact et l’historique de son rôle sont gardés.`
       }
     });
 
@@ -904,7 +910,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       if (confirmed) {
         this.partiePrenanteApiService.delete(partie.id).subscribe({
           next: () => {
-            this.toastService.success('Partie prenante supprimée');
+            this.toastService.success('Personne retirée du dossier');
             this.loadDossier();
           },
           error: (err) => {

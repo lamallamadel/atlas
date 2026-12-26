@@ -25,7 +25,9 @@ public interface ConsentementRepository extends JpaRepository<ConsentementEntity
             " (c.dossier.id = :dossierId OR c.contactId IN (SELECT l.contactId FROM LeadEntity l,"
                 + " Dossier dl WHERE dl.id = :dossierId AND l.id = dl.leadId) OR c.contactId IN"
                 + " (SELECT o.contactId FROM ContactOpportunityEntity o, Dossier dm WHERE dm.id ="
-                + " :dossierId AND o.opportunityId = dm.opportunityId AND o.role = 'OWNER')) ";
+                + " :dossierId AND o.opportunityId = dm.opportunityId AND o.role = 'OWNER') OR"
+                + " c.contactId IN (SELECT dc.contactId FROM Dossier dc WHERE dc.id = :dossierId))"
+                + " ";
 
     @Query("SELECT c FROM ConsentementEntity c WHERE" + FOR_PERSON_OF_DOSSIER)
     List<ConsentementEntity> findByDossierId(@Param("dossierId") Long dossierId);

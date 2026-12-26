@@ -186,7 +186,7 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
 
     private int dossiersWithPhone(String org, String phone) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM dossier WHERE org_id = ? AND lead_phone LIKE ?",
+                "SELECT COUNT(*) FROM lead WHERE org_id = ? AND phone LIKE ?",
                 Integer.class,
                 org,
                 "%" + phone.substring(phone.length() - 9));
@@ -256,7 +256,8 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
                 .contains("*nouveau*");
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM assistant_conversation WHERE org_id = ? AND user_id = 'nadia'",
+                                "SELECT COUNT(*) FROM assistant_conversation WHERE org_id = ? AND"
+                                        + " user_id = 'nadia'",
                                 Integer.class,
                                 A))
                 .isEqualTo(1);
@@ -273,7 +274,8 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
         receive(A, NADIA_PHONE, "Et ensuite ?");
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM assistant_conversation WHERE org_id = ? AND user_id = 'nadia'",
+                                "SELECT COUNT(*) FROM assistant_conversation WHERE org_id = ? AND"
+                                        + " user_id = 'nadia'",
                                 Integer.class,
                                 A))
                 .isEqualTo(1);
@@ -301,7 +303,8 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
         String last = body(sentTo(A, "+" + NADIA_PHONE).getLast());
         assertThat(last)
                 .contains(
-                        "Une carte attend votre confirmation dans Atlas : http://localhost:4200/pro/assistant?conversation=");
+                        "Une carte attend votre confirmation dans Atlas :"
+                                + " http://localhost:4200/pro/assistant?conversation=");
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM task WHERE org_id = ?", Integer.class, A))
@@ -373,7 +376,8 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
         verify(brain, never()).turn(any());
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM assistant_whatsapp_event WHERE org_id = ? AND kind = 'PAGE_ENVOYEE'",
+                                "SELECT COUNT(*) FROM assistant_whatsapp_event WHERE org_id = ? AND"
+                                        + " kind = 'PAGE_ENVOYEE'",
                                 Integer.class,
                                 A))
                 .isEqualTo(1);

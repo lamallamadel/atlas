@@ -55,8 +55,9 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
     private List<Map<String, Object>> dossiers(String org) {
         entityManager.flush();
         return jdbc.queryForList(
-                "SELECT id, lead_name, lead_phone, lead_email, case_type, status, status_code,"
-                        + " assigned_to, score FROM dossier WHERE org_id = ? ORDER BY lead_name",
+                "SELECT d.id, l.name AS lead_name, l.phone AS lead_phone, l.email AS lead_email,"
+                    + " case_type, status, status_code, assigned_to, score FROM dossier d JOIN lead"
+                    + " l ON l.id = d.lead_id WHERE d.org_id = ? ORDER BY l.name",
                 org);
     }
 
@@ -67,7 +68,8 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
                         "AGENT",
                         "leads.csv",
                         HEADER
-                                + "Nadia Alami,+212600000001,nadia@exemple.ma,web,Salon,Appeler,40\n"
+                                + "Nadia"
+                                + " Alami,+212600000001,nadia@exemple.ma,web,Salon,Appeler,40\n"
                                 + "Karim Benali,+212600000002,,phone,,,\n")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.successCount").value(2))
@@ -82,7 +84,8 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
             Long id = ((Number) d.get("id")).longValue();
             assertThat(
                             jdbc.queryForObject(
-                                    "SELECT COUNT(*) FROM dossier_status_history WHERE dossier_id = ?",
+                                    "SELECT COUNT(*) FROM dossier_status_history WHERE dossier_id ="
+                                            + " ?",
                                     Integer.class,
                                     id))
                     .as("historique de création")

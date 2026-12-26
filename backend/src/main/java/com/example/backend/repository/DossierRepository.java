@@ -46,12 +46,14 @@ public interface DossierRepository
             @Param("q") String q,
             Pageable pageable);
 
-    /** Dossiers d'un contact, par son lead ou par son affaire (ADR 0015). */
+    boolean existsByContactId(Long contactId);
+
+    /** Dossiers d'un contact, par son lead, son affaire ou son mandat (ADR 0015). */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
                     + " LeadEntity l WHERE l.contactId = :contactId) OR d.opportunityId IN (SELECT"
                     + " o.opportunityId FROM ContactOpportunityEntity o WHERE o.contactId ="
-                    + " :contactId)) ORDER BY d.createdAt DESC")
+                    + " :contactId) OR d.contactId = :contactId) ORDER BY d.createdAt DESC")
     List<Dossier> findByContact(@Param("orgId") String orgId, @Param("contactId") Long contactId);
 
     /**
@@ -98,23 +100,29 @@ public interface DossierRepository
             String orgId, java.util.Collection<DossierStatus> statuses);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.status NOT IN"
+            "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
+                    + " WHERE l.phone = :phone) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
+                    + " WHERE c.phone = :phone AND c.confidential = FALSE)) AND d.status NOT IN"
                     + " :excludedStatuses")
     List<Dossier> findByLeadPhoneAndStatusNotIn(
             @Param("phone") String phone,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d WHERE d.leadPhone = :phone AND d.orgId = :orgId AND"
-                    + " d.status NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
+                + " WHERE l.phone = :phone) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
+                + " WHERE c.phone = :phone AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
+                + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
             @Param("phone") String phone,
             @Param("orgId") String orgId,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d WHERE d.leadEmail = :email AND d.orgId = :orgId AND"
-                    + " d.status NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
+                + " WHERE l.email = :email) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
+                + " WHERE c.email = :email AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
+                + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadEmailAndOrgIdAndStatusNotIn(
             @Param("email") String email,
             @Param("orgId") String orgId,

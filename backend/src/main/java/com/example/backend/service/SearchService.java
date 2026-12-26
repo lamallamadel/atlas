@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.deals.DossierIdentity;
 import com.example.backend.dto.SearchResponseDto;
 import com.example.backend.dto.SearchResultDto;
 import com.example.backend.entity.Annonce;
@@ -235,11 +236,14 @@ public class SearchService {
         if (query != null && !query.isBlank()) {
             sql.append(" AND (");
             sql.append(
-                    "to_tsvector('simple', COALESCE(a.title, '')) @@ plainto_tsquery('simple', :query)");
+                    "to_tsvector('simple', COALESCE(a.title, '')) @@ plainto_tsquery('simple',"
+                            + " :query)");
             sql.append(
-                    " OR to_tsvector('simple', COALESCE(a.description, '')) @@ plainto_tsquery('simple', :query)");
+                    " OR to_tsvector('simple', COALESCE(a.description, '')) @@"
+                            + " plainto_tsquery('simple', :query)");
             sql.append(
-                    " OR to_tsvector('simple', COALESCE(a.address, '')) @@ plainto_tsquery('simple', :query)");
+                    " OR to_tsvector('simple', COALESCE(a.address, '')) @@"
+                            + " plainto_tsquery('simple', :query)");
             sql.append(")");
         }
 
@@ -288,14 +292,17 @@ public class SearchService {
 
     private List<Dossier> searchDossiersPostgres(
             String query, Map<String, Object> filters, int page, int size) {
-        StringBuilder sql = new StringBuilder("SELECT d.* FROM dossier d WHERE d.org_id = :orgId");
+        StringBuilder sql = new StringBuilder("SELECT d.id FROM dossier d WHERE d.org_id = :orgId");
 
         if (query != null && !query.isBlank()) {
             sql.append(" AND (");
             sql.append(
-                    "to_tsvector('simple', COALESCE(d.lead_name, '')) @@ plainto_tsquery('simple', :query)");
+                    "to_tsvector('simple', COALESCE("
+                            + DossierIdentity.of(DossierIdentity.NAME, "d")
+                            + ", '')) @@ plainto_tsquery('simple', :query)");
             sql.append(
-                    " OR to_tsvector('simple', COALESCE(d.notes, '')) @@ plainto_tsquery('simple', :query)");
+                    " OR to_tsvector('simple', COALESCE(d.notes, '')) @@ plainto_tsquery('simple',"
+                            + " :query)");
             sql.append(")");
         }
 
@@ -317,7 +324,7 @@ public class SearchService {
         sql.append(" LIMIT :limit OFFSET :offset");
 
         jakarta.persistence.Query nativeQuery =
-                entityManager.createNativeQuery(sql.toString(), Dossier.class);
+                entityManager.createNativeQuery(sql.toString(), Long.class);
         nativeQuery.setParameter("orgId", TenantContext.getOrgId());
 
         if (query != null && !query.isBlank()) {
@@ -341,8 +348,12 @@ public class SearchService {
         nativeQuery.setParameter("offset", page * size);
 
         @SuppressWarnings("unchecked")
-        List<Dossier> results = nativeQuery.getResultList();
-        return results;
+        List<Long> ids = nativeQuery.getResultList();
+        // Lus ensuite comme des dossiers : leur identité est un champ calculé, absent du SQL natif.
+        return ids.stream()
+                .map(id -> entityManager.find(Dossier.class, id))
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 
     private List<SearchResultDto> convertAnnoncesToResults(List<Annonce> annonces) {

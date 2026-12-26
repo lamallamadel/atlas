@@ -79,7 +79,7 @@ class LegacyInboundRoutesBackendE2ETest extends BaseBackendE2ETest {
         Thread.sleep(1500);
         Integer created =
                 jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM dossier WHERE lead_phone = ?", Integer.class, PHONE);
+                        "SELECT COUNT(*) FROM lead WHERE phone = ?", Integer.class, PHONE);
         assertThat(created).as("dossier créé par une autre agence").isZero();
     }
 

@@ -88,18 +88,24 @@ public final class DataInvariants {
                             "SELECT i.number FROM agency_invoice i WHERE i.amount_ttc_cents <>"
                                     + " i.amount_ht_cents + i.tva_cents"),
                     new Rule(
+                            "dossier-avec-personne",
+                            "un dossier a un lead ; un mandat n'en a pas (ADR 0015)",
+                            "SELECT id FROM dossier WHERE (lead_id IS NULL) <>"
+                                    + " (COALESCE(case_type, '') IN ('CRM_MANDATE_SALE',"
+                                    + " 'CRM_MANDATE_RENT'))"),
+                    new Rule(
                             "espace-client-meme-agence",
                             "liens, messages, demandes et avis de l'espace client sont dans"
                                     + " l'agence du dossier",
-                            "SELECT 'lien ' || t.id FROM client_auth_token t JOIN dossier d ON d.id ="
-                                    + " t.dossier_id WHERE d.org_id <> t.org_id UNION ALL SELECT"
-                                    + " 'message ' || m.id FROM client_secure_message m JOIN dossier"
-                                    + " d ON d.id = m.dossier_id WHERE d.org_id <> m.org_id UNION ALL"
-                                    + " SELECT 'demande ' || r.id FROM client_appointment_request r"
-                                    + " JOIN dossier d ON d.id = r.dossier_id WHERE d.org_id <>"
-                                    + " r.org_id UNION ALL SELECT 'avis ' || s.id FROM"
-                                    + " client_satisfaction_survey s JOIN dossier d ON d.id ="
-                                    + " s.dossier_id WHERE d.org_id <> s.org_id"),
+                            "SELECT 'lien ' || t.id FROM client_auth_token t JOIN dossier d ON d.id"
+                                + " = t.dossier_id WHERE d.org_id <> t.org_id UNION ALL SELECT"
+                                + " 'message ' || m.id FROM client_secure_message m JOIN dossier d"
+                                + " ON d.id = m.dossier_id WHERE d.org_id <> m.org_id UNION ALL"
+                                + " SELECT 'demande ' || r.id FROM client_appointment_request r"
+                                + " JOIN dossier d ON d.id = r.dossier_id WHERE d.org_id <>"
+                                + " r.org_id UNION ALL SELECT 'avis ' || s.id FROM"
+                                + " client_satisfaction_survey s JOIN dossier d ON d.id ="
+                                + " s.dossier_id WHERE d.org_id <> s.org_id"),
                     new Rule(
                             "espace-client-demande-acceptee",
                             "une demande de rendez-vous acceptée pointe un rendez-vous du dossier",

@@ -5,6 +5,7 @@ import com.example.backend.billing.AgencySubscriptionRepository;
 import com.example.backend.billing.BillingPeriod;
 import com.example.backend.billing.InvoicePaidEvent;
 import com.example.backend.billing.SubscriptionStatus;
+import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.repository.OrganizationRepository;
 import java.security.SecureRandom;
@@ -33,11 +34,20 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Attributions du parrainage (SF-14) : création depuis une demande de démo (lien ou code), règles
- * d'exclusion (R-PAR-01, R-PAR-03), rattachement à l'agence créée avec l'essai prolongé
- * (R-PAR-11), qualification par les paiements (R-PAR-04) et tâche quotidienne.
+ * d'exclusion (R-PAR-01, R-PAR-03), rattachement à l'agence créée avec l'essai prolongé (R-PAR-11),
+ * qualification par les paiements (R-PAR-04) et tâche quotidienne.
  */
 @Service
 public class ReferralAttributionService {
+
+    private static final String DEMO_REQUESTS =
+            "SELECT * FROM (SELECT d.id, d.case_type, d.status_code, d.created_at, "
+                    + DossierIdentity.of(DossierIdentity.NAME, "d")
+                    + " AS lead_name, "
+                    + DossierIdentity.of(DossierIdentity.EMAIL, "d")
+                    + " AS lead_email, "
+                    + DossierIdentity.of(DossierIdentity.PHONE, "d")
+                    + " AS lead_phone FROM dossier d) demo";
 
     private static final Logger log = LoggerFactory.getLogger(ReferralAttributionService.class);
 
@@ -157,7 +167,10 @@ public class ReferralAttributionService {
         try {
             recordLead(lead);
         } catch (RuntimeException e) {
-            log.warn("Parrainage non enregistré pour la demande {} : {}", lead.dossierId(), e.getMessage());
+            log.warn(
+                    "Parrainage non enregistré pour la demande {} : {}",
+                    lead.dossierId(),
+                    e.getMessage());
         }
     }
 
@@ -186,7 +199,10 @@ public class ReferralAttributionService {
         a.setLeadName(lead.name());
         a.setLeadEmail(lead.email());
         a.setLeadPhone(lead.phone());
-        a.setSource(lead.fromLink() ? Referral.AttributionSource.LIEN : Referral.AttributionSource.CODE);
+        a.setSource(
+                lead.fromLink()
+                        ? Referral.AttributionSource.LIEN
+                        : Referral.AttributionSource.CODE);
         a.setFirstClickAt(firstClick(lead.clickedAtEpochMillis()));
         a.setStatus(Referral.AttributionStatus.EN_ATTENTE);
         applySignals(a, partner, signalsBeforeAgency(a, partner));
@@ -319,12 +335,16 @@ public class ReferralAttributionService {
 
     static boolean sameValue(String value, List<String> others) {
         String v = digitsAndLetters(value);
-        return v != null && others.stream().map(ReferralAttributionService::digitsAndLetters).anyMatch(v::equals);
+        return v != null
+                && others.stream()
+                        .map(ReferralAttributionService::digitsAndLetters)
+                        .anyMatch(v::equals);
     }
 
     static boolean samePhone(String phone, List<String> others) {
         String v = lastDigits(phone);
-        return v != null && others.stream().map(ReferralAttributionService::lastDigits).anyMatch(v::equals);
+        return v != null
+                && others.stream().map(ReferralAttributionService::lastDigits).anyMatch(v::equals);
     }
 
     boolean sameDomain(String email, List<String> others) {
@@ -374,8 +394,7 @@ public class ReferralAttributionService {
         }
         return jdbc
                 .query(
-                        "SELECT id, lead_name, lead_email, lead_phone, status_code, created_at FROM"
-                                + " dossier WHERE id = ? AND case_type = 'CRM_LEAD_B2B_DEMO'",
+                        DEMO_REQUESTS + " WHERE id = ? AND case_type = 'CRM_LEAD_B2B_DEMO'",
                         (rs, i) ->
                                 new DemoRequest(
                                         rs.getLong("id"),
@@ -385,8 +404,7 @@ public class ReferralAttributionService {
                                         rs.getString("status_code"),
                                         rs.getTimestamp("created_at") == null
                                                 ? null
-                                                : rs.getTimestamp("created_at")
-                                                        .toLocalDateTime()),
+                                                : rs.getTimestamp("created_at").toLocalDateTime()),
                         dossierId)
                 .stream()
                 .findFirst();
@@ -396,34 +414,32 @@ public class ReferralAttributionService {
     @Transactional(readOnly = true)
     public List<DemoRequest> demoRequests(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        return jdbc
-                .query(
-                        "SELECT id, lead_name, lead_email, lead_phone, status_code, created_at FROM"
-                                + " dossier WHERE case_type = 'CRM_LEAD_B2B_DEMO' AND (? = '' OR"
-                                + " LOWER(lead_name) LIKE ? OR LOWER(lead_email) LIKE ?) ORDER BY"
-                                + " created_at DESC LIMIT 50",
-                        (rs, i) ->
-                                new DemoRequest(
-                                        rs.getLong("id"),
-                                        rs.getString("lead_name"),
-                                        rs.getString("lead_email"),
-                                        rs.getString("lead_phone"),
-                                        rs.getString("status_code"),
-                                        rs.getTimestamp("created_at") == null
-                                                ? null
-                                                : rs.getTimestamp("created_at")
-                                                        .toLocalDateTime()),
-                        q,
-                        "%" + q + "%",
-                        "%" + q + "%");
+        return jdbc.query(
+                DEMO_REQUESTS
+                        + " WHERE case_type = 'CRM_LEAD_B2B_DEMO' AND (? = '' OR"
+                        + " LOWER(lead_name) LIKE ? OR LOWER(lead_email) LIKE ?) ORDER BY"
+                        + " created_at DESC LIMIT 50",
+                (rs, i) ->
+                        new DemoRequest(
+                                rs.getLong("id"),
+                                rs.getString("lead_name"),
+                                rs.getString("lead_email"),
+                                rs.getString("lead_phone"),
+                                rs.getString("status_code"),
+                                rs.getTimestamp("created_at") == null
+                                        ? null
+                                        : rs.getTimestamp("created_at").toLocalDateTime()),
+                q,
+                "%" + q + "%",
+                "%" + q + "%");
     }
 
     // ── Rattachement à l'agence créée ────────────────────────────────────────
 
     /**
      * L'agence filleule est créée : l'attribution y est rattachée, les exclusions sont vérifiées,
-     * et l'essai passe à {@code referee-trial-days} jours depuis la création de l'agence s'il
-     * n'est pas déjà plus long (R-PAR-11).
+     * et l'essai passe à {@code referee-trial-days} jours depuis la création de l'agence s'il n'est
+     * pas déjà plus long (R-PAR-11).
      */
     @Transactional
     public ReferralAttributionEntity link(ReferralAttributionEntity a, String orgId) {
@@ -539,25 +555,32 @@ public class ReferralAttributionService {
         Map<String, List<OrganizationEntity>> byEmail = new java.util.HashMap<>();
         for (OrganizationEntity o : organizations.findAll()) {
             if (isAgency(o) && o.getContactEmail() != null) {
-                byEmail.computeIfAbsent(o.getContactEmail().toLowerCase(Locale.ROOT), k -> new ArrayList<>())
+                byEmail.computeIfAbsent(
+                                o.getContactEmail().toLowerCase(Locale.ROOT),
+                                k -> new ArrayList<>())
                         .add(o);
             }
         }
         for (ReferralAttributionEntity a :
-                attributions.findByStatusOrderByCreatedAtDesc(Referral.AttributionStatus.EN_ATTENTE)) {
+                attributions.findByStatusOrderByCreatedAtDesc(
+                        Referral.AttributionStatus.EN_ATTENTE)) {
             if (a.getReferredOrgId() == null) {
                 Optional<OrganizationEntity> match =
                         a.getLeadEmail() == null
                                 ? Optional.empty()
                                 : byEmail
                                         .getOrDefault(
-                                                a.getLeadEmail().toLowerCase(Locale.ROOT), List.of())
+                                                a.getLeadEmail().toLowerCase(Locale.ROOT),
+                                                List.of())
                                         .stream()
                                         .filter(
                                                 o ->
                                                         o.getCreatedAt() == null
                                                                 || !o.getCreatedAt()
-                                                                        .isBefore(a.getCreatedAt().minusDays(1)))
+                                                                        .isBefore(
+                                                                                a.getCreatedAt()
+                                                                                        .minusDays(
+                                                                                                1)))
                                         .findFirst();
                 if (match.isPresent()) {
                     try {

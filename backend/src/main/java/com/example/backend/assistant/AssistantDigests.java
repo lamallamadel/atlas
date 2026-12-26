@@ -1,5 +1,6 @@
 package com.example.backend.assistant;
 
+import com.example.backend.deals.DossierIdentity;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +23,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class AssistantDigests {
+
+    private static final String CLIENT = DossierIdentity.of(DossierIdentity.NAME, "d");
 
     /** Une page prête à envoyer ; {@code text} au format des réponses (gras, listes, liens). */
     public record Digest(String title, String text, boolean empty) {}
@@ -88,8 +91,8 @@ public class AssistantDigests {
     public List<Long> appointmentsStarting(
             String orgId, String userId, LocalDateTime from, LocalDateTime to) {
         return jdbc.queryForList(
-                "SELECT id FROM appointment WHERE org_id = ? AND assigned_to = ? AND start_time >= ?"
-                        + " AND start_time < ? AND status IN ('SCHEDULED','CONFIRMED') ORDER BY"
+                "SELECT id FROM appointment WHERE org_id = ? AND assigned_to = ? AND start_time >="
+                        + " ? AND start_time < ? AND status IN ('SCHEDULED','CONFIRMED') ORDER BY"
                         + " start_time",
                 Long.class,
                 orgId,
@@ -102,9 +105,11 @@ public class AssistantDigests {
         List<Map<String, Object>> rows =
                 jdbc.queryForList(
                         "SELECT a.start_time, a.location, a.notes AS anotes, d.id AS did,"
-                                + " d.lead_name, d.status, d.notes AS dnotes, n.id AS nid, n.title,"
-                                + " n.city FROM appointment a LEFT JOIN dossier d ON d.id ="
-                                + " a.dossier_id AND d.org_id = a.org_id LEFT JOIN annonce n ON"
+                                + " "
+                                + CLIENT
+                                + " AS lead_name, d.status, d.notes AS dnotes, n.id AS nid,"
+                                + " n.title, n.city FROM appointment a LEFT JOIN dossier d ON d.id"
+                                + " = a.dossier_id AND d.org_id = a.org_id LEFT JOIN annonce n ON"
                                 + " n.id = d.annonce_id AND n.org_id = a.org_id WHERE a.id = ? AND"
                                 + " a.org_id = ? AND a.assigned_to = ?",
                         appointmentId,
@@ -230,7 +235,9 @@ public class AssistantDigests {
     private List<String> appointmentsOf(String orgId, String userId, LocalDate day) {
         return jdbc
                 .queryForList(
-                        "SELECT a.start_time, a.location, d.id AS did, d.lead_name FROM appointment"
+                        "SELECT a.start_time, a.location, d.id AS did, "
+                                + CLIENT
+                                + " AS lead_name FROM appointment"
                                 + " a LEFT JOIN dossier d ON d.id = a.dossier_id AND d.org_id ="
                                 + " a.org_id WHERE a.org_id = ? AND a.assigned_to = ? AND"
                                 + " a.start_time >= ? AND a.start_time < ? AND a.status <>"
@@ -257,7 +264,9 @@ public class AssistantDigests {
         LocalDateTime before = now.minusDays(FOLLOW_UP_DAYS);
         return jdbc
                 .queryForList(
-                        "SELECT d.id, d.lead_name, COALESCE((SELECT MAX(a.created_at) FROM activity"
+                        "SELECT d.id, "
+                                + CLIENT
+                                + " AS lead_name, COALESCE((SELECT MAX(a.created_at) FROM activity"
                                 + " a WHERE a.dossier_id = d.id), d.created_at) AS last_at FROM"
                                 + " dossier d WHERE d.org_id = ? AND d.assigned_to = ? AND d.status"
                                 + " IN "
@@ -286,9 +295,11 @@ public class AssistantDigests {
     private List<String> newDossiers(String orgId, String userId, int limit) {
         return jdbc
                 .queryForList(
-                        "SELECT id, lead_name, created_at FROM dossier WHERE org_id = ? AND status ="
-                                + " 'NEW' AND (assigned_to = ? OR assigned_to IS NULL) ORDER BY"
-                                + " created_at DESC",
+                        "SELECT id, "
+                                + CLIENT
+                                + " AS lead_name, created_at FROM dossier d WHERE org_id = ? AND"
+                                + " status = 'NEW' AND (assigned_to = ? OR assigned_to IS NULL)"
+                                + " ORDER BY created_at DESC",
                         orgId,
                         userId)
                 .stream()
@@ -325,7 +336,8 @@ public class AssistantDigests {
 
     private long countDossiers(String orgId, LocalDateTime from, LocalDateTime to) {
         return count(
-                "SELECT COUNT(*) FROM dossier WHERE org_id = ? AND created_at >= ? AND created_at < ?",
+                "SELECT COUNT(*) FROM dossier WHERE org_id = ? AND created_at >= ? AND created_at <"
+                        + " ?",
                 orgId,
                 from,
                 to);

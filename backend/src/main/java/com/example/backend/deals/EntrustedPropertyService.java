@@ -3,6 +3,7 @@ package com.example.backend.deals;
 import com.example.backend.dto.DossierCreateRequest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.PartiePrenanteRole;
@@ -229,17 +230,27 @@ public class EntrustedPropertyService {
                 throw conflict(
                         "Un compte est ouvert à son nom : ce propriétaire ne se retire pas.");
             }
-            // Le compromis lit encore les parties du dossier : l'ancien propriétaire en sort aussi.
-            parties.deleteAll(
+            // Le compromis lit les parties du dossier : l'ancien propriétaire en sort aussi.
+            List<PartiePrenanteEntity> held =
                     parties.findByDossierId(deal.dossier().getId()).stream()
                             .filter(
                                     x ->
                                             x.getRole() == PartiePrenanteRole.OWNER
                                                     || x.getRole() == PartiePrenanteRole.SELLER)
-                            .filter(x -> contact.getDisplayName().equals(x.getName()))
-                            .toList());
+                            .filter(x -> contact.getId().equals(x.getContactId()))
+                            .toList();
+            parties.deleteAll(held);
+            if (held.isEmpty() && !contact.isConfidential()) {
+                conversion.closedRole(
+                        deal.dossier(),
+                        contact.getId(),
+                        PartiePrenanteRole.OWNER,
+                        link.getCreatedAt(),
+                        java.time.LocalDateTime.now());
+            }
             links.delete(link);
             links.flush();
+            nameDossier(deal.dossier());
             conversion.deleteIfUnused(contact.getId());
         }
         owner.end();
@@ -264,8 +275,13 @@ public class EntrustedPropertyService {
                         new PropertyOwnerEntity(
                                 p.getId(), null, null, CurrentUser.id().orElse(null)));
         Long contactId = known;
+        Long opened = dossier.getContactId();
         if (contactId == null) {
-            ContactEntity contact = new ContactEntity();
+            // Le dossier a pu ouvrir la fiche avant que l'e-mail du fichier soit posé.
+            ContactEntity contact =
+                    opened == null
+                            ? new ContactEntity()
+                            : contacts.findById(opened).orElseGet(ContactEntity::new);
             contact.setOrgId(org());
             contact.setDisplayName(dossier.getLeadName());
             contact.setPhone(dossier.getLeadPhone());
@@ -273,6 +289,12 @@ public class EntrustedPropertyService {
             contactId = contacts.save(contact).getId();
         }
         linkOwner(contactId, opportunity.getId(), owner.getId());
+        dossier.setContactId(contactId);
+        dossiers.saveAndFlush(dossier);
+        if (opened != null && !opened.equals(contactId)) {
+            conversion.moveParties(dossier.getId(), opened, contactId);
+            conversion.deleteIfUnused(opened);
+        }
         return contactId;
     }
 
@@ -321,12 +343,13 @@ public class EntrustedPropertyService {
 
     /** Le dossier porte le premier propriétaire nommé, sauf s'il est confidentiel. */
     private void nameDossier(Dossier dossier) {
-        ContactEntity main =
+        ContactEntity owner =
                 links.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
                         .findFirst()
                         .flatMap(l -> contacts.findById(l.getContactId()))
-                        .filter(c -> !c.isConfidential())
                         .orElse(null);
+        dossier.setContactId(owner == null ? null : owner.getId());
+        ContactEntity main = owner == null || owner.isConfidential() ? null : owner;
         dossier.setLeadName(
                 main == null ? DealConversionService.UNNAMED_OWNER : main.getDisplayName());
         dossier.setLeadPhone(main == null ? null : main.getPhone());

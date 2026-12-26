@@ -2,6 +2,7 @@ package com.example.backend.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.backend.deals.DossierPersonListener;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierStatus;
 import java.util.List;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +18,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
+@Import(DossierPersonListener.class)
 @ActiveProfiles("test")
 class DossierRepositoryTest {
 

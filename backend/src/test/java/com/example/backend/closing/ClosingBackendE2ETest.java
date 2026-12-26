@@ -95,6 +95,7 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
         Dossier d = dossier();
         // « Compromis signé » n'existe que dans le workflow des mandats.
         d.setCaseType("CRM_MANDATE_SALE");
+        d.setLeadId(null);
         d.setStatusCode(ClosingService.COMPROMISE_SIGNED);
         // L'écouteur travaille après validation, dans sa propre transaction : le test appelle son
         // cœur dans la transaction du test.
@@ -163,7 +164,7 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(
                                                 "{\"label\":\"Accord de la banque sur la"
-                                                        + " mainlevée\",\"party\":\"SELLER\",\"dueDate\":\"2027-01-10\",\"remindClient\":true}"))
+                                                    + " mainlevée\",\"party\":\"SELLER\",\"dueDate\":\"2027-01-10\",\"remindClient\":true}"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.conditions.length()").value(7))
                         .andReturn()
@@ -213,8 +214,8 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
                                 "Karim", loan.getLabel(), "9 décembre 2026", "Agence"))
                 .isEqualTo(
                         "Bonjour Karim, rappel de Agence : « Obtention du prêt immobilier par"
-                                + " l'acquéreur » est attendu pour le 9 décembre 2026. Si c'est déjà"
-                                + " fait, répondez simplement à ce message.");
+                            + " l'acquéreur » est attendu pour le 9 décembre 2026. Si c'est déjà"
+                            + " fait, répondez simplement à ce message.");
     }
 
     private void whatsApp() {

@@ -736,13 +736,25 @@ public class DossierService {
             throw new EntityNotFoundException("Dossier not found with id: " + id);
         }
 
+        List<Long> people = deals == null ? List.of() : deals.partyContacts(id);
         activityRepository.deleteByDossier_Id(id);
         dossierRepository.delete(dossier);
         if (deals != null) {
-            deals.dossierDeleted(dossier.getLeadId());
+            deals.dossierDeleted(
+                    dossier.getLeadId(),
+                    dossier.getOpportunityId() == null ? dossier.getContactId() : null,
+                    people);
         }
         if (searchService != null) {
             searchService.deleteDossierIndex(id);
+        }
+    }
+
+    /** Nom, téléphone ou e-mail posés sur le dossier après sa création : la fiche suit. */
+    @Transactional
+    public void identityChanged(Dossier dossier) {
+        if (deals != null) {
+            deals.identityChanged(dossier);
         }
     }
 

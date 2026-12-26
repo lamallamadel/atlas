@@ -16,6 +16,8 @@ export enum PartiePrenanteRole {
 
 export interface PartiePrenanteCreateRequest {
   dossierId: number;
+  /** Contact déjà connu de l’agence : le nom et les coordonnées viennent de sa fiche. */
+  contactId?: number;
   role: string;
   firstName?: string;
   lastName?: string;

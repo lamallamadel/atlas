@@ -119,8 +119,10 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
     private List<Map<String, Object>> mandates(String org) {
         entityManager.flush();
         return jdbc.queryForList(
-                "SELECT id, annonce_id, case_type, status_code, lead_name, lead_phone, lead_email,"
-                        + " assigned_to FROM dossier WHERE org_id = ? ORDER BY lead_name",
+                "SELECT d.id, annonce_id, case_type, status_code, c.display_name AS lead_name,"
+                    + " c.phone AS lead_phone, c.email AS lead_email, assigned_to FROM dossier d"
+                    + " LEFT JOIN contact c ON c.id = d.contact_id WHERE d.org_id = ? ORDER BY"
+                    + " c.display_name",
                 org);
     }
 

@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.security.DossierScope;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -39,17 +41,27 @@ public class Dossier extends BaseEntity {
     @Column(name = "lead_id")
     private Long leadId;
 
+    /**
+     * Propriétaire d'un dossier de mandat, qui n'a pas de lead (ADR 0015) ; vide s'il est anonyme.
+     * Toujours la personne principale de l'affaire, une fois celle-ci ouverte.
+     */
+    @Column(name = "contact_id")
+    private Long contactId;
+
     /** Affaire portée par le dossier, à partir de la qualification (ADR 0015). */
     @Column(name = "opportunity_id")
     private Long opportunityId;
 
-    @Column(name = "lead_phone", length = 50)
+    // Identité lue sur la fiche de la personne (ADR 0015). Posée sur un dossier neuf, elle est
+    // écrite par DossierPersonListener ; corrigée ensuite, par
+    // DealConversionService.identityChanged.
+    @Formula(DossierIdentity.PHONE)
     private String leadPhone;
 
-    @Column(name = "lead_email", length = 255)
+    @Formula(DossierIdentity.EMAIL)
     private String leadEmail;
 
-    @Column(name = "lead_name", length = 255)
+    @Formula(DossierIdentity.NAME)
     private String leadName;
 
     @Column(name = "lead_source", length = 100)
@@ -107,7 +119,7 @@ public class Dossier extends BaseEntity {
 
     /** Informations de qualification saisies par le prospect (formulaire de démo de la vitrine). */
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "lead_details")
+    @Formula(DossierIdentity.DETAILS)
     private Map<String, Object> leadDetails;
 
     @Column(name = "search_criteria_updated_at")
@@ -139,6 +151,14 @@ public class Dossier extends BaseEntity {
 
     public void setLeadId(Long leadId) {
         this.leadId = leadId;
+    }
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
     }
 
     public Long getOpportunityId() {

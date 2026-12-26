@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.*;
 import com.example.backend.repository.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -156,6 +157,23 @@ public class DataExportService {
         return metadata;
     }
 
+    /** Le client du dossier, lu sur sa fiche ; jamais un propriétaire confidentiel. */
+    private static final Map<String, String> IDENTITY =
+            Map.of(
+                    "dossier",
+                    column(DossierIdentity.NAME, "lead_name")
+                            + column(DossierIdentity.PHONE, "lead_phone")
+                            + column(DossierIdentity.EMAIL, "lead_email"),
+                    "partie_prenante",
+                    column(DossierIdentity.PARTY_NAME, "name")
+                            + column(DossierIdentity.PARTY_PHONE, "phone")
+                            + column(DossierIdentity.PARTY_EMAIL, "email")
+                            + column(DossierIdentity.PARTY_ADDRESS, "address"));
+
+    private static String column(String expression, String name) {
+        return ", " + DossierIdentity.of(expression, "x") + " AS " + name;
+    }
+
     /** Tables exportées, clé du fichier → table (chacune porte org_id). */
     private static final Map<String, String> TABLES = new LinkedHashMap<>();
 
@@ -192,7 +210,13 @@ public class DataExportService {
     private List<Map<String, Object>> rows(String table, String orgId) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> row :
-                jdbc.queryForList("SELECT * FROM " + table + " WHERE org_id = ?", orgId)) {
+                jdbc.queryForList(
+                        "SELECT x.*"
+                                + IDENTITY.getOrDefault(table, "")
+                                + " FROM "
+                                + table
+                                + " x WHERE x.org_id = ?",
+                        orgId)) {
             Map<String, Object> clean = new LinkedHashMap<>();
             row.forEach(
                     (k, v) -> {

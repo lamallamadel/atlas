@@ -54,7 +54,7 @@ Option C. Adel a confirmé tous les points de cette section le 2026-12-26.
 - `campaign` 1 – 0..n `lead` : un lead par campagne, une personne peut donc être lead plusieurs fois. `lead.campaign_id` est facultatif : un appel, un WhatsApp ou une demande du portail n'ont pas de campagne ; la source reste sur le lead.
 - `lead.contact_id` : rempli dès que la personne est connue.
 - `contact` n – n `campaign`, par `campaign_contact`.
-- `contact` n – n `opportunity`, par `contact_opportunity`, qui porte le rôle (acheteur, vendeur, co-acheteur, propriétaire, notaire, banque…). Remplace `partie_prenante`.
+- `contact` n – n `opportunity`, par `contact_opportunity`, qui porte le rôle (acheteur, vendeur, co-acheteur, propriétaire, notaire, banque…). L'historique des rôles est dans `partie_prenante`.
 - `contact.societe_id` : une seule société par contact pour commencer.
 - `customer` n – n `contact`, par `customer_contact`, avec un rôle : titulaire, cotitulaire, représentant. Un couple forme un seul client. `customer.societe_id` pour une société cliente. Un contact atteint ses comptes par le client.
 - `customer` 1 – n `account`.
@@ -129,6 +129,7 @@ Gestion locative (V1.5) : le contrat de gestion sera le détail du compte du bai
 - Migration par étapes : ajouter les tables, recopier, basculer le code, puis retirer `lead_*` et `partie_prenante`. Les API v1, v2 et publique gardent leurs réponses pendant la bascule.
 - Phase 1, avant le lancement : tables, dossier enveloppe, conversion, comptes et clients, imports, écrans Leads, Contacts et Convertir. Phase 2 : campagnes, autres écrans, retrait des anciennes colonnes.
 - Décision d'Adel, le 2026-12-26 : `dossier_id` facultatif sur les consentements et les factures attend la gestion locative (V1.5), rien ne s'en sert avant. Le retrait de `lead_*` et de `partie_prenante` se fait dans une PR séparée, après la fusion de la phase 2 (#222).
+- Décision d'Adel, le 2026-12-26 : le contact garde les informations d'une personne, `partie_prenante` garde l'historique de son rôle dans une affaire (contact, rôle, début, fin). Elle n'est donc pas supprimée, mais ne porte plus ni nom ni coordonnées. Une personne ajoutée à un dossier devient un contact tout de suite, même avant Qualifié ; le lead lui-même attend Qualifié.
 - Ampleur mesurée dans le code au commit `ebd2ccfc`, modifications en cours comprises : 227 fichiers Java, 82 fichiers d'écran et 198 fichiers de tests citent un objet qui change (identité du client, consentement, espace client, honoraires, bien, mandat, « mes dossiers »). C'est un plafond : tous ne seront pas modifiés.
 - Effort réestimé le 2026-12-26 : 12 à 25 heures de travail de Claude Code, tests et CI compris, en huit lots, dont 9 à 18 heures avant le lancement. La relecture et les décisions d'Adel s'y ajoutent. Remplace l'estimation de 35 à 51 jours.
 - `DossierScope` (« mes dossiers ») doit être étendu aux contacts, clients, opportunités et comptes : sinon un agent restreint verrait ceux des autres.
