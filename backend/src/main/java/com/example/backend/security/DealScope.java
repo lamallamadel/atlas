@@ -148,6 +148,12 @@ public final class DealScope {
                     + BY_OPPORTUNITY
                     + " = dsa.opportunity_id))";
 
+    /** Contrat de gestion : porte {@code account_id}. */
+    public static final String ACCOUNT_CHILD =
+            "EXISTS (SELECT 1 FROM account dsa WHERE dsa.id = {alias}.account_id AND "
+                    + ACCOUNT_VISIBLE
+                    + ")";
+
     /** Demande de facture : avec son dossier ; sans dossier, avec son compte. */
     public static final String FEE_REQUEST =
             "("

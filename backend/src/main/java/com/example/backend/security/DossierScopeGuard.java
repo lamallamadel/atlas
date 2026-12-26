@@ -130,6 +130,9 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                             ConsentEventEntity.class,
                             new Linked("consentement_event", DealScope.CONSENT_EVENT)),
                     Map.entry(
+                            com.example.backend.accounting.ManagementContract.class,
+                            new Linked("management_contract", DealScope.ACCOUNT_CHILD)),
+                    Map.entry(
                             com.example.backend.accounting.FeeInvoiceRequest.class,
                             new Linked("fee_invoice_request", DealScope.FEE_REQUEST)),
                     Map.entry(

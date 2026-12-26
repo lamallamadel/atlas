@@ -6,6 +6,7 @@ import { AccountingApiService, FeeRequest } from '../../services/accounting-api.
 import { CustomerAccount } from '../../services/people-api.service';
 import { TVA_RATES, parseAmount } from '../../utils/accounting-view';
 import { serverMessage } from '../annonce-publication-panel.component';
+import { ManagementContractComponent } from './management-contract.component';
 import { FeeRequestCardComponent } from '../fee-request-card/fee-request-card.component';
 
 /** Honoraires de gestion d'un compte : une demande de facture par mois, sans dossier. */
@@ -13,8 +14,9 @@ import { FeeRequestCardComponent } from '../fee-request-card/fee-request-card.co
   selector: 'app-management-fees',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsButtonComponent, FeeRequestCardComponent, WriteActionDirective],
+  imports: [FormsModule, DsButtonComponent, FeeRequestCardComponent, ManagementContractComponent, WriteActionDirective],
   template: `
+    <app-management-contract [account]="account()"></app-management-contract>
     <h3>Honoraires de gestion</h3>
     @if (account().status !== 'CLOSED') {
       <form class="mf-form" aria-label="Facturer un mois de gestion" (ngSubmit)="prepare()">
@@ -42,6 +44,7 @@ export class ManagementFeesComponent {
   readonly requests = signal<FeeRequest[]>([]);
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
+  /** Mois saisi à la main : rattrapage ou compte sans contrat. */
   period = currentMonth();
   amount = '';
   tva = 20;
