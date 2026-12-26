@@ -86,7 +86,10 @@
                       Le client a refusé ou retiré son accord pour être contacté sur WhatsApp : vous ne pouvez plus lui écrire.
                     </p>
                   } @else {
-                    <p class="dd-muted dd-intro">Réponse libre pendant 24 h après son dernier message ; ensuite, WhatsApp la refuse.</p>
+                    <div class="dd-panel__head">
+                      <span class="dd-muted">Réponse libre pendant 24 h après son dernier message ; ensuite, seulement un modèle.</span>
+                      <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="whatsapp" (dsClick)="openTemplateDialog()">Envoyer un modèle</ds-button>
+                    </div>
                   }
                   <app-whatsapp-messaging-container
                     class="dd-whatsapp"

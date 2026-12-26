@@ -19,6 +19,9 @@
       </ul>
       @if (suggestSms()) {
         <ds-button variant="ghost" size="sm" (dsClick)="switchToSms()" data-testid="pitch-switch-sms">Envoyer par SMS</ds-button>
+        <p class="pc__muted">Ou envoyez par WhatsApp le modèle approuvé par Meta :</p>
+        <app-whatsapp-template-sender [dossierId]="match().dossierId" [annonceId]="annonceId()"
+                                      [names]="templateNames()" (sent)="onTemplateSent($event)"></app-whatsapp-template-sender>
       }
     }
     @for (w of d.warnings; track w) { <p class="pc__warning">{{ w }}</p> }

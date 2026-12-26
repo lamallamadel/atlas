@@ -31,7 +31,9 @@ import {
   PitchSendResult,
 } from '../services/annonce-buyer-matches-api.service';
 import { AnnonceMediaApiService } from '../services/annonce-media-api.service';
+import { WhatsAppReplyResponse, WhatsAppTemplateName } from '../services/dossier-whatsapp-api.service';
 import { roomLabel } from './annonce-vision-panel.component';
+import { WhatsappTemplateSenderComponent } from './whatsapp-template-sender.component';
 
 /** WhatsApp : photos envoyées après le texte, une par message. */
 export const MAX_PITCH_PHOTOS = 3;
@@ -64,7 +66,7 @@ export function apiErrorMessage(e: HttpErrorResponse | null | undefined, fallbac
   selector: 'app-annonce-pitch-composer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsButtonComponent, DsIconComponent, DsRadioGroupComponent, DsSkeletonComponent, DsTextareaComponent],
+  imports: [FormsModule, DsButtonComponent, DsIconComponent, DsRadioGroupComponent, DsSkeletonComponent, DsTextareaComponent, WhatsappTemplateSenderComponent],
   templateUrl: './annonce-pitch-composer.component.html',
   styleUrls: ['./annonce-pitch-composer.component.scss'],
 })
@@ -113,6 +115,9 @@ export class AnnoncePitchComposerComponent implements OnInit, OnDestroy {
     const d = this.draft();
     return !!d && d.channel === 'WHATSAPP' && d.whatsappWindowOpen === false;
   });
+
+  readonly templateNames = computed<WhatsAppTemplateName[]>(() =>
+    this.purpose() === 'FOLLOW_UP' ? ['client_follow_up'] : ['property_suggestion']);
 
   ngOnInit(): void {
     const previous = this.match().pitchChannel;
@@ -173,6 +178,13 @@ export class AnnoncePitchComposerComponent implements OnInit, OnDestroy {
           this.toast.error(apiErrorMessage(e, "L'envoi a échoué"));
         },
       });
+  }
+
+  onTemplateSent(r: WhatsAppReplyResponse): void {
+    this.sent.emit({
+      outboundMessageId: r.outboundMessageId, status: r.status, channel: 'WHATSAPP',
+      pitchedAt: new Date().toISOString(), photosQueued: 0,
+    });
   }
 
   isSelected(p: PitchPhoto): boolean {

@@ -88,7 +88,7 @@ public class DossierWhatsAppService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Le client ne vous a pas écrit depuis plus de 24 h : WhatsApp n'accepte plus"
-                            + " de message libre. Attendez qu'il vous écrive, ou appelez-le.");
+                            + " de message libre. Envoyez-lui un modèle, ou appelez-le.");
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();
