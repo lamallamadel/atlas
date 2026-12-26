@@ -28,6 +28,10 @@ public class LeadScoringConfig extends BaseEntity {
     @Column(name = "auto_qualification_threshold")
     private Integer autoQualificationThreshold = 70;
 
+    /** Au seuil, le système passe seul le dossier « En qualification » ; coupé par défaut. */
+    @Column(name = "auto_qualification_enabled", nullable = false)
+    private Boolean autoQualificationEnabled = false;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "source_weights", columnDefinition = "jsonb")
     private Map<String, Integer> sourceWeights = new HashMap<>();
@@ -71,6 +75,14 @@ public class LeadScoringConfig extends BaseEntity {
 
     public void setIsActive(Boolean isActive) {
         this.isActive = isActive;
+    }
+
+    public Boolean getAutoQualificationEnabled() {
+        return autoQualificationEnabled;
+    }
+
+    public void setAutoQualificationEnabled(Boolean autoQualificationEnabled) {
+        this.autoQualificationEnabled = autoQualificationEnabled;
     }
 
     public Integer getAutoQualificationThreshold() {

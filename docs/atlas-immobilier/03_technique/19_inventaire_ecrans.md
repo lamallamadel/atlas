@@ -30,7 +30,7 @@ Ce sont les cas les plus graves : la vitrine ou la grille tarifaire promettent l
 ## 2. Écran qui fait semblant
 
 - **Règles et modèles (`/pro/workflow-admin`, menu Administration).** ~~L'éditeur partait d'une configuration écrite en dur et « Enregistrer » ne sauvegardait rien.~~ **Fait** : l'onglet *Règles des dossiers* part du workflow standard du type de dossier (mêmes statuts), modifie les passages permis, qui peut les faire et ce qu'ils exigent, puis publie, active, ou revient au standard (nouvelles routes `from-system/{caseType}` et `{id}/deactivate`). Le serveur refuse un statut inconnu et une activation qui laisserait des dossiers ouverts dans un statut retiré. Parcours 13. **Retiré par choix** : l'éditeur factice et ses composants (éditeur graphique, aperçu, règles et automatisations, variables, configuration en dur). La simulation et les modèles de workflow restent sans écran : ces modèles utilisent d'autres codes de statut que ceux des dossiers, et les activer laisserait tous les dossiers sans passage possible.
-- **Observabilité (`/pro/observability`).** Le graphique des échecs par code d'erreur répartit les totaux dans le temps avec `Math.random()`. Le commentaire du code l'admet : « Simulate distribution ».
+- **Observabilité (`/pro/observability`).** **Fait** : échecs comptés en base par jour et par code. Auparavant, le graphique des échecs par code d'erreur répartit les totaux dans le temps avec `Math.random()`. Le commentaire du code l'admet : « Simulate distribution ».
 
 ## 3. Bouton cassé sur un écran
 
@@ -47,7 +47,6 @@ Pour chaque ligne, il faut choisir : construire l'écran, ou retirer la route (�
 | Signature électronique (DocuSign) | `/api/v1/esignature/**` (9) | dialogue de demande et suivi de signature. **À préparer** : fonctionne avec un vrai compte DocuSign (clé d'intégration, compte, clé HMAC Connect) et des modèles de contrat déposés ; sans clé, l'envoi est refusé. |
 | Circuits de validation des documents | `/api/document-workflows` (19) | historique de versions, piste d'audit |
 | Commentaires et fils de discussion | `/api/comments/**` (13) | composants de fil et de recherche |
-| Réglage du score de leads | `/api/lead-scoring/config` (10) | page et dialogue complets |
 | Suggestions de réponses | `/api/v1/smart-suggestions/**` (6) | service seul |
 | Requêtes et rapports personnalisés, Metabase | `/api/v1/custom-queries` (9, plateforme), `/api/v1/analytics/**` (8) | constructeur de requêtes et de rapports |
 | Rapport des rappels de rendez-vous | `/api/v1/reports/appointment-reminders` (5) | aucun |

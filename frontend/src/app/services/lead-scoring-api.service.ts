@@ -7,6 +7,8 @@ export interface LeadScoringConfig {
   configName: string;
   isActive: boolean;
   autoQualificationThreshold: number;
+  /** Au seuil, Atlas passe seul le dossier « En qualification » ; coupé par défaut. */
+  autoQualificationEnabled: boolean;
   sourceWeights: { [key: string]: number };
   engagementWeights: { [key: string]: number };
   propertyMatchWeights: { [key: string]: number };
