@@ -14,17 +14,20 @@ import com.example.backend.people.CustomerEntity;
 import com.example.backend.people.LeadEntity;
 import com.example.backend.people.SocieteEntity;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+
 import jakarta.persistence.EntityManager;
-import java.sql.SQLException;
-import java.sql.Savepoint;
-import java.sql.Statement;
-import java.time.LocalDateTime;
+
 import org.hibernate.Session;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.sql.Statement;
+import java.time.LocalDateTime;
 
 /**
  * ADR 0015, lot 1 : personnes, clients, affaires et comptes. La base elle-même refuse un lien entre
@@ -111,8 +114,7 @@ class PeopleAndDealsSchemaBackendE2ETest extends BaseBackendE2ETest {
 
         assertRefused("UPDATE dossier SET opportunity_id = " + opportunityA + where(dossierB));
         assertRefused("UPDATE dossier SET lead_id = " + leadA + where(dossierB));
-        assertRefused(
-                insert("lead", "contact_id", B, String.valueOf(contactA)));
+        assertRefused(insert("lead", "contact_id", B, String.valueOf(contactA)));
         assertRefused(
                 insert(
                         "contact_opportunity",
