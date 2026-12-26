@@ -23,6 +23,7 @@ public class ScheduledReportResponse {
     private LocalDateTime lastRunAt;
     private LocalDateTime nextRunAt;
     private String lastStatus;
+    private String lastError;
     private Long runCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -145,6 +146,14 @@ public class ScheduledReportResponse {
 
     public void setLastStatus(String lastStatus) {
         this.lastStatus = lastStatus;
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+
+    public void setLastError(String lastError) {
+        this.lastError = lastError;
     }
 
     public Long getRunCount() {

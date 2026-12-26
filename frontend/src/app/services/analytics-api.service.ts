@@ -1,6 +1,10 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+/** L'écran des envois programmés montre lui-même ses erreurs. */
+const silent = () => new HttpContext().set(SILENT_HTTP_ERRORS, true);
 
 export interface MetabaseEmbedRequest {
   dashboardId: string;
@@ -29,11 +33,9 @@ export interface AnalyticsResponse {
 export interface ScheduledReportRequest {
   name: string;
   description?: string;
-  reportType: string;
-  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY';
-  format: 'PDF' | 'CSV' | 'EXCEL' | 'HTML';
+  frequency: 'WEEKLY' | 'MONTHLY';
+  /** Identifiants de membres, managers ou administrateurs. */
   recipients: string[];
-  parameters?: Record<string, any>;
   dayOfWeek?: string;
   dayOfMonth?: number;
   hour?: number;
@@ -42,9 +44,11 @@ export interface ScheduledReportRequest {
 
 export interface ScheduledReportResponse extends ScheduledReportRequest {
   id: number;
-  lastRunAt?: string;
-  nextRunAt?: string;
-  lastStatus?: string;
+  /** Dates à l'heure du Maroc. */
+  lastRunAt?: string | null;
+  nextRunAt?: string | null;
+  lastStatus?: 'SUCCESS' | 'FAILED' | null;
+  lastError?: string | null;
   runCount?: number;
   createdAt: string;
   updatedAt: string;
@@ -123,14 +127,14 @@ export class AnalyticsApiService {
   }
 
   createScheduledReport(request: ScheduledReportRequest): Observable<ScheduledReportResponse> {
-    return this.http.post<ScheduledReportResponse>(this.reportsUrl, request);
+    return this.http.post<ScheduledReportResponse>(this.reportsUrl, request, { context: silent() });
   }
 
-  getScheduledReports(page = 0, size = 20): Observable<any> {
+  getScheduledReports(page = 0, size = 20): Observable<{ content: ScheduledReportResponse[] }> {
     const params = new HttpParams()
       .set('page', page.toString())
       .set('size', size.toString());
-    return this.http.get<any>(this.reportsUrl, { params });
+    return this.http.get<{ content: ScheduledReportResponse[] }>(this.reportsUrl, { params, context: silent() });
   }
 
   getScheduledReport(id: number): Observable<ScheduledReportResponse> {
@@ -138,11 +142,16 @@ export class AnalyticsApiService {
   }
 
   updateScheduledReport(id: number, request: ScheduledReportRequest): Observable<ScheduledReportResponse> {
-    return this.http.put<ScheduledReportResponse>(`${this.reportsUrl}/${id}`, request);
+    return this.http.put<ScheduledReportResponse>(`${this.reportsUrl}/${id}`, request, { context: silent() });
+  }
+
+  /** Envoie tout de suite la dernière période terminée ; la prochaine échéance ne bouge pas. */
+  runScheduledReport(id: number): Observable<ScheduledReportResponse> {
+    return this.http.post<ScheduledReportResponse>(`${this.reportsUrl}/${id}/run`, {}, { context: silent() });
   }
 
   deleteScheduledReport(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.reportsUrl}/${id}`);
+    return this.http.delete<void>(`${this.reportsUrl}/${id}`, { context: silent() });
   }
 
   createCustomQuery(query: CustomQuery): Observable<CustomQuery> {

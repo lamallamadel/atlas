@@ -11,6 +11,7 @@ import {
   DsSkeletonComponent, DsTableComponent, KpiCardComponent, PageHeaderComponent,
 } from '../design-system';
 import { dsRgba, resolveDsToken } from '../design-system/chart-ds-colors';
+import { ScheduledReportsComponent } from './scheduled-reports.component';
 import { AnalyticsData, KpiReportResponse, ReportingApiService } from '../services/reporting-api.service';
 import { ThemeService } from '../services/theme.service';
 import { leadSourceLabel } from '../utils/lead-source';
@@ -35,7 +36,7 @@ const PERIODS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule, NgChartsModule, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsFilterChipComponent, DsIconComponent,
-    DsInputComponent, DsSkeletonComponent, DsTableComponent, KpiCardComponent, PageHeaderComponent,
+    DsInputComponent, DsSkeletonComponent, DsTableComponent, KpiCardComponent, PageHeaderComponent, ScheduledReportsComponent,
   ],
 })
 export class ReportsDashboardComponent implements OnInit {

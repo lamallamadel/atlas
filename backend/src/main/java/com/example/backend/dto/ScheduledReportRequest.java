@@ -2,33 +2,45 @@ package com.example.backend.dto;
 
 import com.example.backend.entity.enums.ReportFormat;
 import com.example.backend.entity.enums.ReportFrequency;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
 
 public class ScheduledReportRequest {
 
-    @NotBlank private String name;
+    @NotBlank
+    @Size(max = 255)
+    private String name;
 
     private String description;
 
-    @NotBlank private String reportType;
+    private String reportType;
 
     @NotNull private ReportFrequency frequency;
 
-    @NotNull private ReportFormat format;
+    private ReportFormat format;
 
-    @NotEmpty private List<String> recipients;
+    /** Identifiants de membres de l'agence, managers ou administrateurs. */
+    @NotEmpty
+    @Size(max = 20)
+    private List<@NotBlank String> recipients;
 
     private Map<String, Object> parameters;
 
     private DayOfWeek dayOfWeek;
 
+    @Min(1)
+    @Max(31)
     private Integer dayOfMonth;
 
+    @Min(0)
+    @Max(23)
     private Integer hour;
 
     private Boolean enabled;

@@ -124,7 +124,7 @@
 | `/api/v1/reports` | [ReportingController](../../../backend/src/main/java/com/example/backend/controller/ReportingController.java) | GET 14 POST 1 | — | — |
 | `/api/v1/reports/appointment-reminders` | [AppointmentReminderReportController](../../../backend/src/main/java/com/example/backend/controller/AppointmentReminderReportController.java) | GET 5 | — | — |
 | `/api/v1/reports/consent-audit` | [ConsentAuditReportController](../../../backend/src/main/java/com/example/backend/controller/ConsentAuditReportController.java) | GET 2 | — | — |
-| `/api/v1/scheduled-reports` | [ScheduledReportController](../../../backend/src/main/java/com/example/backend/controller/ScheduledReportController.java) | DELETE 1 GET 2 POST 1 PUT 1 | — | — |
+| `/api/v1/scheduled-reports` | [ScheduledReportController](../../../backend/src/main/java/com/example/backend/controller/ScheduledReportController.java) | DELETE 1 GET 2 POST 2 PUT 1 | — | — |
 | `/api/v1/search` | [SearchController](../../../backend/src/main/java/com/example/backend/controller/SearchController.java) | GET 2 | — | — |
 | `/api/v1/smart-suggestions` | [SmartSuggestionsController](../../../backend/src/main/java/com/example/backend/controller/SmartSuggestionsController.java) | GET 3 POST 3 | — | — |
 | `/api/v1/status-change-requests` | [StatusChangeRequestController](../../../backend/src/main/java/com/example/backend/workflow/approval/StatusChangeRequestController.java) | GET 1 POST 3 | — | — |
