@@ -19,7 +19,8 @@ test('administrateur : barème des leads réglé, dossiers reclassés', async ({
   await page.getByLabel('Recommandation').fill('40');
   await auto.check({ force: true });
   await page.getByRole('button', { name: 'Enregistrer le barème' }).click();
-  await expect(page.getByText(/Barème enregistré/)).toBeVisible();
+  // Le message est aussi lu aux lecteurs d'écran : on vise celui qui se voit.
+  await expect(page.getByText(/^Barème enregistré/)).toBeVisible();
 
   const bareme = await api.get('/api/lead-scoring/config/active');
   expect(bareme).toMatchObject({ autoQualificationThreshold: 90, autoQualificationEnabled: true });
