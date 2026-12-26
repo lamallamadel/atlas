@@ -89,6 +89,9 @@ class PeopleAndDealsSchemaBackendE2ETest extends BaseBackendE2ETest {
 
         Dossier dossier = dossier(A);
         dossier.setLeadId(lead.getId());
+        lead.setName(dossier.getLeadName());
+        lead.setPhone(dossier.getLeadPhone());
+        lead.setEmail(dossier.getLeadEmail());
         dossier.setOpportunityId(opportunityA);
         em.flush();
         em.clear();
