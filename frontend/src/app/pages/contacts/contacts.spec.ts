@@ -48,6 +48,24 @@ describe('contacts et comptes', () => {
     expect(f.componentInstance.count()).toBe('1 lead');
   });
 
+  it('liste les opportunités en cours, avec leur type et leur étape', async () => {
+    const f = TestBed.createComponent(ContactsComponent);
+    f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/contacts').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.componentInstance.tab.set('opportunites');
+    f.componentInstance.kind.set('achat');
+    f.componentInstance.load();
+    const req = http.expectOne((r) => r.url === '/api/v1/opportunities');
+    expect(req.request.params.get('state')).toBe('OPEN');
+    expect(req.request.params.get('kind')).toBe('PURCHASE');
+    req.flush({ content: [{ id: 1, kind: 'PURCHASE', dossierId: 9, name: 'Omar', statusCode: 'CRM_QUALIFIED', agent: 'Amine', createdAt: '2026-12-26T10:00:00' }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+    f.detectChanges();
+    const row = (f.nativeElement as HTMLElement).querySelector('.ct-row')!;
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/pro/dossiers/9');
+    expect(row.textContent).toContain('Achat · ');
+    expect(row.textContent).not.toContain('CRM_');
+  });
+
   it('propose le contact connu et attend le choix de l’agent', async () => {
     const deal: Deal = { converted: true, kind: 'PURCHASE', contact: contact(4, 'S. Alami'), others: [], accounts: [account], candidates: [contact(3, 'Samira Alami')], fromLead: true, campaign: null };
     const f = TestBed.createComponent(DossierDealComponent);

@@ -113,6 +113,32 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void opportunities_areListedByKindAndState() throws Exception {
+        long buy = create(admin, "CRM_LEAD_BUY", "0611000041");
+        call(get("/api/v1/opportunities"), admin).andExpect(jsonPath("$.totalElements").value(0));
+        move(buy, "CRM_QUALIFIED");
+        long mandate = create(admin, "CRM_MANDATE_SALE", "0611000042");
+        move(mandate, "CRM_MANDATE_SIGNED");
+
+        call(get("/api/v1/opportunities"), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        call(get("/api/v1/opportunities").param("kind", "PURCHASE"), admin)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].dossierId").value(buy))
+                .andExpect(jsonPath("$.content[0].kind").value("PURCHASE"));
+        call(get("/api/v1/opportunities").param("q", "0611000042"), admin)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].dossierId").value(mandate));
+
+        move(buy, "CRM_CLOSED_LOST");
+        call(get("/api/v1/opportunities").param("kind", "PURCHASE"), admin)
+                .andExpect(jsonPath("$.totalElements").value(0));
+        call(get("/api/v1/opportunities").param("state", "LOST"), admin)
+                .andExpect(jsonPath("$.content[0].dossierId").value(buy));
+    }
+
+    @Test
     void lostLead_leavesNoContactNorDeal() throws Exception {
         long id = create(admin, "CRM_LEAD_BUY", "0611000002");
         move(id, "CRM_CLOSED_LOST");

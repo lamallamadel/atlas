@@ -67,6 +67,16 @@ public class PeopleController {
         return people.leads(q, page, size);
     }
 
+    @GetMapping("/api/v1/opportunities")
+    public PageView<PeopleService.OpportunityView> opportunities(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) OpportunityEntity.Kind kind,
+            @RequestParam(defaultValue = "OPEN") PeopleService.DealState state,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return people.deals(q, kind, state, page, size);
+    }
+
     @GetMapping("/api/v1/customers")
     public PageView<CustomerView> customers(
             @RequestParam(required = false) String q,

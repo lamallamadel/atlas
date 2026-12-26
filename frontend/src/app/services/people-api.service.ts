@@ -35,6 +35,19 @@ export interface Lead {
   createdAt: string;
 }
 
+export type DealState = 'OPEN' | 'WON' | 'LOST';
+
+/** Affaire que l'agence essaie de conclure ; son statut est celui du dossier. */
+export interface Opportunity {
+  id: number;
+  kind: DealKind;
+  dossierId: number;
+  name: string | null;
+  statusCode: string | null;
+  agent: string | null;
+  createdAt: string;
+}
+
 /** Bien confié à l'agence hors de la bourse d'Atlas. */
 export type EntrustOrigin = 'ATLAS' | 'PAPER' | 'VERBAL';
 
@@ -184,6 +197,12 @@ export class PeopleApiService {
 
   leads(q: string, page: number): Observable<PeoplePage<Lead>> {
     return this.http.get<PeoplePage<Lead>>('/api/v1/leads', { ...this.silent, params: this.params(q, page) });
+  }
+
+  opportunities(q: string, state: DealState, kind: DealKind | null, page: number): Observable<PeoplePage<Opportunity>> {
+    let params = this.params(q, page).set('state', state);
+    if (kind) params = params.set('kind', kind);
+    return this.http.get<PeoplePage<Opportunity>>('/api/v1/opportunities', { ...this.silent, params });
   }
 
   campaigns(q: string, page: number, size = 20): Observable<PeoplePage<Campaign>> {

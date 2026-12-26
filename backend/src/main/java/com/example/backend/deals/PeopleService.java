@@ -2,6 +2,7 @@ package com.example.backend.deals;
 
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierSource;
+import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.people.CampaignRepository;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -118,6 +120,33 @@ public class PeopleService {
                     d.getCreatedAt());
         }
     }
+
+    /** État d'une affaire, lu sur le statut de son dossier. */
+    public enum DealState {
+        OPEN,
+        WON,
+        LOST;
+
+        List<DossierStatus> statuses() {
+            return switch (this) {
+                case WON -> List.of(DossierStatus.WON);
+                case LOST -> List.of(DossierStatus.LOST);
+                case OPEN ->
+                        Stream.of(DossierStatus.values())
+                                .filter(s -> s != DossierStatus.WON && s != DossierStatus.LOST)
+                                .toList();
+            };
+        }
+    }
+
+    public record OpportunityView(
+            Long id,
+            OpportunityEntity.Kind kind,
+            Long dossierId,
+            String name,
+            String statusCode,
+            String agent,
+            LocalDateTime createdAt) {}
 
     public record DossierLine(
             Long id, String caseType, String statusCode, String agent, LocalDateTime createdAt) {
@@ -288,6 +317,38 @@ public class PeopleService {
                         q == null || q.isBlank() ? "%" : like(q),
                         page(page, size).withSort(Sort.unsorted()));
         return view(found, found.map(LeadView::of).getContent());
+    }
+
+    @Transactional(readOnly = true)
+    public PageView<OpportunityView> deals(
+            String q, OpportunityEntity.Kind kind, DealState state, int page, int size) {
+        Page<Dossier> found =
+                dossiers.findDeals(
+                        org(),
+                        kind == null ? List.of(OpportunityEntity.Kind.values()) : List.of(kind),
+                        state.statuses(),
+                        q == null || q.isBlank() ? "%" : like(q),
+                        page(page, size).withSort(Sort.unsorted()));
+        Map<Long, OpportunityEntity.Kind> kinds =
+                opportunities
+                        .findAllById(found.map(Dossier::getOpportunityId).getContent())
+                        .stream()
+                        .collect(
+                                Collectors.toMap(
+                                        OpportunityEntity::getId, OpportunityEntity::getKind));
+        return view(
+                found,
+                found.map(
+                                d ->
+                                        new OpportunityView(
+                                                d.getOpportunityId(),
+                                                kinds.get(d.getOpportunityId()),
+                                                d.getId(),
+                                                d.getLeadName(),
+                                                d.getStatusCode(),
+                                                d.getAssignedToName(),
+                                                d.getCreatedAt()))
+                        .getContent());
     }
 
     @Transactional(readOnly = true)

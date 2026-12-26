@@ -82,7 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'immobilier',
     label: 'Immobilier',
     items: [
-      { id: 'dossiers', label: 'Dossiers', route: '/pro/dossiers', icon: 'folder', hint: 'Vos dossiers clients, en cours, gagnés et perdus', keywords: ['leads', 'clients', 'prospects'], shortcut: 'g+d', badge: 'dossiers' },
+      { id: 'dossiers', label: 'Dossiers', route: '/pro/dossiers', icon: 'folder', hint: 'Vos dossiers clients, en cours, gagnés et perdus', keywords: ['leads', 'opportunités', 'affaires', 'clients', 'prospects'], shortcut: 'g+d', badge: 'dossiers' },
       { id: 'contacts', label: 'Contacts', route: '/pro/contacts', icon: 'users', hint: 'Vos leads, vos contacts, vos clients et leurs comptes', keywords: ['leads', 'clients', 'sociétés', 'comptes', 'personnes', 'carnet'], visible: member },
       { id: 'campagnes', label: 'Campagnes', route: '/pro/campagnes', icon: 'send', hint: 'D’où viennent vos leads, et ce qu’ils sont devenus', keywords: ['campagne', 'salon', 'origine', 'marketing'], visible: member },
       { id: 'annonces', label: 'Annonces', route: '/pro/annonces', icon: 'megaphone', hint: 'Vos annonces, leur publication et les acheteurs compatibles', keywords: ['biens', 'propriétés'], shortcut: 'g+a' },
