@@ -12,6 +12,7 @@ public class LeadScoringConfigMapper {
         response.setConfigName(entity.getConfigName());
         response.setIsActive(entity.getIsActive());
         response.setAutoQualificationThreshold(entity.getAutoQualificationThreshold());
+        response.setAutoQualificationEnabled(entity.getAutoQualificationEnabled());
         response.setSourceWeights(entity.getSourceWeights());
         response.setEngagementWeights(entity.getEngagementWeights());
         response.setPropertyMatchWeights(entity.getPropertyMatchWeights());
@@ -25,15 +26,8 @@ public class LeadScoringConfigMapper {
 
     public LeadScoringConfig toEntity(LeadScoringConfigRequest request) {
         LeadScoringConfig entity = new LeadScoringConfig();
-        entity.setConfigName(request.getConfigName());
-        entity.setIsActive(request.getIsActive());
-        entity.setAutoQualificationThreshold(request.getAutoQualificationThreshold());
-        entity.setSourceWeights(request.getSourceWeights());
-        entity.setEngagementWeights(request.getEngagementWeights());
-        entity.setPropertyMatchWeights(request.getPropertyMatchWeights());
-        entity.setResponseTimeWeight(request.getResponseTimeWeight());
-        entity.setFastResponseMinutes(request.getFastResponseMinutes());
-        entity.setMediumResponseMinutes(request.getMediumResponseMinutes());
+        // Un champ absent garde la valeur par défaut de l'entité.
+        updateEntity(entity, request);
         return entity;
     }
 
@@ -46,6 +40,9 @@ public class LeadScoringConfigMapper {
         }
         if (request.getAutoQualificationThreshold() != null) {
             entity.setAutoQualificationThreshold(request.getAutoQualificationThreshold());
+        }
+        if (request.getAutoQualificationEnabled() != null) {
+            entity.setAutoQualificationEnabled(request.getAutoQualificationEnabled());
         }
         if (request.getSourceWeights() != null) {
             entity.setSourceWeights(request.getSourceWeights());

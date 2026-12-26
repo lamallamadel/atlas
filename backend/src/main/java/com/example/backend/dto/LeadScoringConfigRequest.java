@@ -2,6 +2,7 @@ package com.example.backend.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.Map;
 
@@ -16,11 +17,20 @@ public class LeadScoringConfigRequest {
     @Max(value = 100, message = "Le seuil de qualification automatique va de 0 à 100.")
     private Integer autoQualificationThreshold;
 
-    private Map<String, Integer> sourceWeights;
-    private Map<String, Integer> engagementWeights;
-    private Map<String, Integer> propertyMatchWeights;
+    private Boolean autoQualificationEnabled;
+
+    private Map<String, @NotNull @Min(0) @Max(100) Integer> sourceWeights;
+    private Map<String, @NotNull @Min(0) @Max(100) Integer> engagementWeights;
+    private Map<String, @NotNull @Min(0) @Max(100) Integer> propertyMatchWeights;
+
+    @Min(0)
+    @Max(100)
     private Integer responseTimeWeight;
+
+    @Min(1)
     private Integer fastResponseMinutes;
+
+    @Min(1)
     private Integer mediumResponseMinutes;
 
     public String getConfigName() {
@@ -37,6 +47,14 @@ public class LeadScoringConfigRequest {
 
     public void setIsActive(Boolean isActive) {
         this.isActive = isActive;
+    }
+
+    public Boolean getAutoQualificationEnabled() {
+        return autoQualificationEnabled;
+    }
+
+    public void setAutoQualificationEnabled(Boolean autoQualificationEnabled) {
+        this.autoQualificationEnabled = autoQualificationEnabled;
     }
 
     public Integer getAutoQualificationThreshold() {

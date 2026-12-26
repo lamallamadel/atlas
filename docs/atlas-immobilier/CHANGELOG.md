@@ -5,6 +5,15 @@
 - Les échecs par jour et par code d'erreur sont comptés en base ; le graphique répartissait jusqu'ici les totaux au hasard.
 - Un échec sans code compte aussi (`UNKNOWN`), dans les deux graphiques. Titres et axes en français.
 
+# Changelog — v1.10-score-des-leads-2026-12-25
+
+**Le score des leads a sa page, et ne change plus un statut sans l'accord de l'administrateur.** Migration `V224`.
+
+- Page *Pilotage → Score des leads* (`/pro/score-leads`, manager et administrateur) : dossiers classés avec le détail de leurs points ; barème réglé par l'administrateur.
+- **Changement de comportement** : toutes les 5 minutes, Atlas passait seul de « Nouveau » à « En qualification » les dossiers atteignant 70 points, sans que rien ne le montre. Ce passage est maintenant **coupé pour toutes les agences** ; l'administrateur peut l'activer. Il ne contourne plus un passage soumis à la validation d'un manager.
+- **Corrigé** : seuls 100 dossiers nouveaux, toutes agences confondues, étaient notés à chaque passage ; un dossier clos restait dans les priorités ; deux barèmes actifs bloquaient le calcul.
+- **Corrigé** : l'en-tête d'un dossier (nom, appels, statut) pouvait rester invisible à l'ouverture directe de la page, à cause de l'animation de changement de page.
+
 # Changelog — v1.07-spec-qualite-des-donnees-2026-12-25
 
 **Nouvelle spec SF-31, Qualité des données.** Documentation seulement : aucune migration, aucun changement de l'application.

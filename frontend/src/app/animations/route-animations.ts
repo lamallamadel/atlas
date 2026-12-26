@@ -122,23 +122,29 @@ export const routeFadeInAnimation = trigger('routeFadeInAnimation', [
   ])
 ]);
 
+/**
+ * Seules les pages sont animées : elles sont voisines du `router-outlet`, alors qu'un `:enter` seul
+ * vise aussi chaque bloc `@if` inséré dans la page. La page qui sort quitte le flux ; celle qui entre
+ * y reste : posée en absolu, elle laissait Chromium sans dessiner l'en-tête d'un dossier (présent
+ * dans le DOM, invisible à l'écran) quand les données arrivaient pendant l'animation.
+ */
 export const routeFadeSlideAnimation = trigger('routeFadeSlideAnimation', [
   transition('* <=> *', [
-    query(':enter, :leave', [
+    query('router-outlet ~ :leave', [
       style({
         position: 'absolute',
         width: '100%'
       })
     ], { optional: true }),
     group([
-      query(':leave', [
+      query('router-outlet ~ :leave', [
         style({ transform: 'translateY(0)', opacity: 1 }),
         animate(getAnimationDuration('200ms') + ' ease-in', style({ 
           transform: 'translateY(-20px)', 
           opacity: 0 
         }))
       ], { optional: true }),
-      query(':enter', [
+      query('router-outlet ~ :enter', [
         style({ transform: 'translateY(20px)', opacity: 0 }),
         animate(getAnimationDuration('200ms') + ' ease-out', style({ 
           transform: 'translateY(0)', 

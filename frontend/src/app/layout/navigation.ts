@@ -95,6 +95,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'rapports', label: 'Rapports', route: '/pro/reports', icon: 'bars-asc', hint: 'Indicateurs de l’agence', keywords: ['kpi', 'statistiques', 'analytics'], shortcut: 'g+r', visible: manager },
       { id: 'parcours', label: 'Parcours des dossiers', route: '/pro/parcours', icon: 'filter', hint: 'Où les dossiers s’arrêtent, de l’arrivée à la signature', keywords: ['entonnoir', 'funnel', 'conversion'], visible: (c) => c.manager && c.feature('module.journey') },
+      { id: 'score-leads', label: 'Score des leads', route: '/pro/score-leads', icon: 'target', hint: 'Les dossiers à traiter en premier, selon le barème de l’agence', keywords: ['score', 'priorité', 'qualification', 'points', 'barème'], visible: manager },
       { id: 'gagnes-perdus', label: 'Dossiers gagnés et perdus', route: '/pro/gagnes-perdus', icon: 'trending-up', hint: 'Pourquoi l’agence gagne et perd des dossiers', keywords: ['win', 'loss', 'perdus'], visible: (c) => c.manager && c.feature('module.win_loss') },
     ],
   },
