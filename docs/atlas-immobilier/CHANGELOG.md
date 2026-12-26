@@ -7,6 +7,14 @@
 - **Corrigé** : l'écran *Modèles WhatsApp* appelait `/api/api/whatsapp/templates` et ne pouvait rien charger ni enregistrer.
 - **Corrigé** : modifier un brouillon effaçait les exemples de variables, que Meta exige.
 
+# Changelog — v1.07-spec-qualite-des-donnees-2026-12-25
+
+**Nouvelle spec SF-31, Qualité des données.** Documentation seulement : aucune migration, aucun changement de l'application.
+
+- **SF-31** (`specs/SF-31_qualite_des_donnees.md`) : simulation de chaque import avant écriture (créées, complétées, ignorées, refusées), parcours leads aligné sur celui des annonces, « Compléter » au lieu d'« Écraser » ; téléphone normalisé et e-mail comparés partout, fusion de deux dossiers ; corbeille de 14 jours pour dossiers et annonces, effacement 09-08 immédiat ; preuve de consentement dans la langue affichée, imports sans consentement ; domaines de messagerie personnelle pour HubSpot. 27 exigences, 11 règles, 19 critères d'acceptation ; décisions d'Adel du 2026-12-25 (CH-020).
+- **Calendrier** : lot 1 avant le lancement, en janvier 2027 et en premier ; corbeille et fusion d'avril à mai 2027 ; domaines personnels avec SF-21.
+- **Alignements** : SF-18 (R-CTC-02 renvoie à SF-31 : l'import CSV ne compare aujourd'hui que le téléphone tel qu'il est saisi), SF-21, SF-27, exigences, jalons, backlog, registre (CH-020). L'API publique de la vague B2 est notée livrée (SF-20, lots 3.1 à 3.5) dans les exigences, le backlog et SF-15.
+
 # Changelog — v1.06-messages-ia-et-descriptions-2026-12-25
 
 **Fournisseur d'IA : des refus plus clairs. Descriptions : un texte plus naturel.** Aucune migration.
