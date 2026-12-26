@@ -7,7 +7,7 @@
 > **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md`  
-- Import Excel et CSV existant (PR #130) : même contrôle des doublons
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-31_qualite_des_donnees.md` (contrôle des doublons et simulation, lot 1, janvier 2027)
 
 ## 1. En bref
 
@@ -52,7 +52,7 @@ Un agent qui arrive sur Atlas a déjà des centaines de contacts dans son télé
 | ID | Règle | Où elle est appliquée |
 |---|---|---|
 | R-CTC-01 | Rien n'est enregistré dans Atlas sans le choix du membre (application de R-INT-05). | Import des contacts |
-| R-CTC-02 | Le contrôle des doublons est celui de l'import CSV : téléphone normalisé, puis e-mail. | Service d'import existant |
+| R-CTC-02 | Le contrôle des doublons est celui de SF-31 (R-QDD-01 à 03) : téléphone normalisé, puis e-mail. Au 2026-12-25, l'import CSV ne compare que le téléphone tel qu'il est saisi ; SF-31 lot 1 doit être livré avant cette spec. | Recherche de doublons commune (SF-31) |
 | R-CTC-03 | Un contact importé appartient à l'agence ; il reste si le membre quitte l'agence ou déconnecte l'application (sauf effacement choisi, EX-INT-010). | Import des contacts |
 | R-CTC-04 | L'import ne donne aucun consentement à la prospection ; il faut le recueillir comme pour un contact saisi à la main. | Consentements |
 
