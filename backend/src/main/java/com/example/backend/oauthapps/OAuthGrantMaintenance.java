@@ -23,16 +23,19 @@ public class OAuthGrantMaintenance {
     private static final int DIRECTORY_PAGE = 1000;
 
     private final OAuthGrantService service;
+    private final OAuthAppService apps;
     private final OAuthGrantRepository grants;
     private final TeamDirectoryService team;
     private final OrgScope orgScope;
 
     public OAuthGrantMaintenance(
             OAuthGrantService service,
+            OAuthAppService apps,
             OAuthGrantRepository grants,
             TeamDirectoryService team,
             OrgScope orgScope) {
         this.service = service;
+        this.apps = apps;
         this.grants = grants;
         this.team = team;
         this.orgScope = orgScope;
@@ -40,6 +43,11 @@ public class OAuthGrantMaintenance {
 
     @Scheduled(cron = "${atlas.oauth-apps.maintenance-cron:0 23 * * * *}")
     public void hourly() {
+        try {
+            orgScope.unfiltered(apps::completeMcpScopes);
+        } catch (RuntimeException e) {
+            log.warn("Assistants : portées non complétées : {}", e.getMessage());
+        }
         try {
             orgScope.unfiltered(service::expireUnused);
         } catch (RuntimeException e) {

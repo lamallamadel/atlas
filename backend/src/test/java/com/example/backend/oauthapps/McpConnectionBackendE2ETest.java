@@ -44,6 +44,7 @@ class McpConnectionBackendE2ETest extends BaseBackendE2ETest {
                 .containsExactlyInAnyOrder(
                         OAuthScope.DOSSIERS_READ,
                         OAuthScope.DOSSIERS_WRITE,
+                        OAuthScope.DOSSIERS_ASSIGN,
                         OAuthScope.ANNONCES_READ,
                         OAuthScope.APPOINTMENTS_READ,
                         OAuthScope.APPOINTMENTS_WRITE,
@@ -52,6 +53,19 @@ class McpConnectionBackendE2ETest extends BaseBackendE2ETest {
                         OAuthScope.OFFLINE_ACCESS);
         assertThat(directory.get(app.getClientId()).kind()).isEqualTo(OAuthAppKind.MCP);
         assertThat(directory.hasSecret(app.getClientId())).isFalse();
+    }
+
+    /** Une connexion faite avant une nouvelle portée la reçoit, sans être recréée. */
+    @Test
+    void anOlderConnectionReceivesTheNewScopes() {
+        OAuthApp app = service.createMcp(ORG, McpAssistant.CLAUDE, null);
+        app.setScopeSet(java.util.Set.of(OAuthScope.DOSSIERS_READ));
+
+        assertThat(service.completeMcpScopes()).isEqualTo(1);
+
+        assertThat(app.scopeSet()).contains(OAuthScope.DOSSIERS_ASSIGN, OAuthScope.TASKS_WRITE);
+        assertThat(directory.get(app.getClientId()).scopes()).contains(OAuthScope.DOSSIERS_ASSIGN);
+        assertThat(service.completeMcpScopes()).isZero();
     }
 
     @Test

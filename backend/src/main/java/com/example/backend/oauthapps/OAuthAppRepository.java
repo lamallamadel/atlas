@@ -9,6 +9,8 @@ public interface OAuthAppRepository extends JpaRepository<OAuthApp, Long> {
     List<OAuthApp> findByOrgIdAndKindAndStatusOrderByIdAsc(
             String orgId, OAuthAppKind kind, OAuthAppStatus status);
 
+    List<OAuthApp> findByKindAndStatus(OAuthAppKind kind, OAuthAppStatus status);
+
     Optional<OAuthApp> findByIdAndOrgId(Long id, String orgId);
 
     Optional<OAuthApp> findByClientId(String clientId);

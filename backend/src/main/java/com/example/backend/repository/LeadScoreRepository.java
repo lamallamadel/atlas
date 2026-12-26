@@ -17,7 +17,14 @@ public interface LeadScoreRepository extends JpaRepository<LeadScore, Long> {
     @Query("SELECT ls FROM LeadScore ls WHERE ls.dossierId IN :dossierIds")
     List<LeadScore> findByDossierIdIn(@Param("dossierIds") List<Long> dossierIds);
 
-    @Query("SELECT ls FROM LeadScore ls WHERE ls.orgId = :orgId ORDER BY ls.totalScore DESC")
+    /** Les meilleurs scores parmi les dossiers encore à qualifier ou à relancer. */
+    @Query(
+            "SELECT ls FROM LeadScore ls WHERE ls.orgId = :orgId AND ls.dossierId IN (SELECT d.id"
+                    + " FROM Dossier d WHERE d.orgId = :orgId AND d.status IN"
+                    + " (com.example.backend.entity.enums.DossierStatus.NEW,"
+                    + " com.example.backend.entity.enums.DossierStatus.QUALIFYING,"
+                    + " com.example.backend.entity.enums.DossierStatus.QUALIFIED))"
+                    + " ORDER BY ls.totalScore DESC, ls.dossierId")
     List<LeadScore> findTopScoresByOrgId(@Param("orgId") String orgId, Pageable pageable);
 
     @Query(

@@ -110,9 +110,9 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
         config.setPhoneNumberId("106540352242922");
         config.setEnabled(true);
         whatsAppConfigs.save(config);
-        template("visit_booking_confirmation", TemplateStatus.PENDING);
-        template("visit_booking_confirmation", TemplateStatus.APPROVED);
-        template("closing_condition_reminder", TemplateStatus.REJECTED);
+        template("visit_booking_confirmation", "ar", TemplateStatus.PENDING);
+        template("visit_booking_confirmation", "fr", TemplateStatus.APPROVED);
+        template("closing_condition_reminder", "fr", TemplateStatus.REJECTED);
         send(OutboundMessageStatus.SENT);
         send(OutboundMessageStatus.DELIVERED);
         send(OutboundMessageStatus.FAILED);
@@ -134,7 +134,8 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(w.get("failed7d").asLong()).isEqualTo(1);
         assertThat(w.get("lastReceivedAt").isNull()).isFalse();
         assertThat(w.get("templates").get(1).get("status").asText()).isEqualTo("APPROVED");
-        assertThat(w.get("templates").get(2).get("status").asText()).isEqualTo("REJECTED");
+        assertThat(w.get("templates").get(2).get("status").asText()).isEqualTo("PENDING");
+        assertThat(w.get("templates").get(3).get("status").asText()).isEqualTo("REJECTED");
 
         // Plus d'échecs que de réussites : en erreur.
         send(OutboundMessageStatus.FAILED);
@@ -334,11 +335,11 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isUnauthorized());
     }
 
-    private void template(String name, TemplateStatus status) {
+    private void template(String name, String language, TemplateStatus status) {
         WhatsAppTemplate t = new WhatsAppTemplate();
         t.setOrgId(ORG);
         t.setName(name);
-        t.setLanguage(status == TemplateStatus.APPROVED ? "fr" : "ar");
+        t.setLanguage(language);
         t.setCategory(TemplateCategory.UTILITY);
         t.setStatus(status);
         t.setCurrentVersion(1);

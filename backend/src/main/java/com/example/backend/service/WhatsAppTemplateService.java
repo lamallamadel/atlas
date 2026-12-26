@@ -7,6 +7,7 @@ import com.example.backend.entity.enums.TemplateCategory;
 import com.example.backend.entity.enums.TemplateStatus;
 import com.example.backend.exception.InvalidStatusTransitionException;
 import com.example.backend.exception.ResourceNotFoundException;
+import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.repository.TemplateVariableRepository;
 import com.example.backend.repository.WhatsAppTemplateRepository;
 import com.example.backend.repository.WhatsAppTemplateVersionRepository;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,18 +33,21 @@ public class WhatsAppTemplateService {
     private final WhatsAppTemplateVersionRepository versionRepository;
     private final WhatsAppTemplateValidationService validationService;
     private final MetaBusinessApiService metaBusinessApiService;
+    private final String publicBaseUrl;
 
     public WhatsAppTemplateService(
             WhatsAppTemplateRepository templateRepository,
             TemplateVariableRepository variableRepository,
             WhatsAppTemplateVersionRepository versionRepository,
             WhatsAppTemplateValidationService validationService,
-            MetaBusinessApiService metaBusinessApiService) {
+            MetaBusinessApiService metaBusinessApiService,
+            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl) {
         this.templateRepository = templateRepository;
         this.variableRepository = variableRepository;
         this.versionRepository = versionRepository;
         this.validationService = validationService;
         this.metaBusinessApiService = metaBusinessApiService;
+        this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
     }
 
     @Transactional(readOnly = true)
@@ -157,6 +162,25 @@ public class WhatsAppTemplateService {
         }
 
         return savedTemplate;
+    }
+
+    /**
+     * Prépare en brouillon un modèle dont Atlas se sert, dans chacune de ses langues. Un modèle déjà
+     * présent n'est pas touché, et rien n'est envoyé à Meta : l'administrateur relit puis soumet.
+     */
+    @Transactional
+    public List<WhatsAppTemplate> prepare(String name) {
+        List<WhatsAppTemplateCatalog.Entry> versions = WhatsAppTemplateCatalog.versions(name);
+        if (versions.isEmpty()) {
+            throw new IllegalArgumentException("Atlas ne fournit pas de modèle « " + name + " ».");
+        }
+        return versions.stream()
+                .map(
+                        e ->
+                                templateRepository
+                                        .findByNameAndLanguage(e.name(), e.language())
+                                        .orElseGet(() -> createTemplate(e.draft(publicBaseUrl))))
+                .toList();
     }
 
     @Transactional

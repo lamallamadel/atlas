@@ -16,6 +16,7 @@ import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
 import com.example.backend.dto.WhatsAppWebhookPayload;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.WhatsAppProviderConfig;
+import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.WhatsAppMessageProcessingService;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
@@ -352,6 +353,16 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
         assertThat(body(announce))
                 .contains("votre brief du matin")
                 .contains("/pro/assistant?conversation=");
+        JsonNode payload = objectMapper.readTree(body(announce));
+        if (payload.isTextual()) {
+            payload = objectMapper.readTree(payload.asText());
+        }
+        assertThat(payload.at("/components/0/parameters"))
+                .as("autant de variables que le modèle fourni")
+                .hasSameSizeAs(
+                        WhatsAppTemplateCatalog.versions(AssistantWhatsApp.TEMPLATE)
+                                .get(0)
+                                .examples());
         verify(brain, never()).turn(any());
 
         // « Oui » : la page entière part, sans appel au modèle.

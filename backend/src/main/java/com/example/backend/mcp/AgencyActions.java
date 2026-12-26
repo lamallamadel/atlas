@@ -5,6 +5,7 @@ import com.example.backend.billing.SubscriptionService;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
 import com.example.backend.dto.TaskCreateRequest;
+import com.example.backend.dto.TeamMemberResponse;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ReminderStrategy;
 import com.example.backend.entity.enums.TaskPriority;
@@ -13,9 +14,12 @@ import com.example.backend.publicapi.ApiIdempotency;
 import com.example.backend.publicapi.ApiIdempotencyRepository;
 import com.example.backend.publicapi.PublicApiLeadService;
 import com.example.backend.repository.AppointmentRepository;
+import com.example.backend.security.AccessPolicy;
 import com.example.backend.service.AppointmentService;
+import com.example.backend.service.DossierAssignmentService;
 import com.example.backend.service.DossierService;
 import com.example.backend.service.TaskService;
+import com.example.backend.service.TeamDirectoryService;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -28,6 +32,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +47,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Écritures internes d'un membre depuis son assistant (SF-29, lot 2) : tâche, rendez-vous, note,
- * lead. Rien ne part vers un client et aucun statut ne change (D-MCP-02). Un même appel répété dans
+ * lead, attribution d'un dossier (manager et administrateur, D-MCP-11). Rien ne part vers un client et aucun statut ne change (D-MCP-02). Un même appel répété dans
  * les deux minutes (délai dépassé côté assistant) rend la première réponse sans rien réécrire.
  */
 @Component
@@ -53,10 +58,15 @@ public class AgencyActions {
     private static final DateTimeFormatter INPUT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final String NOT_FOUND = "Introuvable, ou hors de vos droits.";
 
+    static final String TEAM = "equipe";
+    static final String ASSIGN = "attribuer_dossier";
+
     private final TaskService tasks;
     private final AppointmentService appointments;
     private final AppointmentRepository appointmentRows;
     private final DossierService dossiers;
+    private final DossierAssignmentService assignments;
+    private final TeamDirectoryService directory;
     private final PublicApiLeadService leads;
     private final SubscriptionService subscriptions;
     private final ApiIdempotencyRepository repeats;
@@ -68,6 +78,8 @@ public class AgencyActions {
             AppointmentService appointments,
             AppointmentRepository appointmentRows,
             DossierService dossiers,
+            DossierAssignmentService assignments,
+            TeamDirectoryService directory,
             PublicApiLeadService leads,
             SubscriptionService subscriptions,
             ApiIdempotencyRepository repeats,
@@ -77,6 +89,8 @@ public class AgencyActions {
         this.appointments = appointments;
         this.appointmentRows = appointmentRows;
         this.dossiers = dossiers;
+        this.assignments = assignments;
+        this.directory = directory;
         this.leads = leads;
         this.subscriptions = subscriptions;
         this.repeats = repeats;
@@ -85,6 +99,34 @@ public class AgencyActions {
     }
 
     List<McpTool> tools() {
+        List<McpTool> tools = new ArrayList<>(forEveryone());
+        if (AccessPolicy.canAssign()) {
+            tools.add(
+                    new McpTool(
+                            TEAM,
+                            "Équipe",
+                            "Membres actifs de l'agence, avec l'identifiant à donner à"
+                                    + " attribuer_dossier. « vous » marque le membre connecté.",
+                            Map.of("type", "object", "properties", Map.of()),
+                            OAuthScope.DOSSIERS_ASSIGN,
+                            true));
+            tools.add(
+                    writing(
+                            ASSIGN,
+                            "Attribuer un dossier",
+                            "Confie un dossier à un membre de l'agence, ou le change de main. Le"
+                                    + " membre est prévenu dans Atlas, pas le client.",
+                            OAuthScope.DOSSIERS_ASSIGN,
+                            properties(
+                                    "dossier_id", "integer", "Identifiant du dossier",
+                                    "membre_id", "string", "Identifiant donné par l'outil equipe"),
+                            "dossier_id",
+                            "membre_id"));
+        }
+        return tools;
+    }
+
+    private static List<McpTool> forEveryone() {
         return List.of(
                 writing(
                         "creer_tache",
@@ -162,6 +204,11 @@ public class AgencyActions {
             String tool, Map<String, Object> input, Long grantId, String assistant) {
         String orgId = TenantContext.getOrgId();
         subscriptions.requireWritable(orgId);
+        if (ASSIGN.equals(tool)) {
+            // Rejouer une attribution ne change rien ; la garder en mémoire ferait ignorer un retour
+            // au premier choix.
+            return assign(orgId, input);
+        }
         String hash = hash(input);
         String key = "mcp:" + grantId + ":" + tool + ":" + hash;
         LocalDateTime now = LocalDateTime.now();
@@ -187,6 +234,47 @@ public class AgencyActions {
                 };
         row.answer(200, done);
         return done;
+    }
+
+    /** Membres actifs, sans leurs coordonnées. */
+    McpToolResult team() {
+        AccessPolicy.requireCanAssign();
+        String me = CurrentUser.id().orElse(null);
+        List<Map<String, Object>> members = new ArrayList<>();
+        for (TeamMemberResponse m : directory.team(TenantContext.getOrgId()).members()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("membre_id", m.userId());
+            row.put("nom", AgencyToolset.masked(name(m)));
+            row.put("role", m.role() == null ? "" : m.role());
+            row.put("vous", m.userId().equals(me));
+            members.add(row);
+        }
+        return McpToolResult.of(Map.of("membres", members));
+    }
+
+    private Map<String, Object> assign(String orgId, Map<String, Object> in) {
+        AccessPolicy.requireCanAssign();
+        Long dossierId = dossierId(in);
+        String memberId = required(in, "membre_id", 255);
+        // Annuaire injoignable : le service accepterait l'identifiant sans le vérifier.
+        TeamMemberResponse member =
+                directory
+                        .team(orgId)
+                        .find(memberId)
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "ce membre n'est pas dans l'équipe ; relis l'outil"
+                                                        + " equipe."));
+        assignments.assign(dossierId, member.userId());
+        return done(
+                "Dossier confié à " + name(member) + ". Le client n'a pas été prévenu.",
+                dossierId,
+                dossierLink(dossierId, null));
+    }
+
+    private static String name(TeamMemberResponse member) {
+        return member.name() == null || member.name().isBlank() ? "Membre" : member.name();
     }
 
     private Map<String, Object> task(Map<String, Object> in) {

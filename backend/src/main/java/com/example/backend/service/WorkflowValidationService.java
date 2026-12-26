@@ -16,6 +16,7 @@ import com.example.backend.workflow.DossierWorkflow;
 import com.example.backend.workflow.DossierWorkflowResolver;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.Objects;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -62,6 +63,20 @@ public class WorkflowValidationService {
             throw new IllegalStateException("Organization ID not found in context");
         }
         return workflowResolver.resolve(orgId, DossierStatusCodes.effectiveCaseType(caseType));
+    }
+
+    /** Le passage est soumis à la validation d'un manager ({@code requiresApproval}). */
+    public static boolean requiresApproval(DossierWorkflow workflow, String from, String to) {
+        return workflow
+                .definition()
+                .map(WorkflowDefinition::getTransitionsJson)
+                .orElse(List.of())
+                .stream()
+                .anyMatch(
+                        t ->
+                                Objects.equals(t.get("fromState"), from)
+                                        && Objects.equals(t.get("toState"), to)
+                                        && Boolean.TRUE.equals(t.get("requiresApproval")));
     }
 
     /**

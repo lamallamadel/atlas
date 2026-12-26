@@ -39,4 +39,24 @@ describe('Modèle WhatsApp — variables', () => {
     expect(names()).toEqual(['1:agence', '2:prenom']);
     expect(el.textContent).toContain('{{1}}');
   });
+
+  it('garde les exemples de variables exigés par Meta, sauf si leur nombre change', () => {
+    const { c } = setup();
+    const api = TestBed.inject(WhatsAppTemplateApiService) as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    const example = { body_text: [['Yasmine', 'Agence']] };
+    api['getTemplateById'].mockReturnValue(of({
+      name: 'rappel', language: 'fr', category: 'UTILITY', description: 'x',
+      components: [{ type: 'BODY', text: 'Bonjour {{1}}, {{2}} vous attend.', example }],
+    }));
+    api['updateTemplate'].mockReturnValue(of({}));
+    c.templateId = 4;
+    c.isEditMode = true;
+    c.loadTemplate();
+    c.templateForm.patchValue({ bodyText: 'Bonsoir {{1}}, {{2}} vous attend.' });
+    c.saveTemplate();
+    expect(api['updateTemplate'].mock.lastCall![1].components[0].example).toEqual(example);
+    c.templateForm.patchValue({ bodyText: 'Bonsoir {{1}}.' });
+    c.saveTemplate();
+    expect(api['updateTemplate'].mock.lastCall![1].components[0].example).toBeUndefined();
+  });
 });

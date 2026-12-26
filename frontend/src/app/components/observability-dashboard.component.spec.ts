@@ -38,6 +38,10 @@ describe('ObservabilityDashboardComponent', () => {
       failureTrend: [
         { date: '2024-01-01', value: 1 },
         { date: '2024-01-02', value: 2 }],
+      failureTrendByErrorCode: {
+        INVALID_NUMBER: { '2024-01-01': 1 },
+        TIMEOUT: { '2024-01-02': 1 },
+        REJECTED: { '2024-01-02': 1 }},
       overallFailureRate: 5.5},
     dlqMetrics: {
       dlqSize: 5,
@@ -285,6 +289,26 @@ describe('ObservabilityDashboardComponent', () => {
 
     expect(component['destroy$'].next).toHaveBeenCalled();
     expect(component['destroy$'].complete).toHaveBeenCalled();
+  });
+
+  it('affiche les échecs réels par jour et par code, sans estimation', () => {
+    const configs: { data: { labels: string[]; datasets: { label: string; data: number[] }[] } }[] = [];
+    component['ChartClass'] = class {
+      constructor(_ctx: unknown, config: (typeof configs)[number]) { configs.push(config); }
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      destroy(): void {}
+    };
+    const canvas = document.createElement('canvas');
+    vi.spyOn(document, 'getElementById').mockReturnValue(canvas);
+    component.metrics = createMockMetrics();
+
+    component['updateFailureStackedChart']();
+
+    expect(configs[0].data.labels).toEqual(['2024-01-01', '2024-01-02']);
+    expect(configs[0].data.datasets.map(d => [d.label, d.data])).toEqual([
+      ['INVALID_NUMBER', [1, 0]],
+      ['TIMEOUT', [0, 1]],
+      ['REJECTED', [0, 1]]]);
   });
 
   it('should format date correctly', () => {

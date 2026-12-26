@@ -98,6 +98,8 @@ export interface FailureMetrics {
   failuresByChannel: { [channel: string]: number };
   failuresByErrorCode: { [errorCode: string]: number };
   failureTrend: TimeSeriesDataPoint[];
+  /** Échecs par code d'erreur puis par jour (AAAA-MM-JJ) ; un jour absent n'a pas d'échec. */
+  failureTrendByErrorCode: { [errorCode: string]: { [date: string]: number } };
   overallFailureRate: number;
 }
 

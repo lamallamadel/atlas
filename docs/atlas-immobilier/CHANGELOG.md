@@ -7,6 +7,39 @@
 - **Corrigé** : rien ne déclenchait les rapports programmés et le fichier joint était vide.
 - Réglage du serveur : `ATLAS_REPORTS_MAIL_FROM` (adresse d'expéditeur, à défaut `MAIL_USERNAME`), visible dans `/plateforme/reglages`.
 
+# Changelog — v1.09-modeles-whatsapp-prets-2026-12-25
+
+**Les modèles WhatsApp des messages automatiques sont fournis par Atlas.** Aucune migration.
+
+- *Paramètres → Intégrations* : l'administrateur prépare en un clic le brouillon d'un modèle manquant (accusé de réception, confirmation de visite en français et en arabe, rappel avant signature, pages d'Atlas IA), puis le relit et l'envoie à Meta. Rien ne part chez Meta sans lui ; un modèle existant n'est jamais modifié.
+- L'état est donné langue par langue : un modèle arabe absent n'est plus caché par le français approuvé.
+- **Corrigé** : l'écran *Modèles WhatsApp* appelait `/api/api/whatsapp/templates` et ne pouvait rien charger ni enregistrer.
+- **Corrigé** : modifier un brouillon effaçait les exemples de variables, que Meta exige.
+
+# Changelog — v1.08-attribution-depuis-un-assistant-2026-12-25
+
+**Un manager ou un administrateur peut confier un dossier depuis Claude ou ChatGPT (SF-29, D-MCP-11).** Aucune migration.
+
+- Deux outils : `equipe` (membres actifs, sans téléphone ni e-mail) et `attribuer_dossier`. Mêmes droits, historique et notification qu'à l'écran ; le client n'est pas prévenu. Un agent ne voit pas ces outils.
+- **Au déploiement** : relancer `infra/scripts/keycloak-realm-hardening.sh` (portée `dossiers.assign`). Les connexions existantes la reçoivent dans l'heure, sans être recréées.
+- **Chaque membre doit reconnecter son assistant** pour accorder ce nouvel accès ; sans cela, tout le reste continue de fonctionner.
+
+# Changelog — v1.12-suivi-des-envois-exact-2026-12-25
+
+**Suivi des envois : le graphique des échecs montre les vrais chiffres.** Aucune migration.
+
+- Les échecs par jour et par code d'erreur sont comptés en base ; le graphique répartissait jusqu'ici les totaux au hasard.
+- Un échec sans code compte aussi (`UNKNOWN`), dans les deux graphiques. Titres et axes en français.
+
+# Changelog — v1.10-score-des-leads-2026-12-25
+
+**Le score des leads a sa page, et ne change plus un statut sans l'accord de l'administrateur.** Migration `V224`.
+
+- Page *Pilotage → Score des leads* (`/pro/score-leads`, manager et administrateur) : dossiers classés avec le détail de leurs points ; barème réglé par l'administrateur.
+- **Changement de comportement** : toutes les 5 minutes, Atlas passait seul de « Nouveau » à « En qualification » les dossiers atteignant 70 points, sans que rien ne le montre. Ce passage est maintenant **coupé pour toutes les agences** ; l'administrateur peut l'activer. Il ne contourne plus un passage soumis à la validation d'un manager.
+- **Corrigé** : seuls 100 dossiers nouveaux, toutes agences confondues, étaient notés à chaque passage ; un dossier clos restait dans les priorités ; deux barèmes actifs bloquaient le calcul.
+- **Corrigé** : l'en-tête d'un dossier (nom, appels, statut) pouvait rester invisible à l'ouverture directe de la page, à cause de l'animation de changement de page.
+
 # Changelog — v1.07-spec-qualite-des-donnees-2026-12-25
 
 **Nouvelle spec SF-31, Qualité des données.** Documentation seulement : aucune migration, aucun changement de l'application.
