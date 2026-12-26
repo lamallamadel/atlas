@@ -52,4 +52,12 @@ public interface ConsentEventRepository extends JpaRepository<ConsentEventEntity
             String orgId, LocalDateTime startDate, LocalDateTime endDate);
 
     long countByDossierId(Long dossierId);
+
+    /** Avant de supprimer un dossier : le journal suit les consentements gardés. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query(
+            "UPDATE ConsentEventEntity e SET e.dossierId = NULL WHERE e.dossierId = :dossierId AND"
+                    + " e.consentementId IN (SELECT c.id FROM ConsentementEntity c WHERE"
+                    + " c.contactId IS NOT NULL)")
+    int keepWithoutDossier(@Param("dossierId") Long dossierId);
 }

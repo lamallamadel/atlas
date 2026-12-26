@@ -100,8 +100,21 @@ public class AccountingConnectionService {
         Optional<AccountingConnection> a = accounting.findByOrgId(orgId);
         if (a.isEmpty()) {
             return new ConnectionView(
-                    ConnectionStatus.DECONNECTEE, null, null, null, null, null, null, null, null,
-                    null, null, null, null, false, List.of());
+                    ConnectionStatus.DECONNECTEE,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    false,
+                    List.of());
         }
         IntegrationConnection c =
                 connections.findById(a.get().getIntegrationConnectionId()).orElse(null);
@@ -153,8 +166,7 @@ public class AccountingConnectionService {
                 new AccountingEndpoint(baseUrl, database, login, in.apiKey(), null, null, null);
         AccountingProbe probe = guard(() -> connector.check(asked));
         AccountingEndpoint endpoint =
-                asked.withTransport(
-                        probe.transport(), probe.remoteUserId(), probe.serverVersion());
+                asked.withTransport(probe.transport(), probe.remoteUserId(), probe.serverVersion());
         AccountingSetup setup = guard(() -> connector.readSetup(endpoint));
 
         LocalDateTime now = LocalDateTime.now();
@@ -588,6 +600,7 @@ public class AccountingConnectionService {
             case SALE_COMMISSION -> "Honoraires de vente";
             case RENTAL_COMMISSION -> "Honoraires de location";
             case FLAT_FEE -> "Honoraires forfaitaires";
+            case MANAGEMENT_FEE -> "Honoraires de gestion";
             case OTHER -> "Autres prestations";
         };
     }

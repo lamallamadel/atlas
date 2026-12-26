@@ -1,6 +1,7 @@
 package com.example.backend.accounting;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DealScope;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,7 +24,7 @@ import org.hibernate.annotations.Filter;
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
 @Filter(
         name = DossierScope.FILTER,
-        condition = DossierScope.CHILD_CONDITION,
+        condition = DealScope.FEE_CHILD,
         deduceAliasInjectionPoints = false)
 public class FeePayment extends BaseEntity {
 
@@ -34,7 +35,7 @@ public class FeePayment extends BaseEntity {
     @Column(name = "request_id", nullable = false, updatable = false)
     private Long requestId;
 
-    @Column(name = "dossier_id", nullable = false, updatable = false)
+    @Column(name = "dossier_id", updatable = false)
     private Long dossierId;
 
     @Enumerated(EnumType.STRING)

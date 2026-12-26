@@ -37,7 +37,8 @@ public class ConsentEventService {
 
         ConsentEventEntity event = new ConsentEventEntity();
         event.setOrgId(orgId);
-        event.setDossierId(consent.getDossier().getId());
+        Long dossierId = consent.getDossier() == null ? null : consent.getDossier().getId();
+        event.setDossierId(dossierId);
         event.setConsentementId(consent.getId());
         event.setEventType(eventType);
         event.setChannel(consent.getChannel());
@@ -63,10 +64,11 @@ public class ConsentEventService {
         ConsentEventEntity saved = consentEventRepository.save(event);
 
         logger.info(
-                "Emitted consent event: type={}, consentId={}, dossierId={}, oldStatus={}, newStatus={}",
+                "Emitted consent event: type={}, consentId={}, dossierId={}, oldStatus={},"
+                    + " newStatus={}",
                 eventType,
                 consent.getId(),
-                consent.getDossier().getId(),
+                dossierId,
                 oldStatus,
                 consent.getStatus());
 

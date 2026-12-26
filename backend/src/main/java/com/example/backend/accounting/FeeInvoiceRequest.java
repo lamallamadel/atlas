@@ -1,6 +1,7 @@
 package com.example.backend.accounting;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DealScope;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -40,7 +41,7 @@ import org.hibernate.annotations.Filter;
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
 @Filter(
         name = DossierScope.FILTER,
-        condition = DossierScope.CHILD_CONDITION,
+        condition = DealScope.FEE_REQUEST,
         deduceAliasInjectionPoints = false)
 public class FeeInvoiceRequest extends BaseEntity {
 
@@ -51,12 +52,16 @@ public class FeeInvoiceRequest extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "dossier_id", nullable = false, updatable = false)
+    @Column(name = "dossier_id", updatable = false)
     private Long dossierId;
 
     /** Compte du client facturé (ADR 0015) ; vide quand le payeur n'a pas de compte. */
     @Column(name = "account_id", updatable = false)
     private Long accountId;
+
+    /** Mois facturé (AAAA-MM) d'honoraires de gestion, sans dossier ; sinon vide. */
+    @Column(name = "fee_period", length = 7, updatable = false)
+    private String period;
 
     @Column(name = "mandate_id", updatable = false)
     private Long mandateId;
@@ -148,16 +153,30 @@ public class FeeInvoiceRequest extends BaseEntity {
         return r;
     }
 
+    /** Honoraires de gestion d'un mois, sur le compte du bailleur et sans dossier. */
+    public static FeeInvoiceRequest management(String orgId, Long accountId, String period) {
+        FeeInvoiceRequest r = new FeeInvoiceRequest(null, FeeDocumentKind.INVOICE);
+        r.setOrgId(orgId);
+        r.accountId = accountId;
+        r.period = period;
+        return r;
+    }
+
     public static FeeInvoiceRequest creditNote(FeeInvoiceRequest origin, String reason) {
         FeeInvoiceRequest r = new FeeInvoiceRequest(origin.dossierId, FeeDocumentKind.CREDIT_NOTE);
         r.setOrgId(origin.getOrgId());
         r.creditedRequestId = origin.id;
         r.mandateId = origin.mandateId;
         r.accountId = origin.accountId;
+        r.period = origin.period;
         r.billingParty = origin.billingParty;
         r.payer = origin.payer;
         r.reason = reason;
         return r;
+    }
+
+    public String getPeriod() {
+        return period;
     }
 
     public Long getAccountId() {

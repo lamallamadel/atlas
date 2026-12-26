@@ -81,6 +81,20 @@ public interface ConsentementRepository extends JpaRepository<ConsentementEntity
             @Param("contactId") Long contactId,
             @Param("leadId") Long leadId);
 
+    /** Avant de supprimer un dossier : la preuve reste sur la fiche de la personne. */
+    @Modifying(flushAutomatically = true)
+    @Query(
+            "UPDATE ConsentementEntity c SET c.dossier = NULL WHERE c.dossier.id = :dossierId AND"
+                    + " c.contactId IS NOT NULL")
+    int keepWithoutDossier(@Param("dossierId") Long dossierId);
+
+    /** Lead jamais converti, supprimé avec son dossier. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ConsentementEntity c SET c.leadId = NULL WHERE c.leadId = :leadId")
+    int forgetLead(@Param("leadId") Long leadId);
+
+    List<ConsentementEntity> findByContactIdOrderByUpdatedAtDescIdDesc(Long contactId);
+
     boolean existsByContactId(Long contactId);
 
     List<ConsentementEntity> findByStatusAndExpiresAtBefore(

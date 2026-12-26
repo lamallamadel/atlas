@@ -27,7 +27,7 @@ public class ConsentementEntity extends BaseEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "dossier_id", nullable = false)
+    @JoinColumn(name = "dossier_id")
     private Dossier dossier;
 
     /**

@@ -60,6 +60,7 @@ export const FEE_KIND_LABEL: Record<FeeKind, string> = {
   SALE_COMMISSION: 'Honoraires de vente',
   RENTAL_COMMISSION: 'Honoraires de location',
   FLAT_FEE: 'Forfait',
+  MANAGEMENT_FEE: 'Honoraires de gestion',
 };
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {

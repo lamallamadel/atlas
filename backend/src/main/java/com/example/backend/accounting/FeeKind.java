@@ -5,5 +5,6 @@ public enum FeeKind {
     SALE_COMMISSION,
     RENTAL_COMMISSION,
     FLAT_FEE,
+    MANAGEMENT_FEE,
     OTHER
 }

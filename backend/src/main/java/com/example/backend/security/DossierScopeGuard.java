@@ -79,7 +79,6 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     AppointmentEntity.class,
                     AuditEventEntity.class,
                     CommentThreadEntity.class,
-                    ConsentEventEntity.class,
                     ConsentRequest.class,
                     ConversationStateEntity.class,
                     DocumentEntity.class,
@@ -104,30 +103,41 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     com.example.backend.voice.VoiceCall.class,
                     com.example.backend.closing.CompromisClause.class,
                     com.example.backend.assistant.AssistantAction.class,
-                    com.example.backend.accounting.FeeInvoiceRequest.class,
-                    com.example.backend.accounting.FeeInvoiceLine.class,
-                    com.example.backend.accounting.FeePayment.class,
                     WorkflowTransition.class);
 
-    /** Personnes, clients, affaires et comptes : visibles par les dossiers liés (ADR 0015). */
+    /** Personnes, clients, comptes et ce qui peut n'avoir aucun dossier (ADR 0015). */
     public static final Map<Class<?>, Linked> LINKED =
-            Map.of(
-                    LeadEntity.class,
-                    new Linked("lead", DealScope.LEAD),
-                    ContactEntity.class,
-                    new Linked("contact", DealScope.CONTACT),
-                    CustomerEntity.class,
-                    new Linked("customer", DealScope.CUSTOMER),
-                    CustomerContactEntity.class,
-                    new Linked("customer_contact", DealScope.CUSTOMER_CHILD),
-                    OpportunityEntity.class,
-                    new Linked("opportunity", DealScope.OPPORTUNITY),
-                    AccountEntity.class,
-                    new Linked("account", DealScope.OPPORTUNITY_CHILD),
-                    ContactOpportunityEntity.class,
-                    new Linked("contact_opportunity", DealScope.OPPORTUNITY_CHILD),
-                    ConsentementEntity.class,
-                    new Linked("consentement", DealScope.CONSENT));
+            Map.ofEntries(
+                    Map.entry(LeadEntity.class, new Linked("lead", DealScope.LEAD)),
+                    Map.entry(ContactEntity.class, new Linked("contact", DealScope.CONTACT)),
+                    Map.entry(CustomerEntity.class, new Linked("customer", DealScope.CUSTOMER)),
+                    Map.entry(
+                            CustomerContactEntity.class,
+                            new Linked("customer_contact", DealScope.CUSTOMER_CHILD)),
+                    Map.entry(
+                            OpportunityEntity.class,
+                            new Linked("opportunity", DealScope.OPPORTUNITY)),
+                    Map.entry(
+                            AccountEntity.class,
+                            new Linked("account", DealScope.OPPORTUNITY_CHILD)),
+                    Map.entry(
+                            ContactOpportunityEntity.class,
+                            new Linked("contact_opportunity", DealScope.OPPORTUNITY_CHILD)),
+                    Map.entry(
+                            ConsentementEntity.class,
+                            new Linked("consentement", DealScope.CONSENT)),
+                    Map.entry(
+                            ConsentEventEntity.class,
+                            new Linked("consentement_event", DealScope.CONSENT_EVENT)),
+                    Map.entry(
+                            com.example.backend.accounting.FeeInvoiceRequest.class,
+                            new Linked("fee_invoice_request", DealScope.FEE_REQUEST)),
+                    Map.entry(
+                            com.example.backend.accounting.FeeInvoiceLine.class,
+                            new Linked("fee_invoice_line", DealScope.FEE_CHILD)),
+                    Map.entry(
+                            com.example.backend.accounting.FeePayment.class,
+                            new Linked("fee_payment", DealScope.FEE_CHILD)));
 
     public record Linked(String table, String condition) {}
 

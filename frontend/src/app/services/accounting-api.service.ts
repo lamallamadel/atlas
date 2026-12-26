@@ -12,7 +12,7 @@ import type { ConnectionStatus } from './integration-connections-api.service';
 export type FeeRequestStatus =
   | 'DRAFT' | 'READY' | 'ISSUING' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CREDITED' | 'REVIEW' | 'CANCELLED';
 export type FeeDocumentKind = 'INVOICE' | 'CREDIT_NOTE';
-export type FeeKind = 'SALE_COMMISSION' | 'RENTAL_COMMISSION' | 'FLAT_FEE';
+export type FeeKind = 'SALE_COMMISSION' | 'RENTAL_COMMISSION' | 'FLAT_FEE' | 'MANAGEMENT_FEE';
 export type PaymentMethod = 'TRANSFER' | 'CARD_TERMINAL' | 'CHECK' | 'CASH';
 export type PaymentStatus = 'RECORDED' | 'REVIEW' | 'CANCELLED';
 export type BillingPartyKind = 'PERSON' | 'COMPANY';
@@ -73,7 +73,11 @@ export interface FeeRequest {
   title: string;
   /** « Demande de facture, ne vaut pas facture » avant émission. */
   notice: string | null;
-  dossierId: number;
+  /** Vide pour des honoraires de gestion, facturés sur un compte. */
+  dossierId: number | null;
+  accountId?: number | null;
+  /** Mois de gestion facturé, AAAA-MM. */
+  period?: string | null;
   mandateId: number | null;
   kind: FeeDocumentKind;
   creditedRequestId: number | null;
@@ -231,6 +235,14 @@ export class AccountingApiService {
 
   forDossier(dossierId: number): Observable<FeeRequest[]> {
     return this.http.get<FeeRequest[]>(`/api/v1/dossiers/${dossierId}/fee-requests`, silent());
+  }
+
+  forAccount(accountId: number): Observable<FeeRequest[]> {
+    return this.http.get<FeeRequest[]>(`/api/v1/accounts/${accountId}/fee-requests`, silent());
+  }
+
+  prepareForAccount(accountId: number, input: { period: string; amountHtCents: number; tvaRate: number }): Observable<FeeRequest> {
+    return this.http.post<FeeRequest>(`/api/v1/accounts/${accountId}/fee-requests`, input, silent());
   }
 
   list(statuses: FeeRequestStatus[]): Observable<FeeRequest[]> {

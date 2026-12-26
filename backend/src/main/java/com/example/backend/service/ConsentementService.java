@@ -105,25 +105,32 @@ public class ConsentementService {
             throw new IllegalStateException("Organization ID not found in context");
         }
 
-        Dossier dossier =
-                dossierRepository
-                        .findById(request.getDossierId())
-                        .orElseThrow(
-                                () ->
-                                        new EntityNotFoundException(
-                                                "Dossier not found with id: "
-                                                        + request.getDossierId()));
-
-        if (!orgId.equals(dossier.getOrgId())) {
-            throw new EntityNotFoundException(
-                    "Dossier not found with id: " + request.getDossierId());
+        if (request.getDossierId() == null && request.getContactId() == null) {
+            throw new IllegalArgumentException("Dossier ID or contact ID is required");
         }
-
         ConsentementEntity consentement = consentementMapper.toEntity(request);
         consentement.setOrgId(orgId);
-        consentement.setDossier(dossier);
-        if (deals != null) {
-            deals.stampConsent(dossier, consentement);
+        if (request.getDossierId() == null) {
+            // Noté sur la fiche de la personne : seul un membre de l'agence peut l'avoir recueilli.
+            consentement.setContactId(requireContact(request.getContactId()).getId());
+            Map<String, Object> proof =
+                    request.getMeta() == null ? new HashMap<>() : new HashMap<>(request.getMeta());
+            proof.put("source", SOURCE_AGENT);
+            consentement.setMeta(proof);
+        } else {
+            Dossier dossier =
+                    dossierRepository
+                            .findById(request.getDossierId())
+                            .filter(d -> orgId.equals(d.getOrgId()))
+                            .orElseThrow(
+                                    () ->
+                                            new EntityNotFoundException(
+                                                    "Dossier not found with id: "
+                                                            + request.getDossierId()));
+            consentement.setDossier(dossier);
+            if (deals != null) {
+                deals.stampConsent(dossier, consentement);
+            }
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -329,6 +336,34 @@ public class ConsentementService {
         return consentements.map(consentementMapper::toResponse);
     }
 
+    /** Accords et refus d'une personne, tous dossiers confondus, du plus récent au plus ancien. */
+    @Transactional(readOnly = true)
+    public List<ConsentementResponse> listByContact(Long contactId) {
+        return consentementRepository
+                .findByContactIdOrderByUpdatedAtDescIdDesc(requireContact(contactId).getId())
+                .stream()
+                .map(consentementMapper::toResponse)
+                .toList();
+    }
+
+    private com.example.backend.people.ContactRepository contacts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setContacts(com.example.backend.people.ContactRepository contacts) {
+        this.contacts = contacts;
+    }
+
+    private com.example.backend.people.ContactEntity requireContact(Long id) {
+        String orgId = TenantContext.getOrgId();
+        return contacts.findById(id)
+                .filter(c -> c.getOrgId().equals(orgId) && c.getArchivedAt() == null)
+                .filter(
+                        c ->
+                                com.example.backend.security.AccessPolicy.canSeeContact(
+                                        c.isConfidential(), c.getCreatedBy()))
+                .orElseThrow(() -> new EntityNotFoundException("Contact introuvable"));
+    }
+
     private void logConsentGrantedActivity(ConsentementEntity consentement) {
         if (activityService != null && consentement.getDossier() != null) {
             try {
@@ -514,7 +549,7 @@ public class ConsentementService {
         String messageContent =
                 String.format(
                         "Bonjour %s, votre consentement pour %s via %s expire le %s. Veuillez le"
-                            + " renouveler pour continuer à recevoir nos communications.",
+                                + " renouveler pour continuer à recevoir nos communications.",
                         clientName, consentTypeLabel, channelLabel, expiryDate);
 
         String recipientContact = getRecipientContact(dossier, consent);

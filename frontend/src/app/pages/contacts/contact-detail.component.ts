@@ -5,6 +5,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
 import { AccountListComponent } from '../../components/deals/account-list.component';
+import { ContactConsentsComponent } from '../../components/deals/contact-consents.component';
+import { ManagementFeesComponent } from '../../components/deals/management-fees.component';
+import { FeatureService } from '../../services/feature.service';
 import { PickerOption, RecordPickerComponent } from '../../components/deals/record-picker.component';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -18,7 +21,7 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
   selector: 'app-contact-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, RecordPickerComponent, WriteActionDirective],
+  imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, ContactConsentsComponent, ManagementFeesComponent, RecordPickerComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       @if (sheet(); as s) {
@@ -63,6 +66,10 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
           </section>
         </ds-card>
         <ds-card [pad]="true">
+          <h2 class="cd-title">Accords et refus</h2>
+          <app-contact-consents [contactId]="s.contact.id"></app-contact-consents>
+        </ds-card>
+        <ds-card [pad]="true">
           <h2 class="cd-title">Dossiers</h2>
           @if (s.dossiers.length) {
             <ul class="cd-list" aria-label="Dossiers du contact">
@@ -90,6 +97,9 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
               <p class="pro-muted">@for (p of c.contacts; track p.contactId; let last = $last) { {{ p.displayName || 'Sans nom' }} ({{ roles[p.role].toLowerCase() }}){{ last ? '' : ', ' }} }</p>
             }
             <app-account-list [accounts]="c.accounts" (changed)="load(s.contact.id)"></app-account-list>
+            @if (billing) {
+              @for (a of c.accounts; track a.id) { @if (a.kind === 'MANAGEMENT') { <app-management-fees [account]="a"></app-management-fees> } }
+            }
           </ds-card>
         }
       } @else if (failed()) {
@@ -112,6 +122,7 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
 export class ContactDetailComponent {
   private readonly api = inject(PeopleApiService);
   private readonly toasts = inject(DsToastService);
+  readonly billing = inject(FeatureService).isEnabled('addon.integrations');
   readonly sheet = signal<ContactSheet | null>(null);
   readonly failed = signal(false);
   readonly busy = signal(false);

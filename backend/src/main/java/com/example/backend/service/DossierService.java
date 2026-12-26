@@ -737,6 +737,9 @@ public class DossierService {
         }
 
         List<Long> people = deals == null ? List.of() : deals.partyContacts(id);
+        if (deals != null) {
+            deals.keepProofs(id);
+        }
         activityRepository.deleteByDossier_Id(id);
         dossierRepository.delete(dossier);
         if (deals != null) {
