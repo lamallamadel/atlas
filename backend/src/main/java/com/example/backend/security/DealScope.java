@@ -56,6 +56,11 @@ public final class DealScope {
     private static final String CONTACT_MANDATES =
             "SELECT 1 FROM dossier dsf WHERE dsf.contact_id = {alias}.id";
 
+    /** Personne ajoutée à un dossier, même avant sa qualification. */
+    private static final String CONTACT_PARTIES =
+            "SELECT 1 FROM dossier dsf JOIN partie_prenante dsp ON dsp.dossier_id = dsf.id WHERE"
+                    + " dsp.contact_id = {alias}.id";
+
     public static final String CONTACT =
             "(EXISTS ("
                     + CONTACT_LEADS
@@ -66,12 +71,17 @@ public final class DealScope {
                     + ") OR EXISTS ("
                     + CONTACT_MANDATES
                     + VISIBLE
+                    + ") OR EXISTS ("
+                    + CONTACT_PARTIES
+                    + VISIBLE
                     + ") OR (NOT EXISTS ("
                     + CONTACT_LEADS
                     + ") AND NOT EXISTS ("
                     + CONTACT_DEALS
                     + ") AND NOT EXISTS ("
                     + CONTACT_MANDATES
+                    + ") AND NOT EXISTS ("
+                    + CONTACT_PARTIES
                     + ")))";
 
     private static final String CUSTOMER_DEALS =

@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { of } from 'rxjs';
+import { PeopleApiService } from '../services/people-api.service';
 import { PartiePrenanteFormDialogComponent } from './partie-prenante-form-dialog.component';
 
 describe('PartiePrenanteFormDialogComponent', () => {
@@ -13,6 +15,7 @@ describe('PartiePrenanteFormDialogComponent', () => {
       imports: [PartiePrenanteFormDialogComponent],
       providers: [
         { provide: DialogRef, useValue: dialogRef },
+        { provide: PeopleApiService, useValue: { contacts: () => of({ content: [] }) } },
         {
           provide: DIALOG_DATA,
           useValue: { mode: 'add', dossierId: 1, party: null }}]}).compileComponents();
@@ -29,5 +32,11 @@ describe('PartiePrenanteFormDialogComponent', () => {
   it('should close dialog on cancel', () => {
     component.onCancel();
     expect(dialogRef.close).toHaveBeenCalled();
+  });
+
+  it('renvoie le contact déjà connu avec le rôle choisi', () => {
+    component.partieForm.patchValue({ role: 'NOTARY' });
+    component.choose({ id: 7, label: 'Me Berrada' });
+    expect(dialogRef.close).toHaveBeenCalledWith({ role: 'NOTARY', contactId: 7 });
   });
 });

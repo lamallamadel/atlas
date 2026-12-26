@@ -11,7 +11,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { Observable, map, switchMap } from 'rxjs';
 import { ContactSheet, PeopleApiService } from '../../services/people-api.service';
 import { statusLabel } from '../../utils/activity-view';
-import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
+import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view';
 
 /** Fiche d'un contact : coordonnées, dossiers, et comptes quand il est client. */
 @Component({
@@ -72,6 +72,17 @@ import { CUSTOMER_ROLE, contactName } from '../../utils/people-view';
             </ul>
           } @else { <p class="pro-muted">Aucun dossier.</p> }
         </ds-card>
+        @if (s.roles.length) {
+          <ds-card [pad]="true">
+            <h2 class="cd-title">Rôles dans les affaires</h2>
+            <ul class="cd-list" aria-label="Rôles du contact">
+              @for (r of s.roles; track $index) {
+                <li><span>{{ role(r.role) }} · <a [routerLink]="['/pro/dossiers', r.dossierId]">Dossier {{ r.dossierId }}</a></span>
+                  <span class="pro-muted">@if (r.to) { du {{ r.from | date: 'd MMM y' : '' : 'fr-FR' }} au {{ r.to | date: 'd MMM y' : '' : 'fr-FR' }} } @else { depuis le {{ r.from | date: 'd MMM y' : '' : 'fr-FR' }} }</span></li>
+              }
+            </ul>
+          </ds-card>
+        }
         @for (c of s.customers; track c.id) {
           <ds-card [pad]="true">
             <h2 class="cd-title">Comptes de {{ c.displayName || name(s.contact) }}</h2>
@@ -110,6 +121,7 @@ export class ContactDetailComponent {
     map((r) => r.content.map((c) => ({ id: c.id, label: c.name, detail: c.ice ?? undefined }))),
   );
   readonly name = contactName;
+  readonly role = contactRole;
   readonly roles = CUSTOMER_ROLE;
   form = { displayName: '', phone: '', email: '', address: '' };
 

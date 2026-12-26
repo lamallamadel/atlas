@@ -767,7 +767,8 @@ for mandate in (False, True):
         if is_mandate(d) != mandate: continue
         r = dict(org_id=q(d["org"]))
         r["display_name" if mandate else "name"] = q(d["lead_name"])
-        r.update(phone=q(d["phone"]), email=q(d["email"]))
+        parts = d["lead_name"].split(" ")
+        r.update(first_name=q(parts[0]), last_name=q(" ".join(parts[1:]) or None), phone=q(d["phone"]), email=q(d["email"]))
         r.update(dict(confidential="FALSE") if mandate else dict(source=q(d["lead_source"])))
         r.update(created_at=ago(d["created"]), updated_at=ago(d["created"]), created_by=q("system"), updated_by=q("system"))
         rows.append(r)
@@ -797,9 +798,8 @@ rows = []
 for d in DOSSIERS:
     role = ("OWNER" if d["lead_source"] == "BOURSE_MANDATS" else
             "TENANT" if d["case"] == "CRM_LEAD_RENT" else "BUYER")
-    parts = d["lead_name"].split(" ")
-    rows.append(dict(org_id=q(d["org"]), dossier_id=dossier_id(d["org"], d["lead_name"]), role=q(role), name=q(d["lead_name"]),
-                     first_name=q(parts[0]), last_name=q(" ".join(parts[1:]) or None), phone=q(d["phone"]), email=q(d["email"]),
+    rows.append(dict(org_id=q(d["org"]), dossier_id=dossier_id(d["org"], d["lead_name"]), role=q(role), contact_id=person_id(d, True),
+                     started_at=ago(d["created"]),
                      created_at=ago(d["created"]), updated_at=ago(d["created"]), created_by=q("system"), updated_by=q("system")))
 insert("partie_prenante", rows)
 

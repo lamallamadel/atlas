@@ -36,9 +36,9 @@ INSERT INTO dossier (
 -- Insert detailed parties prenantes for these dossiers to enrich CRM view
 -- Note: Replaced PROSPECT_B2B by AGENT to fit existing Enums
 INSERT INTO partie_prenante (
-    org_id, dossier_id, role, name, first_name, last_name, email, phone, created_at, updated_at, created_by, updated_by
+    org_id, dossier_id, role, started_at, created_at, updated_at, created_by, updated_by
 ) VALUES 
-('default', (SELECT MAX(id)-3 FROM dossier), 'AGENT', 'Sarah B2B', 'Sarah', 'B2B', 'sarah.b2b@promo-real.com', '+212600112233', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system'),
-('default', (SELECT MAX(id)-2 FROM dossier), 'AGENT', 'Mohamed Agence', 'Mohamed', 'Agence', 'mohamed@agence-atlas.ma', '+212644556677', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system'),
-('default', (SELECT MAX(id)-1 FROM dossier), 'BUYER', 'Amine Acheteur', 'Amine', 'Acheteur', 'amine.acht@gmail.com', '+212611223344', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system'),
-('default', (SELECT MAX(id) FROM dossier), 'TENANT', 'Youssef Locataire', 'Youssef', 'Locataire', 'youssef.loc@hotmail.com', '+212699887766', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system');
+('default', (SELECT MAX(id)-3 FROM dossier), 'AGENT', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system'),
+('default', (SELECT MAX(id)-2 FROM dossier), 'AGENT', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system'),
+('default', (SELECT MAX(id)-1 FROM dossier), 'BUYER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system'),
+('default', (SELECT MAX(id) FROM dossier), 'TENANT', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'system', 'system');

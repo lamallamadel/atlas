@@ -1,11 +1,16 @@
 package com.example.backend.entity;
 
+import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.enums.PartiePrenanteRole;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import java.util.Map;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -15,6 +20,9 @@ import org.hibernate.type.SqlTypes;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+// Un rôle terminé reste dans la table (ended_at) et n'est plus lu : la suppression le clôt.
+@SQLRestriction("ended_at IS NULL")
+@SQLDelete(sql = "UPDATE partie_prenante SET ended_at = CURRENT_TIMESTAMP WHERE id = ?")
 public class PartiePrenanteEntity extends BaseEntity {
 
     @Id
@@ -26,31 +34,67 @@ public class PartiePrenanteEntity extends BaseEntity {
     @JoinColumn(name = "dossier_id", nullable = false)
     private Dossier dossier;
 
+    /**
+     * Personne qui tient ce rôle ; vide : celle du dossier, tant que son lead n'est pas qualifié.
+     */
+    @Column(name = "contact_id")
+    private Long contactId;
+
+    @Column(name = "started_at", nullable = false)
+    private LocalDateTime startedAt;
+
+    @Column(name = "ended_at")
+    private LocalDateTime endedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 50)
     private PartiePrenanteRole role;
 
-    @Column(name = "name", length = 255)
+    @Formula(DossierIdentity.PARTY_NAME)
     private String name;
 
-    @Column(name = "first_name", length = 255)
+    @Formula(DossierIdentity.PARTY_FIRST_NAME)
     private String firstName;
 
-    @Column(name = "last_name", length = 255)
+    @Formula(DossierIdentity.PARTY_LAST_NAME)
     private String lastName;
 
-    @Column(name = "email", length = 255)
+    @Formula(DossierIdentity.PARTY_EMAIL)
     private String email;
 
-    @Column(name = "phone", length = 50)
+    @Formula(DossierIdentity.PARTY_PHONE)
     private String phone;
 
-    @Column(name = "address", length = 500)
+    @Formula(DossierIdentity.PARTY_ADDRESS)
     private String address;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "meta_json")
     private Map<String, Object> meta;
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
+    }
+
+    public LocalDateTime getStartedAt() {
+        return startedAt;
+    }
+
+    public void setStartedAt(LocalDateTime startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    public LocalDateTime getEndedAt() {
+        return endedAt;
+    }
+
+    public void setEndedAt(LocalDateTime endedAt) {
+        this.endedAt = endedAt;
+    }
 
     public Long getId() {
         return id;

@@ -13,7 +13,9 @@ class DossierIdentityMigrationTest {
 
     private final DriverManagerDataSource db =
             new DriverManagerDataSource(
-                    "jdbc:h2:mem:v231;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;"
+                    "jdbc:h2:mem:"
+                            + java.util.UUID.randomUUID()
+                            + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;"
                             + "DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
                     "sa",
                     "");
@@ -45,6 +47,43 @@ class DossierIdentityMigrationTest {
         assertThat(identities("CRM_MANDATE_RENT")).containsEntry("n", "Bien confié à l'agence");
         assertThat(count("lead")).isEqualTo(2);
         assertThat(count("contact")).isEqualTo(1);
+    }
+
+    @Test
+    void partiesMoveToTheirContact() {
+        migrate("231");
+        jdbc.update(
+                "INSERT INTO lead (org_id, name, phone, created_at, updated_at) VALUES ('B',"
+                        + " 'Nadia', '0611', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+        jdbc.update(
+                "INSERT INTO dossier (org_id, case_type, status, lead_id, created_at, updated_at)"
+                        + " SELECT 'B', 'CRM_LEAD_BUY', 'NEW', MAX(id), CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP FROM lead");
+        party("BUYER", "'nadia'", "NULL", "'2 rue Atlas'");
+        party("BUYER", "'Karim'", "'0611'", "NULL");
+        party("NOTARY", "'Me Alami'", "'0699'", "NULL");
+
+        migrate("232");
+
+        assertThat(jdbc.queryForObject("SELECT address FROM lead WHERE org_id = 'B'", String.class))
+                .isEqualTo("2 rue Atlas");
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT c.display_name FROM partie_prenante p LEFT JOIN contact c"
+                                    + " ON c.id = p.contact_id WHERE p.org_id = 'B' ORDER BY p.id",
+                                String.class))
+                .as("la personne du lead n'a pas encore de contact, les autres ont le leur")
+                .containsExactly(null, "Karim", "Me Alami");
+    }
+
+    private void party(String role, String name, String phone, String address) {
+        jdbc.update(
+                "INSERT INTO partie_prenante (org_id, dossier_id, role, name, phone, address,"
+                        + " created_at, updated_at) SELECT 'B', MAX(id), '"
+                        + role
+                        + "', "
+                        + String.join(", ", name, phone, address)
+                        + ", CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM dossier");
     }
 
     private void migrate(String version) {

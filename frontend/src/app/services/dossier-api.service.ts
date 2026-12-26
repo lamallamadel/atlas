@@ -38,7 +38,9 @@ export enum PartiePrenanteRole {
 export interface PartiePrenanteResponse {
   id: number;
   dossierId: number;
+  contactId?: number | null;
   role: PartiePrenanteRole;
+  name?: string;
   firstName?: string;
   lastName?: string;
   email?: string;

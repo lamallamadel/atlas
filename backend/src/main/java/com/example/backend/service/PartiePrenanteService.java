@@ -47,7 +47,9 @@ public class PartiePrenanteService {
             throw new IllegalStateException("Organization ID not found in context");
         }
 
-        validateNameFields(request);
+        if (request.getContactId() == null) {
+            validateNameFields(request);
+        }
 
         Dossier dossier =
                 dossierRepository
@@ -75,6 +77,10 @@ public class PartiePrenanteService {
                 && entity.getFirstName() != null
                 && entity.getLastName() != null) {
             entity.setName(entity.getFirstName() + " " + entity.getLastName());
+        }
+
+        if (request.getContactId() != null) {
+            deals.takeContact(entity, request.getContactId());
         }
 
         PartiePrenanteEntity saved = partiePrenanteRepository.save(entity);
@@ -116,8 +122,15 @@ public class PartiePrenanteService {
             throw new EntityNotFoundException("Partie prenante not found with id: " + id);
         }
 
+        var roleBefore = entity.getRole();
         partiePrenanteMapper.updateEntity(entity, request);
         entity.setUpdatedAt(LocalDateTime.now());
+        if (deals != null) {
+            deals.partyChanged(entity);
+            if (roleBefore != entity.getRole()) {
+                deals.roleChanged(entity, roleBefore);
+            }
+        }
         PartiePrenanteEntity updated = partiePrenanteRepository.save(entity);
         return partiePrenanteMapper.toResponse(updated);
     }

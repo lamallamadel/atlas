@@ -14,6 +14,9 @@ public class PartiePrenanteResponse {
     @Schema(description = "Dossier ID", example = "1")
     private Long dossierId;
 
+    @Schema(description = "Contact who holds the role", nullable = true)
+    private Long contactId;
+
     @Schema(description = "Role of the partie prenante", example = "BUYER")
     private PartiePrenanteRole role;
 
@@ -52,6 +55,14 @@ public class PartiePrenanteResponse {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
     }
 
     public Long getDossierId() {

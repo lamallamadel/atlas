@@ -736,12 +736,14 @@ public class DossierService {
             throw new EntityNotFoundException("Dossier not found with id: " + id);
         }
 
+        List<Long> people = deals == null ? List.of() : deals.partyContacts(id);
         activityRepository.deleteByDossier_Id(id);
         dossierRepository.delete(dossier);
         if (deals != null) {
             deals.dossierDeleted(
                     dossier.getLeadId(),
-                    dossier.getOpportunityId() == null ? dossier.getContactId() : null);
+                    dossier.getOpportunityId() == null ? dossier.getContactId() : null,
+                    people);
         }
         if (searchService != null) {
             searchService.deleteDossierIndex(id);

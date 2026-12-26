@@ -9,6 +9,7 @@ import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MandateEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
+import com.example.backend.entity.enums.PartiePrenanteRole;
 import com.example.backend.event.DossierStatusChangedEvent;
 import com.example.backend.people.CampaignContactRepository;
 import com.example.backend.people.ContactEntity;
@@ -19,7 +20,6 @@ import com.example.backend.people.CustomerEntity;
 import com.example.backend.people.CustomerRepository;
 import com.example.backend.people.LeadEntity;
 import com.example.backend.people.LeadRepository;
-import com.example.backend.people.PhoneNumbers;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.ClientAuthTokenRepository;
 import com.example.backend.repository.ConsentementRepository;
@@ -220,6 +220,12 @@ public class DealConversionService {
         }
         if (lead != null) {
             copyIdentity(dossier, lead);
+            if (known == null) {
+                contact.setFirstName(PartyIdentity.cut(lead.getFirstName()));
+                contact.setLastName(PartyIdentity.cut(lead.getLastName()));
+                contact.setAddress(lead.getAddress());
+                contacts.save(contact);
+            }
             lead.setContactId(contact.getId());
             lead.setConvertedAt(LocalDateTime.now());
             leads.save(lead);
@@ -244,7 +250,12 @@ public class DealConversionService {
         dossiers.save(dossier);
         attachConsents(dossier, contact.getId());
         for (PartiePrenanteEntity party : parties.findByDossierId(dossier.getId())) {
-            addParty(dossier, party);
+            if (party.getContactId() == null) {
+                party.setContactId(contact.getId());
+                parties.save(party);
+            } else {
+                addParty(dossier, party);
+            }
         }
     }
 
@@ -254,57 +265,150 @@ public class DealConversionService {
      */
     @Transactional
     public void addParty(Dossier dossier, PartiePrenanteEntity party) {
-        if (dossier.getOpportunityId() == null || isMainPerson(dossier, party)) {
+        if (dossier.getOpportunityId() == null || party.getContactId() == null) {
             return;
         }
-        ContactEntity contact = new ContactEntity();
-        contact.setOrgId(dossier.getOrgId());
-        contact.setFirstName(cut(party.getFirstName()));
-        contact.setLastName(cut(party.getLastName()));
-        contact.setDisplayName(party.getName());
-        contact.setPhone(party.getPhone());
-        contact.setEmail(party.getEmail());
-        contact.setAddress(party.getAddress());
-        contacts.save(contact);
-        link(
-                dossier.getOrgId(),
-                contact.getId(),
-                dossier.getOpportunityId(),
-                party.getRole().name());
+        String role = party.getRole().name();
+        boolean linked =
+                party.getContactId().equals(personOf(dossier))
+                        || roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                                .anyMatch(
+                                        r ->
+                                                r.getContactId().equals(party.getContactId())
+                                                        && r.getRole().equals(role));
+        if (!linked) {
+            link(dossier.getOrgId(), party.getContactId(), dossier.getOpportunityId(), role);
+        }
     }
 
     /** Partie retirée du dossier : son contact quitte l'affaire, et son accès s'arrête. */
     @Transactional
     public void partyRemoved(Dossier dossier, PartiePrenanteEntity party) {
-        if (dossier.getOpportunityId() == null) {
+        unlink(dossier, party.getContactId(), party.getRole());
+    }
+
+    private void unlink(Dossier dossier, Long contactId, PartiePrenanteRole role) {
+        if (dossier.getOpportunityId() == null || contactId == null) {
             return;
         }
-        List<ContactOpportunityEntity> links =
-                roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
-                        .skip(1)
-                        .filter(r -> r.getRole().equals(party.getRole().name()))
-                        .toList();
-        ContactOpportunityEntity gone = null;
-        int best = 0;
-        for (ContactOpportunityEntity link : links) {
-            ContactEntity c = contacts.findById(link.getContactId()).orElse(null);
-            if (c == null) {
-                continue;
-            }
-            int score =
-                    (same(c.getDisplayName(), party.getName()) ? 4 : 0)
-                            + (same(c.getPhone(), party.getPhone()) ? 2 : 0)
-                            + (same(c.getEmail(), party.getEmail()) ? 1 : 0);
-            if (score > best) {
-                best = score;
-                gone = link;
-            }
+        roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
+                .skip(1)
+                .filter(r -> r.getContactId().equals(contactId) && r.getRole().equals(role.name()))
+                .forEach(roles::delete);
+        roles.flush();
+    }
+
+    /** Partie prenante choisie parmi les contacts de l'agence. */
+    @Transactional(readOnly = true)
+    public void takeContact(PartiePrenanteEntity party, Long contactId) {
+        ContactEntity c =
+                contacts.findById(contactId)
+                        .orElseThrow(
+                                () ->
+                                        new jakarta.persistence.EntityNotFoundException(
+                                                "Contact introuvable"));
+        if (c.isConfidential()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Un propriétaire confidentiel ne se choisit pas comme personne d'un dossier.");
         }
-        if (gone != null) {
-            roles.delete(gone);
-            roles.flush();
-            deleteIfUnused(gone.getContactId());
+        party.setContactId(c.getId());
+        party.setName(c.getDisplayName());
+        party.setFirstName(c.getFirstName());
+        party.setLastName(c.getLastName());
+        party.setPhone(c.getPhone());
+        party.setEmail(c.getEmail());
+        party.setAddress(c.getAddress());
+    }
+
+    /** Les rôles d'une fiche remplacée par une autre suivent la personne choisie. */
+    void moveParties(Long dossierId, Long from, Long to) {
+        parties.findByDossierId(dossierId).stream()
+                .filter(p -> from.equals(p.getContactId()))
+                .forEach(p -> p.setContactId(to));
+        parties.flush();
+    }
+
+    /** Rôle changé : l'ancien reste dans l'historique, le nouveau commence maintenant. */
+    @Transactional
+    public void roleChanged(PartiePrenanteEntity party, PartiePrenanteRole before) {
+        LocalDateTime now = LocalDateTime.now();
+        closedRole(party.getDossier(), party.getContactId(), before, party.getStartedAt(), now);
+        party.setStartedAt(now);
+        unlink(party.getDossier(), party.getContactId(), before);
+        addParty(party.getDossier(), party);
+    }
+
+    void closedRole(
+            Dossier dossier,
+            Long contactId,
+            PartiePrenanteRole role,
+            LocalDateTime from,
+            LocalDateTime to) {
+        PartiePrenanteEntity past = new PartiePrenanteEntity();
+        past.setOrgId(dossier.getOrgId());
+        past.setDossier(dossier);
+        past.setContactId(contactId);
+        past.setRole(role);
+        past.setStartedAt(from);
+        past.setEndedAt(to);
+        parties.save(past);
+    }
+
+    /** Coordonnées corrigées depuis la partie prenante : elles vont sur la fiche de la personne. */
+    @Transactional
+    public void partyChanged(PartiePrenanteEntity party) {
+        String name = PartyIdentity.nameOf(party);
+        if (party.getContactId() == null) {
+            leads.findById(party.getDossier().getLeadId())
+                    .ifPresent(
+                            l -> {
+                                keep(name, l::setName);
+                                keep(party.getFirstName(), l::setFirstName);
+                                keep(party.getLastName(), l::setLastName);
+                                keep(party.getPhone(), l::setPhone);
+                                keep(party.getEmail(), l::setEmail);
+                                keep(party.getAddress(), l::setAddress);
+                                leads.save(l);
+                            });
+            return;
         }
+        ContactEntity c = contacts.findById(party.getContactId()).orElse(null);
+        if (c == null || c.isConfidential()) {
+            return;
+        }
+        // Une fiche qui sert ailleurs ne perd rien parce qu'un champ manque ici.
+        boolean only =
+                parties.countByContact(c.getId()) <= 1
+                        && !c.getId().equals(personOf(party.getDossier()));
+        set(only, name, c::setDisplayName);
+        set(only, PartyIdentity.cut(party.getFirstName()), c::setFirstName);
+        set(only, PartyIdentity.cut(party.getLastName()), c::setLastName);
+        set(only, party.getPhone(), c::setPhone);
+        set(only, party.getEmail(), c::setEmail);
+        set(only, party.getAddress(), c::setAddress);
+        contacts.save(c);
+    }
+
+    private static void keep(String value, java.util.function.Consumer<String> setter) {
+        set(false, value, setter);
+    }
+
+    private static void set(
+            boolean evenEmpty, String value, java.util.function.Consumer<String> setter) {
+        if (evenEmpty || !PartyIdentity.blank(value)) {
+            setter.accept(value);
+        }
+    }
+
+    /** Contacts des parties d'un dossier, à relire avant de le supprimer. */
+    @Transactional(readOnly = true)
+    public List<Long> partyContacts(Long dossierId) {
+        return parties.findByDossierId(dossierId).stream()
+                .map(PartiePrenanteEntity::getContactId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     /**
@@ -346,6 +450,7 @@ public class DealConversionService {
     @Transactional
     public void chooseContact(Dossier dossier, ContactEntity chosen) {
         openLead(dossier);
+        Long before = personOf(dossier);
         LeadEntity lead =
                 dossier.getLeadId() == null
                         ? null
@@ -355,6 +460,9 @@ public class DealConversionService {
             leads.saveAndFlush(lead);
         }
         attachConsents(dossier, chosen.getId());
+        if (before != null && !before.equals(chosen.getId())) {
+            moveParties(dossier.getId(), before, chosen.getId());
+        }
         // Les liens déjà remis n'ouvrent pas les dossiers de la personne choisie : seul un nouveau
         // lien le fait.
         links
@@ -392,20 +500,20 @@ public class DealConversionService {
 
         for (AccountEntity account :
                 accounts.findByOpportunityIdOrderById(dossier.getOpportunityId())) {
-            Long before = account.getCustomerId();
+            Long holder = account.getCustomerId();
             boolean ofPrevious =
                     customerContacts.findByContactIdOrderById(previous).stream()
-                            .anyMatch(cc -> cc.getCustomerId().equals(before));
+                            .anyMatch(cc -> cc.getCustomerId().equals(holder));
             if (!ofPrevious) {
                 continue;
             }
             account.setCustomerId(customerOf(chosen).getId());
             accounts.saveAndFlush(account);
-            if (!accounts.existsByCustomerId(before)) {
+            if (!accounts.existsByCustomerId(holder)) {
                 customerContacts.deleteAll(
-                        customerContacts.findByCustomerIdInOrderById(List.of(before)));
+                        customerContacts.findByCustomerIdInOrderById(List.of(holder)));
                 customerContacts.flush();
-                customers.deleteById(before);
+                customers.deleteById(holder);
                 customers.flush();
             }
         }
@@ -469,13 +577,15 @@ public class DealConversionService {
      * jamais signé.
      *
      * @param pendingOwner contact d'un mandat sans affaire, sinon null
+     * @param others contacts des parties du dossier
      */
     @Transactional
-    public void dossierDeleted(Long leadId, Long pendingOwner) {
+    public void dossierDeleted(Long leadId, Long pendingOwner, List<Long> others) {
+        dossiers.flush();
         if (pendingOwner != null) {
-            dossiers.flush();
             deleteIfUnused(pendingOwner);
         }
+        others.stream().filter(id -> !id.equals(pendingOwner)).forEach(this::deleteIfUnused);
         if (leadId != null) {
             dossiers.flush();
             leads.findById(leadId).filter(l -> l.getConvertedAt() == null).ifPresent(leads::delete);
@@ -677,6 +787,7 @@ public class DealConversionService {
 
     private boolean isUsed(Long contactId) {
         return roles.existsByContactId(contactId)
+                || parties.countByContact(contactId) > 0
                 || dossiers.existsByContactId(contactId)
                 || leads.existsByContactId(contactId)
                 || campaignContacts.existsByContactId(contactId)
@@ -693,13 +804,6 @@ public class DealConversionService {
         link.setOpportunityId(opportunityId);
         link.setRole(role);
         return roles.save(link);
-    }
-
-    private static boolean isMainPerson(Dossier dossier, PartiePrenanteEntity party) {
-        String phone = PhoneNumbers.key(party.getPhone());
-        return !phone.isEmpty() && phone.equals(PhoneNumbers.key(dossier.getLeadPhone()))
-                || same(party.getEmail(), dossier.getLeadEmail())
-                || same(party.getName(), dossier.getLeadName());
     }
 
     private static boolean same(String a, String b) {

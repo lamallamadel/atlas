@@ -138,6 +138,7 @@ export interface ContactSheet {
   company: Company | null;
   dossiers: { id: number; caseType: string | null; statusCode: string | null; agent: string | null; createdAt: string }[];
   customers: Customer[];
+  roles: { dossierId: number; role: string; from: string; to: string | null }[];
 }
 
 export interface Deal {

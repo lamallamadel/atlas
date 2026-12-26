@@ -1,8 +1,12 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PartiePrenanteRole } from '../services/dossier-api.service';
 import { CommonModule } from '@angular/common';
+import { Observable, map } from 'rxjs';
+import { PickerOption, RecordPickerComponent } from './deals/record-picker.component';
+import { PeopleApiService } from '../services/people-api.service';
+import { contactName } from '../utils/people-view';
 import {
   DsButtonComponent,
   DsIconComponent,
@@ -21,6 +25,7 @@ export interface PartiePrenanteFormData {
   lastName: string;
   phone: string;
   email: string;
+  contactId?: number;
 }
 
 @Component({
@@ -37,13 +42,18 @@ export interface PartiePrenanteFormData {
       DsInputComponent,
       DsDialogHeaderComponent,
       DsDialogContentComponent,
-      DsDialogActionsComponent
+      DsDialogActionsComponent,
+      RecordPickerComponent
     ]
 })
 export class PartiePrenanteFormDialogComponent implements OnInit {
   partieForm!: FormGroup;
   isEditMode = false;
   isSubmitting = false;
+  private readonly people = inject(PeopleApiService);
+  readonly searchContact = (q: string): Observable<PickerOption[]> => this.people.contacts(q, 0).pipe(
+    map((r) => r.content.filter((c) => !c.confidential).map((c) => ({ id: c.id, label: contactName(c), detail: c.phone ?? c.email ?? undefined }))),
+  );
   PartiePrenanteRole = PartiePrenanteRole;
 
   readonly roleOptions: DsSelectOption[] = [
@@ -79,6 +89,11 @@ export class PartiePrenanteFormDialogComponent implements OnInit {
 
   onCancel(): void {
     this.dialogRef.close();
+  }
+
+  /** Personne déjà connue : seul son rôle est à dire. */
+  choose(contact: PickerOption): void {
+    this.dialogRef.close({ role: this.partieForm.value.role, contactId: contact.id } as PartiePrenanteFormData);
   }
 
   onSubmit(): void {

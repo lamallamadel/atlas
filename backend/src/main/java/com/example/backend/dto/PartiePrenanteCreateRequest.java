@@ -48,7 +48,20 @@ public class PartiePrenanteCreateRequest {
     @Schema(description = "Metadata", example = "{\"key\": \"value\"}")
     private Map<String, Object> meta;
 
+    @Schema(
+            description = "Existing contact of the agency; name and details are then not needed",
+            nullable = true)
+    private Long contactId;
+
     public PartiePrenanteCreateRequest() {}
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
+    }
 
     public Long getDossierId() {
         return dossierId;

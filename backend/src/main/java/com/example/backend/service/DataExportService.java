@@ -158,14 +158,21 @@ public class DataExportService {
     }
 
     /** Le client du dossier, lu sur sa fiche ; jamais un propriétaire confidentiel. */
-    private static final String IDENTITY =
-            ", "
-                    + DossierIdentity.of(DossierIdentity.NAME, "x")
-                    + " AS lead_name, "
-                    + DossierIdentity.of(DossierIdentity.PHONE, "x")
-                    + " AS lead_phone, "
-                    + DossierIdentity.of(DossierIdentity.EMAIL, "x")
-                    + " AS lead_email";
+    private static final Map<String, String> IDENTITY =
+            Map.of(
+                    "dossier",
+                    column(DossierIdentity.NAME, "lead_name")
+                            + column(DossierIdentity.PHONE, "lead_phone")
+                            + column(DossierIdentity.EMAIL, "lead_email"),
+                    "partie_prenante",
+                    column(DossierIdentity.PARTY_NAME, "name")
+                            + column(DossierIdentity.PARTY_PHONE, "phone")
+                            + column(DossierIdentity.PARTY_EMAIL, "email")
+                            + column(DossierIdentity.PARTY_ADDRESS, "address"));
+
+    private static String column(String expression, String name) {
+        return ", " + DossierIdentity.of(expression, "x") + " AS " + name;
+    }
 
     /** Tables exportées, clé du fichier → table (chacune porte org_id). */
     private static final Map<String, String> TABLES = new LinkedHashMap<>();
@@ -205,7 +212,7 @@ public class DataExportService {
         for (Map<String, Object> row :
                 jdbc.queryForList(
                         "SELECT x.*"
-                                + ("dossier".equals(table) ? IDENTITY : "")
+                                + IDENTITY.getOrDefault(table, "")
                                 + " FROM "
                                 + table
                                 + " x WHERE x.org_id = ?",

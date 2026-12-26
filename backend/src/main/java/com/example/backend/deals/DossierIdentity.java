@@ -36,10 +36,38 @@ public final class DossierIdentity {
 
     public static final String DETAILS = "(SELECT l.details FROM lead l WHERE l.id = lead_id)";
 
+    private static final String PARTY =
+            "(CASE WHEN contact_id IS NOT NULL THEN (SELECT CASE WHEN c.confidential THEN ";
+    private static final String OF_LEAD =
+            " END FROM contact c WHERE c.id = contact_id) ELSE (SELECT l.";
+    private static final String BY_DOSSIER =
+            " FROM lead l WHERE l.id = (SELECT pd.lead_id FROM dossier pd WHERE pd.id ="
+                    + " dossier_id)) END)";
+
+    /** Personne d'une partie prenante : son contact, ou celle du dossier tant qu'il n'en a pas. */
+    public static final String PARTY_NAME =
+            PARTY
+                    + "'Propriétaire confidentiel' ELSE c.display_name"
+                    + OF_LEAD
+                    + "name"
+                    + BY_DOSSIER;
+
+    public static final String PARTY_FIRST_NAME =
+            PARTY + "NULL ELSE c.first_name" + OF_LEAD + "first_name" + BY_DOSSIER;
+    public static final String PARTY_LAST_NAME =
+            PARTY + "NULL ELSE c.last_name" + OF_LEAD + "last_name" + BY_DOSSIER;
+    public static final String PARTY_PHONE =
+            PARTY + "NULL ELSE c.phone" + OF_LEAD + "phone" + BY_DOSSIER;
+    public static final String PARTY_EMAIL =
+            PARTY + "NULL ELSE c.email" + OF_LEAD + "email" + BY_DOSSIER;
+    public static final String PARTY_ADDRESS =
+            PARTY + "NULL ELSE c.address" + OF_LEAD + "address" + BY_DOSSIER;
+
     private DossierIdentity() {}
 
     /** Expression pour une requête native où le dossier porte cet alias. */
     public static String of(String expression, String alias) {
-        return expression.replaceAll("(?<![.\\w])(lead_id|contact_id|case_type)\\b", alias + ".$1");
+        return expression.replaceAll(
+                "(?<![.\\w])(lead_id|contact_id|case_type|dossier_id)\\b", alias + ".$1");
     }
 }

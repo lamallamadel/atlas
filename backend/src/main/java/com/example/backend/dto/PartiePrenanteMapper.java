@@ -55,6 +55,7 @@ public class PartiePrenanteMapper {
         PartiePrenanteResponse response = new PartiePrenanteResponse();
         response.setId(entity.getId());
         response.setDossierId(entity.getDossier() != null ? entity.getDossier().getId() : null);
+        response.setContactId(entity.getContactId());
         response.setRole(entity.getRole());
         response.setName(entity.getName());
         response.setFirstName(entity.getFirstName());
