@@ -23,7 +23,7 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 |---|---|---|
 | A (janvier 2027) | Socle, écran Intégrations, agenda complété | SF-15, SF-16 |
 | B (février 2027) | Gmail et Outlook, contacts, Drive et OneDrive | SF-17, SF-18, SF-19 |
-| B2 (février à début mars 2027, peut glisser) | API publique ouverte | SF-20 |
+| B2 (février à début mars 2027) | API publique ouverte : livrée en décembre 2026 (lots 3.1 à 3.5) | SF-20 |
 | Comptabilité (avril à juin 2027, pilote fin juin) | Odoo, puis Hisab en fin d'année | SF-25 |
 | C (juillet à septembre 2027) | HubSpot, Google Sheets, Slack et Teams, Notion, Zapier et Make | SF-20 à SF-24 |
 
