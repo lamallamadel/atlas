@@ -1,13 +1,16 @@
 package com.example.backend.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.dto.TeamMemberResponse;
 import com.example.backend.entitlement.Feature;
 import com.example.backend.service.MetabaseDashboardService;
+import com.example.backend.service.TeamDirectoryService;
 import com.example.backend.support.AgencyStates;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -35,6 +39,7 @@ class AgencySettingsAndReportsActionsBackendE2ETest extends BaseBackendE2ETest {
     private static final String A = "ORG-SETREP-A";
     private static final String B = "ORG-SETREP-B";
 
+    @MockitoBean private TeamDirectoryService team;
     @Autowired private AgencyStates agencies;
     @Autowired private MetabaseDashboardService metabase;
 
@@ -149,16 +154,25 @@ class AgencySettingsAndReportsActionsBackendE2ETest extends BaseBackendE2ETest {
     private static Map<String, Object> schedule(String name) {
         return Map.of(
                 "name", name,
-                "reportType", "PIPELINE",
                 "frequency", "WEEKLY",
-                "format", "PDF",
-                "recipients", List.of("direction@agence.ma"),
+                "recipients", List.of("u-direction"),
                 "dayOfWeek", "MONDAY",
                 "hour", 8);
     }
 
     @Test
     void aScheduledReportIsChangedOrRemovedOnlyByItsAgency() throws Exception {
+        when(team.team(A))
+                .thenReturn(
+                        new TeamDirectoryService.Team(
+                                List.of(
+                                        new TeamMemberResponse(
+                                                "u-direction",
+                                                "Direction",
+                                                "direction@agence.ma",
+                                                "MANAGER",
+                                                true)),
+                                true));
         long id =
                 json(send(as(post("/api/v1/scheduled-reports"), A, "MANAGER"), schedule("Hebdo"))
                                 .andExpect(status().is2xxSuccessful()))
@@ -171,6 +185,8 @@ class AgencySettingsAndReportsActionsBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.name").value("Hebdo direction"));
         send(as(put(path), B, "ADMIN"), schedule("Pris")).andExpect(status().isNotFound());
         mockMvc.perform(as(delete(path), B, "ADMIN")).andExpect(status().isNotFound());
+        mockMvc.perform(as(post(path + "/run"), B, "ADMIN")).andExpect(status().isNotFound());
+        mockMvc.perform(as(post(path + "/run"), A, "AGENT")).andExpect(status().isForbidden());
         send(as(put("/api/v1/scheduled-reports/999999"), A, "MANAGER"), schedule("x"))
                 .andExpect(status().isNotFound());
         send(as(put(path), A, "AGENT"), schedule("Agent")).andExpect(status().isForbidden());

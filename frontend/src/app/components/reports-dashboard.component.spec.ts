@@ -5,6 +5,7 @@ import { NgChartsModule } from 'ng2-charts';
 import { of, throwError } from 'rxjs';
 
 import { ReportsDashboardComponent } from './reports-dashboard.component';
+import { ScheduledReportsComponent } from './scheduled-reports.component';
 import { ReportingApiService } from '../services/reporting-api.service';
 import { ANALYTICS, KPI } from '../utils/report-view.fixtures';
 
@@ -24,7 +25,7 @@ describe('ReportsDashboardComponent', () => {
     api.getAnalyticsData.mockReset().mockReturnValue(of(ANALYTICS));
     TestBed.configureTestingModule({ imports: [ReportsDashboardComponent], providers: [provideRouter([]), { provide: ReportingApiService, useValue: api }] });
     // Le dessin (canvas) n'existe pas dans jsdom : on vérifie les données et les textes.
-    TestBed.overrideComponent(ReportsDashboardComponent, { remove: { imports: [NgChartsModule] }, add: { schemas: [NO_ERRORS_SCHEMA] } });
+    TestBed.overrideComponent(ReportsDashboardComponent, { remove: { imports: [NgChartsModule, ScheduledReportsComponent] }, add: { schemas: [NO_ERRORS_SCHEMA] } });
   });
 
   it('affiche tout en français, sans code ni devise étrangère', () => {

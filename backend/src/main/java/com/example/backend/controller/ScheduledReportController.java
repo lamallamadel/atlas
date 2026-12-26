@@ -86,6 +86,16 @@ public class ScheduledReportController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/{id}/run")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
+    @Operation(
+            summary = "Send a scheduled report now",
+            description = "Sends the last complete period; the next run date does not change")
+    public ResponseEntity<ScheduledReportResponse> runScheduledReport(@PathVariable Long id) {
+        String orgId = com.example.backend.util.TenantContext.getOrgId();
+        return ResponseEntity.ok(scheduledReportService.runNow(id, orgId));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPER_ADMIN')")
     @Operation(summary = "Delete scheduled report", description = "Deletes a scheduled report")

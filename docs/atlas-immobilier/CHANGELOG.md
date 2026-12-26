@@ -1,3 +1,12 @@
+# Changelog — v1.11-rapports-par-email-2026-12-26
+
+**Les rapports par e-mail promis par la vitrine partent vraiment.** Aucune migration.
+
+- Page *Rapports*, carte *Envoi par e-mail* (manager et administrateur) : chaque semaine ou chaque mois, à l'heure du Maroc, les chiffres de la période terminée, avec le détail en fichier CSV (mêmes tableaux que l'écran). Modifier, couper, supprimer, « Envoyer maintenant », dernier échec affiché.
+- Destinataires : des managers ou administrateurs actifs de l'agence, vérifiés à l'enregistrement et à chaque envoi. Aucun nom ni coordonnée de client.
+- **Corrigé** : rien ne déclenchait les rapports programmés et le fichier joint était vide.
+- Réglage du serveur : `ATLAS_REPORTS_MAIL_FROM` (adresse d'expéditeur, à défaut `MAIL_USERNAME`), visible dans `/plateforme/reglages`.
+
 # Changelog — v1.09-modeles-whatsapp-prets-2026-12-25
 
 **Les modèles WhatsApp des messages automatiques sont fournis par Atlas.** Aucune migration.

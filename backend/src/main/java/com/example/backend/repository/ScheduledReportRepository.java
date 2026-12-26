@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -19,4 +20,11 @@ public interface ScheduledReportRepository extends JpaRepository<ScheduledReport
     @Query(
             "SELECT sr FROM ScheduledReportEntity sr WHERE sr.enabled = true AND sr.nextRunAt <= :now")
     List<ScheduledReportEntity> findDueReports(LocalDateTime now);
+
+    /** Prend l'échéance {@code due} : 1 pour le premier appel, 0 pour les suivants. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            "UPDATE ScheduledReportEntity sr SET sr.nextRunAt = :next"
+                    + " WHERE sr.id = :id AND sr.nextRunAt = :due AND sr.enabled = true")
+    int claim(Long id, LocalDateTime due, LocalDateTime next);
 }

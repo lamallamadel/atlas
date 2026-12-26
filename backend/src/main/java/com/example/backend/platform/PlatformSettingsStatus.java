@@ -103,6 +103,15 @@ public class PlatformSettingsStatus {
                         "SIGNATURE",
                         docusignKey != null && !docusignKey.isBlank(),
                         List.of("DOCUSIGN_CONNECT_HMAC_KEY")));
+        // Rapports programmés : le serveur d'envoi de la plateforme et l'adresse de l'expéditeur.
+        String mailHost = env.getProperty("spring.mail.host", "");
+        out.add(
+                new Setting(
+                        "MAIL",
+                        !mailHost.isBlank()
+                                && !mailHost.equals("localhost")
+                                && !env.getProperty("atlas.reports.mail-from", "").isBlank(),
+                        List.of("MAIL_HOST", "ATLAS_REPORTS_MAIL_FROM")));
         String mcp = env.getProperty("atlas.mcp.resource-url", "");
         out.add(
                 new Setting(
