@@ -153,6 +153,43 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void theSameOwnerInOneFile_isOneContact() throws Exception {
+        java.util.function.BiFunction<String, String, List<Object>> row =
+                (title, name) ->
+                        List.of(
+                                title,
+                                "Appartement",
+                                "Vente",
+                                "Rabat",
+                                "Agdal",
+                                80,
+                                900000,
+                                name,
+                                "+212661000009",
+                                "agdal@exemple.ma");
+        importFile(
+                        A,
+                        "AGENT",
+                        "annonces.xlsx",
+                        xlsx(
+                                HEADERS,
+                                List.of(
+                                        row.apply("Agdal 1", "Karim Bennis"),
+                                        row.apply("Agdal 2", "karim bennis"),
+                                        row.apply("Agdal 3", "Salma Bennis"))),
+                        MAPPING,
+                        null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownersCreated").value(3));
+        entityManager.flush();
+        // Un couple partage souvent un téléphone : l'autre nom reste une autre personne.
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM contact WHERE org_id = ?", Integer.class, A))
+                .isEqualTo(2);
+    }
+
+    @Test
     void previewProposesAMappingAndWritesNothing() throws Exception {
         preview(A, "AGENT", "annonces.xlsx", twoListings())
                 .andExpect(status().isOk())
@@ -206,6 +243,17 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
         assertThat(mandate.get("lead_phone")).isEqualTo("+212661000001");
         assertThat(mandate.get("lead_email")).isEqualTo("fz.idrissi@exemple.ma");
         assertThat(mandate.get("assigned_to")).isEqualTo("agent-" + A);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT c.email FROM dossier d JOIN contact_opportunity co ON"
+                                    + " co.opportunity_id = d.opportunity_id JOIN contact c ON c.id"
+                                    + " = co.contact_id JOIN bien_proprietaire b ON b.id ="
+                                    + " co.property_owner_id JOIN annonce a ON a.property_id ="
+                                    + " b.property_id AND a.id = d.annonce_id WHERE d.org_id = ?",
+                                String.class,
+                                A))
+                .as("contact du propriétaire relié au bien de l'annonce")
+                .isEqualTo("fz.idrissi@exemple.ma");
         Long dossierId = ((Number) mandate.get("id")).longValue();
         assertThat(
                         jdbc.queryForObject(
@@ -313,7 +361,7 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
     void frenchExcelCsvWithSemicolonsAndADefaultTransactionIsImported() throws Exception {
         byte[] csv =
                 ("Référence;Désignation;Ville;Loyer;Propriétaire;GSM\n"
-                                + "R-12;Appartement meublé Agdal;Rabat;\"7 500\";Karim Benani;0661000002\n")
+                     + "R-12;Appartement meublé Agdal;Rabat;\"7 500\";Karim Benani;0661000002\n")
                         .getBytes(Charset.forName("windows-1252"));
         importFile(
                         A,

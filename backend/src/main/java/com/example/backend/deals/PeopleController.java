@@ -54,6 +54,14 @@ public class PeopleController {
         return people.update(id, patch);
     }
 
+    @GetMapping("/api/v1/leads")
+    public PageView<PeopleService.LeadView> leads(
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return people.leads(q, page, size);
+    }
+
     @GetMapping("/api/v1/customers")
     public PageView<CustomerView> customers(
             @RequestParam(required = false) String q,

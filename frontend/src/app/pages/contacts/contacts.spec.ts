@@ -34,6 +34,20 @@ describe('contacts et comptes', () => {
     expect(link.getAttribute('href')).toBe('/pro/contacts/3');
   });
 
+  it('liste les leads avec leur dossier', async () => {
+    const f = TestBed.createComponent(ContactsComponent);
+    f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/contacts').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.componentInstance.tab.set('leads');
+    f.componentInstance.load();
+    http.expectOne((r) => r.url === '/api/v1/leads').flush({ content: [{ dossierId: 9, name: 'Omar', phone: '0612', email: null, leadSource: null, source: 'WEB', statusCode: 'CRM_NEW', agent: 'Amine', createdAt: '2026-12-26T10:00:00' }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.ct-row a')!.getAttribute('href')).toBe('/pro/dossiers/9');
+    expect(el.textContent).toContain('0612 · Site web · Amine');
+    expect(f.componentInstance.count()).toBe('1 lead');
+  });
+
   it('propose le contact connu et attend le choix de l’agent', async () => {
     const deal: Deal = { converted: true, kind: 'PURCHASE', contact: contact(4, 'S. Alami'), others: [], accounts: [account], candidates: [contact(3, 'Samira Alami')] };
     const f = TestBed.createComponent(DossierDealComponent);

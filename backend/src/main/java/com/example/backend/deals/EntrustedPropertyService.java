@@ -5,10 +5,12 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.entity.enums.AnnonceType;
+import com.example.backend.entity.enums.PartiePrenanteRole;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.repository.PropertyRepository;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.service.DossierService;
@@ -45,7 +47,8 @@ public class EntrustedPropertyService {
             Long id, Long contactId, String name, boolean confidential, BigDecimal share) {}
 
     /**
-     * @param origin absent si le bien n'est pas confié, ou si son dossier est hors de vos droits
+     * @param origin absent si le bien n'est pas confié ou si personne ne l'a dit (import)
+     * @param dossierId absent si le dossier est hors de vos droits
      * @param agent qui suit le bien
      */
     public record EntrustmentView(
@@ -74,6 +77,7 @@ public class EntrustedPropertyService {
     private final ContactRepository contacts;
     private final AccountRepository accounts;
     private final DossierRepository dossiers;
+    private final PartiePrenanteRepository parties;
     private final DossierService dossierService;
     private final DealConversionService conversion;
 
@@ -86,6 +90,7 @@ public class EntrustedPropertyService {
             ContactRepository contacts,
             AccountRepository accounts,
             DossierRepository dossiers,
+            PartiePrenanteRepository parties,
             DossierService dossierService,
             DealConversionService conversion) {
         this.annonces = annonces;
@@ -96,6 +101,7 @@ public class EntrustedPropertyService {
         this.contacts = contacts;
         this.accounts = accounts;
         this.dossiers = dossiers;
+        this.parties = parties;
         this.dossierService = dossierService;
         this.conversion = conversion;
     }
@@ -136,36 +142,15 @@ public class EntrustedPropertyService {
         if (a.getMandateId() != null || a.getPropertyId() != null) {
             throw conflict("Ce bien est déjà suivi par un mandat de la bourse.");
         }
-        boolean rent = a.getType() != null && RENTALS.contains(a.getType());
-        PropertyEntity p = new PropertyEntity();
-        p.setEnteredByOrgId(org());
-        p.setTitle(a.getTitle());
-        p.setPropertyType(a.getCategory());
-        p.setTransactionType(rent ? "RENT" : "SALE");
-        p.setCity(a.getCity() == null || a.getCity().isBlank() ? "Non précisée" : a.getCity());
-        p.setDistrict(a.getDistrict());
-        p.setAddress(a.getAddress());
-        p.setSurface(a.getSurface());
-        p.setRooms(a.getRooms());
-        p.setExpectedPrice(a.getPrice());
-        p.setCurrency(a.getCurrency());
-        properties.save(p);
-        a.setPropertyId(p.getId());
-        annonces.save(a);
+        PropertyEntity p = newProperty(a);
+        boolean rent = "RENT".equals(p.getTransactionType());
 
         DossierCreateRequest request = new DossierCreateRequest();
         request.setCaseType(rent ? "CRM_MANDATE_RENT" : "CRM_MANDATE_SALE");
         request.setLeadName(DealConversionService.UNNAMED_OWNER);
         request.setNotes("Bien confié à l'agence : " + a.getTitle());
         Dossier dossier = dossiers.findById(dossierService.create(request).getId()).orElseThrow();
-        OpportunityEntity opportunity = new OpportunityEntity();
-        opportunity.setOrgId(org());
-        opportunity.setKind(OpportunityEntity.Kind.MANDATE);
-        opportunity.setOrigin(origin);
-        opportunity.setPropertyId(p.getId());
-        opportunities.save(opportunity);
-        dossier.setOpportunityId(opportunity.getId());
-        dossiers.saveAndFlush(dossier);
+        newOpportunity(p, origin, dossier);
         return view(annonceId);
     }
 
@@ -207,13 +192,7 @@ public class EntrustedPropertyService {
             contact.setEmail(trim(in.email()));
             contact.setConfidential(in.confidential());
             contacts.save(contact);
-            ContactOpportunityEntity link = new ContactOpportunityEntity();
-            link.setOrgId(org());
-            link.setContactId(contact.getId());
-            link.setOpportunityId(deal.opportunity().getId());
-            link.setRole("OWNER");
-            link.setPropertyOwnerId(owner.getId());
-            links.saveAndFlush(link);
+            linkOwner(contact.getId(), deal.opportunity().getId(), owner.getId());
             nameDossier(deal.dossier());
             // Mandat déjà signé sans nom : le compte du vendeur peut enfin s'ouvrir.
             conversion.sync(deal.dossier(), deal.dossier().getStatusCode());
@@ -250,6 +229,15 @@ public class EntrustedPropertyService {
                 throw conflict(
                         "Un compte est ouvert à son nom : ce propriétaire ne se retire pas.");
             }
+            // Le compromis lit encore les parties du dossier : l'ancien propriétaire en sort aussi.
+            parties.deleteAll(
+                    parties.findByDossierId(deal.dossier().getId()).stream()
+                            .filter(
+                                    x ->
+                                            x.getRole() == PartiePrenanteRole.OWNER
+                                                    || x.getRole() == PartiePrenanteRole.SELLER)
+                            .filter(x -> contact.getDisplayName().equals(x.getName()))
+                            .toList());
             links.delete(link);
             links.flush();
             conversion.deleteIfUnused(contact.getId());
@@ -258,6 +246,77 @@ public class EntrustedPropertyService {
         owners.save(owner);
         nameDossier(deal.dossier());
         return view(annonceId);
+    }
+
+    /**
+     * Annonce importée avec son propriétaire : fiche du bien et affaire, sans dire comment il a été
+     * confié, le fichier ne le sait pas.
+     *
+     * @param known contact déjà créé pour la même personne dans ce fichier, sinon {@code null}
+     * @return le contact du propriétaire
+     */
+    @Transactional
+    public Long linkImported(Long annonceId, Dossier dossier, Long known) {
+        PropertyEntity p = newProperty(annonce(annonceId));
+        OpportunityEntity opportunity = newOpportunity(p, null, dossier);
+        PropertyOwnerEntity owner =
+                owners.save(
+                        new PropertyOwnerEntity(
+                                p.getId(), null, null, CurrentUser.id().orElse(null)));
+        Long contactId = known;
+        if (contactId == null) {
+            ContactEntity contact = new ContactEntity();
+            contact.setOrgId(org());
+            contact.setDisplayName(dossier.getLeadName());
+            contact.setPhone(dossier.getLeadPhone());
+            contact.setEmail(dossier.getLeadEmail());
+            contactId = contacts.save(contact).getId();
+        }
+        linkOwner(contactId, opportunity.getId(), owner.getId());
+        return contactId;
+    }
+
+    private PropertyEntity newProperty(Annonce a) {
+        boolean rent = a.getType() != null && RENTALS.contains(a.getType());
+        PropertyEntity p = new PropertyEntity();
+        p.setEnteredByOrgId(org());
+        p.setTitle(a.getTitle());
+        p.setPropertyType(a.getCategory());
+        p.setTransactionType(rent ? "RENT" : "SALE");
+        p.setCity(a.getCity() == null || a.getCity().isBlank() ? "Non précisée" : a.getCity());
+        p.setDistrict(a.getDistrict());
+        p.setAddress(a.getAddress());
+        p.setSurface(a.getSurface());
+        p.setRooms(a.getRooms());
+        p.setExpectedPrice(a.getPrice());
+        p.setCurrency(a.getCurrency());
+        properties.save(p);
+        a.setPropertyId(p.getId());
+        annonces.save(a);
+        return p;
+    }
+
+    private OpportunityEntity newOpportunity(
+            PropertyEntity p, OpportunityEntity.Origin origin, Dossier dossier) {
+        OpportunityEntity opportunity = new OpportunityEntity();
+        opportunity.setOrgId(org());
+        opportunity.setKind(OpportunityEntity.Kind.MANDATE);
+        opportunity.setOrigin(origin);
+        opportunity.setPropertyId(p.getId());
+        opportunities.save(opportunity);
+        dossier.setOpportunityId(opportunity.getId());
+        dossiers.saveAndFlush(dossier);
+        return opportunity;
+    }
+
+    private void linkOwner(Long contactId, Long opportunityId, Long ownerId) {
+        ContactOpportunityEntity link = new ContactOpportunityEntity();
+        link.setOrgId(org());
+        link.setContactId(contactId);
+        link.setOpportunityId(opportunityId);
+        link.setRole("OWNER");
+        link.setPropertyOwnerId(ownerId);
+        links.saveAndFlush(link);
     }
 
     /** Le dossier porte le premier propriétaire nommé, sauf s'il est confidentiel. */

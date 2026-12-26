@@ -1,6 +1,7 @@
 package com.example.backend.deals;
 
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.people.CustomerContactEntity;
@@ -85,6 +86,34 @@ public class PeopleService {
                     c.getAddress(),
                     c.getCreatedAt(),
                     c.isConfidential());
+        }
+    }
+
+    /** Personne qui s'est manifestée, pas encore qualifiée ; son statut est celui du dossier. */
+    public record LeadView(
+            Long dossierId,
+            String name,
+            String phone,
+            String email,
+            String leadSource,
+            String source,
+            String statusCode,
+            String agent,
+            LocalDateTime createdAt) {
+
+        static LeadView of(Dossier d) {
+            return new LeadView(
+                    d.getId(),
+                    d.getLeadName(),
+                    d.getLeadPhone(),
+                    d.getLeadEmail(),
+                    d.getLeadSource(),
+                    d.getSource() == null || d.getSource() == DossierSource.UNKNOWN
+                            ? null
+                            : d.getSource().name(),
+                    d.getStatusCode(),
+                    d.getAssignedToName(),
+                    d.getCreatedAt());
         }
     }
 
@@ -228,6 +257,16 @@ public class PeopleService {
             }
         }
         return ContactView.of(contacts.save(c));
+    }
+
+    @Transactional(readOnly = true)
+    public PageView<LeadView> leads(String q, int page, int size) {
+        Page<Dossier> found =
+                dossiers.findLeads(
+                        org(),
+                        q == null || q.isBlank() ? "%" : like(q),
+                        page(page, size).withSort(Sort.unsorted()));
+        return view(found, found.map(LeadView::of).getContent());
     }
 
     @Transactional(readOnly = true)

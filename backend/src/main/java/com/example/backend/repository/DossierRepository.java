@@ -21,6 +21,17 @@ public interface DossierRepository
     /** Dossiers d'un statut, toutes agences, par tranches après {@code after} (tâches de fond). */
     List<Dossier> findByOpportunityIdIn(java.util.Collection<Long> opportunityIds);
 
+    /** Leads : dossiers pas encore qualifiés ni perdus (ADR 0015), les plus récents d'abord. */
+    @Query(
+            "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND d.leadId IS NOT NULL AND"
+                    + " d.opportunityId IS NULL AND d.status <>"
+                    + " com.example.backend.entity.enums.DossierStatus.LOST AND"
+                    + " (LOWER(COALESCE(d.leadName, '')) LIKE :q ESCAPE '\\' OR"
+                    + " COALESCE(d.leadPhone, '') LIKE :q ESCAPE '\\' OR"
+                    + " LOWER(COALESCE(d.leadEmail, '')) LIKE :q ESCAPE '\\') ORDER BY d.createdAt"
+                    + " DESC, d.id DESC")
+    Page<Dossier> findLeads(@Param("orgId") String orgId, @Param("q") String q, Pageable pageable);
+
     /** Dossiers d'un contact, par son lead ou par son affaire (ADR 0015). */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"

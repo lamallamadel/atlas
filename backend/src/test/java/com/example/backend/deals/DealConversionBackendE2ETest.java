@@ -97,6 +97,22 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void leads_areTheOpenDossiersNotYetQualified() throws Exception {
+        long open = create(admin, "CRM_LEAD_BUY", "0611000031");
+        move(create(admin, "CRM_LEAD_BUY", "0611000032"), "CRM_CLOSED_LOST");
+        create(admin, "CRM_MANDATE_SALE", "0611000033");
+        call(get("/api/v1/leads"), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].dossierId").value(open))
+                .andExpect(jsonPath("$.content[0].phone").value("0611000031"));
+        call(get("/api/v1/leads").param("q", "inconnu"), admin)
+                .andExpect(jsonPath("$.totalElements").value(0));
+        move(open, "CRM_QUALIFIED");
+        call(get("/api/v1/leads"), admin).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void lostLead_leavesNoContactNorDeal() throws Exception {
         long id = create(admin, "CRM_LEAD_BUY", "0611000002");
         move(id, "CRM_CLOSED_LOST");

@@ -32,7 +32,13 @@ import { serverMessage } from '../annonce-publication-panel.component';
           } @else {
             <p class="ep-line">Confié à l’agence@if (d.agent) { · suivi par {{ d.agent }} }</p>
             @if (d.dossierId) {
-              <p class="ep-muted">{{ d.origin === 'PAPER' ? 'Mandat papier' : 'Accord verbal' }} · <a [routerLink]="['/pro/dossiers', d.dossierId]">Ouvrir le dossier</a></p>
+              @if (!d.origin) {
+                <div class="ep-actions" role="group" aria-label="Comment ce bien est-il confié ?">
+                  <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="entrust('PAPER')">Mandat papier</ds-button>
+                  <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="entrust('VERBAL')">Accord verbal</ds-button>
+                </div>
+              }
+              <p class="ep-muted">@if (d.origin) { {{ d.origin === 'PAPER' ? 'Mandat papier' : 'Accord verbal' }} · }<a [routerLink]="['/pro/dossiers', d.dossierId]">Ouvrir le dossier</a></p>
               @if (d.owners.length) {
                 <ul class="ep-list" aria-label="Propriétaires du bien">
                   @for (o of d.owners; track o.id) {
@@ -112,7 +118,8 @@ export class EntrustedPropertyComponent {
   }
 
   entrust(origin: EntrustOrigin): void {
-    this.run(this.api.entrust(this.annonceId(), origin), 'Bien confié à l’agence : son dossier est ouvert');
+    const done = this.data()?.entrusted ? 'Enregistré' : 'Bien confié à l’agence : son dossier est ouvert';
+    this.run(this.api.entrust(this.annonceId(), origin), done);
   }
 
   add(): void {

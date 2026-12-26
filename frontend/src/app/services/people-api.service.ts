@@ -22,6 +22,19 @@ export interface Contact {
   confidential: boolean;
 }
 
+/** Personne pas encore qualifiée ; le travail se fait sur son dossier. */
+export interface Lead {
+  dossierId: number;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  leadSource: string | null;
+  source: string | null;
+  statusCode: string | null;
+  agent: string | null;
+  createdAt: string;
+}
+
 /** Bien confié à l'agence hors de la bourse d'Atlas. */
 export type EntrustOrigin = 'ATLAS' | 'PAPER' | 'VERBAL';
 
@@ -36,9 +49,10 @@ export interface PropertyOwner {
 
 export interface Entrustment {
   entrusted: boolean;
-  /** Absent si le dossier du bien est hors de vos droits. */
+  /** Absent quand personne ne l'a dit, par exemple après un import. */
   origin: EntrustOrigin | null;
   agent: string | null;
+  /** Absent si le dossier du bien est hors de vos droits. */
   dossierId: number | null;
   owners: PropertyOwner[];
 }
@@ -135,6 +149,10 @@ export class PeopleApiService {
 
   chooseContact(dossierId: number, contactId: number): Observable<Deal> {
     return this.http.put<Deal>(`/api/v1/dossiers/${dossierId}/deal/contact`, { contactId }, this.silent);
+  }
+
+  leads(q: string, page: number): Observable<PeoplePage<Lead>> {
+    return this.http.get<PeoplePage<Lead>>('/api/v1/leads', { ...this.silent, params: this.params(q, page) });
   }
 
   entrustment(annonceId: number): Observable<Entrustment> {
