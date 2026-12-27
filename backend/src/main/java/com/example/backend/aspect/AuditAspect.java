@@ -78,7 +78,11 @@ public class AuditAspect {
 
             if (entityId != null && entityType != null) {
                 String userId = extractUserId();
-                String orgId = TenantContext.getOrgId();
+                String orgId = orgOf(result);
+                if (orgId == null) {
+                    // Sans agence, l'écriture échouerait et annulerait l'action auditée.
+                    return result;
+                }
 
                 // IMPORTANT: tests expect minimal diff keys depending on action
                 Map<String, Object> diff = buildMinimalDiff(action, before, after);
@@ -232,6 +236,24 @@ public class AuditAspect {
      * Minimal diff contract aligned with tests: - CREATED -> { "after": <map> } - DELETED -> {
      * "before": <map> } - UPDATED -> { "changes": { field: {before, after} } }
      */
+    /**
+     * Agence de la requête ; dans un traitement sans requête (alerte après commit, tâche
+     * planifiée), celle de l'objet créé.
+     */
+    private static String orgOf(Object result) {
+        String orgId = TenantContext.getOrgId();
+        if (orgId != null || result == null) {
+            return orgId;
+        }
+        try {
+            return result.getClass().getMethod("getOrgId").invoke(result) instanceof String own
+                    ? own
+                    : null;
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
     private Map<String, Object> buildMinimalDiff(AuditAction action, Object before, Object after) {
         if (action == AuditAction.CREATED) {
             Map<String, Object> diff = new LinkedHashMap<>();

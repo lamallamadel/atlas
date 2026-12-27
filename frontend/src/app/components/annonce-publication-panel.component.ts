@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
@@ -19,6 +20,7 @@ import {
 } from '../services/annonce-api.service';
 import { AuthService } from '../services/auth.service';
 import { isManagerOrAdmin } from '../services/agency-role';
+import { MemberNamePipe } from '../pipes/member-name.pipe';
 
 export const SUSPEND_REASON_LABELS: Record<AnnonceSuspendReason, string> = {
   OWNER_PAUSE: "Pause demandée par l'agence ou le propriétaire",
@@ -56,7 +58,9 @@ export function serverMessage(err: unknown, fallback: string): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AsyncPipe,
     FormsModule,
+    MemberNamePipe,
     DsBadgeComponent,
     DsButtonComponent,
     DsCardComponent,
@@ -104,7 +108,7 @@ export function serverMessage(err: unknown, fallback: string): string {
               <p>L'analyse juge cette annonce frauduleuse.</p>
             }
             @if (p.trust.override) {
-              <p class="pub-muted">Publication validée par {{ p.trust.override.by || 'un manager' }} : « {{ p.trust.override.reason }} »</p>
+              <p class="pub-muted">Publication validée par {{ p.trust.override.by | memberName | async }} : « {{ p.trust.override.reason }} »</p>
             } @else if (isManager) {
               <label class="pub-label" for="pub-override">Valider malgré tout (raison obligatoire)</label>
               <textarea id="pub-override" class="pub-textarea" rows="2" [(ngModel)]="overrideReason"

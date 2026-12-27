@@ -1,3 +1,16 @@
+# Changelog — alertes-et-manager-2026-12-27
+
+**Les alertes arrivent, chacun lit les siennes, et le manager voit ce qui l'attend.** Aucune migration.
+
+- **Corrigé** : une alerte envoyée après une action (passage à valider, facture, intégration…) n'était pas enregistrée.
+- Notifications : chacun voit, compte et marque comme lues les siennes, et celles adressées à toute l'agence.
+- *Passages à valider* : pastille dans le menu du manager, et nom de l'agent qui demande.
+- Un dossier ne peut plus être confié au comptable, qui n'a pas le droit de l'ouvrir.
+- Page d'une annonce : le nom du membre remplace son identifiant.
+- *Rapports* : « Website » et « Site web » comptent ensemble, et le lien vers les dossiers les ouvre tous.
+- *Paramètres → Informations* : le domaine propre n'est demandé que pour l'administrateur.
+- **Corrigé** : le nettoyage horaire des intégrations échouait.
+
 # Changelog — purge-des-journaux-2026-12-27
 
 **Les journaux techniques sont gardés 24 mois, puis effacés, et la base est assainie** (V240 à V243).

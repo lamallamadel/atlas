@@ -13,6 +13,7 @@ import com.example.backend.repository.AnnonceAnalyticsRepository;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.MessageRepository;
+import com.example.backend.util.LeadSources;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -815,10 +816,7 @@ public class ReportingService {
                 dossiers.stream()
                         .collect(
                                 Collectors.groupingBy(
-                                        d ->
-                                                d.getLeadSource() != null
-                                                        ? d.getLeadSource()
-                                                        : "UNKNOWN",
+                                        d -> LeadSources.canonical(d.getLeadSource()),
                                         Collectors.counting()));
 
         Map<String, Long> sourceWonCounts =
@@ -826,10 +824,7 @@ public class ReportingService {
                         .filter(d -> d.getStatus() == DossierStatus.WON)
                         .collect(
                                 Collectors.groupingBy(
-                                        d ->
-                                                d.getLeadSource() != null
-                                                        ? d.getLeadSource()
-                                                        : "UNKNOWN",
+                                        d -> LeadSources.canonical(d.getLeadSource()),
                                         Collectors.counting()));
 
         long totalDossiers = dossiers.size();

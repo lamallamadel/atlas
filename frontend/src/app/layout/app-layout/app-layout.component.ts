@@ -260,6 +260,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   badgeOf(item: NavItem): number {
     if (item.badge === 'dossiers') return this.dossiersPending();
     if (item.badge === 'relances') return this.nav.relancesCount();
+    if (item.badge === 'validations') return this.nav.validationsCount();
     return 0;
   }
 
@@ -270,12 +271,13 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     return item.badge === 'relances' ? `${item.label}, ${n} à traiter` : `${item.label}, ${n} en attente`;
   }
 
-  /** Badge des relances : relu au plus une fois par minute, au fil de la navigation. */
+  /** Badges des relances et des passages à valider : relus au plus une fois par minute, au fil de la navigation. */
   private refreshRelances(): void {
     const now = Date.now();
     if (now - this.relancesLoadedAt < 60_000) return;
     this.relancesLoadedAt = now;
     this.nav.loadRelancesCount();
+    this.nav.loadValidationsCount();
   }
 
   toggleUserMenu(event?: Event): void {

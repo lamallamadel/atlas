@@ -7,6 +7,8 @@ import { StatusApprovalApiService, StatusChangeRequestView } from '../../service
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
 import { DossierApiService, DossierResponse } from '../../services/dossier-api.service';
 import { AuthService } from '../../services/auth.service';
+import { NavigationService } from '../../layout/navigation';
+import { TeamApiService } from '../../services/team-api.service';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const req = (over: Partial<StatusChangeRequestView> = {}): StatusChangeRequestView => ({
@@ -22,12 +24,18 @@ function button(el: HTMLElement, label: string): HTMLButtonElement {
 
 describe('Passages à valider (manager)', () => {
   it('lists pending requests with names, approves one with a note and rejects another', async () => {
+    const nav = { loadValidationsCount: vi.fn() };
     const api = {
       list: vi.fn(() => of([req(), req({ id: 8, dossierName: 'Karim T.' })])),
       approve: vi.fn(() => of(req({ status: 'APPROVED' }))),
       reject: vi.fn(() => of(req({ id: 8, status: 'REJECTED' }))),
     };
-    TestBed.configureTestingModule({ imports: [ValidationsComponent], providers: [provideRouter([]), { provide: StatusApprovalApiService, useValue: api }] });
+    TestBed.configureTestingModule({ imports: [ValidationsComponent], providers: [
+      provideRouter([]),
+      { provide: StatusApprovalApiService, useValue: api },
+      { provide: NavigationService, useValue: nav },
+      { provide: TeamApiService, useValue: { members: () => of([{ userId: 'agent-1', name: 'Amine Agent' }]) } },
+    ] });
     const fixture = TestBed.createComponent(ValidationsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -37,6 +45,7 @@ describe('Passages à valider (manager)', () => {
     expect(text(rows[0])).toContain('Samira B.');
     expect(text(rows[0])).toContain('Nouveau → Qualifié');
     expect(text(rows[0])).toContain('En attente');
+    expect(text(rows[0])).toContain('Demandé par Amine Agent le');
     expect(text(el)).not.toMatch(/CRM_/);
 
     const note = rows[0].querySelector('input[name="note7"]') as HTMLInputElement;
@@ -46,6 +55,7 @@ describe('Passages à valider (manager)', () => {
     expect(api.approve).toHaveBeenCalledWith(7, 'OK, budget vérifié');
     button(rows[1], 'Refuser').click();
     expect(api.reject).toHaveBeenCalledWith(8, undefined);
+    expect(nav.loadValidationsCount).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -26,7 +26,7 @@ export interface NavContext {
   feature: (key: string) => boolean;
 }
 
-export type NavBadge = 'dossiers' | 'relances';
+export type NavBadge = 'dossiers' | 'relances' | 'validations';
 
 export interface NavItem {
   id: string;
@@ -76,7 +76,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Activité',
     items: [
       { id: 'relances', label: 'Relances et visites', route: '/pro/relances', icon: 'clock', hint: 'Les clients qui attendent une réponse et les visites à planifier', keywords: ['relances', 'visites', 'réponses', 'clients'], badge: 'relances', visible: member },
-      { id: 'validations', label: 'Passages à valider', route: '/pro/validations', icon: 'check', hint: 'Les changements de statut demandés par les agents', keywords: ['validation', 'approbation', 'statut', 'manager'], visible: manager },
+      { id: 'validations', label: 'Passages à valider', route: '/pro/validations', icon: 'check', hint: 'Les changements de statut demandés par les agents', keywords: ['validation', 'approbation', 'statut', 'manager'], badge: 'validations', visible: manager },
       { id: 'agenda', label: 'Agenda', route: '/pro/calendar', icon: 'calendar', hint: 'Vos rendez-vous et visites', keywords: ['calendrier', 'rendez-vous', 'rdv', 'calendar'], shortcut: 'g+c' },
       { id: 'taches', label: 'Tâches', route: '/pro/tasks', icon: 'tasks', hint: 'Les autres actions à faire', keywords: ['todo', 'tasks'], shortcut: 'g+t' },
     ],
@@ -171,6 +171,8 @@ export class NavigationService {
   readonly agencyVerified = signal(false);
   /** Nouveaux clients, tâches du jour, relances et visites à planifier (vos dossiers). */
   readonly relancesCount = signal(0);
+  /** Demandes de passage que les agents ont faites et qui attendent un manager. */
+  readonly validationsCount = signal(0);
 
   readonly context = computed<NavContext>(() => {
     const superAdmin = this.auth.hasRole('SUPER_ADMIN');
@@ -194,6 +196,19 @@ export class NavigationService {
 
   readonly groups = computed(() => visibleGroups(NAV_GROUPS, this.context()));
   readonly items = computed(() => this.groups().flatMap((g) => g.items));
+
+  loadValidationsCount(): void {
+    if (!this.context().manager) return;
+    this.http
+      .get<unknown[]>('/api/v1/status-change-requests', {
+        params: new HttpParams().set('status', 'PENDING'),
+        context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+      })
+      .subscribe({
+        next: (r) => this.validationsCount.set(r.length),
+        error: () => this.validationsCount.set(0),
+      });
+  }
 
   /** Badge des relances : tout ce qui demande une action de l'agent aujourd'hui. */
   loadRelancesCount(): void {

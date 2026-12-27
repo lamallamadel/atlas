@@ -310,4 +310,37 @@ class AgentComfortActionsBackendE2ETest extends BaseBackendE2ETest {
         send(as(post(PRESETS), A, "nadia", "AGENT"), preset("Lecture", false))
                 .andExpect(status().isPaymentRequired());
     }
+
+    /** Une notification est personnelle, sauf celle adressée à toute l'agence. */
+    @Test
+    void anInAppNotificationIsSeenAndReadByItsRecipientOnly() throws Exception {
+        long id = notify("karim");
+        long shared = notify("equipe");
+
+        for (String role : new String[] {"AGENT", "MANAGER", "ADMIN"}) {
+            mockMvc.perform(as(get("/api/v1/notifications"), A, "nadia", role))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].id").value(shared));
+            mockMvc.perform(as(get("/api/v1/notifications/unread-count"), A, "nadia", role))
+                    .andExpect(jsonPath("$").value(1));
+            mockMvc.perform(as(get("/api/v1/notifications/" + id), A, "nadia", role))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(as(patch("/api/v1/notifications/" + id + "/read"), A, "nadia", role))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(as(get("/api/v1/notifications/" + id), A, "karim", "AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readAt").doesNotExist());
+        mockMvc.perform(as(get("/api/v1/notifications/unread-count"), A, "karim", "AGENT"))
+                .andExpect(jsonPath("$").value(2));
+    }
+
+    private long notify(String recipient) throws Exception {
+        return id(
+                send(
+                                as(post("/api/v1/notifications/in-app"), A, "nadia", "AGENT"),
+                                Map.of("recipient", recipient, "subject", "Pour " + recipient))
+                        .andExpect(status().isCreated()));
+    }
 }

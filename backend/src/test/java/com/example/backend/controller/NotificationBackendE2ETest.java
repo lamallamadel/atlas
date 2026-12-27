@@ -682,7 +682,10 @@ class NotificationBackendE2ETest extends BaseBackendE2ETest {
                     .withDossier(dossier)
                     .withType(type)
                     .withStatus(status)
-                    .withRecipient("test@example.com")
+                    .withRecipient(
+                            type == NotificationType.IN_APP
+                                    ? NotificationService.TEAM
+                                    : "test@example.com")
                     .withSubject("Test Subject")
                     .withTemplateId("test-template")
                     .persist();
@@ -692,7 +695,10 @@ class NotificationBackendE2ETest extends BaseBackendE2ETest {
                     .withOrgId(orgId)
                     .withType(type)
                     .withStatus(status)
-                    .withRecipient("test@example.com")
+                    .withRecipient(
+                            type == NotificationType.IN_APP
+                                    ? NotificationService.TEAM
+                                    : "test@example.com")
                     .withSubject("Test Subject")
                     .withTemplateId("test-template")
                     .persist();

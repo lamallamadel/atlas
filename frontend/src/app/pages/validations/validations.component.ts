@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { AsyncPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, FilterBarComponent, PageHeaderComponent } from '../../design-system';
@@ -7,6 +7,8 @@ import type { DsBadgeStatus, DsFilterOption } from '../../design-system';
 import { APPROVAL_LABEL, ApprovalStatus, StatusApprovalApiService, StatusChangeRequestView } from '../../services/status-approval-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { NavigationService } from '../../layout/navigation';
+import { MemberNamePipe } from '../../pipes/member-name.pipe';
 
 const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
   PENDING: 'warning', APPROVED: 'success', REJECTED: 'error', CANCELLED: 'neutral', EXPIRED: 'neutral',
@@ -21,7 +23,7 @@ const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
   selector: 'app-validations',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
+  imports: [AsyncPipe, DatePipe, FormsModule, MemberNamePipe, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Activité" titleBefore="Passages à" titleAccent="valider"
@@ -37,7 +39,7 @@ const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
                   <div class="va-main">
                     <a [routerLink]="['/pro/dossiers', r.dossierId]">{{ r.dossierName || 'Dossier ' + r.dossierId }}</a>
                     <span>{{ r.fromName }} → <strong>{{ r.toName }}</strong></span>
-                    <span class="va-muted">Demandé le {{ r.createdAt | date: 'd MMM, HH:mm' : '' : 'fr-FR' }}@if (r.reason) { · {{ r.reason }} }</span>
+                    <span class="va-muted">Demandé par {{ r.requestedBy | memberName | async }} le {{ r.createdAt | date: 'd MMM, HH:mm' : '' : 'fr-FR' }}@if (r.reason) { · {{ r.reason }} }</span>
                     @if (r.decisionNote) { <span class="va-muted">Note : {{ r.decisionNote }}</span> }
                   </div>
                   <ds-badge [status]="badge(r.status)" size="sm">{{ label(r.status) }}</ds-badge>
@@ -73,6 +75,7 @@ const BADGE: Record<ApprovalStatus, DsBadgeStatus> = {
 export class ValidationsComponent {
   private readonly api = inject(StatusApprovalApiService);
   private readonly toasts = inject(DsToastService);
+  private readonly nav = inject(NavigationService);
   readonly filter = signal<ApprovalStatus | null>('PENDING');
   readonly rows = signal<StatusChangeRequestView[] | null>(null);
   readonly busy = signal<number | null>(null);
@@ -102,6 +105,7 @@ export class ValidationsComponent {
       next: () => {
         this.busy.set(null);
         this.toasts.success(approve ? `Passage vers « ${r.toName} » validé` : 'Demande refusée');
+        this.nav.loadValidationsCount();
         this.load();
       },
       error: (err) => { this.busy.set(null); this.toasts.error(serverMessage(err, 'Décision impossible.')); this.load(); },

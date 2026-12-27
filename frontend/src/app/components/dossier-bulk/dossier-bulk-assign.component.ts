@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output
 import { FormsModule } from '@angular/forms';
 import { DsButtonComponent, DsSelectComponent, DsSelectOption, DsToastService } from '../../design-system';
 import { DossierApiService } from '../../services/dossier-api.service';
-import { TeamApiService, TeamMember } from '../../services/team-api.service';
+import { TeamApiService, TeamMember, canFollowDossiers } from '../../services/team-api.service';
 
 const UNASSIGNED = '__none__';
 
@@ -52,7 +52,7 @@ export class DossierBulkAssignComponent implements OnInit {
   ]);
 
   ngOnInit(): void {
-    this.team.members().subscribe({ next: m => this.members.set(m), error: () => this.members.set([]) });
+    this.team.members().subscribe({ next: m => this.members.set(m.filter(canFollowDossiers)), error: () => this.members.set([]) });
   }
 
   assign(): void {

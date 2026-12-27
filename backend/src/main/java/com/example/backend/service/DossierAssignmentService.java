@@ -8,6 +8,7 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.security.AccessPolicy;
+import com.example.backend.security.AgencyRole;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -233,7 +235,14 @@ public class DossierAssignmentService {
 
     private TeamMemberResponse resolveMember(String orgId, String userId) {
         TeamDirectoryService.Team team = teamDirectory.team(orgId);
-        return team.find(userId)
+        Optional<TeamMemberResponse> found = team.find(userId);
+        if (found.filter(m -> AgencyRole.ACCOUNTANT.name().equals(m.role())).isPresent()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "MEMBER_CANNOT_FOLLOW: le comptable n'a pas accès aux dossiers, choisissez un"
+                            + " autre membre.");
+        }
+        return found
                 .orElseGet(
                         () -> {
                             if (team.authoritative()) {

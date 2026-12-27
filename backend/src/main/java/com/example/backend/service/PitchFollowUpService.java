@@ -167,7 +167,7 @@ public class PitchFollowUpService {
             notificationService.createInAppNotification(
                     m.getOrgId(),
                     dossier.getId(),
-                    dossier.getCreatedBy() != null ? dossier.getCreatedBy() : "equipe",
+                    NotificationService.recipientFor(dossier),
                     title + " — " + annonce.getTitle(),
                     body,
                     "/annonces/" + annonce.getId());

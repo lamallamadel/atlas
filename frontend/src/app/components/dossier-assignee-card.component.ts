@@ -7,7 +7,7 @@ import {
 } from '../design-system';
 import type { DsSelectOption } from '../design-system';
 import { DossierApiService, DossierResponse } from '../services/dossier-api.service';
-import { TeamApiService, TeamMember } from '../services/team-api.service';
+import { TeamApiService, TeamMember, canFollowDossiers } from '../services/team-api.service';
 import { AuthService } from '../services/auth.service';
 import { isManagerOrAdmin } from '../services/agency-role';
 import { serverMessage } from './annonce-publication-panel.component';
@@ -81,7 +81,7 @@ export class DossierAssigneeCardComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.canReassign) {
-      this.team.members().subscribe({ next: m => this.members.set(m), error: () => this.members.set([]) });
+      this.team.members().subscribe({ next: m => this.members.set(m.filter(canFollowDossiers)), error: () => this.members.set([]) });
     }
   }
 

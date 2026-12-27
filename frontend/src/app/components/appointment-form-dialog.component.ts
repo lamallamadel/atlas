@@ -2,7 +2,7 @@ import { Component, Inject, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { AppointmentStatus } from '../services/appointment-api.service';
-import { TeamApiService } from '../services/team-api.service';
+import { TeamApiService, canFollowDossiers } from '../services/team-api.service';
 import { DatetimePickerComponent } from './datetime-picker.component';
 import { CommonModule } from '@angular/common';
 import {
@@ -94,7 +94,7 @@ export class AppointmentFormDialogComponent implements OnInit {
       locale: [this.data?.locale || 'fr_FR']
     }, { validators: this.timeRangeValidator });
     this.team.members().subscribe({
-      next: members => this.assigneeOptions.set(this.toAssigneeOptions(members)),
+      next: members => this.assigneeOptions.set(this.toAssigneeOptions(members.filter(canFollowDossiers))),
       error: () => this.assigneeOptions.set(this.toAssigneeOptions([])),
     });
   }

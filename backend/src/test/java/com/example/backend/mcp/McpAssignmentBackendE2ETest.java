@@ -210,4 +210,40 @@ class McpAssignmentBackendE2ETest extends McpTestSupport {
                 .contains("SUBSCRIPTION_READ_ONLY");
         assertThat(assignee(d)).isNull();
     }
+
+    /** Le comptable n'ouvre aucun dossier : personne ne peut lui en confier un. */
+    @Test
+    void aDossierIsNeverGivenToTheAccountant() throws Exception {
+        doReturn(
+                        new TeamDirectoryService.Team(
+                                List.of(
+                                        new TeamMemberResponse(
+                                                "compta", "Comptable", "c@a.ma", "ACCOUNTANT", true)),
+                                true))
+                .when(team)
+                .team(anyString());
+        Dossier d = dossier(ORG);
+        for (String[] call :
+                new String[][] {
+                    {"/api/v1/dossiers/" + d.getId() + "/assign", "{\"userId\":\"compta\"}"},
+                    {
+                        "/api/v1/dossiers/bulk-reassign",
+                        "{\"ids\":[" + d.getId() + "],\"userId\":\"compta\"}"
+                    }
+                }) {
+            mockMvc.perform(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                    .post(call[0])
+                                    .header("X-Org-Id", ORG)
+                                    .with(asUser(ORG, "chef-1", "MANAGER"))
+                                    .contentType("application/json")
+                                    .content(call[1]))
+                    .andExpect(
+                            org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                    .status()
+                                    .isBadRequest());
+        }
+        fresh();
+        assertThat(dossiers.findById(d.getId()).orElseThrow().getAssignedTo()).isNull();
+    }
 }

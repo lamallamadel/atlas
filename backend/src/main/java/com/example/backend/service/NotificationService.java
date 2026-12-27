@@ -1,10 +1,12 @@
 package com.example.backend.service;
 
+import com.example.backend.entity.Dossier;
 import com.example.backend.entity.NotificationEntity;
 import com.example.backend.entity.enums.NotificationStatus;
 import com.example.backend.entity.enums.NotificationType;
 import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.NotificationRepository;
+import com.example.backend.util.CurrentUser;
 import jakarta.mail.MessagingException;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+
+    /** Destinataire d'une notification dont personne ne s'occupe encore : toute l'agence. */
+    public static final String TEAM = "equipe";
 
     private final NotificationRepository notificationRepository;
     private final EmailProvider emailProvider;
@@ -163,7 +168,22 @@ public class NotificationService {
         String orgId = com.example.backend.util.TenantContext.getOrgId();
         return notificationRepository
                 .findById(id)
-                .filter(n -> orgId != null && orgId.equals(n.getOrgId()));
+                .filter(n -> orgId != null && orgId.equals(n.getOrgId()))
+                .filter(
+                        n ->
+                                n.getType() != NotificationType.IN_APP
+                                        || recipients().contains(n.getRecipient()));
+    }
+
+    /** Une notification de l'écran est personnelle : la sienne, ou celle de toute l'agence. */
+    private static List<String> recipients() {
+        return CurrentUser.id().map(id -> List.of(id, TEAM)).orElse(List.of(TEAM));
+    }
+
+    /** L'agent qui suit le dossier, sinon toute l'agence. */
+    public static String recipientFor(Dossier dossier) {
+        String agent = dossier.getAssignedTo();
+        return agent == null || agent.isBlank() ? TEAM : agent;
     }
 
     @Transactional(readOnly = true)
@@ -182,7 +202,8 @@ public class NotificationService {
             NotificationType type,
             NotificationStatus status,
             org.springframework.data.domain.Pageable pageable) {
-        return notificationRepository.findByFilters(dossierId, type, status, pageable);
+        return notificationRepository.findByFilters(
+                dossierId, type, status, recipients(), pageable);
     }
 
     @Transactional
@@ -209,7 +230,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public long getUnreadCount() {
-        return notificationRepository.countUnread();
+        return notificationRepository.countUnread(recipients());
     }
 
     @Transactional

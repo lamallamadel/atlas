@@ -68,6 +68,7 @@ class PitchReplyServiceTest {
         d.setOrgId("ORG");
         d.setLeadName("Youssef");
         d.setCreatedBy("agent-1");
+        d.setAssignedTo("agent-1");
         when(dossierRepository.findById(10L)).thenReturn(Optional.of(d));
 
         match = new AnnonceDossierMatch();
