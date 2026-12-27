@@ -97,6 +97,25 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void customers_showTheirClientSpaceAccess() throws Exception {
+        long id = won("0611000041");
+        call(get("/api/v1/customers").param("q", "samira"), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].space.state").value("NONE"))
+                .andExpect(jsonPath("$.content[0].accounts[0].dossierId").value(id));
+        // Un lien envoyé sur le dossier de l'affaire ouvre l'accès du client.
+        call(
+                        json(
+                                post("/api/v1/dossiers/" + id + "/client-space/invitations"),
+                                Map.of("channel", "LINK")),
+                        admin)
+                .andExpect(status().isOk());
+        call(get("/api/v1/customers").param("q", "samira"), admin)
+                .andExpect(jsonPath("$.content[0].space.state").value("ACTIVE"))
+                .andExpect(jsonPath("$.content[0].space.until").isNotEmpty());
+    }
+
+    @Test
     void leads_areTheOpenDossiersNotYetQualified() throws Exception {
         long open = create(admin, "CRM_LEAD_BUY", "0611000031");
         move(create(admin, "CRM_LEAD_BUY", "0611000032"), "CRM_CLOSED_LOST");

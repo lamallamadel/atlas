@@ -465,15 +465,12 @@ ds-card.collab-notes-card > .ds-card {
 .dd-actions { display: inline-flex; align-items: center; gap: 4px; }
 .dd-error { margin: 8px 0 0; font-size: 13px; color: var(--ds-error); overflow-wrap: anywhere; }
 .dd-notice { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--ds-text-muted); }
-.dd-consent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.dd-whatsapp { display: block; height: min(720px, calc(100vh - 400px)); min-height: 420px; }
+.dd-whatsapp { display: block; height: min(640px, calc(100vh - 420px)); min-height: 400px; }
 .dd-intro { margin: 0 0 16px; line-height: 1.5; }
 .dd-subtitle--flush { margin-top: 0; }
 .dd-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; margin: 12px 0; }
 .dd-note { margin-bottom: 12px; }
 .dd-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.dd-consent-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
-.dd-consent-src { margin: 2px 0 0; font-size: 12px; }
 .dd-subnav { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .dd-missing {
@@ -488,7 +485,9 @@ ds-card.collab-notes-card > .ds-card {
 .dd-top { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
 .dd-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; }
 .dd-name { margin: 0; padding: 4px 0; line-height: 1.1; letter-spacing: -0.3px; font-family: var(--ds-font-display); font-size: clamp(24px, 2vw + 16px, 36px); font-weight: 500; color: var(--ds-text); }
-.dd-back { padding: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--ds-text-muted); text-decoration: none; }
+.dd-head { flex: 1 1 320px; min-width: 0; }
+.dd-back { padding: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); text-decoration: none; }
+.dd-meta { margin: 6px 0 0; max-width: 72ch; font-size: 14px; color: var(--ds-text-muted); }
 .dd-back:hover { color: var(--ds-marine); }
 .dd-back:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
 .dd-end { margin-inline-start: auto; }
@@ -544,3 +543,58 @@ app-dossier-next-actions:empty, app-dossier-conversion-score:empty { display: no
   .dd-name { flex: 1 1 60%; }
   .dd-end { margin-inline-start: 0; }
 }
+
+/* Cartes de la fiche, comme dans le design system : sur-titre, titre en Playfair. */
+.dd-eyebrow { display: block; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
+.dd-card-title { margin: 2px 0 12px; font-family: var(--ds-font-display); font-size: 18px; font-weight: 600; color: var(--ds-text); }
+
+/* Acheteurs et intervenants. */
+.pp { display: flex; flex-direction: column; align-items: flex-start; }
+.pp-list { align-self: stretch; margin: 0 0 8px; padding: 0; list-style: none; }
+.pp-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ds-divider); }
+.pp-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--ds-surface-offset); color: var(--ds-text-muted); }
+.pp-avatar--main { background: var(--ds-marine-hl); color: var(--ds-marine-light); }
+.pp-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pp-name { font-size: 14px; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+.pp-name a { color: inherit; text-decoration: none; }
+.pp-name a:hover { color: var(--ds-marine); text-decoration: underline; }
+.pp-role { font-size: 12.5px; color: var(--ds-text-muted); overflow-wrap: anywhere; }
+.pp-main { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ds-primary); }
+.pp-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ds-radius-md); color: var(--ds-marine); }
+.pp-icon:hover { background: var(--ds-marine-hl); }
+.pp-icon:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+.pp-remove { color: var(--ds-error); }
+
+/* Ses accords : une ligne par canal et finalité. */
+.cs-list { margin: 0; padding: 0; list-style: none; }
+.cs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--ds-divider); font-size: 13.5px; }
+.cs-mark { flex: none; display: inline-flex; width: 16px; height: 16px; color: var(--ds-text-muted); }
+.cs-row[data-state='granted'] .cs-mark { color: var(--ds-success); }
+.cs-row[data-state='denied'] .cs-mark { color: var(--ds-error); }
+.cs-row[data-state='pending'] .cs-mark { color: var(--ds-warning); }
+.cs-none { box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed var(--ds-border); }
+.cs-label { flex: 1 1 160px; font-weight: 600; color: var(--ds-text); }
+.cs-text { font-size: 12px; color: var(--ds-text-muted); }
+
+/* Rendez-vous : le prochain, en tête de l'onglet. */
+.rdv-next { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 20px; border: 1px solid var(--ds-primary-hl); border-radius: var(--ds-radius-lg, 12px); background: var(--ds-primary-subtle); }
+.rdv-day { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; background: var(--ds-surface); line-height: 1; }
+.rdv-day__wd { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--ds-primary); }
+.rdv-day__n { font-family: var(--ds-font-display); font-size: 18px; font-weight: 600; color: var(--ds-text); }
+.rdv-next__text { flex: 1 1 200px; min-width: 0; }
+.rdv-eyebrow { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
+.rdv-next__when { margin: 2px 0 0; font-size: 14.5px; font-weight: 600; color: var(--ds-text); }
+.rdv-next p.dd-muted { margin: 0; font-size: 12.5px; }
+
+/* Conversation WhatsApp, à sa place dans « Échanges ». */
+.wa { display: flex; flex-direction: column; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-lg, 12px); overflow: hidden; background: var(--ds-surface); }
+.wa-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--ds-divider); }
+.wa-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; font-weight: 700; background: var(--ds-marine-hl); color: var(--ds-marine-light); }
+.wa-who { display: flex; flex-direction: column; min-width: 0; }
+.wa-name { font-size: 13.5px; font-weight: 600; color: var(--ds-text); }
+.wa-state { font-size: 11.5px; font-weight: 600; color: var(--ds-text-muted); }
+.wa-state--ok { color: var(--ds-success); }
+.wa-state--off { color: var(--ds-error); }
+.wa-notice { margin: 12px 16px 0; }
+.wa-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--ds-divider); }
+.wa-foot .dd-muted { font-size: 12px; }

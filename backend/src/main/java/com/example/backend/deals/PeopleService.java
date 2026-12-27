@@ -1,6 +1,8 @@
 package com.example.backend.deals;
 
+import com.example.backend.entity.ClientAuthToken;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.PropertyEntity;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.people.CampaignRepository;
@@ -163,6 +165,10 @@ public class PeopleService {
         }
     }
 
+    /**
+     * Compte d'un client ; {@code property} : titre du bien (ou quartier et ville), {@code agent} :
+     * l'agent qui suit le dossier de l'affaire.
+     */
     public record AccountView(
             Long id,
             AccountEntity.Kind kind,
@@ -171,7 +177,15 @@ public class PeopleService {
             LocalDateTime openedAt,
             LocalDateTime closedAt,
             String closeReason,
-            List<AccountEntity.Status> next) {}
+            List<AccountEntity.Status> next,
+            String property,
+            String agent) {}
+
+    /**
+     * Accès du client à son espace : {@code ACTIVE} (un lien valable, jusqu'à {@code until}),
+     * {@code EXPIRED} (des liens, tous expirés ou retirés) ou {@code NONE} (jamais envoyé).
+     */
+    public record ClientSpaceAccess(String state, LocalDateTime until) {}
 
     public record CustomerContactView(
             Long contactId, String displayName, CustomerContactEntity.Role role) {}
@@ -181,7 +195,8 @@ public class PeopleService {
             String displayName,
             boolean active,
             List<CustomerContactView> contacts,
-            List<AccountView> accounts) {}
+            List<AccountView> accounts,
+            ClientSpaceAccess space) {}
 
     public record ContactSheet(
             ContactView contact,
@@ -256,6 +271,8 @@ public class PeopleService {
     private final SocieteRepository companies;
 
     private final com.example.backend.repository.AnnonceRepository annonces;
+    private final com.example.backend.repository.PropertyRepository properties;
+    private final com.example.backend.repository.ClientAuthTokenRepository spaceLinks;
 
     public PeopleService(
             DossierRepository dossiers,
@@ -269,7 +286,9 @@ public class PeopleService {
             DealConversionService conversion,
             CampaignRepository campaigns,
             SocieteRepository companies,
-            com.example.backend.repository.AnnonceRepository annonces) {
+            com.example.backend.repository.AnnonceRepository annonces,
+            com.example.backend.repository.PropertyRepository properties,
+            com.example.backend.repository.ClientAuthTokenRepository spaceLinks) {
         this.dossiers = dossiers;
         this.leads = leads;
         this.contacts = contacts;
@@ -282,6 +301,8 @@ public class PeopleService {
         this.campaigns = campaigns;
         this.companies = companies;
         this.annonces = annonces;
+        this.properties = properties;
+        this.spaceLinks = spaceLinks;
     }
 
     @Transactional(readOnly = true)
@@ -457,9 +478,7 @@ public class PeopleService {
                         .toList(),
                 d.getOpportunityId() == null
                         ? List.of()
-                        : accounts.findByOpportunityIdOrderById(d.getOpportunityId()).stream()
-                                .map(a -> view(a, Map.of(d.getOpportunityId(), d.getId())))
-                                .toList(),
+                        : accountViews(accounts.findByOpportunityIdOrderById(d.getOpportunityId())),
                 candidates,
                 lead != null,
                 lead == null || lead.getCampaignId() == null
@@ -560,7 +579,7 @@ public class PeopleService {
             a.setCloseReason(reason.strip());
         }
         a.setStatus(target);
-        return view(accounts.save(a), dossierIds(List.of(a)));
+        return accountViews(List.of(accounts.save(a))).get(0);
     }
 
     public record ContactPatch(
@@ -587,14 +606,78 @@ public class PeopleService {
                         .stream()
                         .collect(Collectors.toMap(ContactEntity::getId, Function.identity()));
         List<AccountEntity> owned = accounts.findByCustomerIdInOrderByOpenedAtDesc(ids);
-        Map<Long, Long> dossierIds = dossierIds(owned);
+        List<AccountView> views = accountViews(owned);
+        Map<Long, List<ClientAuthToken>> byContact = new java.util.HashMap<>();
+        Map<Long, List<ClientAuthToken>> byDossier = new java.util.HashMap<>();
+        List<Long> contactIds =
+                links.stream().map(CustomerContactEntity::getContactId).distinct().toList();
+        List<Long> dossierIds =
+                views.stream()
+                        .map(AccountView::dossierId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        if (!contactIds.isEmpty()) {
+            spaceLinks
+                    .findByOrgIdAndContactIdIn(org(), contactIds)
+                    .forEach(
+                            t ->
+                                    byContact
+                                            .computeIfAbsent(
+                                                    t.getContactId(),
+                                                    k -> new java.util.ArrayList<>())
+                                            .add(t));
+        }
+        if (!dossierIds.isEmpty()) {
+            spaceLinks
+                    .findByOrgIdAndDossierIdIn(org(), dossierIds)
+                    .forEach(
+                            t ->
+                                    byDossier
+                                            .computeIfAbsent(
+                                                    t.getDossierId(),
+                                                    k -> new java.util.ArrayList<>())
+                                            .add(t));
+        }
+        LocalDateTime now = LocalDateTime.now();
         return found.stream()
                 .map(
                         c -> {
-                            List<AccountView> mine =
-                                    owned.stream()
-                                            .filter(a -> a.getCustomerId().equals(c.getId()))
-                                            .map(a -> view(a, dossierIds))
+                            List<AccountView> mine = new java.util.ArrayList<>();
+                            for (int i = 0; i < owned.size(); i++) {
+                                if (owned.get(i).getCustomerId().equals(c.getId())) {
+                                    mine.add(views.get(i));
+                                }
+                            }
+                            List<ClientAuthToken> tokens =
+                                    Stream.concat(
+                                                    links.stream()
+                                                            .filter(
+                                                                    l ->
+                                                                            l.getCustomerId()
+                                                                                    .equals(
+                                                                                            c
+                                                                                                    .getId()))
+                                                            .flatMap(
+                                                                    l ->
+                                                                            byContact
+                                                                                    .getOrDefault(
+                                                                                            l
+                                                                                                    .getContactId(),
+                                                                                            List
+                                                                                                    .of())
+                                                                                    .stream()),
+                                                    mine.stream()
+                                                            .filter(a -> a.dossierId() != null)
+                                                            .flatMap(
+                                                                    a ->
+                                                                            byDossier
+                                                                                    .getOrDefault(
+                                                                                            a
+                                                                                                    .dossierId(),
+                                                                                            List
+                                                                                                    .of())
+                                                                                    .stream()))
                                             .toList();
                             return new CustomerView(
                                     c.getId(),
@@ -616,29 +699,89 @@ public class PeopleService {
                                                                             .displayName(),
                                                                     l.getRole()))
                                             .toList(),
-                                    mine);
+                                    mine,
+                                    access(tokens, now));
                         })
                 .toList();
     }
 
-    private Map<Long, Long> dossierIds(List<AccountEntity> list) {
+    /** Vues des comptes, dans l'ordre reçu : dossier, agent et bien lus en trois requêtes. */
+    private List<AccountView> accountViews(List<AccountEntity> list) {
+        if (list.isEmpty()) {
+            return List.of();
+        }
         List<Long> deals = list.stream().map(AccountEntity::getOpportunityId).distinct().toList();
-        return deals.isEmpty()
-                ? Map.of()
-                : dossiers.findByOpportunityIdIn(deals).stream()
-                        .collect(Collectors.toMap(Dossier::getOpportunityId, Dossier::getId));
+        Map<Long, Dossier> byDeal =
+                dossiers.findByOpportunityIdIn(deals).stream()
+                        .collect(
+                                Collectors.toMap(
+                                        Dossier::getOpportunityId,
+                                        Function.identity(),
+                                        (x, y) -> x));
+        List<Long> propertyIds =
+                list.stream()
+                        .map(AccountEntity::getPropertyId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .toList();
+        Map<Long, String> titles =
+                propertyIds.isEmpty()
+                        ? Map.of()
+                        : properties.findAllById(propertyIds).stream()
+                                .filter(p -> org().equals(p.getOrgId()))
+                                .collect(
+                                        Collectors.toMap(
+                                                PropertyEntity::getId,
+                                                PeopleService::propertyLabel));
+        return list.stream()
+                .map(
+                        a -> {
+                            Dossier d = byDeal.get(a.getOpportunityId());
+                            return new AccountView(
+                                    a.getId(),
+                                    a.getKind(),
+                                    a.getStatus(),
+                                    d == null ? null : d.getId(),
+                                    a.getOpenedAt(),
+                                    a.getClosedAt(),
+                                    a.getCloseReason(),
+                                    NEXT.get(a.getStatus()).stream().sorted().toList(),
+                                    a.getPropertyId() == null
+                                            ? null
+                                            : titles.get(a.getPropertyId()),
+                                    d == null ? null : d.getAssignedToName());
+                        })
+                .toList();
     }
 
-    private static AccountView view(AccountEntity a, Map<Long, Long> dossierIds) {
-        return new AccountView(
-                a.getId(),
-                a.getKind(),
-                a.getStatus(),
-                dossierIds.get(a.getOpportunityId()),
-                a.getOpenedAt(),
-                a.getClosedAt(),
-                a.getCloseReason(),
-                NEXT.get(a.getStatus()).stream().sorted().toList());
+    /** Titre du bien, ou à défaut son quartier et sa ville. */
+    static String propertyLabel(PropertyEntity p) {
+        if (p.getTitle() != null && !p.getTitle().isBlank()) {
+            return p.getTitle().strip();
+        }
+        String place =
+                Stream.of(p.getDistrict(), p.getCity())
+                        .filter(v -> v != null && !v.isBlank())
+                        .map(String::strip)
+                        .collect(Collectors.joining(", "));
+        return place.isEmpty() ? null : place;
+    }
+
+    /** Accès à l'espace client : un lien encore valable l'emporte, sinon expiré, sinon aucun. */
+    static ClientSpaceAccess access(List<ClientAuthToken> tokens, LocalDateTime now) {
+        if (tokens.isEmpty()) {
+            return new ClientSpaceAccess("NONE", null);
+        }
+        return tokens.stream()
+                .filter(
+                        t ->
+                                t.getRevokedAt() == null
+                                        && t.getExpiresAt() != null
+                                        && t.getExpiresAt().isAfter(now))
+                .map(ClientAuthToken::getExpiresAt)
+                .max(LocalDateTime::compareTo)
+                .map(until -> new ClientSpaceAccess("ACTIVE", until))
+                .orElse(new ClientSpaceAccess("EXPIRED", null));
     }
 
     static boolean seen(ContactEntity c) {

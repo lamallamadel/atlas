@@ -21,4 +21,12 @@ public interface ClientAuthTokenRepository extends JpaRepository<ClientAuthToken
             String orgId, Long contactId);
 
     boolean existsByContactId(Long contactId);
+
+    /** Liens de l'espace client des contacts d'une liste de clients (page Clients et comptes). */
+    java.util.List<ClientAuthToken> findByOrgIdAndContactIdIn(
+            String orgId, java.util.Collection<Long> contactIds);
+
+    /** Liens de l'espace client ouverts sur les dossiers des comptes d'une liste de clients. */
+    java.util.List<ClientAuthToken> findByOrgIdAndDossierIdIn(
+            String orgId, java.util.Collection<Long> dossierIds);
 }

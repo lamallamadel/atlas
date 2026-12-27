@@ -25,7 +25,7 @@
         <ng-container *cdkVirtualFor="let message of messages(); trackBy: trackByMessageId; let i = index">
           @if (showDateDivider(i)) {
             <div class="ds-date-divider" style="display: flex; align-items: center; justify-content: center; margin: 24px 0 16px;">
-              <span style="background: var(--ds-bg-subtle); padding: 4px 12px; border-radius: 12px; font-size: 10px; font-weight: 700; color: var(--ds-text-muted); text-transform: uppercase; letter-spacing: 0.5px;">{{ getDateDividerText(message.timestamp) }}</span>
+              <span class="wa-day">{{ getDateDividerText(message.timestamp) }}</span>
             </div>
           }
           
@@ -39,15 +39,15 @@
             (touchend)="onTouchEnd($event, message)"
             style="margin-bottom: 8px;">
             
-            <div class="ds-thread__bubble" style="max-width: 85%; padding: 10px 14px; border-radius: 12px; box-shadow: var(--ds-shadow-xs);">
-              <p class="ds-thread__text" style="margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap;">{{ message.content }}</p>
-              <div class="ds-thread__meta" style="display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px;">
-                <time class="ds-thread__time" style="font-size: 10px; color: var(--ds-text-faint);">{{ formatTimestamp(message.timestamp) }}</time>
+            <div class="ds-thread__bubble wa-bubble">
+              <p class="ds-thread__text wa-text">{{ message.content }}</p>
+              <div class="ds-thread__meta wa-meta">
+                <time class="ds-thread__time wa-time">{{ formatTimestamp(message.timestamp) }}</time>
                 @if (message.direction === MessageDirection.OUTBOUND && message.deliveryStatus) {
                   <ds-icon
                     [name]="getDeliveryStatusIcon(message.deliveryStatus)"
                     [size]="16"
-                    [style.color]="message.deliveryStatus === MessageDeliveryStatus.READ ? 'var(--ds-primary)' : 'var(--ds-text-faint)'">
+                    class="wa-tick" [class.wa-tick--read]="message.deliveryStatus === MessageDeliveryStatus.READ">
                   </ds-icon>
                 }
               </div>

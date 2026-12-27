@@ -80,7 +80,7 @@ export const AIDE: Collection = {
           blocks: [
             p('Le menu Dossiers regroupe vos clients en cours, gagnés et perdus, en liste ou en colonnes par étape. Un dossier réunit les coordonnées du client, ses échanges, ses rendez-vous et les biens qui lui ont été proposés.'),
             h2('La fiche d’un dossier'),
-            p('En haut, le nom du client, les boutons d’appel et la ligne des étapes : l’étape en cours est marquée, et les étapes permises se choisissent d’un clic. La fiche a cinq onglets : Suivi, Rendez-vous, Compromis et documents, Client et accords, Activité.'),
+            p('En haut, le nom du client, les boutons d’appel et la ligne des étapes : l’étape en cours est marquée, et les étapes permises se choisissent d’un clic. La fiche a six onglets : Suivi, Rendez-vous, Compromis et documents, Client et accords, Espace client, Activité.'),
             p('L’onglet Suivi montre à gauche le projet du client, son prochain rendez-vous et vos notes, au centre les échanges, et à droite les biens qui lui correspondent. « Envoyer » propose un bien au client et « Visite » planifie la visite, sans quitter le dossier.'),
             h2('Les étapes d’un dossier'),
             ol(
