@@ -46,6 +46,12 @@ describe('Demande de facture d’honoraires', () => {
     expect(text(agent)).not.toContain('Valider et envoyer au logiciel');
   });
 
+  it('names the payer in French', () => {
+    const el = create('AGENT', feeRequest({ payer: 'BUYER' })).nativeElement as HTMLElement;
+    expect(text(el)).toContain('payeur : acquéreur ou locataire');
+    expect(text(el)).not.toContain('BUYER');
+  });
+
   it('validates for the accountant', () => {
     const fixture = create('ACCOUNTANT', feeRequest());
     expect(text(fixture.nativeElement)).toContain('Valider et envoyer au logiciel');

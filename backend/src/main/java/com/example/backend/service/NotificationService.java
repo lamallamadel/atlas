@@ -171,13 +171,23 @@ public class NotificationService {
                 .filter(n -> orgId != null && orgId.equals(n.getOrgId()))
                 .filter(
                         n ->
-                                n.getType() != NotificationType.IN_APP
+                                n.getType() != NotificationType.IN_APP && !accountantOnly()
                                         || recipients().contains(n.getRecipient()));
     }
 
     /** Une notification de l'écran est personnelle : la sienne, ou celle de toute l'agence. */
     private static List<String> recipients() {
+        if (accountantOnly()) {
+            return CurrentUser.id().map(List::of).orElse(List.of());
+        }
         return CurrentUser.id().map(id -> List.of(id, TEAM)).orElse(List.of(TEAM));
+    }
+
+    /** Le comptable ne lit que ses alertes : celles de l'équipe parlent des clients. */
+    private static boolean accountantOnly() {
+        return com.example.backend.security.AccountantScope.isAccountantOnly(
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication());
     }
 
     /** L'agent qui suit le dossier, sinon toute l'agence. */
@@ -202,6 +212,12 @@ public class NotificationService {
             NotificationType type,
             NotificationStatus status,
             org.springframework.data.domain.Pageable pageable) {
+        if (accountantOnly()) {
+            if (type != null && type != NotificationType.IN_APP) {
+                return org.springframework.data.domain.Page.empty(pageable);
+            }
+            type = NotificationType.IN_APP;
+        }
         return notificationRepository.findByFilters(
                 dossierId, type, status, recipients(), pageable);
     }

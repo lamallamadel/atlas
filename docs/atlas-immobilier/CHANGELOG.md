@@ -1,3 +1,12 @@
+# Changelog — facturation-et-comptable-2026-12-27
+
+**Une vente sans mandat Atlas se facture, et le comptable travaille sans fausse erreur.**
+
+- Dossier gagné sans mandat : la demande de facture se prépare au nom du client du dossier, les lignes se saisissent à la main.
+- Comptable : plus de message de refus à chaque page, une cloche avec ses seules alertes, et plus de lien vers des dossiers qu'il ne peut pas ouvrir.
+- Page Comptabilité : les factures en cours d'envoi se voient sous « À encaisser » ; un avoir émis n'y attend plus de règlement.
+- Payeur affiché en français.
+
 # Changelog — prix-etats-conservation-2026-12-27
 
 **Atlas ne change plus un prix sans l'accord de l'agent, et la base contrôle tous les états** (V244).

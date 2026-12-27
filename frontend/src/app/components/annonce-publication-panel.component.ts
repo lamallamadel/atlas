@@ -44,8 +44,8 @@ const GENERIC_SERVER_DETAIL = 'Request failed';
  */
 export function serverMessage(err: unknown, fallback: string): string {
   const detail = (err as HttpErrorResponse)?.error?.detail;
-  // « Request failed » : texte par défaut du serveur pour une erreur sans motif, en anglais.
-  if (typeof detail !== 'string' || !detail.trim() || detail === GENERIC_SERVER_DETAIL) return fallback;
+  // « Request failed », « An unexpected error occurred » : texte par défaut du serveur pour une erreur sans motif, en anglais.
+  if (typeof detail !== 'string' || !detail.trim() || detail === GENERIC_SERVER_DETAIL || detail === 'An unexpected error occurred') return fallback;
   return detail.replace(/^[A-Z][A-Z0-9_]+:\s*/, '').trim() || fallback;
 }
 

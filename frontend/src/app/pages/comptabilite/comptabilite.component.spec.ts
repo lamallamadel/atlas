@@ -25,12 +25,14 @@ const REVIEW: AccountingReview = {
 
 describe('Page Comptabilité', () => {
   let http: HttpTestingController;
+  let role = 'ACCOUNTANT';
+  beforeEach(() => { role = 'ACCOUNTANT'; });
 
   async function create(url: string) {
     TestBed.configureTestingModule({
       imports: [ComptabiliteComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'pro/comptabilite', component: ComptabiliteComponent }]),
-        { provide: AuthService, useValue: { hasRole: (r: string) => r === 'ACCOUNTANT' } }],
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === role } }],
     });
     http = TestBed.inject(HttpTestingController);
     await TestBed.inject(Router).navigateByUrl(url);
@@ -45,14 +47,40 @@ describe('Page Comptabilité', () => {
     http.match('/api/v1/accounting/review').forEach((r) => r.flush(REVIEW));
   }
 
-  it('lists the requests to validate, with a link to their dossier', async () => {
+  it('lists the requests to validate ; the accountant sees the dossier number without a link', async () => {
     const fixture = await create('/pro/comptabilite');
     flushCounts();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(text(el)).toContain('Demande n° AT-ORG-7');
     expect(text(el)).toContain('Valider et envoyer au logiciel');
-    expect(el.querySelector('a[href="/pro/dossiers/3?onglet=facturation"]')).toBeTruthy();
+    expect(text(el)).toContain('dossier 3');
+    expect(el.querySelector('a[href^="/pro/dossiers"]')).toBeNull();
+  });
+
+  it('gives the admin the link to the dossier', async () => {
+    role = 'ADMIN';
+    const fixture = await create('/pro/comptabilite');
+    flushCounts();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/pro/dossiers/3?onglet=facturation"]')).toBeTruthy();
+  });
+
+  it('shows apart what the software has not received yet, and never waits for a credit note payment', async () => {
+    const fixture = await create('/pro/comptabilite?onglet=encaisser');
+    http.match((r) => r.url === '/api/v1/fee-requests').forEach((r) => r.flush(r.request.params.getAll('status')!.includes('DRAFT') ? [] : [
+      feeRequest({ id: 1, status: 'ISSUED', legalNumber: 'INV/1' }),
+      feeRequest({ id: 2, status: 'ISSUED', legalNumber: 'RINV/1', kind: 'CREDIT_NOTE' }),
+      feeRequest({ id: 3, status: 'ISSUING', title: 'Demande n° 3' }),
+    ]));
+    http.match('/api/v1/accounting/review').forEach((r) => r.flush(REVIEW));
+    fixture.detectChanges();
+    const t = text(fixture.nativeElement);
+    expect(t).toContain('Facture INV/1');
+    expect(t).not.toContain('RINV/1');
+    expect(t.indexOf('En cours d’envoi')).toBeGreaterThan(t.indexOf('Facture INV/1'));
+    expect(t.indexOf('Demande n° 3')).toBeGreaterThan(t.indexOf('En cours d’envoi'));
+    expect(fixture.componentInstance.counts().encaisser).toBe(1);
   });
 
   it('shows what the software refused and what the daily check found, and relaunches', async () => {

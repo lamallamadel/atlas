@@ -79,7 +79,7 @@ export const routes: Routes = [
     loadComponent: () => import('./layout/app-layout/app-layout.component').then(m => m.AppLayoutComponent),
     canActivate: [AuthGuard],
     // Mise en route : une étape bloquante (coordonnées de l'agence, téléphone) passe avant le reste.
-    canActivateChild: [onboardingGuard],
+    canActivateChild: [AuthGuard, onboardingGuard],
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       {

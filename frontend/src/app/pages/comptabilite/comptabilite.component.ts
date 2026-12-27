@@ -8,6 +8,8 @@ import {
   DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsTabsComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
 import type { DsTab } from '../../design-system';
+import { AuthService } from '../../services/auth.service';
+import { isAccountantOnly } from '../../services/agency-role';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { FeeRequestCardComponent } from '../../components/fee-request-card/fee-request-card.component';
@@ -20,8 +22,11 @@ type Tab = 'valider' | 'encaisser' | 'traiter';
 
 const STATUSES: Record<Exclude<Tab, 'traiter'>, FeeRequestStatus[]> = {
   valider: ['DRAFT'],
-  encaisser: ['ISSUED', 'PARTIALLY_PAID'],
+  encaisser: ['ISSUED', 'PARTIALLY_PAID', 'READY', 'ISSUING'],
 };
+
+/** Validée, pas encore émise : le logiciel n'a pas répondu, Atlas renvoie seul. */
+const inTransit = (r: FeeRequest): boolean => r.status === 'READY' || r.status === 'ISSUING';
 
 /**
  * Comptabilité de l'agence (SF-25, lot 2.4) pour l'administrateur et le comptable : demandes à
@@ -46,7 +51,14 @@ const STATUSES: Record<Exclude<Tab, 'traiter'>, FeeRequestStatus[]> = {
           @for (r of list; track r.id) {
             <app-fee-request-card [request]="r" [showDossier]="true" (changed)="reload()"></app-fee-request-card>
           } @empty {
-            <p class="cp-muted">{{ tab() === 'valider' ? 'Aucune demande n’attend de validation.' : 'Aucune facture émise n’attend de règlement.' }}</p>
+            @if (!sending().length) { <p class="cp-muted">{{ tab() === 'valider' ? 'Aucune demande n’attend de validation.' : 'Aucune facture émise n’attend de règlement.' }}</p> }
+          }
+          @if (sending().length) {
+            <h2 class="cp-h2">En cours d’envoi au logiciel comptable</h2>
+            <p class="cp-muted">Atlas les renvoie seul jusqu’à la réponse du logiciel ; rien à faire de votre côté.</p>
+            @for (r of sending(); track r.id) {
+              <app-fee-request-card [request]="r" [showDossier]="true" (changed)="reload()"></app-fee-request-card>
+            }
           }
         } @else if (error()) {
           <p class="cp-error" role="alert">{{ error() }}</p>
@@ -71,7 +83,7 @@ const STATUSES: Record<Exclude<Tab, 'traiter'>, FeeRequestStatus[]> = {
                         <span class="cp-muted">
                           {{ op.status === 'FAILED' ? 'Sans réponse après ' + op.attempts + ' essais' : 'Refusé par le logiciel' }}
                           @if (op.since) { · {{ op.since | date: 'd MMM, HH:mm' : '' : 'fr-FR' }} }
-                          @if (op.dossierId) { · <a [routerLink]="['/pro/dossiers', op.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ op.dossierId }}</a> }
+                          @if (op.dossierId) { · @if (opensDossiers) { <a [routerLink]="['/pro/dossiers', op.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ op.dossierId }}</a> } @else { dossier {{ op.dossierId }} } }
                         </span>
                       </div>
                       <ds-badge [status]="op.status === 'FAILED' ? 'error' : 'warning'" size="sm">{{ op.status === 'FAILED' ? 'En échec' : 'À traiter' }}</ds-badge>
@@ -150,7 +162,7 @@ const STATUSES: Record<Exclude<Tab, 'traiter'>, FeeRequestStatus[]> = {
                       <div class="cp-main">
                         <strong>{{ methodLabel[p.method] }} de {{ money(p.amountCents) }} · {{ p.subject }}</strong>
                         <span class="cp-muted">Reçu le {{ p.paidOn | date: 'd MMM y' : '' : 'fr-FR' }}
-                          @if (p.dossierId) { · <a [routerLink]="['/pro/dossiers', p.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ p.dossierId }}</a> }</span>
+                          @if (p.dossierId) { · @if (opensDossiers) { <a [routerLink]="['/pro/dossiers', p.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ p.dossierId }}</a> } @else { dossier {{ p.dossierId }} } }</span>
                       </div>
                     </li>
                   }
@@ -193,7 +205,10 @@ export class ComptabiliteComponent {
     this.route.queryParamMap.pipe(map((q) => (['valider', 'encaisser', 'traiter'].includes(q.get('onglet') ?? '') ? q.get('onglet') as Tab : 'valider'))),
     { initialValue: 'valider' as Tab },
   );
+  readonly opensDossiers = !isAccountantOnly(inject(AuthService));
   readonly requests = signal<FeeRequest[] | null>(null);
+  /** Factures et avoirs validés que le logiciel n'a pas encore reçus. */
+  readonly sending = signal<FeeRequest[]>([]);
   readonly review = signal<AccountingReview | null>(null);
   readonly error = signal<string | null>(null);
   readonly busy = signal<number | null>(null);
@@ -242,8 +257,14 @@ export class ComptabiliteComponent {
       });
     } else {
       this.requests.set(null);
+      this.sending.set([]);
       this.api.list(STATUSES[t]).subscribe({
-        next: (l) => { this.requests.set(l); this.setCount(t, l.length); },
+        next: (l) => {
+          const waiting = this.waiting(t, l);
+          this.sending.set(l.filter(inTransit));
+          this.requests.set(waiting);
+          this.setCount(t, waiting.length);
+        },
         error: (e) => this.error.set(serverMessage(e, 'Les demandes n’ont pas pu être chargées.')),
       });
     }
@@ -293,6 +314,11 @@ export class ComptabiliteComponent {
     });
   }
 
+  /** Un avoir émis n'attend aucun règlement : il se lit dans le dossier. */
+  private waiting(t: Tab, l: FeeRequest[]): FeeRequest[] {
+    return t === 'encaisser' ? l.filter((r) => r.kind === 'INVOICE' && !inTransit(r)) : l;
+  }
+
   private setCount(t: Tab, n: number): void {
     this.counts.update((c) => ({ ...c, [t]: n }));
   }
@@ -300,7 +326,7 @@ export class ComptabiliteComponent {
   /** Badges des onglets : ce qui attend l'agence dans chacun. */
   private loadCounts(): void {
     this.api.list(STATUSES.valider).subscribe({ next: (l) => this.setCount('valider', l.length), error: () => undefined });
-    this.api.list(STATUSES.encaisser).subscribe({ next: (l) => this.setCount('encaisser', l.length), error: () => undefined });
+    this.api.list(STATUSES.encaisser).subscribe({ next: (l) => this.setCount('encaisser', this.waiting('encaisser', l).length), error: () => undefined });
     this.api.review().subscribe({ next: (rv) => this.setCount('traiter', rv.total), error: () => undefined });
   }
 }

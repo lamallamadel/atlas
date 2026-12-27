@@ -79,7 +79,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   readonly canSeeTeam = isManagerOrAdmin(this.authService);
   /** Modérateur Atlas : aucune agence, donc ni recherche, ni notifications, ni appels d'agence. */
   readonly platformOnly = isPlatformOnly(this.authService);
-  /** Comptable seul (SF-25) : ni dossiers, ni recherche, ni notifications d'agence. */
+  /** Comptable seul (SF-25) : ni dossiers, ni recherche ; il reçoit ses alertes comptables. */
   readonly accountantOnly = isAccountantOnly(this.authService);
   /** Ni l'un ni l'autre n'ouvre le travail de l'agence : on ne l'appelle pas. */
   readonly noAgencyWork = this.platformOnly || this.accountantOnly;
@@ -103,7 +103,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   private agencyTheme = inject(AgencyThemeService);
   private dossierApiService = inject(DossierApiService);
   /** Interroge le serveur dès sa création : pas créé pour un compte sans agence. */
-  private notificationApiService = this.noAgencyWork ? null : inject(NotificationApiService);
+  private notificationApiService = this.platformOnly ? null : inject(NotificationApiService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
   private onboardingTourService = inject(OnboardingTourService);
   private tourDefinitionService = inject(TourDefinitionService);

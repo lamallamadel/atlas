@@ -11,9 +11,10 @@ import {
   AccountingApiService, BillingParty, BillingPartyKind, FeeKind, FeeRequest, LineInput, PaymentMethod,
 } from '../../services/accounting-api.service';
 import {
-  FEE_KIND_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, TVA_RATES, feeStatusBadge, feeStatusLabel, formatCents,
+  FEE_KIND_LABEL, PAYER_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, TVA_RATES, feeStatusBadge, feeStatusLabel, formatCents,
   isIssued, parseAmount,
 } from '../../utils/accounting-view';
+import { isAccountantOnly } from '../../services/agency-role';
 
 interface LineDraft { label: string; feeKind: FeeKind; quantity: number; unitHt: string; tvaRate: number }
 
@@ -39,9 +40,9 @@ type Panel = 'cancel' | 'credit' | 'payment' | 'party' | null;
             <h3 [id]="'fr-title-' + r.id">{{ r.legalNumber ? (r.kind === 'CREDIT_NOTE' ? 'Avoir ' : 'Facture ') + r.legalNumber : r.title }}</h3>
             <p class="fr-muted">
               Réf. Atlas {{ r.atlasRef }}
-              @if (r.payer) { · payeur : {{ r.payer }}@if (r.sharePercent !== null) { ({{ r.sharePercent }} %) } }
+              @if (r.payer) { · payeur : {{ payerLabel[r.payer] ?? r.payer }}@if (r.sharePercent !== null) { ({{ r.sharePercent }} %) } }
               @if (r.period) { · gestion de {{ r.period + '-01' | date: 'MMMM y' : '' : 'fr-FR' }} }
-              @if (showDossier() && r.dossierId) { · <a [routerLink]="['/pro/dossiers', r.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ r.dossierId }}</a> }
+              @if (showDossier() && r.dossierId) { · @if (opensDossiers) { <a [routerLink]="['/pro/dossiers', r.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ r.dossierId }}</a> } @else { dossier {{ r.dossierId }} } }
             </p>
             @if (r.notice) { <p class="fr-notice">{{ r.notice }}</p> }
             @if (r.issuedAt) { <p class="fr-muted">Émise le {{ r.issuedAt | date: 'd MMMM y' : '' : 'fr-FR' }} par le logiciel comptable.</p> }
@@ -278,6 +279,9 @@ export class FeeRequestCardComponent {
   readonly paymentStatusLabel = PAYMENT_STATUS_LABEL;
 
   /** Valider, encaisser, émettre un avoir : administrateur et comptable (SF-25 § 7). */
+  readonly payerLabel = PAYER_LABEL;
+  /** Le comptable n'ouvre pas les dossiers : le numéro lui sert de repère, sans lien. */
+  readonly opensDossiers = !isAccountantOnly(this.auth);
   readonly accountant = computed(() => this.auth.hasRole('ADMIN') || this.auth.hasRole('ACCOUNTANT'));
   readonly issued = computed(() => isIssued(this.request().status));
   readonly editable = computed(() => this.request().status === 'DRAFT' && this.request().kind === 'INVOICE');

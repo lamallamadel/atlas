@@ -64,7 +64,7 @@ public class NotificationController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO', 'ACCOUNTANT')")
     @Operation(
             summary = "List notifications",
             description = "Retrieves a paginated list of notifications with optional filtering")
@@ -90,7 +90,7 @@ public class NotificationController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO', 'ACCOUNTANT')")
     @Operation(
             summary = "Get notification by ID",
             description = "Retrieves a single notification by its ID")
@@ -103,7 +103,7 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/read")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO', 'ACCOUNTANT')")
     @Operation(summary = "Mark notification as read", description = "Marks a notification as read")
     public ResponseEntity<NotificationResponse> markAsRead(@PathVariable Long id) {
         NotificationEntity notification = notificationService.markAsRead(id);
@@ -114,7 +114,7 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/unread")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO', 'ACCOUNTANT')")
     @Operation(
             summary = "Mark notification as unread",
             description = "Marks a notification as unread")
@@ -127,7 +127,7 @@ public class NotificationController {
     }
 
     @GetMapping("/unread-count")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO', 'ACCOUNTANT')")
     @Operation(
             summary = "Get unread notification count",
             description = "Returns the count of unread IN_APP notifications")

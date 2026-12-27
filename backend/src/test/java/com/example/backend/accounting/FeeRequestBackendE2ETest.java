@@ -26,6 +26,7 @@ import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -229,6 +230,28 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
         as("AGENT", get("/api/v1/dossiers/" + d + "/fee-requests"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    /** Vente côté acheteur : pas de mandat Atlas, la demande se prépare et se complète à la main. */
+    @Test
+    void aWonDossierWithoutMandateIsInvoicedToItsClient() throws Exception {
+        for (String body : List.of("{}", "{\"salePriceCents\":100000000}")) {
+            Long d = dossier(DossierStatus.WON);
+            JsonNode r =
+                    json(as("AGENT", post("/api/v1/dossiers/" + d + "/fee-requests").content(body))
+                                    .andExpect(status().isCreated()))
+                            .get(0);
+            assertThat(r.get("payer").asText()).isEqualTo("BUYER");
+            assertThat(r.get("lines")).isEmpty();
+            as("AGENT", post("/api/v1/dossiers/" + d + "/fee-requests").content(body))
+                    .andExpect(status().isConflict());
+        }
+        Long d = dossier(DossierStatus.WON);
+        as(
+                        "AGENT",
+                        post("/api/v1/dossiers/" + d + "/fee-requests")
+                                .content("{\"shares\":[{\"percent\":100}]}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
