@@ -47,7 +47,7 @@ Ce document relie chaque obligation (loi, contrat, engagement envers les agences
 |---|---|---|
 | OB-02 | Déclaration ou autorisation CNDP | Adel, avec le juriste (à trouver) |
 | OB-03 | Procédure écrite pour répondre à la demande d'une personne (et non d'une agence) dans le délai légal | Juriste, puis équipe Atlas |
-| OB-04 | Durées de conservation par type de donnée, et purge automatique | Juriste pour les durées, puis développement |
+| OB-04 | Durées de conservation par type de donnée, et purge automatique (journaux techniques : fait, 24 mois) | Juriste pour les autres durées, puis développement |
 | OB-05 | Procédure de notification de fuite (qui, sous quel délai) ; la fiche d'incident a déjà la case | Juriste |
 | OB-06 | Relecture du modèle de mandat par un avocat ; ensuite activer la signature en ligne | Avocat (à trouver) |
 | Toutes | Pages légales relues et publiées (aujourd'hui en brouillon et non indexées) | Juriste |

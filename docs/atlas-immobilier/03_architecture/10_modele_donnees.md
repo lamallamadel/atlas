@@ -75,5 +75,11 @@ au lieu d'un seul `org_id` (ADR 0005).
 - Les migrations `db/migration-postgres` (V100 à V106, V122, V143, V144) portent des numéros plus bas
   que les migrations communes et ne sont jouées qu'avec le profil `prod` : voir l'ADR 0007 avant de
   les appliquer.
-- Les exports de données personnelles (`data_export_request`) et la durée de conservation ne sont pas
-  encore documentés : à écrire avec le juriste (pilotage).
+- **Conservation des journaux : 24 mois** (décision du 2026-12-27, à confirmer par le juriste).
+  `retention/LogRetention` efface chaque nuit les lignes plus anciennes de `audit_event`,
+  `notification`, `outbound_attempt`, `webhook_delivery` et `api_usage`. Déjà en place ailleurs :
+  `accounting_sync_log` (contenu, 24 mois) et `integration_event` (12 mois). Sans durée fixée, donc
+  gardés : `message`, `outbound_message` et `platform_journal`. Jamais effacés par cette purge : les
+  preuves (`consentement_event`, `document_audit`).
+- Les exports de données personnelles (`data_export_request`) et la durée de conservation des autres
+  données ne sont pas encore documentés : à écrire avec le juriste (pilotage).

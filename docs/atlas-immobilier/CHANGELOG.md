@@ -1,3 +1,10 @@
+# Changelog — purge-des-journaux-2026-12-27
+
+**Les journaux techniques sont gardés 24 mois, puis effacés.** Aucune migration.
+
+- Chaque nuit : audit, notifications, essais d'envoi, livraisons de webhooks et usage de l'API.
+- Les messages échangés avec les clients et les preuves de consentement ne sont pas concernés.
+
 # Changelog — journee-agent-graves-et-genants-2026-12-27
 
 **La journée d'un agent, suite : points graves et gênants de la revue.** Aucune migration.
