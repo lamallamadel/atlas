@@ -158,6 +158,7 @@ public class DossierControllerV2 {
             @Parameter(description = "ID of the dossier to update", required = true) @PathVariable
                     Long id,
             @Valid @RequestBody DossierStatusPatchRequest request) {
+        dossierService.refuseWonWithoutSale(id, request);
         dossierService.patchStatus(id, request);
         Dossier dossier = dossierService.findEntityById(id);
         DossierResponseV2 response = dossierMapperV2.toResponse(dossier);

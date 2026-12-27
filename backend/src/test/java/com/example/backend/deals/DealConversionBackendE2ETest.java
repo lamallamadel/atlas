@@ -19,6 +19,7 @@ import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.people.LeadRepository;
 import com.example.backend.repository.ConsentementRepository;
+import com.example.backend.workflow.DossierWorkflowCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import java.util.Map;
@@ -436,6 +437,20 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private void move(long id, String code) throws Exception {
+        String caseType = dossier(id).getCaseType();
+        if (code.equals("CRM_CLOSED_WON") && DossierWorkflowCatalog.isBuyer(caseType)) {
+            call(
+                            json(
+                                    post("/api/v1/dossiers/" + id + "/sale"),
+                                    Map.of(
+                                            "finalPrice",
+                                            900000,
+                                            "closedOn",
+                                            java.time.LocalDate.now().toString())),
+                            admin)
+                    .andExpect(status().isNoContent());
+            return;
+        }
         call(
                         json(
                                 patch("/api/v1/dossiers/" + id + "/status"),

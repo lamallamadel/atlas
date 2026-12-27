@@ -86,6 +86,13 @@ class CampaignsAndCompaniesBackendE2ETest extends BaseBackendE2ETest {
 
     private void move(long dossier, String... codes) throws Exception {
         for (String code : codes) {
+            if (code.equals("CRM_CLOSED_WON")) {
+                agent(
+                                post("/api/v1/dossiers/" + dossier + "/sale"),
+                                "{\"finalPrice\":900000,\"closedOn\":\"" + java.time.LocalDate.now() + "\"}")
+                        .andExpect(status().isNoContent());
+                continue;
+            }
             agent(
                             patch("/api/v1/dossiers/" + dossier + "/status"),
                             "{\"statusCode\":\"" + code + "\"}")

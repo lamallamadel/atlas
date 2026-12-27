@@ -222,6 +222,14 @@ class AssistantActionsBackendE2ETest extends BaseBackendE2ETest {
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
+        String startCode =
+                jdbc.queryForObject(
+                        "SELECT status_code FROM dossier WHERE id = ?",
+                        String.class,
+                        alami.getId());
+        String startStatus =
+                jdbc.queryForObject(
+                        "SELECT status FROM dossier WHERE id = ?", String.class, alami.getId());
         JsonNode move = null;
         for (JsonNode o : objectMapper.readTree(body).get("transitions")) {
             if (o.get("requires").isEmpty() && !o.get("needsApproval").asBoolean()) {
@@ -239,6 +247,29 @@ class AssistantActionsBackendE2ETest extends BaseBackendE2ETest {
                         Map.of("dossier_id", alami.getId(), "statut_code", "INVENTE")));
         assertThat(ask(A, "nadia", "Passe-le en inventé").at("/answer/actions").size()).isZero();
         assertThat(lastToolResult()).contains("n'est pas permis");
+
+        // « Gagné » demande un prix et une date : l'assistant renvoie à la page du dossier.
+        jdbc.update(
+                "UPDATE dossier SET status_code = 'CRM_VISIT_PLANNED', status = 'APPOINTMENT'"
+                        + " WHERE id = ?",
+                alami.getId());
+        em.flush();
+        em.clear();
+        seen.clear();
+        model(
+                "Conclusion à faire à l'écran.",
+                call(
+                        "proposer_statut",
+                        Map.of("dossier_id", alami.getId(), "statut_code", "CRM_CLOSED_WON")));
+        assertThat(ask(A, "nadia", "Passe-le en gagné").at("/answer/actions").size()).isZero();
+        assertThat(lastToolResult()).contains("prix final");
+        jdbc.update(
+                "UPDATE dossier SET status_code = ?, status = ? WHERE id = ?",
+                startCode,
+                startStatus,
+                alami.getId());
+        em.flush();
+        em.clear();
 
         seen.clear();
         model(

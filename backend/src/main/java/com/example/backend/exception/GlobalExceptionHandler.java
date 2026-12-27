@@ -369,6 +369,47 @@ public class GlobalExceptionHandler {
                 .body(problemDetail);
     }
 
+    /** Méthode HTTP que la route ne connaît pas : 405 avec les méthodes permises, pas un 500. */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMethodNotSupported(
+            org.springframework.web.HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+        return refusedByRoute(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "Méthode " + ex.getMethod() + " non permise sur cette adresse.",
+                ex.getHeaders(),
+                request);
+    }
+
+    /** Corps envoyé dans un format que la route ne lit pas : 415, pas un 500. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ProblemDetail> handleMediaTypeNotSupported(
+            org.springframework.web.HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request) {
+        return refusedByRoute(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "Format du contenu non pris en charge.",
+                ex.getHeaders(),
+                request);
+    }
+
+    private static ResponseEntity<ProblemDetail> refusedByRoute(
+            HttpStatus status,
+            String detail,
+            org.springframework.http.HttpHeaders headers,
+            HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .headers(headers)
+                .contentType(MediaType.parseMediaType(PROBLEM_JSON_MEDIA_TYPE))
+                .body(
+                        new ProblemDetail(
+                                "about:blank",
+                                status.getReasonPhrase(),
+                                status.value(),
+                                detail,
+                                request.getRequestURI()));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ProblemDetail> handleResponseStatusException(
             ResponseStatusException ex, HttpServletRequest request) {

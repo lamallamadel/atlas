@@ -58,6 +58,10 @@ public class DossierService {
     private final com.example.backend.brain.BrainClientService brainClientService;
     private final LocaleDetectionService localeDetectionService;
 
+    public static final String SALE_DETAILS_REQUIRED =
+            "Indiquez le prix final et la date de conclusion : « Gagné » se fait depuis la page du"
+                    + " dossier (API : POST /api/v1/dossiers/{id}/sale).";
+
     public DossierService(
             DossierRepository dossierRepository,
             ActivityRepository activityRepository,
@@ -414,6 +418,32 @@ public class DossierService {
      * dans {@code status_code} ; l'enum {@code status} en est la projection, pour les écrans et
      * rapports qui le lisent encore.
      */
+    /**
+     * « Gagné » d'un acheteur ou d'un locataire demande le prix et la date : il passe par {@code
+     * POST /dossiers/{id}/sale}. À appeler par toute entrée qui reçoit un statut choisi par un
+     * membre ; un passage impossible garde son refus habituel.
+     */
+    @Transactional(readOnly = true)
+    public void refuseWonWithoutSale(Long id, DossierStatusPatchRequest request) {
+        refuseWonWithoutSale(
+                id,
+                request.getStatusCode() != null && !request.getStatusCode().isBlank()
+                        ? DossierStatusCodes.normalize(request.getStatusCode())
+                        : DossierStatusCodes.toCode(request.getStatus()));
+    }
+
+    private void refuseWonWithoutSale(Long id, String targetCode) {
+        if (!DossierStatusCodes.CRM_CLOSED_WON.equals(targetCode)) {
+            return;
+        }
+        DossierTransitionsResponse moves = transitions(id);
+        if (com.example.backend.workflow.DossierWorkflowCatalog.isBuyer(moves.caseType())
+                && moves.transitions().stream().anyMatch(o -> targetCode.equals(o.statusCode()))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, SALE_DETAILS_REQUIRED);
+        }
+    }
+
     private Dossier applyTransition(
             Dossier dossier, String targetCode, String requestedUserId, String reason) {
         // L'auteur est l'utilisateur connecté, jamais celui qu'annonce le corps de la requête ;
@@ -706,16 +736,22 @@ public class DossierService {
                     throw new EntityNotFoundException("Dossier not found with id: " + id);
                 }
 
+                String targetCode = DossierStatusCodes.toCode(request.getStatus());
+                refuseWonWithoutSale(id, targetCode);
                 applyTransition(
                         dossier,
-                        DossierStatusCodes.toCode(request.getStatus()),
+                        targetCode,
                         request.getUserId(),
                         request.getReason());
 
                 successCount++;
             } catch (Exception e) {
                 failureCount++;
-                errors.add(new BulkOperationResponse.BulkOperationError(id, e.getMessage()));
+                String message =
+                        e instanceof org.springframework.web.server.ResponseStatusException r
+                                ? r.getReason()
+                                : e.getMessage();
+                errors.add(new BulkOperationResponse.BulkOperationError(id, message));
             }
         }
 

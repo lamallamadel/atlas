@@ -14,7 +14,7 @@
     <div class="dd-line">
       <div class="dd-head">
         <a class="dd-back" routerLink="/pro/dossiers"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Dossiers</a>
-        <h1 class="dd-name">{{ dossier?.leadName || 'Dossier #' + dossier?.id }}</h1>
+        <h1 class="dd-name">{{ dossier ? dossier.leadName || 'Dossier #' + dossier.id : 'Dossier' }}</h1>
         @if (dossier) { <p class="dd-meta">{{ headMeta }}</p> }
       </div>
       @if (dossier) {

@@ -15,6 +15,7 @@ import com.example.backend.service.TaskService;
 import com.example.backend.service.WhatsAppSessionWindowService;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
+import com.example.backend.workflow.DossierWorkflowCatalog;
 import com.example.backend.workflow.approval.StatusChangeApprovalService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -262,6 +263,13 @@ public class AssistantActions {
                                                 "Ce passage n'est pas permis depuis « "
                                                         + t.statusLabel()
                                                         + " ». Lis passages_possibles avec lire_dossier."));
+        if ("WON".equals(option.stage()) && DossierWorkflowCatalog.isBuyer(t.caseType())) {
+            throw new IllegalArgumentException(
+                    "« "
+                            + option.label()
+                            + " » demande le prix final et la date : l'utilisateur doit conclure"
+                            + " depuis la page du dossier.");
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("statut_code", option.statusCode());
         payload.put("libelle", option.label());
@@ -444,6 +452,7 @@ public class AssistantActions {
                 DossierStatusPatchRequest r = new DossierStatusPatchRequest();
                 r.setStatusCode((String) p.get("statut_code"));
                 r.setLossReason((String) p.get("raison"));
+                dossiers.refuseWonWithoutSale(a.getDossierId(), r);
                 StatusChangeApprovalService approval = approvals.getIfAvailable();
                 if (approval != null && approval.requestIfNeeded(a.getDossierId(), r).isPresent()) {
                     return new String[] {"Demande envoyée à un manager pour validation.", null};
