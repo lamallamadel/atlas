@@ -97,9 +97,35 @@ class LogRetentionBackendE2ETest extends BaseBackendE2ETest {
         assertThat(retention.purge().values()).containsOnly(0);
     }
 
+    /** Sans durée réglée, tout est gardé ; avec, seules les lignes plus vieilles partent. */
+    @Test
+    void messages_et_journal_atlas_ne_partent_que_si_une_duree_est_reglee() {
+        String org = ORGS.get(0);
+        for (int months : new int[] {40, 2}) {
+            db.update(
+                    "INSERT INTO platform_journal (occurred_at, actor_id, actor_name, action, org_id) VALUES (?, 'a', 'Atlas', 'TEST', ?)",
+                    Timestamp.valueOf(LocalDateTime.now().minusMonths(months)),
+                    org);
+        }
+        retention.purge();
+        assertThat(count("platform_journal", org)).isEqualTo(2);
+
+        Map<String, Integer> removed = new LogRetention(db, tx, 10, 30, 36).purge();
+
+        assertThat(removed).containsKeys("message", "outbound_message", "platform_journal");
+        assertThat(count("outbound_message", org)).isZero();
+        assertThat(count("platform_journal", org)).isEqualTo(1);
+    }
+
+    @Test
+    void une_duree_trop_courte_est_refusee() {
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                .isThrownBy(() -> new LogRetention(db, tx, 10, 3, 0));
+    }
+
     @Test
     void efface_tout_meme_quand_il_y_a_plusieurs_lots() {
-        new LogRetention(db, tx, 1).purge();
+        new LogRetention(db, tx, 1, 0, 0).purge();
         for (String org : ORGS) {
             assertThat(count("audit_event", org)).isEqualTo(1);
         }

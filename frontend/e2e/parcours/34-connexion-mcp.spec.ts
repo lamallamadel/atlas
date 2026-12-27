@@ -1,4 +1,4 @@
-import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
+import { agenceNeuve, cocher, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 34 — L'administrateur connecte Claude à l'agence après avoir accepté la sortie des
@@ -15,7 +15,7 @@ test('assistant connecté par l’administrateur, branché par un agent, puis co
   await expect(page.getByRole('alert')).toContainText('Acceptez l’envoi des données');
   expect((await api.get('/api/v1/integrations/mcp')).connections).toHaveLength(0);
 
-  await page.getByRole('checkbox', { name: /J’accepte que des données de l’agence partent/ }).check({ force: true });
+  await cocher(page, /J’accepte que des données de l’agence partent/);
   await page.getByRole('button', { name: 'Connecter à l’agence' }).click();
   const carte = page.getByRole('region', { name: 'Claude', exact: true });
   await expect(carte).toContainText('Connecteurs');

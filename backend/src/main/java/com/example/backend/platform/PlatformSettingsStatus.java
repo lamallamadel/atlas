@@ -118,6 +118,22 @@ public class PlatformSettingsStatus {
                         "MCP",
                         mcp.startsWith("https://") && !mcp.contains("localhost"),
                         List.of("ATLAS_MCP_RESOURCE_URL")));
+        out.add(
+                new Setting(
+                        "RETENTION",
+                        env.getProperty(
+                                                "atlas.retention.client-messages-months",
+                                                Integer.class,
+                                                0)
+                                        > 0
+                                && env.getProperty(
+                                                "atlas.retention.platform-journal-months",
+                                                Integer.class,
+                                                0)
+                                        > 0,
+                        List.of(
+                                "ATLAS_RETENTION_CLIENT_MESSAGES_MONTHS",
+                                "ATLAS_RETENTION_PLATFORM_JOURNAL_MONTHS")));
         out.add(new Setting("REFERRAL", referral.enabled(), List.of("atlas.referral.enabled")));
         // Plafond de messages d'Atlas IA par formule : sans valeur, pas de limite (coût non
         // mesuré).

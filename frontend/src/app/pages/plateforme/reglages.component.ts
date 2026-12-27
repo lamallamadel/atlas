@@ -14,6 +14,7 @@ const LABELS: Readonly<Record<string, { label: string; effect: string }>> = {
   CALENDAR_MICROSOFT: { label: 'Outlook', effect: 'Sans ces identifiants, la connexion n’est pas proposée aux agents.' },
   SIGNATURE: { label: 'Retour des signatures DocuSign', effect: 'Sans cette clé, aucun retour de signature n’est accepté.' },
   MAIL: { label: 'Serveur d’e-mail', effect: 'Sans serveur ni adresse d’expéditeur, les rapports programmés des agences ne partent pas.' },
+  RETENTION: { label: 'Durée de conservation des messages clients et du journal Atlas', effect: 'Sans durée, ils sont gardés sans limite. Au moins 12 mois.' },
   MCP: { label: 'Connexion à Claude et ChatGPT (MCP)', effect: 'Sans adresse https publique, les assistants ne peuvent pas joindre Atlas.' },
   REFERRAL: { label: 'Parrainage et partenaires', effect: 'Module fermé tant qu’il n’est pas activé.' },
   ASSISTANT_QUOTA: { label: 'Messages d’Atlas IA par mois', effect: 'Sans plafond par formule, les agences n’ont pas de limite de messages.' },

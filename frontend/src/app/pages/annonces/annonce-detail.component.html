@@ -46,7 +46,7 @@
             </section>
           </ds-card>
           <app-annonce-buyer-matches [annonceId]="annonce.id"></app-annonce-buyer-matches>
-          <app-listing-activity [annonceId]="annonce.id"></app-listing-activity>
+          <app-listing-activity [annonceId]="annonce.id" [currency]="annonce.currency" (priceChanged)="loadAnnonce()"></app-listing-activity>
         </div>
       }
 

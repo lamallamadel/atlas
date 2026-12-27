@@ -51,9 +51,6 @@ public class AnnonceController {
     @Nullable private final BrainScoringService brainScoringService;
     @Nullable private final BrainClientService brainClientService;
 
-    @Nullable
-    private final com.example.backend.service.YieldManagementService yieldManagementService;
-
     @Autowired(required = false)
     @Nullable
     private com.example.backend.geo.GeocodingService geocodingService;
@@ -62,14 +59,11 @@ public class AnnonceController {
             AnnonceService annonceService,
             CursorPaginationService cursorPaginationService,
             @Autowired(required = false) @Nullable BrainScoringService brainScoringService,
-            @Autowired(required = false) @Nullable BrainClientService brainClientService,
-            @Autowired(required = false) @Nullable
-                    com.example.backend.service.YieldManagementService yieldManagementService) {
+            @Autowired(required = false) @Nullable BrainClientService brainClientService) {
         this.annonceService = annonceService;
         this.cursorPaginationService = cursorPaginationService;
         this.brainScoringService = brainScoringService;
         this.brainClientService = brainClientService;
-        this.yieldManagementService = yieldManagementService;
     }
 
     @PostMapping
@@ -479,21 +473,6 @@ public class AnnonceController {
         }
         if (brainScoringService != null) {
             brainScoringService.triggerFraudAsync(id);
-        }
-        return ResponseEntity.accepted().build();
-    }
-
-    @PostMapping("/yield/run")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(
-            summary = "Trigger Yield Management",
-            description =
-                    "Manually triggers the yield management evaluation for all active annonces")
-    @ApiResponses(
-            value = {@ApiResponse(responseCode = "202", description = "Yield evaluation started")})
-    public ResponseEntity<Void> triggerYieldManagement() {
-        if (yieldManagementService != null) {
-            new Thread(yieldManagementService::evaluateYield).start();
         }
         return ResponseEntity.accepted().build();
     }

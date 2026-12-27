@@ -28,6 +28,8 @@ public interface AnnonceRepository
     /** Annonces signalées comme doubles de celle-ci. */
     List<Annonce> findByOrgIdAndDuplicateOfId(String orgId, Long duplicateOfId);
 
+    List<Annonce> findByStatus(AnnonceStatus status);
+
     List<Annonce> findByStatusAndOrgId(AnnonceStatus status, String orgId);
 
     /** Candidats au matching : annonces récentes de l'organisation dans les statuts donnés. */

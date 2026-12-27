@@ -1,4 +1,4 @@
-import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
+import { agenceNeuve, cocher, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 35 — Administrateur : score des leads. Il voit ses dossiers classés avec le détail des
@@ -17,7 +17,7 @@ test('administrateur : barème des leads réglé, dossiers reclassés', async ({
   await expect(auto).not.toBeChecked();
   await page.getByLabel('Seuil (points)').fill('90');
   await page.getByLabel('Recommandation').fill('40');
-  await auto.check({ force: true });
+  await cocher(page, /Passer seul en qualification/);
   await page.getByRole('button', { name: 'Enregistrer le barème' }).click();
   // Le message est aussi lu aux lecteurs d'écran : on vise celui qui se voit.
   await expect(page.getByText(/^Barème enregistré/)).toBeVisible();
