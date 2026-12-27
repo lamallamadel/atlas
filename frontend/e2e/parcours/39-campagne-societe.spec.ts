@@ -22,7 +22,7 @@ test('manager : campagne, origine d’un lead, contact inscrit et société', as
   // 2. Origine du lead, depuis son dossier.
   const lead = await api.nouveauLead('Parcours Campagne');
   await page.goto(`/pro/dossiers/${lead.id}`);
-  const carte = page.getByRole('region', { name: /et intervenants/ });
+  const carte = page.getByRole('region', { name: 'Client et comptes' });
   await carte.getByRole('combobox', { name: 'Campagne d’origine' }).selectOption({ label: `Salon ${cle}` });
   await expect.poll(async () => (await api.get(`/api/v1/campaigns/${campagne}`)).leads).toBe(1);
 

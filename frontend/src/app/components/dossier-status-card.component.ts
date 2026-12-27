@@ -8,7 +8,9 @@ import {
   DossierTransitions,
 } from '../services/dossier-api.service';
 import {
+  DsBadgeComponent,
   DsButtonComponent,
+  DsIconComponent,
   DsSelectComponent,
   DsToastService,
 } from '../design-system';
@@ -44,16 +46,29 @@ export function transitionErrorMessage(err: unknown): string {
   selector: 'app-dossier-status-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WriteActionDirective, FormsModule, DossierSaleFormComponent, DsButtonComponent, DsSelectComponent],
+  imports: [WriteActionDirective, FormsModule, DossierSaleFormComponent, DsBadgeComponent, DsButtonComponent, DsIconComponent, DsSelectComponent],
   template: `
     <section class="st" aria-labelledby="st-title">
       @if (state(); as s) {
-        <h2 class="st-title" id="st-title">Statut</h2>
-        <div class="st-head">
-          <div class="st-now">
-            <span class="st-eyebrow" aria-hidden="true">Étape</span>
-            <span class="st-label">{{ s.statusLabel }}</span>
-          </div>
+        <div class="st-line">
+          <h2 class="st-title" id="st-title">Statut</h2>
+          @if (steps().length) {
+            <ol class="st-steps" aria-label="Étapes du dossier">
+              @for (p of steps(); track p.statusCode; let i = $index) {
+                <li class="st-step" [class.st-step--done]="p.done" [class.st-step--now]="p.now" [class.st-step--next]="!!p.move" [attr.aria-current]="p.now ? 'step' : null">
+                  @if (p.move; as t) {
+                    <button type="button" appWriteAction class="st-go" [disabled]="busy()" (click)="choose(t)">
+                      <span class="st-num" aria-hidden="true">{{ i + 1 }}</span>{{ p.label }}
+                    </button>
+                  } @else {
+                    <span class="st-num" aria-hidden="true">@if (p.done) { <ds-icon name="check" [size]="12"></ds-icon> } @else { {{ i + 1 }} }</span>
+                    <span>{{ p.label }}@if (p.done) { <span class="st-sr"> (passée)</span> }</span>
+                  }
+                </li>
+              }
+            </ol>
+          }
+          @if (!onLine()) { <ds-badge [status]="badge(s.stage)">{{ s.statusLabel }}</ds-badge> }
           @if (!pending() && others().length) {
             <div class="st-actions" role="group" aria-label="Autres issues">
               @for (t of others(); track t.statusCode) {
@@ -64,22 +79,6 @@ export function transitionErrorMessage(err: unknown): string {
             <p class="st-final">Dossier clôturé.</p>
           }
         </div>
-        @if (steps().length) {
-          <ol class="st-steps" aria-label="Étapes du dossier">
-            @for (p of steps(); track p.statusCode) {
-              <li class="st-step" [class.st-step--done]="p.done" [class.st-step--now]="p.now" [class.st-step--next]="!!p.move" [attr.aria-current]="p.now ? 'step' : null">
-                @if (p.move; as t) {
-                  <button type="button" appWriteAction class="st-go" [disabled]="busy()" (click)="choose(t)">
-                    <span class="st-bar" aria-hidden="true"></span><span class="st-name">{{ p.label }}</span>
-                  </button>
-                } @else {
-                  <span class="st-bar" aria-hidden="true"></span>
-                  <span class="st-name">{{ p.label }}@if (p.done) { <span class="st-sr"> (passée)</span> }</span>
-                }
-              </li>
-            }
-          </ol>
-        }
         @if (hints().length) {
           <ul class="st-hints">
             @for (h of hints(); track h) { <li>{{ h }}</li> }
@@ -125,52 +124,39 @@ export function transitionErrorMessage(err: unknown): string {
           </div>
         }
       } @else {
-        <h2 class="st-title" id="st-title">Statut</h2>
-        <div class="st-head">
-          <div class="st-now">
-            <span class="st-eyebrow" aria-hidden="true">Étape</span>
-            @if (label()) { <span class="st-label">{{ label() }}</span> }
-          </div>
+        <div class="st-line">
+          <h2 class="st-title" id="st-title">Statut</h2>
+          @if (label()) { <ds-badge status="active">{{ label() }}</ds-badge> }
           @if (failed()) { <p class="st-final">Étapes suivantes indisponibles.</p> }
         </div>
       }
     </section>
   `,
   styles: [`
-    /* Barre des étapes (design system, maquette « Fiche dossier ») : l'étape en cours en grand,
-       puis une barre par étape. Les étapes permises maintenant sont des boutons. */
-    .st { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-lg, 12px); background: var(--ds-surface); }
-    .st-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
-    .st-now { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .st-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
-    .st-label { font-family: var(--ds-font-display); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--ds-text); }
-    .st-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-    .st-step { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ds-text-muted); }
-    .st-bar { display: block; height: 8px; border-radius: 4px; background: var(--ds-surface-offset); }
-    .st-name { overflow-wrap: anywhere; }
+    .st { display: flex; flex-direction: column; gap: 8px; }
+    .st-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
+    .st-step { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 0; font-size: 14px; font-weight: 500; color: var(--ds-text-muted); }
     .st-step--done { color: var(--ds-marine); }
-    .st-step--done .st-bar { background: var(--ds-marine); }
-    .st-step--now { color: var(--ds-primary); font-weight: 700; }
-    .st-step--now .st-bar { background: var(--ds-primary); }
-    .st-step--next .st-bar { background: var(--ds-marine-hl); }
-    .st-step .st-go { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; min-height: 40px; padding: 0 0 4px; border: 0; border-radius: var(--ds-radius-sm, 4px); background: transparent; color: var(--ds-marine); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
-    .st-step .st-go:hover:not(:disabled):not([aria-disabled='true']) .st-bar { background: var(--ds-marine); }
-    .st-step .st-go:hover:not(:disabled):not([aria-disabled='true']) .st-name { text-decoration: underline; }
+    .st-step--now { color: var(--ds-marine); font-weight: 700; }
+    .st-step--next { padding: 0 8px 0 0; }
+    .st-num { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 22px; height: 22px; border: 1px solid var(--ds-border-strong, var(--ds-text-faint)); border-radius: 50%; font-size: 12px; background: var(--ds-surface); }
+    .st-step--done .st-num, .st-step--now .st-num { background: var(--ds-marine); border-color: var(--ds-marine); color: var(--ds-text-inverse); }
+    .st-go { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 8px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-marine); font: inherit; font-weight: 600; cursor: pointer; }
+    .st-go:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--ds-marine); }
     .st-go:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
     .st-go:disabled, .st-go[aria-disabled='true'] { cursor: not-allowed; color: var(--ds-text-muted); }
-    .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .st-go--out { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-marine); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .st-go--out:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--ds-marine); }
+    .st-go--out { padding: 0 12px; font-size: 13px; }
     .st-go--lost { color: var(--ds-error); }
     .st-go--lost:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--ds-error); }
     .st-hints { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 12px; color: var(--ds-text-muted); }
     .st-title, .st-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Téléphone : l'étape en cours et celles qu'on peut choisir ; le reste n'aide pas à décider. */
     @media (max-width: 640px) {
-      .st { padding: 14px 16px; }
-      .st-label { font-size: 22px; }
       .st-step:not(.st-step--now):not(.st-step--next) { display: none; }
+      .st-step--now { padding-left: 0; }
     }
+    .st-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; }
+    .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .st-reason { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
     .st-reason__actions { display: flex; justify-content: flex-end; gap: 8px; }
     .st-final { margin: 0; font-size: 13px; color: var(--ds-text-muted); }

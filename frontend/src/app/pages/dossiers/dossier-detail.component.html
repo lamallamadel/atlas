@@ -12,11 +12,8 @@
   <!-- Qui, l'appeler, où on en est. Le reste est dans les onglets. -->
   <div slot="topbar" class="dd-top">
     <div class="dd-line">
-      <div class="dd-head">
-        <a class="dd-back" routerLink="/pro/dossiers"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Dossiers</a>
-        <h1 class="dd-name">{{ dossier?.leadName || 'Dossier #' + dossier?.id }}</h1>
-        @if (dossier) { <p class="dd-meta">{{ headMeta }}</p> }
-      </div>
+      <a class="dd-back" routerLink="/pro/dossiers"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Dossiers</a>
+      <h1 class="dd-name">{{ dossier?.leadName || 'Dossier #' + dossier?.id }}</h1>
       @if (dossier) {
         <app-dossier-calls class="dd-end" [dossierId]="dossier.id" [phone]="dossier.leadPhone ?? null" (callsChange)="onCallsChanged($event)"></app-dossier-calls>
       }
@@ -72,7 +69,7 @@
                 <app-last-call [calls]="calls"></app-last-call>
               </section>
             </ds-card>
-            <app-dossier-deal [dossierId]="dossier.id" [status]="dossier.statusCode" (add)="openPartiePrenanteDialog()"></app-dossier-deal>
+            <app-dossier-deal [dossierId]="dossier.id" [status]="dossier.statusCode"></app-dossier-deal>
             <app-dossier-notes [dossierId]="dossier.id" [notes]="dossier.notes" (notesChange)="dossier.notes = $event" (saved)="broadcastNotesEdit()"></app-dossier-notes>
           </div>
 
@@ -84,36 +81,24 @@
               </div>
               @switch (exchangeView) {
                 @case ('whatsapp') {
-                  <div class="wa">
-                    <div class="wa-head">
-                      <span class="wa-avatar" aria-hidden="true">{{ initials(dossier.leadName || dossier.leadPhone) }}</span>
-                      <div class="wa-who">
-                        <span class="wa-name">{{ dossier.leadName || dossier.leadPhone || 'Client' }}</span>
-                        <span class="wa-state" [class.wa-state--ok]="whatsAppConsentLabel === 'Accordé'" [class.wa-state--off]="!canReplyOnWhatsApp()">
-                          WhatsApp · {{ !canReplyOnWhatsApp() ? 'accord refusé ou retiré' : whatsAppConsentLabel === 'Accordé' ? 'accord noté' : 'accord non renseigné' }}
-                        </span>
-                      </div>
+                  @if (!canReplyOnWhatsApp()) {
+                    <p class="dd-notice" data-testid="dd-wa-consent">
+                      <ds-icon name="alert-circle" [size]="16"></ds-icon>
+                      Le client a refusé ou retiré son accord pour être contacté sur WhatsApp : vous ne pouvez plus lui écrire.
+                    </p>
+                  } @else {
+                    <div class="dd-panel__head">
+                      <span class="dd-muted">Réponse libre pendant 24 h après son dernier message ; ensuite, seulement un modèle.</span>
+                      <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="whatsapp" (dsClick)="openTemplateDialog()">Envoyer un modèle</ds-button>
                     </div>
-                    @if (!canReplyOnWhatsApp()) {
-                      <p class="dd-notice wa-notice" data-testid="dd-wa-consent">
-                        <ds-icon name="alert-circle" [size]="16"></ds-icon>
-                        Le client a refusé ou retiré son accord pour être contacté sur WhatsApp : vous ne pouvez plus lui écrire.
-                      </p>
-                    }
-                    <app-whatsapp-messaging-container
-                      class="dd-whatsapp"
-                      [dossierId]="dossier.id"
-                      [consentGranted]="canReplyOnWhatsApp()"
-                      [leadName]="dossier.leadName || ''"
-                      [templates]="whatsappTemplates">
-                    </app-whatsapp-messaging-container>
-                    @if (canReplyOnWhatsApp()) {
-                      <div class="wa-foot">
-                        <span class="dd-muted">Réponse libre pendant 24 h après son dernier message ; ensuite, seulement un modèle.</span>
-                        <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="whatsapp" (dsClick)="openTemplateDialog()">Envoyer un modèle</ds-button>
-                      </div>
-                    }
-                  </div>
+                  }
+                  <app-whatsapp-messaging-container
+                    class="dd-whatsapp"
+                    [dossierId]="dossier.id"
+                    [consentGranted]="canReplyOnWhatsApp()"
+                    [leadName]="dossier.leadName || ''"
+                    [templates]="whatsappTemplates">
+                  </app-whatsapp-messaging-container>
                 }
                 @case ('messages') {
                   <div class="ds-form-stack">
@@ -188,26 +173,12 @@
       }
 
       @if (activeTab === 'rendezvous') {
-        <section class="rdv-next" aria-labelledby="rdv-next-title">
-          @if (upcomingAppointments[0]; as next) {
-            <span class="rdv-day" aria-hidden="true"><span class="rdv-day__wd">{{ appointmentDay(next).weekday }}</span><span class="rdv-day__n">{{ appointmentDay(next).day }}</span></span>
-          }
-          <div class="rdv-next__text">
-            <h2 class="rdv-eyebrow" id="rdv-next-title">Prochain rendez-vous</h2>
-            @if (upcomingAppointments[0]; as next) {
-              <p class="rdv-next__when">{{ appointmentWhen(next) }}@if (next.location) { · {{ next.location }} }</p>
-              @if (next.notes) { <p class="dd-muted">{{ next.notes }}</p> }
-            } @else {
-              <p class="rdv-next__when">Aucun pour l’instant</p>
-            }
-          </div>
-          <ds-button appWriteAction variant="marine" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
-        </section>
         <div class="dd-cols">
           <div class="dd-col">
             <ds-card [pad]="true" elevation="xs">
               <div class="dd-panel__head">
                 <h2 class="dd-panel__title">Rendez-vous à venir</h2>
+                <ds-button appWriteAction variant="marine" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
               </div>
               @if (loadingAppointments) {
                 <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
@@ -277,53 +248,49 @@
         <div class="dd-cols dd-cols--even">
           <div class="dd-col">
             <ds-card [pad]="true" elevation="xs">
-              <section class="pp" aria-labelledby="pp-title">
-                <span class="dd-eyebrow">Rôles dans l’affaire · {{ peopleCount }}</span>
-                <h2 class="dd-card-title" id="pp-title">Personnes du dossier</h2>
-                <ul class="pp-list">
+              <div class="ds-form-stack">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                  <h2 class="dd-panel__title">Personnes du dossier</h2>
+                  <ds-button prefixIcon="plus" appWriteAction variant="ghost" size="sm" (dsClick)="openPartiePrenanteDialog()"> Ajouter
+                  </ds-button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
                   @if (mainClient; as c) {
-                    <li class="pp-row" data-testid="dd-main-client">
-                      <span class="pp-avatar pp-avatar--main" aria-hidden="true">{{ initials(c.name) }}</span>
-                      <div class="pp-who">
-                        <span class="pp-name">{{ c.name }}</span>
-                        <span class="pp-role">{{ c.role }}@if (c.phone) { · {{ c.phone }} }</span>
-                        <span class="pp-main">Personne principale du dossier</span>
+                    <ds-card [pad]="true" elevation="xs" data-testid="dd-main-client">
+                      <div style="margin-bottom: 12px;"><ds-badge status="active" size="sm">{{ c.role }}</ds-badge></div>
+                      <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">{{ c.name }}</div>
+                      <div class="ds-form-stack" style="gap: 4px; font-size: 13px; color: var(--ds-text-muted);">
+                        @if (c.phone) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="phone" [size]="16"></ds-icon> {{ c.phone }}</div> }
+                        <span>Personne principale du dossier</span>
                       </div>
-                      @if (c.phone) {
-                        <a class="pp-icon" [href]="'tel:' + c.phone" [attr.aria-label]="'Appeler ' + c.name"><ds-icon name="phone" [size]="16"></ds-icon></a>
-                      }
-                    </li>
+                    </ds-card>
                   }
                   @for (p of dossier.parties; track p.id) {
-                    <li class="pp-row">
-                      <span class="pp-avatar" [class.pp-avatar--main]="getRoleBadgeClass(p.role) === 'role-buyer'" aria-hidden="true">{{ initials(partyName(p)) }}</span>
-                      <div class="pp-who">
-                        <span class="pp-name">@if (p.contactId) { <a [routerLink]="['/pro/contacts', p.contactId]">{{ partyName(p) }}</a> } @else { {{ partyName(p) }} }</span>
-                        <span class="pp-role">{{ getRoleLabel(p.role) }}@if (p.phone) { · {{ p.phone }} }@if (p.email) { · {{ p.email }} }</span>
+                    <ds-card [pad]="true" elevation="xs">
+                      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                        <ds-badge [status]="getRoleBadgeClass(p.role) === 'role-buyer' ? 'active' : 'neutral'" size="sm">
+                          {{ getRoleLabel(p.role) }}
+                        </ds-badge>
+                        <div style="display: flex; gap: 4px;">
+                          <ds-button appWriteAction variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
+                          <ds-button appWriteAction variant="icon" ariaLabel="Retirer du dossier" size="sm" (dsClick)="deletePartie(p)" style="color: var(--ds-error);"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
+                        </div>
                       </div>
-                      @if (p.phone) {
-                        <a class="pp-icon" [href]="'tel:' + p.phone" [attr.aria-label]="'Appeler ' + partyName(p)"><ds-icon name="phone" [size]="16"></ds-icon></a>
-                      }
-                      <ds-button appWriteAction variant="icon" ariaLabel="Modifier la partie prenante" size="sm" (dsClick)="editPartie(p)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
-                      <ds-button appWriteAction variant="icon" ariaLabel="Retirer du dossier" size="sm" (dsClick)="deletePartie(p)" class="pp-remove"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
-                    </li>
-                  }
-                </ul>
-                @if (!dossier.parties?.length) {
-                  <p class="dd-muted">{{ mainClient ? 'Ajoutez ici les autres personnes : co-acquéreur, vendeur, notaire…' : 'Personne pour l’instant : ajoutez l’acheteur, le vendeur ou le notaire.' }}</p>
-                }
-                <ds-button prefixIcon="plus" appWriteAction variant="ghost" size="sm" (dsClick)="openPartiePrenanteDialog()">Ajouter une personne</ds-button>
-              </section>
+                      <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">@if (p.contactId) { <a [routerLink]="['/pro/contacts', p.contactId]">{{ partyName(p) }}</a> } @else { {{ partyName(p) }} }</div>
+                      <div class="ds-form-stack" style="gap: 4px; font-size: 13px; color: var(--ds-text-muted);">
+                        @if (p.phone) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="phone" [size]="16"></ds-icon> {{ p.phone }}</div> }
+                        @if (p.email) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="mail" [size]="16"></ds-icon> {{ p.email }}</div> }
+                      </div>
+                    </ds-card>
+                  } @empty { <p class="dd-muted">{{ mainClient ? 'Ajoutez ici les autres personnes : co-acquéreur, vendeur, notaire…' : 'Personne pour l’instant : ajoutez l’acheteur, le vendeur ou le notaire.' }}</p> }
+                </div>
+              </div>
             </ds-card>
-          </div>
-          <div class="dd-col">
             <ds-card [pad]="true" elevation="xs">
               <div class="ds-form-stack">
                 <div class="dd-panel__head">
-                  <div>
-                    <span class="dd-eyebrow">Accords · loi 09-08</span>
-                    <h2 class="dd-card-title">Ses accords</h2>
-                  </div>
+                  <h2 class="dd-panel__title">Ses accords</h2>
                   <span class="dd-actions">
                     <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="edit" (dsClick)="openConsentPanel('record')" data-testid="dd-consent-record">Noter un accord</ds-button>
                     <ds-button appWriteAction variant="marine" size="sm" prefixIcon="send" (dsClick)="openConsentPanel('link')" data-testid="dd-consent-link">Lien de confirmation</ds-button>
@@ -392,22 +359,28 @@
                 @if (consentementsLoading) {
                   <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
                 } @else {
-                  <ul class="cs-list" data-testid="dd-consents">
-                    @for (r of consentRows; track r.key) {
-                      <li class="cs-row" [attr.data-state]="r.state">
-                        <span class="cs-mark" aria-hidden="true">
-                          @switch (r.state) {
-                            @case ('granted') { <ds-icon name="check" [size]="16"></ds-icon> }
-                            @case ('denied') { <ds-icon name="close" [size]="16"></ds-icon> }
-                            @case ('pending') { <ds-icon name="clock" [size]="16"></ds-icon> }
-                            @default { <span class="cs-none"></span> }
+                  <div class="dd-consent-grid" data-testid="dd-consents">
+                    @for (ch of consentChannels; track ch) {
+                      <ds-card [pad]="true" elevation="xs">
+                        <strong>{{ getChannelLabel(ch) }}</strong>
+                        @for (p of consentPurposes; track p) {
+                          <div class="dd-consent-row">
+                            <span>{{ consentTypeLabel(p) }}</span>
+                            @if (latestConsent(ch, p); as c) {
+                              <ds-badge class="dd-push" [status]="p === 'MARKETING' && needsClientConfirmation(ch) ? 'warning' : consentBadge(c.status)" size="sm">
+                                {{ p === 'MARKETING' && needsClientConfirmation(ch) ? 'À confirmer' : getConsentementStatusLabel(c.status) }}
+                              </ds-badge>
+                            } @else {
+                              <ds-badge class="dd-push" status="neutral" size="sm">Non renseigné</ds-badge>
+                            }
+                          </div>
+                          @if (latestConsent(ch, p); as c) {
+                            <p class="dd-muted dd-consent-src">{{ consentSourceLabel(c) || 'mis à jour' }} · {{ getConsentDate(c) }}</p>
                           }
-                        </span>
-                        <span class="cs-label">{{ r.label }}</span>
-                        <span class="cs-text">{{ r.text }}@if (r.source) { <span class="cs-src"> · {{ r.source }}</span> }</span>
-                      </li>
+                        }
+                      </ds-card>
                     }
-                  </ul>
+                  </div>
                   @if (consentements.length > 0) {
                     <details class="dd-more">
                       <summary>Historique des accords ({{ consentements.length }})</summary>
@@ -431,11 +404,8 @@
               </div>
             </ds-card>
           </div>
+          <app-dossier-client-space class="dd-col" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
         </div>
-      }
-
-      @if (activeTab === 'espace') {
-        <app-dossier-client-space [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
       }
 
       @if (activeTab === 'facturation' && dossier) {

@@ -119,7 +119,7 @@ interface Stages { leads: number | null; opportunities: number | null; customers
         }
       }
 
-      <p class="cl-note"><strong>Espace client.</strong> Avant d’être client, l’acheteur a déjà son espace : il se gère dans l’onglet « Espace client » de son dossier. Ici, la colonne montre seulement si le client y a encore accès.</p>
+      <p class="cl-note"><strong>Espace client.</strong> Avant d’être client, l’acheteur a déjà son espace : il se gère dans l’onglet « Client et accords » de son dossier. Ici, la colonne montre seulement si le client y a encore accès.</p>
     </div>
   `,
   styles: [`

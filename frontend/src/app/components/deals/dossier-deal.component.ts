@@ -1,15 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
+import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
-import { Campaign, Contact, Deal, DealKind, PeopleApiService } from '../../services/people-api.service';
-import { ACCOUNT_BADGE, ACCOUNT_KIND, ACCOUNT_STATUS, DEAL_KIND, contactName, contactRole, initials } from '../../utils/people-view';
+import { Campaign, Contact, Deal, PeopleApiService } from '../../services/people-api.service';
+import { DEAL_KIND, contactName, contactRole } from '../../utils/people-view';
 import { serverMessage } from '../annonce-publication-panel.component';
+import { AccountListComponent } from './account-list.component';
 
 /**
- * « Acheteurs et intervenants » du dossier : les personnes de l'affaire, sa campagne d'origine et, une
- * fois l'affaire gagnée, les comptes du client (gérés dans « Clients et comptes »). Quand un contact
+ * « Client et comptes » du dossier : la personne, l'affaire et ce que l'agence gère. Quand un contact
  * connu a le même téléphone ou le même e-mail, l'agent dit si c'est la même personne ; Atlas ne
  * fusionne jamais seul.
  */
@@ -17,43 +17,23 @@ import { serverMessage } from '../annonce-publication-panel.component';
   selector: 'app-dossier-deal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, WriteActionDirective],
+  imports: [DatePipe, DecimalPipe, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, AccountListComponent],
   template: `
     <ds-card [pad]="true" elevation="xs">
-      <section class="dl" aria-labelledby="dl-title">
-        <span class="dl-eyebrow">Personnes du dossier@if (deal(); as d) { · {{ (d.contact ? 1 : 0) + d.others.length }} }</span>
-        <h2 class="dl-title" id="dl-title">{{ title() }}</h2>
+      <section aria-labelledby="dl-title">
+        <h2 class="dl-title" id="dl-title">Client et comptes</h2>
         @if (deal(); as d) {
-          <ul class="dl-people">
-            @if (d.contact; as c) {
-              <li class="dl-row">
-                <span class="dl-avatar dl-avatar--main" aria-hidden="true">{{ initials(name(c)) }}</span>
-                <span class="dl-who">
-                  <a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a>
-                  <span class="dl-role">{{ mainRole(d.kind) }}</span>
-                  <span class="dl-main">Personne principale du dossier</span>
-                </span>
-                @if (c.phone) { <a class="dl-icon" [href]="'tel:' + c.phone" [attr.aria-label]="'Appeler ' + name(c)"><ds-icon name="phone" [size]="16"></ds-icon></a> }
-              </li>
-            }
-            @for (o of d.others; track o.contact.id + o.role) {
-              <li class="dl-row">
-                <span class="dl-avatar" aria-hidden="true">{{ initials(name(o.contact)) }}</span>
-                <span class="dl-who">
-                  <a [routerLink]="['/pro/contacts', o.contact.id]">{{ name(o.contact) }}</a>
-                  <span class="dl-role">{{ role(o.role) }}</span>
-                </span>
-                @if (o.contact.phone) { <a class="dl-icon" [href]="'tel:' + o.contact.phone" [attr.aria-label]="'Appeler ' + name(o.contact)"><ds-icon name="phone" [size]="16"></ds-icon></a> }
-              </li>
-            }
-          </ul>
-          @if (!d.contact && !d.others.length) { <p class="dl-muted">Personne pour l’instant.</p> }
-          <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="add.emit()">Ajouter une personne</ds-button>
+          @if (d.contact) {
+            <p class="dl-line"><a [routerLink]="['/pro/contacts', d.contact.id]">{{ name(d.contact) }}</a>@if (d.kind) { <span class="dl-muted"> · {{ kinds[d.kind] }}</span> }</p>
+          }
           @if (d.sale; as s) {
-            <p class="dl-line dl-sale">Conclu à <strong>{{ s.finalPrice | number:'1.0-2' }} MAD{{ d.kind === 'RENTAL' ? ' par mois' : '' }}</strong> le {{ s.closedOn | date:'d MMMM y' }}@if (s.annonceId) {<span class="dl-muted"> · </span><a [routerLink]="['/pro/annonces', s.annonceId]">{{ s.title || 'Annonce n° ' + s.annonceId }}</a>}</p>
+            <p class="dl-line">Conclu à <strong>{{ s.finalPrice | number:'1.0-2' }} MAD{{ d.kind === 'RENTAL' ? ' par mois' : '' }}</strong> le {{ s.closedOn | date:'d MMMM y' }}@if (s.annonceId) {<span class="dl-muted"> · </span><a [routerLink]="['/pro/annonces', s.annonceId]">{{ s.title || 'Annonce n° ' + s.annonceId }}</a>}</p>
           }
           @if (!d.converted) {
             <p class="dl-muted">Le contact et l’affaire se créent quand le dossier est qualifié{{ d.contact ? ', avec ce contact' : '' }}.</p>
+          }
+          @for (o of d.others; track o.contact.id + o.role) {
+            <p class="dl-line"><a [routerLink]="['/pro/contacts', o.contact.id]">{{ name(o.contact) }}</a><span class="dl-muted"> · {{ role(o.role) }}</span></p>
           }
           @if (d.fromLead && (campaigns().length || d.campaign)) {
             <label class="ds-field dl-campaign"><span class="ds-field__label">Campagne d’origine</span>
@@ -76,20 +56,12 @@ import { serverMessage } from '../annonce-publication-panel.component';
             </div>
           }
           @if (d.accounts.length) {
-            <div class="dl-accounts">
-              <span class="dl-eyebrow">Client · {{ d.accounts.length }} compte{{ d.accounts.length > 1 ? 's' : '' }}</span>
-              <ul class="dl-account-list">
-                @for (a of d.accounts; track a.id) {
-                  <li><strong>{{ accountKind[a.kind] }}</strong><ds-badge [status]="accountBadge[a.status]" size="sm">{{ accountStatus[a.status] }}</ds-badge></li>
-                }
-              </ul>
-              <a class="dl-link" routerLink="/pro/clients" [queryParams]="{ q: d.contact ? name(d.contact) : null }">Voir dans Clients et comptes</a>
-            </div>
+            <app-account-list [accounts]="d.accounts" [showDossier]="false" (changed)="load(dossierId())"></app-account-list>
           } @else if (d.converted && d.kind !== 'B2B') {
-            <p class="dl-muted">{{ d.kind === 'MANDATE' ? 'Aucun compte.' : 'Le compte s’ouvrira quand l’affaire sera gagnée : la personne deviendra cliente.' }}</p>
+            <p class="dl-muted">{{ d.kind === 'MANDATE' ? 'Aucun compte.' : 'Le compte s’ouvrira quand l’affaire sera gagnée.' }}</p>
           }
         } @else if (failed()) {
-          <p class="dl-muted" role="alert">Les personnes du dossier n’ont pas pu être chargées.</p>
+          <p class="dl-muted" role="alert">Le client n’a pas pu être chargé.</p>
         } @else {
           <ds-skeleton variant="rect" width="100%" height="72px"></ds-skeleton>
         }
@@ -97,30 +69,12 @@ import { serverMessage } from '../annonce-publication-panel.component';
     </ds-card>
   `,
   styles: [`
-    .dl { display: flex; flex-direction: column; align-items: flex-start; }
-    .dl-eyebrow { display: block; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
-    .dl-title { margin: 2px 0 12px; font-family: var(--ds-font-display); font-size: 18px; font-weight: 600; color: var(--ds-text); }
-    .dl-people { align-self: stretch; margin: 0 0 8px; padding: 0; list-style: none; }
-    .dl-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--ds-divider); }
-    .dl-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--ds-surface-offset); color: var(--ds-text-muted); }
-    .dl-avatar--main { background: var(--ds-marine-hl); color: var(--ds-marine-light); }
-    .dl-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    .dl-who a { font-size: 14px; font-weight: 600; color: var(--ds-text); text-decoration: none; overflow-wrap: anywhere; }
-    .dl-who a:hover { color: var(--ds-marine); text-decoration: underline; }
-    .dl-role { font-size: 12.5px; color: var(--ds-text-muted); }
-    .dl-main { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ds-primary); }
-    .dl-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ds-radius-md); color: var(--ds-marine); }
-    .dl-icon:hover { background: var(--ds-marine-hl); }
-    .dl-icon:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
-    .dl-line { margin: 12px 0 8px; font-size: 14px; overflow-wrap: anywhere; }
-    .dl-muted { margin: 8px 0; font-size: 14px; line-height: 1.5; color: var(--ds-text-muted); }
-    .dl-campaign { align-self: stretch; margin: 12px 0; }
-    .dl-known { align-self: stretch; padding: 12px; margin: 8px 0; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); }
+    .dl-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ds-marine); }
+    .dl-line { margin: 0 0 8px; font-size: 14px; overflow-wrap: anywhere; }
+    .dl-muted { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--ds-text-muted); }
+    .dl-campaign { margin-bottom: 12px; }
+    .dl-known { padding: 12px; margin-bottom: 8px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); }
     .dl-candidate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
-    .dl-accounts { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ds-divider); }
-    .dl-account-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
-    .dl-account-list li { display: flex; align-items: center; gap: 8px; }
-    .dl-link { font-size: 13px; font-weight: 600; }
   `],
 })
 export class DossierDealComponent {
@@ -137,20 +91,6 @@ export class DossierDealComponent {
   readonly kinds = DEAL_KIND;
   readonly name = contactName;
   readonly role = contactRole;
-  readonly initials = initials;
-  readonly accountKind = ACCOUNT_KIND;
-  readonly accountStatus = ACCOUNT_STATUS;
-  readonly accountBadge = ACCOUNT_BADGE;
-  /** « Ajouter une personne » : le dossier ouvre son formulaire. */
-  readonly add = output<void>();
-  readonly title = computed(() => {
-    const k = this.deal()?.kind;
-    return `${k === 'MANDATE' ? 'Propriétaires' : k === 'RENTAL' ? 'Locataires' : k === 'PURCHASE' ? 'Acheteurs' : 'Clients'} et intervenants`;
-  });
-
-  mainRole(kind: DealKind | null): string {
-    return kind === 'MANDATE' ? 'Propriétaire' : kind === 'RENTAL' ? 'Locataire' : kind === 'PURCHASE' ? 'Acheteur' : kind === 'B2B' ? 'Prospect' : 'Client';
-  }
 
   constructor() {
     this.api.campaigns('', 0, 100).subscribe({ next: (r) => this.campaigns.set(r.content), error: () => this.campaigns.set([]) });

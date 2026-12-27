@@ -66,7 +66,7 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
               }
             </ul>
           } @else {
-            <p class="dcs-muted">{{ v.link.active ? 'Aucune demande.' : 'Le client pourra demander un rendez-vous depuis son espace : envoyez-lui l’accès dans « Espace client ».' }}</p>
+            <p class="dcs-muted">{{ v.link.active ? 'Aucune demande.' : 'Le client pourra demander un rendez-vous depuis son espace : envoyez-lui l’accès dans « Client et accords ».' }}</p>
           }
         </ds-card>
       } @else {
