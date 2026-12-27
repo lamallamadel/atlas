@@ -6,7 +6,7 @@ Une spec par domaine, sur le gabarit `docs/atlas-immobilier/_gabarits/spec_fonct
 |---|---|---|---|
 | SF-01 [Portail public](SF-01_portail_public.md) | Recherche, fiches, contact, visites, alertes, prix, vérification | AS-IS | Visible |
 | SF-02 [Vitrine B2B](SF-02_vitrine_b2b.md) | Site `/biz`, tarifs, démo | AS-IS | Visible |
-| SF-03 [Dossiers et CRM](SF-03_dossiers_crm.md) | Lead, contact, société, campagne, opportunité, client, compte, bien et dossier ; workflow, conversion, rôles, imports, « mes dossiers », consentement | AS-IS (brouillon, 8 questions ouvertes) | Visible |
+| SF-03 [Dossiers et CRM](SF-03_dossiers_crm.md) | Lead, contact, société, campagne, opportunité, client, compte, bien et dossier ; workflow, conversion, rôles, imports et import guidé, « mes dossiers », consentement | AS-IS + TO-BE (brouillon, décisions du 2026-12-27 prises ; import guidé à construire) | Visible |
 | SF-04 Pipeline démo B2B | À écrire (voir `../08_workflow_b2b_demo.md`, `../09_ui_pro_crm_b2b_demo.md`) | — | Interne |
 | SF-05 [Publication des annonces](SF-05_publication_annonces.md) | Cycle de vie, qualité, import, diffusion | AS-IS | Visible |
 | SF-06 [Propriétaire et bourse aux mandats](SF-06_proprietaire_bourse_mandats.md) | Parcours UC-P1 à UC-P9 | AS-IS + TO-BE | Visible |
