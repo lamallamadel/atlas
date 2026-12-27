@@ -1,5 +1,7 @@
 # UI Pro CRM — B2B Demo (MVP)
 
+> **Référence** : la spécification à jour est [SF-04 Pipeline démo B2B](specs/SF-04_pipeline_demo_b2b.md). Ce document garde la conception d'origine.
+
 > **Domaine**: `pro.atlasia.ma`  
 > **Route**: `/crm/b2b-demo/*`  
 > **case_type_code**: `CRM_LEAD_B2B_DEMO`
