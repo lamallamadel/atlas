@@ -12,6 +12,9 @@ app-task-list .fc {
   --fc-neutral-bg-color: var(--ds-surface-2);
   --fc-neutral-text-color: var(--ds-text-muted);
   --fc-today-bg-color: color-mix(in oklab, var(--ds-primary-hl) 65%, transparent);
+  /* Vue liste : le survol (et le doigt resté posé après un toucher) gardait le gris clair de
+     FullCalendar (#f5f5f5), illisible sous le texte clair du thème sombre. */
+  --fc-list-event-hover-bg-color: var(--ds-surface-offset);
 
   /* Hors heures d'ouverture : à peine teinté, pour que les rendez-vous restent ce qu'on voit d'abord. */
   --fc-non-business-color: color-mix(in oklab, var(--ds-surface-offset) 70%, transparent);

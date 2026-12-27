@@ -62,7 +62,7 @@ describe('DossierStatusCardComponent', () => {
     const el: HTMLElement = create().nativeElement;
     expect(text(el)).toContain('Qualifiée');
     expect(text(el)).toContain('Démo planifiée');
-    expect(text(el)).toContain('Perdue');
+    expect(text(el)).toContain('Marquer perdue');
     expect(text(el)).toContain('nécessite un rendez-vous planifié');
   });
 
@@ -75,7 +75,10 @@ describe('DossierStatusCardComponent', () => {
     expect(steps.map(li => li.getAttribute('aria-current'))).toEqual([null, 'step', null, null]);
     // Seule l'étape que le serveur permet est un bouton.
     expect(steps.map(li => !!li.querySelector('button'))).toEqual([false, false, true, false]);
-    expect(text(el.querySelector<HTMLElement>('.st-actions')!)).toContain('Perdue');
+    // Maquette : « Marquer perdue » et le bouton principal vers l'étape suivante permise.
+    const actions = text(el.querySelector<HTMLElement>('.st-actions')!);
+    expect(actions).toContain('Marquer perdue');
+    expect(actions).toContain('Passer à Démo planifiée →');
   });
 
   it('dossier perdu : la raison de ne plus avancer est visible, aucune étape en cours', () => {

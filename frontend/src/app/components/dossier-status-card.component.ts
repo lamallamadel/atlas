@@ -52,12 +52,15 @@ export function transitionErrorMessage(err: unknown): string {
         <div class="st-head">
           <div class="st-now">
             <span class="st-eyebrow" aria-hidden="true">Étape</span>
-            <span class="st-label">{{ s.statusLabel }}</span>
+            <span class="st-label">{{ head(s.statusLabel) }}@if (tail(s.statusLabel)) { <em class="st-label__em"> {{ tail(s.statusLabel) }}</em> }</span>
           </div>
-          @if (!pending() && others().length) {
-            <div class="st-actions" role="group" aria-label="Autres issues">
+          @if (!pending() && (others().length || next())) {
+            <div class="st-actions" role="group" aria-label="Passer à une autre étape">
               @for (t of others(); track t.statusCode) {
-                <button type="button" appWriteAction class="st-go st-go--out" [class.st-go--lost]="t.stage === 'LOST'" [disabled]="busy()" (click)="choose(t)">{{ t.label }}</button>
+                <button type="button" appWriteAction class="st-go st-go--out" [class.st-go--lost]="t.stage === 'LOST'" [disabled]="busy()" (click)="choose(t)">{{ t.stage === 'LOST' ? 'Marquer ' + t.label.toLowerCase() : t.label }}</button>
+              }
+              @if (next(); as n) {
+                <ds-button appWriteAction variant="marine" size="md" [disabled]="busy()" (dsClick)="choose(n)">Passer à {{ n.label }} →</ds-button>
               }
             </div>
           } @else if (!s.transitions.length) {
@@ -144,6 +147,7 @@ export function transitionErrorMessage(err: unknown): string {
     .st-now { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .st-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
     .st-label { font-family: var(--ds-font-display); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--ds-text); }
+    .st-label__em { font-style: italic; font-weight: 500; color: var(--ds-primary); }
     .st-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
     .st-step { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ds-text-muted); }
     .st-bar { display: block; height: 8px; border-radius: 4px; background: var(--ds-surface-offset); }
@@ -225,6 +229,24 @@ export class DossierStatusCardComponent {
     const codes = new Set(this.steps().map(x => x.statusCode));
     return (this.state()?.transitions ?? []).filter(t => !codes.has(t.statusCode));
   });
+  /** Étape suivante sur la ligne, permise maintenant : le bouton principal « Passer à … ». */
+  readonly next = computed(() => {
+    const list = this.steps();
+    const now = list.findIndex(x => x.now);
+    return now < 0 ? null : list.slice(now + 1).find(x => !!x.move)?.move ?? null;
+  });
+
+  /** Libellé de l'étape (maquette) : le premier mot droit, la suite en italique. */
+  head(label: string): string {
+    const i = label.indexOf(' ');
+    return i < 0 ? label : label.slice(0, i);
+  }
+
+  tail(label: string): string {
+    const i = label.indexOf(' ');
+    return i < 0 ? '' : label.slice(i + 1);
+  }
+
   readonly hints = computed(() => (this.pending() ? [] : this.state()?.transitions ?? []).flatMap(t => [
     ...(t.requires.includes('appointment') ? [`${t.label} : nécessite un rendez-vous planifié`] : []),
     ...(t.requires.includes('completedAppointment') ? [`${t.label} : nécessite un rendez-vous marqué effectué`] : []),

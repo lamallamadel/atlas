@@ -14,7 +14,7 @@ test('agent : compromis signé, conditions suspensives, brouillon de compromis',
 
   await page.goto(`/pro/dossiers/${lead.id}`);
   const statut = page.getByRole('region', { name: 'Statut' });
-  await statut.getByRole('button', { name: 'Compromis signé' }).click();
+  await statut.getByRole('button', { name: 'Compromis signé', exact: true }).click();
   await expect(etapeEnCours(page)).toContainText('Compromis signé');
 
   // Les conditions suspensives sont posées à la signature (après validation de la transaction).

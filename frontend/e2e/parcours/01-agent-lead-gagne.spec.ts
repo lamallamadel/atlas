@@ -54,7 +54,7 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await expect(etapeEnCours(page)).toContainText('Visite planifiée');
 
   // 5. Gagné : le bien, le prix, et la visite encore prévue annulée dans le même geste.
-  await statut.getByRole('button', { name: 'Gagné' }).click();
+  await statut.getByRole('button', { name: 'Gagné', exact: true }).click();
   const vente = statut.getByRole('region', { name: 'Conclure la vente' });
   const conclure = vente.getByRole('button', { name: 'Conclure la vente' });
   await expect(conclure).toBeDisabled();
