@@ -5,7 +5,9 @@ import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-form
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus } from '../../services/annonce-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
+import { AsyncPipe } from '@angular/common';
 import { DateFormatPipe } from '../../pipes/date-format.pipe';
+import { MemberNamePipe } from '../../pipes/member-name.pipe';
 import { conditionSentences, isRentType, categoryLabel, conditionLabel, featureLabel, typeLabel } from '../../utils/annonce-referentials';
 import { ListingMapComponent } from '../../components/listing-map/listing-map.component';
 import { EntrustedPropertyComponent } from '../../components/deals/entrusted-property.component';
@@ -35,8 +37,10 @@ import {
   templateUrl: './annonce-detail.component.html',
   styleUrls: ['./annonce-detail.component.css'],
   imports: [
+    AsyncPipe,
     MediaEmbedComponent,
     DateFormatPipe,
+    MemberNamePipe,
     RouterLink,
     DsTabsComponent,
     DsIconComponent,

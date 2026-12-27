@@ -129,4 +129,28 @@ class ReportingFiguresBackendE2ETest extends BaseBackendE2ETest {
         }
         report("kpi").andExpect(jsonPath("$.averageResponseTimeHours", closeTo(2.0, 0.05)));
     }
+
+    /** « Website » et « Site web » sont une seule origine, et le lien du rapport les ouvre toutes. */
+    @Test
+    void uneOrigineEcriteDeDeuxFaconsNeCompteQuUneFois() throws Exception {
+        for (String source : new String[] {"Website", "Site web", "Walk-in", "Mubawab"}) {
+            Dossier d = dossier(DossierStatus.NEW, null, null);
+            d.setLeadSource(source);
+            dossiers.saveAndFlush(d);
+        }
+        report("analytics")
+                .andExpect(jsonPath("$.leadSources.length()").value(3))
+                .andExpect(jsonPath("$.leadSources[0].source").value("Site web"))
+                .andExpect(jsonPath("$.leadSources[0].count").value(2));
+        for (String[] expected : new String[][] {{"Site web", "2"}, {"Visite en agence", "1"}}) {
+            mockMvc.perform(
+                            get("/api/v1/dossiers")
+                                    .param("leadSource", expected[0])
+                                    .header("X-Org-Id", ORG)
+                                    .with(jwtAs(ORG, "u-manager", "MANAGER", "PRO")))
+                    .andExpect(status().isOk())
+                    .andExpect(
+                            jsonPath("$.totalElements").value(Integer.parseInt(expected[1])));
+        }
+    }
 }

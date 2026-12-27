@@ -17,6 +17,7 @@ import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.ActivityRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.util.LeadSources;
 import com.example.backend.util.TenantContext;
 import com.example.backend.workflow.DossierStatusCodes;
 import com.example.backend.workflow.DossierWorkflow;
@@ -334,10 +335,16 @@ public class DossierService {
 
         if (leadSource != null && !leadSource.isBlank()) {
             String source = containsPattern(leadSource);
+            List<String> spellings = LeadSources.spellings(leadSource);
             spec =
                     spec.and(
-                            (root, query, cb) ->
-                                    cb.like(cb.lower(root.get("leadSource")), source, '\\'));
+                            (root, query, cb) -> {
+                                var column = cb.lower(root.<String>get("leadSource"));
+                                var contains = cb.like(column, source, '\\');
+                                return spellings.isEmpty()
+                                        ? contains
+                                        : cb.or(contains, column.in(spellings));
+                            });
         }
 
         if (q != null && !q.isBlank()) {

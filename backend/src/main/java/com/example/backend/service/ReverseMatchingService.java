@@ -206,7 +206,7 @@ public class ReverseMatchingService {
             notificationService.createInAppNotification(
                     annonce.getOrgId(),
                     dossier.getId(),
-                    dossier.getCreatedBy() != null ? dossier.getCreatedBy() : "equipe",
+                    NotificationService.recipientFor(dossier),
                     "Nouveau bien pour " + who + " (" + m.getScore() + "/100)",
                     "« "
                             + annonce.getTitle()

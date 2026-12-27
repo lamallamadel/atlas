@@ -130,8 +130,8 @@
               <section aria-labelledby="ad-hist">
                 <h2 class="ad-title" id="ad-hist">Suivi</h2>
                 <dl class="ad-facts ad-facts--one">
-                  <div><dt>Créée</dt><dd>{{ annonce.createdAt | dateFormat }}@if (annonce.createdBy) { <span class="ad-muted">par {{ annonce.createdBy }}</span> }</dd></div>
-                  <div><dt>Modifiée</dt><dd>{{ annonce.updatedAt | dateFormat }}@if (annonce.updatedBy) { <span class="ad-muted">par {{ annonce.updatedBy }}</span> }</dd></div>
+                  <div><dt>Créée</dt><dd>{{ annonce.createdAt | dateFormat }}@if (annonce.createdBy) { <span class="ad-muted">par {{ annonce.createdBy | memberName | async }}</span> }</dd></div>
+                  <div><dt>Modifiée</dt><dd>{{ annonce.updatedAt | dateFormat }}@if (annonce.updatedBy) { <span class="ad-muted">par {{ annonce.updatedBy | memberName | async }}</span> }</dd></div>
                 </dl>
               </section>
             </ds-card>

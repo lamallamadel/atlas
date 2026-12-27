@@ -333,7 +333,7 @@ public class PitchReplyService {
             notificationService.createInAppNotification(
                     annonce.getOrgId(),
                     dossier.getId(),
-                    agentOf(dossier) != null ? agentOf(dossier) : "equipe",
+                    NotificationService.recipientFor(dossier),
                     intentTitle(m.getReplyIntent(), who) + " — " + annonce.getTitle(),
                     msg.toString(),
                     "/annonces/" + annonce.getId());

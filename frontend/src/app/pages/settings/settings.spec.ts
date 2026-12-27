@@ -264,7 +264,7 @@ describe('Paramètres — informations de l’agence', () => {
     phone: '0539 00 11 22', email: 'contact@port.ma', website: 'https://port.ma', hasLogo: false, verified: true, canEdit: true, publicPath: '/agences/agence-du-port-k3m9p2qa',
   };
 
-  function create(identity: AgencyIdentity = IDENTITY) {
+  function create(identity: AgencyIdentity = IDENTITY, roles = ['MANAGER']) {
     const forget = vi.fn();
     TestBed.configureTestingModule({
       imports: [AgencyInfoSettingsComponent],
@@ -272,7 +272,7 @@ describe('Paramètres — informations de l’agence', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: authAs(['MANAGER']) },
+        { provide: AuthService, useValue: authAs(roles) },
         { provide: AccountApiService, useValue: { forget } },
       ],
     });
@@ -283,8 +283,15 @@ describe('Paramètres — informations de l’agence', () => {
     return { fixture, http, forget };
   }
 
-  it('regroupe coordonnées, vérification et profil public', () => {
+  it('ne demande pas le domaine propre pour un manager', () => {
     const { fixture, http } = create();
+    fixture.detectChanges();
+    http.expectNone('/api/v1/custom-domains');
+    expect(text(fixture.nativeElement)).not.toContain('Domaine propre');
+  });
+
+  it('regroupe coordonnées, vérification et profil public', () => {
+    const { fixture, http } = create(IDENTITY, ['ADMIN']);
     http.expectOne('/api/v1/agency/marketplace-profile').flush({
       orgId: 'ORG-PORT', verified: true, displayName: 'Agence du Port', description: 'Résidentiel en centre-ville.',
       languages: ['français', 'darija'], propertyTypes: ['Appartement'], transactions: ['SALE', 'RENT'],

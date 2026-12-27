@@ -142,7 +142,7 @@ class ReverseMatchingServiceTest {
         assertThat(matches.get(0).getStatus()).isEqualTo(AnnonceDossierMatch.STATUS_NEW);
         assertThat(matches.get(0).getNotifiedAt()).isNotNull();
         // destinataire = créateur du dossier (renseigné par l'audit JPA)
-        String owner = dossierRepository.findById(buyer1).orElseThrow().getCreatedBy();
+        String owner = dossierRepository.findById(buyer1).orElseThrow().getAssignedTo();
         verify(notificationService)
                 .createInAppNotification(
                         eq(ORG),

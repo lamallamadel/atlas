@@ -1,5 +1,7 @@
 package com.example.backend.integrations.connections;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.backend.annotation.BackendE2ETest;
@@ -83,5 +85,31 @@ class IntegrationMaintenanceBackendE2ETest extends BaseBackendE2ETest {
                                 Long.class,
                                 ORG))
                 .isZero();
+    }
+
+    /** Comme la tâche horaire : sans transaction déjà ouverte. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void theHourlyCleanupOpensItsOwnTransaction() {
+        LocalDateTime yesterday = LocalDateTime.now().minusDays(1);
+        jdbc.update(
+                "INSERT INTO integration_oauth_state (org_id, user_id, provider, product,"
+                        + " scope_level, state_hash, expires_at, created_at, updated_at) VALUES"
+                        + " (?, 'u', 'NOTION', 'NOTES', 'USER', 'perime-horaire', ?, ?, ?)",
+                ORG,
+                Timestamp.valueOf(yesterday),
+                Timestamp.valueOf(yesterday),
+                Timestamp.valueOf(yesterday));
+        try {
+            maintenance.hourly();
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT COUNT(*) FROM integration_oauth_state WHERE org_id = ?",
+                                    Long.class,
+                                    ORG))
+                    .isZero();
+        } finally {
+            jdbc.update("DELETE FROM integration_oauth_state WHERE org_id = ?", ORG);
+        }
     }
 }

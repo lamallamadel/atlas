@@ -21,6 +21,8 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
 import { phoneError } from './profile-settings.component';
 import { AgencySettings, AgencyVerification, MarketplaceApiService } from '../../services/marketplace-api.service';
 import { AgencyVerificationPanelComponent } from '../marketplace/agency-verification-panel.component';
+import { agencyRoleOf } from '../../services/agency-role';
+import { AuthService } from '../../services/auth.service';
 import { AgencyDomainSettingsComponent } from './agency-domain-settings.component';
 import { AgencyThemeService } from '../../services/agency-theme.service';
 import { agencyThemeVars, brandColorError, normalizeHex } from '../../utils/agency-theme';
@@ -184,7 +186,7 @@ function formOf(i: AgencyIdentity): IdentityForm {
         </div>
       </ds-card>
 
-      @if (id.canEdit) {
+      @if (id.canEdit && isAdmin) {
         <app-agency-domain-settings></app-agency-domain-settings>
       }
 
@@ -274,6 +276,8 @@ export class AgencyInfoSettingsComponent {
   private readonly marketplace = inject(MarketplaceApiService);
   private readonly toast = inject(DsToastService);
   private readonly agencyTheme = inject(AgencyThemeService);
+  /** Le domaine propre est à l'administrateur ; le manager modifie le reste de la page. */
+  readonly isAdmin = agencyRoleOf(inject(AuthService)) === 'ADMIN';
 
   readonly identity = signal<AgencyIdentity | null>(null);
   readonly profile = signal<AgencySettings | null>(null);

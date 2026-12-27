@@ -13,6 +13,11 @@ export interface TeamMember {
   enabled?: boolean;
 }
 
+/** Peut suivre un dossier ou un rendez-vous : tous sauf le comptable, qui n'ouvre aucun dossier. */
+export function canFollowDossiers(member: Pick<TeamMember, 'role'>): boolean {
+  return member.role !== 'ACCOUNTANT';
+}
+
 /** Réglages d'équipe de l'agence (GET/PUT /api/v1/team/settings). */
 export type LeadRouting = 'SHARED_QUEUE' | 'LISTING_AGENT' | 'ROUND_ROBIN';
 

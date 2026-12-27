@@ -223,6 +223,12 @@ describe('AppLayoutComponent', () => {
     expect(link.querySelector('.nav-badge')?.textContent?.trim()).toBe('3');
   });
 
+  it('compte les passages qui attendent le manager', () => {
+    component.nav.validationsCount.set(2);
+    expect(component.navLabel({ id: 'validations', label: 'Passages à valider', route: '/pro/validations', icon: 'check', hint: '', badge: 'validations' }))
+      .toBe('Passages à valider, 2 en attente');
+  });
+
   it('nomme le badge des relances par ce qui attend l’agent', () => {
     component.nav.relancesCount.set(4);
     expect(component.navLabel({ id: 'relances', label: 'Relances et visites', route: '/pro/relances', icon: 'clock', hint: '', badge: 'relances' }))
