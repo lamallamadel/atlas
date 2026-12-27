@@ -112,6 +112,9 @@ public class AccountingOutboxWorker {
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    /** Motif de revue des envois restés dans un logiciel remplacé. */
+    static final String REPLACED = "ACCOUNTING_SOFTWARE_REPLACED";
+
     /** Toutes les connexions qui ont une opération à tenter. */
     @Scheduled(
             fixedDelayString = "${atlas.accounting.outbox-delay-ms:30000}",
@@ -150,6 +153,10 @@ public class AccountingOutboxWorker {
     private boolean step(Long connectionId) {
         AccountingConnection a = accounting.lock(connectionId).orElse(null);
         if (a == null) {
+            return false;
+        }
+        if (a.isReplaced()) {
+            leaveToReview(a);
             return false;
         }
         IntegrationConnection link =
@@ -206,6 +213,79 @@ public class AccountingOutboxWorker {
             failed(op, "Erreur inattendue lors de l'envoi.", null, now);
         }
         return true;
+    }
+
+    /**
+     * Logiciel remplacé : rien n'y part plus. Ce qui n'était pas parti attend une décision en
+     * revue ; Atlas ne le renvoie pas seul au nouveau, l'ancien l'a peut-être déjà reçu.
+     */
+    private void leaveToReview(AccountingConnection a) {
+        AccountingOutbox first = null;
+        int left = 0;
+        for (AccountingOutbox op :
+                outbox.findByConnectionIdAndStatusInOrderByIdAsc(
+                        a.getId(),
+                        List.of(
+                                OutboxStatus.PENDING,
+                                OutboxStatus.FAILED,
+                                OutboxStatus.MANUAL_REVIEW))) {
+            if (op.getOperation() == OutboxOperation.PARTNER) {
+                op.cancel(); // le client sera recréé avec la facture, dans le nouveau logiciel
+                continue;
+            }
+            if (REPLACED.equals(op.getLastErrorCode())
+                    && op.getStatus() == OutboxStatus.MANUAL_REVIEW) {
+                continue;
+            }
+            op.review(REPLACED, replacedMessage(a, op));
+            documentToReview(op);
+            record(op, Outcome.REVIEW, op.getLastErrorMessage());
+            first = first == null ? op : first;
+            left++;
+        }
+        if (first != null) {
+            events.publishEvent(
+                    AgencyAlert.forRoles(
+                            a.getOrgId(),
+                            ALERTED_ROLES,
+                            "Logiciel comptable remplacé",
+                            left
+                                    + (left == 1 ? " envoi n'était" : " envois n'étaient")
+                                    + " pas parti : à traiter dans Atlas.",
+                            REVIEW_PATH));
+        }
+    }
+
+    private String replacedMessage(AccountingConnection a, AccountingOutbox op) {
+        return switch (op.getOperation()) {
+            case PAYMENT ->
+                    "Logiciel remplacé avant l'envoi : saisissez ce règlement dans l'ancien"
+                            + " logiciel, puis marquez-le traité.";
+            case PAYMENT_CANCEL ->
+                    "Logiciel remplacé avant l'envoi : annulez ce règlement dans l'ancien"
+                            + " logiciel, puis marquez-le traité.";
+            case CREDIT_NOTE ->
+                    "Logiciel remplacé avant l'envoi : faites cet avoir dans l'ancien logiciel,"
+                            + " puis marquez-le traité avec son numéro.";
+            default ->
+                    maybeReceived(a, op)
+                            ? "Logiciel remplacé pendant l'envoi : vérifiez que l'ancien n'a pas"
+                                    + " déjà cette facture, puis relancez-la vers le nouveau."
+                            : "Logiciel remplacé avant l'envoi : relancez cette facture pour"
+                                    + " l'envoyer au nouveau logiciel.";
+        };
+    }
+
+    /** Un envoi a été tenté : la facture est peut-être dans l'ancien logiciel. */
+    private boolean maybeReceived(AccountingConnection a, AccountingOutbox op) {
+        return op.getAttempts() > 0
+                || op.getLastErrorCode() != null
+                || refs.findByConnectionIdAndObjectTypeAndObjectId(
+                                a.getId(), op.getOperation(), op.getSubjectId())
+                        .isPresent()
+                || requests.findById(op.getSubjectId())
+                        .map(r -> r.getStatus() == FeeRequestStatus.ISSUING)
+                        .orElse(false);
     }
 
     private boolean ready(AccountingOutbox op) {

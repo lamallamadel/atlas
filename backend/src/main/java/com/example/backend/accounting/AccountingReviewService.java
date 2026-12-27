@@ -54,6 +54,8 @@ public class AccountingReviewService {
     private final BillingPartyRepository parties;
     private final IntegrationConnectionRepository connections;
     private final AccountingOutboxWorker worker;
+    private final FeeRequestService feeRequests;
+    private final AccountingOutboxService outboxService;
     private final Map<IntegrationProvider, AccountingConnector> connectors =
             new EnumMap<>(IntegrationProvider.class);
 
@@ -68,6 +70,8 @@ public class AccountingReviewService {
             BillingPartyRepository parties,
             IntegrationConnectionRepository connections,
             AccountingOutboxWorker worker,
+            FeeRequestService feeRequests,
+            AccountingOutboxService outboxService,
             List<AccountingConnector> connectorList) {
         this.outbox = outbox;
         this.accounting = accounting;
@@ -79,6 +83,8 @@ public class AccountingReviewService {
         this.parties = parties;
         this.connections = connections;
         this.worker = worker;
+        this.feeRequests = feeRequests;
+        this.outboxService = outboxService;
         connectorList.forEach(c -> connectors.put(c.provider(), c));
     }
 
@@ -128,6 +134,9 @@ public class AccountingReviewService {
     public OperationView retry(Long id) {
         AccessPolicy.requireCanHandleAccountingReview();
         AccountingOutbox op = requireToHandle(id);
+        if (connectionOf(op).isReplaced()) {
+            return resend(op);
+        }
         op.restart(LocalDateTime.now());
         if (op.getOperation() == OutboxOperation.INVOICE
                 || op.getOperation() == OutboxOperation.CREDIT_NOTE) {
@@ -135,6 +144,22 @@ public class AccountingReviewService {
         }
         trace(op, Outcome.RETRIED, "Relancé depuis la revue.");
         sendAfterCommit(op.getConnectionId());
+        return view(op);
+    }
+
+    /** Facture jamais émise par le logiciel remplacé : elle repart, client compris, au nouveau. */
+    private OperationView resend(AccountingOutbox op) {
+        if (op.getOperation() != OutboxOperation.INVOICE) {
+            throw conflict(
+                    "ACCOUNTING_SOFTWARE_REPLACED: cet envoi concerne une facture restée dans"
+                            + " l'ancien logiciel ; faites-le là-bas, puis marquez-le traité.");
+        }
+        FeeInvoiceRequest r = requireRequest(op);
+        feeRequests.requireSendable(r);
+        op.cancel();
+        r.backToReady();
+        trace(op, Outcome.RETRIED, "Renvoyée au nouveau logiciel comptable.");
+        outboxService.enqueueDocument(r, null);
         return view(op);
     }
 
@@ -150,6 +175,11 @@ public class AccountingReviewService {
         }
         AccountingOutbox op = requireToHandle(id);
         AccountingConnection a = connectionOf(op);
+        if (a.isReplaced()) {
+            throw conflict(
+                    "ACCOUNTING_SOFTWARE_REPLACED: l'ancien logiciel n'est plus relié ; marquez"
+                            + " l'envoi traité avec le numéro qu'il y porte.");
+        }
         LocalDateTime now = LocalDateTime.now();
         String ref;
         switch (op.getOperation()) {
@@ -288,7 +318,12 @@ public class AccountingReviewService {
                 TO_HANDLE.contains(op.getStatus()) ? actions(op) : List.of());
     }
 
-    private static List<String> actions(AccountingOutbox op) {
+    private List<String> actions(AccountingOutbox op) {
+        if (connectionOf(op).isReplaced()) {
+            return op.getOperation() == OutboxOperation.INVOICE
+                    ? List.of("RETRY", "HANDLED", "CANCEL")
+                    : List.of("HANDLED", "CANCEL");
+        }
         return switch (op.getOperation()) {
             case PARTNER -> List.of("RETRY", "LINK", "HANDLED");
             case INVOICE, CREDIT_NOTE, PAYMENT -> List.of("RETRY", "LINK", "HANDLED", "CANCEL");

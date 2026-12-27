@@ -178,5 +178,7 @@ public final class FeeRequestDtos {
             LocalDateTime issuedAt,
             LocalDateTime validatedAt,
             String cancelReason,
+            /** Logiciel remplacé qui tient ce document : lecture seule ; sinon null. */
+            String replacedSoftware,
             List<PaymentView> payments) {}
 }

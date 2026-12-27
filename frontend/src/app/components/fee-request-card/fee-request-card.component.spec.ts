@@ -46,6 +46,13 @@ describe('Demande de facture d’honoraires', () => {
     expect(text(agent)).not.toContain('Valider et envoyer au logiciel');
   });
 
+  it('is read-only once its software was replaced', () => {
+    const el = create('ACCOUNTANT', feeRequest({ status: 'ISSUED', legalNumber: 'INV/1', notice: null, replacedSoftware: 'Agence (https://a.odoo.com)' })).nativeElement as HTMLElement;
+    expect(text(el)).toContain('Restée dans l’ancien logiciel, Agence (https://a.odoo.com)');
+    expect(text(el)).not.toContain('Saisir un règlement');
+    expect(text(el)).not.toContain('Émettre un avoir');
+  });
+
   it('names the payer in French', () => {
     const el = create('AGENT', feeRequest({ payer: 'BUYER' })).nativeElement as HTMLElement;
     expect(text(el)).toContain('payeur : acquéreur ou locataire');

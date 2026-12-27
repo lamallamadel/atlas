@@ -60,6 +60,13 @@ const inTransit = (r: FeeRequest): boolean => r.status === 'READY' || r.status =
               <app-fee-request-card [request]="r" [showDossier]="true" (changed)="reload()"></app-fee-request-card>
             }
           }
+          @if (former().length) {
+            <h2 class="cp-h2">Restées dans l’ancien logiciel comptable</h2>
+            <p class="cp-muted">Suivez leur règlement dans l’ancien logiciel : Atlas ne les met plus à jour.</p>
+            @for (r of former(); track r.id) {
+              <app-fee-request-card [request]="r" [showDossier]="true" (changed)="reload()"></app-fee-request-card>
+            }
+          }
         } @else if (error()) {
           <p class="cp-error" role="alert">{{ error() }}</p>
         } @else {
@@ -81,7 +88,7 @@ const inTransit = (r: FeeRequest): boolean => r.status === 'READY' || r.status =
                         <strong>{{ operationLabel[op.operation] }} · {{ op.subject }}</strong>
                         <span>{{ op.message || 'Refusé par le logiciel.' }}</span>
                         <span class="cp-muted">
-                          {{ op.status === 'FAILED' ? 'Sans réponse après ' + op.attempts + ' essais' : 'Refusé par le logiciel' }}
+                          {{ op.status === 'FAILED' ? 'Sans réponse après ' + op.attempts + ' essais' : op.errorCode === 'ACCOUNTING_SOFTWARE_REPLACED' ? 'Logiciel remplacé' : 'Refusé par le logiciel' }}
                           @if (op.since) { · {{ op.since | date: 'd MMM, HH:mm' : '' : 'fr-FR' }} }
                           @if (op.dossierId) { · @if (opensDossiers) { <a [routerLink]="['/pro/dossiers', op.dossierId]" [queryParams]="{ onglet: 'facturation' }">dossier {{ op.dossierId }}</a> } @else { dossier {{ op.dossierId }} } }
                         </span>
@@ -209,6 +216,8 @@ export class ComptabiliteComponent {
   readonly requests = signal<FeeRequest[] | null>(null);
   /** Factures et avoirs validés que le logiciel n'a pas encore reçus. */
   readonly sending = signal<FeeRequest[]>([]);
+  /** Factures émises par un logiciel remplacé depuis : en lecture seule. */
+  readonly former = signal<FeeRequest[]>([]);
   readonly review = signal<AccountingReview | null>(null);
   readonly error = signal<string | null>(null);
   readonly busy = signal<number | null>(null);
@@ -258,10 +267,12 @@ export class ComptabiliteComponent {
     } else {
       this.requests.set(null);
       this.sending.set([]);
+      this.former.set([]);
       this.api.list(STATUSES[t]).subscribe({
         next: (l) => {
           const waiting = this.waiting(t, l);
           this.sending.set(l.filter(inTransit));
+          this.former.set(l.filter((r) => r.kind === 'INVOICE' && !!r.replacedSoftware));
           this.requests.set(waiting);
           this.setCount(t, waiting.length);
         },
@@ -316,7 +327,7 @@ export class ComptabiliteComponent {
 
   /** Un avoir émis n'attend aucun règlement : il se lit dans le dossier. */
   private waiting(t: Tab, l: FeeRequest[]): FeeRequest[] {
-    return t === 'encaisser' ? l.filter((r) => r.kind === 'INVOICE' && !inTransit(r)) : l;
+    return t === 'encaisser' ? l.filter((r) => r.kind === 'INVOICE' && !inTransit(r) && !r.replacedSoftware) : l;
   }
 
   private setCount(t: Tab, n: number): void {

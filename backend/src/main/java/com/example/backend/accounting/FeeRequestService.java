@@ -358,6 +358,19 @@ public class FeeRequestService {
     }
 
     /** Logiciel relié et correspondances faites pour les taux et les types de la demande. */
+    /** Une facture restée dans un logiciel remplacé se règle et se crédite là-bas. */
+    void requireCurrentSoftware(FeeInvoiceRequest r) {
+        outbox.replacedSoftware(r)
+                .ifPresent(
+                        name -> {
+                            throw conflict(
+                                    "ACCOUNTING_SOFTWARE_REPLACED: cette facture est restée dans"
+                                            + " l'ancien logiciel, "
+                                            + name
+                                            + " : faites-y le règlement ou l'avoir.");
+                        });
+    }
+
     void requireSendable(FeeInvoiceRequest r) {
         Set<Integer> rates = new HashSet<>();
         Set<FeeKind> kinds = new HashSet<>();
@@ -470,6 +483,7 @@ public class FeeRequestService {
                 r.getIssuedAt(),
                 r.getValidatedAt(),
                 r.getCancelReason(),
+                outbox.replacedSoftware(r).orElse(null),
                 paid);
     }
 

@@ -1,6 +1,8 @@
 package com.example.backend.accounting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -81,12 +83,16 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
 
     /** Odoo relié, avec journal des ventes, journaux de règlement, TVA 20 % et article. */
     private long connectOdoo() throws Exception {
+        return connectOdoo(odoo.url());
+    }
+
+    private long connectOdoo(String url) throws Exception {
         as(
                         "ADMIN",
                         post("/api/v1/integrations/accounting/connection")
                                 .content(
                                         "{\"baseUrl\":\""
-                                                + odoo.url()
+                                                + url
                                                 + "\",\"database\":\"agence\",\"apiKey\":\""
                                                 + odoo.apiKey
                                                 + "\",\"keyExpiresOn\":\""
@@ -107,7 +113,7 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.missing.length()").value(0));
         return jdbc.queryForObject(
-                "SELECT id FROM accounting_connection WHERE org_id = ?", Long.class, ORG);
+                "SELECT id FROM accounting_connection WHERE active_org_id = ?", Long.class, ORG);
     }
 
     /** Demande en préparation : 10 000,00 MAD HT à 20 %, pour une entreprise. */
@@ -416,5 +422,135 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
                                 ORG))
                 .isNotEmpty()
                 .containsOnlyNulls();
+    }
+
+    private void unlink() throws Exception {
+        as("ADMIN", delete("/api/v1/integrations/accounting/connection"))
+                .andExpect(status().isOk());
+    }
+
+    private JsonNode review() throws Exception {
+        return json(as("ACCOUNTANT", get("/api/v1/accounting/review")).andExpect(status().isOk()))
+                .get("operations");
+    }
+
+    private ResultActions pay(long id) throws Exception {
+        return as(
+                "ACCOUNTANT",
+                post("/api/v1/fee-requests/" + id + "/payments")
+                        .content(
+                                "{\"method\":\"TRANSFER\",\"amountCents\":1200000,\"paidOn\":\""
+                                        + LocalDate.now()
+                                        + "\",\"reference\":\"V1\"}"));
+    }
+
+    /** Les factures émises restent dans l'ancien logiciel ; les nouvelles vont au nouveau. */
+    @Test
+    void anotherSoftwareTakesOver_theOldInvoicesStayReadOnly_untilTheAgencyComesBack()
+            throws Exception {
+        long first = connectOdoo();
+        long issued = draftRequest();
+        validate(issued).andExpect(status().isOk());
+        unlink();
+        try (FakeOdooServer other = new FakeOdooServer()) {
+            long second = connectOdoo(other.url());
+            assertThat(second).isNotEqualTo(first);
+
+            assertThat(request(issued).get("legalNumber").asText()).isEqualTo("INV/2026/00001");
+            assertThat(request(issued).get("replacedSoftware").asText()).contains(odoo.url());
+            pay(issued)
+                    .andExpect(status().isConflict())
+                    .andExpect(
+                            jsonPath("$.detail", containsString("ACCOUNTING_SOFTWARE_REPLACED")));
+            as(
+                            "ACCOUNTANT",
+                            post("/api/v1/fee-requests/" + issued + "/credit-notes")
+                                    .content("{\"reason\":\"Erreur\"}"))
+                    .andExpect(status().isConflict());
+
+            long next = draftRequest();
+            validate(next).andExpect(status().isOk());
+            assertThat(request(next).get("status").asText()).isEqualTo("ISSUED");
+            assertThat(request(next).get("replacedSoftware").isNull()).isTrue();
+            assertThat(other.moves).hasSize(1);
+            assertThat(odoo.moves).hasSize(1);
+            pay(next).andExpect(status().isCreated());
+
+            // Retour au premier logiciel : il reprend ses factures et ses correspondances.
+            unlink();
+            assertThat(connectOdoo()).isEqualTo(first);
+            pay(issued).andExpect(status().isCreated());
+            assertThat(odoo.payments).hasSize(1);
+            assertThat(request(next).get("replacedSoftware").asText()).contains(other.url());
+        }
+    }
+
+    /** Une facture jamais partie attend une décision, puis part une seule fois au nouveau. */
+    @Test
+    void whatWasNotSentGoesToReview_thenToTheNewSoftwareOnRequest() throws Exception {
+        connectOdoo();
+        long id = draftRequest();
+        odoo.failWith = 503;
+        validate(id).andExpect(status().isOk());
+        unlink();
+        try (FakeOdooServer other = new FakeOdooServer()) {
+            connectOdoo(other.url());
+            assertThat(other.moves).isEmpty();
+            JsonNode ops = review();
+            assertThat(ops).hasSize(1);
+            assertThat(ops.get(0).get("errorCode").asText())
+                    .isEqualTo("ACCOUNTING_SOFTWARE_REPLACED");
+            assertThat(ops.get(0).get("message").asText()).contains("avant l'envoi");
+            assertThat(ops.get(0).get("actions").toString())
+                    .isEqualTo("[\"RETRY\",\"HANDLED\",\"CANCEL\"]");
+            String op = "/api/v1/accounting/review/" + ops.get(0).get("id").asLong();
+            as("ACCOUNTANT", post(op + "/link").content("{\"remoteId\":1001}"))
+                    .andExpect(status().isConflict());
+
+            as("ACCOUNTANT", post(op + "/retry")).andExpect(status().isOk());
+            assertThat(request(id).get("status").asText()).isEqualTo("ISSUED");
+            assertThat(request(id).get("replacedSoftware").isNull()).isTrue();
+            assertThat(other.moves).hasSize(1);
+            assertThat(review()).isEmpty();
+            as("ACCOUNTANT", post(op + "/retry")).andExpect(status().isConflict());
+        }
+    }
+
+    /** La réponse s'est perdue : Atlas prévient que l'ancien logiciel a peut-être la facture. */
+    @Test
+    void anInvoiceMaybeReceivedIsAnnouncedAsSuch_andCanBeMarkedHandled() throws Exception {
+        connectOdoo();
+        long id = draftRequest();
+        odoo.loseNextMoveReply = true;
+        validate(id).andExpect(status().isOk());
+        assertThat(odoo.moves).hasSize(1);
+        unlink();
+        try (FakeOdooServer other = new FakeOdooServer()) {
+            connectOdoo(other.url());
+            JsonNode op = review().get(0);
+            assertThat(op.get("message").asText()).contains("vérifiez que l'ancien");
+            as(
+                            "ACCOUNTANT",
+                            post("/api/v1/accounting/review/" + op.get("id").asLong() + "/handled")
+                                    .content("{\"legalNumber\":\"INV/2026/00077\"}"))
+                    .andExpect(status().isOk());
+            assertThat(request(id).get("legalNumber").asText()).isEqualTo("INV/2026/00077");
+            assertThat(request(id).get("replacedSoftware").asText()).contains(odoo.url());
+            assertThat(other.moves).isEmpty();
+        }
+    }
+
+    /** Même logiciel à une autre adresse : la dernière facture s'y retrouve, rien n'est figé. */
+    @Test
+    void theSameSoftwareAtANewAddressKeepsItsInvoices() throws Exception {
+        long connection = connectOdoo();
+        long id = draftRequest();
+        validate(id).andExpect(status().isOk());
+        unlink();
+        assertThat(connectOdoo(odoo.url().replace("127.0.0.1", "localhost")))
+                .isEqualTo(connection);
+        assertThat(request(id).get("replacedSoftware").isNull()).isTrue();
+        pay(id).andExpect(status().isCreated());
+        assertThat(odoo.payments).hasSize(1);
     }
 }

@@ -73,6 +73,9 @@ public class AccountingReconciliationService {
     @Scheduled(cron = "${atlas.accounting.reconciliation-cron:0 15 4 * * *}")
     public void run() {
         for (AccountingConnection a : accounting.findAll()) {
+            if (a.isReplaced()) {
+                continue; // l'agence ne corrige plus rien dans l'ancien logiciel depuis Atlas
+            }
             try {
                 warnKey(a.getId(), LocalDate.now());
                 reconcile(a.getId());

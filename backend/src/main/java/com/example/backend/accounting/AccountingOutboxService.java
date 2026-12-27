@@ -110,6 +110,26 @@ public class AccountingOutboxService {
         sendAfterCommit(a.get().getId());
     }
 
+    /**
+     * Nom du logiciel remplacé qui tient ce document émis, vide si c'est le logiciel actif (ou
+     * aucun) : là, le document ne se règle ni ne se crédite plus depuis Atlas.
+     */
+    public Optional<String> replacedSoftware(FeeInvoiceRequest r) {
+        if (r.getId() == null || !r.getStatus().issued()) {
+            return Optional.empty();
+        }
+        OutboxOperation op =
+                r.getKind() == FeeDocumentKind.CREDIT_NOTE
+                        ? OutboxOperation.CREDIT_NOTE
+                        : OutboxOperation.INVOICE;
+        return outbox.findBySubjectIdAndOperation(r.getId(), op).stream()
+                .filter(o -> o.getStatus() != OutboxStatus.CANCELLED)
+                .max(java.util.Comparator.comparing(AccountingOutbox::getId))
+                .flatMap(o -> accounting.findById(o.getConnectionId()))
+                .filter(AccountingConnection::isReplaced)
+                .map(AccountingConnection::label);
+    }
+
     private AccountingOutbox existingOrNew(
             AccountingConnection a,
             OutboxOperation op,
@@ -118,6 +138,13 @@ public class AccountingOutboxService {
             LocalDateTime now) {
         return outbox.findByConnectionIdAndIdempotencyKey(
                         a.getId(), AccountingOutbox.key(op, subjectId))
+                .map(
+                        o -> {
+                            if (o.getStatus() == OutboxStatus.CANCELLED) {
+                                o.requeue(dependsOn, now);
+                            }
+                            return o;
+                        })
                 .orElseGet(
                         () ->
                                 outbox.save(

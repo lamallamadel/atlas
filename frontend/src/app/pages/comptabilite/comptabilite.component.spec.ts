@@ -72,6 +72,7 @@ describe('Page Comptabilité', () => {
       feeRequest({ id: 1, status: 'ISSUED', legalNumber: 'INV/1' }),
       feeRequest({ id: 2, status: 'ISSUED', legalNumber: 'RINV/1', kind: 'CREDIT_NOTE' }),
       feeRequest({ id: 3, status: 'ISSUING', title: 'Demande n° 3' }),
+      feeRequest({ id: 4, status: 'ISSUED', legalNumber: 'OLD/1', replacedSoftware: 'Ancien' }),
     ]));
     http.match('/api/v1/accounting/review').forEach((r) => r.flush(REVIEW));
     fixture.detectChanges();
@@ -80,6 +81,7 @@ describe('Page Comptabilité', () => {
     expect(t).not.toContain('RINV/1');
     expect(t.indexOf('En cours d’envoi')).toBeGreaterThan(t.indexOf('Facture INV/1'));
     expect(t.indexOf('Demande n° 3')).toBeGreaterThan(t.indexOf('En cours d’envoi'));
+    expect(t.indexOf('Facture OLD/1')).toBeGreaterThan(t.indexOf('Restées dans l’ancien logiciel comptable'));
     expect(fixture.componentInstance.counts().encaisser).toBe(1);
   });
 

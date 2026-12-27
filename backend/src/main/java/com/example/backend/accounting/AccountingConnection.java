@@ -20,7 +20,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Logiciel comptable relié par une agence (SF-25, EX-CPT-001), une seule par agence. L'état et la
+ * Logiciel comptable relié par une agence (SF-25, EX-CPT-001), un seul actif par agence ; ceux
+ * qu'il a remplacés restent, avec leurs factures, en lecture seule. L'état et la
  * clé d'API chiffrée sont ceux de la connexion d'agence du socle ({@code integration_connection},
  * produit {@code ACCOUNTING}) ; on garde ici l'adresse, la base, ce que la vérification a lu et le
  * paramétrage du logiciel.
@@ -94,7 +95,37 @@ public class AccountingConnection extends BaseEntity {
     @Column(name = "setup_read_at")
     private LocalDateTime setupReadAt;
 
+    /** Remplacé par un autre logiciel : ses factures ne se règlent plus depuis Atlas. */
+    @Column(name = "replaced_at")
+    private LocalDateTime replacedAt;
+
+    /** L'agence tant que ce logiciel est le sien, vide ensuite : un seul actif par agence. */
+    @Column(name = "active_org_id", length = 255)
+    private String activeOrgId;
+
     protected AccountingConnection() {}
+
+    public boolean isReplaced() {
+        return replacedAt != null;
+    }
+
+    public void replace(LocalDateTime at) {
+        this.replacedAt = at;
+        this.activeOrgId = null;
+    }
+
+    /** L'agence revient à ce logiciel : il reprend ses factures et ses correspondances. */
+    public void reactivate() {
+        this.replacedAt = null;
+        this.activeOrgId = getOrgId();
+    }
+
+    /** Nom montré à l'écran : la société, sinon l'adresse. */
+    public String label() {
+        return companyName == null || companyName.isBlank()
+                ? baseUrl
+                : companyName + " (" + baseUrl + ")";
+    }
 
     /** Clé échue : les envois attendent une nouvelle clé, sans rien perdre (EX-CPT-020). */
     public boolean keyExpired(LocalDate today) {
@@ -111,6 +142,7 @@ public class AccountingConnection extends BaseEntity {
 
     public AccountingConnection(String orgId, Long integrationConnectionId, IntegrationProvider p) {
         setOrgId(orgId);
+        this.activeOrgId = orgId;
         this.integrationConnectionId = integrationConnectionId;
         this.provider = p;
     }

@@ -153,7 +153,9 @@ final class MarkedRows {
                 value = states.contains("ACTIVE") ? "ACTIVE" : states.get(0);
             } else if (name.equals("id")) {
                 value = id;
-            } else if (name.equals("suspended_at") || name.equals("platform_held_at")) {
+            } else if (name.equals("suspended_at")
+                    || name.equals("platform_held_at")
+                    || name.equals("replaced_at")) {
                 continue; // date remplie = suspendue par Atlas, tout serait refusé (SF-26)
             } else if (name.equals("org_id") || name.endsWith("_org_id")) {
                 value = orgId;
