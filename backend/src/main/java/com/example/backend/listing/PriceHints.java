@@ -122,7 +122,14 @@ public class PriceHints {
      */
     @Transactional
     public void answer(Long id, BigDecimal price) {
-        PriceHint hint = of(annonceService.findEntityById(id));
+        Annonce annonce = annonceService.findEntityById(id);
+        // Verrou puis relecture : le prix comparé est encore celui de la base à l'écriture. En SQL,
+        // car PostgreSQL refuse FOR UPDATE sur la jointure vers annonce_analysis.
+        em.createNativeQuery("SELECT id FROM annonce WHERE id = :id FOR UPDATE")
+                .setParameter("id", id)
+                .getSingleResult();
+        em.refresh(annonce);
+        PriceHint hint = of(annonce);
         if (hint == null
                 || price != null
                         && (hint.suggested() == null || hint.suggested().compareTo(price) != 0)) {

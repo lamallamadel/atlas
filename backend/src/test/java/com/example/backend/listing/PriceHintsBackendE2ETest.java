@@ -121,6 +121,17 @@ class PriceHintsBackendE2ETest extends BaseBackendE2ETest {
         assertPrice(a, "102000");
     }
 
+    /** Le prix changé par un collègue, après la lecture de l'annonce, n'est pas écrasé. */
+    @Test
+    void aPriceChangedMeanwhileIsKept() throws Exception {
+        Annonce a = listing(6, 5);
+        annonces.findById(a.getId()).orElseThrow(); // ancien prix en mémoire
+        jdbc.update("UPDATE annonce SET price = 120000 WHERE id = ?", a.getId());
+
+        answer(ORG, "AGENT", a, "102000").andExpect(status().isConflict());
+        assertPrice(a, "120000");
+    }
+
     @Test
     void anIgnoredSuggestionLeavesThePriceAndDisappears() throws Exception {
         Annonce a = listing(6, 5);
