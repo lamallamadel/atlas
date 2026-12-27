@@ -35,6 +35,7 @@ public class VisionAnalysisWorker {
     private static final Logger log = LoggerFactory.getLogger(VisionAnalysisWorker.class);
 
     private final AnnonceRepository annonceRepository;
+    private final AnnonceAnalysisService analysisResults;
     private final AnnonceMediaRepository mediaRepository;
     private final AnnonceMediaService mediaService;
     private final BrainVisionClient visionClient;
@@ -43,11 +44,13 @@ public class VisionAnalysisWorker {
 
     public VisionAnalysisWorker(
             AnnonceRepository annonceRepository,
+            AnnonceAnalysisService analysisResults,
             AnnonceMediaRepository mediaRepository,
             AnnonceMediaService mediaService,
             BrainVisionClient visionClient,
             @Autowired(required = false) @Nullable ReverseMatchingService reverseMatchingService) {
         this.annonceRepository = annonceRepository;
+        this.analysisResults = analysisResults;
         this.mediaRepository = mediaRepository;
         this.mediaService = mediaService;
         this.visionClient = visionClient;
@@ -145,13 +148,8 @@ public class VisionAnalysisWorker {
             log.warn("Profil visuel de l'annonce {} non calculé : {}", annonceId, profile.error());
             return;
         }
-        Annonce fresh = annonceRepository.findById(annonceId).orElse(null);
-        if (fresh == null) {
-            return;
-        }
-        fresh.setAiVisionResult(profile.body());
-        fresh.setAiVisionUpdatedAt(LocalDateTime.now());
-        annonceRepository.save(fresh);
+        analysisResults.update(
+                annonceId, row -> row.setVision(profile.body(), LocalDateTime.now()));
         log.info(
                 "Profil visuel de l'annonce {} calculé à partir de {} photo(s)",
                 annonceId,

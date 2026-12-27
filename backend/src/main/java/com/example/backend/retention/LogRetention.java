@@ -1,9 +1,8 @@
 package com.example.backend.retention;
 
 import java.sql.Date;
-import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +46,6 @@ public class LogRetention {
     private final TransactionTemplate tx;
     private final int batch;
 
-    /** Les dates sont en UTC dans la base ({@code hibernate.jdbc.time_zone}). */
     Clock clock = Clock.systemUTC();
 
     @Autowired
@@ -64,7 +62,7 @@ public class LogRetention {
     /** Rend le nombre de lignes effacées par table ; une table en échec n'arrête pas les autres. */
     @Scheduled(cron = "${atlas.retention.cron:0 50 3 * * *}")
     public Map<String, Integer> purge() {
-        LocalDateTime before = LocalDateTime.now(clock).minusMonths(MONTHS);
+        OffsetDateTime before = OffsetDateTime.now(clock).minusMonths(MONTHS);
         Map<String, Integer> removed = new LinkedHashMap<>();
         for (Journal journal : JOURNALS) {
             try {
@@ -79,13 +77,12 @@ public class LogRetention {
         return removed;
     }
 
-    private int purge(Journal journal, LocalDateTime before) {
+    private int purge(Journal journal, OffsetDateTime before) {
         // Noms venus de la liste ci-dessus, jamais d'une saisie.
         String sql =
                 "DELETE FROM %1$s WHERE id IN (SELECT id FROM %1$s WHERE %2$s < ? ORDER BY %2$s LIMIT %3$d)"
                         .formatted(journal.table(), journal.dateColumn(), batch);
-        Object limit =
-                journal.day() ? Date.valueOf(before.toLocalDate()) : Timestamp.valueOf(before);
+        Object limit = journal.day() ? Date.valueOf(before.toLocalDate()) : before;
         int total = 0;
         int last;
         do {

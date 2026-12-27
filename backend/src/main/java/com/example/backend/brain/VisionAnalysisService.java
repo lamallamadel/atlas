@@ -98,6 +98,7 @@ public class VisionAnalysisService {
      * Remplace la description de l'annonce par le texte validé (et éventuellement corrigé) par
      * l'agent.
      */
+    @org.springframework.transaction.annotation.Transactional
     public void applyDescription(Long annonceId, String description) {
         if (description == null || description.isBlank()) {
             throw new IllegalArgumentException("La description ne peut pas être vide");

@@ -16,8 +16,6 @@ import com.example.backend.learning.JourneyService.StepView;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,13 +39,6 @@ class JourneyBackendE2ETest extends BaseBackendE2ETest {
 
     private final LocalDateTime now = LocalDateTime.now();
 
-    /** Hibernate écrit les dates en UTC ({@code hibernate.jdbc.time_zone}) : idem en SQL direct. */
-    private static LocalDateTime db(LocalDateTime local) {
-        return local.atZone(ZoneId.systemDefault())
-                .withZoneSameInstant(ZoneOffset.UTC)
-                .toLocalDateTime();
-    }
-
     /** Dossier arrivé il y a {@code daysAgo} jours, au statut actuel donné. */
     private Dossier dossier(
             String caseType, DossierSource source, DossierStatus status, String code, int daysAgo) {
@@ -64,8 +55,8 @@ class JourneyBackendE2ETest extends BaseBackendE2ETest {
         jdbc.update(
                 "UPDATE dossier SET created_at = ?, updated_at = ?, status_code = ?,"
                         + " assigned_to = ?, assigned_to_name = ? WHERE id = ?",
-                db(now.minusDays(daysAgo)),
-                db(now.minusDays(daysAgo)),
+                now.minusDays(daysAgo),
+                now.minusDays(daysAgo),
                 code,
                 "agent-1",
                 "Salma",
@@ -83,8 +74,8 @@ class JourneyBackendE2ETest extends BaseBackendE2ETest {
                 toStatus,
                 from,
                 to,
-                db(now.minusDays(daysAgo)),
-                db(now.minusDays(daysAgo)));
+                now.minusDays(daysAgo),
+                now.minusDays(daysAgo));
     }
 
     private void contacted(Dossier d, int daysAgo) {
@@ -103,10 +94,10 @@ class JourneyBackendE2ETest extends BaseBackendE2ETest {
                         + " created_at, updated_at) VALUES (?, ?, ?, ?, 'SCHEDULED', ?, ?)",
                 ORG,
                 d.getId(),
-                db(now.minusDays(daysAgo - 1)),
-                db(now.minusDays(daysAgo - 1).plusHours(1)),
-                db(now.minusDays(daysAgo)),
-                db(now.minusDays(daysAgo)));
+                now.minusDays(daysAgo - 1),
+                now.minusDays(daysAgo - 1).plusHours(1),
+                now.minusDays(daysAgo),
+                now.minusDays(daysAgo));
     }
 
     /** Dix leads d'achat arrivés il y a 20 jours, à des étapes différentes. */

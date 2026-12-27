@@ -248,7 +248,7 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                 "INSERT INTO agency_invoice (org_id, number, status, plan, billing_period,"
                         + " period_start, period_end, amount_ht_cents, tva_cents, amount_ttc_cents,"
                         + " payment_method, issued_at, due_at, lines_json, created_at, updated_at)"
-                        + " VALUES (?, 'ATL-2026-99999', 'ISSUED', 'AGENCE', 'MONTHLY', ?, ?,"
+                        + " VALUES (?, 'ATL-2026-99999', 'OPEN', 'AGENCE', 'MONTHLY', ?, ?,"
                         + " 129000, 25800, 154000, 'TRANSFER', ?, ?, '[]', ?, ?)",
                 ORG,
                 now,

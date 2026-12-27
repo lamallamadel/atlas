@@ -14,6 +14,9 @@
   seule ligne par agence, `user_preferences` (V240).
   Les références à un utilisateur (`created_by`, `assigned_to`, `agent_user_id`) sont des
   identifiants Keycloak.
+- **Dates** : toutes en `TIMESTAMP WITH TIME ZONE` (V242). Une nouvelle date suit la même règle, vérifiée par
+  `DateTimeZoneBackendE2ETest`.
+- **États** : ceux des factures, mandats, offres et signatures sont contrôlés par la base (V243).
 - **Champs communs** : `created_at`, `updated_at`, `created_by`, `updated_by` ; `version` pour le
   verrouillage optimiste là où deux personnes peuvent modifier en même temps.
 - **Champs souples** en JSON (`*_json`, `meta_json`) : type `JSONB` en PostgreSQL, `JSON` en H2 pour
@@ -26,7 +29,7 @@
 | Domaine | Tables principales | Remarque |
 |---|---|---|
 | Agences et comptes | `organization`, `organization_settings`, `agency_profile`, `agency_zone`, `white_label_config`, `custom_domain_mapping`, `tenant_provisioning`, `tenant_onboarding`, `feature_flag` | `organization.org_type` distingue agence et propriétaire |
-| Annonces et biens | `annonce`, `annonce_media`, `annonce_report`, `property`, `integration_feed` | `property` : bien d'un propriétaire, avant mandat |
+| Annonces et biens | `annonce`, `annonce_analysis` (score, fraude, doublon, photos ; V241), `annonce_media`, `annonce_report`, `property`, `integration_feed` | `property` : bien d'un propriétaire, avant mandat |
 | Dossiers (CRM) | `dossier`, `partie_prenante`, `dossier_status_history`, `status_change_request`, `dossier_outcome`, `annonce_dossier_match`, `task`, `activity`, `lead_activity`, `lead_score` | Statut unique `case_type` + `status_code` (ADR 0004) |
 | Rendez-vous et visites | `appointment`, `visit_booking`, `visit_proposal`, `calendar_event_link`, `calendar_busy_block` | Réservation en ligne : module `module.visit_booking` |
 | Messages | `message`, `inbound_message`, `outbound_message`, `outbound_attempt`, `message_template`, `whatsapp_template`, `whatsapp_session_window`, `conversation_state`, `lead_conversation`, `marketplace_message` | Envois par la boîte d'envoi (ADR 0001) |

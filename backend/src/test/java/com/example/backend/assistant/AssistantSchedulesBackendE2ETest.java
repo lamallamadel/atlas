@@ -20,6 +20,7 @@ import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import com.example.backend.util.DbTime;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

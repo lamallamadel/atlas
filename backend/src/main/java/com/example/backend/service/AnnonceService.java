@@ -74,6 +74,8 @@ public class AnnonceService {
 
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
+    @Autowired private com.example.backend.brain.AnnonceAnalysisService analyses;
+
     @Autowired(required = false)
     void setEventPublisher(org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.eventPublisher = eventPublisher;
@@ -474,10 +476,8 @@ public class AnnonceService {
         for (Annonce other :
                 annonceRepository.findByOrgIdAndDuplicateOfId(
                         archived.getOrgId(), archived.getId())) {
-            other.setDuplicateOfId(null);
-            other.setDuplicateSimilarity(null);
-            other.setDuplicateStatut(null);
-            annonceRepository.save(other);
+            analyses.update(
+                    other.getId(), com.example.backend.entity.AnnonceAnalysis::clearDuplicate);
         }
     }
 

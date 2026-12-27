@@ -48,6 +48,10 @@ final class UnfilteredEntities {
                 Kind.THROUGH_DOSSIER,
                 "lead_activity : lecture après le dossier filtré (lot T4)");
 
+        add(
+                "AnnonceAnalysis",
+                Kind.AGENCY_DATA,
+                "écrite par AnnonceAnalysisService, lue à travers l'annonce filtrée");
         add("DataExportRequestEntity", Kind.AGENCY_DATA, "DataExportController.ownExport (lot T4)");
         add(
                 "WebhookSubscriptionEntity",

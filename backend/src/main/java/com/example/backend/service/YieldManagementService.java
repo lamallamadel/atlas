@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.brain.AnnonceAnalysisService;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.repository.AnnonceRepository;
@@ -22,11 +23,14 @@ public class YieldManagementService {
     private final AnnonceRepository annonceRepository;
     private final DossierRepository dossierRepository;
     private final LeadActivityRepository leadActivityRepository;
+    private final AnnonceAnalysisService analyses;
 
     public YieldManagementService(
             AnnonceRepository annonceRepository,
             DossierRepository dossierRepository,
-            LeadActivityRepository leadActivityRepository) {
+            LeadActivityRepository leadActivityRepository,
+            AnnonceAnalysisService analyses) {
+        this.analyses = analyses;
         this.annonceRepository = annonceRepository;
         this.dossierRepository = dossierRepository;
         this.leadActivityRepository = leadActivityRepository;
@@ -89,11 +93,11 @@ public class YieldManagementService {
                             "Yield Management: Faible intérêt après 30 jours, envisagez une baisse de prix.";
                     String currentDetails = annonce.getAiScoreDetails();
                     if (currentDetails == null || !currentDetails.contains("Faible intérêt")) {
-                        annonce.setAiScoreDetails(
+                        String details =
                                 currentDetails != null
                                         ? currentDetails + " | " + aiMessage
-                                        : aiMessage);
-                        annonceRepository.save(annonce);
+                                        : aiMessage;
+                        analyses.update(annonce.getId(), row -> row.setScoreDetails(details));
                         log.info("Yield Mgt: Alert generated for annonce {}", annonce.getId());
                     }
                 }

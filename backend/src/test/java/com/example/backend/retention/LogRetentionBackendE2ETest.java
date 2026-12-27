@@ -7,7 +7,6 @@ import com.example.backend.annotation.BaseBackendE2ETest;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +25,7 @@ class LogRetentionBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private JdbcTemplate db;
     @Autowired private TransactionTemplate tx;
 
-    private final LocalDateTime limit = LocalDateTime.now(ZoneOffset.UTC).minusMonths(24);
+    private final LocalDateTime limit = LocalDateTime.now().minusMonths(24);
 
     /** Une ligne trop vieille et une ligne encore gardée, par agence et par journal. */
     @BeforeEach

@@ -59,7 +59,6 @@ class IntegrationMaintenanceBackendE2ETest extends BaseBackendE2ETest {
                         + " scope_level, state_hash, expires_at, created_at, updated_at) VALUES"
                         + " (?, 'u', 'NOTION', 'NOTES', 'USER', 'perime', ?, ?, ?)",
                 ORG,
-                // Écarts larges : Hibernate écrit les dates en UTC, ce JDBC en heure locale.
                 Timestamp.valueOf(now.minusDays(1)),
                 Timestamp.valueOf(now.minusDays(1)),
                 Timestamp.valueOf(now.minusDays(1)));

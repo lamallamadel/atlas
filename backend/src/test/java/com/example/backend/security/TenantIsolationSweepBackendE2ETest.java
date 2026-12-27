@@ -163,8 +163,17 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
         Map<String, Long> references = new TreeMap<>();
         references.put("dossier_id", dossier.getId());
         references.put("annonce_id", annonce.getId());
+        // Créée avec l'annonce : marquée au lieu d'être insérée.
+        assertThat(
+                        jdbc.update(
+                                "UPDATE annonce_analysis SET ai_score_details = ? WHERE annonce_id"
+                                        + " = ?",
+                                MARK,
+                                annonce.getId()))
+                .isEqualTo(1);
         MarkedRows rows =
                 new MarkedRows(jdbc, entityManager, ORG_A, MARK, references)
+                        .known("annonce_analysis", annonce.getId())
                         .known("dossier", dossier.getId())
                         .known("annonce", annonce.getId())
                         .known("appointment", appointmentId);

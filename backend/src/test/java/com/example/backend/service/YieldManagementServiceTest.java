@@ -28,6 +28,8 @@ class YieldManagementServiceTest {
 
     @Mock private LeadActivityRepository leadActivityRepository;
 
+    @Mock private com.example.backend.brain.AnnonceAnalysisService analyses;
+
     @InjectMocks private YieldManagementService yieldManagementService;
 
     @Test
@@ -78,10 +80,9 @@ class YieldManagementServiceTest {
         yieldManagementService.evaluateYield();
 
         // Assert
-        verify(annonceRepository, times(1)).save(annonce);
+        verify(annonceRepository, never()).save(annonce);
         assertThat(annonce.getPrice().intValue()).isEqualTo(200000); // Price shouldn't change
-        assertThat(annonce.getAiScoreDetails())
-                .contains("Yield Management: Faible intérêt après 30 jours");
+        verify(analyses).update(eq(2L), any());
     }
 
     @Test
