@@ -171,8 +171,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--ds-primary-hl);
-  color: var(--ds-primary-active);
+  /* marine-light sur marine-hl : au moins 6:1 en clair comme en sombre. */
+  background: var(--ds-marine-hl);
+  color: var(--ds-marine-light);
   font-family: var(--ds-font-display);
   font-size: 13px;
   font-weight: 700;

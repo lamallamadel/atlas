@@ -157,7 +157,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
     .ct-table a { font-weight: 600; color: var(--ds-text); text-decoration: none; }
     .ct-table a:hover { color: var(--ds-marine); text-decoration: underline; }
     .ct-person { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
-    .ct-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ds-marine-hl); color: var(--ds-marine); font-family: var(--ds-font-display); font-weight: 700; font-size: 11px; }
+    .ct-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ds-marine-hl); color: var(--ds-marine-light); font-family: var(--ds-font-display); font-weight: 700; font-size: 11px; }
     .ct-muted { color: var(--ds-text-muted); }
     .ct-nowrap { white-space: nowrap; }
     .ct-break { overflow-wrap: anywhere; }
