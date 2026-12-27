@@ -34,6 +34,11 @@ public class UserPreferencesEntity extends BaseEntity {
     @Column(name = "general_preferences", columnDefinition = "jsonb")
     private Map<String, Object> generalPreferences;
 
+    /** Réglages par catégorie : ui, notifications, formats, shortcuts. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "preferences", columnDefinition = "jsonb")
+    private Map<String, Object> preferences;
+
     @Column(name = "theme", length = 50)
     private String theme;
 
@@ -85,6 +90,14 @@ public class UserPreferencesEntity extends BaseEntity {
 
     public void setGeneralPreferences(Map<String, Object> generalPreferences) {
         this.generalPreferences = generalPreferences;
+    }
+
+    public Map<String, Object> getPreferences() {
+        return preferences;
+    }
+
+    public void setPreferences(Map<String, Object> preferences) {
+        this.preferences = preferences;
     }
 
     public String getTheme() {

@@ -374,7 +374,7 @@ Exemples:
 - `INTEGRATION_SCOPE` : `USER` (connexion personnelle), `ORG` (connexion d'agence).
 - Clé d'option existante : `addon.integrations` (dans le code, jamais vérifiée à ce jour).
 
-> **Code (2026-12-15)** : l'agenda utilise encore `calendar_connection.status` avec `CONNECTED` et `RECONNECT` ; ces valeurs deviennent `CONNECTEE` et `A_RECONNECTER` à la reprise par le socle.
+> **Code** : l'agenda utilise ces valeurs depuis la reprise par le socle (V208) ; l'ancienne table `calendar_connection` est supprimée (V240).
 
 ## 11 ter) Comptabilité de l'agence (TO-BE, SF-25)
 

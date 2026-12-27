@@ -3,12 +3,10 @@ package com.example.backend.service;
 import com.example.backend.dto.UserLocalePreferenceDto;
 import com.example.backend.dto.UserPreferencesDTO;
 import com.example.backend.entity.OrganizationSettings;
-import com.example.backend.entity.UserPreferences;
 import com.example.backend.entity.UserPreferencesEntity;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.SystemConfigRepository;
 import com.example.backend.repository.UserPreferencesRepository;
-import com.example.backend.repository.UserPreferencesV2Repository;
 import com.example.backend.util.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Inheritance Logic: System defaults <- Organization settings <- User preferences User
  * preferences override organization, which overrides system defaults
  *
- * <p>Caching: - Cache key: userId:category - TTL: 30 minutes (configured in CacheConfig) -
+ * <p>Caching: - Cache key: orgId:userId:category - TTL: 30 minutes (configured in CacheConfig) -
  * Eviction: automatic on set/reset operations
  *
  * <p>Audit Trail: - Captured by AuditAspect for set/reset operations - Includes before/after
@@ -63,7 +61,6 @@ public class UserPreferencesService {
     private static final String CATEGORY_SHORTCUTS = "shortcuts";
 
     private final UserPreferencesRepository userPreferencesRepository;
-    private final UserPreferencesV2Repository userPreferencesV2Repository;
     private final OrganizationSettingsRepository organizationSettingsRepository;
     private final SystemConfigRepository systemConfigRepository;
     private final ObjectMapper objectMapper;
@@ -71,12 +68,10 @@ public class UserPreferencesService {
 
     public UserPreferencesService(
             UserPreferencesRepository userPreferencesRepository,
-            UserPreferencesV2Repository userPreferencesV2Repository,
             OrganizationSettingsRepository organizationSettingsRepository,
             SystemConfigRepository systemConfigRepository,
             ObjectMapper objectMapper) {
         this.userPreferencesRepository = userPreferencesRepository;
-        this.userPreferencesV2Repository = userPreferencesV2Repository;
         this.organizationSettingsRepository = organizationSettingsRepository;
         this.systemConfigRepository = systemConfigRepository;
         this.objectMapper = objectMapper;
@@ -240,7 +235,10 @@ public class UserPreferencesService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = CACHE_NAME, key = "#userId + ':' + #category")
+    @Cacheable(
+            value = CACHE_NAME,
+            key =
+                    "T(com.example.backend.util.TenantContext).getOrgId() + ':' + #userId + ':' + #category")
     public Map<String, Object> getPreferencesByCategory(String userId, String category) {
         logger.debug("Getting preferences for userId={}, category={}", userId, category);
 
@@ -262,7 +260,7 @@ public class UserPreferencesService {
     }
 
     @Transactional
-    @CacheEvict(value = CACHE_NAME, key = "#userId + ':' + #category")
+    @CacheEvict(value = CACHE_NAME, allEntries = true)
     public Map<String, Object> setPreferencesByCategory(
             String userId, String category, Map<String, Object> preferences) {
         logger.debug("Setting preferences for userId={}, category={}", userId, category);
@@ -270,50 +268,36 @@ public class UserPreferencesService {
         validateCategory(category);
         validatePreferences(category, preferences);
 
-        UserPreferences userPreferences =
-                userPreferencesV2Repository
-                        .findByUserId(userId)
-                        .orElseGet(
-                                () -> {
-                                    UserPreferences newPrefs = new UserPreferences();
-                                    newPrefs.setUserId(userId);
-                                    newPrefs.setPreferences(new HashMap<>());
-                                    return newPrefs;
-                                });
-
-        Map<String, Object> allPreferences = userPreferences.getPreferences();
-        if (allPreferences == null) {
-            allPreferences = new HashMap<>();
+        UserPreferencesEntity entity = ownRow(userId);
+        Map<String, Object> all = new HashMap<>();
+        if (entity.getPreferences() != null) {
+            all.putAll(entity.getPreferences());
         }
-
-        allPreferences.put(category, preferences);
-        userPreferences.setPreferences(allPreferences);
-
-        UserPreferences saved = userPreferencesV2Repository.save(userPreferences);
+        all.put(category, preferences);
+        entity.setPreferences(all);
+        userPreferencesRepository.save(entity);
 
         logger.info("Preferences saved for userId={}, category={}", userId, category);
 
-        return extractCategory(saved.getPreferences(), category);
+        return extractCategory(all, category);
     }
 
     @Transactional
-    @CacheEvict(value = CACHE_NAME, key = "#userId + ':' + #category")
+    @CacheEvict(value = CACHE_NAME, allEntries = true)
     public Map<String, Object> resetPreferencesByCategory(String userId, String category) {
         logger.debug("Resetting preferences for userId={}, category={}", userId, category);
 
         validateCategory(category);
 
-        Optional<UserPreferences> optionalPrefs = userPreferencesV2Repository.findByUserId(userId);
-        if (optionalPrefs.isPresent()) {
-            UserPreferences userPreferences = optionalPrefs.get();
-            Map<String, Object> allPreferences = userPreferences.getPreferences();
-
-            if (allPreferences != null) {
-                allPreferences.remove(category);
-                userPreferences.setPreferences(allPreferences);
-                userPreferencesV2Repository.save(userPreferences);
-            }
-        }
+        findRow(userId)
+                .filter(entity -> entity.getPreferences() != null)
+                .ifPresent(
+                        entity -> {
+                            Map<String, Object> all = new HashMap<>(entity.getPreferences());
+                            all.remove(category);
+                            entity.setPreferences(all);
+                            userPreferencesRepository.save(entity);
+                        });
 
         Map<String, Object> orgPrefs = getOrganizationPreferencesMap();
         Map<String, Object> systemPrefs = getSystemPreferencesMap();
@@ -328,7 +312,9 @@ public class UserPreferencesService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = CACHE_NAME, key = "#userId + ':all'")
+    @Cacheable(
+            value = CACHE_NAME,
+            key = "T(com.example.backend.util.TenantContext).getOrgId() + ':' + #userId + ':all'")
     public Map<String, Object> getAllPreferences(String userId) {
         logger.debug("Getting all preferences for userId={}", userId);
 
@@ -361,10 +347,13 @@ public class UserPreferencesService {
     public Map<String, Object> resetAllPreferences(String userId) {
         logger.debug("Resetting all preferences for userId={}", userId);
 
-        Optional<UserPreferences> optionalPrefs = userPreferencesV2Repository.findByUserId(userId);
-        if (optionalPrefs.isPresent()) {
-            userPreferencesV2Repository.delete(optionalPrefs.get());
-        }
+        // La ligne garde aussi le tableau de bord et les visites guidées : elle reste.
+        findRow(userId)
+                .ifPresent(
+                        entity -> {
+                            entity.setPreferences(null);
+                            userPreferencesRepository.save(entity);
+                        });
 
         Map<String, Object> orgPrefs = getOrganizationPreferencesMap();
         Map<String, Object> systemPrefs = getSystemPreferencesMap();
@@ -448,11 +437,23 @@ public class UserPreferencesService {
         }
     }
 
+    private Optional<UserPreferencesEntity> findRow(String userId) {
+        return userPreferencesRepository.findByUserIdAndOrgId(userId, TenantContext.getOrgId());
+    }
+
+    private UserPreferencesEntity ownRow(String userId) {
+        return findRow(userId)
+                .orElseGet(
+                        () -> {
+                            UserPreferencesEntity entity = new UserPreferencesEntity();
+                            entity.setUserId(userId);
+                            entity.setOrgId(TenantContext.getOrgId());
+                            return entity;
+                        });
+    }
+
     private Map<String, Object> getUserPreferencesMap(String userId) {
-        return userPreferencesV2Repository
-                .findByUserId(userId)
-                .map(UserPreferences::getPreferences)
-                .orElse(new HashMap<>());
+        return findRow(userId).map(UserPreferencesEntity::getPreferences).orElse(new HashMap<>());
     }
 
     private Map<String, Object> getOrganizationPreferencesMap() {

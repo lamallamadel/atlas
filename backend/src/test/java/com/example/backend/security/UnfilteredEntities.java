@@ -48,6 +48,10 @@ final class UnfilteredEntities {
                 Kind.THROUGH_DOSSIER,
                 "lead_activity : lecture après le dossier filtré (lot T4)");
 
+        add(
+                "AnnonceAnalysis",
+                Kind.AGENCY_DATA,
+                "écrite par AnnonceAnalysisService, lue à travers l'annonce filtrée");
         add("DataExportRequestEntity", Kind.AGENCY_DATA, "DataExportController.ownExport (lot T4)");
         add(
                 "WebhookSubscriptionEntity",
@@ -169,7 +173,6 @@ final class UnfilteredEntities {
                 "UserPreferencesEntity",
                 Kind.KEYED_BY_ORG_OR_USER,
                 "lot T2 : ses préférences seulement");
-        add("UserPreferences", Kind.KEYED_BY_ORG_OR_USER, "préférences v2, par utilisateur");
         add("TenantOnboardingEntity", Kind.KEYED_BY_ORG_OR_USER, "agence et utilisateur du jeton");
         add("PhoneVerificationEntity", Kind.GLOBAL, "inscription d'un propriétaire, par numéro");
         add("PortalAlertEntity", Kind.GLOBAL, "alertes des visiteurs du portail, par numéro");

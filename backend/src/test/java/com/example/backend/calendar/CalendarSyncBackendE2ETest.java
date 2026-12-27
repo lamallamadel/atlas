@@ -296,7 +296,6 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                 .doesNotContain("at-secret-123");
         // 13 h – 14 h UTC, rangé à l'heure de Casablanca. Le décalage vient des règles du fuseau
         // (UTC+1, puis UTC+0 depuis fin 2026 selon la tzdb 2026e) : il n'est pas écrit en dur.
-        // (lu par Hibernate : le JDBC brut compte en UTC, cf. hibernate.jdbc.time_zone)
         int expectedHour =
                 LocalDate.now()
                         .plusDays(1)

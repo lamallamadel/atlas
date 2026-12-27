@@ -66,7 +66,7 @@ Une transition inexistante depuis le statut courant répond 409 ; une transition
 | R-ANN-04 | Import | `ListingImportService` |
 | R-ANN-05 | Diffusion | `SyndicationService`, `GET /api/public/v1/syndication/{mubawab,avito}` |
 | R-ANN-06 | Acquéreurs compatibles | `ReverseMatchingService` |
-| R-ANN-07 | Signaux à vérifier et leur validation | `TrustSignals`, colonne `annonce.to_check` |
+| R-ANN-07 | Signaux à vérifier et leur validation | `TrustSignals`, colonne `annonce_analysis.to_check` |
 | R-ANN-08 | Aide à la saisie | `ListingAssistService`, brain `fraud/`, `dupli/`, `vision/` |
 | R-ANN-09 | Ce qu'il reste à faire | `ListingWorkService`, `utils/listing-todo.ts` |
 

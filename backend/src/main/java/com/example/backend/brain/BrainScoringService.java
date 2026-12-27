@@ -1,5 +1,7 @@
 package com.example.backend.brain;
 
+import com.example.backend.entity.AnnonceAnalysis;
+import java.util.function.Consumer;
 import com.example.backend.brain.dto.BienScoreRequest;
 import com.example.backend.brain.dto.DoublonResultDto;
 import com.example.backend.brain.dto.DupliAnnonceDto;
@@ -29,13 +31,16 @@ public class BrainScoringService {
 
     private final BrainClientService brainClientService;
     private final AnnonceRepository annonceRepository;
+    private final AnnonceAnalysisService analyses;
     private final ObjectMapper objectMapper;
     private org.springframework.cache.CacheManager cacheManager;
 
     public BrainScoringService(
             BrainClientService brainClientService,
             AnnonceRepository annonceRepository,
+            AnnonceAnalysisService analyses,
             ObjectMapper objectMapper) {
+        this.analyses = analyses;
         this.brainClientService = brainClientService;
         this.annonceRepository = annonceRepository;
         this.objectMapper = objectMapper;
@@ -47,8 +52,8 @@ public class BrainScoringService {
     }
 
     /** La fiche lue pendant le calcul est en cache sans ces résultats : on la retire. */
-    private void save(Annonce annonce) {
-        annonceRepository.save(annonce);
+    private void save(Annonce annonce, Consumer<AnnonceAnalysis> change) {
+        analyses.update(annonce.getId(), change);
         Runnable evict =
                 () -> {
                     org.springframework.cache.Cache cache =
@@ -92,19 +97,23 @@ public class BrainScoringService {
                     .scoreAnnonce(req)
                     .ifPresent(
                             result -> {
-                                annonce.setAiScore(result.getScore());
-                                if (result.getDetails() != null) {
-                                    try {
-                                        annonce.setAiScoreDetails(
-                                                objectMapper.writeValueAsString(
-                                                        result.getDetails()));
-                                    } catch (JsonProcessingException e) {
-                                        log.warn(
-                                                "Could not serialize score details for annonce {}",
-                                                annonceId);
-                                    }
-                                }
-                                save(annonce);
+                                save(
+                                        annonce,
+                                        row -> {
+                                            row.setScore(result.getScore());
+                                            if (result.getDetails() == null) {
+                                                return;
+                                            }
+                                            try {
+                                                row.setScoreDetails(
+                                                        objectMapper.writeValueAsString(
+                                                                result.getDetails()));
+                                            } catch (JsonProcessingException e) {
+                                                log.warn(
+                                                        "Could not serialize score details for annonce {}",
+                                                        annonceId);
+                                            }
+                                        });
                                 log.info(
                                         "AI score for annonce {}: {}/100",
                                         annonceId,
@@ -155,10 +164,8 @@ public class BrainScoringService {
             brainClientService
                     .tryDetectDuplicates(dupliDtos)
                     .ifPresent(
-                            doublons -> {
-                                applyDuplicateResult(annonce, doublons);
-                                save(annonce);
-                            });
+                            doublons ->
+                                    save(annonce, row -> applyDuplicateResult(row, doublons)));
         } catch (Exception e) {
             log.warn("Failed to check duplicates for annonce {}: {}", annonceId, e.getMessage());
         }
@@ -186,13 +193,15 @@ public class BrainScoringService {
                     .analyzeFraud(req)
                     .ifPresent(
                             result -> {
-                                annonce.setFraudScore(result.getScoreFraude());
-                                annonce.setFraudStatut(result.getStatut());
-                                annonce.setFraudAlertes(
-                                        result.getAlertes() != null
-                                                ? result.getAlertes()
-                                                : List.of());
-                                save(annonce);
+                                save(
+                                        annonce,
+                                        row ->
+                                                row.setFraud(
+                                                        result.getScoreFraude(),
+                                                        result.getStatut(),
+                                                        result.getAlertes() != null
+                                                                ? result.getAlertes()
+                                                                : List.of()));
                                 log.info(
                                         "Fraud analysis for annonce {}: {} (score: {})",
                                         annonceId,
@@ -209,26 +218,22 @@ public class BrainScoringService {
      * efface le marquage s'il n'y en a plus (l'annonce a pu être modifiée depuis). Ne touche pas
      * aux champs de fraude : les deux analyses tournent en parallèle et restent indépendantes.
      */
-    static void applyDuplicateResult(Annonce annonce, List<DoublonResultDto> doublons) {
-        Long id = annonce.getId();
+    static void applyDuplicateResult(AnnonceAnalysis row, List<DoublonResultDto> doublons) {
+        Long id = row.getAnnonceId();
         Optional<DoublonResultDto> best =
                 doublons.stream()
                         .filter(d -> id.equals(d.getAnnonce1()) || id.equals(d.getAnnonce2()))
                         .max(Comparator.comparingDouble(DoublonResultDto::getSimilarite));
 
         if (best.isEmpty()) {
-            annonce.setDuplicateOfId(null);
-            annonce.setDuplicateSimilarity(null);
-            annonce.setDuplicateStatut(null);
+            row.clearDuplicate();
             return;
         }
 
         DoublonResultDto doublon = best.get();
         Long otherId =
                 id.equals(doublon.getAnnonce1()) ? doublon.getAnnonce2() : doublon.getAnnonce1();
-        annonce.setDuplicateOfId(otherId);
-        annonce.setDuplicateSimilarity(doublon.getSimilarite());
-        annonce.setDuplicateStatut(doublon.getStatut());
+        row.setDuplicate(otherId, doublon.getSimilarite(), doublon.getStatut());
         log.info(
                 "Duplicate detected for annonce {}: annonce {} (similarity={}, status={})",
                 id,

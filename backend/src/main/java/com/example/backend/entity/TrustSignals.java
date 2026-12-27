@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.entity.enums.AnnonceStatus;
 import java.util.Map;
 import java.util.Objects;
 
@@ -10,12 +11,42 @@ public final class TrustSignals {
 
     private TrustSignals() {}
 
+    private record Signals(String fraudStatut, Long duplicateOfId, String duplicateStatut) {
+        boolean fraud() {
+            return "SUSPECT".equals(fraudStatut) || "FRAUDULEUX".equals(fraudStatut);
+        }
+
+        boolean duplicate() {
+            return duplicateStatut != null && duplicateOfId != null;
+        }
+    }
+
+    private static Signals of(Annonce a) {
+        return new Signals(a.getFraudStatut(), a.getDuplicateOfId(), a.getDuplicateStatut());
+    }
+
     public static boolean fraud(Annonce a) {
-        return "SUSPECT".equals(a.getFraudStatut()) || "FRAUDULEUX".equals(a.getFraudStatut());
+        return of(a).fraud();
     }
 
     public static boolean duplicate(Annonce a) {
-        return a.getDuplicateStatut() != null && a.getDuplicateOfId() != null;
+        return of(a).duplicate();
+    }
+
+    /** Valeur de {@code to_check} : une annonce archivée n'est plus à vérifier. */
+    static boolean toCheck(Annonce a) {
+        return toCheck(a, of(a));
+    }
+
+    /** Même règle, avec des résultats d'analyse que l'annonce ne porte pas encore. */
+    public static boolean toCheck(Annonce a, AnnonceAnalysis row) {
+        return toCheck(
+                a,
+                new Signals(row.getFraudStatut(), row.getDuplicateOfId(), row.getDuplicateStatut()));
+    }
+
+    private static boolean toCheck(Annonce a, Signals s) {
+        return a.getStatus() != AnnonceStatus.ARCHIVED && unreviewed(a, s);
     }
 
     public static boolean any(Annonce a) {
@@ -33,7 +64,11 @@ public final class TrustSignals {
      * un autre doublon ou un risque devenu plus fort redemande une vérification.
      */
     public static boolean unreviewed(Annonce a) {
-        if (!any(a)) {
+        return unreviewed(a, of(a));
+    }
+
+    private static boolean unreviewed(Annonce a, Signals s) {
+        if (!s.fraud() && !s.duplicate()) {
             return false;
         }
         Map<String, Object> o = override(a);
@@ -41,17 +76,17 @@ public final class TrustSignals {
             return true;
         }
         boolean duplicateSeen =
-                !duplicate(a)
-                        || (Objects.equals(asLong(o.get("duplicateOfId")), a.getDuplicateOfId())
+                !s.duplicate()
+                        || (Objects.equals(asLong(o.get("duplicateOfId")), s.duplicateOfId())
                                 && atLeast(
                                         o.get("duplicateStatut"),
-                                        a.getDuplicateStatut(),
+                                        s.duplicateStatut(),
                                         "DOUBLON_CERTAIN"));
         boolean fraudSeen =
-                !fraud(a)
+                !s.fraud()
                         || (o.get("fraudStatut") != null
                                 && !"SAIN".equals(o.get("fraudStatut"))
-                                && atLeast(o.get("fraudStatut"), a.getFraudStatut(), "FRAUDULEUX"));
+                                && atLeast(o.get("fraudStatut"), s.fraudStatut(), "FRAUDULEUX"));
         return !(duplicateSeen && fraudSeen);
     }
 

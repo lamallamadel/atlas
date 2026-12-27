@@ -17,14 +17,14 @@ spring:
     password: ""
 
   jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
+    database-platform: com.example.backend.support.ZonedH2Dialect
     hibernate:
       ddl-auto: validate
     defer-datasource-initialization: false
     show-sql: false
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.H2Dialect
+        dialect: com.example.backend.support.ZonedH2Dialect
         format_sql: false
 
   flyway:

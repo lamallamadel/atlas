@@ -16,7 +16,6 @@ import com.example.backend.repository.DossierRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -161,11 +160,11 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
                 subject);
     }
 
-    /** Fait comme si le délai avant le prochain essai était écoulé (dates en UTC en base). */
+    /** Fait comme si le délai avant le prochain essai était écoulé. */
     private void dueNow() {
         jdbc.update(
                 "UPDATE accounting_outbox SET next_attempt_at = ? WHERE org_id = ?",
-                LocalDateTime.now(ZoneOffset.UTC).minusSeconds(1),
+                LocalDateTime.now().minusSeconds(1),
                 ORG);
     }
 
@@ -326,12 +325,13 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
         assertThat(op("PARTNER", party, "attempts")).isEqualTo("1");
         LocalDateTime next =
                 jdbc.queryForObject(
-                        "SELECT next_attempt_at FROM accounting_outbox WHERE org_id = ? AND"
-                                + " operation = 'PARTNER'",
-                        LocalDateTime.class,
-                        ORG);
+                                "SELECT next_attempt_at FROM accounting_outbox WHERE org_id = ? AND"
+                                        + " operation = 'PARTNER'",
+                                java.sql.Timestamp.class,
+                                ORG)
+                        .toLocalDateTime();
         // Odoo a demandé 120 s : plus que les 30 s du premier délai.
-        assertThat(next).isAfter(LocalDateTime.now(ZoneOffset.UTC).plusSeconds(100));
+        assertThat(next).isAfter(LocalDateTime.now().plusSeconds(100));
         assertThat(worker.drain(connection)).isZero();
 
         for (int i = 0; i < 7; i++) {
@@ -406,7 +406,7 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
         validate(id).andExpect(status().isOk());
         jdbc.update(
                 "UPDATE accounting_sync_log SET created_at = ? WHERE org_id = ?",
-                LocalDateTime.now(ZoneOffset.UTC).minusMonths(25),
+                LocalDateTime.now().minusMonths(25),
                 ORG);
         assertThat(worker.purgeOldMessages()).isPositive();
         assertThat(

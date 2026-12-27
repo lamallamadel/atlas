@@ -13,7 +13,6 @@ import com.example.backend.utils.BackendE2ETestDataBuilder;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -185,7 +184,7 @@ class AgencyFeedbackBackendE2ETest extends BaseBackendE2ETest {
         prompt(A, "ADMIN").andExpect(jsonPath("$.due").value(false));
         jdbc.update(
                 "UPDATE agency_feedback SET dismissed_until = ? WHERE org_id = ?",
-                LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1),
+                LocalDateTime.now().minusMinutes(1),
                 A);
         sync();
         prompt(A, "ADMIN").andExpect(jsonPath("$.due").value(true));

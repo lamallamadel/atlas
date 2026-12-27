@@ -12,10 +12,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.AnnonceAnalysis;
 import com.example.backend.entity.AnnonceMedia;
 import com.example.backend.repository.AnnonceMediaRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.service.AnnonceMediaService;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +34,14 @@ import org.mockito.quality.Strictness;
 class VisionAnalysisWorkerTest {
 
     @Mock private AnnonceRepository annonceRepository;
+    private final AnnonceAnalysis row = new AnnonceAnalysis(1L);
+    private final AnnonceAnalysisService analyses =
+            new AnnonceAnalysisService(null) {
+                @Override
+                public void update(Long annonceId, Consumer<AnnonceAnalysis> change) {
+                    change.accept(row);
+                }
+            };
     @Mock private AnnonceMediaRepository mediaRepository;
     @Mock private AnnonceMediaService mediaService;
     @Mock private BrainVisionClient visionClient;
@@ -43,7 +53,12 @@ class VisionAnalysisWorkerTest {
     void setUp() {
         worker =
                 new VisionAnalysisWorker(
-                        annonceRepository, mediaRepository, mediaService, visionClient, null);
+                        annonceRepository,
+                        analyses,
+                        mediaRepository,
+                        mediaService,
+                        visionClient,
+                        null);
         annonce = new Annonce();
         annonce.setId(1L);
         annonce.setOrgId("org-1");
@@ -102,8 +117,8 @@ class VisionAnalysisWorkerTest {
         assertThat(link.getAnalysisStatus()).isEqualTo(AnnonceMedia.STATUS_DONE);
 
         verify(visionClient).buildProfile(anyList(), anyMap(), eq(List.of("fr")));
-        assertThat(annonce.getAiVisionResult()).containsKey("descriptions");
-        assertThat(annonce.getAiVisionUpdatedAt()).isNotNull();
+        assertThat(row.getAiVisionResult()).containsKey("descriptions");
+        assertThat(row.getAiVisionUpdatedAt()).isNotNull();
     }
 
     @Test
@@ -123,7 +138,7 @@ class VisionAnalysisWorkerTest {
         assertThat(b.getAnalysisStatus()).isEqualTo(AnnonceMedia.STATUS_FAILED);
         assertThat(b.getAnalysisError()).isEqualTo("Aucun moteur");
         verify(visionClient, never()).buildProfile(anyList(), anyMap(), anyList());
-        verify(annonceRepository, never()).save(any());
+        assertThat(row.getAiVisionResult()).isNull();
     }
 
     @Test

@@ -146,6 +146,8 @@ final class MarkedRows {
             Object value;
             if (overrides.containsKey(name)) {
                 value = overrides.get(name);
+            } else if (name.equals("status") && STATES.containsKey(table)) {
+                value = STATES.get(table);
             } else if (name.equals("id")) {
                 value = id;
             } else if (name.equals("suspended_at") || name.equals("platform_held_at")) {
@@ -188,6 +190,18 @@ final class MarkedRows {
         seeded.put(table, id);
         return id;
     }
+
+    /** États contrôlés par la base (V243) : le marqueur y serait refusé. */
+    private static final Map<String, String> STATES =
+            Map.of(
+                    "agency_invoice", "OPEN",
+                    "fee_invoice_request", "DRAFT",
+                    "fee_payment", "RECORDED",
+                    "mandate", "MANDATE_ACTIVE",
+                    "mandate_request", "MREQ_OPEN",
+                    "mandate_proposal", "MPROP_SENT",
+                    "mandate_offer", "OFFER_PENDING",
+                    "signature_request", "PENDING");
 
     /** Valeurs propres à une table (contraintes d'énumération). */
     static final Map<String, Map<String, Object>> OVERRIDES =

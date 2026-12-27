@@ -240,7 +240,7 @@ public class PeopleService {
     }
 
     private static LocalDateTime time(Object v) {
-        return v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) v;
+        return com.example.backend.util.DbTime.fromDb(v);
     }
 
     private final DossierRepository dossiers;

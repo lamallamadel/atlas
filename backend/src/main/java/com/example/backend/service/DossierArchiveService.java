@@ -5,9 +5,7 @@ import com.example.backend.repository.DossierRepository;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
-import java.util.Calendar;
 import java.util.List;
-import java.util.TimeZone;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,13 +49,8 @@ public class DossierArchiveService {
                                 rs.getLong("id"),
                                 rs.getString("lead_name"),
                                 rs.getString("case_type"),
-                                rs.getTimestamp("archived_at", utc()).toLocalDateTime()),
+                                rs.getTimestamp("archived_at").toLocalDateTime()),
                 TenantContext.getOrgId());
-    }
-
-    /** Hibernate écrit les dates en UTC (hibernate.jdbc.time_zone). */
-    private static Calendar utc() {
-        return Calendar.getInstance(TimeZone.getTimeZone("UTC"));
     }
 
     @CacheEvict(

@@ -3,16 +3,16 @@ package com.example.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.example.backend.entity.UserPreferences;
+import com.example.backend.entity.UserPreferencesEntity;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.SystemConfigRepository;
 import com.example.backend.repository.UserPreferencesRepository;
-import com.example.backend.repository.UserPreferencesV2Repository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +23,9 @@ import org.junit.jupiter.api.Test;
 /** Les préférences enregistrées par catégorie sont contrôlées par un schéma JSON. */
 class UserPreferencesValidationTest {
 
-    private final UserPreferencesV2Repository repository = mock(UserPreferencesV2Repository.class);
+    private final UserPreferencesRepository repository = mock(UserPreferencesRepository.class);
     private final UserPreferencesService service =
             new UserPreferencesService(
-                    mock(UserPreferencesRepository.class),
                     repository,
                     mock(OrganizationSettingsRepository.class),
                     mock(SystemConfigRepository.class),
@@ -34,8 +33,8 @@ class UserPreferencesValidationTest {
 
     @BeforeEach
     void setUp() {
-        when(repository.findByUserId("u")).thenReturn(Optional.empty());
-        when(repository.save(any(UserPreferences.class))).thenAnswer(call -> call.getArgument(0));
+        when(repository.findByUserIdAndOrgId(eq("u"), any())).thenReturn(Optional.empty());
+        when(repository.save(any(UserPreferencesEntity.class))).thenAnswer(call -> call.getArgument(0));
     }
 
     @Test

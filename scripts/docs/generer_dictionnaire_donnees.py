@@ -64,7 +64,7 @@ for f in files:
                     cols.append(first)
             tables[t] = {"created": v + folder, "cols": cols, "changed": [], "dropped": None}
             continue
-        m = re.match(r"drop\s+table\s+(?:if\s+exists\s+)?([\w.\", ]+)", s, re.I)
+        m = re.match(r"drop\s+table\s+(?:if\s+exists\s+)?([\w.\", ]+?)(?:\s+(?:cascade|restrict))?\s*$", s, re.I)
         if m:
             for t in [name(x) for x in m.group(1).split(",")]:
                 if t in tables:

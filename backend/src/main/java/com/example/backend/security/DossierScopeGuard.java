@@ -24,7 +24,6 @@ import com.example.backend.entity.MLPrediction;
 import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.OutboundMessageEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
-import com.example.backend.entity.ScheduledWorkflowAction;
 import com.example.backend.entity.SignatureRequestEntity;
 import com.example.backend.entity.TaskEntity;
 import com.example.backend.entity.VisitProposalEntity;
@@ -95,7 +94,6 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     MessageEntity.class,
                     OutboundMessageEntity.class,
                     PartiePrenanteEntity.class,
-                    ScheduledWorkflowAction.class,
                     SignatureRequestEntity.class,
                     TaskEntity.class,
                     VisitProposalEntity.class,

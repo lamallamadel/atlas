@@ -10,11 +10,13 @@ import static org.mockito.Mockito.when;
 import com.example.backend.brain.dto.DoublonResultDto;
 import com.example.backend.brain.dto.FraudResponse;
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.AnnonceAnalysis;
 import com.example.backend.repository.AnnonceRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,12 +29,28 @@ class BrainScoringServiceTest {
     @Mock private BrainClientService brainClientService;
     @Mock private AnnonceRepository annonceRepository;
 
+    /** Ligne d'analyse de l'annonce 10, et nombre d'écritures. */
+    private final AnnonceAnalysis row = new AnnonceAnalysis(10L);
+
+    private int writes;
+
+    private final AnnonceAnalysisService analyses =
+            new AnnonceAnalysisService(null) {
+                @Override
+                public void update(Long annonceId, Consumer<AnnonceAnalysis> change) {
+                    assertThat(annonceId).isEqualTo(10L);
+                    writes++;
+                    change.accept(row);
+                }
+            };
+
     private BrainScoringService service;
 
     @BeforeEach
     void setUp() {
         service =
-                new BrainScoringService(brainClientService, annonceRepository, new ObjectMapper());
+                new BrainScoringService(
+                        brainClientService, annonceRepository, analyses, new ObjectMapper());
     }
 
     private static Annonce annonce(long id) {
@@ -55,53 +73,45 @@ class BrainScoringServiceTest {
 
     @Test
     void applyDuplicateResult_keepsClosestDuplicate() {
-        Annonce a = annonce(10);
-
         BrainScoringService.applyDuplicateResult(
-                a,
+                row,
                 List.of(
                         doublon(10, 3, 88.0, "DOUBLON_PROBABLE"),
                         doublon(7, 10, 97.5, "DOUBLON_CERTAIN"),
                         doublon(3, 7, 99.0, "DOUBLON_CERTAIN"))); // ne concerne pas l'annonce 10
 
-        assertThat(a.getDuplicateOfId()).isEqualTo(7L);
-        assertThat(a.getDuplicateSimilarity()).isEqualTo(97.5);
-        assertThat(a.getDuplicateStatut()).isEqualTo("DOUBLON_CERTAIN");
+        assertThat(row.getDuplicateOfId()).isEqualTo(7L);
+        assertThat(row.getDuplicateSimilarity()).isEqualTo(97.5);
+        assertThat(row.getDuplicateStatut()).isEqualTo("DOUBLON_CERTAIN");
     }
 
     @Test
     void applyDuplicateResult_clearsFlagWhenNoLongerDuplicate() {
-        Annonce a = annonce(10);
-        a.setDuplicateOfId(7L);
-        a.setDuplicateSimilarity(97.5);
-        a.setDuplicateStatut("DOUBLON_CERTAIN");
+        row.setDuplicate(7L, 97.5, "DOUBLON_CERTAIN");
 
         BrainScoringService.applyDuplicateResult(
-                a, List.of(doublon(3, 7, 99.0, "DOUBLON_CERTAIN")));
+                row, List.of(doublon(3, 7, 99.0, "DOUBLON_CERTAIN")));
 
-        assertThat(a.getDuplicateOfId()).isNull();
-        assertThat(a.getDuplicateSimilarity()).isNull();
-        assertThat(a.getDuplicateStatut()).isNull();
+        assertThat(row.getDuplicateOfId()).isNull();
+        assertThat(row.getDuplicateSimilarity()).isNull();
+        assertThat(row.getDuplicateStatut()).isNull();
     }
 
     @Test
     void applyDuplicateResult_doesNotTouchFraudFields() {
-        Annonce a = annonce(10);
-        a.setFraudStatut("SAIN");
-        a.setFraudScore(5);
+        row.setFraud(5, "SAIN", List.of());
 
         BrainScoringService.applyDuplicateResult(
-                a, List.of(doublon(10, 7, 97.5, "DOUBLON_CERTAIN")));
+                row, List.of(doublon(10, 7, 97.5, "DOUBLON_CERTAIN")));
 
-        assertThat(a.getFraudStatut()).isEqualTo("SAIN");
-        assertThat(a.getFraudScore()).isEqualTo(5);
+        assertThat(row.getFraudStatut()).isEqualTo("SAIN");
+        assertThat(row.getFraudScore()).isEqualTo(5);
     }
 
     @Test
     void duplicateCheck_brainDown_keepsPreviousResult() {
         Annonce a = annonce(10);
-        a.setDuplicateOfId(7L);
-        a.setDuplicateStatut("DOUBLON_CERTAIN");
+        row.setDuplicate(7L, 97.5, "DOUBLON_CERTAIN");
         when(annonceRepository.findById(10L)).thenReturn(Optional.of(a));
         when(annonceRepository.findTop50ByOrgIdAndStatusNotOrderByCreatedAtDesc(
                         "org-1", com.example.backend.entity.enums.AnnonceStatus.ARCHIVED))
@@ -110,9 +120,9 @@ class BrainScoringServiceTest {
 
         service.triggerDuplicateCheckAsync(10L);
 
-        verify(annonceRepository, never()).save(any());
-        assertThat(a.getDuplicateOfId()).isEqualTo(7L);
-        assertThat(a.getDuplicateStatut()).isEqualTo("DOUBLON_CERTAIN");
+        assertThat(writes).isZero();
+        assertThat(row.getDuplicateOfId()).isEqualTo(7L);
+        assertThat(row.getDuplicateStatut()).isEqualTo("DOUBLON_CERTAIN");
     }
 
     @Test
@@ -127,9 +137,10 @@ class BrainScoringServiceTest {
 
         service.triggerDuplicateCheckAsync(10L);
 
-        verify(annonceRepository).save(a);
-        assertThat(a.getDuplicateOfId()).isEqualTo(7L);
-        assertThat(a.getDuplicateStatut()).isEqualTo("DOUBLON_PROBABLE");
+        verify(annonceRepository, never()).save(any());
+        assertThat(writes).isEqualTo(1);
+        assertThat(row.getDuplicateOfId()).isEqualTo(7L);
+        assertThat(row.getDuplicateStatut()).isEqualTo("DOUBLON_PROBABLE");
     }
 
     @Test
@@ -148,8 +159,9 @@ class BrainScoringServiceTest {
 
         service.triggerFraudAsync(10L);
 
-        verify(annonceRepository).save(a);
-        assertThat(a.getFraudStatut()).isEqualTo("SUSPECT");
-        assertThat(a.getFraudAlertes()).containsExactly("Prix/m² très bas (1000 MAD/m²)");
+        verify(annonceRepository, never()).save(any());
+        assertThat(writes).isEqualTo(1);
+        assertThat(row.getFraudStatut()).isEqualTo("SUSPECT");
+        assertThat(row.getFraudAlertes()).containsExactly("Prix/m² très bas (1000 MAD/m²)");
     }
 }

@@ -18,11 +18,15 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Table(name = "annonce")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
 @EntityListeners(AuditingEntityListener.class)
-// Les analyses IA (score, fraude, doublons) tournent en parallèle et sauvent chacune
-// l'annonce : sans @DynamicUpdate, chaque sauvegarde réécrirait toutes les colonnes
-// et effacerait le résultat des autres analyses.
+// Résultats d'analyse à part (V241) : lus ici, écrits par AnnonceAnalysisService.
+@SecondaryTable(
+        name = Annonce.ANALYSIS,
+        pkJoinColumns = @PrimaryKeyJoinColumn(name = "annonce_id"))
+// Une sauvegarde n'écrit que ses propres colonnes : elle n'efface pas une écriture parallèle.
 @DynamicUpdate
 public class Annonce extends BaseEntity {
+
+    static final String ANALYSIS = "annonce_analysis";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,37 +77,37 @@ public class Annonce extends BaseEntity {
     @Column(name = "meta_json")
     private Map<String, Object> meta = new HashMap<>();
 
-    @Column(name = "ai_score")
+    @Column(table = Annonce.ANALYSIS, name = "ai_score")
     private Integer aiScore;
 
-    @Column(name = "ai_score_details", columnDefinition = "TEXT")
+    @Column(table = Annonce.ANALYSIS, name = "ai_score_details", columnDefinition = "TEXT")
     private String aiScoreDetails;
 
-    @Column(name = "fraud_score")
+    @Column(table = Annonce.ANALYSIS, name = "fraud_score")
     private Integer fraudScore;
 
-    @Column(name = "fraud_statut", length = 20)
+    @Column(table = Annonce.ANALYSIS, name = "fraud_statut", length = 20)
     private String fraudStatut;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "fraud_alertes")
+    @Column(table = Annonce.ANALYSIS, name = "fraud_alertes")
     private List<String> fraudAlertes;
 
-    @Column(name = "duplicate_of_id")
+    @Column(table = Annonce.ANALYSIS, name = "duplicate_of_id")
     private Long duplicateOfId;
 
-    @Column(name = "duplicate_similarity")
+    @Column(table = Annonce.ANALYSIS, name = "duplicate_similarity")
     private Double duplicateSimilarity;
 
-    @Column(name = "duplicate_statut", length = 20)
+    @Column(table = Annonce.ANALYSIS, name = "duplicate_statut", length = 20)
     private String duplicateStatut;
 
     /** Profil issu de l'analyse des photos (pièces, équipements, état…) et description proposée. */
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "ai_vision_result")
+    @Column(table = Annonce.ANALYSIS, name = "ai_vision_result")
     private Map<String, Object> aiVisionResult;
 
-    @Column(name = "ai_vision_updated_at")
+    @Column(table = Annonce.ANALYSIS, name = "ai_vision_updated_at")
     private LocalDateTime aiVisionUpdatedAt;
 
     @Column(name = "virtual_tour_url", length = 1000)
@@ -196,17 +200,17 @@ public class Annonce extends BaseEntity {
      * Doublon ou risque de fraude signalé, que personne n'a encore validé. Tenu par {@link
      * #refreshToCheck()} à chaque enregistrement : jamais écrit à la main.
      */
-    @Column(name = "to_check", nullable = false)
-    private boolean toCheck;
+    @Column(table = Annonce.ANALYSIS, name = "to_check")
+    private Boolean toCheck;
 
     @jakarta.persistence.PrePersist
     @jakarta.persistence.PreUpdate
     void refreshToCheck() {
-        toCheck = status != AnnonceStatus.ARCHIVED && TrustSignals.unreviewed(this);
+        toCheck = TrustSignals.toCheck(this);
     }
 
     public boolean isToCheck() {
-        return toCheck;
+        return Boolean.TRUE.equals(toCheck);
     }
 
     public Long getId() {

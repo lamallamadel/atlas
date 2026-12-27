@@ -1,3 +1,17 @@
+# Changelog — purge-des-journaux-2026-12-27
+
+**Les journaux techniques sont gardés 24 mois, puis effacés, et la base est assainie** (V240 à V243).
+
+- Chaque nuit : audit, notifications, essais d'envoi, livraisons de webhooks et usage de l'API.
+- Les messages échangés avec les clients et les preuves de consentement ne sont pas concernés.
+- Les réglages d'un membre tiennent dans une seule table, `user_preferences`, par agence.
+- Tables supprimées : anciennes connexions d'agenda, règles de workflow jamais écrites, compte,
+  abonnement Stripe et régions jamais utilisés. Le code qui les lisait part avec elles.
+- Les résultats d'analyse d'une annonce (score, fraude, doublon, photos) ont leur table, `annonce_analysis` :
+  une analyse ne réécrit plus la fiche de l'agent et ne change plus sa date de modification.
+- Toutes les dates portent leur fuseau horaire ; les heures existantes ne changent pas.
+- La base refuse un état inconnu sur une facture, un mandat, une offre ou une demande de signature.
+
 # Changelog — journee-agent-graves-et-genants-2026-12-27
 
 **La journée d'un agent, suite : points graves et gênants de la revue.** Aucune migration.

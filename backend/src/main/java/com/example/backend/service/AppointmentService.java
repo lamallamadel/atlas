@@ -9,7 +9,6 @@ import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ReminderStrategy;
 import com.example.backend.event.AppointmentCancelledEvent;
-import com.example.backend.event.AppointmentCompletedEvent;
 import com.example.backend.event.AppointmentCreatedEvent;
 import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.AppointmentRepository;
@@ -174,8 +173,6 @@ public class AppointmentService {
                     java.time.Duration.between(updated.getStartTime(), updated.getEndTime())
                             .getSeconds());
             logAppointmentCompletedActivity(updated);
-            eventPublisher.publishEvent(
-                    new AppointmentCompletedEvent(this, updated, updated.getUpdatedBy()));
         } else if (oldStatus != AppointmentStatus.SCHEDULED
                 && updated.getStatus() == AppointmentStatus.SCHEDULED) {
             logAppointmentScheduledActivity(updated);
