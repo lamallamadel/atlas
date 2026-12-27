@@ -166,7 +166,7 @@
           </ds-card>
 
           @if (seeksProperty) {
-            <app-dossier-properties class="sv-col sv-goods" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" [criteria]="criteria"
+            <app-dossier-properties class="sv-col sv-goods" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" [clientPhone]="dossier.leadPhone ?? null" [criteria]="criteria"
               (visitPlanned)="loadAppointments(); refreshStatus()" (sent)="loadOutboundMessages()"></app-dossier-properties>
           }
         </div>
@@ -256,6 +256,16 @@
                 </div>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+                  @if (mainClient; as c) {
+                    <ds-card [pad]="true" elevation="xs" data-testid="dd-main-client">
+                      <div style="margin-bottom: 12px;"><ds-badge status="active" size="sm">{{ c.role }}</ds-badge></div>
+                      <div style="font-weight: 700; font-size: 16px; margin-bottom: 8px;">{{ c.name }}</div>
+                      <div class="ds-form-stack" style="gap: 4px; font-size: 13px; color: var(--ds-text-muted);">
+                        @if (c.phone) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="phone" [size]="16"></ds-icon> {{ c.phone }}</div> }
+                        <span>Personne principale du dossier</span>
+                      </div>
+                    </ds-card>
+                  }
                   @for (p of dossier.parties; track p.id) {
                     <ds-card [pad]="true" elevation="xs">
                       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
@@ -273,7 +283,7 @@
                         @if (p.email) { <div style="display: flex; align-items: center; gap: 8px;"><ds-icon name="mail" [size]="16"></ds-icon> {{ p.email }}</div> }
                       </div>
                     </ds-card>
-                  } @empty { <p class="dd-muted">Personne pour l’instant : ajoutez l’acheteur, le vendeur ou le notaire.</p> }
+                  } @empty { <p class="dd-muted">{{ mainClient ? 'Ajoutez ici les autres personnes : co-acquéreur, vendeur, notaire…' : 'Personne pour l’instant : ajoutez l’acheteur, le vendeur ou le notaire.' }}</p> }
                 </div>
               </div>
             </ds-card>

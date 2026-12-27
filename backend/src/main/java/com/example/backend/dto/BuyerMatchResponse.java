@@ -6,6 +6,7 @@ import java.util.List;
 /**
  * Acheteur (dossier) correspondant à une annonce.
  *
+ * @param visitStart date du rendez-vous de visite ; null sans visite
  * @param status NEW (pas encore vu), SEEN, DISMISSED (écarté par l'agent)
  */
 public record BuyerMatchResponse(
@@ -26,4 +27,5 @@ public record BuyerMatchResponse(
         LocalDateTime proposedStart,
         LocalDateTime proposedEnd,
         Long visitAppointmentId,
-        String followUpKind) {}
+        String followUpKind,
+        LocalDateTime visitStart) {}

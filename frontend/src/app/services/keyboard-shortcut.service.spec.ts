@@ -108,4 +108,16 @@ describe('KeyboardShortcutService', () => {
     service.resetListNavigation();
     expect(activeIndex).toBe(-1);
   });
+
+  it('Échap ne relance pas la touche', () => {
+    let seen = 0;
+    const listener = (e: KeyboardEvent) => { seen++; service.handleKeyDown(e); };
+    document.addEventListener('keydown', listener);
+    try {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } finally {
+      document.removeEventListener('keydown', listener);
+    }
+    expect(seen).toBe(1);
+  });
 });

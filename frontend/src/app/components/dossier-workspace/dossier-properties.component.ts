@@ -19,7 +19,9 @@ import {
   DossierMatchingApiService,
   DossierSearchCriteria,
   MatchScope,
+  PitchReadiness,
 } from '../../services/dossier-matching-api.service';
+import { telLink } from '../../services/calls-api.service';
 import { REPLY_LABELS } from '../annonce-buyer-matches.component';
 import { AnnoncePitchComposerComponent, apiErrorMessage } from '../annonce-pitch-composer.component';
 import { AnnonceVisitPlannerComponent } from '../annonce-visit-planner.component';
@@ -46,6 +48,7 @@ export const FIRST_PROPERTIES = 3;
 export class DossierPropertiesComponent {
   readonly dossierId = input.required<number>();
   readonly clientName = input<string | null>(null);
+  readonly clientPhone = input<string | null>(null);
   /** Critères du client ; undefined tant qu'ils ne sont pas lus. Un changement relance la recherche. */
   readonly criteria = input<DossierSearchCriteria | null | undefined>(undefined);
   readonly visitPlanned = output<VisitPlanResult>();
@@ -59,6 +62,10 @@ export class DossierPropertiesComponent {
   readonly searching = signal(false);
   readonly failure = signal<string | null>(null);
   readonly all = signal(false);
+  /** null : pas encore su, ou illisible ; le message dira alors lui-même ce qui bloque. */
+  readonly readiness = signal<PitchReadiness | null>(null);
+  readonly cannotSend = computed(() => this.readiness()?.possible === false);
+  readonly tel = computed(() => telLink(this.clientPhone()));
   readonly busy = signal<string | null>(null);
   /** Bien dont le message ou la visite est ouvert. */
   readonly panel = signal<{ annonceId: number; kind: 'pitch' | 'visit'; match: BuyerMatch } | null>(null);
@@ -94,6 +101,7 @@ export class DossierPropertiesComponent {
     this.searching.set(true);
     this.failure.set(null);
     this.panel.set(null);
+    this.api.readiness(id).subscribe({ next: r => this.readiness.set(r), error: () => this.readiness.set(null) });
     this.api.matches(id, scope).subscribe({
       next: r => { this.searching.set(false); this.result.set(r); },
       error: (err: HttpErrorResponse) => {
@@ -124,6 +132,16 @@ export class DossierPropertiesComponent {
     });
   }
 
+  /** Page publique du bien : l'agent l'envoie lui-même, hors d'Atlas. */
+  isPublic(m: DossierMatch): boolean { return m.status === 'PUBLISHED'; }
+
+  copyLink(m: DossierMatch): void {
+    const url = `${window.location.origin}/annonces/${m.annonceId}`;
+    const failed = () => this.toast.error(`Copie impossible. Le lien : ${url}`);
+    if (!navigator.clipboard) { failed(); return; }
+    navigator.clipboard.writeText(url).then(() => this.toast.success('Lien du bien copié'), failed);
+  }
+
   onSent(m: DossierMatch, r: PitchSendResult): void {
     this.panel.set(null);
     this.link(m.annonceId, { ...(m.link as BuyerMatch), pitchedAt: r.pitchedAt, pitchChannel: r.channel });
@@ -132,7 +150,7 @@ export class DossierPropertiesComponent {
 
   onPlanned(m: DossierMatch, r: VisitPlanResult): void {
     this.panel.set(null);
-    this.link(m.annonceId, { ...(m.link as BuyerMatch), visitAppointmentId: r.appointmentId });
+    this.link(m.annonceId, { ...(m.link as BuyerMatch), visitAppointmentId: r.appointmentId, visitStart: r.startTime });
     this.visitPlanned.emit(r);
   }
 

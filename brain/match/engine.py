@@ -25,6 +25,7 @@ WEIGHTS = {
     "meuble": 10,
     "pieces": 15,
     "localisation": 10,
+    "categorie": 10,
 }
 
 # Confiance accordée à la provenance d'un équipement : vu sur les photos > déclaré par l'agence
@@ -38,7 +39,12 @@ SOURCE_LABEL = {
 
 # Variantes d'un même type de transaction
 TRANSACTION_GROUPS = {"SALE": "SALE", "RENT": "RENT", "RENTAL": "RENT", "LEASE": "RENT", "EXCHANGE": "EXCHANGE", "SEASONAL": "RENT"}
-CATEGORY_LABELS = {"APARTMENT": "appartement", "HOUSE": "maison", "STUDIO": "studio", "COMMERCIAL": "local commercial"}
+# Mêmes catégories que PropertyCategory côté application.
+CATEGORY_LABELS = {
+    "APARTMENT": "appartement", "HOUSE": "maison", "VILLA": "villa", "RIAD": "riad", "STUDIO": "studio",
+    "DUPLEX": "duplex", "LAND": "terrain", "OFFICE": "bureau", "COMMERCIAL": "local commercial",
+    "WAREHOUSE": "entrepôt", "FARM": "ferme",
+}
 CONDITION_LABELS = {"neuf": "neuf", "bon_etat": "bon état", "a_rafraichir": "à rafraîchir", "a_renover": "à rénover"}
 
 # Synonymes pour retrouver un équipement dans les photos ou le texte de l'annonce
@@ -71,12 +77,21 @@ CATEGORY_ALIASES = {
     "studio": "STUDIO",
     "commercial": "COMMERCIAL",
     "local commercial": "COMMERCIAL",
+    "terrain": "LAND",
+    "bureau": "OFFICE",
+    "entrepot": "WAREHOUSE",
+    "ferme": "FARM",
 }
 
 
 def category_key(value: str | None) -> str:
     n = norm(value)
     return CATEGORY_ALIASES.get(n, n.upper())
+
+
+def category_known(value: str | None) -> bool:
+    """Faux si l'annonce n'a pas de catégorie ou en porte une qu'Atlas ne connaît pas (« Residential »)."""
+    return category_key(value) in CATEGORY_LABELS
 
 
 class Criteria(BaseModel):
@@ -184,7 +199,12 @@ def exclusion_reason(c: Criteria, b: Bien) -> str | None:
         wanted = {TRANSACTION_GROUPS.get(t.upper(), t.upper()) for t in c.transaction_types}
         if TRANSACTION_GROUPS.get((b.type or "").upper()) not in wanted:
             return "type de transaction"
-    if c.categories and category_key(b.category) not in {category_key(x) for x in c.categories}:
+    # Une catégorie inconnue ne prouve pas que le bien ne convient pas : il reste, avec une alerte.
+    if (
+        c.categories
+        and category_known(b.category)
+        and category_key(b.category) not in {category_key(x) for x in c.categories}
+    ):
         return "catégorie"
     if c.cities and norm(b.city) not in {norm(x) for x in c.cities}:
         return "ville"
@@ -231,6 +251,13 @@ def score_bien(c: Criteria, b: Bien) -> MatchResult:
         label = CATEGORY_LABELS.get(category_key(b.category))
         if label and c.categories:
             raisons.append(f"Type de bien recherché ({label})")
+        elif c.categories:
+            parts["categorie"] = 0.5
+            alertes.append(
+                f"Catégorie « {b.category.strip()} » inconnue d'Atlas : type de bien à vérifier"
+                if (b.category or "").strip()
+                else "Catégorie non renseignée : type de bien à vérifier"
+            )
 
     # Budget
     if c.budget_min or c.budget_max:

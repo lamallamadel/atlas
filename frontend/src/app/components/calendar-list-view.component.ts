@@ -9,7 +9,7 @@ import { DsSkeletonComponent } from '../design-system/primitives/ds-skeleton/ds-
 import { DsEmptyStateComponent } from '../design-system/primitives/ds-empty-state/ds-empty-state.component';
 import { DsBadgeComponent, DsBadgeStatus } from '../design-system/primitives/ds-badge/ds-badge.component';
 import { DsIconComponent } from '../design-system/icons/ds-icon.component';
-import { appointmentTitle, assigneeLabel } from '../utils/appointment-labels';
+import { appointmentTitle, assigneeLabel, isMine } from '../utils/appointment-labels';
 
 interface AppointmentGroup {
   date: Date;
@@ -31,6 +31,8 @@ interface AppointmentGroup {
 export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
   readonly filterByAssignedTo = input<string | null>(null);
   readonly filterByStatus = input<AppointmentStatus | null>(null);
+  /** Seulement les rendez-vous de cette personne ; null : toute l'agence. */
+  readonly onlyUser = input<string | null>(null);
   readonly startDate = input<Date>();
   readonly endDate = input<Date>();
   
@@ -46,10 +48,12 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
   isMobile = false;
   expandedGroups = new Set<string>();
 
-  readonly statusLabels = {
+  readonly statusLabels: Record<string, string> = {
     [AppointmentStatus.SCHEDULED]: 'Planifié',
     [AppointmentStatus.COMPLETED]: 'Terminé',
-    [AppointmentStatus.CANCELLED]: 'Annulé'
+    [AppointmentStatus.CANCELLED]: 'Annulé',
+    CONFIRMED: 'Confirmé',
+    RESCHEDULED: 'Reporté'
   };
 
   constructor(
@@ -111,7 +115,8 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
-          this.appointments = response.content;
+          const user = this.onlyUser();
+          this.appointments = user ? response.content.filter(a => isMine(a, user)) : response.content;
           this.groupAppointmentsByDate();
           this.isLoading = false;
         },

@@ -4,6 +4,7 @@ import {
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -14,6 +15,8 @@ import {
   AppointmentApiService,
   AppointmentStatus,
   AppointmentResponse} from '../services/appointment-api.service';
+import { AuthService } from '../services/auth.service';
+import { isMine } from '../utils/appointment-labels';
 import { NotificationService } from '../services/notification.service';
 import { CalendarSyncService } from '../services/calendar-sync.service';
 import {
@@ -102,6 +105,8 @@ describe('CalendarViewComponent', () => {
       providers: [
         { provide: AppointmentApiService, useValue: appointmentServiceSpy },
         { provide: NotificationService, useValue: toastServiceSpy },
+        { provide: AuthService, useValue: { getUserId: () => null } },
+        provideRouter([]),
         { provide: CalendarSyncService, useValue: calendarSyncServiceSpy },
         {
           provide: BreakpointObserver,
@@ -415,5 +420,20 @@ describe('CalendarViewComponent', () => {
     vi.spyOn(TestBed.inject(BreakpointObserver), 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
     await component.ngOnInit();
     expect(component.calendarOptions.initialView).toBe('listWeek');
+  });
+
+  it('s’ouvre sur mes rendez-vous, puis montre ceux de l’agence', () => {
+    vi.spyOn(TestBed.inject(AuthService), 'getUserId').mockReturnValue('John Doe');
+    const c = TestBed.createComponent(CalendarViewComponent).componentInstance;
+    c.loadAppointments();
+    expect(c.mine).toBe(true);
+    expect((c.calendarOptions.events as unknown[]).length).toBe(1);
+    c.setMine(false);
+    expect((c.calendarOptions.events as unknown[]).length).toBe(2);
+    // Sans agent : à celui qui l'a créé.
+    expect(isMine({ createdBy: 'John Doe' }, 'John Doe')).toBe(true);
+    c.setMine(true);
+    c.onFilterByAssignedToChange('Jane Smith');
+    expect(c.mine).toBe(false);
   });
 });

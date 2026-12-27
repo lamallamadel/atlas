@@ -215,3 +215,6 @@
   color: var(--ds-marine);
   text-decoration: underline;
 }
+
+.login-dev summary { cursor: pointer; font-size: 12px; color: var(--ds-text-muted); }
+.login-dev[open] summary { margin-bottom: 12px; }

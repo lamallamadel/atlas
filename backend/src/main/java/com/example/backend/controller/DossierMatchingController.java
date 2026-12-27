@@ -25,9 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class DossierMatchingController {
 
     private final DossierMatchingService matchingService;
+    private final com.example.backend.service.PropertyPitchService pitchService;
 
-    public DossierMatchingController(DossierMatchingService matchingService) {
+    public DossierMatchingController(
+            DossierMatchingService matchingService,
+            com.example.backend.service.PropertyPitchService pitchService) {
         this.matchingService = matchingService;
+        this.pitchService = pitchService;
     }
 
     @GetMapping("/search-criteria")
@@ -67,6 +71,13 @@ public class DossierMatchingController {
                                                         "message",
                                                         "Le service de suggestion est"
                                                                 + " momentanément indisponible")));
+    }
+
+    @GetMapping("/matches/readiness")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Ce qui empêche d'envoyer un bien à ce client (rien n'est envoyé)")
+    public com.example.backend.dto.PitchReadinessResponse readiness(@PathVariable Long dossierId) {
+        return pitchService.readiness(dossierId);
     }
 
     @PostMapping("/matches/{annonceId}")

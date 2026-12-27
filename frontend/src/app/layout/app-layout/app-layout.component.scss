@@ -259,6 +259,37 @@
   flex: 1;
 }
 
+.ask-atlas {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--ds-space-2);
+  min-height: 40px;
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--ds-marine);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-marine);
+  color: var(--ds-text-inverse);
+  font: 600 14px/1.2 var(--ds-font-body, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover { background: var(--ds-marine-hover); }
+  &:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 3px; }
+}
+
+/* Place comptée sur un petit écran : l'icône seule, le nom reste lu par les lecteurs d'écran. */
+@media (max-width: 1279px) {
+  .ask-atlas__label { display: none; }
+}
+
+/* Téléphone : notifications, aide et compte doivent rester à l'écran. Le thème se règle aussi dans
+   Paramètres → Préférences. */
+@media (max-width: 599px) {
+  .topbar-wide { display: none; }
+  .ds-topbar { gap: var(--ds-space-2); }
+}
+
 .ds-main-content {
   flex: 1;
   overflow-y: auto;

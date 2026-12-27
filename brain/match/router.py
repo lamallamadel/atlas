@@ -6,7 +6,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from match.engine import Bien, Criteria, MatchResult, match
+from match.engine import Bien, Criteria, MatchResult, exclusion_reason, match, score_bien
 from security import verify_api_key
 
 logger = logging.getLogger("match-service")
@@ -21,10 +21,20 @@ class MatchRequest(BaseModel):
     limit: int = Field(default=50, ge=1, le=200)
 
 
+class BienExclu(BaseModel):
+    bien_id: int
+    raison: str
+
+
+# Biens écartés nommés à l'agent ; au-delà, seul leur nombre par raison est donné.
+MAX_EXCLUS_NOMMES = 20
+
+
 class MatchResponse(BaseModel):
     matches: list[MatchResult]
     exclus: dict[str, int]
     total_biens: int
+    biens_exclus: list[BienExclu] = []
 
 
 @router.post("/api/match/calculer", response_model=MatchResponse)
@@ -43,7 +53,12 @@ def calculer(req: MatchRequest, _: str = Depends(verify_api_key)):
         "Match [%s] → %d/%d biens retenus (%dms)",
         req.client_id, len(results), len(req.biens), round((time.time() - start) * 1000),
     )
-    return MatchResponse(matches=results, exclus=excluded, total_biens=len(req.biens))
+    named = [
+        BienExclu(bien_id=b.id, raison=reason)
+        for b in req.biens
+        if (reason := exclusion_reason(req.criteres, b))
+    ][:MAX_EXCLUS_NOMMES]
+    return MatchResponse(matches=results, exclus=excluded, total_biens=len(req.biens), biens_exclus=named)
 
 
 # ─── Extraction des critères depuis les notes et messages du client ──────────
@@ -77,8 +92,6 @@ async def extraire_criteres(req: ExtractionRequest, _: str = Depends(verify_api_
 
 
 # ─── Matching inverse : un bien face à plusieurs acheteurs ───────────────────
-
-from match.engine import exclusion_reason, score_bien  # noqa: E402
 
 
 class Acheteur(BaseModel):

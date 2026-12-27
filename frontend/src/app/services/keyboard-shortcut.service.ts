@@ -313,14 +313,8 @@ export class KeyboardShortcutService {
       this.closeShortcutHelp();
       return;
     }
-    
-    const escEvent = new KeyboardEvent('keydown', {
-      key: 'Escape',
-      code: 'Escape',
-      keyCode: 27,
-      bubbles: true
-    });
-    document.dispatchEvent(escEvent);
+    // Rien d'autre à fermer ici : les fenêtres et menus reçoivent déjà cette touche. La renvoyer
+    // relançait ce gestionnaire sans fin.
   }
 
   private navigateListDown(): void {

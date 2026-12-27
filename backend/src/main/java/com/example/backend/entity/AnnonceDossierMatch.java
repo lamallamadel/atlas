@@ -96,6 +96,11 @@ public class AnnonceDossierMatch extends BaseEntity {
     @Column(name = "visit_appointment_id")
     private Long visitAppointmentId;
 
+    /** Date du rendez-vous de visite, lue sur le rendez-vous : jamais recopiée ici. */
+    @org.hibernate.annotations.Formula(
+            "(SELECT rv.start_time FROM appointment rv WHERE rv.id = visit_appointment_id)")
+    private LocalDateTime visitStart;
+
     /**
      * Relance à faire : AGENT_REPLY_DUE (client sans réponse) ou CLIENT_SILENT (client silencieux).
      */
@@ -192,6 +197,10 @@ public class AnnonceDossierMatch extends BaseEntity {
 
     public void setProposedEnd(LocalDateTime proposedEnd) {
         this.proposedEnd = proposedEnd;
+    }
+
+    public LocalDateTime getVisitStart() {
+        return visitStart;
     }
 
     public Long getVisitAppointmentId() {

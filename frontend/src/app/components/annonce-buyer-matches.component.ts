@@ -223,7 +223,7 @@ export class AnnonceBuyerMatchesComponent implements OnInit {
   onVisitPlanned(m: BuyerMatch, r: VisitPlanResult): void {
     this.plannerFor.set(null);
     this.matches.update((list) =>
-      list.map((x) => (x.id === m.id ? { ...x, visitAppointmentId: r.appointmentId, proposedStart: r.startTime, proposedEnd: r.endTime } : x)),
+      list.map((x) => (x.id === m.id ? { ...x, visitAppointmentId: r.appointmentId, visitStart: r.startTime, proposedStart: r.startTime, proposedEnd: r.endTime } : x)),
     );
   }
 }

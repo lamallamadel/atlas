@@ -67,8 +67,13 @@ describe('DossierCreateDialogComponent', () => {
     phoneControl?.setValue('06 12 34 56 78');
     expect(phoneControl?.valid).toBe(true);
 
+    phoneControl?.setValue('+33 6 12 34 56 78');
+    expect(phoneControl?.valid).toBe(true);
+
     phoneControl?.setValue('invalid');
-    expect(phoneControl?.hasError('pattern')).toBe(true);
+    expect(phoneControl?.hasError('phone')).toBe(true);
+    phoneControl?.markAsTouched();
+    expect(component.getFieldError('leadPhone')).toContain('+33');
   });
 
   it('should close dialog on cancel', () => {

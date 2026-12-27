@@ -57,8 +57,16 @@
     <ds-button prefixIcon="edit" variant="ghost" size="sm" (dsClick)="onEdit()">
       Modifier
     </ds-button>
-    <ds-button prefixIcon="trash" variant="danger" size="sm" (dsClick)="onDelete()">
-      Supprimer
-    </ds-button>
+    <span cdkOverlayOrigin #menuOrigin="cdkOverlayOrigin">
+      <ds-button variant="icon" size="sm" [ariaLabel]="'Autres actions : ' + task().title" (dsClick)="menuOpen.set(!menuOpen())">
+        <ds-icon name="more-vertical" [size]="20" aria-hidden="true" />
+      </ds-button>
+    </span>
   </div>
+  <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="menuOrigin" [cdkConnectedOverlayOpen]="menuOpen()"
+    [cdkConnectedOverlayPositions]="menuPositions" (overlayOutsideClick)="menuOpen.set(false)" (detach)="menuOpen.set(false)">
+    <div class="task-menu">
+      <ds-button prefixIcon="trash" variant="ghost" size="sm" (dsClick)="onDelete()">Supprimer</ds-button>
+    </div>
+  </ng-template>
 </ds-card>

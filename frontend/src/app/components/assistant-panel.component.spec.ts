@@ -44,10 +44,9 @@ describe('AssistantPanelComponent', () => {
     fixture.detectChanges();
   });
 
-  it('montre la pastille fermée puis ouvre le panneau', () => {
-    const pill = el().querySelector<HTMLButtonElement>('.assistant-pill');
-    expect(pill?.textContent).toContain('Demander à Atlas');
-    pill!.click();
+  it('ne pose rien par-dessus la page tant que le panneau est fermé', () => {
+    expect(el().querySelector('button')).toBeNull();
+    service.openPanel();
     fixture.detectChanges();
     expect(el().querySelector('[role="dialog"]')).not.toBeNull();
   });

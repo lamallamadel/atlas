@@ -1,3 +1,17 @@
+# Changelog — journee-agent-graves-et-genants-2026-12-27
+
+**La journée d'un agent, suite : points graves et gênants de la revue.** Aucune migration.
+
+- *Nouveau dossier* : les numéros étrangers sont acceptés (+33…, 0033…).
+- Biens proposés : une catégorie inconnue devient un point à vérifier au lieu d'écarter le bien ; les biens écartés sont nommés.
+- Envoi d'un bien : ce qui l'empêche est dit avant le clic, avec l'appel ou la copie du lien à la place.
+- Visites : même compte sur la page de l'annonce et dans *Relances*, date affichée, premier créneau ouvré libre proposé.
+- Dossier : la personne principale figure dans *Personnes du dossier*.
+- Agenda : ouvert sur ses propres rendez-vous ; « Comment ça s'est passé ? » pour ceux qui sont passés.
+- Tâches : celles à faire d'abord, *Supprimer* dans un menu.
+- Sources et canaux en français ; bourse aux mandats masquée à l'agent d'une agence non vérifiée ; connexion par un seul bouton *Se connecter* ; « Demander à Atlas » dans la barre du haut.
+- **Corrigé** : la touche Échap se relançait sans fin.
+
 # Changelog — archivage-des-dossiers-2026-12-27
 
 **Supprimer un dossier ne détruit plus rien : il est archivé.** Migrations V236, V237 et V238.

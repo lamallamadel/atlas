@@ -489,6 +489,18 @@ describe('DossierDetailComponent', () => {
       }
     });
 
+    it('montre la personne principale du dossier, une seule fois', () => {
+      const d = { ...mockDossier, leadName: 'Salma Bennani', leadPhone: '+212 6 12 34 56 78', caseType: 'CRM_LEAD_BUY', parties: [] as any[] };
+      component.dossier = d;
+      expect(component.mainClient).toEqual({ name: 'Salma Bennani', phone: '+212 6 12 34 56 78', role: 'Acheteur' });
+      component.dossier = { ...d, caseType: 'CRM_LEAD_RENT' };
+      expect(component.mainClient?.role).toBe('Locataire');
+      component.dossier = { ...d, parties: [{ id: 1, role: 'BUYER', firstName: 'S.', phone: '0612345678' }] as any[] };
+      expect(component.mainClient).toBeNull();
+      component.dossier = { ...d, leadName: undefined, leadPhone: undefined };
+      expect(component.mainClient).toBeNull();
+    });
+
     it('projet et biens seulement pour un client qui cherche', () => {
       component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_BUY' };
       expect(component.seeksProperty).toBe(true);

@@ -5,5 +5,9 @@ public enum AppointmentStatus {
     CONFIRMED,
     COMPLETED,
     CANCELLED,
-    RESCHEDULED
+    RESCHEDULED;
+
+    /** Rendez-vous qui doit encore avoir lieu : la même règle sur tous les écrans. */
+    public static final java.util.Set<AppointmentStatus> PLANNED =
+            java.util.Set.of(SCHEDULED, CONFIRMED, RESCHEDULED);
 }

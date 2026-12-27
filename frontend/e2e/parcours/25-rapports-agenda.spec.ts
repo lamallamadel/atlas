@@ -32,6 +32,7 @@ test('rapports puis agenda avec les données de démonstration', async ({ page }
   }));
   expect(ecarts).toEqual([0, 0, 0, 0]);
   await sansViolationAxe(page, 'main');
+  await page.getByRole('button', { name: 'Toute l’agence' }).click();
   await page.getByRole('button', { name: 'Liste', exact: true }).click();
   await page.getByRole('button', { name: 'Planifiés' }).click();
   const liste = page.locator('app-calendar-list-view');

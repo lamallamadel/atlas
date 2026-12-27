@@ -5,6 +5,7 @@ import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
 import com.example.backend.dto.VisitPlanRequest;
 import com.example.backend.dto.VisitPlanResponse;
+import com.example.backend.dto.VisitSlotResponse;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.AppointmentEntity;
@@ -343,6 +344,25 @@ public class PitchReplyService {
 
     // ---------- planification par l'agent ----------
 
+    /** Prochain créneau ouvré (lundi–samedi, 9 h–19 h) libre dans l'agenda de l'agent connecté. */
+    @Transactional(readOnly = true)
+    public Optional<VisitSlotResponse> nextFreeSlot(Long annonceId, Long matchId) {
+        requireMatch(annonceId, matchId);
+        return findSlot(List.of(), currentUser(), LocalDateTime.now(), visitMinutes)
+                .map(s -> new VisitSlotResponse(s[0], s[1]));
+    }
+
+    private AnnonceDossierMatch requireMatch(Long annonceId, Long matchId) {
+        String orgId = TenantContext.getOrgId();
+        if (orgId == null) {
+            throw new IllegalStateException("Organization ID not found in context");
+        }
+        return matchRepository
+                .findById(matchId)
+                .filter(x -> annonceId.equals(x.getAnnonceId()) && orgId.equals(x.getOrgId()))
+                .orElseThrow(() -> new EntityNotFoundException("Match not found: " + matchId));
+    }
+
     @Transactional
     public VisitPlanResponse planVisit(Long annonceId, Long matchId, VisitPlanRequest request) {
         String orgId = TenantContext.getOrgId();
@@ -357,15 +377,7 @@ public class PitchReplyService {
                                 () ->
                                         new EntityNotFoundException(
                                                 "Annonce not found with id: " + annonceId));
-        AnnonceDossierMatch match =
-                matchRepository
-                        .findById(matchId)
-                        .filter(
-                                x ->
-                                        annonceId.equals(x.getAnnonceId())
-                                                && orgId.equals(x.getOrgId()))
-                        .orElseThrow(
-                                () -> new EntityNotFoundException("Match not found: " + matchId));
+        AnnonceDossierMatch match = requireMatch(annonceId, matchId);
         // Une visite annulée (ou supprimée) peut être replanifiée.
         if (match.getVisitAppointmentId() != null
                 && appointmentRepository

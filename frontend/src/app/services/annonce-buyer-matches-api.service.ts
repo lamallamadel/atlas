@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { Observable } from 'rxjs';
 
 export type BuyerMatchStatus = 'NEW' | 'SEEN' | 'DISMISSED';
@@ -26,6 +27,8 @@ export interface BuyerMatch {
   proposedStart: string | null;
   proposedEnd: string | null;
   visitAppointmentId: number | null;
+  /** Date du rendez-vous de visite, lue sur le rendez-vous. */
+  visitStart?: string | null;
   /** Relance en attente : client sans réponse depuis 24 h, ou client silencieux depuis 3 jours. */
   followUpKind: FollowUpKind | null;
 }
@@ -130,6 +133,12 @@ export class AnnonceBuyerMatchesApiService {
   /** Relance faite en dehors d'Atlas (téléphone…) : ferme le rappel. */
   followUpDone(annonceId: number, matchId: number): Observable<void> {
     return this.http.post<void>(`${this.base(annonceId)}/${matchId}/follow-up/done`, null);
+  }
+
+  /** Prochain créneau ouvré libre de l'agent connecté ; null si aucun. */
+  visitSlot(annonceId: number, matchId: number): Observable<{ startTime: string; endTime: string } | null> {
+    return this.http.get<{ startTime: string; endTime: string } | null>(`${this.base(annonceId)}/${matchId}/visit-slot`,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Crée le rendez-vous de visite (heures locales, format ISO sans fuseau). */

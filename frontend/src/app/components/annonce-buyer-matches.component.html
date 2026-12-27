@@ -92,7 +92,7 @@
   @if (m.visitAppointmentId) {
     <p class="bm__visit" [attr.data-testid]="'bm-visit-' + m.id">
       <ds-icon name="calendar" [size]="12"></ds-icon>
-      Visite planifiée le {{ m.proposedStart | date:'dd/MM/yyyy à HH:mm' }}
+      Visite planifiée@if (m.visitStart) { le {{ m.visitStart | date:"dd/MM/yyyy 'à' HH:mm" }}}
       — <a [routerLink]="['/pro/dossiers', m.dossierId]">voir le dossier</a>
     </p>
   } @else if (canPlanVisit(m)) {

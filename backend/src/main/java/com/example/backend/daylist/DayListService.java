@@ -114,7 +114,7 @@ public class DayListService {
                                 DossierStatus.NEW,
                                 CONTACT,
                                 MessageDirection.OUTBOUND,
-                                AppointmentStatus.SCHEDULED,
+                                AppointmentStatus.PLANNED,
                                 now,
                                 MAX)
                         .stream()
@@ -170,7 +170,7 @@ public class DayListService {
                                 DossierStatus.NEW,
                                 CONTACT,
                                 MessageDirection.OUTBOUND,
-                                AppointmentStatus.SCHEDULED,
+                                AppointmentStatus.PLANNED,
                                 TODO,
                                 now.minusDays(SILENT_DAYS),
                                 now,
@@ -184,7 +184,7 @@ public class DayListService {
                         .appointments(
                                 org,
                                 user,
-                                AppointmentStatus.SCHEDULED,
+                                AppointmentStatus.PLANNED,
                                 now.minusHours(1),
                                 now.plusDays(APPOINTMENT_DAYS),
                                 MAX)

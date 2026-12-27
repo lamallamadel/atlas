@@ -45,7 +45,8 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
 };
 
 /**
- * Atlas IA : la pastille « Demander à Atlas » et le panneau à droite (plein écran sur téléphone).
+ * Atlas IA : le panneau à droite (plein écran sur téléphone), ouvert par « Demander à Atlas » dans la
+ * barre du haut ou par Alt+A.
  * L'assistant lit les données de l'agence avec les droits de la personne connectée ; il n'envoie
  * et ne modifie rien à cette étape.
  */
@@ -54,15 +55,7 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
   standalone: true,
   imports: [FormsModule, DsButtonComponent, DsIconComponent, AssistantActionCardComponent],
   template: `
-    @if (!service.open()) {
-      @if (!onAssistantPage()) {
-      <button type="button" class="assistant-pill" (click)="service.openPanel()" aria-keyshortcuts="Alt+A"
-        title="Demander à Atlas (Alt+A)">
-        <ds-icon name="sparkle" [size]="20" aria-hidden="true"></ds-icon>
-        <span>Demander à Atlas</span>
-      </button>
-      }
-    } @else {
+    @if (service.open()) {
       <section class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
         <header class="assistant-head">
           <span class="assistant-mark" aria-hidden="true"><ds-icon name="sparkle" [size]="20"></ds-icon></span>
@@ -245,18 +238,6 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
     :host { display: contents; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     /* Au centre en bas : les coins sont pris par les actions rapides du dossier et les guides. */
-    .assistant-pill {
-      position: fixed; z-index: 1003; bottom: var(--ds-space-6, 24px); left: 50%; transform: translateX(-50%);
-      display: inline-flex; align-items: center; gap: var(--ds-space-2, 8px);
-      padding: 10px 18px; border-radius: 999px; border: 1px solid var(--ds-marine);
-      background: var(--ds-marine); color: var(--ds-text-inverse);
-      font: 600 var(--ds-text-sm, 14px)/1.2 var(--ds-font-body, inherit); cursor: pointer;
-      box-shadow: var(--ds-shadow-lg);
-    }
-    .assistant-pill:hover { background: var(--ds-marine-hover); }
-    .assistant-pill:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 3px; }
-    .assistant-pill ds-icon { color: var(--ds-primary-hl, var(--ds-primary)); }
-
     .assistant-panel {
       /* Sous la barre du haut (recherche, notifications restent accessibles), au-dessus des boutons flottants. */
       position: fixed; z-index: 9100; top: 64px; right: 0; bottom: 0; width: 420px; max-width: 100vw;
@@ -362,7 +343,6 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
     .history-rename input { flex: 1; min-width: 0; padding: 6px 8px; border-radius: var(--ds-radius-sm, 6px); border: 1px solid var(--ds-border, var(--ds-divider)); background: var(--ds-bg); color: var(--ds-text); font: inherit; }
 
     @media (max-width: 959px) {
-      .assistant-pill { bottom: calc(72px + var(--ds-space-3, 12px) + env(safe-area-inset-bottom)); }
       .assistant-panel { top: 0; width: 100vw; border-left: 0; z-index: 9700; }
     }
     @media (prefers-reduced-motion: no-preference) {
@@ -390,8 +370,6 @@ export class AssistantPanelComponent implements OnDestroy {
   readonly renaming = signal<number | null>(null);
   readonly url = signal(this.router.url);
   readonly pageDismissed = signal(false);
-  /** L'accueil d'Atlas IA a sa propre saisie : pas de pastille par-dessus. */
-  readonly onAssistantPage = computed(() => this.url().split(/[?#]/)[0].startsWith('/pro/assistant'));
   readonly page = computed(() => (this.pageDismissed() ? null : assistantPageOf(this.url())));
   readonly suggestions = computed(() => {
     const p = this.page();

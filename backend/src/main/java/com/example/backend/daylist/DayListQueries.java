@@ -31,7 +31,7 @@ interface DayListQueries extends Repository<Dossier, Long> {
 
     String VISIT_AHEAD =
             "EXISTS (SELECT r.id FROM AppointmentEntity r WHERE r.dossier = d"
-                    + " AND r.status = :planned AND r.startTime > :now)";
+                    + " AND r.status IN :planned AND r.startTime > :now)";
 
     /** Nouveaux clients que personne n'a encore appelés ni recontactés, le plus ancien d'abord. */
     @Query(
@@ -50,7 +50,7 @@ interface DayListQueries extends Repository<Dossier, Long> {
             @Param("fresh") DossierStatus fresh,
             @Param("contact") Collection<ActivityType> contact,
             @Param("out") MessageDirection out,
-            @Param("planned") AppointmentStatus planned,
+            @Param("planned") Collection<AppointmentStatus> planned,
             @Param("now") LocalDateTime now,
             Pageable page);
 
@@ -75,7 +75,7 @@ interface DayListQueries extends Repository<Dossier, Long> {
             @Param("fresh") DossierStatus fresh,
             @Param("contact") Collection<ActivityType> contact,
             @Param("out") MessageDirection out,
-            @Param("planned") AppointmentStatus planned,
+            @Param("planned") Collection<AppointmentStatus> planned,
             @Param("todo") Collection<TaskStatus> todo,
             @Param("before") LocalDateTime before,
             @Param("now") LocalDateTime now,
@@ -94,14 +94,14 @@ interface DayListQueries extends Repository<Dossier, Long> {
 
     @Query(
             "SELECT r FROM AppointmentEntity r JOIN FETCH r.dossier d WHERE r.orgId = :org"
-                    + " AND r.status = :planned AND r.startTime >= :from AND r.startTime < :to"
+                    + " AND r.status IN :planned AND r.startTime >= :from AND r.startTime < :to"
                     + " AND (:user = '' OR r.assignedTo = :user"
                     + " OR (r.assignedTo IS NULL AND d.assignedTo = :user))"
                     + " ORDER BY r.startTime ASC")
     List<AppointmentEntity> appointments(
             @Param("org") String org,
             @Param("user") String user,
-            @Param("planned") AppointmentStatus planned,
+            @Param("planned") Collection<AppointmentStatus> planned,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,
             Pageable page);

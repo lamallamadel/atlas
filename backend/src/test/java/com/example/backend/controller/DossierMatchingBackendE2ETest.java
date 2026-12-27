@@ -44,6 +44,7 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private AnnonceRepository annonceRepository;
     @Autowired private com.example.backend.service.ReverseMatchingService reverseMatching;
     @MockitoBean private BrainClientService brainClientService;
+    @Autowired private jakarta.persistence.EntityManager em;
 
     private Long dossierId;
     private Long annonceId;
@@ -207,6 +208,107 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
         reverseMatching.recompute(annonceId);
         mockMvc.perform(withTenantHeaders(post(choose), ORG1))
                 .andExpect(jsonPath("$.id").value(matchId));
+    }
+
+    /** Revue agent, point 14 : ni dimanche, ni 7 h, ni un créneau déjà pris ; point 13 : la date. */
+    @Test
+    void creneau_propose_ouvre_et_libre_puis_date_de_la_visite() throws Exception {
+        saveCriteria();
+        brainReturns(62);
+        String chosen =
+                mockMvc.perform(
+                                withTenantHeaders(post(base() + "/matches/" + annonceId), ORG1))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        int matchId = com.jayway.jsonpath.JsonPath.read(chosen, "$.id");
+        String match = "/api/v1/annonces/" + annonceId + "/buyer-matches/" + matchId;
+
+        String slot =
+                mockMvc.perform(withTenantHeaders(get(match + "/visit-slot"), ORG1))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        String start = com.jayway.jsonpath.JsonPath.read(slot, "$.startTime");
+        java.time.LocalDateTime at = java.time.LocalDateTime.parse(start);
+        org.assertj.core.api.Assertions.assertThat(at.getDayOfWeek())
+                .isNotEqualTo(java.time.DayOfWeek.SUNDAY);
+        org.assertj.core.api.Assertions.assertThat(at.getHour()).isBetween(9, 18);
+        mockMvc.perform(withTenantHeaders(get(match + "/visit-slot"), ORG2))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(
+                        withTenantHeaders(post(match + "/visit"), ORG1)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(slot))
+                .andExpect(status().isOk());
+        em.flush();
+        em.clear();
+        mockMvc.perform(withTenantHeaders(get(match + "/visit-slot"), ORG1))
+                .andExpect(
+                        jsonPath("$.startTime").value(org.hamcrest.Matchers.not(start)));
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(jsonPath("$.matches[0].link.visitStart").value(start));
+    }
+
+    /** Point 15 : ce qui manque est dit avant d'ouvrir un message qui ne partira pas. */
+    @Test
+    void envoi_impossible_dit_avant_le_premier_clic() throws Exception {
+        String url = base() + "/matches/readiness";
+        mockMvc.perform(withTenantHeaders(get(url), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.possible").value(false))
+                .andExpect(jsonPath("$.missing.length()").value(2))
+                .andExpect(
+                        jsonPath("$.missing[0]")
+                                .value(org.hamcrest.Matchers.containsString("accord")))
+                .andExpect(
+                        jsonPath("$.missing[1]")
+                                .value(org.hamcrest.Matchers.containsString("WhatsApp")));
+        mockMvc.perform(withTenantHeaders(get(url), ORG2)).andExpect(status().isNotFound());
+
+        // Un accord confirmé par le client pour le SMS suffit, même sans WhatsApp.
+        com.example.backend.entity.ConsentementEntity c =
+                new com.example.backend.entity.ConsentementEntity();
+        c.setOrgId(ORG1);
+        c.setDossier(dossierRepository.findById(dossierId).orElseThrow());
+        c.setChannel(com.example.backend.entity.enums.ConsentementChannel.SMS);
+        c.setConsentType(com.example.backend.entity.enums.ConsentementType.MARKETING);
+        c.setStatus(com.example.backend.entity.enums.ConsentementStatus.GRANTED);
+        c.setMeta(
+                Map.of(
+                        "doubleOptInConfirmed",
+                        true,
+                        "optInTimestamp",
+                        "2026-12-01T10:00:00",
+                        "ipAddress",
+                        "10.0.0.1"));
+        c.setCreatedAt(java.time.LocalDateTime.now());
+        c.setUpdatedAt(java.time.LocalDateTime.now());
+        em.persist(c);
+        em.flush();
+        mockMvc.perform(withTenantHeaders(get(url), ORG1))
+                .andExpect(jsonPath("$.possible").value(true))
+                .andExpect(jsonPath("$.missing.length()").value(0));
+    }
+
+    /** Point 10 : un bien écarté est nommé, pour corriger une annonce mal renseignée. */
+    @Test
+    void bien_ecarte_est_nomme() throws Exception {
+        saveCriteria();
+        MatchResponse brain = new MatchResponse();
+        brain.setMatches(List.of());
+        brain.setExclus(Map.of("ville", 1));
+        brain.setBiensExclus(
+                List.of(
+                        Map.of("bien_id", annonceId, "raison", "ville"),
+                        Map.of("bien_id", 999999, "raison", "ville")));
+        when(brainClientService.calculateMatch(any())).thenReturn(Optional.of(brain));
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(jsonPath("$.excludedItems.length()").value(1))
+                .andExpect(jsonPath("$.excludedItems[0].title").value("Appartement vue mer"))
+                .andExpect(jsonPath("$.excludedItems[0].reason").value("ville"));
     }
 
     @Test

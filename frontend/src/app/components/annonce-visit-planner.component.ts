@@ -36,11 +36,21 @@ export function addMinutesLocal(local: string, minutes: number): string {
   return dt.toISOString().slice(0, 16);
 }
 
-/** Prochaine heure pleine, à défaut de créneau proposé. */
+const OPENING = 9;
+const LAST_START = 18;
+
+/** Prochaine heure pleine ouvrée (lundi au samedi, 9 h à 18 h), à défaut de créneau proposé. */
 export function defaultStart(now = new Date()): string {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 2, 0);
+  if (d.getHours() < OPENING) d.setHours(OPENING);
+  if (d.getHours() > LAST_START) { d.setDate(d.getDate() + 1); d.setHours(OPENING); }
+  if (d.getDay() === 0) { d.setDate(d.getDate() + 1); d.setHours(OPENING); }
+  return localStamp(d);
+}
+
+function localStamp(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /**
@@ -62,6 +72,8 @@ export function defaultStart(now = new Date()): string {
       </div>
       @if (match().proposedStart && start() === proposed) {
         <p class="vp__hint">Créneau libre dans votre agenda, choisi dans les disponibilités du client.</p>
+      } @else if (free() && start() === free()) {
+        <p class="vp__hint">Premier créneau libre dans votre agenda. Changez-le si le client en préfère un autre.</p>
       }
       <div class="vp__actions">
         <ds-button variant="ghost" size="sm" (dsClick)="closed.emit()">Annuler</ds-button>
@@ -97,12 +109,13 @@ export class AnnonceVisitPlannerComponent implements OnInit {
   readonly start = signal('');
   readonly duration = signal(45);
   readonly saving = signal(false);
+  readonly free = signal('');
   proposed = '';
 
   readonly startError = computed(() => {
     const s = this.start();
     if (!s) return 'Choisissez une date et une heure';
-    return s < defaultStart(new Date(Date.now() - 2 * 3600_000)) ? 'Cette date est passée' : null;
+    return s < localStamp(new Date()) ? 'Cette date est passée' : null;
   });
   readonly canSave = computed(() => !this.startError() && !this.saving());
 
@@ -114,6 +127,19 @@ export class AnnonceVisitPlannerComponent implements OnInit {
       const minutes = Math.round((Date.parse(m.proposedEnd) - Date.parse(m.proposedStart)) / 60000);
       if (minutes > 0) this.duration.set(minutes);
     }
+    if (!this.proposed) this.suggestFreeSlot(this.start());
+  }
+
+  /** Premier créneau libre de l'agenda, sauf si l'agent a déjà choisi une heure. */
+  private suggestFreeSlot(initial: string): void {
+    this.api.visitSlot(this.annonceId(), this.match().id).subscribe({
+      next: slot => {
+        if (!slot || this.start() !== initial) return;
+        this.start.set(toLocalInput(slot.startTime));
+        this.free.set(this.start());
+      },
+      error: () => undefined,
+    });
   }
 
   save(): void {

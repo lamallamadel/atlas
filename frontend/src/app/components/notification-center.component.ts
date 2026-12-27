@@ -52,8 +52,8 @@ export class NotificationCenterComponent implements OnInit, OnDestroy {
 
   readonly filterTabs: DsTab[] = [
     { value: 'ALL', label: 'Toutes' },
-    { value: 'IN_APP', label: 'App' },
-    { value: 'EMAIL', label: 'Email' },
+    { value: 'IN_APP', label: 'Dans Atlas' },
+    { value: 'EMAIL', label: 'E-mail' },
     { value: 'SMS', label: 'SMS' },
     { value: 'WHATSAPP', label: 'WhatsApp' }
   ];
@@ -214,6 +214,11 @@ export class NotificationCenterComponent implements OnInit, OnDestroy {
     } else if (notification.dossierId) {
       this.router.navigate(['/dossiers', notification.dossierId]);
     }
+  }
+
+  /** Canal en français ; jamais le code brut. */
+  typeLabel(type: string): string {
+    return this.filterTabs.find(t => t.value === type)?.label ?? 'Notification';
   }
 
   getNotificationIcon(type: string): string {

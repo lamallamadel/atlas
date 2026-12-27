@@ -163,6 +163,15 @@ class AgentDayBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.unanswered.length()").value(0))
                 .andExpect(jsonPath("$.appointments.length()").value(0));
 
+        // Une visite confirmée ou reportée reste à venir, comme sur la page de l'annonce.
+        for (String status : new String[] {"CONFIRMED", "RESCHEDULED"}) {
+            jdbc.update("UPDATE appointment SET status = ? WHERE dossier_id = ?", status, planned);
+            call(A, get("/api/v1/buyer-inbox"))
+                    .andExpect(
+                            jsonPath("$.appointments[*].dossierId")
+                                    .value(contains((int) planned)));
+        }
+
         // Pris par un collègue : il quitte ma liste, pas celle de l'agence.
         jdbc.update("UPDATE dossier SET assigned_to = 'collegue' WHERE id = ?", fresh);
         call(A, get("/api/v1/buyer-inbox").param("mine", "true"))
