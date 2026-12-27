@@ -6,6 +6,7 @@ import { NEVER, of, throwError, EMPTY } from 'rxjs';
 import { DsToastService, DsDialogService } from '../../design-system';
 
 import { DossierDetailComponent } from './dossier-detail.component';
+import { CallsApiService } from '../../services/calls-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { CollaborationService } from '../../services/collaboration.service';
 import {
@@ -553,6 +554,22 @@ describe('DossierDetailComponent', () => {
       component.selectedPersonKey = null;
       expect(component.people.map(p => [p.key, p.main])).toEqual([['p5', true]]);
       expect(component.selectedPerson?.key).toBe('p5');
+    });
+
+    it('appel lancé depuis un autre onglet : la fiche revient sur Suivi pour noter l’appel', () => {
+      const calls = TestBed.inject(CallsApiService);
+      dossierApiService.getById.mockReturnValue(NEVER);
+      fixture.detectChanges();
+      component.dossier = { ...mockDossier, id: 1 };
+      component.activeTab = 'client';
+      component.pane = 'client';
+      calls.logRequested.set(2);
+      fixture.detectChanges();
+      expect(component.activeTab).toBe('client');
+      calls.logRequested.set(1);
+      fixture.detectChanges();
+      expect([component.activeTab, component.pane]).toEqual(['suivi', 'echanges']);
+      calls.logRequested.set(null);
     });
 
     it('projet et biens seulement pour un client qui cherche', () => {

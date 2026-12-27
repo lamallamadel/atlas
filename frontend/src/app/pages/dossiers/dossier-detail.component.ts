@@ -8,7 +8,8 @@ import { DossierConversionScoreComponent } from '../../components/conversion-sco
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
 import { DossierPerson } from '../../components/deals/dossier-deal.component';
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, viewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, effect, viewChild, inject } from '@angular/core';
+import { CallsApiService } from '../../services/calls-api.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DossierApiService, DossierResponse, DossierStatus, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
 import { PartiePrenanteApiService } from '../../services/partie-prenante-api.service';
@@ -154,6 +155,21 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   private dossierWhatsAppApi = inject(DossierWhatsAppApiService);
   // Application sans zone : une réponse HTTP ne redessine pas la vue d'elle-même.
   private cdr = inject(ChangeDetectorRef);
+  private callsApi = inject(CallsApiService);
+
+  /**
+   * « Appeler le client » des actions rapides demande la fiche d'appel, qui vit sous la conversation
+   * dans Suivi : depuis un autre onglet, on y revient pour qu'elle s'ouvre après l'appel.
+   */
+  private readonly callLogOnSuivi = effect(() => {
+    const requested = this.callsApi.logRequested();
+    if (requested === null || requested !== this.dossier?.id) return;
+    if (this.activeTab !== 'suivi' || this.pane !== 'echanges') {
+      this.activeTab = 'suivi';
+      this.pane = 'echanges';
+      this.cdr.markForCheck();
+    }
+  });
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private toastService = inject(DsToastService);

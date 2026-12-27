@@ -81,6 +81,7 @@ export class ContactConsentsComponent {
   readonly loadError = signal(false);
   readonly open = signal(false);
   readonly busy = signal(false);
+  private loadedId: number | null = null;
   form = { channel: ConsentementChannel.WHATSAPP, purpose: 'TRANSACTIONNEL', status: ConsentementStatus.GRANTED, method: 'PHONE_CALL' };
 
   /** Dernière réponse par canal et par usage ; le serveur les donne de la plus récente à la plus ancienne. */
@@ -95,8 +96,19 @@ export class ContactConsentsComponent {
   constructor() { effect(() => this.load(this.contactId())); }
 
   private load(id: number): void {
+    // Autre personne : rien de la précédente ne reste affiché, et une réponse en cours de saisie
+    // ne peut pas s'enregistrer sur la nouvelle.
+    if (id !== this.loadedId) {
+      this.loadedId = id;
+      this.consents.set(null);
+      this.open.set(false);
+      this.form = { channel: ConsentementChannel.WHATSAPP, purpose: 'TRANSACTIONNEL', status: ConsentementStatus.GRANTED, method: 'PHONE_CALL' };
+    }
     this.loadError.set(false);
-    this.api.ofContact(id).subscribe({ next: (l) => this.consents.set(l), error: () => this.loadError.set(true) });
+    this.api.ofContact(id).subscribe({
+      next: (l) => { if (id === this.contactId()) this.consents.set(l); },
+      error: () => { if (id === this.contactId()) this.loadError.set(true); },
+    });
   }
 
   save(): void {
