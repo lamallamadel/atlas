@@ -46,6 +46,7 @@ type Panel = 'cancel' | 'credit' | 'payment' | 'party' | null;
             </p>
             @if (r.notice) { <p class="fr-notice">{{ r.notice }}</p> }
             @if (r.issuedAt) { <p class="fr-muted">Émise le {{ r.issuedAt | date: 'd MMMM y' : '' : 'fr-FR' }} par le logiciel comptable.</p> }
+            @if (r.replacedSoftware) { <p class="fr-notice">Restée dans l’ancien logiciel, {{ r.replacedSoftware }} : règlements et avoirs se font là-bas.</p> }
             @if (r.reason) { <p class="fr-muted">Motif : {{ r.reason }}</p> }
             @if (r.cancelReason) { <p class="fr-muted">Abandonnée : {{ r.cancelReason }}</p> }
           </div>
@@ -161,7 +162,7 @@ type Panel = 'cancel' | 'credit' | 'payment' | 'party' | null;
                   <span>{{ methodLabel[p.method] }} de {{ money(p.amountCents) }} le {{ p.paidOn | date: 'd MMM y' : '' : 'fr-FR' }}
                     @if (p.reference) { · n° {{ p.reference }} }@if (p.bank) { · {{ p.bank }} }</span>
                   <span class="fr-muted">{{ paymentStatusLabel[p.status] }}@if (p.cancelReason) { : {{ p.cancelReason }} }</span>
-                  @if (accountant() && p.status !== 'CANCELLED') {
+                  @if (accountant() && p.status !== 'CANCELLED' && (!r.replacedSoftware || p.status === 'REVIEW')) {
                     <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startCancelPayment(p.id)">Annuler ce règlement</ds-button>
                   }
                 </li>
@@ -219,10 +220,10 @@ type Panel = 'cancel' | 'credit' | 'payment' | 'party' | null;
           @if (r.status === 'DRAFT' && !accountant()) {
             <span class="fr-muted">L’administrateur ou le comptable de l’agence valide la demande.</span>
           }
-          @if (r.kind === 'INVOICE' && issued() && r.remainingCents > 0 && accountant() && panel() !== 'payment') {
+          @if (r.kind === 'INVOICE' && issued() && r.remainingCents > 0 && accountant() && !r.replacedSoftware && panel() !== 'payment') {
             <ds-button appWriteAction variant="copper" size="sm" (dsClick)="open('payment')">Saisir un règlement</ds-button>
           }
-          @if (r.kind === 'INVOICE' && issued() && r.status !== 'CREDITED' && accountant()) {
+          @if (r.kind === 'INVOICE' && issued() && r.status !== 'CREDITED' && accountant() && !r.replacedSoftware) {
             <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="open('credit')">Émettre un avoir</ds-button>
           }
           @if (r.status === 'DRAFT' || r.status === 'READY' || r.status === 'REVIEW') {

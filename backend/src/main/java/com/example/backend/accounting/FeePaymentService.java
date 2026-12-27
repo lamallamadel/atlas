@@ -64,6 +64,7 @@ public class FeePaymentService {
                 || invoice.getStatus() == FeeRequestStatus.CREDITED) {
             throw conflict("FEE_INVOICE_NOT_ISSUED: seule une facture émise se règle.");
         }
+        feeRequests.requireCurrentSoftware(invoice);
         long credited = feeRequests.creditedCents(invoice);
         long due = invoice.getTotalTtcCents() - credited - invoice.getPaidCents();
         boolean tooMuch = in.amountCents() > due;
@@ -98,8 +99,11 @@ public class FeePaymentService {
                                         new ResponseStatusException(
                                                 HttpStatus.NOT_FOUND, "Règlement introuvable."));
         boolean counted = payment.getStatus() == PaymentStatus.RECORDED;
-        payment.cancel(reason.trim(), LocalDateTime.now());
         FeeInvoiceRequest invoice = feeRequests.require(payment.getRequestId());
+        if (counted) {
+            feeRequests.requireCurrentSoftware(invoice);
+        }
+        payment.cancel(reason.trim(), LocalDateTime.now());
         if (counted) {
             invoice.applySettlement(
                     invoice.getPaidCents() - payment.getAmountCents(),

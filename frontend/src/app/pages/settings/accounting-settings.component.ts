@@ -53,6 +53,9 @@ export function daysBefore(date: string | null, today = new Date()): number | nu
             @if (admin) {
               <form class="ac-form" (submit)="$event.preventDefault(); connect()">
                 <p class="ac-muted">Odoo 17 ou plus récent. Créez dans Odoo un utilisateur dédié à Atlas et une clé d’API (Préférences → Sécurité du compte) ; l’adresse doit être en https.</p>
+                @if (c.baseUrl) {
+                  <p class="ac-warn">Dernier logiciel relié : {{ c.baseUrl }} · base {{ c.database }}. Si vous en reliez un autre, les factures déjà émises restent dans l’ancien, en lecture seule, et les envois non partis passent dans « À traiter ».</p>
+                }
                 <label class="ds-field"><span class="ds-field__label">Adresse d’Odoo</span>
                   <input class="ds-field__input" name="baseUrl" type="url" placeholder="https://agence.odoo.com" [(ngModel)]="form.baseUrl" required /></label>
                 <label class="ds-field"><span class="ds-field__label">Base de données</span>
@@ -122,7 +125,7 @@ export function daysBefore(date: string | null, today = new Date()): number | nu
               <div class="ac-actions">
                 <ds-button appWriteAction variant="copper" size="sm" prefixIcon="refresh" [loading]="busy()" (dsClick)="refresh()">Relire la configuration</ds-button>
                 @if (confirmDisconnect()) {
-                  <span class="ac-muted">Les envois en attente resteront en file jusqu’à une nouvelle connexion.</span>
+                  <span class="ac-muted">Les envois en attente resteront en file jusqu’à une nouvelle connexion. Avec un autre logiciel, les factures déjà émises restent dans l’ancien, en lecture seule.</span>
                   <ds-button appWriteAction variant="danger" size="sm" [loading]="busy()" (dsClick)="disconnect()">Délier</ds-button>
                   <ds-button variant="ghost" size="sm" (dsClick)="confirmDisconnect.set(false)">Annuler</ds-button>
                 } @else {

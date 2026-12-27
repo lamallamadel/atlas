@@ -51,6 +51,7 @@ public class CreditNoteService {
                     "FEE_INVOICE_NOT_ISSUED: un avoir se fait sur une facture émise et pas déjà"
                             + " entièrement créditée.");
         }
+        feeRequests.requireCurrentSoftware(origin);
         Map<Long, Long> remaining = remainingHtByLine(origin);
         Map<Long, FeeInvoiceLine> byId = new HashMap<>();
         origin.getLines().forEach(l -> byId.put(l.getId(), l));

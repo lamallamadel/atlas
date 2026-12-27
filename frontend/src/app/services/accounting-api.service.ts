@@ -98,6 +98,8 @@ export interface FeeRequest {
   issuedAt: string | null;
   validatedAt: string | null;
   cancelReason: string | null;
+  /** Ancien logiciel comptable qui tient ce document : lecture seule dans Atlas. */
+  replacedSoftware?: string | null;
   payments: FeePayment[];
 }
 

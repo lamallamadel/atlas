@@ -1,3 +1,12 @@
+# Changelog — changer-de-logiciel-comptable-2026-12-27
+
+**Une agence peut changer de logiciel comptable.**
+
+- Les factures déjà émises restent dans l'ancien logiciel, visibles dans Atlas en lecture seule ; les nouvelles partent au nouveau.
+- Ce qui n'était pas encore parti passe dans « À traiter » : Atlas ne le renvoie jamais seul, pour ne pas facturer deux fois.
+- Revenir à l'ancien logiciel lui rend ses factures. Le même logiciel à une nouvelle adresse est reconnu et rien n'est figé.
+- Migration V245.
+
 # Changelog — facturation-et-comptable-2026-12-27
 
 **Une vente sans mandat Atlas se facture, et le comptable travaille sans fausse erreur.**

@@ -9,6 +9,7 @@ import com.example.backend.accounting.AccountingDtos.MappingsInput;
 import com.example.backend.accounting.AccountingDtos.MappingsView;
 import com.example.backend.accounting.AccountingDtos.TaxMappingInput;
 import com.example.backend.accounting.connector.AccountingConnector;
+import com.example.backend.accounting.connector.AccountingDocuments.MoveKind;
 import com.example.backend.accounting.connector.AccountingEndpoint;
 import com.example.backend.accounting.connector.AccountingProbe;
 import com.example.backend.accounting.connector.AccountingRejection;
@@ -44,6 +45,8 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -58,7 +61,13 @@ public class AccountingConnectionService {
     static final String TAX_ACCOUNT_HINT = "4455";
     static final int KEY_MAX_DAYS = 92;
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(AccountingConnectionService.class);
+
     private final AccountingConnectionRepository accounting;
+    private final AccountingExternalRefRepository refs;
+    private final FeeInvoiceRequestRepository requests;
+    private final AccountingOutboxWorker worker;
     private final AccountingTaxMappingRepository taxMappings;
     private final AccountingJournalMappingRepository journalMappings;
     private final AccountingFeeMappingRepository feeMappings;
@@ -81,6 +90,9 @@ public class AccountingConnectionService {
             IntegrationAccess access,
             OrganizationRepository organizations,
             AccountingUrlPolicy urls,
+            AccountingExternalRefRepository refs,
+            FeeInvoiceRequestRepository requests,
+            AccountingOutboxWorker worker,
             List<AccountingConnector> connectorList) {
         this.accounting = accounting;
         this.taxMappings = taxMappings;
@@ -91,6 +103,9 @@ public class AccountingConnectionService {
         this.access = access;
         this.organizations = organizations;
         this.urls = urls;
+        this.refs = refs;
+        this.requests = requests;
+        this.worker = worker;
         connectorList.forEach(c -> connectors.put(c.provider(), c));
     }
 
@@ -199,11 +214,23 @@ public class AccountingConnectionService {
 
         AccountingConnection a = existing.orElse(null);
         if (a != null && !sameSoftware) {
-            // Les correspondances visent les identifiants de l'ancien logiciel.
-            clearMappings(a.getId());
-            accounting.delete(a);
-            accounting.flush();
-            a = null;
+            AccountingConnection former =
+                    accounting.findByOrgIdAndReplacedAtIsNotNull(orgId).stream()
+                            .filter(x -> x.sameSoftware(baseUrl, database))
+                            .findFirst()
+                            .orElse(null);
+            if (former != null || !guard(() -> moved(existing.get(), connector, endpoint))) {
+                // L'ancien garde ses factures, ses références et ses correspondances ; l'envoi
+                // en cours se termine d'abord (verrou).
+                Long replaced = a.getId();
+                accounting.lock(replaced).orElseThrow().replace(now);
+                accounting.flush();
+                leaveAfterCommit(replaced);
+                a = former;
+                if (a != null) {
+                    a.reactivate();
+                }
+            }
         }
         if (a == null) {
             a = new AccountingConnection(orgId, c.getId(), provider);
@@ -622,6 +649,48 @@ public class AccountingConnectionService {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Paramétrage comptable non sérialisable", e);
         }
+    }
+
+    /**
+     * Même logiciel à une nouvelle adresse : la dernière facture qu'Atlas y a émise s'y retrouve,
+     * avec la même référence, le même identifiant et le même numéro.
+     */
+    private boolean moved(
+            AccountingConnection a, AccountingConnector connector, AccountingEndpoint endpoint) {
+        AccountingExternalRef ref =
+                refs.findFirstByConnectionIdAndObjectTypeOrderByIdDesc(
+                                a.getId(), OutboxOperation.INVOICE)
+                        .orElse(null);
+        FeeInvoiceRequest known =
+                ref == null ? null : requests.findById(ref.getObjectId()).orElse(null);
+        if (known == null || known.getLegalNumber() == null) {
+            return false;
+        }
+        return connector
+                .findInvoice(endpoint, known.atlasRef(), MoveKind.INVOICE)
+                .filter(
+                        r ->
+                                r.id() == ref.getRemoteId()
+                                        && known.getLegalNumber().equals(r.number()))
+                .isPresent();
+    }
+
+    /** Range en revue, après le commit, ce qui n'était pas parti vers le logiciel remplacé. */
+    private void leaveAfterCommit(Long replacedId) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        try {
+                            worker.drain(replacedId);
+                        } catch (RuntimeException e) {
+                            log.warn(
+                                    "Envois du logiciel remplacé {} rangés plus tard : {}",
+                                    replacedId,
+                                    e.getClass().getSimpleName());
+                        }
+                    }
+                });
     }
 
     private void clearMappings(Long connectionId) {

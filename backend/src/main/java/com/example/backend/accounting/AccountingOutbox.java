@@ -134,6 +134,14 @@ public class AccountingOutbox extends BaseEntity {
         status = OutboxStatus.CANCELLED;
     }
 
+    /** Opération annulée puis redemandée : elle repart comme neuve, avec sa dépendance du jour. */
+    public void requeue(Long dependsOnId, LocalDateTime now) {
+        this.dependsOnId = dependsOnId;
+        this.lastErrorCode = null;
+        this.lastErrorMessage = null;
+        restart(now);
+    }
+
     /** Relancée depuis la revue : nouvel essai tout de suite, compteur remis à zéro. */
     public void restart(LocalDateTime now) {
         status = OutboxStatus.PENDING;
