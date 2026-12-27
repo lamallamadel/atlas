@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
-import { campaignDates, campaignFigures } from '../../utils/people-view';
+import { campaignDates, campaignFigures, campaignState, initials, statusBadge } from '../../utils/people-view';
+import { CampaignsComponent } from './campaigns.component';
 import { CampaignMessageComponent } from './campaign-message.component';
 import { CampaignDetailComponent } from './campaign-detail.component';
 
@@ -31,6 +32,37 @@ describe('campagnes', () => {
   it('écrit les chiffres et les dates en français', () => {
     expect(campaignFigures(campaign)).toBe('2 leads · 1 qualifié · 0 gagné');
     expect(campaignDates(campaign)).toBe('depuis le 01/11/2026');
+  });
+
+  it('dit où en est une campagne et colore les étapes', () => {
+    expect(campaignState(campaign, '2026-12-27')).toEqual({ label: 'En cours', badge: 'active' });
+    expect(campaignState({ startsOn: '2027-01-05', endsOn: null }, '2026-12-27')!.label).toBe('À venir');
+    expect(campaignState({ startsOn: null, endsOn: '2026-11-30' }, '2026-12-27')!.label).toBe('Terminée');
+    expect(campaignState({ startsOn: null, endsOn: null }, '2026-12-27')).toBeNull();
+    expect(statusBadge('CRM_NEW')).toBe('new');
+    expect(statusBadge('CRM_QUALIFIED')).toBe('qualification');
+    expect(statusBadge('CRM_VISIT_PLANNED')).toBe('rdv');
+    expect(statusBadge('CRM_OFFER_RECEIVED')).toBe('info');
+    expect(statusBadge('CRM_CLOSED_WON')).toBe('won');
+    expect(statusBadge('CRM_CLOSED_LOST')).toBe('lost');
+    expect(initials('Nadia Benali')).toBe('NB');
+    expect(initials('  ')).toBe('');
+  });
+
+  it('montre chaque campagne avec ses leads, qualifiés et gagnés', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: AuthService, useValue: { hasRole: () => false } }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(CampaignsComponent);
+    f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/campaigns').flush({ content: [{ ...campaign, leads: 4, qualified: 2, won: 1 }], page: 0, size: 20, totalElements: 1, totalPages: 1 });
+    f.detectChanges();
+    const row = (f.nativeElement as HTMLElement).querySelector('.cp-row')!;
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/pro/campagnes/7');
+    const cells = Array.from(row.querySelectorAll('td')).map((td) => td.textContent?.trim());
+    expect(cells.slice(1, 4)).toEqual(['4', '2', '1']);
+    expect(row.textContent).toContain('25 %');
   });
 
   it('un agent inscrit un contact mais ne règle pas la campagne', () => {

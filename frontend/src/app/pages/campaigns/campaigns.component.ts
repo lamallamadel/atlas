@@ -4,19 +4,19 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
-import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, FilterBarComponent, PageHeaderComponent } from '../../design-system';
+import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, FilterBarComponent, PageHeaderComponent } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { isManagerOrAdmin } from '../../services/agency-role';
 import { AuthService } from '../../services/auth.service';
 import { Campaign, PeopleApiService } from '../../services/people-api.service';
-import { campaignDates, campaignFigures } from '../../utils/people-view';
+import { campaignDates, campaignState } from '../../utils/people-view';
 
 /** Campagnes de l'agence et ce que leurs leads sont devenus. */
 @Component({
   selector: 'app-campaigns',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Immobilier" titleBefore="Vos" titleAccent="campagnes" description="D’où viennent vos leads, et ce qu’ils sont devenus.">
@@ -43,13 +43,30 @@ import { campaignDates, campaignFigures } from '../../utils/people-view';
       } @else if (!campaigns().length) {
         <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : 'Aucune campagne pour l’instant.' }}</p>
       } @else {
-        <ds-card [pad]="true">
-          <ul class="cp-list" aria-label="Campagnes">
-            @for (c of campaigns(); track c.id) {
-              <li><span><a [routerLink]="['/pro/campagnes', c.id]">{{ c.name }}</a><span class="pro-muted"> {{ dates(c) }}</span></span><span class="pro-muted">{{ figures(c) }}</span></li>
-            }
-          </ul>
-        </ds-card>
+        <div class="cp-table-wrap" tabindex="0" role="region" aria-label="Campagnes">
+          <table class="cp-table">
+            <thead><tr><th scope="col">Campagne</th><th scope="col">Période</th><th scope="col" class="cp-num">Leads</th><th scope="col" class="cp-num">Qualifiés</th><th scope="col" class="cp-num">Gagnés</th><th scope="col">Leads gagnés</th><th scope="col">État</th></tr></thead>
+            <tbody>
+              @for (c of campaigns(); track c.id) {
+                <tr class="cp-row">
+                  <th scope="row"><a [routerLink]="['/pro/campagnes', c.id]">{{ c.name }}</a></th>
+                  <td class="cp-muted">{{ dates(c) || '—' }}</td>
+                  <td class="cp-num cp-strong">{{ c.leads }}</td>
+                  <td class="cp-num">{{ c.qualified }}</td>
+                  <td class="cp-num">{{ c.won }}</td>
+                  <td>
+                    <span class="cp-rate">
+                      <span class="cp-bar" aria-hidden="true"><span class="cp-bar__q" [style.width.%]="share(c.qualified, c.leads)"></span><span class="cp-bar__w" [style.width.%]="share(c.won, c.leads)"></span></span>
+                      <span class="cp-strong">{{ c.leads ? share(c.won, c.leads) + ' %' : '—' }}</span>
+                    </span>
+                  </td>
+                  <td>@if (state(c); as st) { <ds-badge [status]="st.badge" size="sm">{{ st.label }}</ds-badge> }</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="cp-legend"><span class="cp-key cp-key--q" aria-hidden="true"></span>qualifiés <span class="cp-key cp-key--w" aria-hidden="true"></span>gagnés, sur les leads de la campagne</p>
         @if (pages() > 1) {
           <nav class="pro-pages" aria-label="Pages">
             <ds-button variant="ghost" size="sm" [disabled]="page() === 0" (dsClick)="go({ page: page() - 1 || null })">Précédent</ds-button>
@@ -63,10 +80,28 @@ import { campaignDates, campaignFigures } from '../../utils/people-view';
   styles: [`
     .cp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-space-3); }
     .cp-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-    .cp-list { list-style: none; margin: 0; padding: 0; }
-    .cp-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-4); padding: var(--ds-space-3) 0; overflow-wrap: anywhere; }
-    .cp-list li + li { border-top: 1px solid var(--ds-divider); }
-    .cp-list a { font-weight: 600; }
+    .cp-table-wrap { overflow-x: auto; background: var(--ds-surface); border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-xs); }
+    .cp-table-wrap:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    .cp-table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; color: var(--ds-text); }
+    .cp-table thead th { padding: 10px 14px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--ds-text-muted); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--ds-divider); }
+    .cp-table tbody th, .cp-table td { padding: 12px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--ds-divider); }
+    .cp-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+    .cp-table tbody tr:last-child th, .cp-table tbody tr:last-child td { border-bottom: 0; }
+    .cp-table tbody tr:hover th, .cp-table tbody tr:hover td { background: var(--ds-surface-2); }
+    .cp-table a { color: var(--ds-text); text-decoration: none; }
+    .cp-table a:hover { color: var(--ds-marine); text-decoration: underline; }
+    .cp-table .cp-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .cp-muted { color: var(--ds-text-muted); }
+    .cp-strong { font-weight: 600; }
+    .cp-rate { display: inline-flex; align-items: center; gap: var(--ds-space-3); }
+    .cp-bar { position: relative; display: block; width: 120px; height: 8px; border-radius: var(--ds-radius-pill); overflow: hidden; background: var(--ds-surface-offset); }
+    .cp-bar__q, .cp-bar__w { position: absolute; top: 0; bottom: 0; left: 0; }
+    .cp-bar__q { background: var(--ds-marine); }
+    .cp-bar__w { background: var(--ds-primary); }
+    .cp-legend { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); font-size: 12.5px; color: var(--ds-text-muted); }
+    .cp-key { width: 10px; height: 10px; border-radius: 2px; }
+    .cp-key--q { background: var(--ds-marine); }
+    .cp-key--w { background: var(--ds-primary); margin-left: var(--ds-space-2); }
   `],
 })
 export class CampaignsComponent {
@@ -85,9 +120,14 @@ export class CampaignsComponent {
   readonly busy = signal(false);
   readonly typed = new Subject<string>();
   readonly dates = campaignDates;
-  readonly figures = campaignFigures;
   form = { name: '', startsOn: '', endsOn: '' };
   private request = 0;
+  private readonly today = new Date().toLocaleDateString('sv-SE');
+
+  state(c: Campaign) { return campaignState(c, this.today); }
+
+  /** Part d'un total, en pour cent arrondi. */
+  share(part: number, total: number): number { return total ? Math.round((part / total) * 100) : 0; }
 
   constructor() {
     const destroyed = inject(DestroyRef);

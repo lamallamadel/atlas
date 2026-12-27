@@ -63,8 +63,15 @@
   display: none;
 }
 
-.ds-app-layout--sidebar-closed .ds-sidebar__brand-short {
-  display: inline;
+.ds-app-layout--sidebar-closed .ds-sidebar__agency,
+.ds-app-layout--sidebar-closed .ds-sidebar__user-text {
+  display: none;
+}
+
+.ds-app-layout--sidebar-closed .ds-sidebar__user {
+  justify-content: center;
+  margin: var(--ds-space-3) var(--ds-space-2);
+  padding: var(--ds-space-2) 0;
 }
 
 .ds-app-layout--sidebar-closed .ds-sidebar__nav {
@@ -80,28 +87,121 @@
   margin: var(--ds-space-2);
 }
 
-.ds-sidebar__brand-short {
-  display: none;
-  font-family: var(--ds-font-display);
-  font-size: 1.4rem;
-  font-weight: 800;
-}
-
+/* En-tête du menu : la marque « A » sur carré marine, puis le nom en Playfair (design system). */
 .ds-sidebar__header {
   height: 64px;
-  padding: 0 var(--ds-space-6);
+  padding: 0 var(--ds-space-4) 0 var(--ds-space-5);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
+  background: var(--ds-surface);
+  color: var(--ds-marine);
+}
+
+.ds-sidebar__identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ds-sidebar__mark {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
   background: var(--ds-marine);
   color: var(--ds-text-inverse);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ds-font-display);
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .ds-sidebar__brand {
   font-family: var(--ds-font-display);
-  font-size: 1.12rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-sidebar__agency {
+  margin: calc(-1 * var(--ds-space-3)) 0 0;
+  padding: 0 var(--ds-space-5) var(--ds-space-2);
+  font-size: 12px;
+  color: var(--ds-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+/* Bas du menu : la personne connectée, qui mène à son profil. */
+.ds-sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: var(--ds-space-3);
+  padding: 10px;
+  border: 1px solid var(--ds-divider);
+  border-radius: 12px;
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover { background: var(--ds-surface-offset); }
+  &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+}
+
+.ds-sidebar__avatar,
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* marine-light sur marine-hl : au moins 6:1 en clair comme en sombre. */
+  background: var(--ds-marine-hl);
+  color: var(--ds-marine-light);
+  font-family: var(--ds-font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.ds-sidebar__user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ds-sidebar__user-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-sidebar__user-role {
+  font-size: 12px;
+  color: var(--ds-text-muted);
 }
 
 .ds-sidebar__close-mobile {
@@ -137,18 +237,15 @@
 }
 
 .nav-link:hover {
-  background: var(--ds-surface-2);
+  background: var(--ds-surface-offset);
   color: var(--ds-text);
 }
 
+/* Lien actif : fond marine clair et texte marine, comme dans le design system. */
 .nav-link.active {
-  background: var(--ds-primary-subtle);
+  background: var(--ds-marine-hl);
   color: var(--ds-marine);
-  font-weight: 700;
-}
-
-.nav-link.active ds-icon {
-  color: var(--ds-primary);
+  font-weight: 600;
 }
 
 /* Groupes du menu : un titre discret, qui devient un simple trait quand le menu est replié. */
@@ -171,8 +268,8 @@
   margin: var(--ds-space-4) 0 var(--ds-space-1);
   padding: 0 var(--ds-space-4);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  letter-spacing: 1.4px;
   text-transform: uppercase;
   color: var(--ds-text-muted);
   white-space: nowrap;
@@ -252,7 +349,6 @@
   background: var(--ds-surface);
   border-bottom: 1px solid var(--ds-divider);
   z-index: 1000;
-  box-shadow: var(--ds-shadow-sm);
 }
 
 .toolbar-spacer {
@@ -266,16 +362,17 @@
   gap: var(--ds-space-2);
   min-height: 40px;
   padding: 0 var(--ds-space-3);
-  border: 1px solid var(--ds-marine);
+  border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-md);
-  background: var(--ds-marine);
-  color: var(--ds-text-inverse);
+  background: transparent;
+  color: var(--ds-text);
   font: 600 14px/1.2 var(--ds-font-body, inherit);
   white-space: nowrap;
   cursor: pointer;
 
-  &:hover { background: var(--ds-marine-hover); }
-  &:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 3px; }
+  ds-icon { color: var(--ds-primary); }
+  &:hover { background: var(--ds-surface-offset); }
+  &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 3px; }
 }
 
 /* Place comptée sur un petit écran : l'icône seule, le nom reste lu par les lecteurs d'écran. */
@@ -339,8 +436,18 @@
     display: inline;
   }
 
-  .ds-app-layout--sidebar-closed .ds-sidebar__brand-short {
-    display: none;
+  .ds-app-layout--sidebar-closed .ds-sidebar__agency {
+    display: block;
+  }
+
+  .ds-app-layout--sidebar-closed .ds-sidebar__user-text {
+    display: flex;
+  }
+
+  .ds-app-layout--sidebar-closed .ds-sidebar__user {
+    justify-content: flex-start;
+    margin: var(--ds-space-3);
+    padding: 10px;
   }
 
   .ds-app-layout--sidebar-closed .nav-group {
@@ -372,7 +479,6 @@
 
   .ds-sidebar__close-mobile {
     display: flex;
-    color: white;
   }
 
   .ds-sidebar-backdrop {

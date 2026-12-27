@@ -26,6 +26,7 @@ import { CommandPaletteComponent } from '../../components/command-palette.compon
 import { AssistantPanelComponent } from '../../components/assistant-panel.component';
 import { AssistantService } from '../../services/assistant.service';
 import { DsButtonComponent, DsIconComponent } from '../../design-system';
+import { initials } from '../../utils/people-view';
 import { GlobalSearchBarComponent } from '../../components/global-search-bar.component';
 import { ApiStatusIndicatorComponent } from '../../components/api-status-indicator.component';
 import { NotificationCenterComponent } from '../../components/notification-center.component';
@@ -72,6 +73,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   private accountApi = inject(AccountApiService);
   /** Compte affiché dans le menu utilisateur, lu à sa première ouverture. */
   readonly account = signal<Account | null>(null);
+  /** Initiales de la personne connectée, pour l'avatar du menu et de la barre du haut. */
+  readonly userInitials = computed(() => initials(this.account()?.name));
   /** Lien « Équipe » : manager et admin seulement (l'écran est aussi gardé par RoleGuard). */
   readonly canSeeTeam = isManagerOrAdmin(this.authService);
   /** Modérateur Atlas : aucune agence, donc ni recherche, ni notifications, ni appels d'agence. */

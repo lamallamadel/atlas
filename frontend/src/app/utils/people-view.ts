@@ -49,3 +49,28 @@ export function campaignDates(c: Pick<Campaign, 'startsOn' | 'endsOn'>): string 
 export function contactName(c: Pick<Contact, 'displayName' | 'phone' | 'email'>): string {
   return c.displayName || c.phone || c.email || 'Sans nom';
 }
+
+/** Couleur du badge d'une étape de dossier, d'après son code (ADR 0004 : nouveau, qualification, visite, offre, signature). */
+export function statusBadge(code: string | null): DsBadgeStatus {
+  if (!code) return 'neutral';
+  if (/LOST/.test(code)) return 'lost';
+  if (/WON|SIGNED|LISTED/.test(code)) return 'won';
+  if (/OFFER|NEGOTIATION|COMPROMISE|MANDATE_PENDING/.test(code)) return 'info';
+  if (/VISIT|APPOINTMENT|SCHEDULED|DONE/.test(code)) return 'rdv';
+  if (/QUALIF/.test(code)) return 'qualification';
+  return 'new';
+}
+
+/** Où en est une campagne, d'après ses dates (jour au format AAAA-MM-JJ). */
+export function campaignState(c: Pick<Campaign, 'startsOn' | 'endsOn'>, today: string): { label: string; badge: DsBadgeStatus } | null {
+  if (c.endsOn && c.endsOn < today) return { label: 'Terminée', badge: 'archived' };
+  if (c.startsOn && c.startsOn > today) return { label: 'À venir', badge: 'draft' };
+  if (c.startsOn || c.endsOn) return { label: 'En cours', badge: 'active' };
+  return null;
+}
+
+/** Initiales pour un avatar : deux lettres au plus. */
+export function initials(name: string | null | undefined): string {
+  const words = (name ?? '').trim().split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  return words.slice(0, 2).map((w) => w.match(/\p{L}/u)![0].toUpperCase()).join('');
+}
