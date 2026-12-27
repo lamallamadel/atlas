@@ -489,13 +489,11 @@ describe('DossierDetailComponent', () => {
       }
     });
 
-    it('en-tête : numéro, agent, origine ; titre des personnes selon le dossier', () => {
+    it('en-tête : numéro, agent, origine', () => {
       component.dossier = { ...mockDossier, id: 42, assignedToName: 'Salma Idrissi', caseType: 'CRM_LEAD_BUY' };
       expect(component.headMeta).toContain('Dossier #42 · suivi par Salma Idrissi');
-      expect(component.peopleTitle).toBe('Acheteurs et intervenants');
       component.dossier = { ...mockDossier, assignedToName: null, caseType: 'CRM_MANDATE_SALE' };
       expect(component.headMeta).toContain('à attribuer');
-      expect(component.peopleTitle).toBe('Propriétaires et intervenants');
     });
 
     it('accords : une ligne par canal et finalité, « jamais demandé » sans réponse', () => {

@@ -234,13 +234,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       .filter(Boolean).join(' · ');
   }
 
-  /** Titre de la carte des personnes, selon la personne principale du dossier. */
-  get peopleTitle(): string {
-    const type = this.dossier?.caseType ?? '';
-    const who = type.includes('MANDATE') ? 'Propriétaires' : type.includes('RENT') ? 'Locataires' : type.includes('BUY') ? 'Acheteurs' : 'Clients';
-    return `${who} et intervenants`;
-  }
-
   get peopleCount(): number {
     return (this.mainClient ? 1 : 0) + (this.dossier?.parties?.length ?? 0);
   }

@@ -72,7 +72,7 @@
                 <app-last-call [calls]="calls"></app-last-call>
               </section>
             </ds-card>
-            <app-dossier-deal [dossierId]="dossier.id" [status]="dossier.statusCode"></app-dossier-deal>
+            <app-dossier-deal [dossierId]="dossier.id" [status]="dossier.statusCode" (add)="openPartiePrenanteDialog()"></app-dossier-deal>
             <app-dossier-notes [dossierId]="dossier.id" [notes]="dossier.notes" (notesChange)="dossier.notes = $event" (saved)="broadcastNotesEdit()"></app-dossier-notes>
           </div>
 
@@ -278,8 +278,8 @@
           <div class="dd-col">
             <ds-card [pad]="true" elevation="xs">
               <section class="pp" aria-labelledby="pp-title">
-                <span class="dd-eyebrow">Personnes du dossier · {{ peopleCount }}</span>
-                <h2 class="dd-card-title" id="pp-title">{{ peopleTitle }}</h2>
+                <span class="dd-eyebrow">Rôles dans l’affaire · {{ peopleCount }}</span>
+                <h2 class="dd-card-title" id="pp-title">Personnes du dossier</h2>
                 <ul class="pp-list">
                   @if (mainClient; as c) {
                     <li class="pp-row" data-testid="dd-main-client">
