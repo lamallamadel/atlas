@@ -7,6 +7,7 @@ import { DossierCallsComponent } from '../../components/calls/dossier-calls.comp
 import { DossierConversionScoreComponent } from '../../components/conversion-score/dossier-conversion-score.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
+import { DossierPerson } from '../../components/deals/dossier-deal.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, viewChild, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DossierApiService, DossierResponse, DossierStatus, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
@@ -18,7 +19,10 @@ import { AuditEventApiService, AuditEventResponse, AuditEntityType, AuditAction 
 import { PartiePrenanteFormDialogComponent, PartiePrenanteFormData } from '../../components/partie-prenante-form-dialog.component';
 import { MessageFormDialogComponent } from '../../components/message-form-dialog.component';
 import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
+import { archiveRefusal } from '../../components/archived-dossiers-dialog.component';
+import { AuthService } from '../../services/auth.service';
 import { DossierDealComponent } from '../../components/deals/dossier-deal.component';
+import { ContactConsentsComponent } from '../../components/deals/contact-consents.component';
 import { DossierProjectComponent } from '../../components/dossier-workspace/dossier-project.component';
 import { DossierPropertiesComponent } from '../../components/dossier-workspace/dossier-properties.component';
 import { DossierNotesComponent } from '../../components/dossier-workspace/dossier-notes.component';
@@ -111,6 +115,7 @@ export interface WhatsAppTemplate {
       RouterLink,
       DossierProjectComponent,
       DossierDealComponent,
+      ContactConsentsComponent,
       DossierPropertiesComponent,
       DossierNotesComponent,
       LastCallComponent,
@@ -232,6 +237,43 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     const origin = this.sourceLabel(d);
     return [`Dossier #${d.id}`, d.assignedToName ? `suivi par ${d.assignedToName}` : 'à attribuer', origin ? `vient de ${origin}` : null]
       .filter(Boolean).join(' · ');
+  }
+
+  /** En-tête (maquette) : le type de dossier, puis le client en italique cuivre. */
+  get titleKind(): string {
+    const type = this.dossier?.caseType ?? '';
+    return type.includes('MANDATE') ? (type.includes('RENT') ? 'Location' : 'Mandat') : type.includes('RENT') ? 'Location' : type.includes('BUY') ? 'Achat' : '';
+  }
+
+  get titleName(): string {
+    return this.dossier?.leadName?.trim() || this.dossier?.leadPhone?.trim() || `Dossier #${this.dossier?.id ?? ''}`;
+  }
+
+  /** Dossier clôturé, gagné ou perdu : seul moment où « Archiver » s'affiche. */
+  get closed(): boolean {
+    return this.dossier?.status === DossierStatus.WON || this.dossier?.status === DossierStatus.LOST;
+  }
+
+  /** Archiver est réservé aux administrateurs, comme dans la liste des dossiers. */
+  readonly canArchive = inject(AuthService).hasRole('ADMIN');
+
+  confirmArchive(): void {
+    const d = this.dossier;
+    if (!d) return;
+    this.dsDialogService.open<boolean>(ConfirmDeleteDialogComponent, {
+      data: {
+        title: 'Archiver le dossier',
+        message: `Le dossier de ${d.leadName || 'ce prospect'} disparaîtra des listes et de l’agenda. Rien n’est effacé : vous pourrez le restaurer depuis « Archivés ».`,
+        confirmLabel: 'Archiver',
+        icon: 'folder'
+      }
+    }).closed.subscribe(confirmed => {
+      if (!confirmed) return;
+      this.dossierApiService.archive(d.id).subscribe({
+        next: () => { this.toastService.success('Dossier archivé'); void this.router.navigate(['/pro/dossiers']); },
+        error: (err) => this.toastService.error(archiveRefusal(err)),
+      });
+    });
   }
 
   get peopleCount(): number {
@@ -917,14 +959,51 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   get mainClient(): { name: string; phone: string | null; role: string } | null {
     const d = this.dossier;
     if (!d || (!d.leadName?.trim() && !d.leadPhone?.trim())) return null;
-    const digits = (v?: string | null) => (v ?? '').replace(/\D/g, '').slice(-9);
-    const fold = (v: string) => v.trim().toLowerCase();
-    const listed = (d.parties ?? []).some(p => (digits(p.phone) && digits(p.phone) === digits(d.leadPhone))
-      || (!!d.leadName && fold(this.partyName(p)) === fold(d.leadName)));
+    const listed = (d.parties ?? []).some(p => this.isLeadParty(p));
     if (listed) return null;
     const type = d.caseType ?? '';
     const role = type.includes('MANDATE') ? 'Propriétaire' : type.includes('RENT') ? 'Locataire' : type.includes('BUY') ? 'Acheteur' : 'Client';
     return { name: d.leadName?.trim() || d.leadPhone!.trim(), phone: d.leadName?.trim() ? d.leadPhone || null : null, role };
+  }
+
+  /** La personne ajoutée est le client du lead (même téléphone ou même nom). */
+  isLeadParty(p: PartiePrenanteResponse): boolean {
+    const d = this.dossier;
+    if (!d) return false;
+    const digits = (v?: string | null) => (v ?? '').replace(/\D/g, '').slice(-9);
+    const fold = (v: string) => v.trim().toLowerCase();
+    return (!!digits(p.phone) && digits(p.phone) === digits(d.leadPhone))
+      || (!!d.leadName && fold(this.partyName(p)) === fold(d.leadName));
+  }
+
+  private peopleCache: { key: unknown[]; list: DossierPerson[] } | null = null;
+
+  /** Personnes du dossier : le client du lead, puis les personnes ajoutées. Même liste dans Suivi et dans « Client et accords ». */
+  get people(): DossierPerson[] {
+    const d = this.dossier;
+    const key = [d, d?.parties, d?.leadName, d?.leadPhone, d?.caseType];
+    if (this.peopleCache && this.peopleCache.key.every((v, i) => v === key[i])) return this.peopleCache.list;
+    const list: DossierPerson[] = [];
+    const main = this.mainClient;
+    if (main) list.push({ key: 'main', name: main.name, role: main.role, phone: main.phone, contactId: null, main: true });
+    for (const p of d?.parties ?? []) {
+      list.push({ key: `p${p.id}`, name: this.partyName(p), role: this.getRoleLabel(p.role), phone: p.phone || null, contactId: p.contactId ?? null, main: !main && this.isLeadParty(p) });
+    }
+    this.peopleCache = { key, list };
+    return list;
+  }
+
+  /** Personne dont « Personnes et accords » montre les accords. */
+  selectedPersonKey: string | null = null;
+
+  get selectedPerson(): DossierPerson | null {
+    const list = this.people;
+    return list.find(p => p.key === this.selectedPersonKey) ?? list.find(p => p.main) ?? list[0] ?? null;
+  }
+
+  /** Nom du client du dossier, pour les accords du dossier. */
+  get clientName(): string {
+    return this.people.find(p => p.main)?.name || this.dossier?.leadName?.trim() || '';
   }
 
   partyName(p: PartiePrenanteResponse): string {

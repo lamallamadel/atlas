@@ -41,7 +41,7 @@ test('agence en lecture seule : on lit, chaque écriture est annoncée indisponi
 
   // 1. Statut : bouton indisponible, aucun dialogue, rien d'écrit.
   const statut = page.getByRole('region', { name: 'Statut' });
-  await indisponible(statut.getByRole('button', { name: 'En qualification' }), RAISON_AGENT);
+  await indisponible(statut.getByRole('button', { name: 'En qualification', exact: true }), RAISON_AGENT);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect((await api.get(`/api/v1/dossiers/${dossier.id}`)).statusCode).toBe('CRM_NEW');
 
@@ -67,7 +67,7 @@ test('agence en lecture seule : on lit, chaque écriture est annoncée indisponi
   const adminPage = await (await browser.newContext()).newPage();
   await connecter(adminPage, admin);
   await adminPage.goto(`/pro/dossiers/${dossier.id}`);
-  await indisponible(adminPage.getByRole('region', { name: 'Statut' }).getByRole('button', { name: 'En qualification' }), RAISON_ADMIN);
+  await indisponible(adminPage.getByRole('region', { name: 'Statut' }).getByRole('button', { name: 'En qualification', exact: true }), RAISON_ADMIN);
   await adminPage.getByRole('status').filter({ hasText: 'Agence en lecture seule' }).getByRole('link', { name: 'Choisir une offre' }).click();
   await expect(adminPage).toHaveURL(/\/pro\/parametres\/abonnement$/);
   const abonnement = adminPage.getByRole('region', { name: 'Abonnement' });

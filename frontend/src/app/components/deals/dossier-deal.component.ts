@@ -13,6 +13,17 @@ import { serverMessage } from '../annonce-publication-panel.component';
  * connu a le même téléphone ou le même e-mail, l'agent dit si c'est la même personne ; Atlas ne
  * fusionne jamais seul.
  */
+/** Une personne du dossier, telle que la fiche la montre. */
+export interface DossierPerson {
+  key: string;
+  name: string;
+  role: string;
+  phone: string | null;
+  contactId: number | null;
+  /** Client du lead : ses accords sont ceux du dossier. */
+  main: boolean;
+}
+
 @Component({
   selector: 'app-dossier-deal',
   standalone: true,
@@ -21,9 +32,37 @@ import { serverMessage } from '../annonce-publication-panel.component';
   template: `
     <ds-card [pad]="true" elevation="xs">
       <section class="dl" aria-labelledby="dl-title">
-        <span class="dl-eyebrow">Personnes du dossier@if (deal(); as d) { · {{ (d.contact ? 1 : 0) + d.others.length }} }</span>
+        <span class="dl-eyebrow">Personnes du dossier@if (deal(); as d) { · {{ d.converted ? (d.contact ? 1 : 0) + d.others.length : (d.contact ? 1 : 0) + before(d).length }} }</span>
         <h2 class="dl-title" id="dl-title">{{ title() }}</h2>
         @if (deal(); as d) {
+          @if (!d.converted) {
+            <!-- Avant l'affaire : les mêmes personnes que l'onglet « Client et accords ». -->
+            <ul class="dl-people">
+              @if (d.contact; as c) {
+                <li class="dl-row">
+                  <span class="dl-avatar dl-avatar--main" aria-hidden="true">{{ initials(name(c)) }}</span>
+                  <span class="dl-who">
+                    <a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a>
+                    <span class="dl-role">{{ mainRole(d.kind) }}</span>
+                    <span class="dl-main">Personne principale du dossier</span>
+                  </span>
+                  @if (c.phone) { <a class="dl-icon" [href]="'tel:' + c.phone" [attr.aria-label]="'Appeler ' + name(c)"><ds-icon name="phone" [size]="16"></ds-icon></a> }
+                </li>
+              }
+              @for (p of before(d); track p.key) {
+                <li class="dl-row">
+                  <span class="dl-avatar" [class.dl-avatar--main]="p.main" aria-hidden="true">{{ initials(p.name) }}</span>
+                  <span class="dl-who">
+                    @if (p.contactId) { <a [routerLink]="['/pro/contacts', p.contactId]">{{ p.name }}</a> } @else { <span class="dl-name">{{ p.name }}</span> }
+                    <span class="dl-role">{{ p.role }}</span>
+                    @if (p.main) { <span class="dl-main">Personne principale du dossier</span> }
+                  </span>
+                  @if (p.phone) { <a class="dl-icon" [href]="'tel:' + p.phone" [attr.aria-label]="'Appeler ' + p.name"><ds-icon name="phone" [size]="16"></ds-icon></a> }
+                </li>
+              }
+            </ul>
+            @if (!d.contact && !before(d).length) { <p class="dl-muted">Personne pour l’instant.</p> }
+          } @else {
           <ul class="dl-people">
             @if (d.contact; as c) {
               <li class="dl-row">
@@ -48,6 +87,7 @@ import { serverMessage } from '../annonce-publication-panel.component';
             }
           </ul>
           @if (!d.contact && !d.others.length) { <p class="dl-muted">Personne pour l’instant.</p> }
+          }
           <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="plus" (dsClick)="add.emit()">Ajouter une personne</ds-button>
           @if (d.sale; as s) {
             <p class="dl-line dl-sale">Conclu à <strong>{{ s.finalPrice | number:'1.0-2' }} MAD{{ d.kind === 'RENTAL' ? ' par mois' : '' }}</strong> le {{ s.closedOn | date:'d MMMM y' }}@if (s.annonceId) {<span class="dl-muted"> · </span><a [routerLink]="['/pro/annonces', s.annonceId]">{{ s.title || 'Annonce n° ' + s.annonceId }}</a>}</p>
@@ -108,6 +148,7 @@ import { serverMessage } from '../annonce-publication-panel.component';
     .dl-who a { font-size: 14px; font-weight: 600; color: var(--ds-text); text-decoration: none; overflow-wrap: anywhere; }
     .dl-who a:hover { color: var(--ds-marine); text-decoration: underline; }
     .dl-role { font-size: 12.5px; color: var(--ds-text-muted); }
+    .dl-name { font-size: 14px; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
     .dl-main { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ds-primary); }
     .dl-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ds-radius-md); color: var(--ds-marine); }
     .dl-icon:hover { background: var(--ds-marine-hl); }
@@ -141,12 +182,19 @@ export class DossierDealComponent {
   readonly accountKind = ACCOUNT_KIND;
   readonly accountStatus = ACCOUNT_STATUS;
   readonly accountBadge = ACCOUNT_BADGE;
+  /** Personnes du dossier (client du lead et personnes ajoutées), montrées tant que l'affaire n'existe pas. */
+  readonly people = input<DossierPerson[]>([]);
   /** « Ajouter une personne » : le dossier ouvre son formulaire. */
   readonly add = output<void>();
   readonly title = computed(() => {
     const k = this.deal()?.kind;
     return `${k === 'MANDATE' ? 'Propriétaires' : k === 'RENTAL' ? 'Locataires' : k === 'PURCHASE' ? 'Acheteurs' : 'Clients'} et intervenants`;
   });
+
+  /** Avant l'affaire : le contact choisi tient lieu de client du lead. */
+  before(d: Deal): DossierPerson[] {
+    return d.contact ? this.people().filter((p) => !p.main) : this.people();
+  }
 
   mainRole(kind: DealKind | null): string {
     return kind === 'MANDATE' ? 'Propriétaire' : kind === 'RENTAL' ? 'Locataire' : kind === 'PURCHASE' ? 'Acheteur' : kind === 'B2B' ? 'Prospect' : 'Client';

@@ -522,6 +522,33 @@ describe('DossierDetailComponent', () => {
       expect(component.mainClient).toBeNull();
     });
 
+    it('en-tête : le type de dossier puis le client ; « Archiver » seulement une fois clôturé', () => {
+      component.dossier = { ...mockDossier, leadName: 'Salma Bennani', caseType: 'CRM_LEAD_BUY', status: DossierStatus.QUALIFIED };
+      expect([component.titleKind, component.titleName, component.closed]).toEqual(['Achat', 'Salma Bennani', false]);
+      component.dossier = { ...mockDossier, leadName: 'Salma Bennani', caseType: 'CRM_MANDATE_SALE', status: DossierStatus.WON };
+      expect([component.titleKind, component.closed]).toEqual(['Mandat', true]);
+      component.dossier = { ...mockDossier, status: DossierStatus.LOST };
+      expect(component.closed).toBe(true);
+    });
+
+    it('personnes et accords : une liste pour Suivi et « Client et accords », le client choisi par défaut', () => {
+      const d = { ...mockDossier, leadName: 'Salma Bennani', leadPhone: '0612345678', caseType: 'CRM_LEAD_BUY',
+        parties: [{ id: 3, role: 'NOTARY', name: 'Me Alaoui', contactId: 9 }, { id: 4, role: 'BANK', name: 'Banque X' }] as any[] };
+      component.dossier = d;
+      expect(component.people.map(p => [p.key, p.name, p.main, p.contactId])).toEqual(
+        [['main', 'Salma Bennani', true, null], ['p3', 'Me Alaoui', false, 9], ['p4', 'Banque X', false, null]]);
+      expect(component.people).toBe(component.people);
+      expect(component.selectedPerson?.key).toBe('main');
+      expect(component.clientName).toBe('Salma Bennani');
+      component.selectedPersonKey = 'p3';
+      expect(component.selectedPerson?.name).toBe('Me Alaoui');
+      // Le client déjà ajouté parmi les personnes reste la personne principale, une seule fois.
+      component.dossier = { ...d, parties: [{ id: 5, role: 'BUYER', name: 'Salma Bennani', phone: '0612345678' }] as any[] };
+      component.selectedPersonKey = null;
+      expect(component.people.map(p => [p.key, p.main])).toEqual([['p5', true]]);
+      expect(component.selectedPerson?.key).toBe('p5');
+    });
+
     it('projet et biens seulement pour un client qui cherche', () => {
       component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_BUY' };
       expect(component.seeksProperty).toBe(true);

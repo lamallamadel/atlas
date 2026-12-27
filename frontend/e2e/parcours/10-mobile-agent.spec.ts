@@ -45,7 +45,7 @@ test('agent mobile : dossier, appel, statut, menu Plus', async ({ page, apiPour 
   await expect(page.getByRole('list', { name: 'Derniers appels' })).toContainText('Pas de réponse');
 
   const statut = page.getByRole('region', { name: 'Statut' });
-  await statut.getByRole('button', { name: 'En qualification' }).tap();
+  await statut.getByRole('button', { name: 'En qualification', exact: true }).tap();
   await expect(etapeEnCours(page)).toContainText('En qualification');
   await sansDefilementHorizontal(page);
   await sansViolationAxe(page, 'main');
