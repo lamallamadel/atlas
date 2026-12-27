@@ -516,6 +516,29 @@ class AccountingOutboxBackendE2ETest extends BaseBackendE2ETest {
         }
     }
 
+    /** Retour à l'ancien logiciel : la facture relancée y part avec son client. */
+    @Test
+    void comingBackToTheOldSoftwareSendsTheClientAgainWithTheInvoice() throws Exception {
+        long first = connectOdoo();
+        long id = draftRequest();
+        odoo.failWith = 503;
+        validate(id).andExpect(status().isOk());
+        odoo.failWith = 0;
+        unlink();
+        try (FakeOdooServer other = new FakeOdooServer()) {
+            connectOdoo(other.url());
+            unlink();
+            assertThat(connectOdoo()).isEqualTo(first);
+            long op = review().get(0).get("id").asLong();
+            as("ACCOUNTANT", post("/api/v1/accounting/review/" + op + "/retry"))
+                    .andExpect(status().isOk());
+            assertThat(request(id).get("status").asText()).isEqualTo("ISSUED");
+            assertThat(odoo.partners).hasSize(1);
+            assertThat(odoo.moves).hasSize(1);
+            assertThat(other.moves).isEmpty();
+        }
+    }
+
     /** La réponse s'est perdue : Atlas prévient que l'ancien logiciel a peut-être la facture. */
     @Test
     void anInvoiceMaybeReceivedIsAnnouncedAsSuch_andCanBeMarkedHandled() throws Exception {

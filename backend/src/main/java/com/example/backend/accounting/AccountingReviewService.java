@@ -137,7 +137,15 @@ public class AccountingReviewService {
         if (connectionOf(op).isReplaced()) {
             return resend(op);
         }
-        op.restart(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        if (op.getDependsOnId() != null) {
+            // Client annulé quand le logiciel a été remplacé : la facture l'attendrait sans fin.
+            outbox.findById(op.getDependsOnId())
+                    .filter(d -> d.getOperation() == OutboxOperation.PARTNER)
+                    .filter(d -> d.getStatus() == OutboxStatus.CANCELLED)
+                    .ifPresent(d -> d.requeue(null, now));
+        }
+        op.restart(now);
         if (op.getOperation() == OutboxOperation.INVOICE
                 || op.getOperation() == OutboxOperation.CREDIT_NOTE) {
             requests.findById(op.getSubjectId()).ifPresent(FeeInvoiceRequest::backToReady);
