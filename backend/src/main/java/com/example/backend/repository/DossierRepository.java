@@ -35,9 +35,9 @@ public interface DossierRepository
     /** Dossiers qui portent une affaire de ces types, dans ces états (ADR 0015). */
     @Query(
             "SELECT d FROM Dossier d, OpportunityEntity o WHERE o.id = d.opportunityId AND d.orgId"
-                + " = :orgId AND o.kind IN :kinds AND d.status IN :statuses AND"
-                + " (LOWER(COALESCE(d.leadName, '')) LIKE :q ESCAPE '\\' OR COALESCE(d.leadPhone,"
-                + " '') LIKE :q ESCAPE '\\') ORDER BY d.createdAt DESC, d.id DESC")
+                    + " = :orgId AND o.kind IN :kinds AND d.status IN :statuses AND"
+                    + " (LOWER(COALESCE(d.leadName, '')) LIKE :q ESCAPE '\\' OR COALESCE(d.leadPhone,"
+                    + " '') LIKE :q ESCAPE '\\') ORDER BY d.createdAt DESC, d.id DESC")
     Page<Dossier> findDeals(
             @Param("orgId") String orgId,
             @Param("kinds")
@@ -90,8 +90,8 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE"
-                + " REPLACE(REPLACE(REPLACE(p.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
-                + " d.status NOT IN :excludedStatuses")
+                    + " REPLACE(REPLACE(REPLACE(p.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                    + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByPartiesPhoneAndStatusNotIn(
             @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
@@ -102,21 +102,21 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
-                + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
-                + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
-                + " c.confidential = FALSE)) AND d.status NOT IN :excludedStatuses")
+                    + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
+                    + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
+                    + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                    + " c.confidential = FALSE)) AND d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadPhoneAndStatusNotIn(
             @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
-                + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
-                + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
-                + " c.confidential = FALSE)) AND d.orgId = :orgId AND d.status NOT IN"
-                + " :excludedStatuses")
+                    + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
+                    + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
+                    + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                    + " c.confidential = FALSE)) AND d.orgId = :orgId AND d.status NOT IN"
+                    + " :excludedStatuses")
     List<Dossier> findByAnyLeadPhoneAndOrgIdAndStatusNotIn(
             @Param("phones") java.util.Collection<String> phones,
             @Param("orgId") String orgId,
@@ -135,9 +135,9 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                + " WHERE l.email = :email) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
-                + " WHERE c.email = :email AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
-                + " d.status NOT IN :excludedStatuses")
+                    + " WHERE l.email = :email) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
+                    + " WHERE c.email = :email AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
+                    + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadEmailAndOrgIdAndStatusNotIn(
             @Param("email") String email,
             @Param("orgId") String orgId,
@@ -253,6 +253,16 @@ public interface DossierRepository
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
 
+    /** Dossiers créés entre deux instants et encore à l'un de ces statuts. */
+    @Query(
+            "SELECT COUNT(d) FROM Dossier d WHERE d.orgId = :orgId AND d.status IN :statuses"
+                    + " AND d.createdAt >= :from AND d.createdAt < :to")
+    long countCreatedBetweenWithStatus(
+            @Param("orgId") String orgId,
+            @Param("statuses") List<DossierStatus> statuses,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
     /** Derniers dossiers d'un statut (tableau de bord, filtre « À traiter »). */
     Page<Dossier> findByStatus(DossierStatus status, Pageable pageable);
 
@@ -297,9 +307,9 @@ public interface DossierRepository
     @Query(
             value =
                     "SELECT (SELECT COUNT(*) FROM fee_invoice_request WHERE dossier_id = :id) +"
-                        + " (SELECT COUNT(*) FROM mandate WHERE dossier_id = :id) + (SELECT"
-                        + " COUNT(*) FROM referral_attribution WHERE dossier_id = :id) + (SELECT"
-                        + " COUNT(*) FROM lot_reservation WHERE dossier_id = :id)",
+                            + " (SELECT COUNT(*) FROM mandate WHERE dossier_id = :id) + (SELECT"
+                            + " COUNT(*) FROM referral_attribution WHERE dossier_id = :id) + (SELECT"
+                            + " COUNT(*) FROM lot_reservation WHERE dossier_id = :id)",
             nativeQuery = true)
     long countProofs(@Param("id") Long id);
 

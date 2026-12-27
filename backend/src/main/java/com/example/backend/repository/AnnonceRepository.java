@@ -46,6 +46,16 @@ public interface AnnonceRepository
     @Query("SELECT COUNT(a) FROM Annonce a WHERE a.status = :status AND a.orgId = :orgId")
     Long countByStatusAndOrgId(@Param("status") AnnonceStatus status, @Param("orgId") String orgId);
 
+    /** Annonces créées entre deux instants et encore à ce statut. */
+    @Query(
+            "SELECT COUNT(a) FROM Annonce a WHERE a.status = :status AND a.orgId = :orgId"
+                    + " AND a.createdAt >= :from AND a.createdAt < :to")
+    long countByStatusCreatedBetween(
+            @Param("status") AnnonceStatus status,
+            @Param("orgId") String orgId,
+            @Param("from") java.time.LocalDateTime from,
+            @Param("to") java.time.LocalDateTime to);
+
     @Query(
             "SELECT COUNT(a) FROM Annonce a WHERE a.status = :status AND COALESCE(a.createdAt, CURRENT_TIMESTAMP) >= :startDate")
     Long countByStatusAndCreatedAtAfter(

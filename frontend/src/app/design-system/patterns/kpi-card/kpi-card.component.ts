@@ -23,8 +23,9 @@ export type DsTrend = 'up' | 'down' | 'flat' | null;
           </div>
         }
         @if (sparkline) {
-          <svg class="ds-kpi__spark" viewBox="0 0 100 36" fill="none" aria-hidden="true">
+          <svg class="ds-kpi__spark" viewBox="0 0 100 36" preserveAspectRatio="none" fill="none" aria-hidden="true">
             <polyline
+              vector-effect="non-scaling-stroke"
               [attr.points]="sparklinePoints"
               stroke="currentColor"
               stroke-width="1.8"
