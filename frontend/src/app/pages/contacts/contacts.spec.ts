@@ -6,6 +6,7 @@ import { DossierDealComponent } from '../../components/deals/dossier-deal.compon
 import { Contact, CustomerAccount, Deal } from '../../services/people-api.service';
 import { accountAction, contactName, contactRole } from '../../utils/people-view';
 import { ContactsComponent } from './contacts.component';
+import { ContactDetailComponent } from './contact-detail.component';
 
 const contact = (id: number, displayName: string | null): Contact => ({ id, displayName, firstName: null, lastName: null, phone: '0611', email: null, address: null, createdAt: '2026-12-26T10:00:00', confidential: false });
 const account: CustomerAccount = { id: 5, kind: 'PURCHASE', status: 'OPEN', dossierId: 9, openedAt: '2026-12-26T10:00:00', closedAt: null, closeReason: null, next: ['ACTIVE', 'CLOSED'] };
@@ -86,5 +87,48 @@ describe('contacts et comptes', () => {
     put.flush({ ...deal, contact: deal.candidates[0], candidates: [] });
     f.detectChanges();
     expect(el.textContent).not.toContain('Est-ce la même personne');
+  });
+
+  it('liste les contacts archivés à part', async () => {
+    const f = TestBed.createComponent(ContactsComponent);
+    f.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/contacts' && !r.params.has('archived')).flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.componentInstance.archived.set(true);
+    f.componentInstance.load();
+    const req = http.expectOne((r) => r.url === '/api/v1/contacts');
+    expect(req.request.params.get('archived')).toBe('true');
+    req.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Aucun contact archivé.');
+  });
+});
+
+describe('archivage d’un contact', () => {
+  let http: HttpTestingController;
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  const sheet = (archivedAt: string | null) => ({ contact: { ...contact(3, 'Samira Alami'), archivedAt }, company: null, dossiers: [], customers: [], roles: [] });
+  const button = (el: HTMLElement, label: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label) as HTMLButtonElement | undefined;
+
+  it('archive la fiche, puis la désarchive', async () => {
+    const f = TestBed.createComponent(ContactDetailComponent);
+    f.detectChanges();
+    // Sans paramètre d'adresse, la fiche demandée est la 0 ; la réponse dit laquelle.
+    http.expectOne('/api/v1/contacts/0').flush(sheet(null));
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    f.componentInstance.archive();
+    http.expectOne({ method: 'POST', url: '/api/v1/contacts/3/archive' }).flush({ ...contact(3, 'Samira Alami'), archivedAt: '2026-12-27T14:00:00' });
+    f.detectChanges();
+    expect(el.textContent).toContain('Archivé le');
+    expect(button(el, 'Archiver')).toBeUndefined();
+    f.componentInstance.restore();
+    http.expectOne({ method: 'POST', url: '/api/v1/contacts/3/restore' }).flush({ ...contact(3, 'Samira Alami'), archivedAt: null });
+    f.detectChanges();
+    expect(el.textContent).not.toContain('Archivé le');
   });
 });

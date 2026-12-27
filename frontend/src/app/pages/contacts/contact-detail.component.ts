@@ -26,8 +26,19 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
     <div class="pro-page ds-form-stack">
       @if (sheet(); as s) {
         <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Fiche de" [titleAccent]="name(s.contact)"></ds-page-header>
+        @if (s.contact.archivedAt) {
+          <div class="cd-archived" role="status">
+            <p>Archivé le {{ s.contact.archivedAt | date: 'd MMM y' : '' : 'fr-FR' }} : il n’apparaît plus dans la liste, les propositions ni les campagnes. Rien n’a été effacé.</p>
+            <ds-button appWriteAction variant="marine" size="sm" [disabled]="busy()" (dsClick)="restore()">Désarchiver</ds-button>
+          </div>
+        }
         <ds-card [pad]="true">
-          <h2 class="cd-title">Coordonnées</h2>
+          <div class="cd-head">
+            <h2 class="cd-title">Coordonnées</h2>
+            @if (!s.contact.archivedAt) {
+              <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="archive()">Archiver</ds-button>
+            }
+          </div>
           @if (s.contact.confidential) {
             <div class="cd-secret">
               <p class="pro-muted">Confidentiel : seuls la personne qui l’a saisi, les managers et l’administrateur voient ce nom.</p>
@@ -112,6 +123,9 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
   `,
   styles: [`
     .cd-title { margin: 0 0 var(--ds-space-3); font-size: 15px; font-weight: 700; color: var(--ds-marine); }
+    .cd-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ds-space-2); }
+    .cd-archived { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); }
+    .cd-archived p { margin: 0; }
     .cd-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ds-space-3); }
     .cd-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
     .cd-save { grid-column: 1 / -1; }
@@ -173,6 +187,25 @@ export class ContactDetailComponent {
     call.subscribe({
       next: (s) => { this.busy.set(false); this.adding.set(false); this.newCompany = { name: '', ice: '', rcNumber: '' }; this.sheet.set(s); this.toasts.success(done); },
       error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'La société n’a pas pu être enregistrée.')); },
+    });
+  }
+
+  /** SF-03 : la fiche sort de la liste et des propositions ; rien n'est effacé. */
+  archive(): void {
+    this.toggleArchive(true);
+  }
+
+  restore(): void {
+    this.toggleArchive(false);
+  }
+
+  private toggleArchive(archive: boolean): void {
+    const s = this.sheet();
+    if (!s || this.busy()) return;
+    this.busy.set(true);
+    (archive ? this.api.archiveContact(s.contact.id) : this.api.restoreContact(s.contact.id)).subscribe({
+      next: (contact) => { this.busy.set(false); this.sheet.set({ ...s, contact }); this.toasts.success(archive ? 'Contact archivé' : 'Contact désarchivé'); },
+      error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, archive ? 'Le contact n’a pas pu être archivé.' : 'Le contact n’a pas pu être désarchivé.')); },
     });
   }
 

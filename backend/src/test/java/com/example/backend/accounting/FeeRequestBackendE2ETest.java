@@ -86,6 +86,17 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
     private void mandate(Long dossierId, String kind, String value, String payer) {
         LocalDateTime now = LocalDateTime.now();
         long key = System.nanoTime();
+        // Le mandat cite un bien qui existe (clé fk_mandate_property, V246).
+        jdbc.update(
+                "INSERT INTO property (owner_org_id, title, transaction_type, city,"
+                        + " verification_status, created_at, updated_at) VALUES ('OWN-FEE', ?,"
+                        + " 'SALE', 'Casablanca', 'NONE', ?, ?)",
+                "Bien " + key,
+                now,
+                now);
+        Long property =
+                jdbc.queryForObject(
+                        "SELECT MAX(id) FROM property WHERE title = ?", Long.class, "Bien " + key);
         jdbc.update(
                 "INSERT INTO mandate (owner_org_id, agency_org_id, property_id, request_id,"
                         + " proposal_id, mandate_type, duration_months, commission_kind,"
@@ -94,7 +105,7 @@ class FeeRequestBackendE2ETest extends BaseBackendE2ETest {
                         + " ?, ?, ?, 'MANDATE_COMPLETED', ?, ?, ?, ?, ?)",
                 "OWN-FEE",
                 ORG,
-                key,
+                property,
                 key,
                 key,
                 kind,

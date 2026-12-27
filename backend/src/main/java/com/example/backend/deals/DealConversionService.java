@@ -87,6 +87,7 @@ public class DealConversionService {
     private final ClientAuthTokenRepository links;
     private final MandateRepository mandates;
     private final PropertyOwnerRepository propertyOwners;
+    private final com.example.backend.repository.MessageRepository messages;
 
     public DealConversionService(
             DossierRepository dossiers,
@@ -104,7 +105,8 @@ public class DealConversionService {
             FeeInvoiceRequestRepository invoices,
             ClientAuthTokenRepository links,
             MandateRepository mandates,
-            PropertyOwnerRepository propertyOwners) {
+            PropertyOwnerRepository propertyOwners,
+            com.example.backend.repository.MessageRepository messages) {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.parties = parties;
@@ -121,6 +123,7 @@ public class DealConversionService {
         this.links = links;
         this.mandates = mandates;
         this.propertyOwners = propertyOwners;
+        this.messages = messages;
     }
 
     @EventListener
@@ -142,16 +145,34 @@ public class DealConversionService {
         String code = DossierStatusCodes.normalize(rawCode);
         openLead(dossier);
         if (code == null || BEFORE_CONVERSION.contains(code)) {
+            linkMessages(dossier);
             return;
         }
         if (LOST.contains(code)) {
             closeAccounts(dossier);
+            linkMessages(dossier);
             return;
         }
         convert(dossier);
         AccountEntity.Kind account = accountKind(dossier, code);
         if (account != null) {
             openAccount(dossier, account);
+        }
+        linkMessages(dossier);
+    }
+
+    /**
+     * Les messages du dossier suivent son client principal (SF-03, D3), y compris ceux écrits avant
+     * que le lead ait un contact.
+     */
+    @Transactional
+    public void linkMessages(Dossier dossier) {
+        if (dossier.getId() == null) {
+            return;
+        }
+        Long person = personOf(dossier);
+        if (person != null) {
+            messages.linkToContact(dossier.getId(), person);
         }
     }
 
@@ -433,6 +454,7 @@ public class DealConversionService {
             dossiers.saveAndFlush(dossier);
         }
         if (dossier.getOpportunityId() == null) {
+            linkMessages(dossier);
             if (owner != null && !owner.equals(chosen.getId())) {
                 deleteIfUnused(owner);
             }
@@ -451,6 +473,7 @@ public class DealConversionService {
         roles.flush();
         main.setContactId(chosen.getId());
         roles.saveAndFlush(main);
+        linkMessages(dossier);
 
         for (AccountEntity account :
                 accounts.findByOpportunityIdOrderById(dossier.getOpportunityId())) {
@@ -731,6 +754,7 @@ public class DealConversionService {
                 || campaignContacts.existsByContactId(contactId)
                 || consents.existsByContactId(contactId)
                 || links.existsByContactId(contactId)
+                || messages.countByContactWithArchived(contactId) > 0
                 || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
     }
 
