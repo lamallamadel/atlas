@@ -1,16 +1,17 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsFilterOption, DsRadioGroupComponent, DsDialogService, DsRadioOption, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent } from '../../design-system';
+import { DsBadgeComponent, DsButtonComponent, DsFilterOption, DsRadioGroupComponent, DsDialogService, DsRadioOption, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent } from '../../design-system';
 import { Company, Contact, Customer, DealKind, DealState, Lead, Opportunity, PeopleApiService, PeoplePage } from '../../services/people-api.service';
 import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ListingImportResult } from '../../services/listing-import-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
 import { statusLabel } from '../../utils/activity-view';
-import { ACCOUNT_KIND, ACCOUNT_STATUS, DEAL_KIND, contactName } from '../../utils/people-view';
+import { ACCOUNT_KIND, ACCOUNT_STATUS, CUSTOMER_ROLE, DEAL_KIND, contactName, initials, statusBadge } from '../../utils/people-view';
 
 type Tab = 'leads' | 'opportunites' | 'contacts' | 'clients' | 'societes';
 
@@ -28,7 +29,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
   selector: 'app-contacts',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsRadioGroupComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
+  imports: [DatePipe, FormsModule, RouterLink, DsRadioGroupComponent, DsBadgeComponent, DsButtonComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Immobilier" titleBefore="Vos" titleAccent="contacts" [count]="count()"
@@ -55,43 +56,84 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       } @else if (!total()) {
         <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : tab() === 'societes' ? 'Aucune société pour l’instant : ajoutez-en une depuis la fiche d’un contact.' : tab() === 'opportunites' ? 'Aucune opportunité ici : une opportunité apparaît quand un lead est qualifié ou qu’un mandat avance.' : tab() === 'leads' ? 'Aucun lead à qualifier.' : tab() === 'clients' ? 'Aucun client pour l’instant : un client apparaît quand une affaire est gagnée ou un mandat signé.' : 'Aucun contact pour l’instant : un contact apparaît quand un dossier est qualifié ou que vous importez un fichier.' }}</p>
       } @else {
-        <ds-card [pad]="true">
+        <div class="ct-table-wrap" tabindex="0" role="region" [attr.aria-label]="tabLabel()">
           @if (tab() === 'leads') {
-            <ul class="ct-list" aria-label="Leads">
-              @for (l of leads(); track l.dossierId) {
-                <li class="ct-row"><a [routerLink]="['/pro/dossiers', l.dossierId]">{{ l.name || l.phone || 'Sans nom' }}</a><span class="pro-muted">{{ leadDetails(l) }}</span></li>
-              }
-            </ul>
+            <table class="ct-table">
+              <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">Vient de</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Arrivé le</th></tr></thead>
+              <tbody>
+                @for (l of leads(); track l.dossierId) {
+                  <tr class="ct-row">
+                    <th scope="row"><span class="ct-person"><span class="ct-avatar" aria-hidden="true">{{ initials(l.name) || '?' }}</span><a [routerLink]="['/pro/dossiers', l.dossierId]">{{ l.name || l.phone || 'Sans nom' }}</a></span></th>
+                    <td class="ct-nowrap">{{ l.phone || '—' }}</td>
+                    <td>{{ origin(l) || '—' }}</td>
+                    <td>@if (l.statusCode) { <ds-badge [status]="badge(l.statusCode)" size="sm">{{ status(l.statusCode) }}</ds-badge> }</td>
+                    <td>{{ l.agent || 'À attribuer' }}</td>
+                    <td class="ct-muted ct-nowrap">{{ l.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           } @else if (tab() === 'opportunites') {
-            <ul class="ct-list" aria-label="Opportunités">
-              @for (o of opportunities(); track o.id) {
-                <li class="ct-row"><a [routerLink]="['/pro/dossiers', o.dossierId]">{{ o.name || 'Sans nom' }}</a><span class="pro-muted">{{ dealDetails(o) }}</span></li>
-              }
-            </ul>
+            <table class="ct-table">
+              <thead><tr><th scope="col">Affaire</th><th scope="col">Type</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Créée le</th></tr></thead>
+              <tbody>
+                @for (o of opportunities(); track o.id) {
+                  <tr class="ct-row">
+                    <th scope="row"><a [routerLink]="['/pro/dossiers', o.dossierId]">{{ o.name || 'Sans nom' }}</a></th>
+                    <td>{{ kindLabel[o.kind] }}</td>
+                    <td>@if (o.statusCode) { <ds-badge [status]="badge(o.statusCode)" size="sm">{{ status(o.statusCode) }}</ds-badge> }</td>
+                    <td>{{ o.agent || 'À attribuer' }}</td>
+                    <td class="ct-muted ct-nowrap">{{ o.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           } @else if (tab() === 'societes') {
-            <ul class="ct-list" aria-label="Sociétés">
-              @for (c of companies(); track c.id) {
-                <li class="ct-row"><a [routerLink]="['/pro/societes', c.id]">{{ c.name }}</a><span class="pro-muted">{{ c.ice ? 'ICE ' + c.ice : 'Sans ICE' }}</span></li>
-              }
-            </ul>
+            <table class="ct-table">
+              <thead><tr><th scope="col">Raison sociale</th><th scope="col">ICE</th><th scope="col">RC</th></tr></thead>
+              <tbody>
+                @for (c of companies(); track c.id) {
+                  <tr class="ct-row">
+                    <th scope="row"><a [routerLink]="['/pro/societes', c.id]">{{ c.name }}</a></th>
+                    <td class="ct-nowrap">{{ c.ice || 'Sans ICE' }}</td>
+                    <td class="ct-nowrap">{{ c.rcNumber || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           } @else if (tab() === 'contacts') {
-            <ul class="ct-list" aria-label="Contacts">
-              @for (c of contacts(); track c.id) {
-                <li class="ct-row"><a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a><span class="pro-muted">{{ details(c) }}</span></li>
-              }
-            </ul>
+            <table class="ct-table">
+              <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">E-mail</th><th scope="col">Ajouté le</th></tr></thead>
+              <tbody>
+                @for (c of contacts(); track c.id) {
+                  <tr class="ct-row">
+                    <th scope="row"><span class="ct-person"><span class="ct-avatar" aria-hidden="true">{{ initials(c.displayName) || '?' }}</span><a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a>
+                      @if (c.confidential) { <ds-badge status="neutral" size="sm">Confidentiel</ds-badge> }</span></th>
+                    <td class="ct-nowrap">{{ c.phone || '—' }}</td>
+                    <td class="ct-break">{{ c.email || '—' }}</td>
+                    <td class="ct-muted ct-nowrap">{{ c.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           } @else {
-            <ul class="ct-list" aria-label="Clients">
-              @for (c of customers(); track c.id) {
-                <li class="ct-row">
-                  @if (c.contacts[0]; as main) { <a [routerLink]="['/pro/contacts', main.contactId]">{{ c.displayName || main.displayName || 'Sans nom' }}</a> } @else { <strong>{{ c.displayName || 'Sans nom' }}</strong> }
-                  <span class="pro-muted">{{ accounts(c) }}</span>
-                  <ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Sans compte ouvert' }}</ds-badge>
-                </li>
-              }
-            </ul>
+            <table class="ct-table">
+              <thead><tr><th scope="col">Client</th><th scope="col">Personnes</th><th scope="col">Comptes</th><th scope="col">État</th></tr></thead>
+              <tbody>
+                @for (c of customers(); track c.id) {
+                  <tr class="ct-row">
+                    <th scope="row">
+                      @if (c.contacts[0]; as main) { <a [routerLink]="['/pro/contacts', main.contactId]">{{ c.displayName || main.displayName || 'Sans nom' }}</a> } @else { {{ c.displayName || 'Sans nom' }} }
+                    </th>
+                    <td>{{ people(c) }}</td>
+                    <td>{{ accounts(c) }}</td>
+                    <td><ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Sans compte ouvert' }}</ds-badge></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           }
-        </ds-card>
+        </div>
         @if (pages() > 1) {
           <nav class="pro-pages" aria-label="Pages">
             <ds-button variant="ghost" size="sm" [disabled]="page() === 0" (dsClick)="go({ page: page() - 1 || null })">Précédent</ds-button>
@@ -104,10 +146,21 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
   `,
   styles: [`
     .ct-filters { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-6); }
-    .ct-list { list-style: none; margin: 0; padding: 0; display: grid; }
-    .ct-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-4); padding: var(--ds-space-3) 0; overflow-wrap: anywhere; }
-    .ct-row + .ct-row { border-top: 1px solid var(--ds-divider); }
-    .ct-row a { font-weight: 600; }
+    .ct-table-wrap { overflow-x: auto; background: var(--ds-surface); border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-xs); }
+    .ct-table-wrap:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    .ct-table { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; color: var(--ds-text); }
+    .ct-table thead th { padding: 10px 14px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--ds-text-muted); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--ds-divider); }
+    .ct-table tbody th, .ct-table td { padding: 12px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--ds-divider); }
+    .ct-table tbody th { font-weight: 600; }
+    .ct-table tbody tr:last-child th, .ct-table tbody tr:last-child td { border-bottom: 0; }
+    .ct-table tbody tr:hover th, .ct-table tbody tr:hover td { background: var(--ds-surface-2); }
+    .ct-table a { font-weight: 600; color: var(--ds-text); text-decoration: none; }
+    .ct-table a:hover { color: var(--ds-marine); text-decoration: underline; }
+    .ct-person { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
+    .ct-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ds-marine-hl); color: var(--ds-marine); font-family: var(--ds-font-display); font-weight: 700; font-size: 11px; }
+    .ct-muted { color: var(--ds-text-muted); }
+    .ct-nowrap { white-space: nowrap; }
+    .ct-break { overflow-wrap: anywhere; }
   `],
 })
 export class ContactsComponent {
@@ -135,6 +188,12 @@ export class ContactsComponent {
   readonly failed = signal(false);
   readonly typed = new Subject<string>();
   readonly name = contactName;
+  readonly initials = initials;
+  readonly badge = statusBadge;
+  readonly status = statusLabel;
+  readonly origin = dossierOriginLabel;
+  readonly kindLabel = DEAL_KIND;
+  readonly tabLabel = computed(() => this.tabs.find((t) => t.value === this.tab())?.label ?? 'Contacts');
   readonly count = computed(() => {
     const n = this.total();
     if (this.loading() || this.failed()) return null;
@@ -188,16 +247,8 @@ export class ContactsComponent {
       .closed.subscribe((r) => { if (r?.listingsCreated) this.load(); });
   }
 
-  leadDetails(l: Lead): string {
-    return [l.phone, dossierOriginLabel(l), l.agent].filter(Boolean).join(' · ');
-  }
-
-  dealDetails(o: Opportunity): string {
-    return [DEAL_KIND[o.kind], o.statusCode && statusLabel(o.statusCode), o.agent].filter(Boolean).join(' · ');
-  }
-
-  details(c: Contact): string {
-    return [c.phone, c.email].filter(Boolean).join(' · ') || 'Aucune coordonnée';
+  people(c: Customer): string {
+    return c.contacts.map((p) => `${p.displayName || 'Sans nom'} (${CUSTOMER_ROLE[p.role].toLowerCase()})`).join(', ') || '—';
   }
 
   accounts(c: Customer): string {

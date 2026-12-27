@@ -10,12 +10,17 @@
   <!-- Sidebar -->
   <aside class="ds-sidebar" [class.ds-sidebar--mobile-open]="mobileSidebarOpen()">
     <header class="ds-sidebar__header">
-      <span class="ds-sidebar__brand">Atlas Immobilier</span>
-      <span class="ds-sidebar__brand-short" aria-hidden="true">A</span>
+      <span class="ds-sidebar__identity">
+        <span class="ds-sidebar__mark" aria-hidden="true">A</span>
+        <span class="ds-sidebar__brand">Atlas Immobilier</span>
+      </span>
       <ds-button variant="icon" size="sm" (dsClick)="closeMobileSidebar()" class="ds-sidebar__close-mobile" ariaLabel="Fermer le menu">
         <ds-icon name="close" [size]="20"></ds-icon>
       </ds-button>
     </header>
+    @if (account()?.agencyName; as agency) {
+      <p class="ds-sidebar__agency">{{ agency }}</p>
+    }
 
     <nav class="ds-sidebar__nav" aria-label="Navigation principale">
       @for (group of nav.groups(); track group.id) {
@@ -40,6 +45,19 @@
         </ul>
       }
     </nav>
+
+    @if (account(); as a) {
+      @if (!platformOnly) {
+        <button type="button" class="ds-sidebar__user" (click)="openSettings('profil')" [title]="'Mon profil — ' + (a.name || 'Mon compte')"
+          [attr.aria-label]="'Mon profil : ' + (a.name || 'Mon compte')">
+          <span class="ds-sidebar__avatar" aria-hidden="true">{{ userInitials() || '?' }}</span>
+          <span class="ds-sidebar__user-text">
+            <span class="ds-sidebar__user-name">{{ a.name || 'Mon compte' }}</span>
+            @if (a.roleLabel) { <span class="ds-sidebar__user-role">{{ a.roleLabel }}</span> }
+          </span>
+        </button>
+      }
+    }
   </aside>
 
   <!-- Layout Content -->
@@ -102,7 +120,11 @@
         <!-- User -->
         <span cdkOverlayOrigin #userOrigin="cdkOverlayOrigin">
           <ds-button variant="icon" (dsClick)="toggleUserMenu()" class="user-avatar-btn" ariaLabel="Mon compte">
-            <ds-icon name="user" [size]="24"></ds-icon>
+            @if (userInitials(); as ini) {
+              <span class="user-avatar" aria-hidden="true">{{ ini }}</span>
+            } @else {
+              <ds-icon name="user" [size]="24"></ds-icon>
+            }
           </ds-button>
         </span>
       </div>

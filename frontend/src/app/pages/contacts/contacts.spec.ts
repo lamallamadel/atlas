@@ -44,7 +44,8 @@ describe('contacts et comptes', () => {
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.ct-row a')!.getAttribute('href')).toBe('/pro/dossiers/9');
-    expect(el.textContent).toContain('0612 · Site web · Amine');
+    const cells = Array.from(el.querySelectorAll('.ct-row td')).map((td) => td.textContent?.trim());
+    expect(cells).toEqual(expect.arrayContaining(['0612', 'Site web', 'Nouveau', 'Amine']));
     expect(f.componentInstance.count()).toBe('1 lead');
   });
 
@@ -62,7 +63,7 @@ describe('contacts et comptes', () => {
     f.detectChanges();
     const row = (f.nativeElement as HTMLElement).querySelector('.ct-row')!;
     expect(row.querySelector('a')!.getAttribute('href')).toBe('/pro/dossiers/9');
-    expect(row.textContent).toContain('Achat · ');
+    expect(row.textContent).toContain('Achat');
     expect(row.textContent).not.toContain('CRM_');
   });
 
