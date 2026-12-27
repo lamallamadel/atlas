@@ -1,11 +1,13 @@
 package com.example.backend.visits;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.SQLRestriction;
 
 /** Une visite réservée en ligne par un visiteur du portail, et son lien personnel. */
 @Entity
@@ -15,6 +17,7 @@ import org.hibernate.annotations.Formula;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class VisitBookingEntity extends BaseEntity {
 
     public static final String BOOKED = "BOOKED";

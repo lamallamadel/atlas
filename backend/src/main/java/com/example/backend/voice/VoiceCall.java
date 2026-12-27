@@ -1,9 +1,11 @@
 package com.example.backend.voice;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 
 /** Appel lancé par Atlas depuis un dossier (le téléphone de l'agent, puis celui du client). */
 @Entity
@@ -13,6 +15,7 @@ import org.hibernate.annotations.Filter;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class VoiceCall extends BaseEntity {
 
     /** Le téléphone de l'agent sonne. */

@@ -1,6 +1,7 @@
 package com.example.backend.assistant;
 
 import com.example.backend.deals.DossierIdentity;
+import com.example.backend.security.DossierArchive;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -237,11 +238,11 @@ public class AssistantDigests {
                 .queryForList(
                         "SELECT a.start_time, a.location, d.id AS did, "
                                 + CLIENT
-                                + " AS lead_name FROM appointment"
-                                + " a LEFT JOIN dossier d ON d.id = a.dossier_id AND d.org_id ="
-                                + " a.org_id WHERE a.org_id = ? AND a.assigned_to = ? AND"
-                                + " a.start_time >= ? AND a.start_time < ? AND a.status <>"
-                                + " 'CANCELLED' ORDER BY a.start_time",
+                                + " AS lead_name FROM appointment a LEFT JOIN dossier d ON d.id ="
+                                + " a.dossier_id AND d.org_id = a.org_id WHERE d.archived_at IS"
+                                + " NULL AND a.org_id = ? AND a.assigned_to = ? AND a.start_time >="
+                                + " ? AND a.start_time < ? AND a.status <> 'CANCELLED' ORDER BY"
+                                + " a.start_time",
                         orgId,
                         userId,
                         DbTime.toDb(day.atStartOfDay()),
@@ -268,8 +269,8 @@ public class AssistantDigests {
                                 + CLIENT
                                 + " AS lead_name, COALESCE((SELECT MAX(a.created_at) FROM activity"
                                 + " a WHERE a.dossier_id = d.id), d.created_at) AS last_at FROM"
-                                + " dossier d WHERE d.org_id = ? AND d.assigned_to = ? AND d.status"
-                                + " IN "
+                                + " dossier d WHERE d.archived_at IS NULL AND d.org_id = ? AND"
+                                + " d.assigned_to = ? AND d.status IN "
                                 + OPEN
                                 + " AND COALESCE((SELECT MAX(a.created_at) FROM activity a WHERE"
                                 + " a.dossier_id = d.id), d.created_at) < ? ORDER BY last_at",
@@ -297,9 +298,9 @@ public class AssistantDigests {
                 .queryForList(
                         "SELECT id, "
                                 + CLIENT
-                                + " AS lead_name, created_at FROM dossier d WHERE org_id = ? AND"
-                                + " status = 'NEW' AND (assigned_to = ? OR assigned_to IS NULL)"
-                                + " ORDER BY created_at DESC",
+                                + " AS lead_name, created_at FROM dossier d WHERE archived_at IS"
+                                + " NULL AND org_id = ? AND status = 'NEW' AND (assigned_to = ? OR"
+                                + " assigned_to IS NULL) ORDER BY created_at DESC",
                         orgId,
                         userId)
                 .stream()
@@ -316,7 +317,9 @@ public class AssistantDigests {
     private List<String> overdueTasks(String orgId, String userId, LocalDateTime now, int limit) {
         return jdbc
                 .queryForList(
-                        "SELECT title, due_date, dossier_id FROM task WHERE org_id = ? AND"
+                        "SELECT title, due_date, dossier_id FROM task WHERE "
+                                + DossierArchive.CHILD
+                                + " AND org_id = ? AND"
                                 + " assigned_to = ? AND status IN ('TODO','IN_PROGRESS') AND"
                                 + " due_date < ? ORDER BY due_date",
                         orgId,
@@ -336,8 +339,8 @@ public class AssistantDigests {
 
     private long countDossiers(String orgId, LocalDateTime from, LocalDateTime to) {
         return count(
-                "SELECT COUNT(*) FROM dossier WHERE org_id = ? AND created_at >= ? AND created_at <"
-                        + " ?",
+                "SELECT COUNT(*) FROM dossier WHERE archived_at IS NULL AND org_id = ? AND"
+                        + " created_at >= ? AND created_at < ?",
                 orgId,
                 from,
                 to);
@@ -346,7 +349,9 @@ public class AssistantDigests {
     private long countOutcomes(String orgId, String outcome, LocalDateTime from, LocalDateTime to) {
         Long n =
                 jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM dossier_outcome WHERE org_id = ? AND outcome = ? AND"
+                        "SELECT COUNT(*) FROM dossier_outcome WHERE "
+                                + DossierArchive.CHILD
+                                + " AND org_id = ? AND outcome = ? AND"
                                 + " closed_at >= ? AND closed_at < ?",
                         Long.class,
                         orgId,
@@ -358,7 +363,9 @@ public class AssistantDigests {
 
     private long countAppointments(String orgId, LocalDateTime from, LocalDateTime to) {
         return count(
-                "SELECT COUNT(*) FROM appointment WHERE org_id = ? AND status = 'COMPLETED' AND"
+                "SELECT COUNT(*) FROM appointment WHERE "
+                        + DossierArchive.CHILD
+                        + " AND org_id = ? AND status = 'COMPLETED' AND"
                         + " start_time >= ? AND start_time < ?",
                 orgId,
                 from,

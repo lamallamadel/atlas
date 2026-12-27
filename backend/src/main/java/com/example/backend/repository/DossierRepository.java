@@ -46,8 +46,6 @@ public interface DossierRepository
             @Param("q") String q,
             Pageable pageable);
 
-    boolean existsByContactId(Long contactId);
-
     /** Dossiers d'un contact, par son lead, son affaire, son rôle ou son mandat. */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
@@ -280,12 +278,24 @@ public interface DossierRepository
             String leadSource,
             org.springframework.data.domain.Pageable page);
 
-    /** Pièces qui interdisent de supprimer un dossier : la base les protège aussi (V236). */
+    /** Pièces qui interdisent d'archiver un dossier : la base les protège aussi (V236). */
     @Query(
             value =
                     "SELECT (SELECT COUNT(*) FROM fee_invoice_request WHERE dossier_id = :id) +"
-                            + " (SELECT COUNT(*) FROM mandate WHERE dossier_id = :id) + (SELECT"
-                            + " COUNT(*) FROM referral_attribution WHERE dossier_id = :id)",
+                        + " (SELECT COUNT(*) FROM mandate WHERE dossier_id = :id) + (SELECT"
+                        + " COUNT(*) FROM referral_attribution WHERE dossier_id = :id) + (SELECT"
+                        + " COUNT(*) FROM lot_reservation WHERE dossier_id = :id)",
             nativeQuery = true)
     long countProofs(@Param("id") Long id);
+
+    @Query(
+            "SELECT COUNT(a) FROM AppointmentEntity a WHERE a.dossier.id = :id AND a.startTime >"
+                    + " :now AND a.status IN"
+                    + " (com.example.backend.entity.enums.AppointmentStatus.SCHEDULED,"
+                    + " com.example.backend.entity.enums.AppointmentStatus.CONFIRMED)")
+    long countUpcomingAppointments(@Param("id") Long id, @Param("now") java.time.LocalDateTime now);
+
+    /** Dossiers d'un contact, archivés compris : sa fiche reste tant que l'un d'eux la cite. */
+    @Query(value = "SELECT COUNT(*) FROM dossier WHERE contact_id = :contactId", nativeQuery = true)
+    long countByContactWithArchived(@Param("contactId") Long contactId);
 }

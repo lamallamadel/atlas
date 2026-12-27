@@ -1,9 +1,11 @@
 package com.example.backend.entity;
 
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -14,6 +16,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class LeadActivity {
 
     @Id

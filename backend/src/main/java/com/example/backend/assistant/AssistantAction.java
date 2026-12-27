@@ -1,9 +1,11 @@
 package com.example.backend.assistant;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 
 /**
  * Action proposée par l'assistant, montrée en carte. Elle n'est faite qu'au clic « Confirmer » de
@@ -16,6 +18,7 @@ import org.hibernate.annotations.Filter;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class AssistantAction extends BaseEntity {
 
     public static final String WHATSAPP = "WHATSAPP";

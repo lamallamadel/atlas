@@ -34,9 +34,9 @@ public interface PartiePrenanteRepository extends JpaRepository<PartiePrenanteEn
                         + " :contactId AND NOT EXISTS (SELECT 1 FROM partie_prenante x WHERE"
                         + " x.dossier_id = dc.id AND x.contact_id = co.contact_id AND x.ended_at IS"
                         + " NULL)) r WHERE r.dossier_id IN (SELECT d.id FROM dossier d WHERE"
-                        + " d.org_id = :orgId AND (CAST(:userId AS VARCHAR) IS NULL OR"
-                        + " d.assigned_to IS NULL OR d.assigned_to = CAST(:userId AS VARCHAR)))"
-                        + " ORDER BY r.started_at DESC",
+                        + " d.archived_at IS NULL AND d.org_id = :orgId AND (CAST(:userId AS"
+                        + " VARCHAR) IS NULL OR d.assigned_to IS NULL OR d.assigned_to ="
+                        + " CAST(:userId AS VARCHAR))) ORDER BY r.started_at DESC",
             nativeQuery = true)
     List<Object[]> rolesOf(
             @Param("orgId") String orgId,

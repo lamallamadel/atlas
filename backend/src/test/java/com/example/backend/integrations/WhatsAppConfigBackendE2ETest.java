@@ -49,7 +49,8 @@ class WhatsAppConfigBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private WhatsAppMetaClient metaClient;
     @Autowired private WhatsAppProviderConfigRepository configs;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private WhatsAppSecretsEncryption encryption;
+    @Autowired private SecretsEncryption encryption;
+    @Autowired private com.example.backend.repository.WebhookSubscriptionRepository webhooks;
     @Autowired private WhatsAppWebhookController webhook;
 
     private HttpServer graph;
@@ -272,5 +273,27 @@ class WhatsAppConfigBackendE2ETest extends BaseBackendE2ETest {
                 configs.findByPhoneNumberId("999000111").stream().findFirst().orElseThrow();
         assertThat(legacy.getApiKeyEncrypted()).isEqualTo(TOKEN);
         assertThat(legacy.getWebhookSecretEncrypted()).isEqualTo(SECRET);
+    }
+
+    @Test
+    void webhookSecretsAreEncrypted_andOldOnesAtStartup() {
+        jdbc.update(
+                "INSERT INTO webhook_subscription (org_id, name, url, event_type, status, secret,"
+                        + " created_at, updated_at) VALUES (?, 'ancien', 'https://exemple.ma/h',"
+                        + " 'DOSSIER_CREATED', 'ACTIVE', 'secret-en-clair', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                OTHER);
+        assertThat(encryption.encryptPlaintext()).isEqualTo(1);
+        assertThat(encryption.encryptPlaintext()).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT secret FROM webhook_subscription WHERE org_id = ?",
+                                String.class,
+                                OTHER))
+                .doesNotContain("secret-en-clair");
+        assertThat(webhooks.findAll())
+                .filteredOn(w -> OTHER.equals(w.getOrgId()))
+                .singleElement()
+                .satisfies(w -> assertThat(w.getSecret()).isEqualTo("secret-en-clair"));
     }
 }

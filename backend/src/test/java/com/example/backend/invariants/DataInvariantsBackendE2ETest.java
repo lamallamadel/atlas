@@ -77,15 +77,22 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void historyOfAnotherAgency() {
         Dossier d = dossier(DossierStatus.QUALIFIED);
-        jdbc.update(
-                "INSERT INTO dossier_status_history (org_id, dossier_id, from_status, to_status,"
-                        + " from_code, to_code, transitioned_at, created_at) VALUES (?, ?, 'NEW',"
-                        + " 'QUALIFIED', 'CRM_NEW', 'CRM_QUALIFIED', ?, ?)",
-                OTHER,
-                d.getId(),
-                now,
-                now);
-        assertThat(violated()).contains("historique-meme-agence");
+        // La base refuse elle-même ce lien depuis V237.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO dossier_status_history (org_id, dossier_id,"
+                                            + " from_status, to_status, from_code, to_code,"
+                                            + " transitioned_at, created_at) VALUES (?, ?, 'NEW',"
+                                            + " 'QUALIFIED', 'CRM_NEW', 'CRM_QUALIFIED', ?, ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_dossier_status_history_dossier"));
     }
 
     @Test
@@ -185,21 +192,37 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                         LocalDateTime.now().plusDays(1).plusHours(1))
                 .persist();
         entityManager.flush();
-        jdbc.update("UPDATE appointment SET org_id = ? WHERE dossier_id = ?", OTHER, d.getId());
-        assertThat(violated()).contains("rendez-vous-meme-agence");
+        // La base refuse elle-même ce lien depuis V237.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "UPDATE appointment SET org_id = ? WHERE dossier_id = ?",
+                                        OTHER,
+                                        d.getId()))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_appointment_dossier"));
     }
 
     @Test
     void taskOfAnotherAgency() {
         Dossier d = dossier(DossierStatus.QUALIFIED);
-        jdbc.update(
-                "INSERT INTO task (org_id, dossier_id, title, priority, status, created_at,"
-                        + " updated_at) VALUES (?, ?, 'Rappeler', 'MEDIUM', 'TODO', ?, ?)",
-                OTHER,
-                d.getId(),
-                now,
-                now);
-        assertThat(violated()).contains("tache-meme-agence");
+        // La base refuse elle-même ce lien depuis V237.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO task (org_id, dossier_id, title, priority,"
+                                                + " status, created_at, updated_at) VALUES (?, ?,"
+                                                + " 'Rappeler', 'MEDIUM', 'TODO', ?, ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_task_dossier"));
     }
 
     @Test

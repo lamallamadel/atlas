@@ -1,7 +1,15 @@
 import type { StatusChangeRequestView } from './status-approval-api.service';
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams, HttpResponse } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+export interface ArchivedDossier {
+  id: number;
+  leadName: string | null;
+  caseType: string;
+  archivedAt: string;
+}
 
 export enum DossierSource {
   WEB = 'WEB',
@@ -313,8 +321,18 @@ export class DossierApiService {
       );
   }
 
-  delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  /** Archive le dossier : il disparaît des écrans, rien n'est effacé (409 s'il porte une facture, un mandat…). */
+  archive(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  }
+
+  /** Dossiers archivés de l'agence, les derniers d'abord (administrateur). */
+  archived(): Observable<ArchivedDossier[]> {
+    return this.http.get<ArchivedDossier[]>(`${this.apiUrl}/archived`);
+  }
+
+  restore(id: number): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/${id}/restore`, {});
   }
 
   /** L'utilisateur connecté prend un dossier à attribuer (409 s'il est déjà suivi). */

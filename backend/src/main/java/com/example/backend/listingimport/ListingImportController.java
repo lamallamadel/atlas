@@ -36,7 +36,7 @@ public class ListingImportController {
     @Operation(
             summary =
                     "Lire le fichier et proposer une correspondance des colonnes (rien n'est"
-                        + " écrit)")
+                            + " écrit)")
     public ResponseEntity<ListingImportPreview> preview(@RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(service.preview(file.getOriginalFilename(), bytes(file)));
     }

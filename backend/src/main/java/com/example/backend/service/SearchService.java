@@ -292,7 +292,10 @@ public class SearchService {
 
     private List<Dossier> searchDossiersPostgres(
             String query, Map<String, Object> filters, int page, int size) {
-        StringBuilder sql = new StringBuilder("SELECT d.id FROM dossier d WHERE d.org_id = :orgId");
+        StringBuilder sql =
+                new StringBuilder(
+                        "SELECT d.id FROM dossier d WHERE d.archived_at IS NULL"
+                                + " AND d.org_id = :orgId");
 
         if (query != null && !query.isBlank()) {
             sql.append(" AND (");

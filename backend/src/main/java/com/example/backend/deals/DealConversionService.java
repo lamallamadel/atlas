@@ -358,16 +358,6 @@ public class DealConversionService {
         }
     }
 
-    /** Contacts des parties d'un dossier, à relire avant de le supprimer. */
-    @Transactional(readOnly = true)
-    public List<Long> partyContacts(Long dossierId) {
-        return parties.findByDossierId(dossierId).stream()
-                .map(PartiePrenanteEntity::getContactId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-    }
-
     /**
      * Personnes du même côté que le client principal : coacheteur, colocataire, copropriétaire.
      * Jamais l'autre partie, le notaire ou la banque, ni un contact confidentiel.
@@ -534,46 +524,6 @@ public class DealConversionService {
                             }
                             contacts.save(c);
                         });
-    }
-
-    private com.example.backend.repository.ConsentEventRepository consentEvents;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    void setConsentEvents(com.example.backend.repository.ConsentEventRepository consentEvents) {
-        this.consentEvents = consentEvents;
-    }
-
-    /** Avant de supprimer un dossier : les accords et refus d'une personne connue lui restent. */
-    @Transactional
-    public void keepProofs(Long dossierId) {
-        consentEvents.keepWithoutDossier(dossierId);
-        consents.keepWithoutDossier(dossierId);
-    }
-
-    /**
-     * Dossier supprimé : son lead jamais converti part avec lui, comme le propriétaire d'un mandat
-     * jamais signé.
-     *
-     * @param pendingOwner contact d'un mandat sans affaire, sinon null
-     * @param others contacts des parties du dossier
-     */
-    @Transactional
-    public void dossierDeleted(Long leadId, Long pendingOwner, List<Long> others) {
-        dossiers.flush();
-        if (pendingOwner != null) {
-            deleteIfUnused(pendingOwner);
-        }
-        others.stream().filter(id -> !id.equals(pendingOwner)).forEach(this::deleteIfUnused);
-        if (leadId != null) {
-            dossiers.flush();
-            leads.findById(leadId)
-                    .filter(l -> l.getConvertedAt() == null)
-                    .ifPresent(
-                            l -> {
-                                consents.forgetLead(leadId);
-                                leads.delete(l);
-                            });
-        }
     }
 
     /** Nouveau consentement : il garde le lead, et la personne si elle est connue. */
@@ -776,7 +726,7 @@ public class DealConversionService {
     private boolean isUsed(Long contactId) {
         return roles.existsByContactId(contactId)
                 || parties.countByContact(contactId) > 0
-                || dossiers.existsByContactId(contactId)
+                || dossiers.countByContactWithArchived(contactId) > 0
                 || leads.existsByContactId(contactId)
                 || campaignContacts.existsByContactId(contactId)
                 || consents.existsByContactId(contactId)

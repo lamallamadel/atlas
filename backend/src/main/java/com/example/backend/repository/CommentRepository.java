@@ -18,9 +18,9 @@ public interface CommentRepository extends JpaRepository<CommentEntity, Long> {
      */
     @Query(
             value =
-                    "SELECT c.* FROM comment c JOIN comment_thread t ON t.id = c.thread_id "
-                            + "WHERE c.org_id = :orgId "
-                            + "AND to_tsvector('french', c.content) @@ plainto_tsquery('french', :searchQuery) "
+                    "SELECT c.* FROM comment c JOIN comment_thread t ON t.id = c.thread_id WHERE"
+                            + " c.org_id = :orgId AND to_tsvector('french', c.content) @@"
+                            + " plainto_tsquery('french', :searchQuery) "
                             + SCOPE
                             + "ORDER BY c.created_at DESC",
             nativeQuery = true)
@@ -47,7 +47,8 @@ public interface CommentRepository extends JpaRepository<CommentEntity, Long> {
 
     /** Fils hors dossier, ou dossier visible de l'agent restreint (aucune limite si null). */
     String SCOPE =
-            "AND (CAST(:dsUserId AS varchar) IS NULL OR t.entity_type <> 'DOSSIER' OR t.entity_id IN "
-                    + "(SELECT d.id FROM dossier d WHERE d.assigned_to = CAST(:dsUserId AS varchar) "
-                    + "OR d.assigned_to IS NULL)) ";
+            "AND (t.entity_type <> 'DOSSIER' OR t.entity_id NOT IN (SELECT da.id FROM dossier da"
+                + " WHERE da.archived_at IS NOT NULL)) AND (CAST(:dsUserId AS varchar) IS NULL OR"
+                + " t.entity_type <> 'DOSSIER' OR t.entity_id IN (SELECT d.id FROM dossier d WHERE"
+                + " d.assigned_to = CAST(:dsUserId AS varchar) OR d.assigned_to IS NULL)) ";
 }

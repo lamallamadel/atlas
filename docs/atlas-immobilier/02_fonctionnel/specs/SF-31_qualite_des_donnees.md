@@ -67,7 +67,7 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 | ID | Exigence | Lot |
 |---|---|---|
 | EX-QDD-020 | Chaque confirmation de suppression doit dire ce qui disparaît et ce qui reste, par exemple « Supprimer ce filtre enregistré ? Les dossiers ne sont pas touchés. » Le mot « preset » disparaît de l'interface. | 1 |
-| EX-QDD-021 | Un dossier ou une annonce supprimé doit aller en corbeille pendant 14 jours, invisible partout : listes, recherche, tableau de bord, portail, flux Mubawab et Avito, API publique, assistant IA, connexion MCP. | 2 |
+| EX-QDD-021 | Un dossier ou une annonce supprimé doit aller en corbeille pendant 14 jours, invisible partout : listes, recherche, tableau de bord, portail, flux Mubawab et Avito, API publique, assistant IA, connexion MCP. *Pour le dossier : fait autrement le 2026-12-27, il est archivé sans limite de durée et rien n'est effacé.* | 2 |
 | EX-QDD-022 | L'administrateur doit avoir un écran Corbeille : qui a supprimé, quand, date d'effacement, « Restaurer », « Effacer maintenant ». | 2 |
 | EX-QDD-023 | Au bout de 14 jours, Atlas doit effacer définitivement l'élément, ses activités et son index de recherche ; le journal d'audit garde l'événement sans les données personnelles. | 2 |
 | EX-QDD-024 | Une demande d'effacement d'une personne au titre de la loi 09-08 doit effacer tout de suite, sans corbeille. | 2 |

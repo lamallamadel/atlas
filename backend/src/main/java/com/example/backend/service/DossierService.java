@@ -714,6 +714,7 @@ public class DossierService {
         return new BulkOperationResponse(successCount, failureCount, errors);
     }
 
+    /** Archive le dossier : il disparaît des écrans avec son contenu, rien n'est effacé. */
     @CacheEvict(
             value = "dossier",
             key = "#id + '_' + T(com.example.backend.util.TenantContext).getOrgId()")
@@ -737,27 +738,26 @@ public class DossierService {
         }
 
         if (dossierRepository.countProofs(id) > 0) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.CONFLICT,
-                    "DOSSIER_HAS_PROOFS: ce dossier porte une facture d'honoraires, un mandat ou un"
-                            + " parrainage. Il ne peut pas être supprimé.");
+            throw refused(
+                    "DOSSIER_HAS_PROOFS: ce dossier porte une facture d'honoraires, un mandat, un"
+                        + " parrainage ou une réservation de lot. Il ne peut pas être archivé.");
+        }
+        if (dossierRepository.countUpcomingAppointments(id, java.time.LocalDateTime.now()) > 0) {
+            throw refused(
+                    "DOSSIER_HAS_APPOINTMENTS: ce dossier a un rendez-vous à venir. Annulez-le"
+                            + " avant d'archiver le dossier.");
         }
 
-        List<Long> people = deals == null ? List.of() : deals.partyContacts(id);
-        if (deals != null) {
-            deals.keepProofs(id);
-        }
-        activityRepository.deleteByDossier_Id(id);
-        dossierRepository.delete(dossier);
-        if (deals != null) {
-            deals.dossierDeleted(
-                    dossier.getLeadId(),
-                    dossier.getOpportunityId() == null ? dossier.getContactId() : null,
-                    people);
-        }
+        dossier.archive(TenantContext.getUserId());
+        dossierRepository.saveAndFlush(dossier);
         if (searchService != null) {
             searchService.deleteDossierIndex(id);
         }
+    }
+
+    private static org.springframework.web.server.ResponseStatusException refused(String reason) {
+        return new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, reason);
     }
 
     /** Nom, téléphone ou e-mail posés sur le dossier après sa création : la fiche suit. */

@@ -28,20 +28,20 @@ public class ReferralAttributionEntity {
     /** Nom, e-mail et téléphone : lus sur la demande de démo, sinon sur l'agence parrainée. */
     @Formula(
             "(CASE WHEN dossier_id IS NOT NULL THEN (SELECT l.name FROM dossier d JOIN lead l ON"
-                + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.display_name FROM"
-                + " organization o WHERE o.org_id = referred_org_id) END)")
+                    + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.display_name FROM"
+                    + " organization o WHERE o.org_id = referred_org_id) END)")
     private String leadName;
 
     @Formula(
             "(CASE WHEN dossier_id IS NOT NULL THEN (SELECT l.email FROM dossier d JOIN lead l ON"
-                + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.contact_email FROM"
-                + " organization o WHERE o.org_id = referred_org_id) END)")
+                    + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.contact_email FROM"
+                    + " organization o WHERE o.org_id = referred_org_id) END)")
     private String leadEmail;
 
     @Formula(
             "(CASE WHEN dossier_id IS NOT NULL THEN (SELECT l.phone FROM dossier d JOIN lead l ON"
-                + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.contact_phone FROM"
-                + " organization o WHERE o.org_id = referred_org_id) END)")
+                    + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.contact_phone FROM"
+                    + " organization o WHERE o.org_id = referred_org_id) END)")
     private String leadPhone;
 
     @Enumerated(EnumType.STRING)

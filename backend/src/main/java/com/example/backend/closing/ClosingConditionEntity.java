@@ -1,11 +1,13 @@
 package com.example.backend.closing;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 
 /**
  * Une condition suspensive ou une étape entre le compromis et l'acte : qui doit agir, pour quand,
@@ -18,6 +20,7 @@ import org.hibernate.annotations.Filter;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class ClosingConditionEntity extends BaseEntity {
 
     public static final String PENDING = "PENDING";

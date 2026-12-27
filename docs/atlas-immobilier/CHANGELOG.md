@@ -1,3 +1,14 @@
+# Changelog — archivage-des-dossiers-2026-12-27
+
+**Supprimer un dossier ne détruit plus rien : il est archivé.** Migrations V236, V237 et V238.
+
+- L'administrateur archive un dossier depuis la liste ; messages, documents, signatures et rendez-vous sont masqués avec lui, puis reviennent s'il le restaure (bouton *Archivés*).
+- Refusé si le dossier porte une facture d'honoraires, un mandat, un parrainage, une réservation de lot ou un rendez-vous à venir.
+- Secrets des webhooks, de l'e-mail et des SMS chiffrés en base, y compris les anciens au démarrage.
+- La base refuse un message, un document, un rendez-vous ou une tâche rattaché au dossier d'une autre agence.
+- 25 index en double retirés, 25 clés étrangères indexées (PostgreSQL).
+- Page *Contacts* : import de contacts sans dossier, depuis Excel ou CSV.
+
 # Changelog — v1.11-rapports-par-email-2026-12-26
 
 **Les rapports par e-mail promis par la vitrine partent vraiment.** Aucune migration.

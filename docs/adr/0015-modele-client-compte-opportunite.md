@@ -134,7 +134,8 @@ Gestion locative (V1.5) : le contrat de gestion est le détail du compte du bail
 - Effort réestimé le 2026-12-26 : 12 à 25 heures de travail de Claude Code, tests et CI compris, en huit lots, dont 9 à 18 heures avant le lancement. La relecture et les décisions d'Adel s'y ajoutent. Remplace l'estimation de 35 à 51 jours.
 - `DossierScope` (« mes dossiers ») doit être étendu aux contacts, clients, opportunités et comptes : sinon un agent restreint verrait ceux des autres.
 - Les variables d'apprentissage (ADR 0006) lisent le dossier ; à vérifier au moment de la bascule.
-- Ne règle pas la suppression d'un dossier, qui efface encore messages et signatures : à traiter à part.
+- Le rôle d'un contact n'est écrit que dans `partie_prenante` (V236) ; `contact_opportunity` garde la personne principale et les propriétaires du bien.
+- Décision d'Adel, le 2026-12-27 : « supprimer » un dossier l'archive (V237). Il disparaît des écrans avec son contenu, rien n'est effacé, l'administrateur peut le restaurer.
 
 ## Reste à trancher
 

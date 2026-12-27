@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.util.EncryptedStringConverter;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Filter;
 
@@ -25,6 +26,7 @@ public class EmailProviderConfig extends BaseEntity {
     @Column(name = "smtp_username", length = 255)
     private String smtpUsername;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "smtp_password_encrypted", columnDefinition = "text")
     private String smtpPasswordEncrypted;
 
@@ -34,9 +36,11 @@ public class EmailProviderConfig extends BaseEntity {
     @Column(name = "from_name", length = 255)
     private String fromName;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "api_key_encrypted", columnDefinition = "text")
     private String apiKeyEncrypted;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "webhook_secret_encrypted", columnDefinition = "text")
     private String webhookSecretEncrypted;
 

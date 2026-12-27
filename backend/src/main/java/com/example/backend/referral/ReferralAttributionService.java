@@ -47,7 +47,7 @@ public class ReferralAttributionService {
                     + DossierIdentity.of(DossierIdentity.EMAIL, "d")
                     + " AS lead_email, "
                     + DossierIdentity.of(DossierIdentity.PHONE, "d")
-                    + " AS lead_phone FROM dossier d) demo";
+                    + " AS lead_phone FROM dossier d WHERE d.archived_at IS NULL) demo";
 
     private static final Logger log = LoggerFactory.getLogger(ReferralAttributionService.class);
 

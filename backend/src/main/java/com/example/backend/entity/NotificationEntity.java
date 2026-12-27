@@ -2,16 +2,19 @@ package com.example.backend.entity;
 
 import com.example.backend.entity.enums.NotificationStatus;
 import com.example.backend.entity.enums.NotificationType;
+import com.example.backend.security.DossierArchive;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Map;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "notification")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
+@SQLRestriction(DossierArchive.CHILD)
 public class NotificationEntity extends BaseEntity {
 
     @Id

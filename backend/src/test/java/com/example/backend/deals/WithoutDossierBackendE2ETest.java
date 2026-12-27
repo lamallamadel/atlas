@@ -54,8 +54,7 @@ class WithoutDossierBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.length()").value(2));
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM consentement_event WHERE org_id = ? AND"
-                                        + " dossier_id IS NULL",
+                                "SELECT COUNT(*) FROM consentement_event WHERE org_id = ?",
                                 Integer.class,
                                 A))
                 .as("le journal reste avec les consentements")

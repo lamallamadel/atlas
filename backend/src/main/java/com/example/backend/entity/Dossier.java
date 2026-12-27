@@ -3,6 +3,7 @@ package com.example.backend.entity;
 import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import com.example.backend.workflow.DossierStatusCodes;
 import jakarta.persistence.*;
@@ -13,6 +14,7 @@ import java.util.Map;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -27,6 +29,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
         name = DossierScope.FILTER,
         condition = DossierScope.DOSSIER_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.DOSSIER)
 public class Dossier extends BaseEntity {
 
     @Id
@@ -63,6 +66,13 @@ public class Dossier extends BaseEntity {
 
     @Formula(DossierIdentity.NAME)
     private String leadName;
+
+    /** Dossier archivé : masqué partout, rien n'est effacé (voir {@link DossierArchive}). */
+    @Column(name = "archived_at")
+    private java.time.LocalDateTime archivedAt;
+
+    @Column(name = "archived_by")
+    private String archivedBy;
 
     @Column(name = "lead_source", length = 100)
     private String leadSource;
@@ -418,5 +428,14 @@ public class Dossier extends BaseEntity {
 
     public void setAssignedAt(LocalDateTime assignedAt) {
         this.assignedAt = assignedAt;
+    }
+
+    public java.time.LocalDateTime getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void archive(String userId) {
+        this.archivedAt = java.time.LocalDateTime.now();
+        this.archivedBy = userId;
     }
 }
