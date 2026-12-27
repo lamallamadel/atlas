@@ -9,6 +9,7 @@ import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.s
 import { FilterPresetService } from '../../services/filter-preset.service';
 import { UserPreferencesService } from '../../services/user-preferences.service';
 import { DossierAction, MobileDossierCardComponent } from '../../components/mobile-dossier-card.component';
+import { ArchivedDossiersDialogComponent, archiveRefusal } from '../../components/archived-dossiers-dialog.component';
 import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
 import { DossierCreateDialogComponent } from './dossier-create-dialog.component';
 import { LeadImportDialogComponent } from '../../components/lead-import-dialog.component';
@@ -17,7 +18,7 @@ import { FeatureService } from '../../services/feature.service';
 import { ExportService } from '../../services/export.service';
 import { DossierFilterApiService } from '../../services/dossier-filter-api.service';
 import { MobileAction, MobileActionSheetComponent } from '../../components/mobile-action-sheet.component';
-import { Observable, Subject, of, timer } from 'rxjs';
+import { Observable, Subject, Subscription, forkJoin, of, timer } from 'rxjs';
 import { catchError, debounceTime, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
 import { KanbanBoardComponent } from '../../components/kanban-board.component';
 import { DossierBulkAssignComponent } from '../../components/dossier-bulk/dossier-bulk-assign.component';
@@ -98,7 +99,7 @@ export class DossiersComponent implements OnInit {
   /** Manager et admin cochent des dossiers pour les attribuer d'un coup. */
   readonly canBulkAssign = isManagerOrAdmin(inject(AuthService));
   /** La suppression d'un dossier est réservée à l'admin (DELETE /api/v1/dossiers/{id}). */
-  readonly canDelete = inject(AuthService).hasRole('ADMIN');
+  readonly canArchive = inject(AuthService).hasRole('ADMIN');
   selection: DossierResponse[] = [];
   readonly selectionLabel = (d: DossierResponse) => d.leadName || `dossier ${d.id}`;
 
@@ -122,7 +123,6 @@ export class DossiersComponent implements OnInit {
   /** Texte du champ ; `searchQuery` est ce qui part au serveur, 300 ms plus tard. */
   searchText = '';
   annonceSearchControl = new FormControl<string | AnnonceResponse>('');
-  quickFilterControl = new FormControl<string>('');
   filteredAnnonces!: Observable<AnnonceResponse[]>;
   selectedAnnonceId: number | null = null;
   currentPage = 0;
@@ -208,14 +208,10 @@ export class DossiersComponent implements OnInit {
   constructor() {
     this.reload$.pipe(
       switchMap(() => this.dossierApiService.list({
+        ...this.criteria(),
         page: this.currentPage,
         size: this.pageSize,
         status: this.selectedStatus || undefined,
-        leadPhone: this.phoneFilter.trim() || undefined,
-        leadSource: leadSourceQuery(this.sourceFilter) || undefined,
-        annonceId: this.selectedAnnonceId || undefined,
-        assignee: this.assigneeScope === 'all' ? undefined : this.assigneeScope,
-        q: this.searchQuery.trim() || undefined
       }).pipe(
         map(response => ({ response: response as Page<DossierResponse> | null })),
         catchError(() => of({ response: null as Page<DossierResponse> | null }))
@@ -275,8 +271,84 @@ export class DossiersComponent implements OnInit {
   }
 
   loadDossiers(): void {
+    if (this.viewMode === 'kanban') { this.loadBoard(); return; }
     this.loading = true;
     this.reload$.next();
+  }
+
+  /** Filtres communs à la liste et au tableau. */
+  private criteria() {
+    return {
+      leadPhone: this.phoneFilter.trim() || undefined,
+      leadSource: leadSourceQuery(this.sourceFilter) || undefined,
+      annonceId: this.selectedAnnonceId || undefined,
+      assignee: this.assigneeScope === 'all' ? undefined : this.assigneeScope,
+      q: this.searchQuery.trim() || undefined,
+    };
+  }
+
+  // ---------- Kanban : chaque colonne est chargée pour elle-même ----------
+
+  board: DossierResponse[] = [];
+  boardTotals: Partial<Record<DossierStatus, number>> = {};
+  boardLoading = false;
+  boardFailed = false;
+  boardMore: DossierStatus | null = null;
+  private boardPages: Partial<Record<DossierStatus, number>> = {};
+  private boardLoad?: Subscription;
+  private static readonly BOARD_SIZE = 25;
+
+  showList(): void {
+    if (this.viewMode === 'list') return;
+    this.viewMode = 'list';
+    this.reloadFromFirstPage();
+  }
+
+  showKanban(): void {
+    if (this.viewMode === 'kanban') return;
+    this.viewMode = 'kanban';
+    this.loadBoard();
+  }
+
+  private column(status: DossierStatus, page: number): Observable<Page<DossierResponse>> {
+    return this.dossierApiService.list({ ...this.criteria(), status, page, size: DossiersComponent.BOARD_SIZE });
+  }
+
+  loadBoard(): void {
+    const statuses = Object.values(DossierStatus);
+    this.boardLoad?.unsubscribe();
+    this.boardMore = null;
+    this.boardLoading = !this.board.length;
+    this.boardFailed = false;
+    this.boardLoad = forkJoin(statuses.map(s => this.column(s, 0))).subscribe({
+      next: pages => {
+        this.board = pages.flatMap(p => p.content);
+        this.boardTotals = Object.fromEntries(statuses.map((s, i) => [s, pages[i].totalElements]));
+        this.boardPages = {};
+        this.boardLoading = false;
+      },
+      error: () => { this.boardLoading = false; this.boardFailed = true; },
+    });
+  }
+
+  loadMoreOf(status: DossierStatus): void {
+    const page = (this.boardPages[status] ?? 0) + 1;
+    this.boardMore = status;
+    this.boardLoad = this.column(status, page).subscribe({
+      next: p => {
+        this.boardPages[status] = page;
+        const known = new Set(this.board.map(d => d.id));
+        this.board = [...this.board, ...p.content.filter(d => !known.has(d.id))];
+        this.boardTotals = { ...this.boardTotals, [status]: p.totalElements };
+        this.boardMore = null;
+      },
+      error: () => { this.boardMore = null; this.toastService.error('Les dossiers suivants n’ont pas pu être chargés'); },
+    });
+  }
+
+  /** « Gagné » et « Perdu » se terminent sur le dossier : bien et prix, ou raison. */
+  closeFromBoard(d: DossierResponse, status: DossierStatus): void {
+    this.router.navigate(['/pro/dossiers', d.id], { queryParams: { conclure: status === DossierStatus.WON ? 'gagne' : 'perdu' } });
   }
 
   /** Tous les dossiers, les miens, ou ceux à attribuer. */
@@ -394,8 +466,8 @@ export class DossiersComponent implements OnInit {
 
   /**
    * Cartes mobiles : la carte ouvre le dossier, « Appeler » compose le numéro, le message ouvre les
-   * échanges ; le reste passe par la feuille d'actions. Plus d'« Archiver » : il passait le dossier
-   * en « Perdu » sans raison (le statut se change sur la fiche, avec la raison de la perte).
+   * échanges ; le reste passe par la feuille d'actions. « Archiver » masque le dossier sans toucher à son
+   * statut : une affaire perdue se clôt sur la fiche, avec sa raison.
    */
   onMobileAction(event: DossierAction): void {
     const d = event.dossier;
@@ -407,7 +479,7 @@ export class DossiersComponent implements OnInit {
     const actions: MobileAction[] = [
       { icon: 'eye', label: 'Voir le dossier', action: 'view', color: 'primary' },
       ...(d.leadPhone ? [{ icon: 'phone', label: 'Appeler', action: 'call' } as MobileAction] : []),
-      ...(this.canDelete ? [{ icon: 'trash', label: 'Supprimer définitivement', action: 'delete', color: 'warn', divider: true } as MobileAction] : []),
+      ...(this.canArchive ? [{ icon: 'folder', label: 'Archiver le dossier', action: 'archive', divider: true } as MobileAction] : []),
     ];
     const dialogRef = this.dsDialogService.open<string>(MobileActionSheetComponent, {
       panelClass: 'ds-dialog-panel--bottom-sheet',
@@ -417,7 +489,7 @@ export class DossiersComponent implements OnInit {
       switch (action) {
         case 'view': this.goToDossier(d.id); break;
         case 'call': this.dial(d); break;
-        case 'delete': this.confirmDeleteDossier(d); break;
+        case 'archive': this.confirmArchiveDossier(d); break;
       }
     });
   }
@@ -427,27 +499,31 @@ export class DossiersComponent implements OnInit {
     if (d.leadPhone) window.location.href = `tel:${d.leadPhone.replace(/\s+/g, '')}`;
   }
 
-  confirmDeleteDossier(dossier: DossierResponse): void {
+  confirmArchiveDossier(dossier: DossierResponse): void {
     const dialogRef = this.dsDialogService.open<boolean>(ConfirmDeleteDialogComponent, {
-      data: { 
-        title: 'Supprimer le dossier', 
-        message: `Voulez-vous vraiment supprimer le dossier de ${dossier.leadName || 'ce prospect'} ?` 
+      data: {
+        title: 'Archiver le dossier',
+        message: `Le dossier de ${dossier.leadName || 'ce prospect'} disparaîtra des listes et de l’agenda. Rien n’est effacé : vous pourrez le restaurer depuis « Archivés ».`,
+        confirmLabel: 'Archiver',
+        icon: 'folder'
       }
     });
 
     dialogRef.closed.subscribe(confirmed => {
-      if (confirmed) {
-        this.dossierApiService.delete(dossier.id).subscribe({
-          next: () => {
-            this.toastService.success('Dossier supprimé');
-            this.loadDossiers();
-          },
-          error: (err) => {
-            this.toastService.error(err.error?.message || 'Erreur lors de la suppression');
-          }
-        });
-      }
+      if (!confirmed) return;
+      this.dossierApiService.archive(dossier.id).subscribe({
+        next: () => {
+          this.toastService.success('Dossier archivé');
+          this.loadDossiers();
+        },
+        error: (err) => this.toastService.error(archiveRefusal(err))
+      });
     });
+  }
+
+  openArchived(): void {
+    this.dsDialogService.open<boolean>(ArchivedDossiersDialogComponent, { width: '640px' })
+      .closed.subscribe(restored => { if (restored) this.loadDossiers(); });
   }
 
   openImportDialog(): void {

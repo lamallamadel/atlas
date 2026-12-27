@@ -1,6 +1,7 @@
 package com.example.backend.learning;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -8,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
 
 /** Une suggestion d'action déclenchée par une règle sur un dossier ouvert (phase 2). */
@@ -18,6 +20,7 @@ import org.hibernate.type.SqlTypes;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class NextActionSignalEntity extends BaseEntity {
 
     /** La situation a été corrigée (contact, changement d'étape, prix revu). */

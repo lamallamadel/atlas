@@ -1,9 +1,11 @@
 package com.example.backend.closing;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 
 /** Une clause des « conditions particulières » du compromis, validée par l'agent. */
 @Entity
@@ -13,6 +15,7 @@ import org.hibernate.annotations.Filter;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class CompromisClause extends BaseEntity {
 
     @Id

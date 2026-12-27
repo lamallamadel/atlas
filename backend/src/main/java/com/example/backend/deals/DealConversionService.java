@@ -241,7 +241,7 @@ public class DealConversionService {
         }
         opportunities.save(opportunity);
         ContactOpportunityEntity main =
-                link(dossier.getOrgId(), contact.getId(), opportunity.getId(), mainRole(dossier));
+                link(dossier.getOrgId(), contact.getId(), opportunity.getId());
         if (mandate != null) {
             main.setPropertyOwnerId(ownerRow(mandate).getId());
             roles.save(main);
@@ -253,49 +253,8 @@ public class DealConversionService {
             if (party.getContactId() == null) {
                 party.setContactId(contact.getId());
                 parties.save(party);
-            } else {
-                addParty(dossier, party);
             }
         }
-    }
-
-    /**
-     * Partie d'un dossier converti : devient un contact avec son rôle, sauf si c'est la personne
-     * principale elle-même.
-     */
-    @Transactional
-    public void addParty(Dossier dossier, PartiePrenanteEntity party) {
-        if (dossier.getOpportunityId() == null || party.getContactId() == null) {
-            return;
-        }
-        String role = party.getRole().name();
-        boolean linked =
-                party.getContactId().equals(personOf(dossier))
-                        || roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
-                                .anyMatch(
-                                        r ->
-                                                r.getContactId().equals(party.getContactId())
-                                                        && r.getRole().equals(role));
-        if (!linked) {
-            link(dossier.getOrgId(), party.getContactId(), dossier.getOpportunityId(), role);
-        }
-    }
-
-    /** Partie retirée du dossier : son contact quitte l'affaire, et son accès s'arrête. */
-    @Transactional
-    public void partyRemoved(Dossier dossier, PartiePrenanteEntity party) {
-        unlink(dossier, party.getContactId(), party.getRole());
-    }
-
-    private void unlink(Dossier dossier, Long contactId, PartiePrenanteRole role) {
-        if (dossier.getOpportunityId() == null || contactId == null) {
-            return;
-        }
-        roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
-                .skip(1)
-                .filter(r -> r.getContactId().equals(contactId) && r.getRole().equals(role.name()))
-                .forEach(roles::delete);
-        roles.flush();
     }
 
     /** Partie prenante choisie parmi les contacts de l'agence. */
@@ -335,8 +294,6 @@ public class DealConversionService {
         LocalDateTime now = LocalDateTime.now();
         closedRole(party.getDossier(), party.getContactId(), before, party.getStartedAt(), now);
         party.setStartedAt(now);
-        unlink(party.getDossier(), party.getContactId(), before);
-        addParty(party.getDossier(), party);
     }
 
     void closedRole(
@@ -401,16 +358,6 @@ public class DealConversionService {
         }
     }
 
-    /** Contacts des parties d'un dossier, à relire avant de le supprimer. */
-    @Transactional(readOnly = true)
-    public List<Long> partyContacts(Long dossierId) {
-        return parties.findByDossierId(dossierId).stream()
-                .map(PartiePrenanteEntity::getContactId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-    }
-
     /**
      * Personnes du même côté que le client principal : coacheteur, colocataire, copropriétaire.
      * Jamais l'autre partie, le notaire ou la banque, ni un contact confidentiel.
@@ -420,9 +367,9 @@ public class DealConversionService {
         if (dossier.getOpportunityId() == null) {
             return List.of();
         }
-        List<ContactOpportunityEntity> links =
+        List<ContactOpportunityEntity> deal =
                 roles.findByOpportunityIdOrderById(dossier.getOpportunityId());
-        if (links.isEmpty()) {
+        if (deal.isEmpty()) {
             return List.of();
         }
         Set<String> side =
@@ -432,10 +379,18 @@ public class DealConversionService {
                     case "TENANT" -> Set.of("TENANT");
                     default -> Set.of();
                 };
-        Long main = links.get(0).getContactId();
-        return links.stream()
-                .filter(r -> side.contains(r.getRole()) && !r.getContactId().equals(main))
-                .map(ContactOpportunityEntity::getContactId)
+        Long main = deal.get(0).getContactId();
+        java.util.stream.Stream<Long> owners =
+                deal.stream()
+                        .filter(r -> r.getPropertyOwnerId() != null)
+                        .map(ContactOpportunityEntity::getContactId);
+        java.util.stream.Stream<Long> sameSide =
+                parties.findByDossierId(dossier.getId()).stream()
+                        .filter(p -> p.getContactId() != null)
+                        .filter(p -> side.contains(p.getRole().name()))
+                        .map(PartiePrenanteEntity::getContactId);
+        return java.util.stream.Stream.concat(owners, sameSide)
+                .filter(id -> !id.equals(main))
                 .distinct()
                 .map(id -> contacts.findById(id).orElse(null))
                 .filter(c -> c != null && dossier.getOrgId().equals(c.getOrgId()))
@@ -492,7 +447,6 @@ public class DealConversionService {
         roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
                 .filter(r -> !r.getId().equals(main.getId()))
                 .filter(r -> r.getContactId().equals(chosen.getId()))
-                .filter(r -> r.getRole().equals(main.getRole()))
                 .forEach(roles::delete);
         roles.flush();
         main.setContactId(chosen.getId());
@@ -570,46 +524,6 @@ public class DealConversionService {
                             }
                             contacts.save(c);
                         });
-    }
-
-    private com.example.backend.repository.ConsentEventRepository consentEvents;
-
-    @org.springframework.beans.factory.annotation.Autowired
-    void setConsentEvents(com.example.backend.repository.ConsentEventRepository consentEvents) {
-        this.consentEvents = consentEvents;
-    }
-
-    /** Avant de supprimer un dossier : les accords et refus d'une personne connue lui restent. */
-    @Transactional
-    public void keepProofs(Long dossierId) {
-        consentEvents.keepWithoutDossier(dossierId);
-        consents.keepWithoutDossier(dossierId);
-    }
-
-    /**
-     * Dossier supprimé : son lead jamais converti part avec lui, comme le propriétaire d'un mandat
-     * jamais signé.
-     *
-     * @param pendingOwner contact d'un mandat sans affaire, sinon null
-     * @param others contacts des parties du dossier
-     */
-    @Transactional
-    public void dossierDeleted(Long leadId, Long pendingOwner, List<Long> others) {
-        dossiers.flush();
-        if (pendingOwner != null) {
-            deleteIfUnused(pendingOwner);
-        }
-        others.stream().filter(id -> !id.equals(pendingOwner)).forEach(this::deleteIfUnused);
-        if (leadId != null) {
-            dossiers.flush();
-            leads.findById(leadId)
-                    .filter(l -> l.getConvertedAt() == null)
-                    .ifPresent(
-                            l -> {
-                                consents.forgetLead(leadId);
-                                leads.delete(l);
-                            });
-        }
     }
 
     /** Nouveau consentement : il garde le lead, et la personne si elle est connue. */
@@ -812,7 +726,7 @@ public class DealConversionService {
     private boolean isUsed(Long contactId) {
         return roles.existsByContactId(contactId)
                 || parties.countByContact(contactId) > 0
-                || dossiers.existsByContactId(contactId)
+                || dossiers.countByContactWithArchived(contactId) > 0
                 || leads.existsByContactId(contactId)
                 || campaignContacts.existsByContactId(contactId)
                 || consents.existsByContactId(contactId)
@@ -820,13 +734,11 @@ public class DealConversionService {
                 || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
     }
 
-    private ContactOpportunityEntity link(
-            String orgId, Long contactId, Long opportunityId, String role) {
+    private ContactOpportunityEntity link(String orgId, Long contactId, Long opportunityId) {
         ContactOpportunityEntity link = new ContactOpportunityEntity();
         link.setOrgId(orgId);
         link.setContactId(contactId);
         link.setOpportunityId(opportunityId);
-        link.setRole(role);
         return roles.save(link);
     }
 

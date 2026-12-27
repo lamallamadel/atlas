@@ -29,9 +29,29 @@ export interface BuyerInboxItem {
   answered: boolean;
 }
 
+/** Client à appeler ou à relancer ; `unassigned` : personne ne s'en occupe encore. */
+export interface DayClient { dossierId: number; name: string | null; phone: string | null; source: string | null; since: string; unassigned: boolean }
+export interface DayTask { id: number; title: string; dueAt: string; late: boolean; dossierId: number | null; name: string | null }
+export interface DayAppointment { id: number; dossierId: number; name: string | null; phone: string | null; startTime: string; location: string | null }
+
+export type DaySection = InboxSection | 'UNANSWERED' | 'TASK' | 'SILENT' | 'APPOINTMENT';
+
 export interface BuyerInboxResponse {
   items: BuyerInboxItem[];
-  counts: Record<InboxSection, number>;
+  counts: Partial<Record<DaySection, number>>;
+  /** Nouveaux clients que personne n'a encore appelés. */
+  unanswered?: DayClient[];
+  /** Tâches et rappels du jour ou en retard. */
+  tasks?: DayTask[];
+  /** Clients contactés puis sans nouvelles depuis 3 jours. */
+  silent?: DayClient[];
+  /** Rendez-vous des 7 prochains jours. */
+  appointments?: DayAppointment[];
+}
+
+/** Ce qui demande une action aujourd'hui : badge du menu et résumé de la page. */
+export function waitingCount(counts: BuyerInboxResponse['counts'] | undefined): number {
+  return (['UNANSWERED', 'TASK', 'FOLLOW_UP', 'VISIT_TO_PLAN', 'SILENT'] as DaySection[]).reduce((n, s) => n + (counts?.[s] ?? 0), 0);
 }
 
 /** Vue « correspondance » d'une ligne, pour réutiliser l'éditeur de relance et la planification. */

@@ -46,14 +46,14 @@ public interface DossierRepository
             @Param("q") String q,
             Pageable pageable);
 
-    boolean existsByContactId(Long contactId);
-
-    /** Dossiers d'un contact, par son lead, son affaire ou son mandat (ADR 0015). */
+    /** Dossiers d'un contact, par son lead, son affaire, son rôle ou son mandat. */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
                     + " LeadEntity l WHERE l.contactId = :contactId) OR d.opportunityId IN (SELECT"
                     + " o.opportunityId FROM ContactOpportunityEntity o WHERE o.contactId ="
-                    + " :contactId) OR d.contactId = :contactId) ORDER BY d.createdAt DESC")
+                    + " :contactId) OR (d.opportunityId IS NOT NULL AND d.id IN (SELECT"
+                    + " p.dossier.id FROM PartiePrenanteEntity p WHERE p.contactId = :contactId))"
+                    + " OR d.contactId = :contactId) ORDER BY d.createdAt DESC")
     List<Dossier> findByContact(@Param("orgId") String orgId, @Param("contactId") Long contactId);
 
     /**
@@ -89,10 +89,11 @@ public interface DossierRepository
             @Param("since") java.time.LocalDateTime since);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE p.phone = :phone AND d.status"
-                    + " NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE"
+                + " REPLACE(REPLACE(REPLACE(p.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByPartiesPhoneAndStatusNotIn(
-            @Param("phone") String phone,
+            @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     /** Acheteurs en cours ayant des critères de recherche (matching inverse). */
@@ -101,22 +102,36 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                    + " WHERE l.phone = :phone) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
-                    + " WHERE c.phone = :phone AND c.confidential = FALSE)) AND d.status NOT IN"
-                    + " :excludedStatuses")
+                + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
+                + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
+                + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                + " c.confidential = FALSE)) AND d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadPhoneAndStatusNotIn(
-            @Param("phone") String phone,
+            @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                + " WHERE l.phone = :phone) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
-                + " WHERE c.phone = :phone AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
-                + " d.status NOT IN :excludedStatuses")
-    List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
-            @Param("phone") String phone,
+                + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
+                + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
+                + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                + " c.confidential = FALSE)) AND d.orgId = :orgId AND d.status NOT IN"
+                + " :excludedStatuses")
+    List<Dossier> findByAnyLeadPhoneAndOrgIdAndStatusNotIn(
+            @Param("phones") java.util.Collection<String> phones,
             @Param("orgId") String orgId,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
+
+    /** Le même numéro, qu'il soit écrit 06…, +212… ou 00212…. */
+    default List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
+            String phone, String orgId, List<DossierStatus> excludedStatuses) {
+        return phone == null || phone.isBlank()
+                ? List.of()
+                : findByAnyLeadPhoneAndOrgIdAndStatusNotIn(
+                        com.example.backend.owner.PhoneNumbers.spellings(phone),
+                        orgId,
+                        excludedStatuses);
+    }
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
@@ -277,4 +292,25 @@ public interface DossierRepository
             Long annonceId,
             String leadSource,
             org.springframework.data.domain.Pageable page);
+
+    /** Pièces qui interdisent d'archiver un dossier : la base les protège aussi (V236). */
+    @Query(
+            value =
+                    "SELECT (SELECT COUNT(*) FROM fee_invoice_request WHERE dossier_id = :id) +"
+                        + " (SELECT COUNT(*) FROM mandate WHERE dossier_id = :id) + (SELECT"
+                        + " COUNT(*) FROM referral_attribution WHERE dossier_id = :id) + (SELECT"
+                        + " COUNT(*) FROM lot_reservation WHERE dossier_id = :id)",
+            nativeQuery = true)
+    long countProofs(@Param("id") Long id);
+
+    @Query(
+            "SELECT COUNT(a) FROM AppointmentEntity a WHERE a.dossier.id = :id AND a.startTime >"
+                    + " :now AND a.status IN"
+                    + " (com.example.backend.entity.enums.AppointmentStatus.SCHEDULED,"
+                    + " com.example.backend.entity.enums.AppointmentStatus.CONFIRMED)")
+    long countUpcomingAppointments(@Param("id") Long id, @Param("now") java.time.LocalDateTime now);
+
+    /** Dossiers d'un contact, archivés compris : sa fiche reste tant que l'un d'eux la cite. */
+    @Query(value = "SELECT COUNT(*) FROM dossier WHERE contact_id = :contactId", nativeQuery = true)
+    long countByContactWithArchived(@Param("contactId") Long contactId);
 }

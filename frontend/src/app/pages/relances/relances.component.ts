@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   DsBadgeComponent,
@@ -14,7 +14,10 @@ import {
   PageHeaderComponent,
 } from '../../design-system';
 import { AnnonceBuyerMatchesApiService, BuyerMatch, ReplyIntent } from '../../services/annonce-buyer-matches-api.service';
-import { BuyerInboxApiService, BuyerInboxItem, InboxSection, toBuyerMatch } from '../../services/buyer-inbox-api.service';
+import { TaskApiService } from '../../services/task-api.service';
+import { WriteActionDirective } from '../../directives/write-action.directive';
+import { leadSourceLabel } from '../../utils/lead-source';
+import { BuyerInboxApiService, BuyerInboxItem, BuyerInboxResponse, DayTask, InboxSection, toBuyerMatch, waitingCount } from '../../services/buyer-inbox-api.service';
 import { REPLY_LABELS } from '../../components/annonce-buyer-matches.component';
 import { AnnoncePitchComposerComponent } from '../../components/annonce-pitch-composer.component';
 import { AnnonceVisitPlannerComponent } from '../../components/annonce-visit-planner.component';
@@ -25,7 +28,8 @@ export const SECTION_INFO: Record<InboxSection, { title: string; empty: string; 
   RECENT_REPLY: { title: 'Réponses récentes', empty: 'Aucune réponse ces 7 derniers jours.', icon: 'whatsapp' },
   UPCOMING_VISIT: { title: 'Visites prévues', empty: 'Aucune visite prévue.', icon: 'check' },
 };
-export const SECTIONS: InboxSection[] = ['FOLLOW_UP', 'VISIT_TO_PLAN', 'RECENT_REPLY', 'UPCOMING_VISIT'];
+/** Réponses aux biens proposés ; les visites prévues sont dans les rendez-vous de la semaine. */
+export const SECTIONS: InboxSection[] = ['FOLLOW_UP', 'VISIT_TO_PLAN', 'RECENT_REPLY'];
 
 /** « attend depuis 26 h », « depuis 3 j ». */
 export function waitingLabel(since: string | null, now = new Date()): string | null {
@@ -38,8 +42,8 @@ export function waitingLabel(since: string | null, now = new Date()): string | n
 type OpenPanel = { matchId: number; kind: 'follow-up' | 'plan' };
 
 /**
- * Relances : toutes annonces confondues, les clients qui attendent l'agent, les visites demandées
- * à planifier, les réponses récentes et les visites prévues — par ordre d'urgence.
+ * Relances : tout ce qui attend l'agent, par ordre d'urgence. Nouveaux clients sans réponse, tâches
+ * du jour, réponses aux biens proposés, clients sans nouvelles, puis les rendez-vous de la semaine.
  */
 @Component({
   selector: 'app-relances',
@@ -47,7 +51,9 @@ type OpenPanel = { matchId: number; kind: 'follow-up' | 'plan' };
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
+    NgTemplateOutlet,
     RouterLink,
+    WriteActionDirective,
     DsBadgeComponent,
     DsButtonComponent,
     DsCardComponent,
@@ -72,16 +78,24 @@ export class RelancesComponent implements OnInit {
   readonly waitingLabel = waitingLabel;
   readonly toBuyerMatch = toBuyerMatch;
 
+  private readonly tasksApi = inject(TaskApiService);
+  readonly day = signal<BuyerInboxResponse | null>(null);
+  readonly sourceLabel = leadSourceLabel;
+  readonly tel = (phone: string) => `tel:${phone.replace(/\s+/g, '')}`;
   readonly items = signal<BuyerInboxItem[]>([]);
-  readonly counts = signal<Record<InboxSection, number>>({ FOLLOW_UP: 0, VISIT_TO_PLAN: 0, RECENT_REPLY: 0, UPCOMING_VISIT: 0 });
+  readonly counts = signal<BuyerInboxResponse['counts']>({});
   readonly mine = signal(true);
   readonly loading = signal(true);
   readonly loadError = signal(false);
   readonly open = signal<OpenPanel | null>(null);
   readonly busyId = signal<number | null>(null);
 
-  readonly total = computed(() => this.items().length);
-  readonly urgent = computed(() => this.counts().FOLLOW_UP + this.counts().VISIT_TO_PLAN);
+  readonly total = computed(() => {
+    const d = this.day();
+    return SECTIONS.reduce((n, s) => n + (this.counts()[s] ?? 0), 0)
+      + (d?.unanswered?.length ?? 0) + (d?.tasks?.length ?? 0) + (d?.silent?.length ?? 0) + (d?.appointments?.length ?? 0);
+  });
+  readonly urgent = computed(() => waitingCount(this.counts()));
 
   ngOnInit(): void {
     this.load();
@@ -92,6 +106,7 @@ export class RelancesComponent implements OnInit {
     this.loadError.set(false);
     this.api.inbox(this.mine()).subscribe({
       next: (r) => {
+        this.day.set(r);
         this.items.set(r.items);
         this.counts.set(r.counts);
         this.loading.set(false);
@@ -138,6 +153,15 @@ export class RelancesComponent implements OnInit {
   match(i: BuyerInboxItem): BuyerMatch {
     return toBuyerMatch(i);
   }
+
+  completeTask(t: DayTask): void {
+    this.busyTask.set(t.id);
+    this.tasksApi.complete(t.id).subscribe({
+      next: () => { this.busyTask.set(null); this.load(); },
+      error: () => { this.busyTask.set(null); this.toast.error('La tâche n’a pas pu être terminée'); },
+    });
+  }
+  readonly busyTask = signal<number | null>(null);
 
   followUpDone(i: BuyerInboxItem): void {
     this.busyId.set(i.matchId);

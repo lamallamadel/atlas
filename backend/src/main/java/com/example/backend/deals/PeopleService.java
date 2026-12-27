@@ -206,7 +206,15 @@ public class PeopleService {
             List<AccountView> accounts,
             List<ContactView> candidates,
             boolean fromLead,
-            CampaignRef campaign) {}
+            CampaignRef campaign,
+            SaleView sale) {}
+
+    /** Bien et prix d'une affaire gagnée ; {@code null} tant qu'elle ne l'est pas. */
+    public record SaleView(
+            Long annonceId,
+            String title,
+            java.math.BigDecimal finalPrice,
+            java.time.LocalDate closedOn) {}
 
     public record PageView<T>(
             List<T> content, int page, int size, long totalElements, int totalPages) {}
@@ -247,6 +255,8 @@ public class PeopleService {
     private final CampaignRepository campaigns;
     private final SocieteRepository companies;
 
+    private final com.example.backend.repository.AnnonceRepository annonces;
+
     public PeopleService(
             DossierRepository dossiers,
             LeadRepository leads,
@@ -258,7 +268,8 @@ public class PeopleService {
             AccountRepository accounts,
             DealConversionService conversion,
             CampaignRepository campaigns,
-            SocieteRepository companies) {
+            SocieteRepository companies,
+            com.example.backend.repository.AnnonceRepository annonces) {
         this.dossiers = dossiers;
         this.leads = leads;
         this.contacts = contacts;
@@ -270,6 +281,7 @@ public class PeopleService {
         this.conversion = conversion;
         this.campaigns = campaigns;
         this.companies = companies;
+        this.annonces = annonces;
     }
 
     @Transactional(readOnly = true)
@@ -401,10 +413,18 @@ public class PeopleService {
                 !links.isEmpty()
                         ? links.get(0).getContactId()
                         : lead == null ? d.getContactId() : lead.getContactId();
+        // Copropriétaires du bien, puis rôles en cours du dossier : chaque personne et rôle une
+        // fois.
+        Set<Map.Entry<Long, String>> others = new java.util.LinkedHashSet<>();
+        links.stream().skip(1).forEach(l -> others.add(Map.entry(l.getContactId(), "OWNER")));
+        if (d.getOpportunityId() != null) {
+            parties.findByDossierId(d.getId()).stream()
+                    .filter(p -> p.getContactId() != null && !p.getContactId().equals(mainId))
+                    .forEach(p -> others.add(Map.entry(p.getContactId(), p.getRole().name())));
+        }
         Map<Long, ContactEntity> known =
                 contacts
-                        .findAllById(
-                                links.stream().map(ContactOpportunityEntity::getContactId).toList())
+                        .findAllById(others.stream().map(Map.Entry::getKey).distinct().toList())
                         .stream()
                         .collect(Collectors.toMap(ContactEntity::getId, Function.identity()));
         ContactEntity main = mainId == null ? null : contacts.findById(mainId).orElse(null);
@@ -431,14 +451,9 @@ public class PeopleService {
                                 .map(OpportunityEntity::getKind)
                                 .orElse(null),
                 main == null ? null : ContactView.of(main),
-                links.stream()
-                        .skip(1)
-                        .filter(l -> known.containsKey(l.getContactId()))
-                        .map(
-                                l ->
-                                        new RoleView(
-                                                ContactView.of(known.get(l.getContactId())),
-                                                l.getRole()))
+                others.stream()
+                        .filter(o -> known.containsKey(o.getKey()))
+                        .map(o -> new RoleView(ContactView.of(known.get(o.getKey())), o.getValue()))
                         .toList(),
                 d.getOpportunityId() == null
                         ? List.of()
@@ -452,7 +467,29 @@ public class PeopleService {
                         : campaigns
                                 .findById(lead.getCampaignId())
                                 .map(c -> new CampaignRef(c.getId(), c.getName()))
-                                .orElse(null));
+                                .orElse(null),
+                sale(d));
+    }
+
+    private SaleView sale(Dossier d) {
+        if (d.getOpportunityId() == null || d.getStatus() != DossierStatus.WON) {
+            return null;
+        }
+        return opportunities
+                .findById(d.getOpportunityId())
+                .filter(o -> o.getFinalPrice() != null)
+                .map(
+                        o ->
+                                new SaleView(
+                                        o.getAnnonceId(),
+                                        o.getAnnonceId() == null
+                                                ? null
+                                                : annonces.findById(o.getAnnonceId())
+                                                        .map(a -> a.getTitle())
+                                                        .orElse(null),
+                                        o.getFinalPrice(),
+                                        o.getClosedOn()))
+                .orElse(null);
     }
 
     /** Campagne d'où vient ce lead ; {@code null} : aucune. */

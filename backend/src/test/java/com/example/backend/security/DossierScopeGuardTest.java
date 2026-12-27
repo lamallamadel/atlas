@@ -52,6 +52,27 @@ class DossierScopeGuardTest {
         assertThat(filtered).containsExactlyInAnyOrderElementsOf(expected);
     }
 
+    /** Un dossier archivé emporte tout ce qui s'y rattache, sauf les preuves et les envois. */
+    @Test
+    void everyGuardedEntity_disappearsWithAnArchivedDossier() {
+        Set<Class<?>> kept =
+                Set.of(
+                        com.example.backend.entity.AuditEventEntity.class,
+                        com.example.backend.entity.OutboundMessageEntity.class);
+        for (Class<?> type : DossierScopeGuard.GUARDED) {
+            org.hibernate.annotations.SQLRestriction restriction =
+                    type.getAnnotation(org.hibernate.annotations.SQLRestriction.class);
+            if (kept.contains(type)) {
+                assertThat(restriction).as(type.getSimpleName()).isNull();
+            } else {
+                assertThat(restriction).as(type.getSimpleName()).isNotNull();
+                assertThat(restriction.value())
+                        .as(type.getSimpleName())
+                        .contains("dar.archived_at");
+            }
+        }
+    }
+
     @Test
     void everyGuardedEntity_exposesItsDossier() {
         for (Class<?> type : DossierScopeGuard.GUARDED) {

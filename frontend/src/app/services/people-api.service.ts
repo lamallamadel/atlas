@@ -152,6 +152,8 @@ export interface Deal {
   /** Faux pour un mandat : il ne vient pas d'un lead. */
   fromLead: boolean;
   campaign: { id: number; name: string } | null;
+  /** Bien, prix (MAD) et date d'une affaire gagnée. */
+  sale?: { annonceId: number | null; title: string | null; finalPrice: number; closedOn: string } | null;
 }
 
 export interface PeoplePage<T> {

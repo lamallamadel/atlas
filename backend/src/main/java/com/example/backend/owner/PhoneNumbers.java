@@ -30,6 +30,22 @@ public final class PhoneNumbers {
         return E164.matcher(s).matches() ? Optional.of(s) : Optional.empty();
     }
 
+    /** Écritures d'un même numéro, sans séparateur : tel que saisi, +212…, 00212…, 0…. */
+    public static java.util.Set<String> spellings(String raw) {
+        java.util.Set<String> all = new java.util.LinkedHashSet<>();
+        all.add(raw.replaceAll("[\\s.\\-]", ""));
+        normalize(raw)
+                .ifPresent(
+                        e164 -> {
+                            all.add(e164);
+                            all.add("00" + e164.substring(1));
+                            if (e164.startsWith("+212")) {
+                                all.add("0" + e164.substring(4));
+                            }
+                        });
+        return all;
+    }
+
     /** Pour les journaux : +2126•••••34. */
     public static String mask(String phone) {
         if (phone == null || phone.length() < 6) {

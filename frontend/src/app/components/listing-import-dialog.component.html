@@ -1,7 +1,7 @@
 <ds-dialog-header (close)="close()">
   <span class="lid-title">
     <ds-icon name="upload" [size]="20" aria-hidden="true"></ds-icon>
-    Importer des annonces
+    {{ contacts ? 'Importer des contacts' : 'Importer des annonces' }}
   </span>
 </ds-dialog-header>
 
@@ -10,7 +10,7 @@
     @case ('file') {
       <div class="lid-stack">
         <p class="lid-intro">
-          Reprenez vos annonces depuis Excel (.xlsx) ou un fichier CSV, avec ou sans les propriétaires.
+          {{ contacts ? 'Reprenez vos contacts depuis Excel (.xlsx) ou un fichier CSV, sans créer de dossier.' : 'Reprenez vos annonces depuis Excel (.xlsx) ou un fichier CSV, avec ou sans les propriétaires.' }}
           Vous choisirez ensuite quelle colonne correspond à quel champ.
         </p>
         <div class="lid-drop"
@@ -28,9 +28,15 @@
           <p class="lid-faint">ou cliquez pour parcourir · 10 Mo et 2 000 lignes au plus</p>
         </div>
         <ul class="lid-notes">
+          @if (contacts) {
+          <li>Une ligne par personne, avec une ligne d'en-têtes : un nom, et un téléphone ou un e-mail.</li>
+          <li>Une personne déjà connue est ignorée. Le même téléphone sous un autre nom crée une autre personne.</li>
+          <li>Aucun accord n'est enregistré et aucun message n'est envoyé.</li>
+          } @else {
           <li>Une ligne par annonce, avec une ligne d'en-têtes. Seule la ville est obligatoire.</li>
           <li>Les annonces arrivent en brouillon : vous les relisez avant de les publier.</li>
           <li>Un propriétaire avec téléphone devient un dossier de mandat lié à son annonce. Aucun message ne lui est envoyé.</li>
+          }
           <li>Les CSV d'Excel en français (point-virgule) sont acceptés.</li>
         </ul>
         @if (busy) {
@@ -78,12 +84,14 @@
             <p class="lid-error" role="alert">Un champ ne peut venir que d'une colonne : {{ duplicatedFields().join(', ') }}.</p>
           }
 
+          @if (!contacts) {
           <fieldset class="lid-fieldset">
             <legend class="lid-strong">
               {{ hasTypeColumn() ? 'Transaction quand la cellule est vide' : 'Transaction des annonces' }}
             </legend>
             <ds-radio-group [options]="typeOptions" [(ngModel)]="defaultType"></ds-radio-group>
           </fieldset>
+          }
 
           @if (busy) {
             <ds-progress-bar mode="indeterminate" variant="primary"></ds-progress-bar>
@@ -95,11 +103,15 @@
       @if (result) {
         <div class="lid-stack">
           <p class="lid-intro lid-strong">
-            {{ result.listingsCreated }} annonce(s) importée(s) en brouillon sur {{ result.totalRows }} ligne(s),
-            {{ result.ownersCreated }} propriétaire(s) en dossier de mandat.
+            @if (contacts) {
+              {{ result.listingsCreated }} contact(s) ajouté(s) sur {{ result.totalRows }} ligne(s).
+            } @else {
+              {{ result.listingsCreated }} annonce(s) importée(s) en brouillon sur {{ result.totalRows }} ligne(s),
+              {{ result.ownersCreated }} propriétaire(s) en dossier de mandat.
+            }
           </p>
           @if (result.skippedDuplicates) {
-            <p class="lid-faint">{{ result.skippedDuplicates }} annonce(s) déjà présente(s), ignorée(s).</p>
+            <p class="lid-faint">{{ result.skippedDuplicates }} {{ contacts ? 'personne(s) déjà connue(s), ignorée(s).' : 'annonce(s) déjà présente(s), ignorée(s).' }}</p>
           }
           @if (messages().length) {
             <table class="lid-table">
@@ -121,7 +133,7 @@
                 }
               </tbody>
             </table>
-            <p class="lid-faint">Corrigez ces lignes dans votre fichier et importez-le de nouveau : les annonces déjà importées seront ignorées.</p>
+            <p class="lid-faint">Corrigez ces lignes dans votre fichier et importez-le de nouveau : {{ contacts ? 'les contacts déjà importés seront ignorés.' : 'les annonces déjà importées seront ignorées.' }}</p>
           }
         </div>
       }
@@ -133,7 +145,7 @@
   @if (step === 'mapping') {
     <ds-button variant="ghost" size="md" (dsClick)="back()" [disabled]="busy">Changer de fichier</ds-button>
     <ds-button variant="marine" size="md" (dsClick)="startImport()" [disabled]="!canImport()">
-      {{ busy ? 'Import en cours…' : "Importer les annonces" }}
+      {{ busy ? 'Import en cours…' : contacts ? 'Importer les contacts' : 'Importer les annonces' }}
     </ds-button>
   } @else {
     <ds-button variant="ghost" size="md" (dsClick)="close()" [disabled]="busy">

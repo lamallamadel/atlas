@@ -1,10 +1,13 @@
 package com.example.backend.visits;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.SQLRestriction;
 
 /** Une visite réservée en ligne par un visiteur du portail, et son lien personnel. */
 @Entity
@@ -14,6 +17,7 @@ import org.hibernate.annotations.Filter;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class VisitBookingEntity extends BaseEntity {
 
     public static final String BOOKED = "BOOKED";
@@ -38,7 +42,10 @@ public class VisitBookingEntity extends BaseEntity {
     @Column(name = "token", nullable = false, length = 64)
     private String token;
 
-    @Column(name = "phone", length = 32)
+    /** Téléphone du visiteur, lu sur la fiche de la personne du dossier. */
+    @Formula(
+            "(SELECT l.phone FROM dossier d JOIN lead l ON l.id = d.lead_id WHERE d.id ="
+                    + " dossier_id)")
     private String phone;
 
     @Column(name = "start_time", nullable = false)

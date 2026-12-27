@@ -1,6 +1,7 @@
 package com.example.backend.deals;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 import org.flywaydb.core.Flyway;
@@ -74,6 +75,72 @@ class DossierIdentityMigrationTest {
                                 String.class))
                 .as("la personne du lead n'a pas encore de contact, les autres ont le leur")
                 .containsExactly(null, "Karim", "Me Alami");
+    }
+
+    @Test
+    void oneRoleAndRealLinksToTheDossier() {
+        migrate("235");
+        String now = ", CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+        for (String name : new String[] {"Nadia", "Karim", "Me Alami"}) {
+            jdbc.update(
+                    "INSERT INTO contact (org_id, display_name, confidential, created_at,"
+                            + " updated_at) VALUES ('C', ?, FALSE"
+                            + now,
+                    name);
+        }
+        jdbc.update(
+                "INSERT INTO opportunity (org_id, kind, created_at, updated_at) VALUES ('C',"
+                        + " 'PURCHASE'"
+                        + now);
+        jdbc.update(
+                "INSERT INTO dossier (org_id, status, opportunity_id, created_at, updated_at)"
+                        + " SELECT 'C', 'QUALIFIED', MAX(id), CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP FROM opportunity");
+        for (String[] r :
+                new String[][] {{"Nadia", "BUYER"}, {"Karim", "BUYER"}, {"Me Alami", "NOTARY"}}) {
+            jdbc.update(
+                    "INSERT INTO contact_opportunity (org_id, contact_id, opportunity_id, role,"
+                            + " created_at, updated_at) SELECT 'C', c.id, (SELECT MAX(id) FROM"
+                            + " opportunity), ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM contact"
+                            + " c WHERE c.org_id = 'C' AND c.display_name = ?",
+                    r[1],
+                    r[0]);
+        }
+
+        migrate("236");
+
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT case_type FROM dossier WHERE org_id = 'C'", String.class))
+                .isEqualTo("CRM_LEAD_BUY");
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT c.display_name FROM contact_opportunity co JOIN contact c"
+                                        + " ON c.id = co.contact_id WHERE co.org_id = 'C'",
+                                String.class))
+                .as("l'affaire ne garde que sa personne principale")
+                .containsExactly("Nadia");
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT CONCAT(c.display_name, ' ', p.role) FROM partie_prenante p"
+                                        + " JOIN contact c ON c.id = p.contact_id WHERE p.org_id ="
+                                        + " 'C' ORDER BY p.id",
+                                String.class))
+                .as("les autres rôles ne sont pas perdus")
+                .containsExactlyInAnyOrder("Karim BUYER", "Me Alami NOTARY");
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO closing_condition (org_id, dossier_id, code,"
+                                                + " label, party, status, position, remind_client,"
+                                                + " reminder_count, created_at,"
+                                                + " updated_at)"
+                                                + " SELECT 'D', MAX(id), 'X', 'X', 'BUYER',"
+                                                + " 'PENDING', 1, FALSE, 0, CURRENT_TIMESTAMP,"
+                                                + " CURRENT_TIMESTAMP FROM dossier"))
+                .as("une autre agence ne peut pas s'y rattacher")
+                .hasMessageContainingAll("closing_condition", "org_id")
+                .hasStackTraceContaining("fk_closing_condition_dossier");
     }
 
     private void party(String role, String name, String phone, String address) {

@@ -25,15 +25,18 @@ public interface PartiePrenanteRepository extends JpaRepository<PartiePrenanteEn
             value =
                     "SELECT * FROM (SELECT p.dossier_id, p.role, p.started_at, p.ended_at FROM"
                         + " partie_prenante p WHERE p.org_id = :orgId AND p.contact_id = :contactId"
-                        + " UNION SELECT dc.id, co.role, co.created_at, CAST(NULL AS TIMESTAMP)"
-                        + " FROM contact_opportunity co JOIN dossier dc ON dc.opportunity_id ="
+                        + " UNION SELECT dc.id, CASE WHEN dc.case_type IN ('CRM_MANDATE_SALE',"
+                        + " 'CRM_MANDATE_RENT') THEN 'OWNER' WHEN dc.case_type = 'CRM_LEAD_RENT'"
+                        + " THEN 'TENANT' WHEN dc.case_type LIKE 'CRM_LEAD_B2B%' THEN 'PROSPECT'"
+                        + " ELSE 'BUYER' END, co.created_at, CAST(NULL AS TIMESTAMP) FROM"
+                        + " contact_opportunity co JOIN dossier dc ON dc.opportunity_id ="
                         + " co.opportunity_id WHERE co.org_id = :orgId AND co.contact_id ="
                         + " :contactId AND NOT EXISTS (SELECT 1 FROM partie_prenante x WHERE"
-                        + " x.dossier_id = dc.id AND x.contact_id = co.contact_id AND x.role ="
-                        + " co.role AND x.ended_at IS NULL)) r WHERE r.dossier_id IN (SELECT d.id"
-                        + " FROM dossier d WHERE d.org_id = :orgId AND (CAST(:userId AS VARCHAR) IS"
-                        + " NULL OR d.assigned_to IS NULL OR d.assigned_to = CAST(:userId AS"
-                        + " VARCHAR))) ORDER BY r.started_at DESC",
+                        + " x.dossier_id = dc.id AND x.contact_id = co.contact_id AND x.ended_at IS"
+                        + " NULL)) r WHERE r.dossier_id IN (SELECT d.id FROM dossier d WHERE"
+                        + " d.archived_at IS NULL AND d.org_id = :orgId AND (CAST(:userId AS"
+                        + " VARCHAR) IS NULL OR d.assigned_to IS NULL OR d.assigned_to ="
+                        + " CAST(:userId AS VARCHAR))) ORDER BY r.started_at DESC",
             nativeQuery = true)
     List<Object[]> rolesOf(
             @Param("orgId") String orgId,

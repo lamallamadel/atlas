@@ -135,8 +135,6 @@ public class ClientSpaceProService {
         // Un agent limité à ses dossiers voit l'adresse du lien : elle ne doit pas lui ouvrir ceux
         // d'un collègue.
         t.setContactId(DossierScope.isRestricted() ? null : deals.personOf(d));
-        t.setClientEmail(d.getLeadEmail());
-        t.setClientPhone(d.getLeadPhone());
         t.setExpiresAt(expiresAt);
         t.setChannel(ch);
         t.setCreatedBy(currentUser());

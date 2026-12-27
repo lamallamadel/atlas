@@ -1,0 +1,39 @@
+package com.example.backend.listingimport;
+
+import java.util.List;
+
+/**
+ * Champs d'un contact qu'une colonne du fichier peut alimenter ; les alias ne font que proposer.
+ */
+public enum ContactImportField {
+    FIRST_NAME("Prénom", List.of("prenom", "first name", "firstname")),
+    LAST_NAME("Nom de famille", List.of("nom de famille", "last name", "lastname")),
+    NAME(
+            "Nom complet",
+            List.of("nom", "nom complet", "nom et prenom", "name", "contact", "client")),
+    PHONE("Téléphone", List.of("telephone", "tel", "gsm", "mobile", "phone", "portable")),
+    EMAIL("E-mail", List.of("email", "e mail", "mail", "courriel")),
+    ADDRESS("Adresse", List.of("adresse", "address"));
+
+    private final String label;
+    private final List<String> aliases;
+
+    ContactImportField(String label, List<String> aliases) {
+        this.label = label;
+        this.aliases = aliases;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    static ContactImportField suggest(String header) {
+        String h = ListingImportField.normalize(header);
+        for (ContactImportField f : values()) {
+            if (f.aliases.contains(h)) {
+                return f;
+            }
+        }
+        return null;
+    }
+}

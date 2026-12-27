@@ -1,10 +1,12 @@
 package com.example.backend.workflow.approval;
 
 import com.example.backend.entity.BaseEntity;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 
 /** Demande de passage de statut en attente de la validation d'un manager. */
 @Entity
@@ -14,6 +16,7 @@ import org.hibernate.annotations.Filter;
         name = DossierScope.FILTER,
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
+@SQLRestriction(DossierArchive.CHILD)
 public class StatusChangeRequest extends BaseEntity {
 
     public static final String PENDING = "PENDING";

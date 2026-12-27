@@ -2,6 +2,7 @@ package com.example.backend.entity;
 
 import com.example.backend.deals.DossierIdentity;
 import com.example.backend.entity.enums.PartiePrenanteRole;
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -21,7 +22,7 @@ import org.hibernate.type.SqlTypes;
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
 // Un rôle terminé reste dans la table (ended_at) et n'est plus lu : la suppression le clôt.
-@SQLRestriction("ended_at IS NULL")
+@SQLRestriction("ended_at IS NULL AND " + DossierArchive.CHILD)
 @SQLDelete(sql = "UPDATE partie_prenante SET ended_at = CURRENT_TIMESTAMP WHERE id = ?")
 public class PartiePrenanteEntity extends BaseEntity {
 

@@ -60,6 +60,40 @@ public class OpportunityEntity extends BaseEntity {
     @Column(name = "property_id")
     private Long propertyId;
 
+    /** Bien conclu, prix final (dirhams ; loyer mensuel pour une location) et date. */
+    @Column(name = "annonce_id")
+    private Long annonceId;
+
+    @Column(name = "final_price", precision = 15, scale = 2)
+    private java.math.BigDecimal finalPrice;
+
+    @Column(name = "closed_on")
+    private java.time.LocalDate closedOn;
+
+    public Long getAnnonceId() {
+        return annonceId;
+    }
+
+    public void setAnnonceId(Long annonceId) {
+        this.annonceId = annonceId;
+    }
+
+    public java.math.BigDecimal getFinalPrice() {
+        return finalPrice;
+    }
+
+    public void setFinalPrice(java.math.BigDecimal finalPrice) {
+        this.finalPrice = finalPrice;
+    }
+
+    public java.time.LocalDate getClosedOn() {
+        return closedOn;
+    }
+
+    public void setClosedOn(java.time.LocalDate closedOn) {
+        this.closedOn = closedOn;
+    }
+
     public Origin getOrigin() {
         return origin;
     }

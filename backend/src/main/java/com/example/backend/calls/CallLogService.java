@@ -118,13 +118,17 @@ public class CallLogService {
             ActivityRepository activities,
             TaskService tasks,
             UserService users,
-            TeamDirectoryService team) {
+            TeamDirectoryService team,
+            com.example.backend.workflow.DossierProgress progress) {
         this.dossiers = dossiers;
         this.activities = activities;
         this.tasks = tasks;
         this.users = users;
         this.team = team;
+        this.progress = progress;
     }
+
+    private final com.example.backend.workflow.DossierProgress progress;
 
     @Transactional
     public CallView log(Long dossierId, CallRequest in) {
@@ -230,6 +234,9 @@ public class CallLogService {
             saved.setCreatedBy(author);
         } else if (saved.getCreatedBy() == null) {
             saved.setCreatedBy(currentUser());
+        }
+        if (outcome == Outcome.ANSWERED) {
+            progress.contacted(dossier);
         }
         return view(saved);
     }

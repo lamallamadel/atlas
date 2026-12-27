@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -16,7 +17,7 @@ import { AccountListComponent } from './account-list.component';
   selector: 'app-dossier-deal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, AccountListComponent],
+  imports: [DatePipe, DecimalPipe, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, AccountListComponent],
   template: `
     <ds-card [pad]="true" elevation="xs">
       <section aria-labelledby="dl-title">
@@ -24,6 +25,9 @@ import { AccountListComponent } from './account-list.component';
         @if (deal(); as d) {
           @if (d.contact) {
             <p class="dl-line"><a [routerLink]="['/pro/contacts', d.contact.id]">{{ name(d.contact) }}</a>@if (d.kind) { <span class="dl-muted"> · {{ kinds[d.kind] }}</span> }</p>
+          }
+          @if (d.sale; as s) {
+            <p class="dl-line">Conclu à <strong>{{ s.finalPrice | number:'1.0-2' }} MAD{{ d.kind === 'RENTAL' ? ' par mois' : '' }}</strong> le {{ s.closedOn | date:'d MMMM y' }}@if (s.annonceId) {<span class="dl-muted"> · </span><a [routerLink]="['/pro/annonces', s.annonceId]">{{ s.title || 'Annonce n° ' + s.annonceId }}</a>}</p>
           }
           @if (!d.converted) {
             <p class="dl-muted">Le contact et l’affaire se créent quand le dossier est qualifié{{ d.contact ? ', avec ce contact' : '' }}.</p>

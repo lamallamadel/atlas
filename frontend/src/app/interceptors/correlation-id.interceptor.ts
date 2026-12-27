@@ -198,9 +198,28 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         break;
       }
 
-      case 0:
+      case 429: {
+        this.notificationService.warning(
+          'Trop de demandes en peu de temps. Attendez une minute, puis réessayez : ce qui est déjà enregistré est conservé.',
+          'Réessayer',
+          () => this.retryRequest(originalRequest, correlationId),
+          false
+        );
+        break;
+      }
+
       case 504:
       case 503: {
+        this.notificationService.error(
+          'Atlas ne répond pas pour le moment. Réessayez dans un instant.',
+          'Réessayer',
+          () => this.retryRequest(originalRequest, correlationId),
+          false
+        );
+        break;
+      }
+
+      case 0: {
         this.notificationService.error(
           'Connexion perdue. Vérifiez votre accès à Internet, puis réessayez.',
           'Réessayer',

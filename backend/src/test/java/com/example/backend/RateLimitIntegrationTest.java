@@ -42,9 +42,9 @@ class RateLimitIntegrationTest {
         tier.setDescription("Test tier for integration test");
         rateLimitTierRepository.save(tier);
 
-        boolean firstRequest = rateLimitService.tryConsumeForOrg(testOrgId);
-        boolean secondRequest = rateLimitService.tryConsumeForOrg(testOrgId);
-        boolean thirdRequest = rateLimitService.tryConsumeForOrg(testOrgId);
+        boolean firstRequest = rateLimitService.tryConsumeForMember(testOrgId, "user-1");
+        boolean secondRequest = rateLimitService.tryConsumeForMember(testOrgId, "user-1");
+        boolean thirdRequest = rateLimitService.tryConsumeForMember(testOrgId, "user-1");
 
         assertThat(firstRequest).isTrue();
         assertThat(secondRequest).isTrue();
@@ -80,15 +80,15 @@ class RateLimitIntegrationTest {
         tier.setDescription("Test tier");
         rateLimitTierRepository.save(tier);
 
-        boolean firstRequest = rateLimitService.tryConsumeForOrg(clearTestOrgId);
-        boolean secondRequest = rateLimitService.tryConsumeForOrg(clearTestOrgId);
+        boolean firstRequest = rateLimitService.tryConsumeForMember(clearTestOrgId, "user-1");
+        boolean secondRequest = rateLimitService.tryConsumeForMember(clearTestOrgId, "user-1");
 
         assertThat(firstRequest).isTrue();
         assertThat(secondRequest).isFalse();
 
         rateLimitService.clearBucket(clearTestOrgId);
 
-        boolean thirdRequest = rateLimitService.tryConsumeForOrg(clearTestOrgId);
+        boolean thirdRequest = rateLimitService.tryConsumeForMember(clearTestOrgId, "user-1");
         assertThat(thirdRequest).isTrue();
     }
 
@@ -146,9 +146,9 @@ class RateLimitIntegrationTest {
 
         long initialHits = (long) meterRegistry.find("rate_limit.hits").counter().count();
 
-        rateLimitService.tryConsumeForOrg("stats-test-org");
-        rateLimitService.tryConsumeForOrg("stats-test-org");
-        rateLimitService.tryConsumeForOrg("stats-test-org");
+        rateLimitService.tryConsumeForMember("stats-test-org", "user-1");
+        rateLimitService.tryConsumeForMember("stats-test-org", "user-1");
+        rateLimitService.tryConsumeForMember("stats-test-org", "user-1");
         rateLimitService.tryConsumeForIp("192.168.1.1");
 
         long finalHits = (long) meterRegistry.find("rate_limit.hits").counter().count();
@@ -174,10 +174,10 @@ class RateLimitIntegrationTest {
         tier2.setDescription("Test tier");
         rateLimitTierRepository.save(tier2);
 
-        rateLimitService.tryConsumeForOrg("org-1");
+        rateLimitService.tryConsumeForMember("org-1", "user-1");
 
-        boolean org1Blocked = !rateLimitService.tryConsumeForOrg("org-1");
-        boolean org2Allowed = rateLimitService.tryConsumeForOrg("org-2");
+        boolean org1Blocked = !rateLimitService.tryConsumeForMember("org-1", "user-1");
+        boolean org2Allowed = rateLimitService.tryConsumeForMember("org-2", "user-1");
 
         assertThat(org1Blocked).isTrue();
         assertThat(org2Allowed).isTrue();

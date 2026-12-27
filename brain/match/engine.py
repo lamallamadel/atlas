@@ -151,6 +151,11 @@ class MatchResult(BaseModel):
     details: dict[str, float]
 
 
+def same_currency(b: Bien) -> bool:
+    """Le budget du client est en dirhams ; une annonce sans monnaie l'est aussi."""
+    return norm(b.currency) in ("", "mad", "dh", "dhs")
+
+
 def _fmt_price(v: float, currency: str | None) -> str:
     return f"{v:,.0f}".replace(",", " ") + f" {currency or 'MAD'}"
 
@@ -183,7 +188,7 @@ def exclusion_reason(c: Criteria, b: Bien) -> str | None:
         return "catégorie"
     if c.cities and norm(b.city) not in {norm(x) for x in c.cities}:
         return "ville"
-    if c.budget_max and b.price and b.price > c.budget_max * (1 + BUDGET_TOLERANCE):
+    if c.budget_max and b.price and same_currency(b) and b.price > c.budget_max * (1 + BUDGET_TOLERANCE):
         return "budget"
     # Un animal refusé par l'annonce élimine ; une annonce muette sur le sujet reste candidate
     # (alerte au score).
@@ -232,6 +237,10 @@ def score_bien(c: Criteria, b: Bien) -> MatchResult:
         if b.price is None:
             parts["budget"] = 0.5
             alertes.append("Prix non renseigné")
+        elif not same_currency(b):
+            # Aucun taux de change dans Atlas : deux monnaies ne se comparent pas.
+            parts["budget"] = 0.5
+            alertes.append(f"Prix en {b.currency.strip().upper()} ({_fmt_price(b.price, b.currency)}) : à convertir, budget non comparé")
         else:
             lo, hi = c.budget_min or 0, c.budget_max
             if hi and b.price > hi:

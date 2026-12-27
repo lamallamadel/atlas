@@ -135,7 +135,7 @@ export class GlobalSearchBarComponent implements OnInit, OnDestroy {
     } else if (result.type === 'dossier') {
       this.router.navigate(['/dossiers', result.id]);
     } else if (result.type === 'contact') {
-      this.router.navigate(['/parties-prenantes', result.id]);
+      this.router.navigate(['/pro/contacts', result.id]);
     }
     this.clearSearch();
   }

@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.util.EncryptedStringConverter;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -39,7 +40,8 @@ public class WebhookSubscriptionEntity extends BaseEntity {
     private WebhookStatus status = WebhookStatus.ACTIVE;
 
     @NotBlank
-    @Column(name = "secret", nullable = false, length = 255)
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "secret", nullable = false, columnDefinition = "text")
     private String secret;
 
     @Column(name = "description", length = 1000)

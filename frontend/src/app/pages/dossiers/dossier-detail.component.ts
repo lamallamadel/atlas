@@ -25,7 +25,7 @@ import { DossierNotesComponent } from '../../components/dossier-workspace/dossie
 import { LastCallComponent } from '../../components/calls/last-call.component';
 import { CallLog } from '../../services/calls-api.service';
 import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
-import { dayLabel, time } from '../../utils/activity-view';
+import { dayLabel, statusLabel as statusName, time } from '../../utils/activity-view';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { CollaborationService, CollaborationEdit } from '../../services/collaboration.service';
@@ -948,6 +948,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
         resp.warnings?.forEach(w => this.toastService.warning(w));
         this.toastService.success('Rendez-vous créé');
         this.loadAppointments();
+        this.refreshStatus();
       },
       error: (err: any) => this.toastService.error(err.error?.message || 'Échec création')
     });
@@ -1084,6 +1085,33 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   /** Statut changé depuis la carte « Statut » : tout le dossier est rechargé (historique, activité). */
+  /** Un appel noté peut faire avancer le statut côté serveur ; le premier chargement ne compte pas. */
+  onCallsChanged(calls: CallLog[]): void {
+    const added = this.callsRead && calls.length > this.calls.length;
+    this.callsRead = true;
+    this.calls = calls;
+    if (added) this.refreshStatus();
+  }
+  private callsRead = false;
+
+  /** `?conclure=gagne|perdu` : dossier déposé dans cette colonne du kanban. */
+  readonly closing = ({ gagne: 'WON', perdu: 'LOST' } as const)[this.route.snapshot.queryParamMap?.get('conclure') as 'gagne' | 'perdu'] ?? null;
+
+  /** Relit le statut sans recharger la page (messages en cours de rédaction, onglet). */
+  refreshStatus(): void {
+    const id = this.dossier?.id;
+    if (!id) return;
+    this.dossierApiService.getById(id).subscribe({
+      next: d => {
+        if (!this.dossier || this.dossier.id !== d.id || this.dossier.statusCode === d.statusCode) return;
+        this.dossier = { ...this.dossier, status: d.status, statusCode: d.statusCode ?? null };
+        this.selectedStatus = d.status;
+        this.toastService.info(`Statut : ${statusName(d.statusCode ?? d.status)}`);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
   onStatusChanged(updated: DossierResponse): void {
     if (!this.dossier) return;
     this.dossier = {

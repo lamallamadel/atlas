@@ -74,7 +74,6 @@ class PeopleAndDealsSchemaBackendE2ETest extends BaseBackendE2ETest {
         ContactOpportunityEntity role = new ContactOpportunityEntity();
         role.setContactId(contactA);
         role.setOpportunityId(opportunityA);
-        role.setRole("BUYER");
         save(A, role);
 
         CustomerContactEntity holder = new CustomerContactEntity();
@@ -118,9 +117,9 @@ class PeopleAndDealsSchemaBackendE2ETest extends BaseBackendE2ETest {
         assertRefused(
                 insert(
                         "contact_opportunity",
-                        "contact_id, opportunity_id, role",
+                        "contact_id, opportunity_id",
                         B,
-                        contactA + ", " + opportunityB + ", 'BUYER'"));
+                        contactA + ", " + opportunityB));
         assertRefused(
                 insert(
                         "customer_contact",

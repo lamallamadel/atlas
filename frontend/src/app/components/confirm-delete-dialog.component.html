@@ -1,6 +1,6 @@
 <ds-dialog-header (close)="onCancel()">
   <div style="display: flex; align-items: center; gap: 12px;">
-    <ds-icon name="trash" [size]="24" style="color: var(--ds-error);"></ds-icon>
+    <ds-icon [name]="data.icon || 'trash'" [size]="24" style="color: var(--ds-error);"></ds-icon>
     <span>{{ data.title }}</span>
   </div>
 </ds-dialog-header>
@@ -21,8 +21,8 @@
     @if (isSubmitting) {
       <span class="spinner-small" style="margin-right: 8px; border-color: rgba(255,255,255,0.3); border-top-color: #fff;"></span>
     } @else {
-      <ds-icon name="trash" [size]="20" style="margin-right: 8px;"></ds-icon>
+      <ds-icon [name]="data.icon || 'trash'" [size]="20" style="margin-right: 8px;"></ds-icon>
     }
-    <span>{{ isSubmitting ? 'Suppression…' : (data.confirmLabel || 'Supprimer') }}</span>
+    <span>{{ isSubmitting ? 'En cours…' : (data.confirmLabel || 'Supprimer') }}</span>
   </ds-button>
 </ds-dialog-actions>

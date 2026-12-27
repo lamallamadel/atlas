@@ -124,7 +124,7 @@ describe('GlobalSearchBarComponent', () => {
 
     component.navigateToResult(result);
 
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/parties-prenantes', 3]);
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/pro/contacts', 3]);
   });
 
   it('should navigate to search page on view all results', () => {

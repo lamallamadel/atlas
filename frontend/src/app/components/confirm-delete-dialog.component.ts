@@ -15,6 +15,8 @@ export interface ConfirmDeleteDialogData {
   /** Libellés des boutons ; par défaut « Supprimer » / « Annuler ». */
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Icône du titre et du bouton ; par défaut la corbeille. */
+  icon?: string;
 }
 
 @Component({

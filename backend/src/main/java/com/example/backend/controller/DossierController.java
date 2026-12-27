@@ -40,7 +40,8 @@ import org.springframework.web.bind.annotation.*;
 @Deprecated(
         sunsetDate = "2025-12-31",
         deprecationMessage =
-                "API v1 is deprecated. Please migrate to /api/v2/dossiers which provides structured responses with nested objects.")
+                "API v1 is deprecated. Please migrate to /api/v2/dossiers which provides structured"
+                        + " responses with nested objects.")
 public class DossierController {
 
     private final DossierService dossierService;
@@ -52,6 +53,9 @@ public class DossierController {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.example.backend.workflow.approval.StatusChangeApprovalService approvals;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.service.DossierArchiveService archives;
 
     public DossierController(
             DossierService dossierService,
@@ -179,8 +183,8 @@ public class DossierController {
     @Operation(
             summary = "List dossiers",
             description =
-                    "Retrieves a paginated list of dossiers with optional filtering. "
-                            + "Example: GET /api/v1/dossiers?page=0&size=20&sort=id,desc&status=NEW")
+                    "Retrieves a paginated list of dossiers with optional filtering. Example: GET"
+                            + " /api/v1/dossiers?page=0&size=20&sort=id,desc&status=NEW")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -217,7 +221,9 @@ public class DossierController {
                     int size,
             @Parameter(
                             description =
-                                    "Sort criteria in format: property(,asc|desc). Default sort order is ascending. Multiple sort criteria are supported.")
+                                    "Sort criteria in format: property(,asc|desc). Default sort"
+                                            + " order is ascending. Multiple sort criteria are"
+                                            + " supported.")
                     @RequestParam(defaultValue = "id,asc")
                     String sort) {
 
@@ -379,8 +385,8 @@ public class DossierController {
     @Operation(
             summary = "Get dossier status history",
             description =
-                    "Retrieves the status transition history for a specific dossier. "
-                            + "Example: GET /api/v1/dossiers/123/status-history?page=0&size=20&sort=transitionedAt,desc")
+                    "Retrieves the status transition history for a specific dossier. Example: GET"
+                        + " /api/v1/dossiers/123/status-history?page=0&size=20&sort=transitionedAt,desc")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -401,7 +407,8 @@ public class DossierController {
                     int size,
             @Parameter(
                             description =
-                                    "Sort criteria in format: property(,asc|desc). Default sort order is descending by transitionedAt.")
+                                    "Sort criteria in format: property(,asc|desc). Default sort"
+                                            + " order is descending by transitionedAt.")
                     @RequestParam(defaultValue = "transitionedAt,desc")
                     String sort) {
         Pageable pageable = createPageable(page, size, sort);
@@ -437,11 +444,38 @@ public class DossierController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/archived")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "List the archived dossiers", description = "Latest first, 200 at most")
+    public java.util.List<com.example.backend.service.DossierArchiveService.ArchivedDossier>
+            archived() {
+        return archives.list();
+    }
+
+    /** Route de l'écran : un serveur d'avant V237, où DELETE effaçait, ne la connaît pas. */
+    @PostMapping("/{id:\\d+}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Archive a dossier", description = "Same as DELETE: nothing is erased")
+    public ResponseEntity<Void> archive(@PathVariable Long id) {
+        dossierService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id:\\d+}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Restore an archived dossier")
+    public ResponseEntity<Void> restore(@PathVariable Long id) {
+        archives.restore(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id:\\d+}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-            summary = "Delete a dossier",
-            description = "Deletes a dossier by its ID (Admin only)")
+            summary = "Archive a dossier",
+            description =
+                    "Archives a dossier: hidden everywhere, nothing erased, can be restored (Admin"
+                            + " only)")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -469,7 +503,8 @@ public class DossierController {
     @Operation(
             summary = "Get allowed status codes for a case type",
             description =
-                    "Retrieves the list of valid status codes for a specific case type based on workflow definitions")
+                    "Retrieves the list of valid status codes for a specific case type based on"
+                            + " workflow definitions")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -480,7 +515,8 @@ public class DossierController {
     public ResponseEntity<List<String>> getAllowedStatusCodes(
             @Parameter(
                             description =
-                                    "Case type code (optional, returns all active status codes if not specified)")
+                                    "Case type code (optional, returns all active status codes if"
+                                            + " not specified)")
                     @RequestParam(required = false)
                     String caseType) {
         List<String> allowedStatusCodes =
@@ -493,7 +529,8 @@ public class DossierController {
     @Operation(
             summary = "Advanced filter dossiers",
             description =
-                    "Filters dossiers using advanced query builder with AND/OR logic and multiple operators")
+                    "Filters dossiers using advanced query builder with AND/OR logic and multiple"
+                            + " operators")
     @ApiResponses(
             value = {
                 @ApiResponse(

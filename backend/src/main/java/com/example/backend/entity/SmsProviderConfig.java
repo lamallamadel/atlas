@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.util.EncryptedStringConverter;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Filter;
 
@@ -19,15 +20,18 @@ public class SmsProviderConfig extends BaseEntity {
     @Column(name = "twilio_account_sid", length = 255)
     private String twilioAccountSid;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "twilio_auth_token_encrypted", columnDefinition = "text")
     private String twilioAuthTokenEncrypted;
 
     @Column(name = "twilio_from_number", length = 50)
     private String twilioFromNumber;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "aws_access_key_encrypted", columnDefinition = "text")
     private String awsAccessKeyEncrypted;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "aws_secret_key_encrypted", columnDefinition = "text")
     private String awsSecretKeyEncrypted;
 
@@ -37,6 +41,7 @@ public class SmsProviderConfig extends BaseEntity {
     @Column(name = "aws_sender_id", length = 50)
     private String awsSenderId;
 
+    @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "webhook_secret_encrypted", columnDefinition = "text")
     private String webhookSecretEncrypted;
 

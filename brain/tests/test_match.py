@@ -249,3 +249,17 @@ def test_incomplete_center_is_ignored_and_new_criteria_count_as_non_empty():
     assert Criteria(rooms_min=2).is_empty() is False
     assert Criteria(pets_required=True).is_empty() is False
     assert Criteria().is_empty() is True
+
+
+# ─── Monnaies ────────────────────────────────────────────────────────────────
+
+def test_un_prix_en_euros_n_est_jamais_compare_a_un_budget_en_dirhams():
+    # 450 000 EUR était jugé « Dans le budget » d'une cliente à 480 000 MAD.
+    c = Criteria(budget_max=480_000, cities=["Tanger"])
+    r = score_bien(c, bien(price=450_000, currency="EUR"))
+    assert not any("budget (" in x for x in r.raisons)
+    assert any("à convertir" in a for a in r.alertes)
+    assert r.score_match < score_bien(c, bien(price=450_000, currency="MAD")).score_match
+    # Un montant plus grand dans une autre monnaie n'exclut pas non plus : on ne sait pas.
+    assert exclusion_reason(c, bien(price=900_000, currency="EUR")) is None
+    assert exclusion_reason(c, bien(price=900_000, currency="mad")) == "budget"

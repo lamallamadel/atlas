@@ -30,7 +30,7 @@
           formControlName="leadPhone"
           placeholder="06 12 34 56 78"
           prefixIcon="phone"
-          (blur)="onPhoneBlur()"
+          (dsBlur)="onPhoneBlur()"
           [error]="getFieldError('leadPhone')">
         </ds-input>
 
@@ -51,7 +51,7 @@
               @for (dup of duplicates; track dup.id) {
                 <li style="margin-bottom: 4px;">
                   <a href="javascript:void(0)" (click)="openExistingDossier(dup.id)" style="color: inherit; text-decoration: underline;">
-                    #{{ dup.id }} - {{ dup.leadName || 'Sans nom' }} ({{ dup.status }})
+                    #{{ dup.id }} - {{ dup.leadName || 'Sans nom' }} ({{ statusLabel(dup.statusCode || dup.status) }})
                   </a>
                 </li>
               }

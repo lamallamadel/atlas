@@ -1,7 +1,6 @@
 package com.example.backend.controller;
 
-import com.example.backend.dto.BuyerInboxResponse;
-import com.example.backend.service.BuyerInboxService;
+import com.example.backend.daylist.DayListService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDateTime;
@@ -18,9 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Buyer inbox", description = "Relances et visites des propositions de biens")
 public class BuyerInboxController {
 
-    private final BuyerInboxService service;
+    private final DayListService service;
 
-    public BuyerInboxController(BuyerInboxService service) {
+    public BuyerInboxController(DayListService service) {
         this.service = service;
     }
 
@@ -30,13 +29,13 @@ public class BuyerInboxController {
             summary =
                     "À relancer, visites à planifier, réponses récentes, visites prévues (toutes"
                             + " annonces)")
-    public BuyerInboxResponse inbox(
+    public DayListService.DayList inbox(
             @RequestParam(name = "mine", defaultValue = "false") boolean mine) {
         String agent = null;
         if (mine) {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             agent = auth != null ? auth.getName() : null;
         }
-        return service.inbox(agent, LocalDateTime.now());
+        return service.day(agent, LocalDateTime.now());
     }
 }

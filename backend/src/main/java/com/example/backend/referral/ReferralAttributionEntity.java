@@ -2,6 +2,7 @@ package com.example.backend.referral;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import org.hibernate.annotations.Formula;
 
 /** Lien entre un recommandant et une demande de démo, puis l'agence créée (SF-14). */
 @Entity
@@ -24,13 +25,23 @@ public class ReferralAttributionEntity {
     @Column(name = "referred_org_id")
     private String referredOrgId;
 
-    @Column(name = "lead_name")
+    /** Nom, e-mail et téléphone : lus sur la demande de démo, sinon sur l'agence parrainée. */
+    @Formula(
+            "(CASE WHEN dossier_id IS NOT NULL THEN (SELECT l.name FROM dossier d JOIN lead l ON"
+                    + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.display_name FROM"
+                    + " organization o WHERE o.org_id = referred_org_id) END)")
     private String leadName;
 
-    @Column(name = "lead_email")
+    @Formula(
+            "(CASE WHEN dossier_id IS NOT NULL THEN (SELECT l.email FROM dossier d JOIN lead l ON"
+                    + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.contact_email FROM"
+                    + " organization o WHERE o.org_id = referred_org_id) END)")
     private String leadEmail;
 
-    @Column(name = "lead_phone")
+    @Formula(
+            "(CASE WHEN dossier_id IS NOT NULL THEN (SELECT l.phone FROM dossier d JOIN lead l ON"
+                    + " l.id = d.lead_id WHERE d.id = dossier_id) ELSE (SELECT o.contact_phone FROM"
+                    + " organization o WHERE o.org_id = referred_org_id) END)")
     private String leadPhone;
 
     @Enumerated(EnumType.STRING)

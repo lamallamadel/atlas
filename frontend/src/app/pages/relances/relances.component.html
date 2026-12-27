@@ -3,7 +3,7 @@
     eyebrow="Activité"
     titleBefore="Relances et"
     titleAccent="visites"
-    description="Les clients qui attendent une réponse, les visites demandées et les visites prévues, toutes annonces confondues.">
+    description="Votre liste du jour : les clients à appeler, les tâches, les réponses à traiter et les rendez-vous de la semaine.">
     <ng-container slot="actions">
       <div class="relances__scope" role="group" aria-label="Clients affichés">
         <ds-filter-chip [active]="mine()" (toggled)="setMine(true)" data-testid="scope-mine">Mes clients</ds-filter-chip>
@@ -19,13 +19,34 @@
     <ds-button variant="ghost" size="sm" prefixIcon="refresh" (dsClick)="load()">Réessayer</ds-button>
   } @else if (!total()) {
     <ds-empty-state icon="check" title="Rien ne vous attend"
-                    description="Les réponses des clients aux propositions de biens et les visites demandées apparaîtront ici."
+                    description="Aucun client sans réponse, aucune tâche du jour et aucun rendez-vous dans les 7 jours."
                     data-testid="relances-empty"></ds-empty-state>
   } @else {
     @if (urgent()) {
       <p class="relances__summary" data-testid="relances-summary">
-        {{ urgent() }} client(s) attendent une action de votre part.
+        {{ urgent() }} {{ urgent() > 1 ? 'actions vous attendent' : 'action vous attend' }}.
       </p>
+    }
+    @if (day()?.unanswered?.length) {
+      <ng-container [ngTemplateOutlet]="clients" [ngTemplateOutletContext]="{ list: day()!.unanswered, title: 'Nouveaux clients à appeler', icon: 'phone', id: 'section-UNANSWERED', since: 'En attente' }"></ng-container>
+    }
+    @if (day()?.tasks?.length) {
+      <ds-card elevation="xs" class="relances__section" data-testid="section-TASK">
+        <h2 class="relances__title"><ds-icon name="check" [size]="16"></ds-icon>Tâches et rappels
+          <ds-badge status="warning" size="sm" [showDot]="false">{{ day()!.tasks!.length }}</ds-badge></h2>
+        <ul class="relances__list">
+          @for (t of day()!.tasks; track t.id) {
+            <li class="relances__item">
+              <div class="relances__row">
+                <div class="relances__who"><span class="relances__lead">{{ t.title }}</span>
+                  @if (t.dossierId) { <span class="relances__muted"><a [routerLink]="['/pro/dossiers', t.dossierId]">{{ t.name || 'Dossier n° ' + t.dossierId }}</a></span> }</div>
+                <span class="relances__wait" [class.relances__wait--late]="t.late">{{ t.late ? 'En retard, prévu ' : 'Prévu ' }}{{ t.dueAt | date:"EEEE d MMMM à HH:mm" }}</span>
+              </div>
+              <div class="relances__actions"><ds-button appWriteAction variant="ghost" size="sm" [loading]="busyTask() === t.id" [ariaLabel]="'C’est fait : ' + t.title" (dsClick)="completeTask(t)">C’est fait</ds-button></div>
+            </li>
+          }
+        </ul>
+      </ds-card>
     }
     @for (s of sections; track s) {
       @if (counts()[s]) {
@@ -66,10 +87,6 @@
                 @if (i.section === 'VISIT_TO_PLAN' && i.proposedStart) {
                   <p class="relances__muted">Créneau libre proposé : {{ i.proposedStart | date:'EEEE dd/MM à HH:mm' }}</p>
                 }
-                @if (i.section === 'UPCOMING_VISIT') {
-                  <p class="relances__visit"><ds-icon name="calendar" [size]="12"></ds-icon>
-                    Visite le {{ i.visitStart | date:'EEEE dd/MM à HH:mm' }}</p>
-                }
 
                 <div class="relances__actions">
                   @if (i.section === 'FOLLOW_UP' || (i.section === 'RECENT_REPLY' && !i.answered)) {
@@ -100,5 +117,43 @@
         </ds-card>
       }
     }
+    @if (day()?.silent?.length) {
+      <ng-container [ngTemplateOutlet]="clients" [ngTemplateOutletContext]="{ list: day()!.silent, title: 'Sans nouvelles depuis 3 jours', icon: 'clock', id: 'section-SILENT', since: 'Sans nouvelles' }"></ng-container>
+    }
+    @if (day()?.appointments?.length) {
+      <ds-card elevation="xs" class="relances__section" data-testid="section-APPOINTMENT">
+        <h2 class="relances__title"><ds-icon name="calendar" [size]="16"></ds-icon>Rendez-vous des 7 prochains jours
+          <ds-badge status="neutral" size="sm" [showDot]="false">{{ day()!.appointments!.length }}</ds-badge></h2>
+        <ul class="relances__list">
+          @for (a of day()!.appointments; track a.id) {
+            <li class="relances__item relances__row">
+              <div class="relances__who">
+                <a class="relances__lead" [routerLink]="['/pro/dossiers', a.dossierId]" [queryParams]="{ onglet: 'rendezvous' }">{{ a.name || 'Dossier n° ' + a.dossierId }}</a>
+                @if (a.location) { <span class="relances__muted">{{ a.location }}</span> }
+              </div>
+              <span class="relances__visit">{{ a.startTime | date:"EEEE d MMMM à HH:mm" }}</span>
+            </li>
+          }
+        </ul>
+      </ds-card>
+    }
   }
 </div>
+
+<ng-template #clients let-list="list" let-title="title" let-icon="icon" let-id="id" let-since="since">
+  <ds-card elevation="xs" class="relances__section" [attr.data-testid]="id">
+    <h2 class="relances__title"><ds-icon [name]="icon" [size]="16"></ds-icon>{{ title }}
+      <ds-badge status="warning" size="sm" [showDot]="false">{{ list.length }}</ds-badge></h2>
+    <ul class="relances__list">
+      @for (c of list; track c.dossierId) {
+        <li class="relances__item relances__row">
+          <div class="relances__who">
+            <a class="relances__lead" [routerLink]="['/pro/dossiers', c.dossierId]">{{ c.name || 'Dossier n° ' + c.dossierId }}</a>
+            <span class="relances__muted">{{ since }} {{ waitingLabel(c.since) }}@if (c.source) { · {{ sourceLabel(c.source) }} }@if (c.unassigned) { · personne ne s’en occupe }</span>
+          </div>
+          @if (c.phone) { <a class="relances__call" [href]="tel(c.phone)" [attr.aria-label]="'Appeler ' + (c.name || c.phone)"><ds-icon name="phone" [size]="16"></ds-icon>{{ c.phone }}</a> }
+        </li>
+      }
+    </ul>
+  </ds-card>
+</ng-template>

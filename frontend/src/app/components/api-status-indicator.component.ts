@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { PingService } from '../services/ping.service';
 import { Subject, takeUntil } from 'rxjs';
@@ -38,6 +39,7 @@ export class ApiStatusIndicatorComponent implements OnInit, OnDestroy {
   
   apiStatus: 'checking' | 'connected' | 'disconnected' = 'checking';
   lastChecked: Date | null = null;
+  private serverDown = false;
 
   constructor(private pingService: PingService) { }
 
@@ -69,8 +71,10 @@ export class ApiStatusIndicatorComponent implements OnInit, OnDestroy {
           this.apiStatus = 'connected';
           this.lastChecked = new Date();
         },
-        error: () => {
-          this.apiStatus = 'disconnected';
+        error: (err: HttpErrorResponse) => {
+          // Une réponse, même un refus (trop de demandes), prouve que le serveur est joint.
+          this.apiStatus = err.status > 0 && err.status < 500 ? 'connected' : 'disconnected';
+          this.serverDown = err.status >= 500;
           this.lastChecked = new Date();
         }
       });
@@ -81,7 +85,7 @@ export class ApiStatusIndicatorComponent implements OnInit, OnDestroy {
       case 'connected':
         return 'En ligne';
       case 'disconnected':
-        return 'Hors ligne : modifications non enregistrées';
+        return this.serverDown ? 'Atlas ne répond pas : modifications non enregistrées' : 'Hors ligne : modifications non enregistrées';
       case 'checking':
         return 'Vérification…';
       default:

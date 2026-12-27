@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 /** Champ d'annonce auquel une colonne du fichier peut correspondre. */
 export interface ListingImportField {
@@ -40,16 +40,43 @@ export interface ListingImportResult {
   warnings: ListingImportRowMessage[];
 }
 
+/** POST /api/v1/contacts/import */
+interface ContactImportResult {
+  totalRows: number;
+  created: number;
+  alreadyKnown: number;
+  errors: ListingImportRowMessage[];
+  warnings: ListingImportRowMessage[];
+}
+
 /** Import d'annonces et de propriétaires depuis Excel (.xlsx) ou CSV (vague 3, action 11). */
 @Injectable({ providedIn: 'root' })
 export class ListingImportApiService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = '/api/v1/annonces/import';
+  private readonly contactsUrl = '/api/v1/contacts/import';
 
-  preview(file: File): Observable<ListingImportPreview> {
+  preview(file: File, contacts = false): Observable<ListingImportPreview> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<ListingImportPreview>(`${this.apiUrl}/preview`, form);
+    return this.http.post<ListingImportPreview>(`${contacts ? this.contactsUrl : this.apiUrl}/preview`, form);
+  }
+
+  /** Contacts seuls, sans dossier ; le bilan prend la forme de celui des annonces. */
+  importContacts(file: File, mapping: Record<string, number>): Observable<ListingImportResult> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('mapping', JSON.stringify(mapping));
+    return this.http.post<ContactImportResult>(this.contactsUrl, form).pipe(
+      map(r => ({
+        totalRows: r.totalRows,
+        listingsCreated: r.created,
+        ownersCreated: 0,
+        skippedDuplicates: r.alreadyKnown,
+        errors: r.errors,
+        warnings: r.warnings
+      }))
+    );
   }
 
   importListings(

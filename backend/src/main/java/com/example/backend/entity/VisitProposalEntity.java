@@ -1,9 +1,11 @@
 package com.example.backend.entity;
 
+import com.example.backend.security.DossierArchive;
 import com.example.backend.security.DossierScope;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.SQLRestriction;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
@@ -19,6 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
         condition = DossierScope.CHILD_CONDITION,
         deduceAliasInjectionPoints = false)
 @EntityListeners(AuditingEntityListener.class)
+@SQLRestriction(DossierArchive.CHILD)
 public class VisitProposalEntity extends BaseEntity {
 
     public static final String PROPOSED = "PROPOSED";

@@ -146,26 +146,6 @@ class CompleteWorkflowBackendE2ETest extends BaseBackendE2ETest {
                         messageResult.getResponse().getContentAsString(), MessageResponse.class);
         Long messageId = messageResponse.getId();
 
-        AppointmentCreateRequest appointmentRequest = new AppointmentCreateRequest();
-        appointmentRequest.setDossierId(dossierId);
-        appointmentRequest.setStartTime(LocalDateTime.now().plusDays(2));
-        appointmentRequest.setEndTime(LocalDateTime.now().plusDays(2).plusHours(1));
-        appointmentRequest.setLocation("Property Address");
-        appointmentRequest.setAssignedTo("Agent Smith");
-        appointmentRequest.setStatus(AppointmentStatus.SCHEDULED);
-
-        mockMvc.perform(
-                        withTenantHeaders(
-                                post("/api/v1/appointments")
-                                        .contentType(MediaType.APPLICATION_JSON)
-                                        .content(
-                                                objectMapper.writeValueAsString(
-                                                        appointmentRequest)),
-                                TENANT_ID))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.dossierId").value(dossierId));
-
         DossierStatusPatchRequest statusPatchToQualifying = new DossierStatusPatchRequest();
         statusPatchToQualifying.setStatus(DossierStatus.QUALIFYING);
         statusPatchToQualifying.setUserId("agent-001");
@@ -200,21 +180,29 @@ class CompleteWorkflowBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.id").value(dossierId))
                 .andExpect(jsonPath("$.status").value("QUALIFIED"));
 
-        DossierStatusPatchRequest statusPatchToAppointment = new DossierStatusPatchRequest();
-        statusPatchToAppointment.setStatus(DossierStatus.APPOINTMENT);
-        statusPatchToAppointment.setUserId("agent-001");
-        statusPatchToAppointment.setReason("Appointment scheduled");
+        AppointmentCreateRequest appointmentRequest = new AppointmentCreateRequest();
+        appointmentRequest.setDossierId(dossierId);
+        appointmentRequest.setStartTime(LocalDateTime.now().plusDays(2));
+        appointmentRequest.setEndTime(LocalDateTime.now().plusDays(2).plusHours(1));
+        appointmentRequest.setLocation("Property Address");
+        appointmentRequest.setAssignedTo("Agent Smith");
+        appointmentRequest.setStatus(AppointmentStatus.SCHEDULED);
 
         mockMvc.perform(
                         withTenantHeaders(
-                                patch("/api/v1/dossiers/" + dossierId + "/status")
+                                post("/api/v1/appointments")
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(
                                                 objectMapper.writeValueAsString(
-                                                        statusPatchToAppointment)),
+                                                        appointmentRequest)),
                                 TENANT_ID))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.dossierId").value(dossierId));
+
+        // Le rendez-vous fait passer le dossier à « Visite planifiée », sans autre geste.
+        mockMvc.perform(withTenantHeaders(get("/api/v1/dossiers/" + dossierId), TENANT_ID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(dossierId))
                 .andExpect(jsonPath("$.status").value("APPOINTMENT"));
 
         DossierStatusPatchRequest statusPatchToWon = new DossierStatusPatchRequest();

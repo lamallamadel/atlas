@@ -175,7 +175,7 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
           <ds-card [pad]="true" elevation="xs">
             <section class="pf-section" aria-labelledby="ag-limite">
               <h2 id="ag-limite">Limite de requêtes</h2>
-              <p>{{ s.requestLimit.custom ? 'Limite propre à cette agence : ' + s.requestLimit.custom : 'Limite standard : ' + s.requestLimit.standard }} requêtes par minute, pour toute l’agence. Au-delà, ses écrans répondent « trop de demandes ».</p>
+              <p>{{ s.requestLimit.custom ? 'Limite propre à cette agence : ' + s.requestLimit.custom : 'Limite standard : ' + s.requestLimit.standard }} requêtes par minute et par membre. Au-delà, ses écrans répondent « trop de demandes ».</p>
               <form class="pf-decide" (ngSubmit)="saveLimit()" novalidate>
                 <ds-input label="Requêtes par minute" type="number" name="limit" [(ngModel)]="limit" [error]="limitError()"></ds-input>
                 <div class="pf-row">

@@ -96,10 +96,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         } else if (path.startsWith("/api/")) {
             String orgId = authenticatedOrgId();
             if (orgId != null) {
-                if (!rateLimitService.tryConsumeForOrg(orgId)) {
-                    rateLimitType = "organization";
+                if (!rateLimitService.tryConsumeForMember(orgId, authenticatedUserId())) {
+                    rateLimitType = "member";
                     logger.warn(
-                            "Rate limit exceeded for organization. OrgId: {}, Path: {}, IP: {}",
+                            "Rate limit exceeded for a member. OrgId: {}, Path: {}, IP: {}",
                             orgId,
                             path,
                             getClientIpAddress(request));
@@ -201,6 +201,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
         }
         return null;
+    }
+
+    private static String authenticatedUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth == null || auth.getName() == null ? "" : auth.getName();
     }
 
     private static boolean isAuthenticated() {

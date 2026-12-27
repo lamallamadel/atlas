@@ -5,14 +5,12 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.entity.ReferentialEntity;
-import com.example.backend.entity.WorkflowDefinition;
 import com.example.backend.entity.enums.*;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.repository.ReferentialRepository;
-import com.example.backend.repository.WorkflowDefinitionRepository;
 import java.math.BigDecimal;
 import java.util.*;
 import org.slf4j.Logger;
@@ -35,7 +33,6 @@ public class SeedDataLoader implements CommandLineRunner {
     private final DossierRepository dossierRepository;
     private final PartiePrenanteRepository partiePrenanteRepository;
     private final ReferentialRepository referentialRepository;
-    private final WorkflowDefinitionRepository workflowDefinitionRepository;
     private final OrganizationRepository organizationRepository;
 
     public SeedDataLoader(
@@ -43,20 +40,19 @@ public class SeedDataLoader implements CommandLineRunner {
             DossierRepository dossierRepository,
             PartiePrenanteRepository partiePrenanteRepository,
             ReferentialRepository referentialRepository,
-            WorkflowDefinitionRepository workflowDefinitionRepository,
             OrganizationRepository organizationRepository) {
         this.annonceRepository = annonceRepository;
         this.dossierRepository = dossierRepository;
         this.partiePrenanteRepository = partiePrenanteRepository;
         this.referentialRepository = referentialRepository;
-        this.workflowDefinitionRepository = workflowDefinitionRepository;
         this.organizationRepository = organizationRepository;
     }
 
     @Override
     public void run(String... args) {
         logger.info("Starting seed data loading for 'dev' profile...");
-        // Avant le test « déjà chargé » : une base créée avant ce correctif reçoit aussi ses agences.
+        // Avant le test « déjà chargé » : une base créée avant ce correctif reçoit aussi ses
+        // agences.
         ensureOrganizations();
 
         if (annonceRepository.count() > 0) {
@@ -65,7 +61,6 @@ public class SeedDataLoader implements CommandLineRunner {
         }
 
         loadReferentials();
-        loadWorkflowDefinitions();
         loadAnnonces();
         loadDossiers();
 
@@ -73,9 +68,9 @@ public class SeedDataLoader implements CommandLineRunner {
     }
 
     /**
-     * Fiches des agences ORG-001 et ORG-002 (comptes demo / manager / agent de la pile stage).
-     * Sans elles, tout écran qui lit l'agence (parrainage, informations) répondait 404. Elles ne
-     * sont pas facturées : préfixe {@code ORG-} parmi les organisations offertes du profil dev.
+     * Fiches des agences ORG-001 et ORG-002 (comptes demo / manager / agent de la pile stage). Sans
+     * elles, tout écran qui lit l'agence (parrainage, informations) répondait 404. Elles ne sont
+     * pas facturées : préfixe {@code ORG-} parmi les organisations offertes du profil dev.
      */
     void ensureOrganizations() {
         Map<String, String> names = new LinkedHashMap<>();
@@ -629,104 +624,6 @@ public class SeedDataLoader implements CommandLineRunner {
         return ref;
     }
 
-    private void loadWorkflowDefinitions() {
-        logger.info("Loading workflow definitions for ORG-001 and ORG-002...");
-
-        List<WorkflowDefinition> workflowDefinitions = new ArrayList<>();
-
-        for (String orgId : Arrays.asList(ORG_001, ORG_002)) {
-            workflowDefinitions.add(createBuyWorkflow(orgId));
-        }
-
-        workflowDefinitionRepository.saveAll(workflowDefinitions);
-        logger.info("Loaded {} workflow definitions", workflowDefinitions.size());
-    }
-
-    private WorkflowDefinition createBuyWorkflow(String orgId) {
-        WorkflowDefinition template = new WorkflowDefinition();
-        template.setOrgId(orgId);
-        template.setName("Standard Lead Buy Workflow (" + orgId + ")");
-        template.setDescription("Pre-built workflow for lead buy transactions for " + orgId);
-        template.setCaseType("CRM_LEAD_BUY");
-        template.setVersion(1);
-        template.setIsActive(true);
-        template.setIsPublished(true);
-        template.setIsTemplate(false);
-        template.setInitialState("NEW");
-        template.setFinalStates("WON,LOST");
-
-        List<Map<String, Object>> states = new ArrayList<>();
-        states.add(createState("NEW", "New Lead", "initial", "#3B82F6", 100, 100));
-        states.add(createState("QUALIFYING", "Qualifying", "intermediate", "#F59E0B", 300, 100));
-        states.add(createState("QUALIFIED", "Qualified", "intermediate", "#10B981", 500, 100));
-        states.add(createState("APPOINTMENT", "Appointment", "intermediate", "#8B5CF6", 700, 100));
-        states.add(createState("WON", "Won", "final", "#059669", 900, 50));
-        states.add(createState("LOST", "Lost", "final", "#DC2626", 900, 150));
-
-        List<Map<String, Object>> transitions = new ArrayList<>();
-        transitions.add(
-                createTransition(
-                        "NEW",
-                        "QUALIFYING",
-                        "Start Qualification",
-                        Arrays.asList("leadName", "leadPhone")));
-        transitions.add(
-                createTransition(
-                        "NEW",
-                        "QUALIFIED",
-                        "Quick Qualify",
-                        Arrays.asList("leadName", "leadPhone")));
-        transitions.add(
-                createTransition("QUALIFYING", "QUALIFIED", "Qualify Lead", Arrays.asList("leadEmail")));
-        transitions.add(
-                createTransition(
-                        "QUALIFIED",
-                        "APPOINTMENT",
-                        "Schedule Appointment",
-                        Arrays.asList("appointmentDate")));
-        transitions.add(createTransition("APPOINTMENT", "WON", "Close Won", Arrays.asList("wonReason")));
-        transitions.add(
-                createTransition("APPOINTMENT", "LOST", "Close Lost", Arrays.asList("lossReason")));
-        transitions.add(
-                createTransition("QUALIFIED", "LOST", "Mark as Lost", Arrays.asList("lossReason")));
-        transitions.add(
-                createTransition("QUALIFYING", "LOST", "Disqualify", Arrays.asList("lossReason")));
-        transitions.add(createTransition("NEW", "LOST", "Spam/Archive", Arrays.asList("lossReason")));
-
-        template.setStatesJson(states);
-        template.setTransitionsJson(transitions);
-        template.setCreatedBy("system-seed");
-        template.setUpdatedBy("system-seed");
-
-        return template;
-    }
-
-    private Map<String, Object> createState(
-            String code, String name, String type, String color, int x, int y) {
-        Map<String, Object> state = new HashMap<>();
-        state.put("stateCode", code);
-        state.put("stateName", name);
-        state.put("stateType", type);
-        state.put("color", color);
-        state.put("positionX", x);
-        state.put("positionY", y);
-        state.put("isInitial", "initial".equals(type));
-        state.put("isFinal", "final".equals(type));
-        return state;
-    }
-
-    private Map<String, Object> createTransition(
-            String from, String to, String label, List<String> requiredFields) {
-        Map<String, Object> transition = new HashMap<>();
-        transition.put("fromState", from);
-        transition.put("toState", to);
-        transition.put("label", label);
-        transition.put("requiredFields", requiredFields);
-        transition.put("allowedRoles", Arrays.asList("ADMIN", "AGENT", "MANAGER"));
-        transition.put("isActive", true);
-        return transition;
-    }
-
     private void loadAnnonces() {
         logger.info("Loading annonces for ORG-001 and ORG-002...");
 
@@ -1197,7 +1094,8 @@ public class SeedDataLoader implements CommandLineRunner {
                 6,
                 4);
         logger.info(
-                "Note: Duplicate phone entry exists - dossier #1 and #10 share phone +33612345678 (ORG-001)");
+                "Note: Duplicate phone entry exists - dossier #1 and #10 share phone +33612345678"
+                    + " (ORG-001)");
     }
 
     private PartiePrenanteEntity createPartie(

@@ -101,7 +101,8 @@ public class DossierControllerV2 {
     @Operation(
             summary = "List dossiers",
             description =
-                    "Retrieves a paginated list of dossiers with optional filtering and structured response format")
+                    "Retrieves a paginated list of dossiers with optional filtering and structured"
+                            + " response format")
     @ApiResponses(
             value = {
                 @ApiResponse(responseCode = "200", description = "Dossiers retrieved successfully")
@@ -166,8 +167,8 @@ public class DossierControllerV2 {
     @DeleteMapping("/{id:\\d+}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-            summary = "Delete a dossier",
-            description = "Deletes a dossier by its ID (Admin only)")
+            summary = "Archive a dossier",
+            description = "Archives a dossier: hidden everywhere, nothing erased (Admin only)")
     @ApiResponses(
             value = {
                 @ApiResponse(responseCode = "204", description = "Dossier deleted successfully"),
@@ -186,7 +187,8 @@ public class DossierControllerV2 {
     @Operation(
             summary = "Get allowed status codes for a case type",
             description =
-                    "Retrieves the list of valid status codes for a specific case type based on workflow definitions")
+                    "Retrieves the list of valid status codes for a specific case type based on"
+                            + " workflow definitions")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -197,7 +199,8 @@ public class DossierControllerV2 {
     public ResponseEntity<java.util.List<String>> getAllowedStatusCodes(
             @Parameter(
                             description =
-                                    "Case type code (optional, returns all active status codes if not specified)")
+                                    "Case type code (optional, returns all active status codes if"
+                                            + " not specified)")
                     @RequestParam(required = false)
                     String caseType) {
         java.util.List<String> allowedStatusCodes =

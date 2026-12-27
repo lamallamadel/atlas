@@ -20,6 +20,7 @@ import { StatusApprovalApiService, StatusChangeRequestView, isApprovalRequest } 
 import { AuthService } from '../services/auth.service';
 import { isManagerOrAdmin } from '../services/agency-role';
 
+import { DossierSaleFormComponent } from './dossier-sale-form.component';
 import { WriteActionDirective } from '../directives/write-action.directive';
 /**
  * Message lisible pour un changement de statut refusé : la consigne du serveur (raison manquante,
@@ -45,7 +46,7 @@ export function transitionErrorMessage(err: unknown): string {
   selector: 'app-dossier-status-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [WriteActionDirective, FormsModule, DsBadgeComponent, DsButtonComponent, DsIconComponent, DsSelectComponent],
+  imports: [WriteActionDirective, FormsModule, DossierSaleFormComponent, DsBadgeComponent, DsButtonComponent, DsIconComponent, DsSelectComponent],
   template: `
     <section class="st" aria-labelledby="st-title">
       @if (state(); as s) {
@@ -102,19 +103,23 @@ export function transitionErrorMessage(err: unknown): string {
           </div>
         }
 
+        @if (sale(); as t) {
+          <app-dossier-sale-form [dossierId]="dossier().id" [option]="t" (concluded)="onConcluded(t, $event)" (closed)="sale.set(null)"></app-dossier-sale-form>
+        }
+
         @if (pending(); as p) {
           <div class="st-reason">
-            <ds-select
+            @if (needsReason(p)) { <ds-select
                 [label]="'Raison — ' + p.label"
                 placeholder="Choisir une raison"
                 [options]="reasonOptions(p)"
                 [(ngModel)]="reason"
                 [disabled]="busy()">
-            </ds-select>
+            </ds-select> } @else { <p class="st-final">Passer le dossier à « {{ p.label }} » ? Il ne sera plus à suivre.</p> }
             <div class="st-reason__actions">
               <ds-button size="sm" variant="ghost" [disabled]="busy()" (dsClick)="cancel()">Annuler</ds-button>
               <ds-button size="sm" [variant]="p.stage === 'LOST' ? 'danger' : 'marine'"
-                  [disabled]="busy() || !reason" (dsClick)="confirm(p)">Confirmer</ds-button>
+                  [disabled]="busy() || (needsReason(p) && !reason)" (dsClick)="confirm(p)">Confirmer</ds-button>
             </div>
           </div>
         }
@@ -163,6 +168,8 @@ export class DossierStatusCardComponent {
   readonly dossier = input.required<DossierResponse>();
   /** Statut déjà connu de la page, affiché tant que les étapes ne sont pas chargées. */
   readonly label = input<string | null>(null);
+  /** Issue demandée depuis le tableau : son formulaire s'ouvre avec la page. */
+  readonly open = input<'WON' | 'LOST' | null>(null);
   /** Émis avec le dossier à jour après un changement de statut. */
   readonly changed = output<DossierResponse>();
 
@@ -183,6 +190,8 @@ export class DossierStatusCardComponent {
   /** Transition en attente de sa raison. */
   readonly pending = signal<DossierTransitionOption | null>(null);
   reason = '';
+  /** « Gagné » d'un acheteur ou locataire : le bien et le prix se demandent d'abord. */
+  readonly sale = signal<DossierTransitionOption | null>(null);
 
   /** Recharge les transitions quand le dossier ou son statut change. */
   private readonly key = computed(() => `${this.dossier().id}:${this.dossier().statusCode ?? this.dossier().status}`);
@@ -192,7 +201,7 @@ export class DossierStatusCardComponent {
     const s = this.state();
     const list = s?.steps ?? [];
     const current = list.findIndex(x => x.statusCode === s?.statusCode);
-    const moves = this.pending() ? [] : s?.transitions ?? [];
+    const moves = this.pending() || this.sale() ? [] : s?.transitions ?? [];
     return list.map((x, i) => ({ ...x, now: i === current, done: i < current, move: moves.find(t => t.statusCode === x.statusCode) ?? null }));
   });
   /** L'étape en cours est sur la ligne (un dossier perdu n'y est plus). */
@@ -224,7 +233,11 @@ export class DossierStatusCardComponent {
   }
 
   choose(t: DossierTransitionOption): void {
-    if (this.needsReason(t)) {
+    if (t.stage === 'WON' && this.isBuyer()) {
+      this.sale.set(t);
+      return;
+    }
+    if (this.needsReason(t) || t.stage === 'WON') {
       this.reason = '';
       this.pending.set(t);
       return;
@@ -233,7 +246,7 @@ export class DossierStatusCardComponent {
   }
 
   confirm(t: DossierTransitionOption): void {
-    const extra = t.requires.includes('lossReason') || t.stage === 'LOST' ? { lossReason: this.reason } : { wonReason: this.reason };
+    const extra = !this.reason ? {} : t.requires.includes('lossReason') || t.stage === 'LOST' ? { lossReason: this.reason } : { wonReason: this.reason };
     this.send(t, extra);
   }
 
@@ -242,7 +255,32 @@ export class DossierStatusCardComponent {
     this.reason = '';
   }
 
-  private needsReason(t: DossierTransitionOption): boolean {
+  private opened = false;
+
+  private openRequested(s: DossierTransitions): void {
+    const move = this.open() && !this.opened ? s.transitions.find(t => t.stage === this.open()) : undefined;
+    if (!move) return;
+    this.opened = true;
+    if (move.stage === 'WON' || this.needsReason(move)) this.choose(move);
+  }
+
+  private isBuyer(): boolean {
+    const type = this.state()?.caseType ?? '';
+    return type.startsWith('CRM_LEAD') && type !== 'CRM_LEAD_B2B_DEMO';
+  }
+
+  onConcluded(t: DossierTransitionOption, waiting: StatusChangeRequestView | null): void {
+    this.sale.set(null);
+    if (waiting) {
+      this.approval.set(waiting);
+      this.toast.success(`Demande envoyée : un manager doit valider le passage vers « ${t.label} »`);
+      return;
+    }
+    this.toast.success('Affaire conclue');
+    this.api.getById(this.dossier().id).subscribe({ next: d => this.changed.emit(d) });
+  }
+
+  needsReason(t: DossierTransitionOption): boolean {
     // Une clôture perdue demande toujours sa raison quand l'agence en propose (gagnés et perdus).
     return (t.requires.includes('lossReason') || t.requires.includes('wonReason') || t.stage === 'LOST') && t.reasons.length > 0;
   }
@@ -305,7 +343,7 @@ export class DossierStatusCardComponent {
     this.loadApproval();
     const id = this.dossier().id;
     this.api.transitions(id).subscribe({
-      next: s => { this.state.set(s); this.failed.set(false); },
+      next: s => { this.state.set(s); this.failed.set(false); this.openRequested(s); },
       error: () => { this.state.set(null); this.failed.set(true); },
     });
   }

@@ -79,7 +79,7 @@ public class BuyerInboxService {
     }
 
     /**
-     * @param agent si non nul, seulement les dossiers créés par cet agent (« mes clients »)
+     * @param agent si non nul, seulement les clients de cet agent
      */
     @Transactional(readOnly = true)
     public BuyerInboxResponse inbox(String agent, LocalDateTime now) {
@@ -121,7 +121,9 @@ public class BuyerInboxService {
             if (d == null || a == null) {
                 continue;
             }
-            if (agent != null && !agent.equals(d.getCreatedBy())) {
+            // Le client est à l'agent du dossier ; sans agent, à qui l'a créé.
+            String owner = d.getAssignedTo() != null ? d.getAssignedTo() : d.getCreatedBy();
+            if (agent != null && !agent.equals(owner)) {
                 continue;
             }
             AppointmentEntity visit =

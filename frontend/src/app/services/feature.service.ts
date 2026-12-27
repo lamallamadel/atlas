@@ -21,14 +21,16 @@ export class FeatureService {
   private readonly http = inject(HttpClient);
   private readonly flags = signal<Record<string, boolean>>({});
   private loaded = false;
+  /** La liste a répondu (ou échoué) : avant, tout module est supposé actif. */
+  readonly ready = signal(false);
 
   /** Charge la liste une fois par session. */
   load(): void {
     if (this.loaded) return;
     this.loaded = true;
     this.http.get<FeatureStatus[]>('/api/v1/features').subscribe({
-      next: list => this.flags.set(Object.fromEntries(list.map(f => [f.key, f.enabled]))),
-      error: () => { this.loaded = false; },
+      next: list => { this.flags.set(Object.fromEntries(list.map(f => [f.key, f.enabled]))); this.ready.set(true); },
+      error: () => { this.loaded = false; this.ready.set(true); },
     });
   }
 

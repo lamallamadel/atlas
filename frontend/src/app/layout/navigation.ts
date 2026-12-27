@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { AuthService } from '../services/auth.service';
 import { FeatureService } from '../services/feature.service';
+import { BuyerInboxResponse, waitingCount } from '../services/buyer-inbox-api.service';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import type { DsIconName } from '../design-system';
 import { REFERRAL_ENABLED } from '../services/referral-api.service';
@@ -165,7 +166,7 @@ export class NavigationService {
 
   readonly hasCoop = signal(false);
   readonly hasB2bDemos = signal(false);
-  /** Clients qui attendent une réponse et visites à planifier (vos dossiers). */
+  /** Nouveaux clients, tâches du jour, relances et visites à planifier (vos dossiers). */
   readonly relancesCount = signal(0);
 
   readonly context = computed<NavContext>(() => {
@@ -190,16 +191,16 @@ export class NavigationService {
   readonly groups = computed(() => visibleGroups(NAV_GROUPS, this.context()));
   readonly items = computed(() => this.groups().flatMap((g) => g.items));
 
-  /** Badge des relances : les actions qui attendent l'agent (réponses à traiter, visites à planifier). */
+  /** Badge des relances : tout ce qui demande une action de l'agent aujourd'hui. */
   loadRelancesCount(): void {
     if (!this.context().agencyMember) return;
     this.http
-      .get<{ counts: Record<string, number> }>('/api/v1/buyer-inbox', {
+      .get<BuyerInboxResponse>('/api/v1/buyer-inbox', {
         params: new HttpParams().set('mine', true),
         context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
       })
       .subscribe({
-        next: (r) => this.relancesCount.set((r.counts?.['FOLLOW_UP'] ?? 0) + (r.counts?.['VISIT_TO_PLAN'] ?? 0)),
+        next: (r) => this.relancesCount.set(waitingCount(r.counts)),
         error: () => this.relancesCount.set(0),
       });
   }
