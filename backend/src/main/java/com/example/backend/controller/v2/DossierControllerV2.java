@@ -7,6 +7,7 @@ import com.example.backend.dto.v2.DossierResponseV2;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.service.DossierService;
+import com.example.backend.workflow.approval.StatusChangeApprovalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -33,6 +34,7 @@ public class DossierControllerV2 {
 
     private final DossierService dossierService;
     private final DossierMapperV2 dossierMapperV2;
+    private final StatusChangeApprovalService approvals;
     private final com.example.backend.service.DossierStatusCodeValidationService
             statusCodeValidationService;
 
@@ -40,7 +42,9 @@ public class DossierControllerV2 {
             DossierService dossierService,
             DossierMapperV2 dossierMapperV2,
             com.example.backend.service.DossierStatusCodeValidationService
-                    statusCodeValidationService) {
+                    statusCodeValidationService,
+            StatusChangeApprovalService approvals) {
+        this.approvals = approvals;
         this.dossierService = dossierService;
         this.dossierMapperV2 = dossierMapperV2;
         this.statusCodeValidationService = statusCodeValidationService;
@@ -154,11 +158,16 @@ public class DossierControllerV2 {
                 @ApiResponse(responseCode = "404", description = "Dossier not found"),
                 @ApiResponse(responseCode = "400", description = "Invalid request data")
             })
-    public ResponseEntity<DossierResponseV2> patchStatus(
+    public ResponseEntity<?> patchStatus(
             @Parameter(description = "ID of the dossier to update", required = true) @PathVariable
                     Long id,
             @Valid @RequestBody DossierStatusPatchRequest request) {
         dossierService.refuseWonWithoutSale(id, request);
+        // Passage soumis à la validation d'un manager : demande en attente (202), comme en v1.
+        var pending = approvals.requestIfNeeded(id, request);
+        if (pending.isPresent()) {
+            return ResponseEntity.accepted().body(pending.get());
+        }
         dossierService.patchStatus(id, request);
         Dossier dossier = dossierService.findEntityById(id);
         DossierResponseV2 response = dossierMapperV2.toResponse(dossier);

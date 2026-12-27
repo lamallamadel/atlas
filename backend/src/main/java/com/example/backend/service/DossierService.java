@@ -601,6 +601,22 @@ public class DossierService {
                         .toList());
     }
 
+    /** Action groupée : un passage soumis à validation se demande dossier par dossier. */
+    private void refuseWithoutApproval(Dossier dossier, String targetCode) {
+        String caseType = DossierStatusCodes.effectiveCaseType(dossier.getCaseType());
+        boolean waits =
+                workflowValidationService
+                        .workflowOf(caseType)
+                        .map(w -> needsApproval(w, currentCode(dossier), targetCode))
+                        .orElse(false);
+        if (waits) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Ce passage demande la validation d'un manager : demandez-le depuis la page du"
+                            + " dossier.");
+        }
+    }
+
     /** Le passage attendra la validation d'un manager (l'utilisateur n'en est pas un). */
     private static boolean needsApproval(DossierWorkflow w, String from, String to) {
         if (com.example.backend.security.AccessPolicy.isManagerOrAdmin()) {
@@ -738,6 +754,7 @@ public class DossierService {
 
                 String targetCode = DossierStatusCodes.toCode(request.getStatus());
                 refuseWonWithoutSale(id, targetCode);
+                refuseWithoutApproval(dossier, targetCode);
                 applyTransition(
                         dossier,
                         targetCode,

@@ -1,3 +1,7 @@
+# Changelog — validation-manager-api-2026-12-27
+
+- Un passage soumis à la validation d'un manager l'est aussi par `PATCH /api/v2/dossiers/{id}/status` (202, demande en attente, comme en v1). Par l'action groupée, le dossier est refusé avec la raison : la demande se fait dossier par dossier.
+
 # Changelog — petits-defauts-2026-12-27
 
 - « Gagné » d'un acheteur ou d'un locataire demande toujours le prix final et la date : les routes de statut (v1, v2, action groupée) et l'assistant le refusent sans eux, la vente passe par `POST /api/v1/dossiers/{id}/sale`.
