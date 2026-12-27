@@ -117,10 +117,21 @@ public interface DossierRepository
                 + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
                 + " c.confidential = FALSE)) AND d.orgId = :orgId AND d.status NOT IN"
                 + " :excludedStatuses")
-    List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
-            @Param("phone") String phone,
+    List<Dossier> findByAnyLeadPhoneAndOrgIdAndStatusNotIn(
+            @Param("phones") java.util.Collection<String> phones,
             @Param("orgId") String orgId,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
+
+    /** Le même numéro, qu'il soit écrit 06…, +212… ou 00212…. */
+    default List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
+            String phone, String orgId, List<DossierStatus> excludedStatuses) {
+        return phone == null || phone.isBlank()
+                ? List.of()
+                : findByAnyLeadPhoneAndOrgIdAndStatusNotIn(
+                        com.example.backend.owner.PhoneNumbers.spellings(phone),
+                        orgId,
+                        excludedStatuses);
+    }
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
