@@ -68,7 +68,7 @@ interface Stages { leads: number | null; opportunities: number | null; customers
       } @else {
         <div class="cl-table-wrap" tabindex="0" role="region" aria-label="Clients et comptes">
           <table class="cl-table" aria-label="Clients">
-            <thead><tr><th scope="col">Client</th><th scope="col">Client depuis</th><th scope="col">Comptes</th><th scope="col">État</th></tr></thead>
+            <thead><tr><th scope="col">Client</th><th scope="col">Client depuis</th><th scope="col">Comptes</th><th scope="col">Espace client</th><th scope="col">Agent</th><th scope="col">État</th></tr></thead>
             <tbody>
               @for (c of customers(); track c.id) {
                 <tr class="cl-row">
@@ -88,6 +88,7 @@ interface Stages { leads: number | null; opportunities: number | null; customers
                         @for (a of c.accounts; track a.id) {
                           <li>
                             <strong>{{ kind[a.kind] }}</strong>
+                            @if (a.property) { <span>· {{ a.property }}</span> }
                             @if (a.dossierId) { <a class="cl-muted" [routerLink]="['/pro/dossiers', a.dossierId]">dossier #{{ a.dossierId }}</a> }
                             <ds-badge [status]="badge[a.status]" size="sm">{{ status[a.status] }}</ds-badge>
                           </li>
@@ -95,6 +96,14 @@ interface Stages { leads: number | null; opportunities: number | null; customers
                       </ul>
                     } @else { <span class="cl-muted">Aucun compte</span> }
                   </td>
+                  <td>
+                    @switch (c.space?.state) {
+                      @case ('ACTIVE') { <span class="cl-space cl-space--on">Accès actif</span>@if (c.space?.until) { <span class="cl-muted cl-block">jusqu’au {{ c.space!.until | date: 'd MMM' : '' : 'fr-FR' }}</span> } }
+                      @case ('EXPIRED') { <span class="cl-space cl-space--late">Accès expiré</span><span class="cl-muted cl-block">à renvoyer depuis le dossier</span> }
+                      @default { <span class="cl-space">Pas d’accès</span> }
+                    }
+                  </td>
+                  <td class="cl-nowrap cl-muted">{{ agents(c) || '—' }}</td>
                   <td><ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Tous comptes clos' }}</ds-badge></td>
                 </tr>
               }
@@ -110,7 +119,7 @@ interface Stages { leads: number | null; opportunities: number | null; customers
         }
       }
 
-      <p class="cl-note"><strong>Espace client.</strong> Avant d’être client, l’acheteur a déjà son espace : il se gère dans l’onglet « Espace client » de son dossier.</p>
+      <p class="cl-note"><strong>Espace client.</strong> Avant d’être client, l’acheteur a déjà son espace : il se gère dans l’onglet « Espace client » de son dossier. Ici, la colonne montre seulement si le client y a encore accès.</p>
     </div>
   `,
   styles: [`
@@ -131,7 +140,7 @@ interface Stages { leads: number | null; opportunities: number | null; customers
     .cl-search__field { flex: 0 1 320px; }
     .cl-table-wrap { overflow-x: auto; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-lg, 12px); background: var(--ds-surface); }
     .cl-table-wrap:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
-    .cl-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; }
+    .cl-table { width: 100%; min-width: 960px; border-collapse: collapse; font-size: 13.5px; }
     .cl-table th[scope='col'] { padding: 10px 14px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; text-align: left; color: var(--ds-text-muted); border-bottom: 1px solid var(--ds-divider); }
     .cl-table td, .cl-table th[scope='row'] { padding: 12px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--ds-divider); }
     .cl-table tbody tr:last-child > * { border-bottom: 0; }
@@ -144,6 +153,10 @@ interface Stages { leads: number | null; opportunities: number | null; customers
     .cl-nowrap { white-space: nowrap; }
     .cl-accounts { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .cl-accounts li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+    .cl-space { font-size: 13px; font-weight: 600; color: var(--ds-text-muted); }
+    .cl-space--on { color: var(--ds-success); }
+    .cl-space--late { color: var(--ds-warning); }
+    .cl-block { display: block; }
     .cl-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ds-text-muted); }
     .cl-note strong { color: var(--ds-text); }
   `],
@@ -221,6 +234,11 @@ export class ClientsComponent {
     if (rep) return `représenté par ${rep.displayName || 'un représentant'}`;
     if (holders > 1) return `${holders} titulaires`;
     return c.contacts[0] ? CUSTOMER_ROLE[c.contacts[0].role].toLowerCase() : '';
+  }
+
+  /** Agents qui suivent les dossiers des comptes, sans doublon. */
+  agents(c: Customer): string {
+    return [...new Set(c.accounts.map((a) => a.agent).filter((a): a is string => !!a))].join(', ');
   }
 
   /** Ouverture du plus ancien compte : le jour où la personne est devenue cliente. */

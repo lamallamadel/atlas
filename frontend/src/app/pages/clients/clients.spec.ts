@@ -11,8 +11,9 @@ const couple: Customer = {
   contacts: [{ contactId: 7, displayName: 'Youssef Benali', role: 'HOLDER' }, { contactId: 8, displayName: 'Nadia Benali', role: 'CO_HOLDER' }],
   accounts: [
     { id: 11, kind: 'SALE', status: 'CLOSED', dossierId: 3, openedAt: '2025-03-12T10:00:00', closedAt: '2025-06-01T10:00:00', closeReason: null, next: [] },
-    { id: 12, kind: 'PURCHASE', status: 'ACTIVE', dossierId: 9, openedAt: '2026-12-03T10:00:00', closedAt: null, closeReason: null, next: ['CLOSED'] },
+    { id: 12, kind: 'PURCHASE', status: 'ACTIVE', dossierId: 9, openedAt: '2026-12-03T10:00:00', closedAt: null, closeReason: null, next: ['CLOSED'], property: 'F4 Maârif', agent: 'Salma Idrissi' },
   ],
+  space: { state: 'ACTIVE', until: '2027-01-03T10:00:00' },
 };
 
 describe('Clients et comptes', () => {
@@ -43,6 +44,9 @@ describe('Clients et comptes', () => {
     expect(row.textContent).toContain('Vente');
     expect(row.textContent).toContain('Clos');
     expect(row.textContent).toContain('Achat');
+    expect(row.textContent).toContain('F4 Maârif');
+    expect(row.textContent).toContain('Accès actif');
+    expect(row.textContent).toContain('Salma Idrissi');
     expect(row.querySelector('a')!.getAttribute('href')).toBe('/pro/contacts/7');
     expect(f.componentInstance.since(couple)).toBe('2025-03-12T10:00:00');
     expect(f.componentInstance.stages()).toEqual({ leads: 12, opportunities: 5, customers: 1, contacts: 40 });
