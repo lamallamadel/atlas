@@ -18,8 +18,8 @@ test('agent : un lead reconnu devient le même client, avec un compte de plus', 
   // 1. Le lead attend dans son onglet.
   await page.goto('/pro/contacts?onglet=leads');
   await page.getByRole('searchbox').first().fill(second.leadName);
-  const leads = page.getByRole('list', { name: 'Leads' });
-  await expect(leads.getByRole('listitem')).toHaveCount(1);
+  const leads = page.getByRole('table', { name: 'Leads' });
+  await expect(leads.locator('tbody tr')).toHaveCount(1);
   await sansViolationAxe(page, 'main');
   await leads.getByRole('link', { name: second.leadName }).click();
 
@@ -32,8 +32,8 @@ test('agent : un lead reconnu devient le même client, avec un compte de plus', 
   // L'affaire conclue se retrouve parmi les opportunités gagnées.
   await page.goto('/pro/contacts?onglet=opportunites&etat=gagnees&type=achat');
   await page.getByRole('searchbox').first().fill(second.leadName);
-  const affaires = page.getByRole('list', { name: 'Opportunités' });
-  await expect(affaires.getByRole('listitem')).toHaveCount(1);
+  const affaires = page.getByRole('table', { name: 'Opportunités' });
+  await expect(affaires.locator('tbody tr')).toHaveCount(1);
   await expect(affaires.getByRole('link', { name: second.leadName })).toBeVisible();
   await sansViolationAxe(page, 'main');
 

@@ -58,7 +58,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       } @else {
         <div class="ct-table-wrap" tabindex="0" role="region" [attr.aria-label]="tabLabel()">
           @if (tab() === 'leads') {
-            <table class="ct-table">
+            <table class="ct-table" aria-label="Leads">
               <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">Vient de</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Arrivé le</th></tr></thead>
               <tbody>
                 @for (l of leads(); track l.dossierId) {
@@ -74,7 +74,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
               </tbody>
             </table>
           } @else if (tab() === 'opportunites') {
-            <table class="ct-table">
+            <table class="ct-table" aria-label="Opportunités">
               <thead><tr><th scope="col">Affaire</th><th scope="col">Type</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Créée le</th></tr></thead>
               <tbody>
                 @for (o of opportunities(); track o.id) {
@@ -89,7 +89,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
               </tbody>
             </table>
           } @else if (tab() === 'societes') {
-            <table class="ct-table">
+            <table class="ct-table" aria-label="Sociétés">
               <thead><tr><th scope="col">Raison sociale</th><th scope="col">ICE</th><th scope="col">RC</th></tr></thead>
               <tbody>
                 @for (c of companies(); track c.id) {
@@ -102,7 +102,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
               </tbody>
             </table>
           } @else if (tab() === 'contacts') {
-            <table class="ct-table">
+            <table class="ct-table" aria-label="Contacts">
               <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">E-mail</th><th scope="col">Ajouté le</th></tr></thead>
               <tbody>
                 @for (c of contacts(); track c.id) {
@@ -117,7 +117,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
               </tbody>
             </table>
           } @else {
-            <table class="ct-table">
+            <table class="ct-table" aria-label="Clients">
               <thead><tr><th scope="col">Client</th><th scope="col">Personnes</th><th scope="col">Comptes</th><th scope="col">État</th></tr></thead>
               <tbody>
                 @for (c of customers(); track c.id) {
