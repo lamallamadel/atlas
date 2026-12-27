@@ -56,6 +56,12 @@ export function feeStatusLabel(r: Pick<FeeRequest, 'status' | 'kind'>): string {
   return FEE_STATUS_LABEL[r.status] ?? r.status;
 }
 
+/** Qui paie les honoraires : une vente ou une location. */
+export const PAYER_LABEL: Record<string, string> = {
+  SELLER: 'vendeur ou propriétaire',
+  BUYER: 'acquéreur ou locataire',
+};
+
 export const FEE_KIND_LABEL: Record<FeeKind, string> = {
   SALE_COMMISSION: 'Honoraires de vente',
   RENTAL_COMMISSION: 'Honoraires de location',

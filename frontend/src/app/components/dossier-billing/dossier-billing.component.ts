@@ -26,6 +26,7 @@ import { parseAmount } from '../../utils/accounting-view';
               <h3 id="db-prepare-title">Préparer la facture des honoraires</h3>
               <p class="db-muted">
                 Atlas propose les lignes d’après le mandat du dossier ; un honoraire en pourcentage se calcule sur le prix final.
+                Sans mandat, vous saisissez les lignes à l’étape suivante.
                 La demande sera ensuite émise par le logiciel comptable de l’agence, qui lui donnera son numéro légal.
               </p>
               <label class="ds-field db-price"><span class="ds-field__label">Prix final de la transaction (MAD, facultatif)</span>

@@ -98,7 +98,7 @@
         }
 
         <!-- Notifications -->
-        <span cdkOverlayOrigin #notificationOrigin="cdkOverlayOrigin" [hidden]="noAgencyWork">
+        <span cdkOverlayOrigin #notificationOrigin="cdkOverlayOrigin" [hidden]="platformOnly">
           @let unread = (unreadNotificationCount$ | async) ?? 0;
           <ds-button variant="icon" (dsClick)="toggleNotificationMenu()" [ariaLabel]="unread > 0 ? 'Notifications, ' + unread + ' non lue' + (unread > 1 ? 's' : '') : 'Notifications'">
             <div style="position: relative;">

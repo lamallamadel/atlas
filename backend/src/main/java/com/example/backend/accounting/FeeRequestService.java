@@ -121,7 +121,7 @@ public class FeeRequestService {
                 mandates.findByDossierId(dossierId)
                         .filter(m -> orgId != null && orgId.equals(m.getAgencyOrgId()))
                         .orElse(null);
-        List<Share> shares = shares(req.shares(), mandate, req.billingPartyId());
+        List<Share> shares = shares(req.shares(), dossier, mandate, req.billingPartyId());
         long commission = commissionHt(mandate, req.salePriceCents());
 
         Set<String> taken = new HashSet<>();
@@ -474,14 +474,14 @@ public class FeeRequestService {
     }
 
     /** Parts demandées, sinon celles du mandat (partagé : moitié chacun), sinon un seul payeur. */
-    private static List<Share> shares(List<Share> asked, MandateEntity mandate, Long partyId) {
+    private static List<Share> shares(List<Share> asked, Dossier dossier, MandateEntity mandate, Long partyId) {
         if (asked != null && !asked.isEmpty()) {
             int total = 0;
             Set<String> seen = new HashSet<>();
             List<Share> clean = new ArrayList<>();
             for (Share s : asked) {
                 String payer = s.payer() == null ? null : s.payer().toUpperCase(Locale.ROOT);
-                if (!PAYERS.contains(payer) || !seen.add(payer)) {
+                if (payer == null || !PAYERS.contains(payer) || !seen.add(payer)) {
                     throw bad("PAYER_INVALID: payeur attendu SELLER ou BUYER, une fois chacun.");
                 }
                 if (s.percent() == null || s.percent() <= 0 || s.percent() > 100) {
@@ -495,11 +495,18 @@ public class FeeRequestService {
             }
             return clean;
         }
-        String payer = mandate == null ? null : mandate.getCommissionPayer();
+        if (mandate == null) {
+            // Sans mandat Atlas, le payeur est le client du dossier : le propriétaire pour un
+            // mandat papier ou verbal, sinon l'acquéreur ou le locataire.
+            String type = dossier.getCaseType() == null ? "" : dossier.getCaseType();
+            String client = type.startsWith("CRM_MANDATE") ? "SELLER" : "BUYER";
+            return List.of(new Share(client, 100, partyId));
+        }
+        String payer = mandate.getCommissionPayer();
         if ("SHARED".equals(payer)) {
             return List.of(new Share("SELLER", 50, partyId), new Share("BUYER", 50, null));
         }
-        return List.of(new Share(PAYERS.contains(payer) ? payer : null, 100, partyId));
+        return List.of(new Share(payer != null && PAYERS.contains(payer) ? payer : null, 100, partyId));
     }
 
     /**

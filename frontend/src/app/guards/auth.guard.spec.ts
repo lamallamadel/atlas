@@ -89,6 +89,7 @@ describe('AuthGuard', () => {
     authService.hasRole.mockImplementation((r: string) => r === 'ACCOUNTANT');
 
     expect(guard.canActivate(mockRoute, { url: '/pro/dossiers/4' } as RouterStateSnapshot)).toBe(mockUrlTree);
+    expect(guard.canActivateChild(mockRoute, { url: '/pro/dossiers/4' } as RouterStateSnapshot)).toBe(mockUrlTree);
     expect(router.createUrlTree).toHaveBeenCalledWith(['/pro/comptabilite']);
     router.createUrlTree.mockClear();
     expect(guard.canActivate(mockRoute, { url: '/pro/parametres/securite' } as RouterStateSnapshot)).toBe(true);

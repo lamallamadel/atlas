@@ -47,6 +47,7 @@ class AccountantRightsBackendE2ETest extends BaseBackendE2ETest {
                     "/api/v1/owner/",
                     "/api/v1/observability/health");
 
+    @Autowired private com.example.backend.service.NotificationService notifications;
     @Autowired private JwtAuthenticationConverter jwtAuthenticationConverter;
 
     @Autowired
@@ -134,6 +135,52 @@ class AccountantRightsBackendE2ETest extends BaseBackendE2ETest {
             }
         }
         assertThat(open).as("routes ouvertes au comptable").isEmpty();
+    }
+
+    /** Ses alertes comptables, jamais celles de l'équipe ni d'un collègue. */
+    @Test
+    void accountantReadsItsOwnAlertsOnly() throws Exception {
+        RequestPostProcessor accountant = as("compta-1", "ACCOUNTANT");
+        com.example.backend.entity.NotificationEntity mine =
+                notifications.createInAppNotification(
+                        ORG, null, "compta-1", "Envoi à traiter", "m", "/pro/comptabilite");
+        com.example.backend.entity.NotificationEntity team =
+                notifications.createInAppNotification(
+                        ORG,
+                        null,
+                        com.example.backend.service.NotificationService.TEAM,
+                        "Nouveau client",
+                        "m",
+                        null);
+
+        mockMvc.perform(org(get("/api/v1/ping")).with(accountant)).andExpect(status().isOk());
+        mockMvc.perform(org(get("/api/v1/notifications")).with(accountant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(mine.getId()));
+        mockMvc.perform(org(get("/api/v1/notifications?type=EMAIL")).with(accountant))
+                .andExpect(jsonPath("$.content").isEmpty());
+        mockMvc.perform(org(get("/api/v1/notifications/unread-count")).with(accountant))
+                .andExpect(jsonPath("$").value(1));
+        mockMvc.perform(org(get("/api/v1/notifications/" + team.getId())).with(accountant))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(
+                        org(request(
+                                        HttpMethod.PATCH,
+                                        "/api/v1/notifications/" + mine.getId() + "/read"))
+                                .with(accountant))
+                .andExpect(status().isOk());
+        for (String path : List.of("/api/v1/notifications", "/api/v1/notifications/in-app")) {
+            mockMvc.perform(
+                            org(post(path))
+                                    .with(accountant)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            "{\"type\":\"EMAIL\",\"recipient\":\"x@y.ma\","
+                                                    + "\"templateId\":\"t\",\"variables\":{},"
+                                                    + "\"subject\":\"s\",\"message\":\"m\"}"))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test

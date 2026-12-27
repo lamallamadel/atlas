@@ -1,11 +1,11 @@
 import { Injectable } from '@angular/core';
-import { CanActivate, Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { CanActivate, CanActivateChild, Router, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { ACCOUNTANT_PAGES, isAccountantOnly, isAccountantPage, isPlatformOnly } from '../services/agency-role';
 import { safeReturnUrl } from '../utils/auth-session';
 
 @Injectable({ providedIn: 'root' })
-export class AuthGuard implements CanActivate {
+export class AuthGuard implements CanActivate, CanActivateChild {
 
   constructor(private authService: AuthService, private router: Router) { }
 
@@ -15,6 +15,14 @@ export class AuthGuard implements CanActivate {
   ): boolean | UrlTree | Promise<boolean | UrlTree> {
     const ready = this.authService.sessionReady();
     return ready instanceof Promise ? ready.then(ok => this.decide(ok, state)) : this.decide(ready, state);
+  }
+
+  /** Un lien interne ne rejoue pas la garde du parent : chaque page de l'espace est vérifiée. */
+  canActivateChild(
+    route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot
+  ): boolean | UrlTree | Promise<boolean | UrlTree> {
+    return this.canActivate(route, state);
   }
 
   private decide(signedIn: boolean, state: RouterStateSnapshot): boolean | UrlTree {

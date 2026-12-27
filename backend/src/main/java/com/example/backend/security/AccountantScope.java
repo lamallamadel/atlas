@@ -27,6 +27,9 @@ public final class AccountantScope {
                     "/api/v1/me",
                     "/api/v1/user/preferences",
                     "/api/v1/features",
+                    "/api/v1/ping",
+                    // Les siennes seulement (NotificationService), en lecture.
+                    "/api/v1/notifications",
                     "/api/v1/billing/status");
 
     /** La comptabilité de l'agence (SF-25 § 8). */
