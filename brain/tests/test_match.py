@@ -42,6 +42,13 @@ def test_categorie_en_code_ou_en_libelle():
     assert exclusion_reason(Criteria(categories=["Villa"]), bien(category="APARTMENT")) == "catégorie"
 
 
+def test_une_categorie_confirmee_passe_avant_une_categorie_inconnue():
+    for criteria in (Criteria(categories=["APARTMENT"]), Criteria(categories=["APARTMENT"], cities=["Tanger"], budget_max=1_000_000)):
+        connue = score_bien(criteria, bien(category="APARTMENT"))
+        inconnue = score_bien(criteria, bien(category="Residential"))
+        assert connue.score_match > inconnue.score_match
+
+
 def test_une_categorie_inconnue_reste_avec_une_alerte():
     # Revue agent, point 10 : un appartement rangé en « Residential » disparaissait des propositions.
     c = Criteria(categories=["APARTMENT"], cities=["Tanger"])

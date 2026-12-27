@@ -28,7 +28,7 @@
           @if (tel(); as t) { <a class="pr-link" [href]="t"><ds-icon name="phone" [size]="16" aria-hidden="true"></ds-icon> Appeler {{ clientPhone() }}</a> }
         </div>
       }
-      <ul class="pr-list" data-testid="dm-matches">
+      <ul class="pr-list" aria-label="Biens proposés" data-testid="dm-matches">
         @for (m of shown(); track m.annonceId) {
           <li class="pr-item">
             <div class="pr-top">

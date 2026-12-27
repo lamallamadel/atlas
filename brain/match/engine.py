@@ -250,6 +250,7 @@ def score_bien(c: Criteria, b: Bien) -> MatchResult:
     if c.transaction_types or c.categories:
         label = CATEGORY_LABELS.get(category_key(b.category))
         if label and c.categories:
+            parts["categorie"] = 1.0
             raisons.append(f"Type de bien recherché ({label})")
         elif c.categories:
             parts["categorie"] = 0.5
