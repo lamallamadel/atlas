@@ -61,7 +61,12 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @BeforeEach
     void setUp() {
         settings.setEnabled(true);
-        agency(PARRAIN, "Agence du Parc", "contact@agenceduparc.ma", "0661000000", "001111111000011");
+        agency(
+                PARRAIN,
+                "Agence du Parc",
+                "contact@agenceduparc.ma",
+                "0661000000",
+                "001111111000011");
     }
 
     @AfterEach
@@ -128,6 +133,21 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private void lead(long dossierId, String code, String name, String email, String phone) {
+        jdbc.update(
+                "INSERT INTO lead (id, org_id, name, email, phone, created_at, updated_at) VALUES"
+                        + " (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                dossierId,
+                PLATFORM,
+                name,
+                email,
+                phone);
+        jdbc.update(
+                "INSERT INTO dossier (id, org_id, lead_id, case_type, status, status_code,"
+                        + " created_at, updated_at) VALUES (?, ?, ?, 'CRM_LEAD_B2B_DEMO', 'NEW',"
+                        + " 'B2B_NEW', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+                dossierId,
+                PLATFORM,
+                dossierId);
         attributionService.recordLead(
                 new ReferralLeadSubmitted(dossierId, code, true, null, name, email, phone));
     }
@@ -145,7 +165,8 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void theModuleIsOffUntilSwitchedOn() throws Exception {
         settings.setEnabled(false);
-        mockMvc.perform(get("/api/v1/portal/referral/codes/ABC234")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/portal/referral/codes/ABC234"))
+                .andExpect(status().isNotFound());
         as(PARRAIN, "ADMIN", get("/api/v1/referral/me")).andExpect(status().isNotFound());
         publicJson(
                         post("/api/v1/portal/referral/partner-applications"),
@@ -172,11 +193,11 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.code").value(code))
                 .andExpect(jsonPath("$.canManage").value(false));
         as(PARRAIN, "PRO", get("/api/v1/referral/me")).andExpect(status().isForbidden());
-        as(PARRAIN, "MANAGER", post("/api/v1/referral/me/code"))
-                .andExpect(status().isForbidden());
+        as(PARRAIN, "MANAGER", post("/api/v1/referral/me/code")).andExpect(status().isForbidden());
 
         String fresh =
-                read(as(PARRAIN, "ADMIN", post("/api/v1/referral/me/code")).andExpect(status().isOk()))
+                read(as(PARRAIN, "ADMIN", post("/api/v1/referral/me/code"))
+                                .andExpect(status().isOk()))
                         .get("code")
                         .asText();
         assertThat(fresh).isNotEqualTo(code);
@@ -185,8 +206,11 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valide").value(true))
                 .andExpect(jsonPath("$.type").value("CLIENT"))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("Parc"))));
+                .andExpect(
+                        content()
+                                .string(
+                                        org.hamcrest.Matchers.not(
+                                                org.hamcrest.Matchers.containsString("Parc"))));
         mockMvc.perform(get("/api/v1/portal/referral/codes/ZZZZZZ"))
                 .andExpect(status().isNotFound());
 
@@ -212,7 +236,8 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.referees[0].state").value("DEMANDE_RECUE"))
                 .andExpect(jsonPath("$.referees[0].agencyName").doesNotExist());
 
-        // L'agence est créée avec la même adresse : la tâche du jour la rattache, essai de 30 jours.
+        // L'agence est créée avec la même adresse : la tâche du jour la rattache, essai de 30
+        // jours.
         agency(FILLEULE, "Agence Filleule", "contact@filleule.ma", "0612345678", "002222222000022");
         assertThat(attributionService.dailyRun()).isEqualTo(1);
         assertThat(attributions.findById(a.getId()).orElseThrow().getReferredOrgId())
@@ -253,11 +278,16 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().is2xxSuccessful());
         AgencyInvoiceEntity invoice =
                 invoices.findByOrgIdAndStatus(PARRAIN, InvoiceStatus.OPEN).get(0);
-        long credit = ReferralCreditService.monthCreditCents(
-                com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, false);
-        long annual = com.example.backend.billing.Pricing.quote(
-                        com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, 0, false)
-                .htCents();
+        long credit =
+                ReferralCreditService.monthCreditCents(
+                        com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, false);
+        long annual =
+                com.example.backend.billing.Pricing.quote(
+                                com.example.backend.billing.Plan.ESSENTIEL,
+                                BillingPeriod.ANNUAL,
+                                0,
+                                false)
+                        .htCents();
         assertThat(invoice.getAmountHtCents()).isEqualTo(annual - credit);
         ReferralRewardEntity reward = rewards.findByAttributionId(a.getId()).orElseThrow();
         assertThat(reward.getStatus()).isEqualTo(Referral.RewardStatus.VERSEE);
@@ -318,7 +348,9 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                                             java.nio.charset.StandardCharsets.UTF_8)
                                     + " key="
                                     + exchange.getRequestHeaders().getFirst("Idempotency-Key"));
-                    byte[] out = "{\"id\":\"cbtxn_1\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    byte[] out =
+                            "{\"id\":\"cbtxn_1\"}"
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().add("Content-Type", "application/json");
                     exchange.sendResponseHeaders(200, out.length);
                     exchange.getResponseBody().write(out);
@@ -331,10 +363,15 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
             LocalDateTime start = LocalDateTime.now().plusDays(1).withNano(0);
             com.example.backend.billing.Pricing.Quote base =
                     com.example.backend.billing.Pricing.quote(
-                            com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.MONTHLY, 0, false);
+                            com.example.backend.billing.Plan.ESSENTIEL,
+                            BillingPeriod.MONTHLY,
+                            0,
+                            false);
             long creditHt =
                     ReferralCreditService.monthCreditCents(
-                            com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.MONTHLY, false);
+                            com.example.backend.billing.Plan.ESSENTIEL,
+                            BillingPeriod.MONTHLY,
+                            false);
 
             // Brouillon de renouvellement : le mois offert part sur le solde client Stripe.
             subscriptionService.onInvoiceCreated(
@@ -351,7 +388,8 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
             assertThat(reward.getStatus()).isEqualTo(Referral.RewardStatus.VERSEE);
             assertThat(reward.getInvoiceId()).isNull();
 
-            // Stripe déduit le solde : la facture payée est à 0, la facture Atlas porte le mois offert.
+            // Stripe déduit le solde : la facture payée est à 0, la facture Atlas porte le mois
+            // offert.
             subscriptionService.onInvoicePaid(
                     "in_renew1", "sub_parrain", 0, start, start.plusMonths(1));
             AgencyInvoiceEntity invoice =
@@ -377,23 +415,21 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void aPrimeReclaimedFromAPreparedPayoutBelowTheThresholdDissolvesIt() throws Exception {
         long partnerId =
-                read(
-                                platformJson(
-                                                post("/api/v1/admin/referral/partners"),
-                                                "{\"companyName\":\"Cabinet Repris\","
-                                                        + "\"legalStatus\":\"SOCIETE\","
-                                                        + "\"ice\":\"008888888000088\","
-                                                        + "\"email\":\"repris@cabinet.ma\"}")
-                                        .andExpect(status().isCreated()))
+                read(platformJson(
+                                        post("/api/v1/admin/referral/partners"),
+                                        "{\"companyName\":\"Cabinet Repris\","
+                                                + "\"legalStatus\":\"SOCIETE\","
+                                                + "\"ice\":\"008888888000088\","
+                                                + "\"email\":\"repris@cabinet.ma\"}")
+                                .andExpect(status().isCreated()))
                         .get("id")
                         .asLong();
         String code =
-                read(
-                                platformJson(
-                                                patch("/api/v1/admin/referral/partners/" + partnerId),
-                                                "{\"status\":\"ACTIF\","
-                                                        + "\"contractDate\":\"2026-12-01\"}")
-                                        .andExpect(status().isOk()))
+                read(platformJson(
+                                        patch("/api/v1/admin/referral/partners/" + partnerId),
+                                        "{\"status\":\"ACTIF\","
+                                                + "\"contractDate\":\"2026-12-01\"}")
+                                .andExpect(status().isOk()))
                         .get("code")
                         .asText();
         lead(7272L, code, "Agence Filleule", "contact@filleule.ma", "0612345678");
@@ -414,11 +450,10 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
 
         String quarter = currentQuarter();
         long payoutId =
-                read(
-                                platformJson(
-                                                post("/api/v1/admin/referral/payouts"),
-                                                "{\"trimestre\":\"" + quarter + "\"}")
-                                        .andExpect(jsonPath("$.payouts.length()").value(1)))
+                read(platformJson(
+                                        post("/api/v1/admin/referral/payouts"),
+                                        "{\"trimestre\":\"" + quarter + "\"}")
+                                .andExpect(jsonPath("$.payouts.length()").value(1)))
                         .get("payouts")
                         .get(0)
                         .get("id")
@@ -452,28 +487,37 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void theTeamDeclaresClaimsLinksAndRejects() throws Exception {
         String code = parrainCode();
-        Long partnerId =
-                attributionService.usableCode(code).orElseThrow().getPartnerId();
+        Long partnerId = attributionService.usableCode(code).orElseThrow().getPartnerId();
 
         agency("par-recente", "Agence Récente", "info@recente.ma", "0622000000", "003333333000033");
-        agency("par-ancienne", "Agence Ancienne", "info@ancienne.ma", "0633000000", "004444444000044");
+        agency(
+                "par-ancienne",
+                "Agence Ancienne",
+                "info@ancienne.ma",
+                "0633000000",
+                "004444444000044");
         createdDaysAgo("par-ancienne", 40);
 
         platformJson(
                         post("/api/v1/admin/referral/attributions"),
-                        "{\"partnerId\":" + partnerId + ",\"source\":\"RECLAMATION\","
+                        "{\"partnerId\":"
+                                + partnerId
+                                + ",\"source\":\"RECLAMATION\","
                                 + "\"orgId\":\"par-recente\"}")
                 .andExpect(status().isBadRequest());
         platformJson(
                         post("/api/v1/admin/referral/attributions"),
-                        "{\"partnerId\":" + partnerId + ",\"source\":\"RECLAMATION\","
+                        "{\"partnerId\":"
+                                + partnerId
+                                + ",\"source\":\"RECLAMATION\","
                                 + "\"orgId\":\"par-ancienne\",\"proof\":\"WhatsApp du 2 mars\"}")
                 .andExpect(status().isConflict());
         JsonNode claimed =
                 read(
                         platformJson(
                                         post("/api/v1/admin/referral/attributions"),
-                                        "{\"partnerId\":" + partnerId
+                                        "{\"partnerId\":"
+                                                + partnerId
                                                 + ",\"source\":\"RECLAMATION\","
                                                 + "\"orgId\":\"par-recente\","
                                                 + "\"proof\":\"WhatsApp du 2 mars\"}")
@@ -483,20 +527,24 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
         // Le premier parrain enregistré est retenu.
         platformJson(
                         post("/api/v1/admin/referral/attributions"),
-                        "{\"partnerId\":" + partnerId + ",\"source\":\"DECLARATION\","
+                        "{\"partnerId\":"
+                                + partnerId
+                                + ",\"source\":\"DECLARATION\","
                                 + "\"orgId\":\"par-recente\",\"proof\":\"e-mail\"}")
                 .andExpect(status().isConflict());
 
         platformJson(
-                        post("/api/v1/admin/referral/attributions/"
-                                + claimed.get("id").asLong()
-                                + "/reject"),
+                        post(
+                                "/api/v1/admin/referral/attributions/"
+                                        + claimed.get("id").asLong()
+                                        + "/reject"),
                         "{\"motif\":\"\"}")
                 .andExpect(status().isBadRequest());
         platformJson(
-                        post("/api/v1/admin/referral/attributions/"
-                                + claimed.get("id").asLong()
-                                + "/reject"),
+                        post(
+                                "/api/v1/admin/referral/attributions/"
+                                        + claimed.get("id").asLong()
+                                        + "/reject"),
                         "{\"motif\":\"Déjà en contact avec l'équipe\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJETEE"));
@@ -504,7 +552,12 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
         // Rattacher à la main une demande arrivée par le lien.
         lead(6161L, code, "Agence Nouvelle", "direction@nouvelle.ma", "0644000000");
         ReferralAttributionEntity pending = attributions.findByDossierId(6161L).get(0);
-        agency("par-nouvelle", "Agence Nouvelle", "accueil@nouvelle.ma", "0655000000", "005555555000055");
+        agency(
+                "par-nouvelle",
+                "Agence Nouvelle",
+                "accueil@nouvelle.ma",
+                "0655000000",
+                "005555555000055");
         platformJson(
                         post("/api/v1/admin/referral/attributions/" + pending.getId() + "/agency"),
                         "{\"orgId\":\"par-nouvelle\"}")
@@ -557,23 +610,27 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
 
         long partnerId = 0;
         for (JsonNode p :
-                read(platform(get("/api/v1/admin/referral/partners").param("type", "PARTENAIRE")))) {
+                read(
+                        platform(
+                                get("/api/v1/admin/referral/partners")
+                                        .param("type", "PARTENAIRE")))) {
             if (p.get("companyName").asText().equals("Cabinet Conseil")) {
                 partnerId = p.get("id").asLong();
             }
         }
         assertThat(partnerId).isPositive();
 
-        platformJson(patch("/api/v1/admin/referral/partners/" + partnerId), "{\"status\":\"ACTIF\"}")
+        platformJson(
+                        patch("/api/v1/admin/referral/partners/" + partnerId),
+                        "{\"status\":\"ACTIF\"}")
                 .andExpect(status().isBadRequest());
         String code =
-                read(
-                                platformJson(
-                                                patch("/api/v1/admin/referral/partners/" + partnerId),
-                                                "{\"status\":\"ACTIF\","
-                                                        + "\"contractDate\":\"2026-12-01\"}")
-                                        .andExpect(status().isOk())
-                                        .andExpect(jsonPath("$.status").value("ACTIF")))
+                read(platformJson(
+                                        patch("/api/v1/admin/referral/partners/" + partnerId),
+                                        "{\"status\":\"ACTIF\","
+                                                + "\"contractDate\":\"2026-12-01\"}")
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.status").value("ACTIF")))
                         .get("code")
                         .asText();
         mockMvc.perform(get("/api/v1/portal/referral/codes/" + code))
@@ -614,9 +671,7 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
         long total = prime.getAmountHtCents();
         assertThat(payout.get("totalHtCents").asLong()).isEqualTo(total);
         assertThat(payout.get("tvaCents").asLong()).isEqualTo(total * 20 / 100);
-        platformJson(
-                        post("/api/v1/admin/referral/payouts"),
-                        "{\"trimestre\":\"" + quarter + "\"}")
+        platformJson(post("/api/v1/admin/referral/payouts"), "{\"trimestre\":\"" + quarter + "\"}")
                 .andExpect(jsonPath("$.payouts.length()").value(0))
                 .andExpect(
                         jsonPath("$.message")
@@ -647,7 +702,9 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.status").value("REPRISE"));
 
         // Suspendu : le code ne marche plus.
-        platformJson(patch("/api/v1/admin/referral/partners/" + partnerId), "{\"status\":\"SUSPENDU\"}")
+        platformJson(
+                        patch("/api/v1/admin/referral/partners/" + partnerId),
+                        "{\"status\":\"SUSPENDU\"}")
                 .andExpect(status().isBadRequest());
         platformJson(
                         patch("/api/v1/admin/referral/partners/" + partnerId),

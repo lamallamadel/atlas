@@ -84,9 +84,6 @@ public class PartiePrenanteService {
         }
 
         PartiePrenanteEntity saved = partiePrenanteRepository.save(entity);
-        if (deals != null) {
-            deals.addParty(dossier, saved);
-        }
         return partiePrenanteMapper.toResponse(saved);
     }
 
@@ -155,9 +152,6 @@ public class PartiePrenanteService {
         }
 
         partiePrenanteRepository.delete(entity);
-        if (entity.getDossier() != null) {
-            deals.partyRemoved(entity.getDossier(), entity);
-        }
     }
 
     @Transactional(readOnly = true)

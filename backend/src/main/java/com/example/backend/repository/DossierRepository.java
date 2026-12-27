@@ -48,12 +48,14 @@ public interface DossierRepository
 
     boolean existsByContactId(Long contactId);
 
-    /** Dossiers d'un contact, par son lead, son affaire ou son mandat (ADR 0015). */
+    /** Dossiers d'un contact, par son lead, son affaire, son rôle ou son mandat. */
     @Query(
             "SELECT d FROM Dossier d WHERE d.orgId = :orgId AND (d.leadId IN (SELECT l.id FROM"
                     + " LeadEntity l WHERE l.contactId = :contactId) OR d.opportunityId IN (SELECT"
                     + " o.opportunityId FROM ContactOpportunityEntity o WHERE o.contactId ="
-                    + " :contactId) OR d.contactId = :contactId) ORDER BY d.createdAt DESC")
+                    + " :contactId) OR (d.opportunityId IS NOT NULL AND d.id IN (SELECT"
+                    + " p.dossier.id FROM PartiePrenanteEntity p WHERE p.contactId = :contactId))"
+                    + " OR d.contactId = :contactId) ORDER BY d.createdAt DESC")
     List<Dossier> findByContact(@Param("orgId") String orgId, @Param("contactId") Long contactId);
 
     /**
@@ -277,4 +279,13 @@ public interface DossierRepository
             Long annonceId,
             String leadSource,
             org.springframework.data.domain.Pageable page);
+
+    /** Pièces qui interdisent de supprimer un dossier : la base les protège aussi (V236). */
+    @Query(
+            value =
+                    "SELECT (SELECT COUNT(*) FROM fee_invoice_request WHERE dossier_id = :id) +"
+                            + " (SELECT COUNT(*) FROM mandate WHERE dossier_id = :id) + (SELECT"
+                            + " COUNT(*) FROM referral_attribution WHERE dossier_id = :id)",
+            nativeQuery = true)
+    long countProofs(@Param("id") Long id);
 }

@@ -241,7 +241,7 @@ public class DealConversionService {
         }
         opportunities.save(opportunity);
         ContactOpportunityEntity main =
-                link(dossier.getOrgId(), contact.getId(), opportunity.getId(), mainRole(dossier));
+                link(dossier.getOrgId(), contact.getId(), opportunity.getId());
         if (mandate != null) {
             main.setPropertyOwnerId(ownerRow(mandate).getId());
             roles.save(main);
@@ -253,49 +253,8 @@ public class DealConversionService {
             if (party.getContactId() == null) {
                 party.setContactId(contact.getId());
                 parties.save(party);
-            } else {
-                addParty(dossier, party);
             }
         }
-    }
-
-    /**
-     * Partie d'un dossier converti : devient un contact avec son rôle, sauf si c'est la personne
-     * principale elle-même.
-     */
-    @Transactional
-    public void addParty(Dossier dossier, PartiePrenanteEntity party) {
-        if (dossier.getOpportunityId() == null || party.getContactId() == null) {
-            return;
-        }
-        String role = party.getRole().name();
-        boolean linked =
-                party.getContactId().equals(personOf(dossier))
-                        || roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
-                                .anyMatch(
-                                        r ->
-                                                r.getContactId().equals(party.getContactId())
-                                                        && r.getRole().equals(role));
-        if (!linked) {
-            link(dossier.getOrgId(), party.getContactId(), dossier.getOpportunityId(), role);
-        }
-    }
-
-    /** Partie retirée du dossier : son contact quitte l'affaire, et son accès s'arrête. */
-    @Transactional
-    public void partyRemoved(Dossier dossier, PartiePrenanteEntity party) {
-        unlink(dossier, party.getContactId(), party.getRole());
-    }
-
-    private void unlink(Dossier dossier, Long contactId, PartiePrenanteRole role) {
-        if (dossier.getOpportunityId() == null || contactId == null) {
-            return;
-        }
-        roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
-                .skip(1)
-                .filter(r -> r.getContactId().equals(contactId) && r.getRole().equals(role.name()))
-                .forEach(roles::delete);
-        roles.flush();
     }
 
     /** Partie prenante choisie parmi les contacts de l'agence. */
@@ -335,8 +294,6 @@ public class DealConversionService {
         LocalDateTime now = LocalDateTime.now();
         closedRole(party.getDossier(), party.getContactId(), before, party.getStartedAt(), now);
         party.setStartedAt(now);
-        unlink(party.getDossier(), party.getContactId(), before);
-        addParty(party.getDossier(), party);
     }
 
     void closedRole(
@@ -420,9 +377,9 @@ public class DealConversionService {
         if (dossier.getOpportunityId() == null) {
             return List.of();
         }
-        List<ContactOpportunityEntity> links =
+        List<ContactOpportunityEntity> deal =
                 roles.findByOpportunityIdOrderById(dossier.getOpportunityId());
-        if (links.isEmpty()) {
+        if (deal.isEmpty()) {
             return List.of();
         }
         Set<String> side =
@@ -432,10 +389,18 @@ public class DealConversionService {
                     case "TENANT" -> Set.of("TENANT");
                     default -> Set.of();
                 };
-        Long main = links.get(0).getContactId();
-        return links.stream()
-                .filter(r -> side.contains(r.getRole()) && !r.getContactId().equals(main))
-                .map(ContactOpportunityEntity::getContactId)
+        Long main = deal.get(0).getContactId();
+        java.util.stream.Stream<Long> owners =
+                deal.stream()
+                        .filter(r -> r.getPropertyOwnerId() != null)
+                        .map(ContactOpportunityEntity::getContactId);
+        java.util.stream.Stream<Long> sameSide =
+                parties.findByDossierId(dossier.getId()).stream()
+                        .filter(p -> p.getContactId() != null)
+                        .filter(p -> side.contains(p.getRole().name()))
+                        .map(PartiePrenanteEntity::getContactId);
+        return java.util.stream.Stream.concat(owners, sameSide)
+                .filter(id -> !id.equals(main))
                 .distinct()
                 .map(id -> contacts.findById(id).orElse(null))
                 .filter(c -> c != null && dossier.getOrgId().equals(c.getOrgId()))
@@ -492,7 +457,6 @@ public class DealConversionService {
         roles.findByOpportunityIdOrderById(dossier.getOpportunityId()).stream()
                 .filter(r -> !r.getId().equals(main.getId()))
                 .filter(r -> r.getContactId().equals(chosen.getId()))
-                .filter(r -> r.getRole().equals(main.getRole()))
                 .forEach(roles::delete);
         roles.flush();
         main.setContactId(chosen.getId());
@@ -820,13 +784,11 @@ public class DealConversionService {
                 || !customerContacts.findByContactIdOrderById(contactId).isEmpty();
     }
 
-    private ContactOpportunityEntity link(
-            String orgId, Long contactId, Long opportunityId, String role) {
+    private ContactOpportunityEntity link(String orgId, Long contactId, Long opportunityId) {
         ContactOpportunityEntity link = new ContactOpportunityEntity();
         link.setOrgId(orgId);
         link.setContactId(contactId);
         link.setOpportunityId(opportunityId);
-        link.setRole(role);
         return roles.save(link);
     }
 

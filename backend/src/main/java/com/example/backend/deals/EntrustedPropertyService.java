@@ -336,7 +336,6 @@ public class EntrustedPropertyService {
         link.setOrgId(org());
         link.setContactId(contactId);
         link.setOpportunityId(opportunityId);
-        link.setRole("OWNER");
         link.setPropertyOwnerId(ownerId);
         links.saveAndFlush(link);
     }

@@ -1,6 +1,7 @@
 package com.example.backend.invariants;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
@@ -104,13 +105,20 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void clientSpaceMessageOfAnotherAgency() {
         Dossier d = dossier(DossierStatus.QUALIFIED);
-        jdbc.update(
-                "INSERT INTO client_secure_message (org_id, dossier_id, from_client,"
-                        + " encrypted_content, created_at) VALUES (?, ?, TRUE, 'x', ?)",
-                OTHER,
-                d.getId(),
-                now);
-        assertThat(violated()).contains("espace-client-meme-agence");
+        // La base refuse elle-même ce lien depuis V236.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO client_secure_message (org_id, dossier_id,"
+                                            + " from_client, encrypted_content, created_at) VALUES"
+                                            + " (?, ?, TRUE, 'x', ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_client_secure_message_dossier"));
     }
 
     @Test
@@ -118,7 +126,7 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         Dossier d = dossier(DossierStatus.QUALIFIED);
         jdbc.update(
                 "INSERT INTO client_appointment_request (org_id, dossier_id, proposed_start_time,"
-                        + " proposed_end_time, status, created_at) VALUES (?, ?, ?, ?, 'ACCEPTED', ?)",
+                    + " proposed_end_time, status, created_at) VALUES (?, ?, ?, ?, 'ACCEPTED', ?)",
                 ORG,
                 d.getId(),
                 now,
@@ -146,16 +154,23 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void closingConditionOfAnotherAgency() {
         Dossier d = dossier(DossierStatus.APPOINTMENT);
-        jdbc.update(
-                "INSERT INTO closing_condition (org_id, dossier_id, code, label, party, status,"
-                        + " position, remind_client, reminder_count, created_at, updated_at)"
-                        + " VALUES (?, ?, 'CREDIT', 'Crédit', 'BUYER', 'PENDING', 0, FALSE, 0, ?,"
-                        + " ?)",
-                OTHER,
-                d.getId(),
-                now,
-                now);
-        assertThat(violated()).contains("condition-suspensive-meme-agence");
+        // La base refuse elle-même ce lien depuis V236.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO closing_condition (org_id, dossier_id, code,"
+                                            + " label, party, status, position, remind_client,"
+                                            + " reminder_count, created_at, updated_at) VALUES (?,"
+                                            + " ?, 'CREDIT', 'Crédit', 'BUYER', 'PENDING', 0,"
+                                            + " FALSE, 0, ?, ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_closing_condition_dossier"));
     }
 
     @Test

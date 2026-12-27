@@ -1,0 +1,116 @@
+package com.example.backend.listingimport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.backend.annotation.BackendE2ETest;
+import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.support.AgencyStates;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** Import de contacts seuls ({@code /api/v1/contacts/import}) : aucun dossier, aucune fusion. */
+@BackendE2ETest
+class ContactImportBackendE2ETest extends BaseBackendE2ETest {
+
+    private static final String A = "ORG-CIMPORT-A";
+    private static final String B = "ORG-CIMPORT-B";
+    private static final String MAPPING = "{\"NAME\":0,\"PHONE\":1,\"EMAIL\":2}";
+    private static final String CSV =
+            "Nom;Téléphone;E-mail\n"
+                    + "Nadia Bennis;0661 00 00 01;NADIA@exemple.ma\n"
+                    + "nadia bennis;0661000001;\n"
+                    + "Karim Bennis;0661000001;\n"
+                    + "Sans coordonnées;;\n"
+                    + ";0661000009;\n"
+                    + "Mauvais numéro;12;\n";
+
+    @Autowired private AgencyStates agencies;
+    @Autowired private JdbcTemplate jdbc;
+    @PersistenceContext private EntityManager entityManager;
+
+    private ResultActions send(String path, String org, String role, String mapping)
+            throws Exception {
+        var request =
+                (path.isEmpty()
+                                ? multipart("/api/v1/contacts/import")
+                                : multipart("/api/v1/contacts/import/preview"))
+                        .file(
+                                new MockMultipartFile(
+                                        "file",
+                                        "contacts.csv",
+                                        "text/csv",
+                                        CSV.getBytes(StandardCharsets.UTF_8)));
+        if (mapping != null) {
+            request.param("mapping", mapping);
+        }
+        ResultActions result =
+                mockMvc.perform(
+                        request.header(TENANT_HEADER, org)
+                                .with(asUser(org, role.toLowerCase() + "-" + org, role)));
+        entityManager.flush();
+        return result;
+    }
+
+    private int count(String table, String org) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM " + table + " WHERE org_id = ?", Integer.class, org);
+    }
+
+    @Test
+    void previewProposesTheColumns_andWritesNothing() throws Exception {
+        send("/preview", A, "AGENT", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRows").value(6))
+                .andExpect(jsonPath("$.columns[0].suggestedField").value("NAME"))
+                .andExpect(jsonPath("$.columns[1].suggestedField").value("PHONE"))
+                .andExpect(jsonPath("$.columns[2].suggestedField").value("EMAIL"));
+        assertThat(count("contact", A)).isZero();
+    }
+
+    @Test
+    void contactsAreCreatedOnce_withoutDossierNorConsent() throws Exception {
+        send("", A, "AGENT", MAPPING)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRows").value(6))
+                .andExpect(jsonPath("$.created").value(2))
+                .andExpect(jsonPath("$.alreadyKnown").value(1))
+                .andExpect(jsonPath("$.warnings.length()").value(1))
+                .andExpect(jsonPath("$.errors.length()").value(3));
+        assertThat(count("contact", A)).isEqualTo(2);
+        assertThat(count("dossier", A)).isZero();
+        assertThat(count("consentement", A)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT phone FROM contact WHERE org_id = ? AND display_name ="
+                                        + " 'Nadia Bennis'",
+                                String.class,
+                                A))
+                .isEqualTo("+212661000001");
+
+        // Même fichier renvoyé : plus rien à créer. Une autre agence a ses propres contacts.
+        send("", A, "AGENT", MAPPING)
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.alreadyKnown").value(3));
+        send("", B, "AGENT", MAPPING).andExpect(jsonPath("$.created").value(2));
+        assertThat(count("contact", A)).isEqualTo(2);
+    }
+
+    @Test
+    void incompleteMapping_accountantAndReadOnlyAgency_areRefused() throws Exception {
+        send("", A, "AGENT", "{\"NAME\":0}").andExpect(status().isBadRequest());
+        send("", A, "AGENT", "{\"INCONNU\":0}").andExpect(status().isBadRequest());
+        send("", A, "ACCOUNTANT", MAPPING).andExpect(status().isForbidden());
+        agencies.readOnly(A);
+        send("", A, "AGENT", MAPPING).andExpect(status().isPaymentRequired());
+        assertThat(count("contact", A)).isZero();
+    }
+}

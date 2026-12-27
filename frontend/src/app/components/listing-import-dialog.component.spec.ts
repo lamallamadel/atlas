@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of, throwError } from 'rxjs';
 import { ListingImportDialogComponent } from './listing-import-dialog.component';
 import {
@@ -59,6 +59,33 @@ describe('ListingImportDialogComponent', () => {
     fixture = TestBed.createComponent(ListingImportDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('importe des contacts seuls, avec un nom et un moyen de les joindre', async () => {
+    const importContacts = vi.fn(() => of({ ...RESULT, listingsCreated: 2, skippedDuplicates: 1 }));
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ListingImportDialogComponent],
+      providers: [
+        { provide: ListingImportApiService, useValue: { ...api, importContacts } },
+        { provide: DsToastService, useValue: toast },
+        { provide: DialogRef, useValue: { close } },
+        { provide: DIALOG_DATA, useValue: { contacts: true } }
+      ]
+    }).compileComponents();
+    const f = TestBed.createComponent(ListingImportDialogComponent);
+    f.detectChanges();
+    expect(text(f.nativeElement)).toContain('Importer des contacts');
+    expect(text(f.nativeElement)).not.toContain('brouillon');
+    f.componentInstance.choose(new File(['x'], 'contacts.csv'));
+    f.componentInstance.columnField = ['NAME', '', ''];
+    expect(f.componentInstance.missingRequired()).toEqual(['Téléphone ou e-mail']);
+    f.componentInstance.columnField = ['NAME', 'PHONE', ''];
+    f.componentInstance.startImport();
+    expect(importContacts).toHaveBeenCalledWith(expect.any(File), { NAME: 0, PHONE: 1 });
+    f.detectChanges();
+    expect(text(f.nativeElement)).toContain('2 contact(s) ajouté(s)');
+    expect(text(f.nativeElement)).toContain('1 personne(s) déjà connue(s)');
   });
 
   it('explique ce que fait l’import avant le choix du fichier', () => {

@@ -3,8 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsFilterOption, DsRadioGroupComponent, DsRadioOption, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent } from '../../design-system';
+import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsFilterOption, DsRadioGroupComponent, DsDialogService, DsRadioOption, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent } from '../../design-system';
 import { Company, Contact, Customer, DealKind, DealState, Lead, Opportunity, PeopleApiService, PeoplePage } from '../../services/people-api.service';
+import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { WriteActionDirective } from '../../directives/write-action.directive';
+import { ListingImportResult } from '../../services/listing-import-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
 import { statusLabel } from '../../utils/activity-view';
 import { ACCOUNT_KIND, ACCOUNT_STATUS, DEAL_KIND, contactName } from '../../utils/people-view';
@@ -25,11 +28,17 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
   selector: 'app-contacts',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsRadioGroupComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent],
+  imports: [FormsModule, RouterLink, DsRadioGroupComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Immobilier" titleBefore="Vos" titleAccent="contacts" [count]="count()"
-        description="Les leads à qualifier, les affaires en cours, les personnes de vos dossiers et les clients pour qui l’agence a conclu une affaire."></ds-page-header>
+        description="Les leads à qualifier, les affaires en cours, les personnes de vos dossiers et les clients pour qui l’agence a conclu une affaire.">
+        <ng-container slot="actions">
+          @if (tab() === 'contacts') {
+            <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImport()">Importer</ds-button>
+          }
+        </ng-container>
+      </ds-page-header>
       <ds-filter-bar label="des contacts" [filters]="tabs" [activeFilter]="tab()" [searchValue]="q()"
         [searchPlaceholder]="tab() === 'societes' ? 'Nom ou ICE' : tab() === 'clients' ? 'Nom du client' : tab() === 'opportunites' ? 'Nom ou téléphone' : 'Nom, téléphone ou e-mail'"
         (filterChange)="go({ onglet: $event === 'contacts' ? null : $event, q: null, page: null, etat: null, type: null })" (searchChange)="typed.next($event)"></ds-filter-bar>
@@ -44,7 +53,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       } @else if (loading()) {
         <ds-skeleton variant="rect" height="160px"></ds-skeleton>
       } @else if (!total()) {
-        <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : tab() === 'societes' ? 'Aucune société pour l’instant : ajoutez-en une depuis la fiche d’un contact.' : tab() === 'opportunites' ? 'Aucune opportunité ici : une opportunité apparaît quand un lead est qualifié ou qu’un mandat avance.' : tab() === 'leads' ? 'Aucun lead à qualifier.' : tab() === 'clients' ? 'Aucun client pour l’instant : un client apparaît quand une affaire est gagnée ou un mandat signé.' : 'Aucun contact pour l’instant : un contact apparaît quand un dossier est qualifié.' }}</p>
+        <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : tab() === 'societes' ? 'Aucune société pour l’instant : ajoutez-en une depuis la fiche d’un contact.' : tab() === 'opportunites' ? 'Aucune opportunité ici : une opportunité apparaît quand un lead est qualifié ou qu’un mandat avance.' : tab() === 'leads' ? 'Aucun lead à qualifier.' : tab() === 'clients' ? 'Aucun client pour l’instant : un client apparaît quand une affaire est gagnée ou un mandat signé.' : 'Aucun contact pour l’instant : un contact apparaît quand un dossier est qualifié ou que vous importez un fichier.' }}</p>
       } @else {
         <ds-card [pad]="true">
           @if (tab() === 'leads') {
@@ -103,6 +112,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
 })
 export class ContactsComponent {
   private readonly api = inject(PeopleApiService);
+  private readonly dialog = inject(DsDialogService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -170,6 +180,12 @@ export class ContactsComponent {
     else if (this.tab() === 'opportunites') this.api.opportunities(this.q(), STATES[this.state()], KINDS[this.kind()] ?? null, this.page()).subscribe(done<Opportunity>((l) => this.opportunities.set(l)));
     else if (this.tab() === 'leads') this.api.leads(this.q(), this.page()).subscribe(done<Lead>((l) => this.leads.set(l)));
     else this.api.contacts(this.q(), this.page()).subscribe(done<Contact>((l) => this.contacts.set(l)));
+  }
+
+  /** Import de contacts seuls : la liste est relue si des personnes ont été ajoutées. */
+  openImport(): void {
+    this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { contacts: true } })
+      .closed.subscribe((r) => { if (r?.listingsCreated) this.load(); });
   }
 
   leadDetails(l: Lead): string {

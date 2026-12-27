@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
@@ -58,6 +58,9 @@ export class ListingImportDialogComponent {
   private readonly toast = inject(DsToastService);
   readonly dialogRef = inject<DialogRef<ListingImportResult | null>>(DialogRef);
 
+  /** Même fenêtre pour les contacts seuls ({ contacts: true }) : ni transaction ni brouillon. */
+  readonly contacts = inject<{ contacts?: boolean } | null>(DIALOG_DATA, { optional: true })?.contacts === true;
+
   file: File | null = null;
   preview: ListingImportPreview | null = null;
   result: ListingImportResult | null = null;
@@ -114,7 +117,7 @@ export class ListingImportDialogComponent {
     }
     this.file = chosen;
     this.busy = true;
-    this.api.preview(chosen).subscribe({
+    this.api.preview(chosen, this.contacts).subscribe({
       next: preview => {
         this.busy = false;
         this.preview = preview;
@@ -148,6 +151,12 @@ export class ListingImportDialogComponent {
 
   missingRequired(): string[] {
     const chosen = new Set(this.columnField.filter(Boolean));
+    if (this.contacts) {
+      return [
+        ...(chosen.has('NAME') || chosen.has('LAST_NAME') ? [] : ['Nom']),
+        ...(chosen.has('PHONE') || chosen.has('EMAIL') ? [] : ['Téléphone ou e-mail'])
+      ];
+    }
     return (this.preview?.fields ?? []).filter(f => f.required && !chosen.has(f.key)).map(f => f.label);
   }
 
@@ -163,7 +172,10 @@ export class ListingImportDialogComponent {
   startImport(): void {
     if (!this.file || !this.canImport()) return;
     this.busy = true;
-    this.api.importListings(this.file, this.mapping(), this.defaultType).subscribe({
+    const sent = this.contacts
+      ? this.api.importContacts(this.file, this.mapping())
+      : this.api.importListings(this.file, this.mapping(), this.defaultType);
+    sent.subscribe({
       next: result => {
         this.busy = false;
         this.result = result;

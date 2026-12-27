@@ -35,7 +35,8 @@ public class ListingImportController {
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @Operation(
             summary =
-                    "Lire le fichier et proposer une correspondance des colonnes (rien n'est écrit)")
+                    "Lire le fichier et proposer une correspondance des colonnes (rien n'est"
+                        + " écrit)")
     public ResponseEntity<ListingImportPreview> preview(@RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(service.preview(file.getOriginalFilename(), bytes(file)));
     }
@@ -96,7 +97,7 @@ public class ListingImportController {
         };
     }
 
-    private static byte[] bytes(MultipartFile file) {
+    static byte[] bytes(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Le fichier est vide.");
         }

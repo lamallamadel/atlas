@@ -736,6 +736,13 @@ public class DossierService {
             throw new EntityNotFoundException("Dossier not found with id: " + id);
         }
 
+        if (dossierRepository.countProofs(id) > 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "DOSSIER_HAS_PROOFS: ce dossier porte une facture d'honoraires, un mandat ou un"
+                            + " parrainage. Il ne peut pas être supprimé.");
+        }
+
         List<Long> people = deals == null ? List.of() : deals.partyContacts(id);
         if (deals != null) {
             deals.keepProofs(id);

@@ -13,7 +13,10 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Filter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-/** Contact d'une affaire, avec son rôle (ADR 0015). */
+/**
+ * Personne principale d'une affaire (première ligne) et propriétaires de son bien. Le rôle d'un
+ * contact et son historique ne sont écrits que dans {@code partie_prenante}.
+ */
 @Entity
 @Table(name = "contact_opportunity")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
@@ -33,9 +36,6 @@ public class ContactOpportunityEntity extends BaseEntity {
 
     @Column(name = "opportunity_id", nullable = false)
     private Long opportunityId;
-
-    @Column(name = "role", nullable = false, length = 50)
-    private String role;
 
     /** Ligne du bien où sa quote-part est écrite ; propriétaires seulement. */
     @Column(name = "property_owner_id")
@@ -67,13 +67,5 @@ public class ContactOpportunityEntity extends BaseEntity {
 
     public void setOpportunityId(Long opportunityId) {
         this.opportunityId = opportunityId;
-    }
-
-    public String getRole() {
-        return role;
-    }
-
-    public void setRole(String role) {
-        this.role = role;
     }
 }

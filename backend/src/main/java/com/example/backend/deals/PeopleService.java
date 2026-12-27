@@ -401,10 +401,18 @@ public class PeopleService {
                 !links.isEmpty()
                         ? links.get(0).getContactId()
                         : lead == null ? d.getContactId() : lead.getContactId();
+        // Copropriétaires du bien, puis rôles en cours du dossier : chaque personne et rôle une
+        // fois.
+        Set<Map.Entry<Long, String>> others = new java.util.LinkedHashSet<>();
+        links.stream().skip(1).forEach(l -> others.add(Map.entry(l.getContactId(), "OWNER")));
+        if (d.getOpportunityId() != null) {
+            parties.findByDossierId(d.getId()).stream()
+                    .filter(p -> p.getContactId() != null && !p.getContactId().equals(mainId))
+                    .forEach(p -> others.add(Map.entry(p.getContactId(), p.getRole().name())));
+        }
         Map<Long, ContactEntity> known =
                 contacts
-                        .findAllById(
-                                links.stream().map(ContactOpportunityEntity::getContactId).toList())
+                        .findAllById(others.stream().map(Map.Entry::getKey).distinct().toList())
                         .stream()
                         .collect(Collectors.toMap(ContactEntity::getId, Function.identity()));
         ContactEntity main = mainId == null ? null : contacts.findById(mainId).orElse(null);
@@ -431,14 +439,9 @@ public class PeopleService {
                                 .map(OpportunityEntity::getKind)
                                 .orElse(null),
                 main == null ? null : ContactView.of(main),
-                links.stream()
-                        .skip(1)
-                        .filter(l -> known.containsKey(l.getContactId()))
-                        .map(
-                                l ->
-                                        new RoleView(
-                                                ContactView.of(known.get(l.getContactId())),
-                                                l.getRole()))
+                others.stream()
+                        .filter(o -> known.containsKey(o.getKey()))
+                        .map(o -> new RoleView(ContactView.of(known.get(o.getKey())), o.getValue()))
                         .toList(),
                 d.getOpportunityId() == null
                         ? List.of()

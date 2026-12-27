@@ -31,12 +31,6 @@ public class ClientAuthToken {
     @Column(name = "co_holder", nullable = false)
     private boolean coHolder;
 
-    @Column(name = "client_email", length = 255)
-    private String clientEmail;
-
-    @Column(name = "client_phone", length = 50)
-    private String clientPhone;
-
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
@@ -116,22 +110,6 @@ public class ClientAuthToken {
 
     public void setDossierId(Long dossierId) {
         this.dossierId = dossierId;
-    }
-
-    public String getClientEmail() {
-        return clientEmail;
-    }
-
-    public void setClientEmail(String clientEmail) {
-        this.clientEmail = clientEmail;
-    }
-
-    public String getClientPhone() {
-        return clientPhone;
-    }
-
-    public void setClientPhone(String clientPhone) {
-        this.clientPhone = clientPhone;
     }
 
     public LocalDateTime getExpiresAt() {
