@@ -20,6 +20,8 @@ test('administrateur : accueil d’Atlas IA, tâche en retard, compétence coup�
     await page.goto('/pro/dashboard');
     await page.getByRole('navigation', { name: 'Navigation principale', exact: true }).getByRole('link', { name: 'Atlas IA' }).click();
     await expect(page).toHaveURL(/\/pro\/assistant$/);
+    // L'accueil du CRM salue aussi par le prénom : on attend qu'il ait quitté la page.
+    await expect(page.locator('app-dashboard')).toHaveCount(0);
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name: /Bonjour/ })).toBeVisible();
     const jour = page.getByRole('region', { name: 'À traiter aujourd’hui' });
     await expect(jour.getByRole('heading', { name: '1 tâche en retard' })).toBeVisible();
