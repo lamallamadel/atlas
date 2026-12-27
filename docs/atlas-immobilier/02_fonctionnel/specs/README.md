@@ -7,7 +7,7 @@ Une spec par domaine, sur le gabarit `docs/atlas-immobilier/_gabarits/spec_fonct
 | SF-01 [Portail public](SF-01_portail_public.md) | Recherche, fiches, contact, visites, alertes, prix, vérification | AS-IS | Visible |
 | SF-02 [Vitrine B2B](SF-02_vitrine_b2b.md) | Site `/biz`, tarifs, démo | AS-IS | Visible |
 | SF-03 [Dossiers et CRM](SF-03_dossiers_crm.md) | Lead, contact, société, campagne, opportunité, client, compte, bien et dossier ; workflow, conversion, rôles, imports et import guidé, « mes dossiers », consentement | AS-IS + TO-BE (brouillon, décisions du 2026-12-27 prises ; import guidé à construire) | Visible |
-| SF-04 [Pipeline démo B2B](SF-04_pipeline_demo_b2b.md) | Demande de démo de la vitrine, pipeline `CRM_LEAD_B2B_DEMO`, écran « Demandes de démo » | AS-IS (brouillon, questions ouvertes) | Interne |
+| SF-04 [Pipeline démo B2B](SF-04_pipeline_demo_b2b.md) | Demande de démo de la vitrine, pipeline `CRM_LEAD_B2B_DEMO`, écran « Demandes de démo » | AS-IS + TO-BE (brouillon, décisions du 2026-12-27) | Interne |
 | SF-05 [Publication des annonces](SF-05_publication_annonces.md) | Cycle de vie, qualité, import, diffusion | AS-IS | Visible |
 | SF-06 [Propriétaire et bourse aux mandats](SF-06_proprietaire_bourse_mandats.md) | Parcours UC-P1 à UC-P9 | AS-IS + TO-BE | Visible |
 | SF-07 [Document et signature du mandat](SF-07_mandat_signature.md) | Signature électronique simple | AS-IS | Bloquée en production (juriste) |
