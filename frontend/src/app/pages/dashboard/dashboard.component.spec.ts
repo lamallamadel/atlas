@@ -202,5 +202,18 @@ describe('DashboardComponent', () => {
     const waiting = Array.from(el.querySelectorAll('.waiting-list__item')).map(e => text(e));
     expect(waiting[0]).toContain('Imane');
     expect(waiting[0]).toContain('personne ne s’en occupe');
+    expect(el.querySelector('.waiting-list__item .waiting-list__icon')).not.toBeNull();
+  });
+
+  it('dessine la courbe des cartes et mène à tous les dossiers', () => {
+    trends['nouveauxDossiers'] = { currentValue: 3, previousValue: 1, percentageChange: 200, series: [0, 1, 0, 2, 0, 0, 1] };
+    component.loadKpis();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.kpiCards.nouveauxDossiers.series).toEqual([0, 1, 0, 2, 0, 0, 1]);
+    expect(el.querySelectorAll('.ds-kpi__spark').length).toBeGreaterThan(0);
+    const all = Array.from(el.querySelectorAll('a')).find(a => text(a).includes('Voir tous les dossiers'));
+    expect(all?.getAttribute('href')).toBe('/pro/dossiers');
+    expect(el.querySelector('[aria-label="Exporter les derniers dossiers en CSV"]')).not.toBeNull();
   });
 });

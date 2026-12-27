@@ -25,14 +25,21 @@ import org.springframework.transaction.annotation.Transactional;
  *       heure). Sans dossier sur la période précédente, pas de pourcentage.
  * </ul>
  *
- * Les requêtes passent par les filtres Hibernate : un agent limité à ses dossiers ne voit que les
- * siens.
+ * Chaque carte porte aussi une courbe de sept valeurs ({@link #POINTS}), sur la période ou au moins
+ * sur sept jours : dossiers arrivés pour « Nouveaux dossiers », et pour les deux stocks, la date
+ * d'arrivée de ce qui y est encore (annonces publiées, dossiers encore nouveaux).
+ *
+ * <p>Les requêtes passent par les filtres Hibernate : un agent limité à ses dossiers ne voit que
+ * les siens.
  */
 @Service
 public class DashboardKpiService {
 
     /** Statut des dossiers « à traiter » : nouveaux, pas encore pris en charge. */
     public static final DossierStatus A_TRAITER = DossierStatus.NEW;
+
+    /** Nombre de points de la courbe de chaque carte. */
+    static final int POINTS = 7;
 
     private final AnnonceRepository annonceRepository;
     private final DossierRepository dossierRepository;
@@ -49,12 +56,27 @@ public class DashboardKpiService {
         Map<String, TrendData> trends = new LinkedHashMap<>();
 
         long publiees = nz(annonceRepository.countByStatusAndOrgId(AnnonceStatus.PUBLISHED, orgId));
-        trends.put("annoncesPubliees", new TrendData(publiees, publiees, null));
+        LocalDateTime now = LocalDateTime.now();
+        List<LocalDateTime> edges = edges(period, now);
+        trends.put(
+                "annoncesPubliees",
+                withSeries(
+                        new TrendData(publiees, publiees, null),
+                        edges,
+                        (from, to) ->
+                                annonceRepository.countByStatusCreatedBetween(
+                                        AnnonceStatus.PUBLISHED, orgId, from, to)));
 
         long aTraiter = nz(dossierRepository.countByStatusInAndOrgId(List.of(A_TRAITER), orgId));
-        trends.put("dossiersATraiter", new TrendData(aTraiter, aTraiter, null));
+        trends.put(
+                "dossiersATraiter",
+                withSeries(
+                        new TrendData(aTraiter, aTraiter, null),
+                        edges,
+                        (from, to) ->
+                                dossierRepository.countCreatedBetweenWithStatus(
+                                        orgId, List.of(A_TRAITER), from, to)));
 
-        LocalDateTime now = LocalDateTime.now();
         LocalDateTime start = startOf(period, now);
         Duration length = lengthOf(period);
         long current = dossierRepository.countCreatedBetween(orgId, start, now);
@@ -63,8 +85,41 @@ public class DashboardKpiService {
                         orgId, start.minus(length), now.minus(length));
         trends.put(
                 "nouveauxDossiers",
-                new TrendData(current, previous, percentageChange(current, previous)));
+                withSeries(
+                        new TrendData(current, previous, percentageChange(current, previous)),
+                        edges,
+                        (from, to) -> dossierRepository.countCreatedBetween(orgId, from, to)));
         return trends;
+    }
+
+    /**
+     * Bornes des {@link #POINTS} tranches de la courbe : la période, ou sept jours au moins (une
+     * courbe d'aujourd'hui seul n'aurait qu'un point utile), découpée en parts égales jusqu'à
+     * maintenant.
+     */
+    static List<LocalDateTime> edges(String period, LocalDateTime now) {
+        Duration window =
+                lengthOf(period).compareTo(Duration.ofDays(7)) < 0
+                        ? Duration.ofDays(7)
+                        : lengthOf(period);
+        Duration step = window.dividedBy(POINTS);
+        List<LocalDateTime> edges = new java.util.ArrayList<>(POINTS + 1);
+        for (int i = POINTS; i >= 0; i--) {
+            edges.add(now.minus(step.multipliedBy(i)));
+        }
+        return edges;
+    }
+
+    private static TrendData withSeries(
+            TrendData data,
+            List<LocalDateTime> edges,
+            java.util.function.BiFunction<LocalDateTime, LocalDateTime, Long> count) {
+        List<Long> series = new java.util.ArrayList<>(edges.size() - 1);
+        for (int i = 0; i + 1 < edges.size(); i++) {
+            series.add(nz(count.apply(edges.get(i), edges.get(i + 1))));
+        }
+        data.setSeries(series);
+        return data;
     }
 
     private static long nz(Long value) {

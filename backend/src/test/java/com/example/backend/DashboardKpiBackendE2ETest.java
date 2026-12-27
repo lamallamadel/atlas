@@ -142,6 +142,31 @@ public class DashboardKpiBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void eachCard_hasASevenPointCurve_oldestFirst() throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        dossier(ORG_ID_1, DossierStatus.NEW, now.minusHours(12));
+        dossier(ORG_ID_1, DossierStatus.WON, now.minusHours(60));
+        dossier(ORG_ID_1, DossierStatus.LOST, now.minusHours(132));
+        dossier(ORG_ID_1, DossierStatus.NEW, now.minusDays(20));
+        annonce(ORG_ID_1, AnnonceStatus.PUBLISHED, now.minusHours(36));
+        annonce(ORG_ID_1, AnnonceStatus.DRAFT, now.minusHours(36));
+
+        mockMvc.perform(withTenantHeaders(get(BASE_URL), ORG_ID_1).param("period", "LAST_7_DAYS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nouveauxDossiers.series.length()").value(7))
+                .andExpect(jsonPath("$.nouveauxDossiers.series[1]").value(1))
+                .andExpect(jsonPath("$.nouveauxDossiers.series[4]").value(1))
+                .andExpect(jsonPath("$.nouveauxDossiers.series[6]").value(1))
+                .andExpect(jsonPath("$.dossiersATraiter.series[6]").value(1))
+                .andExpect(jsonPath("$.dossiersATraiter.series[4]").value(0))
+                .andExpect(jsonPath("$.annoncesPubliees.series[5]").value(1));
+        // Aujourd'hui seul : la courbe couvre quand même sept jours.
+        mockMvc.perform(withTenantHeaders(get(BASE_URL), ORG_ID_1).param("period", "TODAY"))
+                .andExpect(jsonPath("$.nouveauxDossiers.series.length()").value(7))
+                .andExpect(jsonPath("$.nouveauxDossiers.series[1]").value(1));
+    }
+
+    @Test
     void nouveauxDossiers_today_comparedWithYesterdayAtTheSameHour() throws Exception {
         LocalDateTime now = LocalDateTime.now();
         dossier(ORG_ID_1, DossierStatus.NEW, now.minusSeconds(1));

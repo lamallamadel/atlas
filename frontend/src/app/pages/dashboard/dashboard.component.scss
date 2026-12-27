@@ -52,7 +52,9 @@
 
 .dash-section__actions {
   display: flex;
-  gap: var(--ds-space-1);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
 }
 
 .dash-right-col {
@@ -64,23 +66,6 @@
 .dash-panel ds-card {
   display: block;
   width: 100%;
-}
-
-/* ── Boutons icône export ── */
-.dash-icon-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--ds-divider);
-  border-radius: var(--ds-radius-sm);
-  background: transparent;
-  color: var(--ds-text-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background var(--ds-transition-fast), color var(--ds-transition-fast);
-  &:hover { background: var(--ds-surface-offset); color: var(--ds-text); }
-  &:disabled { opacity: 0.4; cursor: not-allowed; }
 }
 
 .dash-link {
@@ -244,3 +229,16 @@
 @media (prefers-reduced-motion: reduce) {
   .annonce-row { transition: none !important; }
 }
+
+.waiting-list__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ds-marine-hl);
+  color: var(--ds-marine-light);
+}
+.waiting-list__icon--silent { background: var(--ds-warning-hl); color: var(--ds-warning); }

@@ -13,6 +13,8 @@ export interface TrendData {
   currentValue: number;
   previousValue: number;
   percentageChange: number | null;
+  /** Courbe de la carte : sept valeurs, de la plus ancienne à la plus récente. */
+  series?: number[] | null;
 }
 
 export interface TrendsResponse {

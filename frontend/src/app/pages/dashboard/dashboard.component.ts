@@ -23,6 +23,7 @@ import { DsEmptyStateComponent }   from '../../design-system/primitives/ds-empty
 import { DsSkeletonComponent }     from '../../design-system/primitives/ds-skeleton/ds-skeleton.component';
 import { DsCardComponent }           from '../../design-system/primitives/ds-card/ds-card.component';
 import { DsButtonComponent }         from '../../design-system/primitives/ds-button/ds-button.component';
+import { DsIconComponent }           from '../../design-system/icons/ds-icon.component';
 import { AccountApiService } from '../../services/account-api.service';
 import { BuyerInboxApiService, DayAppointment, DayClient, waitingCount } from '../../services/buyer-inbox-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
@@ -43,6 +44,8 @@ interface KpiCard {
   /** Évolution en %, ou null quand il n'y a rien à comparer (stocks, période précédente vide). */
   trendValue: number | null;
   trend: string;
+  /** Courbe sous le chiffre ; null tant qu'elle n'est pas chargée. */
+  series: number[] | null;
 }
 
 /** Libellés des statuts de dossier, comme dans la liste des dossiers. */
@@ -66,7 +69,7 @@ const PERIOD_DESCRIPTIONS: Record<string, string> = {
       AsyncPipe, DatePipe, RouterLink,
       PageHeaderComponent, KpiCardComponent, FilterBarComponent,
       DsAvatarComponent, DsBadgeComponent, DsEmptyStateComponent, DsSkeletonComponent,
-      DsCardComponent, DsButtonComponent,
+      DsCardComponent, DsButtonComponent, DsIconComponent,
     ]
 })
 export class DashboardComponent implements OnInit, OnDestroy {
@@ -135,7 +138,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   /** Journée de l'agent, lue sur la page Relances : rendez-vous et clients qui attendent. */
   loadingDay = false;
   todayAppointments: DayAppointment[] = [];
-  waitingClients: { client: DayClient; reason: string }[] = [];
+  waitingClients: { client: DayClient; kind: 'new' | 'silent'; reason: string }[] = [];
   waitingTotal = 0;
 
   constructor(
@@ -150,7 +153,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ) { }
 
   private card(title: string, description: string): KpiCard {
-    return { title, description, value: 0, displayValue: 0, loading: true, error: '', trendValue: null, trend: '' };
+    return { title, description, value: 0, displayValue: 0, loading: true, error: '', trendValue: null, trend: '', series: null };
   }
 
   ngOnInit(): void {
@@ -229,8 +232,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         const day = this.today.toLocaleDateString('sv-SE');
         this.todayAppointments = (r.appointments ?? []).filter((a) => a.startTime.slice(0, 10) === day);
         this.waitingClients = [
-          ...(r.unanswered ?? []).map((client) => ({ client, reason: client.unassigned ? 'Nouveau, personne ne s’en occupe' : 'Nouveau, pas encore appelé' })),
-          ...(r.silent ?? []).map((client) => ({ client, reason: 'Sans nouvelles depuis 3 jours' })),
+          ...(r.unanswered ?? []).map((client) => ({ client, kind: 'new' as const, reason: client.unassigned ? 'Nouveau, personne ne s’en occupe' : 'Nouveau, pas encore appelé' })),
+          ...(r.silent ?? []).map((client) => ({ client, kind: 'silent' as const, reason: 'Sans nouvelles depuis 3 jours' })),
         ].slice(0, 4);
         this.waitingTotal = waitingCount(r.counts);
         this.loadingDay = false;
@@ -270,6 +273,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
             continue;
           }
           card.value = data.currentValue;
+          card.series = data.series && data.series.length > 1 ? data.series : null;
           // Les stocks n'ont pas d'évolution ; une période précédente vide non plus.
           card.trendValue = key === 'nouveauxDossiers' ? data.percentageChange : null;
           card.trend = card.trendValue == null ? '' : this.formatTrend(card.trendValue);
