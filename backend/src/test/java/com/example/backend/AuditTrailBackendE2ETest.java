@@ -1,6 +1,7 @@
 package com.example.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -310,14 +311,27 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
         AppointmentResponse appointment = appointmentService.create(createRequest);
 
         List<AuditEventEntity> createEvents = auditEventRepository.findAll();
-        assertThat(createEvents).hasSize(1);
-        assertThat(createEvents.get(0).getEntityType()).isEqualTo(AuditEntityType.APPOINTMENT);
-        assertThat(createEvents.get(0).getEntityId()).isEqualTo(appointment.getId());
-        assertThat(createEvents.get(0).getAction()).isEqualTo(AuditAction.CREATED);
+        // Le rendez-vous, et le dossier qu'il fait passer à « Visite planifiée ».
+        assertThat(createEvents)
+                .extracting(
+                        AuditEventEntity::getEntityType,
+                        AuditEventEntity::getEntityId,
+                        AuditEventEntity::getAction)
+                .containsExactlyInAnyOrder(
+                        tuple(
+                                AuditEntityType.APPOINTMENT,
+                                appointment.getId(),
+                                AuditAction.CREATED),
+                        tuple(AuditEntityType.DOSSIER, dossier.getId(), AuditAction.UPDATED));
+        AuditEventEntity appointmentCreated =
+                createEvents.stream()
+                        .filter(e -> e.getEntityType() == AuditEntityType.APPOINTMENT)
+                        .findFirst()
+                        .orElseThrow();
 
         @SuppressWarnings("unchecked")
         Map<String, Object> afterData =
-                (Map<String, Object>) createEvents.get(0).getDiff().get("after");
+                (Map<String, Object>) appointmentCreated.getDiff().get("after");
         assertThat(afterData.get("location")).isEqualTo("123 Main Street");
         assertThat(afterData.get("status")).isEqualTo("SCHEDULED");
 
@@ -647,7 +661,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
                                         ORG_1))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.content").isArray())
-                        .andExpect(jsonPath("$.totalElements").value(4))
+                        // Dont le passage du dossier à « Visite planifiée ».
+                        .andExpect(jsonPath("$.totalElements").value(5))
                         .andReturn();
 
         String content = result.getResponse().getContentAsString();
@@ -1141,7 +1156,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
                                         .param("size", "50"),
                                 ORG_1))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(4))
+                // Dont le passage du dossier à « Visite planifiée ».
+                .andExpect(jsonPath("$.totalElements").value(5))
                 .andExpect(jsonPath("$.content[?(@.entityType == 'DOSSIER')]").exists())
                 .andExpect(jsonPath("$.content[?(@.entityType == 'PARTIE_PRENANTE')]").exists())
                 .andExpect(jsonPath("$.content[?(@.entityType == 'MESSAGE')]").exists())
