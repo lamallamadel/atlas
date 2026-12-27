@@ -26,6 +26,7 @@ import { LastCallComponent } from '../../components/calls/last-call.component';
 import { CallLog } from '../../services/calls-api.service';
 import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
 import { dayLabel, statusLabel as statusName, time } from '../../utils/activity-view';
+import { initials } from '../../utils/people-view';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { CollaborationService, CollaborationEdit } from '../../services/collaboration.service';
@@ -183,6 +184,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { value: 'rendezvous', label: 'Rendez-vous' },
     { value: 'compromis',  label: 'Compromis et documents' },
     { value: 'client',     label: 'Client et accords' },
+    { value: 'espace',     label: 'Espace client' },
     { value: 'activite',   label: 'Activité' },
   ];
   /** Colonne de « Suivi » affichée sur téléphone. */
@@ -221,6 +223,56 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     return `${dayLabel(a.startTime)} à ${time(a.startTime)}`;
   }
 
+  readonly initials = initials;
+
+  /** Ligne sous le nom : numéro du dossier, qui le suit, d'où il vient. */
+  get headMeta(): string {
+    const d = this.dossier;
+    if (!d) return '';
+    const origin = this.sourceLabel(d);
+    return [`Dossier #${d.id}`, d.assignedToName ? `suivi par ${d.assignedToName}` : 'à attribuer', origin ? `vient de ${origin}` : null]
+      .filter(Boolean).join(' · ');
+  }
+
+  /** Titre de la carte des personnes, selon la personne principale du dossier. */
+  get peopleTitle(): string {
+    const type = this.dossier?.caseType ?? '';
+    const who = type.includes('MANDATE') ? 'Propriétaires' : type.includes('RENT') ? 'Locataires' : type.includes('BUY') ? 'Acheteurs' : 'Clients';
+    return `${who} et intervenants`;
+  }
+
+  get peopleCount(): number {
+    return (this.mainClient ? 1 : 0) + (this.dossier?.parties?.length ?? 0);
+  }
+
+  /** Jour court et numéro du jour, pour la pastille du prochain rendez-vous. */
+  appointmentDay(a: AppointmentResponse): { weekday: string; day: string } {
+    const d = new Date(a.startTime);
+    return { weekday: d.toLocaleDateString('fr-FR', { weekday: 'short' }), day: String(d.getDate()) };
+  }
+
+  /** Une ligne par canal et finalité : accordé, refusé, à confirmer ou jamais demandé, avec sa date. */
+  get consentRows(): { key: string; label: string; state: 'granted' | 'denied' | 'pending' | 'none'; text: string; source: string }[] {
+    const rows: { key: string; label: string; state: 'granted' | 'denied' | 'pending' | 'none'; text: string; source: string }[] = [];
+    for (const ch of this.consentChannels) {
+      for (const p of this.consentPurposes) {
+        const c = this.latestConsent(ch, p);
+        const label = `${this.getChannelLabel(ch)} · ${this.consentTypeLabel(p)}`;
+        if (!c) {
+          rows.push({ key: `${ch}-${p}`, label, state: 'none', text: 'jamais demandé', source: '' });
+          continue;
+        }
+        const when = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
+        const confirm = p === 'MARKETING' && this.needsClientConfirmation(ch);
+        const state = confirm || c.status === ConsentementStatus.PENDING ? 'pending'
+          : c.status === ConsentementStatus.GRANTED ? 'granted' : 'denied';
+        const text = confirm ? 'à confirmer par le client' : `${this.getConsentementStatusLabel(c.status).toLowerCase()}${when ? ' le ' + when : ''}`;
+        rows.push({ key: `${ch}-${p}`, label, state, text, source: this.consentSourceLabel(c) });
+      }
+    }
+    return rows;
+  }
+
   get whatsAppConsentLabel(): string {
     const c = this.latestConsent(ConsentementChannel.WHATSAPP, 'TRANSACTIONNEL') ?? this.latestConsent(ConsentementChannel.WHATSAPP, 'MARKETING');
     return c ? this.getConsentementStatusLabel(c.status) : 'Non renseigné';
@@ -244,9 +296,9 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   /** Vue de l'onglet Activité : chronologie lisible ou journal d'audit filtrable. */
   activityView: 'chronologie' | 'historique' = 'chronologie';
 
-  /** Pastille de l'onglet « Client et accords » : messages du client non lus. */
+  /** Pastille de l'onglet « Espace client » : messages du client non lus. */
   setClientSpaceUnread(unread: number): void {
-    const tab = this.dossierTabs.find(t => t.value === 'client');
+    const tab = this.dossierTabs.find(t => t.value === 'espace');
     if (tab && tab.badge !== (unread || undefined)) {
       tab.badge = unread || undefined;
       this.dossierTabs = [...this.dossierTabs];
@@ -289,8 +341,10 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
         break;
       case 'parties':
       case 'consentements':
-      case 'espace-client':
         this.activeTab = 'client';
+        break;
+      case 'espace-client':
+        this.activeTab = 'espace';
         break;
       case 'matching':
         this.pane = 'biens';

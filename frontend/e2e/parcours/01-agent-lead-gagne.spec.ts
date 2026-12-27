@@ -49,7 +49,8 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await rdv.getByRole('textbox', { name: 'Lieu' }).fill('Résidence Malabata, Tanger');
   await rdv.getByRole('button', { name: 'Planifier' }).click();
   await expect(rdv).toBeHidden();
-  await expect(page.getByRole('main').getByText('Résidence Malabata, Tanger')).toBeVisible();
+  // Le lieu figure dans la liste des rendez-vous (et dans le bandeau du prochain rendez-vous).
+  await expect(page.getByTestId('dd-appointments').getByText('Résidence Malabata, Tanger')).toBeVisible();
   await expect(etapeEnCours(page)).toContainText('Visite planifiée');
 
   // 5. Gagné : le bien, le prix, et la visite encore prévue annulée dans le même geste.

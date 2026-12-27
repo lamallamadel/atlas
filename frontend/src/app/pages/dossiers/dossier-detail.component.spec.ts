@@ -474,8 +474,8 @@ describe('DossierDetailComponent', () => {
     });
   });
   describe('onglets regroupés', () => {
-    it('5 onglets, et les anciens noms ouvrent la bonne vue', () => {
-      expect(component.dossierTabs.map(t => t.value)).toEqual(['suivi', 'rendezvous', 'compromis', 'client', 'activite']);
+    it('6 onglets, et les anciens noms ouvrent la bonne vue', () => {
+      expect(component.dossierTabs.map(t => t.value)).toEqual(['suivi', 'rendezvous', 'compromis', 'client', 'espace', 'activite']);
       component.selectTab('messages-sortants');
       expect(component.activeTab).toBe('suivi');
       expect(component.exchangeView).toBe('messages-sortants');
@@ -483,10 +483,33 @@ describe('DossierDetailComponent', () => {
       expect(component.activeTab).toBe('activite');
       expect(component.activityView).toBe('historique');
       for (const [ancien, nouveau] of [['informations', 'suivi'], ['echanges', 'suivi'], ['matching', 'suivi'], ['documents', 'compromis'],
-        ['compromis', 'compromis'], ['parties', 'client'], ['consentements', 'client'], ['espace-client', 'client'], ['rendezvous', 'rendezvous'], ['inconnu', 'suivi']]) {
+        ['compromis', 'compromis'], ['parties', 'client'], ['consentements', 'client'], ['espace-client', 'espace'], ['rendezvous', 'rendezvous'], ['inconnu', 'suivi']]) {
         component.selectTab(ancien);
         expect([ancien, component.activeTab]).toEqual([ancien, nouveau]);
       }
+    });
+
+    it('en-tête : numéro, agent, origine ; titre des personnes selon le dossier', () => {
+      component.dossier = { ...mockDossier, id: 42, assignedToName: 'Salma Idrissi', caseType: 'CRM_LEAD_BUY' };
+      expect(component.headMeta).toContain('Dossier #42 · suivi par Salma Idrissi');
+      expect(component.peopleTitle).toBe('Acheteurs et intervenants');
+      component.dossier = { ...mockDossier, assignedToName: null, caseType: 'CRM_MANDATE_SALE' };
+      expect(component.headMeta).toContain('à attribuer');
+      expect(component.peopleTitle).toBe('Propriétaires et intervenants');
+    });
+
+    it('accords : une ligne par canal et finalité, « jamais demandé » sans réponse', () => {
+      component.consentements = [
+        { id: 1, dossierId: 1, channel: 'WHATSAPP', consentType: 'TRANSACTIONNEL', status: 'GRANTED', updatedAt: '2026-12-12T10:00:00' },
+        { id: 2, dossierId: 1, channel: 'EMAIL', consentType: 'MARKETING', status: 'DENIED', updatedAt: '2026-12-12T10:00:00' },
+      ] as any[];
+      const rows = component.consentRows;
+      expect(rows.length).toBe(6);
+      const wa = rows.find(r => r.key === 'WHATSAPP-TRANSACTIONNEL')!;
+      expect(wa.state).toBe('granted');
+      expect(wa.text).toContain('accordé le 12');
+      expect(rows.find(r => r.key === 'EMAIL-MARKETING')!.state).toBe('denied');
+      expect(rows.find(r => r.key === 'SMS-TRANSACTIONNEL')).toEqual(expect.objectContaining({ state: 'none', text: 'jamais demandé' }));
     });
 
     it('montre la personne principale du dossier, une seule fois', () => {
