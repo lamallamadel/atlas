@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -17,6 +18,24 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface MessageRepository
         extends JpaRepository<MessageEntity, Long>, JpaSpecificationExecutor<MessageEntity> {
+
+    /**
+     * Les messages du dossier suivent son client principal (SF-03, D3). Requête native : les
+     * messages d'un dossier archivé suivent aussi.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(
+            value =
+                    "UPDATE message SET contact_id = :contactId WHERE dossier_id = :dossierId"
+                            + " AND (contact_id IS NULL OR contact_id <> :contactId)",
+            nativeQuery = true)
+    int linkToContact(@Param("dossierId") Long dossierId, @Param("contactId") Long contactId);
+
+    /** Messages qui citent ce contact, archivés compris : sa fiche reste tant qu'il y en a. */
+    @Query(value = "SELECT COUNT(*) FROM message WHERE contact_id = :contactId", nativeQuery = true)
+    long countByContactWithArchived(@Param("contactId") Long contactId);
+
+    List<MessageEntity> findByContactIdOrderById(Long contactId);
 
     /** Premier message sortant de chaque dossier (indice de performance). */
     @Query(

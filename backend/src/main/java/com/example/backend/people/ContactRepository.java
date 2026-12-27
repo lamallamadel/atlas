@@ -41,6 +41,28 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
             @Param("all") boolean all,
             Pageable pageable);
 
+    /** Contacts archivés (SF-03, D8) : hors de la liste et des propositions, jamais effacés. */
+    @Query(
+            "SELECT c FROM ContactEntity c WHERE c.orgId = :orgId AND c.archivedAt IS NOT NULL"
+                    + SEEN)
+    Page<ContactEntity> findArchived(
+            @Param("orgId") String orgId,
+            @Param("userId") String userId,
+            @Param("all") boolean all,
+            Pageable pageable);
+
+    @Query(
+            "SELECT c FROM ContactEntity c WHERE c.orgId = :orgId AND c.archivedAt IS NOT NULL"
+                    + SEEN
+                    + " AND (LOWER(c.displayName) LIKE :q ESCAPE '\\' OR LOWER(c.email) LIKE :q"
+                    + " ESCAPE '\\' OR c.phone LIKE :q ESCAPE '\\')")
+    Page<ContactEntity> searchArchived(
+            @Param("orgId") String orgId,
+            @Param("q") String pattern,
+            @Param("userId") String userId,
+            @Param("all") boolean all,
+            Pageable pageable);
+
     java.util.List<ContactEntity> findByOrgIdAndSocieteIdAndArchivedAtIsNullOrderByDisplayName(
             String orgId, Long societeId);
 

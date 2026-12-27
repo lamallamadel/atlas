@@ -69,7 +69,8 @@ public class PeopleService {
             String email,
             String address,
             LocalDateTime createdAt,
-            boolean confidential) {
+            boolean confidential,
+            LocalDateTime archivedAt) {
 
         static ContactView of(ContactEntity c) {
             if (!seen(c)) {
@@ -82,7 +83,8 @@ public class PeopleService {
                         null,
                         null,
                         c.getCreatedAt(),
-                        true);
+                        true,
+                        c.getArchivedAt());
             }
             return new ContactView(
                     c.getId(),
@@ -93,7 +95,8 @@ public class PeopleService {
                     c.getEmail(),
                     c.getAddress(),
                     c.getCreatedAt(),
-                    c.isConfidential());
+                    c.isConfidential(),
+                    c.getArchivedAt());
         }
     }
 
@@ -307,19 +310,53 @@ public class PeopleService {
 
     @Transactional(readOnly = true)
     public PageView<ContactView> contacts(String q, int page, int size) {
+        return contacts(q, page, size, false);
+    }
+
+    /** {@code archived} : les contacts archivés seulement (SF-03, D8). */
+    @Transactional(readOnly = true)
+    public PageView<ContactView> contacts(String q, int page, int size, boolean archived) {
         PageRequest request = page(page, size);
         String user = CurrentUser.id().orElse("");
         boolean all = AccessPolicy.isManagerOrAdmin();
-        Page<ContactEntity> found =
-                q == null || q.isBlank()
-                        ? contacts.findActive(org(), user, all, request)
-                        : contacts.search(org(), like(q), user, all, request);
+        boolean blank = q == null || q.isBlank();
+        Page<ContactEntity> found;
+        if (archived) {
+            found =
+                    blank
+                            ? contacts.findArchived(org(), user, all, request)
+                            : contacts.searchArchived(org(), like(q), user, all, request);
+        } else {
+            found =
+                    blank
+                            ? contacts.findActive(org(), user, all, request)
+                            : contacts.search(org(), like(q), user, all, request);
+        }
         return view(found, found.map(ContactView::of).getContent());
+    }
+
+    /**
+     * Archive un contact (SF-03, D8) : il sort de la liste, des propositions et des campagnes, mais
+     * rien n'est effacé ; sa fiche reste ouverte depuis ses dossiers.
+     */
+    @Transactional
+    public ContactView archive(Long id) {
+        ContactEntity c = requireContact(id);
+        c.setArchivedAt(LocalDateTime.now());
+        return ContactView.of(contacts.save(c));
+    }
+
+    /** Le contact archivé revient dans la liste. */
+    @Transactional
+    public ContactView restore(Long id) {
+        ContactEntity c = requireContactArchivedOrNot(id);
+        c.setArchivedAt(null);
+        return ContactView.of(contacts.save(c));
     }
 
     @Transactional(readOnly = true)
     public ContactSheet contact(Long id) {
-        ContactEntity contact = requireContact(id);
+        ContactEntity contact = requireContactArchivedOrNot(id);
         List<Long> customerIds =
                 customerContacts.findByContactIdOrderById(id).stream()
                         .map(CustomerContactEntity::getCustomerId)
@@ -789,8 +826,17 @@ public class PeopleService {
     }
 
     private ContactEntity requireContact(Long id) {
+        ContactEntity c = requireContactArchivedOrNot(id);
+        if (c.getArchivedAt() != null) {
+            throw new EntityNotFoundException("Contact introuvable");
+        }
+        return c;
+    }
+
+    /** La fiche d'un contact archivé reste lisible, pour pouvoir le désarchiver. */
+    private ContactEntity requireContactArchivedOrNot(Long id) {
         return contacts.findById(id)
-                .filter(c -> org().equals(c.getOrgId()) && c.getArchivedAt() == null)
+                .filter(c -> org().equals(c.getOrgId()))
                 .filter(PeopleService::seen)
                 .orElseThrow(() -> new EntityNotFoundException("Contact introuvable"));
     }

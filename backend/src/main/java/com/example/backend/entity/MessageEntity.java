@@ -31,6 +31,14 @@ public class MessageEntity extends BaseEntity {
     @JoinColumn(name = "dossier_id", nullable = false)
     private Dossier dossier;
 
+    /**
+     * Client principal du dossier quand le message est écrit (SF-03, D3) ; suit la personne quand
+     * elle change ({@code DealConversionService.linkMessages}). Vide tant qu'un lead n'a pas de
+     * contact.
+     */
+    @Column(name = "contact_id")
+    private Long contactId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "direction", nullable = false, length = 50)
     private MessageDirection direction;
@@ -77,6 +85,14 @@ public class MessageEntity extends BaseEntity {
 
     public Dossier getDossier() {
         return dossier;
+    }
+
+    public Long getContactId() {
+        return contactId;
+    }
+
+    public void setContactId(Long contactId) {
+        this.contactId = contactId;
     }
 
     public void setDossier(Dossier dossier) {

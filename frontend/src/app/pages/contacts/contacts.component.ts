@@ -42,7 +42,12 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       </ds-page-header>
       <ds-filter-bar label="des contacts" [filters]="tabs" [activeFilter]="tab()" [searchValue]="q()"
         [searchPlaceholder]="tab() === 'societes' ? 'Nom ou ICE' : tab() === 'clients' ? 'Nom du client' : tab() === 'opportunites' ? 'Nom ou téléphone' : 'Nom, téléphone ou e-mail'"
-        (filterChange)="go({ onglet: $event === 'contacts' ? null : $event, q: null, page: null, etat: null, type: null })" (searchChange)="typed.next($event)"></ds-filter-bar>
+        (filterChange)="go({ onglet: $event === 'contacts' ? null : $event, q: null, page: null, etat: null, type: null, vue: null })" (searchChange)="typed.next($event)"></ds-filter-bar>
+      @if (tab() === 'contacts') {
+        <div class="ct-filters">
+          <ds-radio-group label="Contacts" [options]="views" [inline]="true" [ngModel]="archived() ? 'archives' : 'actifs'" (ngModelChange)="go({ vue: $event === 'archives' ? 'archives' : null, page: null })" name="ct-view"></ds-radio-group>
+        </div>
+      }
       @if (tab() === 'opportunites') {
         <div class="ct-filters">
           <ds-radio-group label="État" [options]="states" [inline]="true" [ngModel]="state()" (ngModelChange)="go({ etat: $event === 'ouvertes' ? null : $event, page: null })" name="ct-state"></ds-radio-group>
@@ -54,7 +59,7 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       } @else if (loading()) {
         <ds-skeleton variant="rect" height="160px"></ds-skeleton>
       } @else if (!total()) {
-        <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : tab() === 'societes' ? 'Aucune société pour l’instant : ajoutez-en une depuis la fiche d’un contact.' : tab() === 'opportunites' ? 'Aucune opportunité ici : une opportunité apparaît quand un lead est qualifié ou qu’un mandat avance.' : tab() === 'leads' ? 'Aucun lead à qualifier.' : tab() === 'clients' ? 'Aucun client pour l’instant : un client apparaît quand une affaire est gagnée ou un mandat signé.' : 'Aucun contact pour l’instant : un contact apparaît quand un dossier est qualifié ou que vous importez un fichier.' }}</p>
+        <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : tab() === 'societes' ? 'Aucune société pour l’instant : ajoutez-en une depuis la fiche d’un contact.' : tab() === 'opportunites' ? 'Aucune opportunité ici : une opportunité apparaît quand un lead est qualifié ou qu’un mandat avance.' : tab() === 'leads' ? 'Aucun lead à qualifier.' : tab() === 'clients' ? 'Aucun client pour l’instant : un client apparaît quand une affaire est gagnée ou un mandat signé.' : archived() ? 'Aucun contact archivé.' : 'Aucun contact pour l’instant : un contact apparaît quand un dossier est qualifié ou que vous importez un fichier.' }}</p>
       } @else {
         <div class="ct-table-wrap" tabindex="0" role="region" [attr.aria-label]="tabLabel()">
           @if (tab() === 'leads') {
@@ -173,6 +178,8 @@ export class ContactsComponent {
   readonly tab = signal<Tab>('contacts');
   readonly states: DsRadioOption[] = [{ value: 'ouvertes', label: 'En cours' }, { value: 'gagnees', label: 'Gagnées' }, { value: 'perdues', label: 'Perdues' }];
   readonly kinds: DsRadioOption[] = [{ value: '', label: 'Tous' }, { value: 'achat', label: 'Achat' }, { value: 'location', label: 'Location' }, { value: 'mandat', label: 'Mandat' }];
+  readonly views: DsRadioOption[] = [{ value: 'actifs', label: 'Actifs' }, { value: 'archives', label: 'Archivés' }];
+  readonly archived = signal(false);
   readonly state = signal('ouvertes');
   readonly kind = signal('');
   readonly opportunities = signal<Opportunity[]>([]);
@@ -210,6 +217,7 @@ export class ContactsComponent {
       const kind = p.get('type') ?? '';
       this.state.set(state in STATES ? state : 'ouvertes');
       this.kind.set(kind in KINDS ? kind : '');
+      this.archived.set(p.get('vue') === 'archives');
       this.q.set(p.get('q') ?? '');
       this.page.set(Math.max(0, Number(p.get('page')) || 0));
       this.load();
@@ -238,7 +246,7 @@ export class ContactsComponent {
     else if (this.tab() === 'societes') this.api.companies(this.q(), this.page()).subscribe(done<Company>((l) => this.companies.set(l)));
     else if (this.tab() === 'opportunites') this.api.opportunities(this.q(), STATES[this.state()], KINDS[this.kind()] ?? null, this.page()).subscribe(done<Opportunity>((l) => this.opportunities.set(l)));
     else if (this.tab() === 'leads') this.api.leads(this.q(), this.page()).subscribe(done<Lead>((l) => this.leads.set(l)));
-    else this.api.contacts(this.q(), this.page()).subscribe(done<Contact>((l) => this.contacts.set(l)));
+    else this.api.contacts(this.q(), this.page(), this.archived()).subscribe(done<Contact>((l) => this.contacts.set(l)));
   }
 
   /** Import de contacts seuls : la liste est relue si des personnes ont été ajoutées. */

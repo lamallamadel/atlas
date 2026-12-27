@@ -20,6 +20,8 @@ export interface Contact {
   createdAt: string;
   /** Nom réservé à la personne qui l'a saisi, aux managers et à l'administrateur. */
   confidential: boolean;
+  /** Archivé (SF-03) : hors de la liste et des propositions, rien n'est effacé. */
+  archivedAt?: string | null;
 }
 
 /** Personne pas encore qualifiée ; le travail se fait sur son dossier. */
@@ -178,8 +180,17 @@ export class PeopleApiService {
   /** Les écrans affichent eux-mêmes leurs erreurs. */
   private readonly silent = { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
 
-  contacts(q: string, page: number): Observable<PeoplePage<Contact>> {
-    return this.http.get<PeoplePage<Contact>>('/api/v1/contacts', { ...this.silent, params: this.params(q, page) });
+  contacts(q: string, page: number, archived = false): Observable<PeoplePage<Contact>> {
+    const params = this.params(q, page);
+    return this.http.get<PeoplePage<Contact>>('/api/v1/contacts', { ...this.silent, params: archived ? params.set('archived', true) : params });
+  }
+
+  archiveContact(id: number): Observable<Contact> {
+    return this.http.post<Contact>(`/api/v1/contacts/${id}/archive`, null, this.silent);
+  }
+
+  restoreContact(id: number): Observable<Contact> {
+    return this.http.post<Contact>(`/api/v1/contacts/${id}/restore`, null, this.silent);
   }
 
   contact(id: number): Observable<ContactSheet> {

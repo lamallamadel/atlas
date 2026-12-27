@@ -1,6 +1,7 @@
 package com.example.backend.deals;
 
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.LeadEntity;
@@ -9,6 +10,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDateTime;
+import org.hibernate.FlushMode;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
@@ -41,6 +43,10 @@ public class DossierPersonListener implements PersistEventListener {
 
     @Override
     public void onPersist(PersistEvent event) {
+        if (event.getObject() instanceof MessageEntity message && message.getId() == null) {
+            linkMessage(event, message);
+            return;
+        }
         if (event.getObject() instanceof PartiePrenanteEntity party && party.getId() == null) {
             identify(event.getSession(), party);
             return;
@@ -66,6 +72,39 @@ public class DossierPersonListener implements PersistEventListener {
             DealConversionService.copyIdentity(dossier, lead);
             event.getSession().persist(lead);
             dossier.setLeadId(lead.getId());
+        }
+    }
+
+    /**
+     * Client principal du dossier, même règle que {@code DealConversionService.personOf} : la
+     * personne principale de l'affaire, sinon celle du lead, sinon le propriétaire d'un mandat.
+     */
+    static final String PERSON_OF_DOSSIER =
+            "SELECT COALESCE((SELECT co.contact_id FROM contact_opportunity co WHERE co.id ="
+                    + " (SELECT MIN(c2.id) FROM contact_opportunity c2 WHERE c2.opportunity_id ="
+                    + " d.opportunity_id)), CASE WHEN d.opportunity_id IS NULL THEN"
+                    + " COALESCE(l.contact_id, CASE WHEN d.lead_id IS NULL THEN d.contact_id END)"
+                    + " END) FROM dossier d LEFT JOIN lead l ON l.id = d.lead_id WHERE d.id = :id";
+
+    /**
+     * Un nouveau message est relié au client principal de son dossier (SF-03, D3), quel que soit le
+     * code qui l'écrit. Un dossier pas encore enregistré n'a pas de personne connue : {@code
+     * DealConversionService.linkMessages} rattrape ses messages plus tard.
+     */
+    private static void linkMessage(PersistEvent event, MessageEntity message) {
+        Dossier dossier = message.getDossier();
+        if (message.getContactId() != null || dossier == null || dossier.getId() == null) {
+            return;
+        }
+        java.util.List<Object> found =
+                event.getSession()
+                        .createNativeQuery(PERSON_OF_DOSSIER, Object.class)
+                        .setParameter("id", dossier.getId())
+                        .setHibernateFlushMode(FlushMode.MANUAL)
+                        .getResultList();
+        // Une seule ligne, dont la valeur est vide quand la personne n'est pas encore connue.
+        if (!found.isEmpty() && found.get(0) instanceof Number n) {
+            message.setContactId(n.longValue());
         }
     }
 

@@ -48,8 +48,20 @@ public class PeopleController {
     public PageView<ContactView> contacts(
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return people.contacts(q, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "false") boolean archived) {
+        return people.contacts(q, page, size, archived);
+    }
+
+    /** Archive un contact (SF-03, D8) ; rien n'est effacé. */
+    @PostMapping("/api/v1/contacts/{id}/archive")
+    public ContactView archive(@PathVariable Long id) {
+        return people.archive(id);
+    }
+
+    @PostMapping("/api/v1/contacts/{id}/restore")
+    public ContactView restore(@PathVariable Long id) {
+        return people.restore(id);
     }
 
     @GetMapping("/api/v1/contacts/{id}")
