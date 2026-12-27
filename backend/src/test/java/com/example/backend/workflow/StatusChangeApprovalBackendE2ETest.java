@@ -1,6 +1,7 @@
 package com.example.backend.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -246,6 +247,43 @@ class StatusChangeApprovalBackendE2ETest extends BaseBackendE2ETest {
 
         agencies.readOnly(A);
         move(other, "AGENT", "CRM_QUALIFIED").andExpect(status().isPaymentRequired());
+    }
+
+    @Test
+    void v2AndBulkRoutes_waitForTheManagerToo() throws Exception {
+        activateWithApprovalOnQualify(true);
+        long d = dossier();
+        Map<String, Object> bulk = Map.of("ids", List.of(d), "status", "QUALIFIED");
+
+        // En groupe : le dossier est refusé avec la raison, rien ne bouge et rien n'est demandé.
+        send(as(post("/api/v1/dossiers/bulk-assign"), "AGENT"), bulk)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.successCount").value(0))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("manager")));
+        assertThat(statusOf(d)).isEqualTo("CRM_NEW");
+        mockMvc.perform(as(get(REQS + "?dossierId=" + d), "MANAGER"))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // v2 : une demande en attente, comme en v1.
+        send(
+                        as(patch("/api/v2/dossiers/" + d + "/status"), "AGENT"),
+                        Map.of("statusCode", "CRM_QUALIFIED"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+        assertThat(statusOf(d)).isEqualTo("CRM_NEW");
+        mockMvc.perform(as(get(REQS + "?dossierId=" + d), "MANAGER"))
+                .andExpect(jsonPath("$.length()").value(1));
+
+        // Un manager passe directement, par les deux routes.
+        send(as(post("/api/v1/dossiers/bulk-assign"), "MANAGER"), bulk)
+                .andExpect(jsonPath("$.successCount").value(1));
+        assertThat(statusOf(d)).isEqualTo("CRM_QUALIFIED");
+        long other = dossier();
+        send(
+                        as(patch("/api/v2/dossiers/" + other + "/status"), "MANAGER"),
+                        Map.of("statusCode", "CRM_QUALIFIED"))
+                .andExpect(status().isOk());
+        assertThat(statusOf(other)).isEqualTo("CRM_QUALIFIED");
     }
 
     @Test
