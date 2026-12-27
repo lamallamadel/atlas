@@ -34,21 +34,27 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
 
   readonly dossiers = input<DossierResponse[]>([]);
   readonly loading = input(false);
+  /** Nombre réel de dossiers par colonne ; absent : ce qui est affiché. */
+  readonly totals = input<Partial<Record<DossierStatus, number>> | null>(null);
+  readonly loadingMore = input<DossierStatus | null>(null);
+  readonly loadMore = output<DossierStatus>();
   readonly quickFilter = input('');
   readonly dossierClick = output<DossierResponse>();
   readonly dossierUpdated = output<void>();
+  /** Dossier déposé dans « Gagné » ou « Perdu » : à terminer sur sa page. */
+  readonly closeRequested = output<{ dossier: DossierResponse; status: DossierStatus }>();
 
   columns: KanbanColumn[] = [];
   filteredColumns: KanbanColumn[] = [];
   dsKanbanColumns: DsKanbanColumn[] = [];
 
   private readonly workflowTransitions: Record<DossierStatus, DossierStatus[]> = {
-    [DossierStatus.NEW]: [DossierStatus.QUALIFYING, DossierStatus.LOST],
-    [DossierStatus.QUALIFYING]: [DossierStatus.NEW, DossierStatus.QUALIFIED, DossierStatus.LOST],
-    [DossierStatus.QUALIFIED]: [DossierStatus.QUALIFYING, DossierStatus.APPOINTMENT, DossierStatus.LOST],
-    [DossierStatus.APPOINTMENT]: [DossierStatus.QUALIFIED, DossierStatus.WON, DossierStatus.LOST],
+    [DossierStatus.NEW]: [DossierStatus.QUALIFYING, DossierStatus.QUALIFIED, DossierStatus.APPOINTMENT, DossierStatus.LOST],
+    [DossierStatus.QUALIFYING]: [DossierStatus.QUALIFIED, DossierStatus.LOST],
+    [DossierStatus.QUALIFIED]: [DossierStatus.APPOINTMENT, DossierStatus.LOST],
+    [DossierStatus.APPOINTMENT]: [DossierStatus.WON, DossierStatus.LOST],
     [DossierStatus.WON]: [],
-    [DossierStatus.LOST]: [DossierStatus.NEW, DossierStatus.QUALIFYING],
+    [DossierStatus.LOST]: [],
   };
 
   ngOnInit(): void {
@@ -60,7 +66,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     if (changes['dossiers'] && !changes['dossiers'].firstChange) {
       this.distributeDosiersToColumns();
     }
-    if (changes['quickFilter']) {
+    if (changes['quickFilter'] || (changes['totals'] && !changes['totals'].firstChange)) {
       this.applyQuickFilter();
     }
   }
@@ -107,6 +113,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     this.dsKanbanColumns = this.filteredColumns.map((fc) => ({
       id: fc.id,
       label: fc.title,
+      total: this.totals()?.[fc.id],
       color: this.columnDsColor(fc.id),
       cards: fc.dossiers.map((d) => this.dossierToKanbanCard(d)),
     }));
@@ -168,6 +175,14 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     if (!this.isTransitionAllowed(from, to)) {
       this.toastService.warning(`Transition non autorisée : de « ${this.columnTitle(from)} » vers « ${this.columnTitle(to)} »`);
       this.syncDsKanbanColumns();
+      return;
+    }
+
+    // « Gagné » demande le bien et le prix, « Perdu » sa raison : cela se fait sur le dossier.
+    if (to === DossierStatus.WON || to === DossierStatus.LOST) {
+      this.syncDsKanbanColumns();
+      this.toastService.info(to === DossierStatus.WON ? 'Indiquez le bien et le prix pour conclure' : 'Indiquez la raison de la perte');
+      this.closeRequested.emit({ dossier, status: to });
       return;
     }
 

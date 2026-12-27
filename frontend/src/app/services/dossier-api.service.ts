@@ -323,7 +323,7 @@ export class DossierApiService {
 
   /** Archive le dossier : il disparaît des écrans, rien n'est effacé (409 s'il porte une facture, un mandat…). */
   archive(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+    return this.http.post<void>(`${this.apiUrl}/${id}/archive`, {}, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Dossiers archivés de l'agence, les derniers d'abord (administrateur). */

@@ -31,13 +31,12 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await appel.getByRole('button', { name: "Enregistrer l'appel" }).click();
   await expect(page.getByRole('list', { name: 'Derniers appels' })).toContainText('Joint');
 
-  // 3. Qualification.
-  await statut.getByRole('button', { name: 'En qualification' }).click();
+  // 3. Client joint : le dossier est « En qualification » sans autre geste.
   await expect(etapeEnCours(page)).toContainText('En qualification');
   await statut.getByRole('button', { name: 'Qualifié', exact: true }).click();
   await expect(etapeEnCours(page)).toContainText('Qualifié');
 
-  // 4. Visite planifiée : un rendez-vous dans l'onglet Rendez-vous, puis le statut.
+  // 4. Visite planifiée : le rendez-vous fait avancer le statut.
   const visite = new Date(Date.now() + 3 * 86_400_000);
   const jour = `${visite.getFullYear()}-${String(visite.getMonth() + 1).padStart(2, '0')}-${String(visite.getDate()).padStart(2, '0')}`;
   await page.getByRole('tab', { name: 'Rendez-vous' }).click();
@@ -51,11 +50,17 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await rdv.getByRole('button', { name: 'Planifier' }).click();
   await expect(rdv).toBeHidden();
   await expect(page.getByRole('main').getByText('Résidence Malabata, Tanger')).toBeVisible();
-  await statut.getByRole('button', { name: 'Visite planifiée' }).click();
   await expect(etapeEnCours(page)).toContainText('Visite planifiée');
 
-  // 5. Gagné.
+  // 5. Gagné : le bien, le prix, et la visite encore prévue annulée dans le même geste.
   await statut.getByRole('button', { name: 'Gagné' }).click();
+  const vente = statut.getByRole('region', { name: 'Conclure la vente' });
+  const conclure = vente.getByRole('button', { name: 'Conclure la vente' });
+  await expect(conclure).toBeDisabled();
+  await vente.getByRole('radio', { name: 'Le bien n’est pas dans Atlas' }).check();
+  await vente.getByRole('spinbutton', { name: 'Prix final (MAD)' }).fill('1180000');
+  await sansViolationAxe(page, 'main');
+  await conclure.click();
   // Le bouton « Gagné » contient déjà le mot : on attend la fin du dossier, pas le libellé.
   await expect(statut.getByText('Dossier clôturé.')).toBeVisible();
 
@@ -65,8 +70,10 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   expect(historique.map(h => h.toStatus).reverse()).toEqual(['NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON']);
   // Chaque changement porte l'agent connecté.
   expect(new Set(historique.map(h => h.userId))).toEqual(new Set([agent.sub]));
+  expect((await api.get(`/api/v1/dossiers/${id}/deal`)).sale.finalPrice).toBe(1180000);
   const rendezVous = await api.get(`/api/v1/appointments?dossierId=${id}`);
   expect(JSON.stringify(rendezVous)).toContain('Résidence Malabata, Tanger');
+  expect(rendezVous.content[0].status).toBe('CANCELLED');
   const appels = await api.get(`/api/v1/dossiers/${id}/calls`);
   expect(JSON.stringify(appels)).toContain('ANSWERED');
   await sansViolationAxe(page, 'main');

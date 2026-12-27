@@ -45,7 +45,7 @@ class DossierArchiveBackendE2ETest extends BaseBackendE2ETest {
         long task = task(dossier);
         sync();
 
-        call(delete(url(dossier)), "ADMIN").andExpect(status().isNoContent());
+        call(post(url(dossier) + "/archive"), "ADMIN").andExpect(status().isNoContent());
         sync();
         call(get(url(dossier)), "ADMIN").andExpect(status().isNotFound());
         call(get("/api/v1/dossiers"), "ADMIN")
@@ -81,7 +81,8 @@ class DossierArchiveBackendE2ETest extends BaseBackendE2ETest {
         Dossier dossier = dossier();
         appointment(dossier, LocalDateTime.now().plusDays(2), AppointmentStatus.SCHEDULED);
         sync();
-        call(delete(url(dossier)), "ADMIN").andExpect(status().isConflict());
+        call(post(url(dossier) + "/archive"), "PRO").andExpect(status().isForbidden());
+        call(post(url(dossier) + "/archive"), "ADMIN").andExpect(status().isConflict());
         call(get(url(dossier)), "ADMIN").andExpect(status().isOk());
     }
 

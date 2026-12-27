@@ -6,7 +6,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Trouve le workflow applicable à un type de dossier : la définition publiée et active de
- * l'organisation, sinon le modèle système (ADR 0004).
+ * l'organisation, sinon le modèle système (ADR 0004). Une définition écrite avec d'autres statuts
+ * que ceux du type de dossier (anciens codes NEW, APPOINTMENT…) est ignorée : elle figerait tous
+ * les dossiers. La publication les refuse déjà ; seules d'anciennes lignes sont concernées.
  */
 @Component
 public class DossierWorkflowResolver {
@@ -19,6 +21,7 @@ public class DossierWorkflowResolver {
 
     public Optional<DossierWorkflow> resolve(String orgId, String caseType) {
         String effective = DossierStatusCodes.effectiveCaseType(caseType);
+        Optional<DossierWorkflow> system = DossierWorkflowCatalog.systemWorkflow(effective);
         if (orgId != null && !orgId.isBlank()) {
             // Liste plutôt qu'Optional : plusieurs versions actives ne doivent pas faire échouer
             // la requête ; on retient la version publiée la plus récente.
@@ -30,11 +33,16 @@ public class DossierWorkflowResolver {
                             .filter(d -> Boolean.TRUE.equals(d.getIsPublished()))
                             .findFirst()
                             .map(DossierWorkflow::fromDefinition)
-                            .filter(w -> !w.stateCodes().isEmpty());
+                            .filter(w -> !w.stateCodes().isEmpty())
+                            .filter(
+                                    w ->
+                                            system.isEmpty()
+                                                    || w.stateCodes().stream()
+                                                            .allMatch(system.get()::hasState));
             if (orgWorkflow.isPresent()) {
                 return orgWorkflow;
             }
         }
-        return DossierWorkflowCatalog.systemWorkflow(effective);
+        return system;
     }
 }

@@ -98,11 +98,11 @@ class RateLimitFilterTest {
     void shouldCountAgencyFromTokenNotFromHeader() throws Exception {
         authenticateWithOrg("ORG-TOKEN");
         when(request.getRequestURI()).thenReturn("/api/v1/dossiers");
-        when(rateLimitService.tryConsumeForOrg("ORG-TOKEN")).thenReturn(true);
+        when(rateLimitService.tryConsumeForMember("ORG-TOKEN", "user-1")).thenReturn(true);
 
         rateLimitFilter.doFilterInternal(request, response, filterChain);
 
-        verify(rateLimitService).tryConsumeForOrg("ORG-TOKEN");
+        verify(rateLimitService).tryConsumeForMember("ORG-TOKEN", "user-1");
         verify(request, never()).getHeader("X-Org-Id");
         verify(filterChain).doFilter(request, response);
     }
@@ -111,12 +111,12 @@ class RateLimitFilterTest {
     void shouldRejectRequestWhenOrgRateLimitExceeded() throws Exception {
         authenticateWithOrg("test-org");
         when(request.getRequestURI()).thenReturn("/api/v1/test");
-        when(rateLimitService.tryConsumeForOrg("test-org")).thenReturn(false);
+        when(rateLimitService.tryConsumeForMember("test-org", "user-1")).thenReturn(false);
         when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
 
         rateLimitFilter.doFilterInternal(request, response, filterChain);
 
-        expectRejected("organization");
+        expectRejected("member");
     }
 
     @Test
@@ -128,7 +128,7 @@ class RateLimitFilterTest {
         rateLimitFilter.doFilterInternal(request, response, filterChain);
 
         verify(rateLimitService).tryConsumeForIp("192.168.1.100");
-        verify(rateLimitService, never()).tryConsumeForOrg(anyString());
+        verify(rateLimitService, never()).tryConsumeForMember(anyString(), anyString());
         verify(filterChain).doFilter(request, response);
     }
 

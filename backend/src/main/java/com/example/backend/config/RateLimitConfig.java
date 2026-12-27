@@ -8,7 +8,9 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "rate-limit")
 public class RateLimitConfig {
 
-    private Integer defaultRequestsPerMinute = 100;
+    /** Par membre et par minute. Ouvrir un dossier demande une trentaine de requêtes. */
+    private Integer defaultRequestsPerMinute = 600;
+
     private Integer ipBasedRequestsPerMinute = 60;
     private Boolean enabled = true;
     private Boolean useRedis = true;

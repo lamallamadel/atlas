@@ -89,10 +89,11 @@ public interface DossierRepository
             @Param("since") java.time.LocalDateTime since);
 
     @Query(
-            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE p.phone = :phone AND d.status"
-                    + " NOT IN :excludedStatuses")
+            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE"
+                + " REPLACE(REPLACE(REPLACE(p.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                + " d.status NOT IN :excludedStatuses")
     List<Dossier> findByPartiesPhoneAndStatusNotIn(
-            @Param("phone") String phone,
+            @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     /** Acheteurs en cours ayant des critères de recherche (matching inverse). */
@@ -101,18 +102,21 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                    + " WHERE l.phone = :phone) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
-                    + " WHERE c.phone = :phone AND c.confidential = FALSE)) AND d.status NOT IN"
-                    + " :excludedStatuses")
+                + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
+                + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
+                + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                + " c.confidential = FALSE)) AND d.status NOT IN :excludedStatuses")
     List<Dossier> findByLeadPhoneAndStatusNotIn(
-            @Param("phone") String phone,
+            @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                + " WHERE l.phone = :phone) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
-                + " WHERE c.phone = :phone AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
-                + " d.status NOT IN :excludedStatuses")
+                + " WHERE REPLACE(REPLACE(REPLACE(l.phone, ' ', ''), '.', ''), '-', '') IN :phones)"
+                + " OR d.contactId IN (SELECT c.id FROM ContactEntity c WHERE"
+                + " REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                + " c.confidential = FALSE)) AND d.orgId = :orgId AND d.status NOT IN"
+                + " :excludedStatuses")
     List<Dossier> findByLeadPhoneAndOrgIdAndStatusNotIn(
             @Param("phone") String phone,
             @Param("orgId") String orgId,

@@ -1,21 +1,15 @@
 package com.example.backend.service;
 
-import com.example.backend.deals.DossierIdentity;
 import com.example.backend.dto.SearchResponseDto;
 import com.example.backend.dto.SearchResultDto;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.search.AnnonceDocument;
 import com.example.backend.entity.search.DossierDocument;
-import com.example.backend.repository.AnnonceRepository;
-import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.search.AnnonceSearchRepository;
 import com.example.backend.repository.search.DossierSearchRepository;
 import com.example.backend.security.DossierScope;
 import com.example.backend.util.TenantContext;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -45,32 +39,23 @@ public class SearchService {
     @Autowired(required = false)
     private DossierSearchRepository dossierSearchRepository;
 
-    @Autowired private AnnonceRepository annonceRepository;
-
-    @Autowired private DossierRepository dossierRepository;
-
-    @PersistenceContext private EntityManager entityManager;
-
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    public SearchResponseDto search(
+    /**
+     * Recherche par le moteur ; vide s'il est absent, en panne, ou si l'agent ne voit que ses
+     * dossiers (l'index ignore l'agent assigné) : l'appelant cherche alors en base ({@link
+     * DatabaseSearchService}).
+     */
+    public Optional<SearchResponseDto> search(
             String query, String type, Map<String, Object> filters, int page, int size) {
-        String orgId = TenantContext.getOrgId();
-
-        // L'index Elasticsearch ignore l'agent assigné : un agent restreint cherche en base, où son
-        // périmètre est appliqué (voir searchDossiersPostgres).
-        if (isElasticsearchAvailable() && !DossierScope.isRestricted()) {
-            try {
-                return searchWithElasticsearch(query, type, filters, orgId, page, size);
-            } catch (Exception e) {
-                logger.warn(
-                        "Elasticsearch search failed, falling back to PostgreSQL: {}",
-                        e.getMessage());
-                return searchWithPostgreSQL(query, type, filters, orgId, page, size);
-            }
-        } else {
-            logger.info("Elasticsearch not available, using PostgreSQL full-text search");
-            return searchWithPostgreSQL(query, type, filters, orgId, page, size);
+        if (!isElasticsearchAvailable() || DossierScope.isRestricted()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(
+                    searchWithElasticsearch(
+                            query, type, filters, TenantContext.getOrgId(), page, size));
+        } catch (Exception e) {
+            logger.warn("Elasticsearch search failed, searching the database: {}", e.getMessage());
+            return Optional.empty();
         }
     }
 
@@ -200,197 +185,6 @@ public class SearchService {
                                     (double) hit.getScore(),
                                     doc.getCreatedAt(),
                                     doc.getUpdatedAt());
-                        })
-                .collect(Collectors.toList());
-    }
-
-    private SearchResponseDto searchWithPostgreSQL(
-            String query,
-            String type,
-            Map<String, Object> filters,
-            String orgId,
-            int page,
-            int size) {
-        List<SearchResultDto> results = new ArrayList<>();
-        long totalHits = 0;
-
-        if (type == null || type.equalsIgnoreCase("annonce")) {
-            List<Annonce> annonces = searchAnnoncesPostgres(query, filters, page, size);
-            results.addAll(convertAnnoncesToResults(annonces));
-            totalHits += annonces.size();
-        }
-
-        if (type == null || type.equalsIgnoreCase("dossier")) {
-            List<Dossier> dossiers = searchDossiersPostgres(query, filters, page, size);
-            results.addAll(convertDossiersToResults(dossiers));
-            totalHits += dossiers.size();
-        }
-
-        return new SearchResponseDto(results, totalHits, false);
-    }
-
-    private List<Annonce> searchAnnoncesPostgres(
-            String query, Map<String, Object> filters, int page, int size) {
-        StringBuilder sql = new StringBuilder("SELECT a.* FROM annonce a WHERE a.org_id = :orgId");
-
-        if (query != null && !query.isBlank()) {
-            sql.append(" AND (");
-            sql.append(
-                    "to_tsvector('simple', COALESCE(a.title, '')) @@ plainto_tsquery('simple',"
-                            + " :query)");
-            sql.append(
-                    " OR to_tsvector('simple', COALESCE(a.description, '')) @@"
-                            + " plainto_tsquery('simple', :query)");
-            sql.append(
-                    " OR to_tsvector('simple', COALESCE(a.address, '')) @@"
-                            + " plainto_tsquery('simple', :query)");
-            sql.append(")");
-        }
-
-        if (filters != null) {
-            if (filters.containsKey("status")) {
-                sql.append(" AND a.status = :status");
-            }
-            if (filters.containsKey("city")) {
-                sql.append(" AND a.city = :city");
-            }
-            if (filters.containsKey("type")) {
-                sql.append(" AND a.type = :type");
-            }
-        }
-
-        sql.append(" ORDER BY a.updated_at DESC");
-        sql.append(" LIMIT :limit OFFSET :offset");
-
-        jakarta.persistence.Query nativeQuery =
-                entityManager.createNativeQuery(sql.toString(), Annonce.class);
-        nativeQuery.setParameter("orgId", TenantContext.getOrgId());
-
-        if (query != null && !query.isBlank()) {
-            nativeQuery.setParameter("query", query);
-        }
-
-        if (filters != null) {
-            if (filters.containsKey("status")) {
-                nativeQuery.setParameter("status", filters.get("status").toString());
-            }
-            if (filters.containsKey("city")) {
-                nativeQuery.setParameter("city", filters.get("city"));
-            }
-            if (filters.containsKey("type")) {
-                nativeQuery.setParameter("type", filters.get("type").toString());
-            }
-        }
-
-        nativeQuery.setParameter("limit", size);
-        nativeQuery.setParameter("offset", page * size);
-
-        @SuppressWarnings("unchecked")
-        List<Annonce> results = nativeQuery.getResultList();
-        return results;
-    }
-
-    private List<Dossier> searchDossiersPostgres(
-            String query, Map<String, Object> filters, int page, int size) {
-        StringBuilder sql =
-                new StringBuilder(
-                        "SELECT d.id FROM dossier d WHERE d.archived_at IS NULL"
-                                + " AND d.org_id = :orgId");
-
-        if (query != null && !query.isBlank()) {
-            sql.append(" AND (");
-            sql.append(
-                    "to_tsvector('simple', COALESCE("
-                            + DossierIdentity.of(DossierIdentity.NAME, "d")
-                            + ", '')) @@ plainto_tsquery('simple', :query)");
-            sql.append(
-                    " OR to_tsvector('simple', COALESCE(d.notes, '')) @@ plainto_tsquery('simple',"
-                            + " :query)");
-            sql.append(")");
-        }
-
-        if (filters != null) {
-            if (filters.containsKey("status")) {
-                sql.append(" AND d.status = :status");
-            }
-            if (filters.containsKey("source")) {
-                sql.append(" AND d.source = :source");
-            }
-        }
-
-        // SQL natif : le filtre Hibernate du périmètre « mes dossiers » ne s'applique pas ici.
-        if (DossierScope.isRestricted()) {
-            sql.append(" AND (d.assigned_to = :dsUserId OR d.assigned_to IS NULL)");
-        }
-
-        sql.append(" ORDER BY d.updated_at DESC");
-        sql.append(" LIMIT :limit OFFSET :offset");
-
-        jakarta.persistence.Query nativeQuery =
-                entityManager.createNativeQuery(sql.toString(), Long.class);
-        nativeQuery.setParameter("orgId", TenantContext.getOrgId());
-
-        if (query != null && !query.isBlank()) {
-            nativeQuery.setParameter("query", query);
-        }
-
-        if (filters != null) {
-            if (filters.containsKey("status")) {
-                nativeQuery.setParameter("status", filters.get("status").toString());
-            }
-            if (filters.containsKey("source")) {
-                nativeQuery.setParameter("source", filters.get("source").toString());
-            }
-        }
-
-        if (DossierScope.isRestricted()) {
-            nativeQuery.setParameter("dsUserId", DossierScope.userId());
-        }
-
-        nativeQuery.setParameter("limit", size);
-        nativeQuery.setParameter("offset", page * size);
-
-        @SuppressWarnings("unchecked")
-        List<Long> ids = nativeQuery.getResultList();
-        // Lus ensuite comme des dossiers : leur identité est un champ calculé, absent du SQL natif.
-        return ids.stream()
-                .map(id -> entityManager.find(Dossier.class, id))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-    }
-
-    private List<SearchResultDto> convertAnnoncesToResults(List<Annonce> annonces) {
-        return annonces.stream()
-                .map(
-                        a ->
-                                new SearchResultDto(
-                                        a.getId(),
-                                        "annonce",
-                                        a.getTitle(),
-                                        a.getDescription(),
-                                        1.0,
-                                        a.getCreatedAt(),
-                                        a.getUpdatedAt()))
-                .collect(Collectors.toList());
-    }
-
-    private List<SearchResultDto> convertDossiersToResults(List<Dossier> dossiers) {
-        return dossiers.stream()
-                .map(
-                        d -> {
-                            String title =
-                                    "Dossier - "
-                                            + (d.getLeadName() != null
-                                                    ? d.getLeadName()
-                                                    : "No name");
-                            return new SearchResultDto(
-                                    d.getId(),
-                                    "dossier",
-                                    title,
-                                    d.getNotes(),
-                                    1.0,
-                                    d.getCreatedAt(),
-                                    d.getUpdatedAt());
                         })
                 .collect(Collectors.toList());
     }

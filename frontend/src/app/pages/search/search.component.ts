@@ -57,7 +57,8 @@ export class SearchComponent implements OnInit {
   readonly typeOptions: DsSelectOption[] = [
     { value: '', label: 'Tous les types' },
     { value: 'ANNONCE', label: 'Annonces' },
-    { value: 'DOSSIER', label: 'Dossiers' }
+    { value: 'DOSSIER', label: 'Dossiers' },
+    { value: 'CONTACT', label: 'Contacts' }
   ];
 
   ngOnInit(): void {
@@ -112,10 +113,13 @@ export class SearchComponent implements OnInit {
   }
 
   navigateToResult(result: SearchResult): void {
-    if (result.type === 'ANNONCE') {
+    const type = result.type.toLowerCase();
+    if (type === 'annonce') {
       this.router.navigate(['/pro/annonces', result.id]);
-    } else if (result.type === 'DOSSIER') {
+    } else if (type === 'dossier') {
       this.router.navigate(['/dossiers', result.id]);
+    } else if (type === 'contact') {
+      this.router.navigate(['/pro/contacts', result.id]);
     }
   }
 

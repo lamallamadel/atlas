@@ -14,7 +14,6 @@ import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.repository.ReferentialRepository;
-import com.example.backend.repository.WorkflowDefinitionRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -31,7 +30,6 @@ class SeedDataLoaderOrganizationsTest {
                     mock(DossierRepository.class),
                     mock(PartiePrenanteRepository.class),
                     mock(ReferentialRepository.class),
-                    mock(WorkflowDefinitionRepository.class),
                     organizations);
 
     @Test

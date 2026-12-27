@@ -94,16 +94,21 @@ public class RateLimitService {
                         .register(meterRegistry);
 
         logger.info(
-                "RateLimitService initialized with in-memory buckets (Redis support available for future enhancement)");
+                "RateLimitService initialized with in-memory buckets (Redis support available for"
+                        + " future enhancement)");
     }
 
-    public boolean tryConsumeForOrg(String orgId) {
+    /**
+     * Compte une requête d'un membre. Chaque personne a son propre compteur, au plafond de son
+     * agence : un collègue très actif, ou une page lourde, ne bloque pas les autres.
+     */
+    public boolean tryConsumeForMember(String orgId, String userId) {
         return rateLimitCheckTimer.record(
                 () -> {
                     rateLimitHitsCounter.increment();
                     rateLimitOrgHitsCounter.increment();
 
-                    String key = BUCKET_KEY_PREFIX_ORG + orgId;
+                    String key = BUCKET_KEY_PREFIX_ORG + orgId + ":" + userId;
                     boolean consumed =
                             tryConsumeBucket(key, () -> createOrgBucketConfiguration(orgId));
 
@@ -254,8 +259,6 @@ public class RateLimitService {
 
         clearBucketForOrg(dto.getOrgId());
 
-        buckets.remove(dto.getOrgId());
-
         return toDto(saved);
     }
 
@@ -276,8 +279,6 @@ public class RateLimitService {
         RateLimitTier updated = rateLimitTierRepository.save(entity);
 
         clearBucketForOrg(orgId);
-
-        buckets.remove(orgId);
 
         return toDto(updated);
     }
@@ -301,8 +302,8 @@ public class RateLimitService {
     }
 
     private void clearBucketForOrg(String orgId) {
-        String key = BUCKET_KEY_PREFIX_ORG + orgId;
-        buckets.remove(key);
+        String prefix = BUCKET_KEY_PREFIX_ORG + orgId + ":";
+        buckets.keySet().removeIf(key -> key.startsWith(prefix));
         logger.info("Cleared rate limit bucket for orgId: {}", orgId);
     }
 

@@ -17,7 +17,8 @@ import { KeyboardShortcutService } from '../../services/keyboard-shortcut.servic
 import { OnboardingTourService } from '../../services/onboarding-tour.service';
 import { TourDefinitionService } from '../../services/tour-definition.service';
 import { Observable, Subscription, of } from 'rxjs';
-import { map, shareReplay, take } from 'rxjs/operators';
+import { filter, map, shareReplay, switchMap, take } from 'rxjs/operators';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { RouterOutlet, Router, RouterLink, RouterLinkActive, NavigationEnd, ChildrenOutletContexts } from '@angular/router';
 import { routeFadeSlideAnimation } from '../../animations/route-animations';
 import { KeyboardShortcutsComponent } from '../../components/keyboard-shortcuts.component';
@@ -93,6 +94,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   readonly dossiersPending = signal(0);
   private relancesLoadedAt = 0;
   readonly features = inject(FeatureService);
+  private readonly featuresReady$ = toObservable(this.features.ready);
   private coopApi = inject(CoopApiService);
   public themeService = inject(ThemeService);
   private agencyTheme = inject(AgencyThemeService);
@@ -209,8 +211,13 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.subscriptions.add(this.dossiersPendingCount$.subscribe({ next: (n) => this.dossiersPending.set(n ?? 0), error: () => this.dossiersPending.set(0) }));
     this.refreshRelances();
     this.subscriptions.add(
-      this.coopApi.groupCount().subscribe({
-        next: count => this.hasCoop.set(count > 0 || this.canSeeTeam),
+      // Module coupé : ne pas demander (403 à chaque page).
+      this.featuresReady$.pipe(
+        filter(ready => ready),
+        take(1),
+        switchMap(() => this.features.isEnabled('module.coop_habitat') ? this.coopApi.groupCount() : of(-1)),
+      ).subscribe({
+        next: count => this.hasCoop.set(count > 0 || (count === 0 && this.canSeeTeam)),
         error: () => this.hasCoop.set(false),
       })
     );

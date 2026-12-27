@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { RelancesComponent, waitingLabel } from './relances.component';
 import { BuyerInboxApiService, BuyerInboxItem, BuyerInboxResponse, toBuyerMatch } from '../../services/buyer-inbox-api.service';
 import { AnnonceBuyerMatchesApiService } from '../../services/annonce-buyer-matches-api.service';
+import { TaskApiService } from '../../services/task-api.service';
 import { DsToastService } from '../../design-system';
 
 function item(p: Partial<BuyerInboxItem> = {}): BuyerInboxItem {
@@ -47,6 +48,7 @@ describe('RelancesComponent', () => {
   let fixture: ComponentFixture<RelancesComponent>;
   let api: { inbox: ReturnType<typeof vi.fn> };
   let matchesApi: { followUpDone: ReturnType<typeof vi.fn> };
+  const tasksApi = { complete: vi.fn(() => of({})) };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
 
   function create(items: BuyerInboxItem[]) {
@@ -66,6 +68,7 @@ describe('RelancesComponent', () => {
         provideRouter([]),
         { provide: BuyerInboxApiService, useValue: api },
         { provide: AnnonceBuyerMatchesApiService, useValue: matchesApi },
+        { provide: TaskApiService, useValue: tasksApi },
         { provide: DsToastService, useValue: toast },
       ],
     });
@@ -79,15 +82,15 @@ describe('RelancesComponent', () => {
     ]);
     expect(api.inbox).toHaveBeenCalledWith(true); // « Mes clients » par défaut
     const sections = Array.from(el.querySelectorAll('[data-testid^="section-"]')).map((s) => s.getAttribute('data-testid'));
-    expect(sections).toEqual(['section-FOLLOW_UP', 'section-VISIT_TO_PLAN', 'section-UPCOMING_VISIT']);
-    expect(el.querySelector('[data-testid="relances-summary"]')?.textContent).toContain('2 client(s)');
+    expect(sections).toEqual(['section-FOLLOW_UP', 'section-VISIT_TO_PLAN']);
+    expect(el.querySelector('[data-testid="relances-summary"]')?.textContent).toContain('2 actions vous attendent');
     const first = el.querySelector('[data-testid="item-1"]')!;
     expect(first.textContent).toContain('Veut visiter');
     expect(first.textContent).toContain('samedi 10h ?');
     expect(first.querySelector('a')?.getAttribute('href')).toBe('/dossiers/10');
     expect(first.querySelector('[data-testid="reply-1"]')?.textContent).toContain('Répondre');
     expect(first.querySelector('[data-testid="plan-1"]')).not.toBeNull(); // veut visiter : planifiable
-    expect(el.querySelector('[data-testid="item-3"]')?.textContent).toContain('Visite le');
+    expect(el.querySelector('[data-testid="item-3"]')).toBeNull(); // visites prévues : dans les rendez-vous
   });
 
   it('client silencieux : « Relancer », pas de planification', () => {
@@ -138,5 +141,23 @@ describe('RelancesComponent', () => {
     fixture.detectChanges();
     el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Impossible de charger les relances');
+  });
+
+  it('liste du jour : nouveaux clients, tâches et rendez-vous, même sans réponse à une proposition', () => {
+    api.inbox.mockReturnValue(of({
+      items: [], counts: { UNANSWERED: 1, TASK: 1, APPOINTMENT: 1 },
+      unanswered: [{ dossierId: 3, name: 'Karima', phone: '06 11 22 33 44', source: null, since: '2026-11-19T10:00:00', unassigned: true }],
+      tasks: [{ id: 8, title: 'Rappeler Omar', dueAt: '2026-11-19T10:00:00', late: true, dossierId: 4, name: 'Omar' }],
+      silent: [], appointments: [{ id: 2, dossierId: 5, name: 'Lina', phone: null, startTime: '2099-01-05T14:00:00', location: null }],
+    } as BuyerInboxResponse));
+    fixture = TestBed.createComponent(RelancesComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="relances-empty"]')).toBeNull();
+    expect(el.querySelector('[data-testid="relances-summary"]')!.textContent).toContain('2 actions vous attendent');
+    expect(el.querySelector('a[href="tel:0611223344"]')).not.toBeNull();
+    expect(el.textContent).toContain('personne ne s’en occupe');
+    fixture.componentInstance.completeTask(fixture.componentInstance.day()!.tasks![0]);
+    expect(tasksApi.complete).toHaveBeenCalledWith(8);
   });
 });

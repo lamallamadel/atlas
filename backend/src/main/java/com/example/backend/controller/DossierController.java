@@ -452,6 +452,15 @@ public class DossierController {
         return archives.list();
     }
 
+    /** Route de l'écran : un serveur d'avant V237, où DELETE effaçait, ne la connaît pas. */
+    @PostMapping("/{id:\\d+}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Archive a dossier", description = "Same as DELETE: nothing is erased")
+    public ResponseEntity<Void> archive(@PathVariable Long id) {
+        dossierService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id:\\d+}/restore")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Restore an archived dossier")

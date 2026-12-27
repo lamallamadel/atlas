@@ -37,6 +37,8 @@ export interface DsKanbanColumn {
   color?: 'marine' | 'copper' | 'success' | 'warning' | 'error' | 'neutral';
   limit?: number;
   cards: DsKanbanCard[];
+  /** Nombre réel d'éléments quand la colonne n'en charge qu'une partie. */
+  total?: number;
   allowedSources?: DsKanbanStatus[];
 }
 
@@ -79,8 +81,8 @@ export interface DsKanbanDropEvent {
         <div class="dsk-col__header-left">
           <span class="dsk-col__dot" aria-hidden="true"></span>
           <h2 class="dsk-col__title">{{ column.label }}</h2>
-          <span class="dsk-col__count" aria-label="{{ column.cards.length }} cartes">
-            {{ column.cards.length }}
+          <span class="dsk-col__count" aria-label="{{ column.total ?? column.cards.length }} cartes">
+            {{ column.total ?? column.cards.length }}
           </span>
         </div>
         @if (column.limit) {
@@ -175,6 +177,9 @@ export interface DsKanbanDropEvent {
             <div *cdkDragPlaceholder class="dsk-card--placeholder"></div>
           </div>
         }
+        @if (more > 0) {
+          <button type="button" class="dsk-col__more" [disabled]="loadingMore" (click)="loadMore.emit()">{{ loadingMore ? 'Chargement…' : 'Voir plus (' + more + ')' }}</button>
+        }
       </div>
     </div>
   `,
@@ -184,10 +189,15 @@ export class KanbanColumnComponent {
   @Input() column!: DsKanbanColumn;
   @Input() connectedTo: string[] = [];
   @Input() loading = false;
+  @Input() loadingMore = false;
   readonly skeletonItems = [1, 2, 3];
 
+  @Output() loadMore = new EventEmitter<void>();
   @Output() cardClick = new EventEmitter<DsKanbanCard>();
   @Output() cardDropped = new EventEmitter<DsKanbanDropEvent>();
+
+  /** Éléments de la colonne pas encore chargés. */
+  get more(): number { return Math.max(0, (this.column.total ?? 0) - this.column.cards.length); }
 
   onDrop(event: CdkDragDrop<DsKanbanCard[]>): void {
     if (event.previousContainer === event.container) {

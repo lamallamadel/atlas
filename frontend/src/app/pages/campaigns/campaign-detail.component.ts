@@ -37,7 +37,7 @@ import { campaignFigures, contactName } from '../../utils/people-view';
         <ds-card [pad]="true">
           <section aria-labelledby="cp-contacts">
             <h2 class="cp-title" id="cp-contacts">Contacts inscrits ({{ total() }})</h2>
-            <app-record-picker label="Inscrire un contact" action="Inscrire" [busy]="busy()" [search]="search" (picked)="add($event)"></app-record-picker>
+            <app-record-picker label="Inscrire un contact" action="Inscrire" [suggest]="true" [busy]="busy()" [search]="search" (picked)="add($event)"></app-record-picker>
             @if (contacts().length) {
               <ul class="cp-list" aria-label="Contacts inscrits">
                 @for (p of contacts(); track p.id) {
@@ -86,7 +86,7 @@ export class CampaignDetailComponent {
   readonly name = contactName;
   readonly figures = campaignFigures;
   readonly search = (q: string): Observable<PickerOption[]> => this.api.contacts(q, 0).pipe(
-    map((r) => r.content.filter((c) => !c.confidential).map((c) => ({ id: c.id, label: contactName(c), detail: c.phone ?? undefined }))),
+    map((r) => r.content.filter((c) => !c.confidential && !this.contacts().some((x) => x.id === c.id)).map((c) => ({ id: c.id, label: contactName(c), detail: c.phone ?? undefined }))),
   );
   form = { name: '', startsOn: '', endsOn: '' };
 

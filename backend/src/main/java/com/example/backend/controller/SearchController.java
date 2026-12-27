@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import com.example.backend.dto.SearchResponseDto;
+import com.example.backend.service.DatabaseSearchService;
 import com.example.backend.service.SearchService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,8 +10,8 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.*;
@@ -24,13 +25,16 @@ public class SearchController {
     @Nullable
     private SearchService searchService;
 
+    @Autowired private DatabaseSearchService databaseSearch;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @GetMapping
     @Operation(
             summary = "Search across Annonces and Dossiers",
             description =
-                    "Performs full-text search with fuzzy matching and relevance scoring. Falls back to PostgreSQL when Elasticsearch is unavailable.")
+                    "Performs full-text search with fuzzy matching and relevance scoring. Falls"
+                            + " back to PostgreSQL when Elasticsearch is unavailable.")
     public ResponseEntity<SearchResponseDto> search(
             @Parameter(description = "Search query string") @RequestParam(required = false)
                     String q,
@@ -39,16 +43,13 @@ public class SearchController {
                     String type,
             @Parameter(
                             description =
-                                    "JSON-encoded filters object. Example: {\"status\":\"ACTIVE\",\"city\":\"Paris\"}")
+                                    "JSON-encoded filters object. Example:"
+                                            + " {\"status\":\"ACTIVE\",\"city\":\"Paris\"}")
                     @RequestParam(required = false)
                     String filters,
             @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0")
                     int page,
             @Parameter(description = "Page size") @RequestParam(defaultValue = "10") int size) {
-        if (searchService == null) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        }
-
         Map<String, Object> filterMap = new HashMap<>();
 
         if (filters != null && !filters.isBlank()) {
@@ -61,8 +62,7 @@ public class SearchController {
             }
         }
 
-        SearchResponseDto results = searchService.search(q, type, filterMap, page, size);
-        return ResponseEntity.ok(results);
+        return ResponseEntity.ok(find(q, type, filterMap, page, size));
     }
 
     @GetMapping("/autocomplete")
@@ -74,11 +74,14 @@ public class SearchController {
             @Parameter(description = "Filter by type: 'annonce' or 'dossier'")
                     @RequestParam(required = false)
                     String type) {
-        if (searchService == null) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
-        }
+        return ResponseEntity.ok(find(q, type, Map.of(), 0, 5));
+    }
 
-        SearchResponseDto results = searchService.search(q, type, null, 0, 5);
-        return ResponseEntity.ok(results);
+    /** Le moteur de recherche s'il répond, la base sinon : jamais d'écran sans recherche. */
+    private SearchResponseDto find(
+            String q, String type, Map<String, Object> filters, int page, int size) {
+        return Optional.ofNullable(searchService)
+                .flatMap(s -> s.search(q, type, filters, page, size))
+                .orElseGet(() -> databaseSearch.search(q, type, filters, page, size));
     }
 }

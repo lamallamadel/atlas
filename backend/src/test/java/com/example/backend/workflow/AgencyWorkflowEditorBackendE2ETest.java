@@ -209,4 +209,28 @@ class AgencyWorkflowEditorBackendE2ETest extends BaseBackendE2ETest {
                         content().string(org.hamcrest.Matchers.containsString("CRM_QUALIFYING")));
         assertThat(targets(A, d)).contains("CRM_QUALIFIED");
     }
+
+    @Autowired private com.example.backend.repository.WorkflowDefinitionRepository definitions;
+
+    /**
+     * Ancienne ligne écrite avec les codes NEW, WON… : sans effet, elle figeait tous les dossiers.
+     */
+    @Test
+    void oldActiveDefinition_withUnknownStatuses_isIgnored() throws Exception {
+        var old = new com.example.backend.entity.WorkflowDefinition();
+        old.setOrgId(A);
+        old.setName("Standard Lead Buy Workflow");
+        old.setCaseType("CRM_LEAD_BUY");
+        old.setVersion(1);
+        old.setIsActive(true);
+        old.setIsPublished(true);
+        old.setIsTemplate(false);
+        old.setInitialState("NEW");
+        old.setStatesJson(List.of(Map.of("stateCode", "NEW"), Map.of("stateCode", "WON")));
+        old.setTransitionsJson(List.of(Map.of("fromState", "NEW", "toState", "WON")));
+        definitions.saveAndFlush(old);
+
+        org.assertj.core.api.Assertions.assertThat(targets(A, dossier(A)))
+                .contains("CRM_QUALIFYING", "CRM_VISIT_PLANNED");
+    }
 }

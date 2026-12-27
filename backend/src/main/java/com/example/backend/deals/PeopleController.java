@@ -37,8 +37,11 @@ public class PeopleController {
 
     private final PeopleService people;
 
-    public PeopleController(PeopleService people) {
+    private final DealSaleService sales;
+
+    public PeopleController(PeopleService people, DealSaleService sales) {
         this.people = people;
+        this.sales = sales;
     }
 
     @GetMapping("/api/v1/contacts")
@@ -94,6 +97,22 @@ public class PeopleController {
     @GetMapping("/api/v1/dossiers/{id}/deal")
     public DealView deal(@PathVariable Long id) {
         return people.deal(id);
+    }
+
+    /** Ce qu'il faut pour conclure : biens proposés au client et visites encore prévues. */
+    @GetMapping("/api/v1/dossiers/{id}/sale")
+    public DealSaleService.SaleForm saleForm(@PathVariable Long id) {
+        return sales.form(id);
+    }
+
+    /** Conclut l'affaire (204), ou 202 avec la demande quand un manager doit valider. */
+    @PostMapping("/api/v1/dossiers/{id}/sale")
+    public org.springframework.http.ResponseEntity<?> conclude(
+            @PathVariable Long id, @RequestBody DealSaleService.SaleRequest request) {
+        var waiting = sales.conclude(id, request);
+        return waiting.isPresent()
+                ? org.springframework.http.ResponseEntity.accepted().body(waiting.get())
+                : org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @PutMapping("/api/v1/dossiers/{id}/deal/contact")

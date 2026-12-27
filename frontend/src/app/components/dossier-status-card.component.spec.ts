@@ -165,4 +165,44 @@ describe('DossierStatusCardComponent', () => {
     expect(cmp.busy()).toBe(false);
     expect(cmp.state()?.transitions.length).toBe(2);
   });
+
+  const BUYER: DossierTransitions = {
+    caseType: 'CRM_LEAD_BUY', statusCode: 'CRM_VISIT_PLANNED', statusLabel: 'Visite planifiée', stage: 'OPEN',
+    transitions: [{ statusCode: 'CRM_CLOSED_WON', label: 'Gagné', stage: 'WON', requires: [], reasons: [] }],
+    steps: [{ statusCode: 'CRM_VISIT_PLANNED', label: 'Visite planifiée', stage: 'OPEN' }, { statusCode: 'CRM_CLOSED_WON', label: 'Gagné', stage: 'WON' }],
+  };
+
+  it('« Gagné » d’un acheteur demande le bien et le prix avant de changer quoi que ce soit', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush(BUYER);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('ol button')!.click();
+    fixture.detectChanges();
+    httpMock.expectOne({ method: 'GET', url: '/api/v1/dossiers/7/sale' }).flush({ rental: false, suggestedAnnonceId: null, listings: [], upcoming: [] });
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Prix final');
+  });
+
+  it('un autre dossier gagné demande une confirmation', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush({ ...BUYER, caseType: 'CRM_LEAD_B2B_DEMO' });
+    fixture.componentInstance.choose(BUYER.transitions[0]);
+    fixture.detectChanges();
+    httpMock.expectNone(r => r.method === 'PATCH');
+    fixture.componentInstance.confirm(BUYER.transitions[0]);
+    expect(httpMock.expectOne(r => r.method === 'PATCH').request.body).toEqual({ statusCode: 'CRM_CLOSED_WON' });
+  });
+
+  it('dossier déposé dans « Gagné » du tableau : le formulaire s’ouvre seul, une fois', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });
+    fixture.componentRef.setInput('open', 'WON');
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush(BUYER);
+    expect(fixture.componentInstance.sale()?.statusCode).toBe('CRM_CLOSED_WON');
+  });
 });

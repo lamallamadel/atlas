@@ -22,7 +22,7 @@
       <ds-filter-bar label="des dossiers" [filters]="statusFilters" [activeFilter]="selectedStatus" [searchValue]="searchText"
         searchPlaceholder="Nom ou téléphone" (filterChange)="onStatusFilterChange($event)" (searchChange)="onSearchChange($event)"></ds-filter-bar>
     } @else {
-      <ds-filter-bar label="du kanban" searchPlaceholder="Filtrer par nom, téléphone…" (searchChange)="quickFilterControl.setValue($event)"></ds-filter-bar>
+      <ds-filter-bar label="du kanban" searchPlaceholder="Nom ou téléphone" [searchValue]="searchText" (searchChange)="onSearchChange($event)"></ds-filter-bar>
     }
     <div class="pro-tools">
       @if (viewMode === 'list') {
@@ -31,8 +31,8 @@
         </button>
       }
       <div class="pro-view" role="group" aria-label="Affichage">
-        <button type="button" [attr.aria-pressed]="viewMode === 'list'" (click)="viewMode = 'list'"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
-        <button type="button" [attr.aria-pressed]="viewMode === 'kanban'" (click)="viewMode = 'kanban'"><ds-icon name="chart" [size]="16" aria-hidden="true"></ds-icon>Kanban</button>
+        <button type="button" [attr.aria-pressed]="viewMode === 'list'" (click)="showList()"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
+        <button type="button" [attr.aria-pressed]="viewMode === 'kanban'" (click)="showKanban()"><ds-icon name="chart" [size]="16" aria-hidden="true"></ds-icon>Kanban</button>
       </div>
     </div>
   </div>
@@ -125,11 +125,23 @@
   <!-- ── VUE KANBAN ── -->
   @if (viewMode === 'kanban') {
     <div class="dos-kanban-wrap">
-      <app-kanban-board
-        [dossiers]="dossiers"
-        [quickFilter]="quickFilterControl.value || ''"
-        (dossierClick)="goToDossier($event.id)">
-      </app-kanban-board>
+      @if (boardFailed) {
+        <div class="pro-failed" role="alert">
+          <p>Le tableau n’a pas pu être chargé.</p>
+          <ds-button variant="ghost" size="sm" (dsClick)="loadBoard()">Réessayer</ds-button>
+        </div>
+      } @else {
+        <app-kanban-board
+          [dossiers]="board"
+          [totals]="boardTotals"
+          [loading]="boardLoading"
+          [loadingMore]="boardMore"
+          (loadMore)="loadMoreOf($event)"
+          (dossierUpdated)="loadBoard()"
+          (closeRequested)="closeFromBoard($event.dossier, $event.status)"
+          (dossierClick)="goToDossier($event.id)">
+        </app-kanban-board>
+      }
     </div>
   }
 

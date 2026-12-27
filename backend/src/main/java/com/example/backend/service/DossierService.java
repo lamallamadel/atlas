@@ -655,11 +655,12 @@ public class DossierService {
             return List.of();
         }
 
+        Set<String> phones = com.example.backend.owner.PhoneNumbers.spellings(phone);
         List<DossierStatus> excludedStatuses = Arrays.asList(DossierStatus.WON, DossierStatus.LOST);
         List<Dossier> leadPhoneDuplicates =
-                dossierRepository.findByLeadPhoneAndStatusNotIn(phone, excludedStatuses);
+                dossierRepository.findByLeadPhoneAndStatusNotIn(phones, excludedStatuses);
         List<Dossier> partyPhoneDuplicates =
-                dossierRepository.findByPartiesPhoneAndStatusNotIn(phone, excludedStatuses);
+                dossierRepository.findByPartiesPhoneAndStatusNotIn(phones, excludedStatuses);
 
         List<Dossier> allDuplicates = new ArrayList<>();
         allDuplicates.addAll(leadPhoneDuplicates);

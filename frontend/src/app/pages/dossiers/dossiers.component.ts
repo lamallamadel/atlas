@@ -18,7 +18,7 @@ import { FeatureService } from '../../services/feature.service';
 import { ExportService } from '../../services/export.service';
 import { DossierFilterApiService } from '../../services/dossier-filter-api.service';
 import { MobileAction, MobileActionSheetComponent } from '../../components/mobile-action-sheet.component';
-import { Observable, Subject, of, timer } from 'rxjs';
+import { Observable, Subject, Subscription, forkJoin, of, timer } from 'rxjs';
 import { catchError, debounceTime, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
 import { KanbanBoardComponent } from '../../components/kanban-board.component';
 import { DossierBulkAssignComponent } from '../../components/dossier-bulk/dossier-bulk-assign.component';
@@ -123,7 +123,6 @@ export class DossiersComponent implements OnInit {
   /** Texte du champ ; `searchQuery` est ce qui part au serveur, 300 ms plus tard. */
   searchText = '';
   annonceSearchControl = new FormControl<string | AnnonceResponse>('');
-  quickFilterControl = new FormControl<string>('');
   filteredAnnonces!: Observable<AnnonceResponse[]>;
   selectedAnnonceId: number | null = null;
   currentPage = 0;
@@ -209,14 +208,10 @@ export class DossiersComponent implements OnInit {
   constructor() {
     this.reload$.pipe(
       switchMap(() => this.dossierApiService.list({
+        ...this.criteria(),
         page: this.currentPage,
         size: this.pageSize,
         status: this.selectedStatus || undefined,
-        leadPhone: this.phoneFilter.trim() || undefined,
-        leadSource: leadSourceQuery(this.sourceFilter) || undefined,
-        annonceId: this.selectedAnnonceId || undefined,
-        assignee: this.assigneeScope === 'all' ? undefined : this.assigneeScope,
-        q: this.searchQuery.trim() || undefined
       }).pipe(
         map(response => ({ response: response as Page<DossierResponse> | null })),
         catchError(() => of({ response: null as Page<DossierResponse> | null }))
@@ -276,8 +271,84 @@ export class DossiersComponent implements OnInit {
   }
 
   loadDossiers(): void {
+    if (this.viewMode === 'kanban') { this.loadBoard(); return; }
     this.loading = true;
     this.reload$.next();
+  }
+
+  /** Filtres communs à la liste et au tableau. */
+  private criteria() {
+    return {
+      leadPhone: this.phoneFilter.trim() || undefined,
+      leadSource: leadSourceQuery(this.sourceFilter) || undefined,
+      annonceId: this.selectedAnnonceId || undefined,
+      assignee: this.assigneeScope === 'all' ? undefined : this.assigneeScope,
+      q: this.searchQuery.trim() || undefined,
+    };
+  }
+
+  // ---------- Kanban : chaque colonne est chargée pour elle-même ----------
+
+  board: DossierResponse[] = [];
+  boardTotals: Partial<Record<DossierStatus, number>> = {};
+  boardLoading = false;
+  boardFailed = false;
+  boardMore: DossierStatus | null = null;
+  private boardPages: Partial<Record<DossierStatus, number>> = {};
+  private boardLoad?: Subscription;
+  private static readonly BOARD_SIZE = 25;
+
+  showList(): void {
+    if (this.viewMode === 'list') return;
+    this.viewMode = 'list';
+    this.reloadFromFirstPage();
+  }
+
+  showKanban(): void {
+    if (this.viewMode === 'kanban') return;
+    this.viewMode = 'kanban';
+    this.loadBoard();
+  }
+
+  private column(status: DossierStatus, page: number): Observable<Page<DossierResponse>> {
+    return this.dossierApiService.list({ ...this.criteria(), status, page, size: DossiersComponent.BOARD_SIZE });
+  }
+
+  loadBoard(): void {
+    const statuses = Object.values(DossierStatus);
+    this.boardLoad?.unsubscribe();
+    this.boardMore = null;
+    this.boardLoading = !this.board.length;
+    this.boardFailed = false;
+    this.boardLoad = forkJoin(statuses.map(s => this.column(s, 0))).subscribe({
+      next: pages => {
+        this.board = pages.flatMap(p => p.content);
+        this.boardTotals = Object.fromEntries(statuses.map((s, i) => [s, pages[i].totalElements]));
+        this.boardPages = {};
+        this.boardLoading = false;
+      },
+      error: () => { this.boardLoading = false; this.boardFailed = true; },
+    });
+  }
+
+  loadMoreOf(status: DossierStatus): void {
+    const page = (this.boardPages[status] ?? 0) + 1;
+    this.boardMore = status;
+    this.boardLoad = this.column(status, page).subscribe({
+      next: p => {
+        this.boardPages[status] = page;
+        const known = new Set(this.board.map(d => d.id));
+        this.board = [...this.board, ...p.content.filter(d => !known.has(d.id))];
+        this.boardTotals = { ...this.boardTotals, [status]: p.totalElements };
+        this.boardMore = null;
+      },
+      error: () => { this.boardMore = null; this.toastService.error('Les dossiers suivants n’ont pas pu être chargés'); },
+    });
+  }
+
+  /** « Gagné » et « Perdu » se terminent sur le dossier : bien et prix, ou raison. */
+  closeFromBoard(d: DossierResponse, status: DossierStatus): void {
+    this.router.navigate(['/pro/dossiers', d.id], { queryParams: { conclure: status === DossierStatus.WON ? 'gagne' : 'perdu' } });
   }
 
   /** Tous les dossiers, les miens, ou ceux à attribuer. */

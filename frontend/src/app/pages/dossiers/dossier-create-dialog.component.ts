@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } 
 import { DialogRef } from '@angular/cdk/dialog';
 import { DossierApiService, DossierCreateRequest, DossierResponse } from '../../services/dossier-api.service';
 import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.service';
+import { statusLabel } from '../../utils/activity-view';
 import { Observable } from 'rxjs';
 import { map, startWith, debounceTime, switchMap } from 'rxjs/operators';
 import { AsyncPipe, CommonModule } from '@angular/common';
@@ -36,6 +37,7 @@ import {
     ]
 })
 export class DossierCreateDialogComponent implements OnInit {
+  readonly statusLabel = statusLabel;
   dossierForm!: FormGroup;
   submitting = false;
   error: string | null = null;

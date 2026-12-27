@@ -49,7 +49,7 @@ class RateLimitServiceTest {
         RateLimitTier tier = createRateLimitTier("test-org", "STANDARD", 100);
         when(rateLimitTierRepository.findByOrgId("test-org")).thenReturn(Optional.of(tier));
 
-        boolean result = rateLimitService.tryConsumeForOrg("test-org");
+        boolean result = rateLimitService.tryConsumeForMember("test-org", "user-1");
 
         assertThat(result).isTrue();
     }
@@ -59,8 +59,8 @@ class RateLimitServiceTest {
         RateLimitTier tier = createRateLimitTier("test-org", "STANDARD", 1);
         when(rateLimitTierRepository.findByOrgId("test-org")).thenReturn(Optional.of(tier));
 
-        rateLimitService.tryConsumeForOrg("test-org");
-        boolean result = rateLimitService.tryConsumeForOrg("test-org");
+        rateLimitService.tryConsumeForMember("test-org", "user-1");
+        boolean result = rateLimitService.tryConsumeForMember("test-org", "user-1");
 
         assertThat(result).isFalse();
     }
@@ -69,7 +69,7 @@ class RateLimitServiceTest {
     void shouldUseDefaultLimitWhenOrgNotConfigured() {
         when(rateLimitTierRepository.findByOrgId("unknown-org")).thenReturn(Optional.empty());
 
-        boolean result = rateLimitService.tryConsumeForOrg("unknown-org");
+        boolean result = rateLimitService.tryConsumeForMember("unknown-org", "user-1");
 
         assertThat(result).isTrue();
     }
@@ -98,7 +98,7 @@ class RateLimitServiceTest {
         RateLimitTier tier = createRateLimitTier("test-org", "STANDARD", 100);
         when(rateLimitTierRepository.findByOrgId("test-org")).thenReturn(Optional.of(tier));
 
-        rateLimitService.tryConsumeForOrg("test-org");
+        rateLimitService.tryConsumeForMember("test-org", "user-1");
 
         Counter hitsCounter = meterRegistry.find("rate_limit.hits").counter();
         Counter orgHitsCounter = meterRegistry.find("rate_limit.org.hits").counter();
@@ -238,8 +238,8 @@ class RateLimitServiceTest {
         RateLimitTier tier = createRateLimitTier("test-org", "STANDARD", 1);
         when(rateLimitTierRepository.findByOrgId("test-org")).thenReturn(Optional.of(tier));
 
-        rateLimitService.tryConsumeForOrg("test-org");
-        rateLimitService.tryConsumeForOrg("test-org");
+        rateLimitService.tryConsumeForMember("test-org", "user-1");
+        rateLimitService.tryConsumeForMember("test-org", "user-1");
         rateLimitService.tryConsumeForIp("192.168.1.100");
 
         RateLimitStatsDto stats = rateLimitService.getStatistics();

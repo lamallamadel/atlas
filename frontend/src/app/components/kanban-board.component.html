@@ -6,6 +6,8 @@
           [column]="col"
           [connectedTo]="kanbanConnectedLists"
           [loading]="false"
+          [loadingMore]="loadingMore() === col.id"
+          (loadMore)="loadMore.emit($any(col.id))"
           (cardClick)="onKanbanCardClick($event)"
           (cardDropped)="onKanbanCardDropped($event)" />
       }
