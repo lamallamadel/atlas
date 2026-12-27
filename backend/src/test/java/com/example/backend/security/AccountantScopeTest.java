@@ -35,13 +35,16 @@ class AccountantScopeTest {
         assertThat(AccountantScope.allows("/api/v1/accounting/review")).isTrue();
         assertThat(AccountantScope.allows("/api/v1/fee-requests/4/validate")).isTrue();
         assertThat(AccountantScope.allows("/api/v1/dossiers/12/fee-requests")).isTrue();
+        // Ses alertes seulement : le tri se fait dans NotificationService.
+        assertThat(AccountantScope.allows("/api/v1/notifications/unread-count")).isTrue();
+        assertThat(AccountantScope.allows("/api/v1/ping")).isTrue();
 
         assertThat(AccountantScope.allows("/api/v1/dossiers/12")).isFalse();
         assertThat(AccountantScope.allows("/api/v1/dossiers/12/notes")).isFalse();
         assertThat(AccountantScope.allows("/api/v1/dossiers/12/fee-requests-x")).isFalse();
         assertThat(AccountantScope.allows("/api/v1/mentions")).isFalse();
         assertThat(AccountantScope.allows("/api/v1/billing/invoices")).isFalse();
-        assertThat(AccountantScope.allows("/api/v1/notifications")).isFalse();
+        assertThat(AccountantScope.allows("/api/v1/notifications-x")).isFalse();
         assertThat(AccountantScope.allows(null)).isFalse();
     }
 }
