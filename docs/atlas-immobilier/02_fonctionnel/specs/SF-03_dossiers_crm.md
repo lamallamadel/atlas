@@ -11,7 +11,7 @@
 - `docs/atlas-immobilier/02_fonctionnel/03_referentiels_workflows_modulables.md` (référentiels et workflows par type)
 - `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md` (types et statuts)
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-06_proprietaire_bourse_mandats.md` (bourse aux mandats), `SF-18_import_contacts.md` (Google et Outlook), `SF-25_comptabilite_agence.md` (honoraires), `SF-31_qualite_des_donnees.md` (doublons, import simulé, corbeille)
-- `docs/atlas-immobilier/02_fonctionnel/08_workflow_b2b_demo.md` (pipeline des démos, futur SF-04)
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-04_pipeline_demo_b2b.md` (pipeline des démos)
 
 ## 1. En bref
 
@@ -35,7 +35,7 @@ Les règles d'Adel du 2026-12-26 sont la base. Quatre écarts, inscrits dans l'A
 
 **Inclus :** les objets lead, contact, société, campagne, opportunité, client, compte, bien et dossier, et leurs liens ; les types et statuts de dossier, le workflow, la conversion ; les rôles d'une personne dans une affaire ; le mandat vu comme opportunité ; les campagnes ; l'import CSV de leads, l'import de contacts seuls et l'import guidé qui doit les remplacer ; l'isolation entre agences, « mes dossiers », les contacts confidentiels ; le consentement rattaché à la personne ; les écrans Dossiers, Contacts, Clients et comptes, Campagnes, Relances.
 
-**Exclu :** le pipeline des démos B2B en détail (futur SF-04) ; la bourse aux mandats et la signature (SF-06, SF-07) ; les honoraires et la comptabilité (SF-25) ; l'import Google Contacts et Outlook (SF-18) ; les doublons, la simulation d'import, la fusion et la corbeille (SF-31) ; la gestion locative au-delà du contrat de gestion (V1.5, hors ADR 0015) ; les fonctions IA du dossier (SF-10).
+**Exclu :** le pipeline des démos B2B en détail (SF-04) ; la bourse aux mandats et la signature (SF-06, SF-07) ; les honoraires et la comptabilité (SF-25) ; l'import Google Contacts et Outlook (SF-18) ; les doublons, la simulation d'import, la fusion et la corbeille (SF-31) ; la gestion locative au-delà du contrat de gestion (V1.5, hors ADR 0015) ; les fonctions IA du dossier (SF-10).
 
 ## 4. Exigences et parcours
 

@@ -1,5 +1,7 @@
 # Workflow B2B Demo — Machine à états (MVP)
 
+> **Référence** : la spécification à jour est [SF-04 Pipeline démo B2B](specs/SF-04_pipeline_demo_b2b.md). Ce document garde la conception d'origine.
+
 > **case_type_code**: `CRM_LEAD_B2B_DEMO`  
 > **Statut**: implémenté (workflow système `DossierWorkflowCatalog`, étape 7 ; ADR 0004 phase B)  
 > **Source of truth**: Oui (pour le pipeline B2B Demo)
