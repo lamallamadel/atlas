@@ -162,6 +162,12 @@ public final class DossierWorkflowCatalog {
         return B2B_CASE_TYPE.equals(caseType) ? "B2B_LOST_REASON" : "LOSS_REASON";
     }
 
+    /** Dossier d'acheteur ou de locataire : sa conclusion porte un bien, un prix et une date. */
+    public static boolean isBuyer(String caseType) {
+        String type = DossierStatusCodes.effectiveCaseType(caseType);
+        return type.startsWith("CRM_LEAD") && !B2B_CASE_TYPE.equals(type);
+    }
+
     public static Optional<DossierWorkflow> systemWorkflow(String caseType) {
         if (caseType == null || !SYSTEM_CASE_TYPES.contains(caseType)) {
             return Optional.empty();

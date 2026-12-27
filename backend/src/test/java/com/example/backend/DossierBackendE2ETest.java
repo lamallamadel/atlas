@@ -295,14 +295,14 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
         assertThat(history.get(0).getToStatus()).isEqualTo(DossierStatus.APPOINTMENT);
 
         statusHistoryRepository.deleteAll();
-        request.setStatus(DossierStatus.WON);
-        request.setReason("Deal closed successfully");
         mockMvc.perform(
-                        withTenantHeaders(patch(BASE_URL + "/{id}/status", dossier.getId()), ORG_ID)
+                        withTenantHeaders(post(BASE_URL + "/{id}/sale", dossier.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("WON"));
+                                .content(
+                                        "{\"finalPrice\":900000,\"closedOn\":\""
+                                                + java.time.LocalDate.now()
+                                                + "\"}"))
+                .andExpect(status().isNoContent());
 
         updated = dossierRepository.findById(dossier.getId()).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(DossierStatus.WON);

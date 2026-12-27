@@ -46,14 +46,17 @@ public class DealSaleService {
 
     private static final int MAX_OPTIONS = 6;
 
-    /** {@code annonceId} vide : le bien n'est pas dans Atlas. Montant en dirhams. */
+    /**
+     * {@code annonceId} vide : le bien n'est pas dans Atlas. Montant en dirhams. Sans précision,
+     * l'annonce reste en ligne et les visites restent prévues.
+     */
     public record SaleRequest(
             Long annonceId,
             BigDecimal finalPrice,
             LocalDate closedOn,
             String wonReason,
-            boolean withdrawListing,
-            boolean cancelAppointments) {}
+            Boolean withdrawListing,
+            Boolean cancelAppointments) {}
 
     public record ListingOption(
             Long id,
@@ -207,11 +210,13 @@ public class DealSaleService {
         if (waiting.isPresent()) {
             return waiting;
         }
-        if (in.withdrawListing() && annonce != null && status(annonce) != AnnonceStatus.ARCHIVED) {
+        if (Boolean.TRUE.equals(in.withdrawListing())
+                && annonce != null
+                && status(annonce) != AnnonceStatus.ARCHIVED) {
             annonceService.applyTransition(
                     annonce.getId(), AnnoncePublicationService.T_ARCHIVE, null, null);
         }
-        if (in.cancelAppointments()) {
+        if (Boolean.TRUE.equals(in.cancelAppointments())) {
             for (AppointmentEntity a : upcoming(dossierId)) {
                 AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
                 cancel.setStatus(AppointmentStatus.CANCELLED);
@@ -243,8 +248,7 @@ public class DealSaleService {
                 dossiers.findById(id)
                         .filter(x -> org().equals(x.getOrgId()))
                         .orElseThrow(() -> new EntityNotFoundException("Dossier introuvable"));
-        String type = d.getCaseType() == null ? "" : d.getCaseType();
-        if (!type.startsWith("CRM_LEAD") || DossierWorkflowCatalog.B2B_CASE_TYPE.equals(type)) {
+        if (!DossierWorkflowCatalog.isBuyer(d.getCaseType())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Ce dossier n'est pas celui d'un acheteur ou locataire.");
         }

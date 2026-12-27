@@ -1,3 +1,10 @@
+# Changelog — petits-defauts-2026-12-27
+
+- « Gagné » d'un acheteur ou d'un locataire demande toujours le prix final et la date : les routes de statut (v1, v2, action groupée) et l'assistant le refusent sans eux, la vente passe par `POST /api/v1/dossiers/{id}/sale`.
+- Le contrôle de santé du serveur ne dépend plus de WhatsApp : sans configuration, ou quand des envois échouent, l'état WhatsApp est « UNKNOWN » et le serveur reste « UP ».
+- Une méthode HTTP non prévue répond 405 et un format de contenu non pris en charge 415, au lieu de 500.
+- Page dossier : plus de « Dossier #null » pendant le chargement.
+
 # Changelog — changer-de-logiciel-comptable-2026-12-27
 
 **Une agence peut changer de logiciel comptable.**

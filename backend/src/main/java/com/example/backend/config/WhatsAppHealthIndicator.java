@@ -6,6 +6,7 @@ import com.example.backend.entity.enums.OutboundMessageStatus;
 import com.example.backend.repository.OutboundMessageRepository;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.context.annotation.Profile;
@@ -25,71 +26,50 @@ public class WhatsAppHealthIndicator implements HealthIndicator {
         this.outboundMessageRepository = outboundMessageRepository;
     }
 
+    /**
+     * WhatsApp est facultatif et propre à chaque agence : il renseigne le détail, mais ne déclare
+     * jamais le serveur en panne (UNKNOWN laisse l'état général aux autres contrôles).
+     */
     @Override
     public Health health() {
-        Health.Builder builder = new Health.Builder();
+        Health.Builder builder = Health.unknown();
 
         try {
-            boolean hasValidConfig = checkProviderConfig(builder);
-
-            if (!hasValidConfig) {
-                return builder.down()
-                        .withDetail("message", "No valid WhatsApp provider configuration found")
+            if (!checkProviderConfig(builder)) {
+                return builder.withDetail("message", "No active WhatsApp provider configuration")
                         .build();
             }
 
-            boolean hasRecentSuccess = checkRecentSendSuccessRate(builder);
-
-            if (!hasRecentSuccess) {
-                return builder.down()
-                        .withDetail(
-                                "message",
-                                "WhatsApp send success rate is below threshold or no recent"
-                                        + " activity")
+            if (!checkRecentSendSuccessRate(builder)) {
+                return builder.withDetail(
+                                "message", "WhatsApp send success rate is below threshold")
                         .build();
             }
 
             return builder.up().withDetail("message", "WhatsApp provider is healthy").build();
 
         } catch (Exception e) {
-            return builder.down()
-                    .withDetail("message", "Error checking WhatsApp health")
-                    .withDetail("error", e.getMessage())
+            return builder.withDetail("message", "Error checking WhatsApp health")
+                    .withDetail("error", String.valueOf(e.getMessage()))
                     .build();
         }
     }
 
+    /** Vrai si au moins une agence a une configuration active et complète. */
     private boolean checkProviderConfig(Health.Builder builder) {
-        try {
-            java.util.List<WhatsAppProviderConfig> configs = providerConfigRepository.findAll();
+        List<WhatsAppProviderConfig> configs = providerConfigRepository.findAll();
+        long active = configs.stream().filter(WhatsAppHealthIndicator::isUsable).count();
+        builder.withDetail("providerConfigs", configs.size())
+                .withDetail("activeProviderConfigs", active);
+        return active > 0;
+    }
 
-            if (configs.isEmpty()) {
-                builder.withDetail("providerConfigExists", false)
-                        .withDetail("providerConfigValid", false);
-                return false;
-            }
-
-            WhatsAppProviderConfig config = configs.get(0);
-            boolean isValid =
-                    config.isEnabled()
-                            && config.getApiKeyEncrypted() != null
-                            && !config.getApiKeyEncrypted().isEmpty()
-                            && config.getPhoneNumberId() != null
-                            && !config.getPhoneNumberId().isEmpty();
-
-            builder.withDetail("providerConfigExists", true)
-                    .withDetail("providerConfigValid", isValid)
-                    .withDetail("providerEnabled", config.isEnabled())
-                    .withDetail("phoneNumberIdConfigured", config.getPhoneNumberId() != null);
-
-            return isValid;
-
-        } catch (Exception e) {
-            builder.withDetail("providerConfigExists", false)
-                    .withDetail("providerConfigValid", false)
-                    .withDetail("providerConfigError", e.getMessage());
-            return false;
-        }
+    private static boolean isUsable(WhatsAppProviderConfig config) {
+        return config.isEnabled()
+                && config.getApiKeyEncrypted() != null
+                && !config.getApiKeyEncrypted().isEmpty()
+                && config.getPhoneNumberId() != null
+                && !config.getPhoneNumberId().isEmpty();
     }
 
     private boolean checkRecentSendSuccessRate(Health.Builder builder) {
@@ -130,7 +110,7 @@ public class WhatsAppHealthIndicator implements HealthIndicator {
             return true;
 
         } catch (Exception e) {
-            builder.withDetail("recentSendCheckError", e.getMessage());
+            builder.withDetail("recentSendCheckError", String.valueOf(e.getMessage()));
             return true;
         }
     }

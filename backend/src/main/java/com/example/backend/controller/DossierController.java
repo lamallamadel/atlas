@@ -326,6 +326,7 @@ public class DossierController {
             @Parameter(description = "ID of the dossier to update", required = true) @PathVariable
                     Long id,
             @Valid @RequestBody DossierStatusPatchRequest request) {
+        dossierService.refuseWonWithoutSale(id, request);
         // Passage soumis à la validation d'un manager : demande en attente (202), rien ne bouge.
         var pending =
                 approvals == null
