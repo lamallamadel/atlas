@@ -96,7 +96,14 @@ export interface CustomerAccount {
   closeReason: string | null;
   /** États vers lesquels le compte peut passer. */
   next: AccountStatus[];
+  /** Titre du bien, ou son quartier et sa ville. */
+  property?: string | null;
+  /** Agent qui suit le dossier de l'affaire. */
+  agent?: string | null;
 }
+
+/** Accès du client à son espace : un lien valable, des liens expirés ou retirés, ou aucun. */
+export interface ClientSpaceAccess { state: 'ACTIVE' | 'EXPIRED' | 'NONE'; until: string | null }
 
 export interface Customer {
   id: number;
@@ -104,6 +111,7 @@ export interface Customer {
   active: boolean;
   contacts: { contactId: number; displayName: string | null; role: CustomerRole }[];
   accounts: CustomerAccount[];
+  space?: ClientSpaceAccess | null;
 }
 
 export interface Company { id: number; name: string; ice: string | null; rcNumber: string | null }

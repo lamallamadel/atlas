@@ -87,6 +87,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'dossiers', label: 'Dossiers', route: '/pro/dossiers', icon: 'folder', hint: 'Vos dossiers clients, en cours, gagnés et perdus', keywords: ['leads', 'opportunités', 'affaires', 'clients', 'prospects'], shortcut: 'g+d', badge: 'dossiers' },
       { id: 'contacts', label: 'Contacts', route: '/pro/contacts', icon: 'users', hint: 'Vos leads, vos contacts, vos clients et leurs comptes', keywords: ['leads', 'clients', 'sociétés', 'comptes', 'personnes', 'carnet'], visible: member },
+      { id: 'clients', label: 'Clients et comptes', route: '/pro/clients', icon: 'user', hint: 'Les clients de l’agence, à partir d’une affaire gagnée ou d’un mandat signé, et leurs comptes', keywords: ['clients', 'comptes', 'gestion', 'titulaires'], visible: member },
       { id: 'campagnes', label: 'Campagnes', route: '/pro/campagnes', icon: 'send', hint: 'D’où viennent vos leads, et ce qu’ils sont devenus', keywords: ['campagne', 'salon', 'origine', 'marketing'], visible: member },
       { id: 'annonces', label: 'Annonces', route: '/pro/annonces', icon: 'megaphone', hint: 'Vos annonces, leur publication et les acheteurs compatibles', keywords: ['biens', 'propriétés'], shortcut: 'g+a' },
       { id: 'bourse', label: 'Bourse aux mandats', route: '/pro/mandats', icon: 'target', hint: 'Les propriétaires qui cherchent une agence et vos propositions', keywords: ['mandats', 'propriétaires', 'propositions'], visible: (c) => c.manager || (c.agencyMember && !!c.agencyVerified) },
