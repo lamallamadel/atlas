@@ -75,7 +75,7 @@ Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son 
 
 ## 6. Modèle de données
 
-Existant : `calendar_connection` (reprise faite par V208 dans `integration_connection`, SF-15 lot 1.4 ; table supprimée au lot 1.6), `calendar_event_link`, `calendar_busy_block`, `calendar_oauth_state` (remplacé par `integration_oauth_state`). À ajouter : `appointment.remote` (booléen), `appointment.meeting_url`, `appointment.invite_client` ; `calendar_event_link.external_etag` pour repérer une modification faite dans l'agenda ; choix de l'agenda cible sur la connexion.
+Existant : `integration_connection` et `integration_oauth_state` (socle, SF-15 ; `calendar_connection` et `calendar_oauth_state` supprimées par V240), `calendar_event_link`, `calendar_busy_block`. À ajouter : `appointment.remote` (booléen), `appointment.meeting_url`, `appointment.invite_client` ; `calendar_event_link.external_etag` pour repérer une modification faite dans l'agenda ; choix de l'agenda cible sur la connexion.
 
 ## 7. Rôles et droits
 

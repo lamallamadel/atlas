@@ -90,6 +90,36 @@ class UserPreferencesActionsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(preferences.findByUserIdAndOrgId(me, A)).isPresent();
     }
 
+    /** Une seule ligne par membre et par agence : réglages et visites guidées ensemble. */
+    @Test
+    void categorySettingsShareTheRowAndStayInTheirAgency() throws Exception {
+        String me = "agent-reglages";
+        String settings = "/api/v1/user/preferences";
+        send(as(put(BASE + me + "/tour-progress"), A, me, "AGENT"), Map.of("dashboard", true))
+                .andExpect(status().isOk());
+        mockMvc.perform(as(get(settings), A, me, "AGENT")).andExpect(status().isOk());
+        send(
+                        as(put(settings + "/ui"), A, me, "AGENT"),
+                        Map.of("preferences", Map.of("theme", "dark")))
+                .andExpect(status().isOk());
+        clearSession();
+
+        assertThat(preferences.findByUserIdAndOrgId(me, A).orElseThrow().getTourProgress())
+                .containsEntry("dashboard", true);
+        // La lecture complète, déjà faite avant, montre le nouveau réglage.
+        mockMvc.perform(as(get(settings), A, me, "AGENT"))
+                .andExpect(jsonPath("$.ui.theme").value("dark"));
+        mockMvc.perform(as(get(settings + "/ui"), B, me, "AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferences.theme").value(org.hamcrest.Matchers.not("dark")));
+
+        mockMvc.perform(as(post(settings + "/reset"), A, me, "AGENT")).andExpect(status().isOk());
+        clearSession();
+        var row = preferences.findByUserIdAndOrgId(me, A).orElseThrow();
+        assertThat(row.getPreferences()).isNull();
+        assertThat(row.getTourProgress()).containsEntry("dashboard", true);
+    }
+
     @Test
     void aColleaguesPreferencesAreClosedButTheAdminManagesThem() throws Exception {
         String colleague = "collegue-pref";

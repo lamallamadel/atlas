@@ -73,7 +73,7 @@ Ces modules existent sans règles métier ni critères d’acceptation écrits.
 | White label, provisioning, onboarding tenant | `WhiteLabelAdminController`, `TenantProvisioningController`, `TenantOnboardingController` |
 | Scoring, import et export de leads | `LeadScoringConfigController`, `LeadImportController`, `LeadExportController` |
 | Yield management | `YieldManagementService` |
-| Workflows documentaires, actions planifiées | `DocumentWorkflowController`, `ScheduledWorkflowAction` (V148) |
+| Workflows documentaires | `DocumentWorkflowController` |
 | Apps mobiles (CI, lancement manuel seulement depuis le 2026-12-14) | `.github/workflows/mobile-android-ci.yml`, `mobile-ios-ci.yml` |
 
 ## Écarts bloquants pour une deuxième agence

@@ -29,7 +29,7 @@ public class DatabaseReplicationService {
     @Autowired private DataSource dataSource;
 
     private static final List<String> GLOBAL_ENTITIES =
-            List.of("organization", "app_user", "user_preferences", "referential", "system_config");
+            List.of("organization", "user_preferences", "referential", "system_config");
 
     private static final List<String> REGIONAL_ENTITIES =
             List.of("dossier", "annonce", "document", "activity", "audit_event");

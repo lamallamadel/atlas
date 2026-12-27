@@ -1,9 +1,12 @@
 # Changelog — purge-des-journaux-2026-12-27
 
-**Les journaux techniques sont gardés 24 mois, puis effacés.** Aucune migration.
+**Les journaux techniques sont gardés 24 mois, puis effacés, et la base perd onze tables inutiles** (V240).
 
 - Chaque nuit : audit, notifications, essais d'envoi, livraisons de webhooks et usage de l'API.
 - Les messages échangés avec les clients et les preuves de consentement ne sont pas concernés.
+- Les réglages d'un membre tiennent dans une seule table, `user_preferences`, par agence.
+- Tables supprimées : anciennes connexions d'agenda, règles de workflow jamais écrites, compte,
+  abonnement Stripe et régions jamais utilisés. Le code qui les lisait part avec elles.
 
 # Changelog — journee-agent-graves-et-genants-2026-12-27
 
