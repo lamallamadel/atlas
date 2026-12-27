@@ -22,6 +22,10 @@ import { DsBadgeComponent, DsBadgeStatus } from '../../design-system/primitives/
 import { DsEmptyStateComponent }   from '../../design-system/primitives/ds-empty-state/ds-empty-state.component';
 import { DsSkeletonComponent }     from '../../design-system/primitives/ds-skeleton/ds-skeleton.component';
 import { DsCardComponent }           from '../../design-system/primitives/ds-card/ds-card.component';
+import { DsButtonComponent }         from '../../design-system/primitives/ds-button/ds-button.component';
+import { AccountApiService } from '../../services/account-api.service';
+import { BuyerInboxApiService, DayAppointment, DayClient, waitingCount } from '../../services/buyer-inbox-api.service';
+import { dossierOriginLabel } from '../../utils/lead-source';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { TrialChecklistComponent } from '../../components/trial-checklist/trial-checklist.component';
@@ -62,7 +66,7 @@ const PERIOD_DESCRIPTIONS: Record<string, string> = {
       AsyncPipe, DatePipe, RouterLink,
       PageHeaderComponent, KpiCardComponent, FilterBarComponent,
       DsAvatarComponent, DsBadgeComponent, DsEmptyStateComponent, DsSkeletonComponent,
-      DsCardComponent,
+      DsCardComponent, DsButtonComponent,
     ]
 })
 export class DashboardComponent implements OnInit, OnDestroy {
@@ -124,13 +128,25 @@ export class DashboardComponent implements OnInit, OnDestroy {
   recentAnnonces: AnnonceResponse[] = [];
   loadingAnnonces = false;
 
+  readonly origin = dossierOriginLabel;
+  readonly today = new Date();
+  /** Prénom de la personne connectée, pour le titre ; vide tant qu'il n'est pas connu. */
+  firstName = '';
+  /** Journée de l'agent, lue sur la page Relances : rendez-vous et clients qui attendent. */
+  loadingDay = false;
+  todayAppointments: DayAppointment[] = [];
+  waitingClients: { client: DayClient; reason: string }[] = [];
+  waitingTotal = 0;
+
   constructor(
     private dashboardKpiService: DashboardKpiService,
     protected router: Router,
     private ariaAnnouncer: AriaLiveAnnouncerService,
     private breakpointObserver: BreakpointObserver,
     private dialog: DsDialogService,
-    private annonceApiService: AnnonceApiService
+    private annonceApiService: AnnonceApiService,
+    private accountApi: AccountApiService,
+    private inboxApi: BuyerInboxApiService
   ) { }
 
   private card(title: string, description: string): KpiCard {
@@ -194,6 +210,45 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.loadTrends();
     this.loadRecentDossiers();
     this.loadRecentAnnonces();
+    this.loadAccount();
+    this.loadDay();
+  }
+
+  loadAccount(): void {
+    this.accountApi.me().subscribe({
+      next: (a) => { this.firstName = a.firstName || (a.name ?? '').trim().split(/\s+/)[0] || ''; },
+      error: () => undefined,
+    });
+  }
+
+  /** Rendez-vous du jour et clients à rappeler (nouveaux sans réponse, puis sans nouvelles). */
+  loadDay(): void {
+    this.loadingDay = true;
+    this.inboxApi.inbox(false).subscribe({
+      next: (r) => {
+        const day = this.today.toLocaleDateString('sv-SE');
+        this.todayAppointments = (r.appointments ?? []).filter((a) => a.startTime.slice(0, 10) === day);
+        this.waitingClients = [
+          ...(r.unanswered ?? []).map((client) => ({ client, reason: client.unassigned ? 'Nouveau, personne ne s’en occupe' : 'Nouveau, pas encore appelé' })),
+          ...(r.silent ?? []).map((client) => ({ client, reason: 'Sans nouvelles depuis 3 jours' })),
+        ].slice(0, 4);
+        this.waitingTotal = waitingCount(r.counts);
+        this.loadingDay = false;
+      },
+      error: () => { this.loadingDay = false; },
+    });
+  }
+
+  /** Ligne sous le titre : ce qui attend aujourd'hui, ou la description de la page. */
+  daySummary(): string {
+    if (this.loadingDay || (!this.waitingTotal && !this.todayAppointments.length)) {
+      return 'Vos indicateurs, vos derniers dossiers et votre journée.';
+    }
+    const n = this.todayAppointments.length;
+    const parts = [];
+    if (this.waitingTotal) parts.push(`${this.waitingTotal} ${this.waitingTotal > 1 ? 'actions attendent' : 'action attend'} sur la page Relances`);
+    if (n) parts.push(`${n} rendez-vous ${n > 1 ? 'sont prévus' : 'est prévu'} aujourd’hui`);
+    return parts.join(' et ') + '.';
   }
 
   loadTrends(): void {

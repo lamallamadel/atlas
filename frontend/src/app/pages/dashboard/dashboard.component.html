@@ -1,10 +1,11 @@
 <div class="pro-page">
 
-  <!-- ── En-tête de page ── -->
+  <!-- ── En-tête de page : la date, le prénom et ce qui attend aujourd'hui ── -->
   <ds-page-header
-    eyebrow="Espace Pro"
-    titleAccent="Accueil"
-    description="Vos indicateurs, vos derniers dossiers et les actions rapides.">
+    [eyebrow]="'Espace Pro · ' + (today | date: 'EEEE d MMMM' : '' : 'fr-FR')"
+    [titleBefore]="firstName ? 'Bonjour' : ''"
+    [titleAccent]="firstName || 'Accueil'"
+    [description]="daySummary()">
     <ng-container slot="actions">
       <div class="pro-view" role="group" aria-label="Période des nouveaux dossiers">
         @for (p of periods; track p.value) {
@@ -16,6 +17,7 @@
           </button>
         }
       </div>
+      <ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="openCreateDossierDialog()">Nouveau dossier</ds-button>
     </ng-container>
   </ds-page-header>
 
@@ -28,8 +30,7 @@
   <section aria-labelledby="kpi-section-title" class="dash-panel dash-panel--kpi" data-tour="kpis">
     <h2 id="kpi-section-title" class="sr-only">Indicateurs clés de performance</h2>
 
-    <ds-card elevation="sm" [pad]="true">
-      <div class="kpi-grid">
+    <div class="kpi-grid">
       @for (key of getKpiCardKeys(); track key) {
         <ds-kpi-card
           [value]="kpiCards[key].loading ? '—' : kpiCards[key].displayValue"
@@ -48,8 +49,7 @@
           }
         </ds-kpi-card>
       }
-      </div>
-    </ds-card>
+    </div>
   </section>
 
   <!-- ── Section principale : dossiers + annonces ── -->
@@ -60,7 +60,7 @@
       <ds-card elevation="sm" [pad]="true">
       <div class="dash-stack">
       <div class="dash-section__head">
-        <h2 id="recent-dossiers-title" class="dash-section__title">Derniers dossiers</h2>
+        <div><div class="dash-eyebrow">Pipeline</div><h2 id="recent-dossiers-title" class="dash-section__title">Derniers dossiers</h2></div>
         <div class="dash-section__actions">
           <button class="dash-icon-btn" (click)="exportToCSV()" [disabled]="isExportingToCSV || recentDossiers.length === 0" aria-label="Exporter CSV" title="Exporter en CSV">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 12h10M8 3v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -99,27 +99,31 @@
         </ds-empty-state>
       }
 
-      <!-- Liste des dossiers -->
+      <!-- Tableau des dossiers -->
       @if (!loadingRecent && !errorRecent && recentDossiers.length > 0) {
-        <div class="dossier-rows" role="list" [@listStaggerAnimation]="recentDossiers.length">
-          @for (dossier of recentDossiers; track dossier.id) {
-            <div
-              class="dossier-row"
-              role="listitem"
-              tabindex="0"
-              (click)="goToDossier(dossier.id)"
-              (keydown.enter)="goToDossier(dossier.id)"
-              [@itemAnimation]
-              [attr.aria-label]="'Dossier ' + dossier.id + ', ' + (dossier.leadName || 'Sans nom')">
-              <ds-avatar [name]="dossier.leadName || '?'" size="md"></ds-avatar>
-              <div class="dossier-row__info">
-                <div class="dossier-row__name">{{ dossier.leadName || '—' }}</div>
-                <div class="dossier-row__meta">{{ dossier.leadPhone || '' }}</div>
-              </div>
-              <ds-badge [status]="getDossierBadgeStatus(dossier.status)">{{ dossierStatusLabel(dossier.status) }}</ds-badge>
-              <div class="dossier-row__date">{{ dossier.createdAt | date:'d MMM y' }}</div>
-            </div>
-          }
+        <div class="dash-table-wrap" tabindex="0" role="region" aria-label="Derniers dossiers, tableau">
+          <table class="dash-table" aria-labelledby="recent-dossiers-title">
+            <thead><tr><th scope="col">Client</th><th scope="col">Vient de</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Créé le</th></tr></thead>
+            <tbody [@listStaggerAnimation]="recentDossiers.length">
+              @for (dossier of recentDossiers; track dossier.id) {
+                <tr class="dossier-row" [@itemAnimation]>
+                  <th scope="row">
+                    <span class="dash-person">
+                      <ds-avatar [name]="dossier.leadName || '?'" size="sm"></ds-avatar>
+                      <span class="dash-person__text">
+                        <a [routerLink]="['/pro/dossiers', dossier.id]">{{ dossier.leadName || dossier.leadPhone || 'Sans nom' }}</a>
+                        @if (dossier.leadName && dossier.leadPhone) { <span class="dash-muted">{{ dossier.leadPhone }}</span> }
+                      </span>
+                    </span>
+                  </th>
+                  <td class="dash-muted">{{ dossier.annonceTitle || origin(dossier) || '—' }}</td>
+                  <td><ds-badge [status]="getDossierBadgeStatus(dossier.status)" size="sm">{{ dossierStatusLabel(dossier.status) }}</ds-badge></td>
+                  <td>@if (dossier.assignedToName) { {{ dossier.assignedToName }} } @else { <span class="dash-warn">À attribuer</span> }</td>
+                  <td class="dash-muted dash-nowrap">{{ dossier.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       }
       </div>
@@ -129,37 +133,61 @@
     <!-- Colonne droite : annonces + actions rapides -->
     <div class="dash-right-col">
 
-      <!-- Actions rapides -->
-      <section class="dash-panel" aria-labelledby="quick-actions-title">
+      <!-- Agenda du jour -->
+      <section class="dash-panel" aria-labelledby="day-agenda-title">
         <ds-card elevation="sm" [pad]="true">
         <div class="dash-stack">
-        <h2 id="quick-actions-title" class="dash-section__title">Actions rapides</h2>
-        <div class="quick-actions">
-          <button appWriteAction class="quick-action-btn" (click)="openCreateDossierDialog()" aria-label="Nouveau dossier">
-            <div class="quick-action-btn__icon">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            </div>
-            <span>Nouveau dossier</span>
-          </button>
-          <button class="quick-action-btn" (click)="router.navigate(['/pro/annonces'])" aria-label="Voir les annonces">
-            <div class="quick-action-btn__icon quick-action-btn__icon--copper">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 4h14v3H3V4zm0 5h8v3H3V9zm0 5h5v2H3v-2zm11-2v7m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <span>Annonces</span>
-          </button>
-          <button class="quick-action-btn" (click)="router.navigate(['/pro/tasks'])" aria-label="Voir les tâches">
-            <div class="quick-action-btn__icon quick-action-btn__icon--success">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 10l5 5 7-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <span>Tâches</span>
-          </button>
-          <button class="quick-action-btn" (click)="router.navigate(['/pro/calendar'])" aria-label="Voir le calendrier">
-            <div class="quick-action-btn__icon quick-action-btn__icon--warning">
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="3" y="4" width="14" height="13" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M3 9h14M7 4V2m6 2V2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-            </div>
-            <span>Calendrier</span>
-          </button>
+        <div class="dash-section__head">
+          <div><div class="dash-eyebrow">Aujourd’hui</div><h2 id="day-agenda-title" class="dash-section__title">Agenda</h2></div>
+          <a class="dash-link" routerLink="/pro/calendar">Voir l’agenda →</a>
         </div>
+        @if (loadingDay) {
+          <ds-skeleton variant="rect" height="120px"></ds-skeleton>
+        } @else if (todayAppointments.length) {
+          <ol class="day-agenda">
+            @for (a of todayAppointments; track a.id) {
+              <li class="day-agenda__item">
+                <span class="day-agenda__time">{{ a.startTime | date: 'HH:mm' }}</span>
+                <span class="day-agenda__dot" aria-hidden="true"></span>
+                <span class="day-agenda__text">
+                  <a [routerLink]="['/pro/dossiers', a.dossierId]">{{ a.name || a.phone || 'Rendez-vous' }}</a>
+                  @if (a.location) { <span class="dash-muted">{{ a.location }}</span> }
+                </span>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="dash-muted dash-empty">Aucun rendez-vous aujourd’hui.</p>
+        }
+        </div>
+        </ds-card>
+      </section>
+
+      <!-- Clients qui attendent une réponse -->
+      <section class="dash-panel" aria-labelledby="waiting-title">
+        <ds-card elevation="sm" [pad]="true">
+        <div class="dash-stack">
+        <div class="dash-section__head">
+          <div><div class="dash-eyebrow">Relances · {{ waitingTotal }}</div><h2 id="waiting-title" class="dash-section__title">Clients qui attendent</h2></div>
+          <a class="dash-link" routerLink="/pro/relances">Voir tout →</a>
+        </div>
+        @if (loadingDay) {
+          <ds-skeleton variant="rect" height="120px"></ds-skeleton>
+        } @else if (waitingClients.length) {
+          <ul class="waiting-list">
+            @for (c of waitingClients; track c.client.dossierId) {
+              <li class="waiting-list__item">
+                <span class="waiting-list__text">
+                  <a [routerLink]="['/pro/dossiers', c.client.dossierId]">{{ c.client.name || c.client.phone || 'Sans nom' }}</a>
+                  <span class="dash-muted">{{ c.reason }}</span>
+                </span>
+                <span class="waiting-list__since">{{ c.client.since | date: 'd MMM' : '' : 'fr-FR' }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="dash-muted dash-empty">Personne n’attend de réponse.</p>
+        }
         </div>
         </ds-card>
       </section>
@@ -169,7 +197,7 @@
         <ds-card elevation="sm" [pad]="true">
         <div class="dash-stack">
         <div class="dash-section__head">
-          <h2 id="recent-annonces-title" class="dash-section__title">Annonces récentes</h2>
+          <div><div class="dash-eyebrow">Biens</div><h2 id="recent-annonces-title" class="dash-section__title">Annonces récentes</h2></div>
           <a class="dash-link" routerLink="/pro/annonces" aria-label="Voir toutes les annonces">Voir tout →</a>
         </div>
 

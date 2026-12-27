@@ -13,6 +13,8 @@ import { AnnonceApiService } from '../../services/annonce-api.service';
 import { TrialChecklistApiService } from '../../services/trial-checklist-api.service';
 import { AgencyFeedbackApiService } from '../../services/agency-feedback-api.service';
 import { AuthService } from '../../services/auth.service';
+import { AccountApiService } from '../../services/account-api.service';
+import { BuyerInboxApiService, BuyerInboxResponse } from '../../services/buyer-inbox-api.service';
 import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
@@ -28,6 +30,7 @@ describe('DashboardComponent', () => {
   let annonceParams: unknown[];
   let trends: TrendsResponse;
   let dossiers: DossierResponse[];
+  let inbox: BuyerInboxResponse;
 
   beforeEach(async () => {
     trendPeriods = [];
@@ -38,6 +41,16 @@ describe('DashboardComponent', () => {
       dossiersATraiter: { currentValue: 4, previousValue: 4, percentageChange: null },
       nouveauxDossiers: { currentValue: 6, previousValue: 4, percentageChange: 50 }};
     dossiers = [];
+    const day = new Date().toLocaleDateString('sv-SE');
+    inbox = {
+      items: [], counts: { UNANSWERED: 1, TASK: 2 },
+      unanswered: [{ dossierId: 4, name: 'Imane', phone: '0611', source: null, since: `${day}T08:00:00`, unassigned: true }],
+      silent: [],
+      appointments: [
+        { id: 1, dossierId: 5, name: 'Mehdi', phone: null, startTime: `${day}T15:00:00`, location: 'Maârif' },
+        { id: 2, dossierId: 6, name: 'Plus tard', phone: null, startTime: '2099-01-01T10:00:00', location: null },
+      ],
+    };
 
     const mockDashboardKpiService: Pick<DashboardKpiService, 'getTrends' | 'getRecentDossiers'> = {
       getTrends: (period?: string): Observable<TrendsResponse> => {
@@ -68,6 +81,8 @@ describe('DashboardComponent', () => {
         // Demande d'avis : rien à demander ici.
         { provide: AgencyFeedbackApiService, useValue: { prompt: () => of({ due: false, consentText: '', review: null }) } },
         { provide: AuthService, useValue: { hasRole: () => true } },
+        { provide: AccountApiService, useValue: { me: () => of({ firstName: 'Salma', name: 'Salma Idrissi' }) } },
+        { provide: BuyerInboxApiService, useValue: { inbox: () => of(inbox) } },
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting()]}).compileComponents();
 
@@ -172,5 +187,20 @@ describe('DashboardComponent', () => {
     expect(action.label).toBe('Importer des leads');
     action.handler();
     expect(nav).toHaveBeenCalledWith(['/pro/dossiers'], { queryParams: { import: '1' } });
+  });
+
+  it('salue par le prénom et montre la journée : rendez-vous du jour et clients qui attendent', () => {
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text(el.querySelector('h1'))).toContain('Bonjour Salma');
+    expect(component.daySummary()).toBe('3 actions attendent sur la page Relances et 1 rendez-vous est prévu aujourd’hui.');
+    const agenda = Array.from(el.querySelectorAll('.day-agenda__item')).map(e => text(e));
+    expect(agenda.length).toBe(1);
+    expect(agenda[0]).toContain('15:00');
+    expect(agenda[0]).toContain('Mehdi');
+    expect(agenda[0]).toContain('Maârif');
+    const waiting = Array.from(el.querySelectorAll('.waiting-list__item')).map(e => text(e));
+    expect(waiting[0]).toContain('Imane');
+    expect(waiting[0]).toContain('personne ne s’en occupe');
   });
 });
