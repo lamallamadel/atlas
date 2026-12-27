@@ -22,7 +22,7 @@ test('agent : projet, bien, visite et note sans quitter le dossier', async ({ pa
   await expect(projet).toBeHidden();
   await expect(page.getByRole('region', { name: 'Son projet' })).toContainText(/1\s800\s000 MAD/);
   const biens = page.getByRole('region', { name: /biens? pour Parcours$/ });
-  await expect(biens.getByRole('listitem').first()).toContainText('Dans le budget');
+  await expect(biens.getByRole('list', { name: 'Biens proposés' }).getByRole('listitem').first()).toContainText('Dans le budget');
 
   // 2. Visite d'un bien, sans passer par l'annonce.
   const visite = biens.getByRole('button', { name: /^Visite de / }).first();

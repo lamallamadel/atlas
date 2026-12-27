@@ -208,7 +208,9 @@ export class TaskListComponent implements OnInit {
       filtered = filtered.filter((task) => task.status === TaskStatus.COMPLETED);
     }
 
-    this.filteredTasks = filtered;
+    // Ce qui reste à faire d'abord ; l'ordre par échéance du serveur est gardé dans chaque groupe.
+    const isDone = (task: TaskResponse) => Number(task.status === TaskStatus.COMPLETED);
+    this.filteredTasks = filtered.sort((a, b) => isDone(a) - isDone(b));
     this.rebuildWeekGridEvents();
   }
 

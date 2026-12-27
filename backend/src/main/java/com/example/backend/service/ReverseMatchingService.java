@@ -303,7 +303,8 @@ public class ReverseMatchingService {
                 m.getProposedStart(),
                 m.getProposedEnd(),
                 m.getVisitAppointmentId(),
-                m.isFollowUpPending() ? m.getFollowUpKind() : null);
+                m.isFollowUpPending() ? m.getFollowUpKind() : null,
+                m.getVisitStart());
     }
 
     /** Recalcul à la demande (bouton « Actualiser »). */

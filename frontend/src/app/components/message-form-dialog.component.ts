@@ -48,7 +48,7 @@ export class MessageFormDialogComponent implements OnInit {
     { value: MessageChannel.PHONE, label: 'Téléphone' },
     { value: MessageChannel.WHATSAPP, label: 'WhatsApp' },
     { value: MessageChannel.CHAT, label: 'Chat' },
-    { value: MessageChannel.IN_APP, label: 'In-app' }
+    { value: MessageChannel.IN_APP, label: 'Dans Atlas' }
   ];
 
   readonly directionOptions: DsSelectOption[] = [

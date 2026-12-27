@@ -144,7 +144,8 @@ public class DossierMatchingService {
                             0,
                             Map.of(),
                             List.of(),
-                            dossier.getSearchCriteriaUpdatedAt()));
+                            dossier.getSearchCriteriaUpdatedAt(),
+                            List.of()));
         }
         Optional<MatchResponse> brain = callBrain(dossier, criteria.get(), candidates, limit);
         if (brain.isEmpty()) {
@@ -194,7 +195,24 @@ public class DossierMatchingService {
                         candidates.size(),
                         brain.get().getExclus() != null ? brain.get().getExclus() : Map.of(),
                         matches,
-                        dossier.getSearchCriteriaUpdatedAt()));
+                        dossier.getSearchCriteriaUpdatedAt(),
+                        excludedItems(brain.get(), byId)));
+    }
+
+    private static List<DossierMatchesResponse.Excluded> excludedItems(
+            MatchResponse brain, Map<Long, Annonce> byId) {
+        if (brain.getBiensExclus() == null) {
+            return List.of();
+        }
+        return brain.getBiensExclus().stream()
+                .filter(x -> byId.containsKey(asLong(x.get("bien_id"))))
+                .map(
+                        x -> {
+                            Annonce a = byId.get(asLong(x.get("bien_id")));
+                            return new DossierMatchesResponse.Excluded(
+                                    a.getId(), a.getTitle(), String.valueOf(x.get("raison")));
+                        })
+                .toList();
     }
 
     /**

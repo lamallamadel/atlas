@@ -3,6 +3,7 @@ package com.example.backend.service;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.dto.PitchDraftResponse;
 import com.example.backend.dto.PitchPhotoResponse;
+import com.example.backend.dto.PitchReadinessResponse;
 import com.example.backend.dto.PitchSendRequest;
 import com.example.backend.dto.PitchSendResponse;
 import com.example.backend.entity.Annonce;
@@ -11,6 +12,7 @@ import com.example.backend.entity.AnnonceMedia;
 import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.OutboundMessageEntity;
+import com.example.backend.entity.WhatsAppProviderConfig;
 import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.entity.enums.ConsentementChannel;
 import com.example.backend.entity.enums.ConsentementStatus;
@@ -22,6 +24,7 @@ import com.example.backend.repository.AnnonceMediaRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityNotFoundException;
 import java.nio.charset.StandardCharsets;
@@ -76,6 +79,7 @@ public class PropertyPitchService {
     private final BrainClientService brainClientService;
     private final ActivityService activityService;
     private final AnnonceMediaRepository mediaRepository;
+    private final WhatsAppProviderConfigRepository whatsAppConfigs;
 
     public PropertyPitchService(
             AnnonceRepository annonceRepository,
@@ -86,7 +90,8 @@ public class PropertyPitchService {
             WhatsAppSessionWindowService sessionWindowService,
             BrainClientService brainClientService,
             @Nullable ActivityService activityService,
-            AnnonceMediaRepository mediaRepository) {
+            AnnonceMediaRepository mediaRepository,
+            WhatsAppProviderConfigRepository whatsAppConfigs) {
         this.annonceRepository = annonceRepository;
         this.dossierRepository = dossierRepository;
         this.matchRepository = matchRepository;
@@ -96,6 +101,7 @@ public class PropertyPitchService {
         this.brainClientService = brainClientService;
         this.activityService = activityService;
         this.mediaRepository = mediaRepository;
+        this.whatsAppConfigs = whatsAppConfigs;
     }
 
     /** Brouillon à relire : rien n'est envoyé ni enregistré. */
@@ -429,6 +435,43 @@ public class PropertyPitchService {
                             + ".");
         }
         return new Checks(consent, windowOpen, blockers, warnings);
+    }
+
+    /** Ce qui empêche tout envoi à ce client, quel que soit le bien. N'écrit et n'envoie rien. */
+    @Transactional(readOnly = true)
+    public PitchReadinessResponse readiness(Long dossierId) {
+        String orgId = TenantContext.getOrgId();
+        Dossier d =
+                dossierRepository
+                        .findById(dossierId)
+                        .filter(x -> x.getOrgId().equals(orgId))
+                        .orElseThrow(
+                                () ->
+                                        new EntityNotFoundException(
+                                                "Dossier not found with id: " + dossierId));
+        List<String> missing = new ArrayList<>();
+        if (d.getLeadPhone() == null || d.getLeadPhone().isBlank()) {
+            missing.add("Son numéro de téléphone n'est pas renseigné.");
+        }
+        String whatsApp = consentStatus(dossierId, MessageChannel.WHATSAPP);
+        String sms = consentStatus(dossierId, MessageChannel.SMS);
+        boolean smsReady = "GRANTED".equals(sms);
+        if (!smsReady && !"GRANTED".equals(whatsApp)) {
+            missing.add(
+                    "UNCONFIRMED".equals(whatsApp) || "UNCONFIRMED".equals(sms)
+                            ? "Son accord a été noté par un agent : le client doit encore le confirmer."
+                            : "Il n'a pas donné son accord pour recevoir des propositions ("
+                                    + consentLabel(whatsApp)
+                                    + ").");
+        }
+        if (!smsReady
+                && whatsAppConfigs
+                        .findByOrgId(orgId)
+                        .filter(WhatsAppProviderConfig::isEnabled)
+                        .isEmpty()) {
+            missing.add("WhatsApp n'est pas relié à l'agence.");
+        }
+        return new PitchReadinessResponse(missing.isEmpty(), missing);
     }
 
     private String consentStatus(Long dossierId, MessageChannel channel) {

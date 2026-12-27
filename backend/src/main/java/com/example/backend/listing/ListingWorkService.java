@@ -48,11 +48,7 @@ public class ListingWorkService {
     private static final int MAX_REQUESTS = 5;
     private static final String DISMISSED = "DISMISSED";
     private static final String NOT_INTERESTED = "PAS_INTERESSE";
-    private static final Set<AppointmentStatus> PLANNED =
-            Set.of(
-                    AppointmentStatus.SCHEDULED,
-                    AppointmentStatus.CONFIRMED,
-                    AppointmentStatus.RESCHEDULED);
+    private static final Set<AppointmentStatus> PLANNED = AppointmentStatus.PLANNED;
 
     private final AnnonceRepository annonces;
     private final AnnonceDossierMatchRepository matches;

@@ -866,6 +866,20 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Personne principale du dossier ; null si elle figure déjà parmi les personnes ajoutées. */
+  get mainClient(): { name: string; phone: string | null; role: string } | null {
+    const d = this.dossier;
+    if (!d || (!d.leadName?.trim() && !d.leadPhone?.trim())) return null;
+    const digits = (v?: string | null) => (v ?? '').replace(/\D/g, '').slice(-9);
+    const fold = (v: string) => v.trim().toLowerCase();
+    const listed = (d.parties ?? []).some(p => (digits(p.phone) && digits(p.phone) === digits(d.leadPhone))
+      || (!!d.leadName && fold(this.partyName(p)) === fold(d.leadName)));
+    if (listed) return null;
+    const type = d.caseType ?? '';
+    const role = type.includes('MANDATE') ? 'Propriétaire' : type.includes('RENT') ? 'Locataire' : type.includes('BUY') ? 'Acheteur' : 'Client';
+    return { name: d.leadName?.trim() || d.leadPhone!.trim(), phone: d.leadName?.trim() ? d.leadPhone || null : null, role };
+  }
+
   partyName(p: PartiePrenanteResponse): string {
     return p.name || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.phone || p.email || 'Sans nom';
   }
@@ -1195,6 +1209,13 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       case PartiePrenanteRole.BUYER: return 'Acheteur';
       case PartiePrenanteRole.SELLER: return 'Vendeur';
       case PartiePrenanteRole.NOTARY: return 'Notaire';
+      case PartiePrenanteRole.OWNER: return 'Propriétaire';
+      case PartiePrenanteRole.TENANT: return 'Locataire';
+      case PartiePrenanteRole.LANDLORD: return 'Bailleur';
+      case PartiePrenanteRole.BANK: return 'Banque';
+      case PartiePrenanteRole.ATTORNEY: return 'Avocat';
+      case PartiePrenanteRole.AGENT: return 'Agent';
+      case PartiePrenanteRole.LEAD: return 'Client';
       default: return role;
     }
   }

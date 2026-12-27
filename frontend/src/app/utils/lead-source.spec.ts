@@ -15,6 +15,11 @@ describe('lead-source', () => {
     expect(leadSourceLabel('  Recommandation ')).toBe('Recommandation');
   });
 
+  it('traduit les sources courantes écrites en anglais', () => {
+    expect(['Website', 'Walk-in', 'Phone Call', 'WALK_IN', 'referral'].map(leadSourceLabel))
+      .toEqual(['Site web', 'Visite en agence', 'Téléphone', 'Visite en agence', 'Recommandation']);
+  });
+
   it('traduit le canal, en majuscules comme en minuscules', () => {
     expect(dossierChannelLabel('WALK_IN')).toBe('Visite en agence');
     expect(dossierChannelLabel('social_media')).toBe('Réseaux sociaux');

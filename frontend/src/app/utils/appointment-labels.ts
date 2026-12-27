@@ -20,3 +20,8 @@ export function formatSlot(iso: string): string {
   const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return `${day} à ${time}`;
 }
+
+/** Rendez-vous de cette personne : le sien, ou sans agent mais créé par elle. */
+export function isMine(apt: Pick<AppointmentResponse, 'assignedTo' | 'createdBy'>, userId: string): boolean {
+  return apt.assignedTo ? apt.assignedTo === userId : apt.createdBy === userId;
+}

@@ -111,6 +111,17 @@ public class AnnonceBuyerMatchController {
         return pitchService.send(annonceId, matchId, request);
     }
 
+    @GetMapping("/{matchId}/visit-slot")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Prochain créneau ouvré libre de l'agent connecté (204 si aucun)")
+    public ResponseEntity<com.example.backend.dto.VisitSlotResponse> visitSlot(
+            @PathVariable Long annonceId, @PathVariable Long matchId) {
+        return replyService
+                .nextFreeSlot(annonceId, matchId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @PostMapping("/{matchId}/visit")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @Operation(summary = "Planifier la visite demandée par l'acheteur (rendez-vous)")

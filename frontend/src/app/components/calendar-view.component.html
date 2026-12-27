@@ -10,6 +10,12 @@
     <ds-filter-bar label="des rendez-vous" [showSearch]="false" [filters]="statusFilters" [activeFilter]="filterByStatus ?? ''"
       (filterChange)="onFilterByStatusChange($any($event) || null)"></ds-filter-bar>
     <div class="pro-tools">
+      @if (myId) {
+        <div class="pro-view" role="group" aria-label="Rendez-vous affichés">
+          <button type="button" [attr.aria-pressed]="mine" (click)="setMine(true)">Les miens</button>
+          <button type="button" [attr.aria-pressed]="!mine" (click)="setMine(false)">Toute l’agence</button>
+        </div>
+      }
       <button type="button" class="pro-tool" [attr.aria-expanded]="filtersOpen" aria-controls="cal-filters" (click)="filtersOpen = !filtersOpen">
         <ds-icon name="filter" [size]="16" aria-hidden="true"></ds-icon>{{ filterByAssignedTo ? 'Filtres (1)' : 'Filtres' }}
       </button>
@@ -33,6 +39,8 @@
     </div>
   }
 
+  <app-appointment-outcomes [appointments]="scoped" (updated)="onOutcome($event)"></app-appointment-outcomes>
+
   @if (!loaded && isLoading) {
     <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
   } @else if (display === 'calendar') {
@@ -49,7 +57,7 @@
     </ds-card>
   } @else {
     <ds-card elevation="xs" [pad]="false">
-      <app-calendar-list-view [filterByAssignedTo]="filterByAssignedTo" [filterByStatus]="filterByStatus" (appointmentUpdated)="loadAppointments()"></app-calendar-list-view>
+      <app-calendar-list-view [filterByAssignedTo]="filterByAssignedTo" [filterByStatus]="filterByStatus" [onlyUser]="mine ? myId : null" (appointmentUpdated)="loadAppointments()"></app-calendar-list-view>
     </ds-card>
   }
 </div>

@@ -24,13 +24,31 @@ const CHANNELS: Record<string, string> = {
   UNKNOWN: 'Non renseignée',
 };
 
-/** Libellé d'une source saisie ou d'un code Atlas ; le texte saisi est rendu tel quel. */
+/** Sources courantes saisies ou importées en anglais : affichées en français. */
+const ENGLISH: Record<string, string> = {
+  website: 'Site web',
+  web: 'Site web',
+  'walk in': 'Visite en agence',
+  phone: 'Téléphone',
+  'phone call': 'Téléphone',
+  call: 'Téléphone',
+  email: 'E-mail',
+  referral: 'Recommandation',
+  'social media': 'Réseaux sociaux',
+  'mobile app': 'Application mobile',
+  mobile: 'Application mobile',
+  advertisement: 'Publicité',
+  other: 'Autre',
+  unknown: 'Non renseignée',
+};
+
+/** Libellé d'une source saisie ou d'un code Atlas ; un autre texte est rendu tel quel. */
 export function leadSourceLabel(value: string | null | undefined): string {
   const v = (value ?? '').trim();
   if (!v) {
     return CODES['UNKNOWN'];
   }
-  return CODES[v.toUpperCase()] ?? v;
+  return CODES[v.toUpperCase()] ?? ENGLISH[fold(v).replace(/[\s_-]+/g, ' ')] ?? v;
 }
 
 /** Libellé du canal (`WEB`, `PHONE`…), en majuscules ou en minuscules. */

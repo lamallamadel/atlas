@@ -157,6 +157,11 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.unreadNotificationCount$ = this.notificationApiService?.getUnreadCount() ?? of(0);
   }
 
+  /** La page Atlas IA a déjà sa zone de question. */
+  get onAssistantPage(): boolean {
+    return (this.router.url ?? '').startsWith('/pro/assistant');
+  }
+
   /**
    * Lien « Passer au contenu » : focus sur le contenu principal sans changer d'URL (avec
    * <base href="/">, un simple href="#…" renverrait vers la racine du site).
@@ -196,8 +201,12 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   private loadAgencyContext(): void {
     // Marque blanche (SF-13) : l'application prend les couleurs de l'agence.
     this.accountApi.me().pipe(take(1)).subscribe({
-      next: a => this.agencyTheme.set(a?.brandColor, a?.accentColor),
-      error: () => undefined,
+      next: a => {
+        this.agencyTheme.set(a?.brandColor, a?.accentColor);
+        this.nav.agencyVerified.set(!!a?.agencyVerified);
+      },
+      // Compte illisible : ne pas cacher la bourse à une agence qui y a peut-être droit.
+      error: () => this.nav.agencyVerified.set(true),
     });
     this.features.load();
     // Le comptable n'a que ses couleurs et les modules : dossiers, relances et coop lui sont fermés.

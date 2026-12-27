@@ -18,6 +18,10 @@ public class MatchResponse {
     @JsonProperty("total_biens")
     private Integer totalBiens;
 
+    /** Biens écartés à nommer ({@code bien_id}, {@code raison}) ; absent d'un ancien brain. */
+    @JsonProperty("biens_exclus")
+    private List<Map<String, Object>> biensExclus;
+
     public List<Map<String, Object>> getMatches() {
         return matches;
     }
@@ -32,6 +36,14 @@ public class MatchResponse {
 
     public void setExclus(Map<String, Integer> exclus) {
         this.exclus = exclus;
+    }
+
+    public List<Map<String, Object>> getBiensExclus() {
+        return biensExclus;
+    }
+
+    public void setBiensExclus(List<Map<String, Object>> biensExclus) {
+        this.biensExclus = biensExclus;
     }
 
     public Integer getTotalBiens() {

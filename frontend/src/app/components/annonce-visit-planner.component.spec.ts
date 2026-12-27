@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AnnonceVisitPlannerComponent, addMinutesLocal, defaultStart, toLocalInput } from './annonce-visit-planner.component';
@@ -26,12 +26,18 @@ describe('dates locales', () => {
     expect(addMinutesLocal('2026-11-21T10:30', 45)).toBe('2026-11-21T11:15');
     expect(addMinutesLocal('2026-11-30T23:30', 60)).toBe('2026-12-01T00:30');
     expect(defaultStart(new Date(2026, 10, 19, 8, 20))).toBe('2026-11-19T10:00');
+    // Trop tôt : à l'ouverture. Trop tard : le lendemain. Dimanche (ou samedi soir) : lundi.
+    expect(defaultStart(new Date(2026, 10, 19, 5, 10))).toBe('2026-11-19T09:00');
+    expect(defaultStart(new Date(2026, 10, 19, 20, 0))).toBe('2026-11-20T09:00');
+    expect(defaultStart(new Date(2026, 10, 19, 23, 30))).toBe('2026-11-20T09:00');
+    expect(defaultStart(new Date(2026, 10, 22, 5, 0))).toBe('2026-11-23T09:00');
+    expect(defaultStart(new Date(2026, 10, 21, 19, 0))).toBe('2026-11-23T09:00');
   });
 });
 
 describe('AnnonceVisitPlannerComponent', () => {
   let fixture: ComponentFixture<AnnonceVisitPlannerComponent>;
-  let api: { planVisit: ReturnType<typeof vi.fn> };
+  let api: { planVisit: ReturnType<typeof vi.fn>; visitSlot: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
 
   function create(m: BuyerMatch = match()) {
@@ -43,7 +49,7 @@ describe('AnnonceVisitPlannerComponent', () => {
   }
 
   beforeEach(() => {
-    api = { planVisit: vi.fn() };
+    api = { planVisit: vi.fn(), visitSlot: vi.fn().mockReturnValue(of(null)) };
     toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     TestBed.configureTestingModule({
       imports: [AnnonceVisitPlannerComponent],
@@ -85,6 +91,18 @@ describe('AnnonceVisitPlannerComponent', () => {
     const c = create(match({ proposedStart: null, proposedEnd: null }));
     expect(c.start()).toMatch(/T\d{2}:00$/);
     expect(c.duration()).toBe(45);
+  });
+
+  it('sans créneau proposé : le premier créneau libre de l’agenda, sans écraser le choix de l’agent', () => {
+    api.visitSlot.mockReturnValue(of({ startTime: '2099-11-21T11:30:00', endTime: '2099-11-21T12:15:00' }));
+    const c = create(match({ proposedStart: null, proposedEnd: null }));
+    expect(c.start()).toBe('2099-11-21T11:30');
+    const late = new Subject<{ startTime: string; endTime: string }>();
+    api.visitSlot.mockReturnValue(late);
+    const d = create(match({ proposedStart: null, proposedEnd: null }));
+    d.start.set('2099-12-01T15:00');
+    late.next({ startTime: '2099-11-21T11:30:00', endTime: '2099-11-21T12:15:00' });
+    expect(d.start()).toBe('2099-12-01T15:00');
   });
 
   it('refus du serveur affiché', () => {

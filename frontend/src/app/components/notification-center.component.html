@@ -78,7 +78,7 @@
                     <div class="notification-meta" style="display: flex; align-items: center; gap: 12px;">
                       <span class="notification-time" style="font-size: 12px; color: var(--ds-text-faint);">{{ getTimeAgo(notification.createdAt) }}</span>
                       <ds-badge status="neutral" size="sm" [showDot]="false" class="type-badge">
-                        {{ notification.type }}
+                        {{ typeLabel(notification.type) }}
                       </ds-badge>
                     </div>
                   </div>

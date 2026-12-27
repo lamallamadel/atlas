@@ -38,8 +38,8 @@ clic de confirmation.**
 2. **Panneau** sur toutes les pages Pro : 420 px à droite, plein écran sur téléphone ; en-tête
    Atlas IA, Nouvelle conversation, Historique, Fermer ; étiquette de la page ouverte au-dessus de la
    saisie, qu'on peut retirer.
-3. **Pastille** « Demander à Atlas » quand le panneau est fermé (au-dessus de la barre du bas sur
-   téléphone). Alt+A ouvre et ferme ; la palette de commandes peut y envoyer une question.
+3. **Bouton** « Demander à Atlas » dans la barre du haut quand le panneau est fermé (icône seule sur
+   petit écran) : rien ne flotte par-dessus la page. Alt+A ouvre et ferme ; la palette de commandes peut y envoyer une question.
 4. **Conversation** : texte simple ; dossiers, biens et rendez-vous cités par un lien ; **carte de
    confirmation** pour toute écriture (texte modifiable, consentement affiché, Envoyer ou Annuler).
 5. **Programmées** et **Compétences** : cartes avec interrupteur ; compteur de messages du mois.

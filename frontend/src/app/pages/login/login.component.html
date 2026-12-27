@@ -1,10 +1,10 @@
 <ds-auth-hero
   eyebrow="Espace Pro"
-  titleBefore="Trouvez le bien qui"
-  titleAccent="vous ressemble."
-  subtitle="Connexion sécurisée à votre espace immobilier."
-  heroDisplay="Find the place that feels right."
-  heroSub="Propriétés sélectionnées, propriétaires vérifiés, une façon plus sereine d'investir.">
+  titleBefore="Votre espace"
+  titleAccent="de travail."
+  subtitle="Connectez-vous avec l’e-mail et le mot de passe de votre compte Atlas."
+  heroDisplay="Vos clients, vos biens, votre journée."
+  heroSub="Le logiciel des agences immobilières.">
 
   <!-- Motif d'arrivée (déconnexion, inactivité, session expirée) -->
   @if (noticeMessage && !errorMessage) {
@@ -22,7 +22,59 @@
     </div>
   }
 
-  <!-- Org ID (compact) + dev form share the same formGroup -->
+  <!-- E-mail et mot de passe se saisissent sur la page sécurisée du compte -->
+  <button
+    class="login-btn login-btn--marine"
+    type="button"
+    (click)="loginWithKeycloak()"
+    [disabled]="isLoading"
+    [class.login-btn--loading]="isLoading">
+    @if (isLoading) {
+      <span class="login-btn__spinner" aria-hidden="true"></span>
+    }
+    Se connecter
+  </button>
+
+  <!-- Propriétaire inscrit par téléphone : pas de lien par e-mail, code par SMS -->
+  <p class="login-owner-help">
+    Propriétaire inscrit avec votre téléphone ?
+    <a routerLink="/proprietaire/mot-de-passe">Mot de passe oublié</a>
+  </p>
+
+  @if (demoEnabled) {
+    <section class="login-demo" aria-labelledby="login-demo-title">
+      <div class="login-sep" role="separator">
+        <span id="login-demo-title">comptes démo</span>
+      </div>
+      <p class="login-hint login-demo__hint">Données de démonstration : 10 agences, 10 propriétaires, 20 biens. Backend en mode mock requis.</p>
+      <div class="login-demo__quick">
+        @for (q of demoQuick; track q.account.sub) {
+          <button class="login-btn login-btn--ghost" type="button" [disabled]="isLoading"
+            [attr.aria-label]="q.label + ' : ' + q.account.name + ', ' + q.account.group"
+            (click)="demoLogin(q.account)">{{ q.label }}</button>
+        }
+      </div>
+      <div class="login-field">
+        <label class="login-label" for="demoAccount">Autre compte démo</label>
+        <div class="login-demo__pick">
+          <select id="demoAccount" class="login-input" [(ngModel)]="demoSelected" [disabled]="isLoading">
+            @for (g of demoGroups; track g.name) {
+              <optgroup [label]="g.name">
+                @for (a of g.accounts; track a.sub) {
+                  <option [value]="a.sub">{{ a.label }}</option>
+                }
+              </optgroup>
+            }
+          </select>
+          <button class="login-btn login-btn--ghost" type="button" [disabled]="isLoading" (click)="demoLogin(demoAccount(demoSelected))">Entrer</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (demoEnabled) {
+    <details class="login-dev">
+      <summary>Accès développeur</summary>
   <form [formGroup]="loginForm" (ngSubmit)="login()" class="login-dev-form">
   <div class="login-field">
     <label class="login-label" for="orgId">Organisation</label>
@@ -35,31 +87,6 @@
       [disabled]="isLoading"
       aria-describedby="orgId-hint" />
     <span id="orgId-hint" class="login-hint">Identifiant de votre organisation</span>
-  </div>
-
-  <!-- Connexion Keycloak (action principale) -->
-  <button
-    class="login-btn login-btn--marine"
-    type="button"
-    (click)="loginWithKeycloak()"
-    [disabled]="isLoading"
-    [class.login-btn--loading]="isLoading"
-    aria-label="Se connecter via Keycloak">
-    @if (isLoading) {
-      <span class="login-btn__spinner" aria-hidden="true"></span>
-    }
-    Se connecter avec Keycloak
-  </button>
-
-  <!-- Propriétaire inscrit par téléphone : pas de lien par e-mail, code par SMS -->
-  <p class="login-owner-help">
-    Propriétaire inscrit avec votre téléphone ?
-    <a routerLink="/proprietaire/mot-de-passe">Mot de passe oublié</a>
-  </p>
-
-  <!-- Séparateur -->
-  <div class="login-sep" role="separator" aria-label="Ou continuer avec">
-    <span>ou accès développeur</span>
   </div>
 
   <!-- Token JWT -->
@@ -103,36 +130,7 @@
       </button>
     </div>
   </form>
-
-  @if (demoEnabled) {
-    <section class="login-demo" aria-labelledby="login-demo-title">
-      <div class="login-sep" role="separator">
-        <span id="login-demo-title">comptes démo</span>
-      </div>
-      <p class="login-hint login-demo__hint">Données de démonstration : 10 agences, 10 propriétaires, 20 biens. Backend en mode mock requis.</p>
-      <div class="login-demo__quick">
-        @for (q of demoQuick; track q.account.sub) {
-          <button class="login-btn login-btn--ghost" type="button" [disabled]="isLoading"
-            [attr.aria-label]="q.label + ' : ' + q.account.name + ', ' + q.account.group"
-            (click)="demoLogin(q.account)">{{ q.label }}</button>
-        }
-      </div>
-      <div class="login-field">
-        <label class="login-label" for="demoAccount">Autre compte démo</label>
-        <div class="login-demo__pick">
-          <select id="demoAccount" class="login-input" [(ngModel)]="demoSelected" [disabled]="isLoading">
-            @for (g of demoGroups; track g.name) {
-              <optgroup [label]="g.name">
-                @for (a of g.accounts; track a.sub) {
-                  <option [value]="a.sub">{{ a.label }}</option>
-                }
-              </optgroup>
-            }
-          </select>
-          <button class="login-btn login-btn--ghost" type="button" [disabled]="isLoading" (click)="demoLogin(demoAccount(demoSelected))">Entrer</button>
-        </div>
-      </div>
-    </section>
+    </details>
   }
 
   <p class="login-legal">

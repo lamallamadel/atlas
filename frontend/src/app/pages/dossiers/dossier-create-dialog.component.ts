@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { PHONE_ERROR, phoneValidator } from '../../utils/phone';
 import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DialogRef } from '@angular/cdk/dialog';
 import { DossierApiService, DossierCreateRequest, DossierResponse } from '../../services/dossier-api.service';
@@ -65,7 +66,7 @@ export class DossierCreateDialogComponent implements OnInit {
       leadName: ['', [Validators.maxLength(255)]],
       leadPhone: ['', [
         Validators.maxLength(50),
-        Validators.pattern(/^(?:(?:\+|00)212|0)\s*[5-7](?:[\s.-]*\d{2}){4}$/)
+        phoneValidator
       ]],
       leadSource: ['', [Validators.maxLength(255)]],
       annonceId: [null]
@@ -217,11 +218,8 @@ export class DossierCreateDialogComponent implements OnInit {
         const maxLength = control.errors['maxlength'].requiredLength;
         return `${this.getFieldLabel(fieldName)} ne doit pas dépasser ${maxLength} caractères`;
       }
-      if (control.errors?.['pattern']) {
-        if (fieldName === 'leadPhone') {
-          return 'Format de téléphone invalide. Exemple : 06 12 34 56 78';
-        }
-        return 'Format invalide';
+      if (control.errors?.['phone']) {
+        return PHONE_ERROR;
       }
     }
 

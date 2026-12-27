@@ -132,12 +132,13 @@ describe('DossierPropertiesComponent', () => {
     matches: [bien(1, 94), bien(2, 88), bien(3, 81), bien(4, 70)],
   };
   const LINK = { id: 77, dossierId: 5, score: 94, status: 'SEEN', pitchedAt: null, replyIntent: null, visitAppointmentId: null } as unknown as BuyerMatch;
-  const api = { matches: vi.fn(), choose: vi.fn() };
+  const api = { matches: vi.fn(), choose: vi.fn(), readiness: vi.fn() };
   const toast = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
 
   function create(criteria: DossierSearchCriteria | null | undefined) {
     api.matches.mockReset().mockReturnValue(of(RESULT));
     api.choose.mockReset().mockReturnValue(of(LINK));
+    api.readiness.mockReset().mockReturnValue(of({ possible: true, missing: [] }));
     toast.error.mockReset();
     TestBed.configureTestingModule({
       imports: [DossierPropertiesComponent],
@@ -209,5 +210,22 @@ describe('DossierPropertiesComponent', () => {
     cmp.open(RESULT.matches[0], 'pitch');
     expect(toast.error).toHaveBeenCalledWith('Ce bien ne correspond pas aux critères du client');
     expect(cmp.panel()).toBeNull();
+  });
+
+  it('envoi impossible : dit ce qui manque et propose l’appel ou le lien, sans bouton « Envoyer »', () => {
+    const { fixture, cmp, el } = create(null);
+    api.readiness.mockReturnValue(of({ possible: false, missing: ['WhatsApp n’est pas relié à l’agence.'] }));
+    api.matches.mockReturnValue(of({ ...RESULT, matches: [{ ...bien(1, 94), status: 'PUBLISHED' }, bien(2, 88)], excludedItems: [{ annonceId: 9, title: 'Villa Rabat', reason: 'ville' }] }));
+    fixture.componentRef.setInput('clientPhone', '+33 6 12 34 56 78');
+    fixture.componentRef.setInput('criteria', CRITERIA);
+    fixture.detectChanges();
+    expect(cmp.cannotSend()).toBe(true);
+    expect(text(el)).toContain('WhatsApp n’est pas relié à l’agence.');
+    expect(el.querySelector('.pr-blocked a')!.getAttribute('href')).toBe('tel:+33612345678');
+    expect(button(el, 'Envoyer Bien 1')).toBeUndefined();
+    expect(button(el, 'Copier le lien de Bien 1')).toBeDefined();
+    expect(button(el, 'Copier le lien de Bien 2')).toBeUndefined();
+    expect(button(el, 'Visite de Bien 2')).toBeDefined();
+    expect(text(el.querySelector<HTMLElement>('.pr-excluded')!)).toContain('Villa Rabat : ville');
   });
 });

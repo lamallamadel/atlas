@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, viewChild } from '@angular/core';
+import { inject, Component, OnInit, OnDestroy, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -7,6 +7,9 @@ import { EventInput, EventChangeArg } from '@fullcalendar/core';
 
 import { AppointmentApiService, AppointmentResponse, AppointmentStatus, AppointmentCreateRequest, AppointmentUpdateRequest } from '../services/appointment-api.service';
 import { CalendarSyncService } from '../services/calendar-sync.service';
+import { AppointmentOutcomesComponent } from './appointment-outcomes.component';
+import { AuthService } from '../services/auth.service';
+import { isMine } from '../utils/appointment-labels';
 import { AppointmentFormDialogComponent, AppointmentFormData } from './appointment-form-dialog.component';
 import { Subject, takeUntil } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
@@ -79,6 +82,7 @@ export function statusClass(status: AppointmentStatus | undefined): string {
       DsSelectComponent,
       FullCalendarModule,
       CalendarListViewComponent,
+      AppointmentOutcomesComponent,
     ],
 })
 export class CalendarViewComponent implements OnInit, OnDestroy {
@@ -151,6 +155,9 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   /** Après le premier chargement, le calendrier reste affiché : filtrer ne ramène pas à la semaine en cours. */
   loaded = false;
   filterByAssignedTo: string | null = null;
+  /** L'agenda s'ouvre sur les rendez-vous de la personne connectée ; un clic montre ceux de l'agence. */
+  readonly myId = inject(AuthService).getUserId();
+  mine = !!this.myId;
   filterByStatus: AppointmentStatus | null = null;
   availableAssignees: string[] = [];
 
@@ -287,8 +294,24 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
       .sort((a, b) => this.assigneeNames.get(a)!.localeCompare(this.assigneeNames.get(b)!, 'fr'));
   }
 
+  setMine(mine: boolean): void {
+    this.mine = mine;
+    this.filterByAssignedTo = null;
+    this.updateCalendarEvents();
+  }
+
+  /** Rendez-vous montrés : les miens (ou sans agent mais créés par moi), ou ceux de l'agence. */
+  scoped: AppointmentResponse[] = [];
+
+  /** Suite donnée à un rendez-vous passé : son statut change sans recharger l'agenda. */
+  onOutcome(updated: AppointmentResponse): void {
+    this.appointments = this.appointments.map(a => (a.id === updated.id ? { ...a, ...updated } : a));
+    this.updateCalendarEvents();
+  }
+
   public updateCalendarEvents(): void {
-    let filteredAppointments = this.appointments;
+    let filteredAppointments = this.mine && this.myId ? this.appointments.filter(a => isMine(a, this.myId!)) : this.appointments;
+    this.scoped = filteredAppointments;
 
     if (this.filterByAssignedTo) {
       filteredAppointments = filteredAppointments.filter(
@@ -673,6 +696,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
 
   onFilterByAssignedToChange(assignedTo: string | null): void {
     this.filterByAssignedTo = assignedTo;
+    if (assignedTo) this.mine = false;
     this.updateCalendarEvents();
   }
 

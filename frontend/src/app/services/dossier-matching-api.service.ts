@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { BuyerMatch } from './annonce-buyer-matches-api.service';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 export interface DossierSearchCriteria {
   transactionTypes: string[];
@@ -53,6 +54,14 @@ export interface DossierMatchesResponse {
   excluded: Record<string, number>;
   matches: DossierMatch[];
   criteriaUpdatedAt: string | null;
+  /** Biens écartés, nommés (20 au plus). */
+  excludedItems?: { annonceId: number; title: string; reason: string }[];
+}
+
+/** Peut-on envoyer un bien à ce client ? Sinon, ce qui manque. */
+export interface PitchReadiness {
+  possible: boolean;
+  missing: string[];
 }
 
 export interface CriteriaSuggestion {
@@ -91,6 +100,12 @@ export class DossierMatchingApiService {
   /** Retient un bien pour ce client (n'envoie rien) : donne la correspondance à proposer ou à visiter. */
   choose(dossierId: number, annonceId: number): Observable<BuyerMatch> {
     return this.http.post<BuyerMatch>(`/api/v1/dossiers/${dossierId}/matches/${annonceId}`, null);
+  }
+
+  /** Ce qui empêche d'envoyer un bien à ce client, avant d'ouvrir le message. */
+  readiness(dossierId: number): Observable<PitchReadiness> {
+    return this.http.get<PitchReadiness>(`${this.base(dossierId)}/matches/readiness`,
+      { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   matches(dossierId: number, scope: MatchScope = 'ALL', limit = 20): Observable<DossierMatchesResponse> {

@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
+import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { DatePipe } from '@angular/common';
 import { TaskResponse, TaskPriority, TaskStatus } from '../services/task-api.service';
 import { fadeIn, scaleIn } from '../animations';
@@ -10,7 +11,7 @@ import { DsCardComponent, DsButtonComponent, DsIconComponent } from '../design-s
     templateUrl: './task-card.component.html',
     styleUrls: ['./task-card.component.css'],
     animations: [fadeIn, scaleIn],
-    imports: [DsCardComponent, DsButtonComponent, DsIconComponent, DatePipe]
+    imports: [DsCardComponent, DsButtonComponent, DsIconComponent, DatePipe, CdkConnectedOverlay, CdkOverlayOrigin]
 })
 export class TaskCardComponent {
   readonly task = input.required<TaskResponse>();
@@ -18,6 +19,12 @@ export class TaskCardComponent {
   readonly taskDeleted = output<number>();
   readonly taskCompleted = output<number>();
   readonly taskEdit = output<TaskResponse>();
+
+  readonly menuOpen = signal(false);
+  readonly menuPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
+  ];
 
   TaskPriority = TaskPriority;
   TaskStatus = TaskStatus;
@@ -73,8 +80,13 @@ export class TaskCardComponent {
       return 'Sans échéance';
     }
     const dueDate = new Date(task.dueDate);
-    const now = new Date();
-    const daysDiff = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    // Une tâche finie n'est plus « Aujourd'hui » ni « En retard ».
+    if (task.status === TaskStatus.COMPLETED) {
+      return `Échéance : ${dueDate.toLocaleDateString('fr-FR')}`;
+    }
+    // Jours du calendrier : une échéance demain matin est « Demain », quelle que soit l'heure.
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const daysDiff = Math.round((day(dueDate) - day(new Date())) / (1000 * 60 * 60 * 24));
 
     if (daysDiff < 0) {
       return `En retard de ${Math.abs(daysDiff)} jour${Math.abs(daysDiff) === 1 ? '' : 's'}`;
@@ -98,6 +110,7 @@ export class TaskCardComponent {
   }
 
   onDelete(): void {
+    this.menuOpen.set(false);
     this.taskDeleted.emit(this.task().id);
   }
 }

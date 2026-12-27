@@ -18,6 +18,8 @@ export interface NavContext {
   /** Comptable de l'agence sans autre rôle (SF-25) : seulement les entrées `accountant`. */
   accountant?: boolean;
   hasCoop: boolean;
+  /** Agence vérifiée par Atlas : sans cela, un agent ne peut rien faire dans la bourse. */
+  agencyVerified?: boolean;
   hasB2bDemos: boolean;
   /** Parrainage (SF-14) allumé : suivi des parrainages pour l'équipe Atlas. */
   referral?: boolean;
@@ -87,7 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'contacts', label: 'Contacts', route: '/pro/contacts', icon: 'users', hint: 'Vos leads, vos contacts, vos clients et leurs comptes', keywords: ['leads', 'clients', 'sociétés', 'comptes', 'personnes', 'carnet'], visible: member },
       { id: 'campagnes', label: 'Campagnes', route: '/pro/campagnes', icon: 'send', hint: 'D’où viennent vos leads, et ce qu’ils sont devenus', keywords: ['campagne', 'salon', 'origine', 'marketing'], visible: member },
       { id: 'annonces', label: 'Annonces', route: '/pro/annonces', icon: 'megaphone', hint: 'Vos annonces, leur publication et les acheteurs compatibles', keywords: ['biens', 'propriétés'], shortcut: 'g+a' },
-      { id: 'bourse', label: 'Bourse aux mandats', route: '/pro/mandats', icon: 'target', hint: 'Les propriétaires qui cherchent une agence et vos propositions', keywords: ['mandats', 'propriétaires', 'propositions'], visible: member },
+      { id: 'bourse', label: 'Bourse aux mandats', route: '/pro/mandats', icon: 'target', hint: 'Les propriétaires qui cherchent une agence et vos propositions', keywords: ['mandats', 'propriétaires', 'propositions'], visible: (c) => c.manager || (c.agencyMember && !!c.agencyVerified) },
       { id: 'programmes', label: 'Programmes neufs', route: '/pro/programmes', icon: 'area', hint: 'Programmes, lots et réservations', keywords: ['neuf', 'promoteur', 'lots', 'réservation'], visible: (c) => c.feature('module.neuf') },
       { id: 'coop', label: 'Coop habitat', route: '/pro/coop', icon: 'building', hint: 'Les groupements d’habitat coopératif', keywords: ['coopérative', 'groupement'], visible: (c) => c.hasCoop && c.feature('module.coop_habitat') },
     ],
@@ -166,6 +168,7 @@ export class NavigationService {
 
   readonly hasCoop = signal(false);
   readonly hasB2bDemos = signal(false);
+  readonly agencyVerified = signal(false);
   /** Nouveaux clients, tâches du jour, relances et visites à planifier (vos dossiers). */
   readonly relancesCount = signal(0);
 
@@ -182,6 +185,7 @@ export class NavigationService {
       moderator: this.auth.hasRole('MODERATOR'),
       accountant: !isManager && !agent && !superAdmin && this.auth.hasRole('ACCOUNTANT'),
       hasCoop: this.hasCoop(),
+      agencyVerified: this.agencyVerified(),
       hasB2bDemos: this.hasB2bDemos(),
       referral: this.referral,
       feature: (key) => this.features.isEnabled(key),

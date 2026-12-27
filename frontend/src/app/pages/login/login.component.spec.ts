@@ -40,6 +40,14 @@ describe('LoginComponent', () => {
     expect(fixture.componentInstance.noticeMessage).toContain('30 minutes');
   });
 
+  it('parle à l’agent : ni code d’agence, ni « Keycloak »', () => {
+    const el = create().nativeElement as HTMLElement;
+    expect(el.querySelector('button.login-btn--marine')?.textContent?.trim()).toBe('Se connecter');
+    expect(el.textContent).not.toContain('Keycloak');
+    expect(el.textContent).not.toContain('Trouvez le bien');
+    expect(el.querySelector('#orgId')?.closest('details')?.open ?? false).toBe(false);
+  });
+
   it('lien « mot de passe oublié » des propriétaires', () => {
     const link = (create().nativeElement as HTMLElement).querySelector('.login-owner-help a');
     expect(link?.getAttribute('href')).toBe('/proprietaire/mot-de-passe');

@@ -42,6 +42,36 @@ def test_categorie_en_code_ou_en_libelle():
     assert exclusion_reason(Criteria(categories=["Villa"]), bien(category="APARTMENT")) == "catégorie"
 
 
+def test_une_categorie_confirmee_passe_avant_une_categorie_inconnue():
+    for criteria in (Criteria(categories=["APARTMENT"]), Criteria(categories=["APARTMENT"], cities=["Tanger"], budget_max=1_000_000)):
+        connue = score_bien(criteria, bien(category="APARTMENT"))
+        inconnue = score_bien(criteria, bien(category="Residential"))
+        assert connue.score_match > inconnue.score_match
+
+
+def test_une_categorie_inconnue_reste_avec_une_alerte():
+    # Revue agent, point 10 : un appartement rangé en « Residential » disparaissait des propositions.
+    c = Criteria(categories=["APARTMENT"], cities=["Tanger"])
+    for value, alert in (("Residential", "« Residential »"), (None, "non renseignée"), ("  ", "non renseignée")):
+        assert exclusion_reason(c, bien(category=value)) is None
+        r = score_bien(c, bien(category=value))
+        assert any(alert in a and "à vérifier" in a for a in r.alertes)
+        assert r.score_match < score_bien(c, bien(category="APARTMENT")).score_match
+    # Une catégorie connue mais différente écarte toujours le bien.
+    assert exclusion_reason(c, bien(category="LAND")) == "catégorie"
+    assert exclusion_reason(Criteria(categories=["LAND"]), bien(category="Terrain")) is None
+
+
+def test_les_biens_ecartes_sont_nommes():
+    body = {
+        "client_id": 7,
+        "criteres": {"cities": ["Tanger"]},
+        "biens": [bien(id=1).model_dump(), bien(id=2, city="Rabat").model_dump()],
+    }
+    r = client.post("/api/match/calculer", json=body, headers=HEADERS)
+    assert r.json()["biens_exclus"] == [{"bien_id": 2, "raison": "ville"}]
+
+
 # ─── Score et raisons ────────────────────────────────────────────────────────
 
 def test_bien_parfait_100_avec_raisons_reelles():

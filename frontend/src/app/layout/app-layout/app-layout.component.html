@@ -55,19 +55,26 @@
 
       @if (!noAgencyWork) {
         <app-global-search-bar></app-global-search-bar>
+        @if (!assistant.open() && !onAssistantPage) {
+          <button type="button" class="ask-atlas" (click)="assistant.openPanel()" aria-keyshortcuts="Alt+A"
+            aria-label="Demander à Atlas" title="Demander à Atlas (Alt+A)">
+            <ds-icon name="sparkle" [size]="20" aria-hidden="true"></ds-icon>
+            <span class="ask-atlas__label">Demander à Atlas</span>
+          </button>
+        }
       }
-      <app-api-status-indicator></app-api-status-indicator>
+      <app-api-status-indicator class="topbar-wide"></app-api-status-indicator>
 
       <div class="toolbar-spacer"></div>
 
       <!-- Actions -->
       <div style="display: flex; align-items: center; gap: 8px;">
-        <ds-button variant="icon" (dsClick)="toggleTheme()" [ariaLabel]="(isDarkTheme$ | async) ? 'Mode clair' : 'Mode sombre'">
+        <ds-button class="topbar-wide" variant="icon" (dsClick)="toggleTheme()" [ariaLabel]="(isDarkTheme$ | async) ? 'Mode clair' : 'Mode sombre'">
           <ds-icon [name]="(isDarkTheme$ | async) ? 'sun' : 'moon'" [size]="20" aria-hidden="true"></ds-icon>
         </ds-button>
 
         @if (!noAgencyWork) {
-          <ds-button variant="icon" (dsClick)="showKeyboardShortcuts()" ariaLabel="Raccourcis">
+          <ds-button class="topbar-wide" variant="icon" (dsClick)="showKeyboardShortcuts()" ariaLabel="Raccourcis">
             <ds-icon name="keyboard" [size]="20" aria-hidden="true"></ds-icon>
           </ds-button>
         }

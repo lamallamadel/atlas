@@ -11,7 +11,11 @@ public record DossierMatchesResponse(
         int totalCandidates,
         Map<String, Integer> excluded,
         List<Match> matches,
-        LocalDateTime criteriaUpdatedAt) {
+        LocalDateTime criteriaUpdatedAt,
+        List<Excluded> excludedItems) {
+
+    /** Bien écarté, nommé pour que l'agent puisse corriger une annonce mal renseignée. */
+    public record Excluded(Long annonceId, String title, String reason) {}
 
     /**
      * @param reasons ce qui correspond (avec la source : photos ou annonce)

@@ -259,7 +259,10 @@ export class DossiersComponent implements OnInit {
 
     this.route.queryParams.subscribe(params => {
       if (params['status']) this.selectedStatus = params['status'] as DossierStatus;
-      if (params['source']) this.sourceFilter = leadSourceLabel(params['source']);
+      if (params['source']) {
+        this.sourceFilter = leadSourceLabel(params['source']);
+        this.linkedSource = { label: this.sourceFilter, value: params['source'] };
+      }
       this.refreshAppliedFilters();
       this.loadDossiers();
       // Lien « Importer des leads » de l'accueil et de la liste de démarrage de l'essai.
@@ -276,11 +279,14 @@ export class DossiersComponent implements OnInit {
     this.reload$.next();
   }
 
+  /** Source venue d'un lien : affichée en français, cherchée telle qu'elle est enregistrée. */
+  private linkedSource: { label: string; value: string } | null = null;
+
   /** Filtres communs à la liste et au tableau. */
   private criteria() {
     return {
       leadPhone: this.phoneFilter.trim() || undefined,
-      leadSource: leadSourceQuery(this.sourceFilter) || undefined,
+      leadSource: (this.linkedSource?.label === this.sourceFilter ? this.linkedSource.value : leadSourceQuery(this.sourceFilter)) || undefined,
       annonceId: this.selectedAnnonceId || undefined,
       assignee: this.assigneeScope === 'all' ? undefined : this.assigneeScope,
       q: this.searchQuery.trim() || undefined,
