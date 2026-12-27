@@ -1,10 +1,14 @@
 package com.example.backend.daylist;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -117,6 +121,46 @@ class AgentDayBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.status").value("ARCHIVED"));
         call(A, get("/api/v1/appointments").param("dossierId", "" + id))
                 .andExpect(jsonPath("$.content[*].status").value(contains("CANCELLED")));
+    }
+
+    @Test
+    void won_withoutPriceAndDate_isRefused_byEveryStatusRoute() throws Exception {
+        long id = create("Sans prix", "0633001013");
+        visit(id, 2);
+        String won = "{\"statusCode\":\"CRM_CLOSED_WON\"}";
+        call(A, patch("/api/v1/dossiers/" + id + "/status").content(won))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("prix final")));
+        call(A, patch("/api/v1/dossiers/" + id + "/status").content("{\"status\":\"WON\"}"))
+                .andExpect(status().isBadRequest());
+        call(A, patch("/api/v2/dossiers/" + id + "/status").content(won))
+                .andExpect(status().isBadRequest());
+        call(
+                        A,
+                        post("/api/v1/dossiers/bulk-assign")
+                                .content("{\"ids\":[" + id + "],\"status\":\"WON\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.successCount").value(0))
+                .andExpect(jsonPath("$.errors[0].message").value(containsString("prix final")));
+        // Une autre agence n'apprend rien du dossier.
+        call(B, patch("/api/v1/dossiers/" + id + "/status").content(won))
+                .andExpect(status().isNotFound());
+        expectStatus(id, "CRM_VISIT_PLANNED");
+    }
+
+    @Test
+    void wrongMethodOrFormat_isNotAServerError() throws Exception {
+        call(A, put("/api/v1/dossiers/1/sale").content("{}"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("POST")))
+                .andExpect(jsonPath("$.status").value(405));
+        mockMvc.perform(
+                        post("/api/v1/dossiers")
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content("x")
+                                .header("X-Org-Id", A)
+                                .with(asUser(A, "admin-" + A, "ADMIN")))
+                .andExpect(status().isUnsupportedMediaType());
     }
 
     @Test

@@ -215,6 +215,10 @@ class TransitionMatrixBackendE2ETest extends BaseBackendE2ETest {
         }
 
         long historyBefore = historyCount(dossier.getId());
+        if (c.kind() == Kind.ALLOWED && isSale(c, w)) {
+            concludeSale(c, dossier, body, historyBefore);
+            return;
+        }
         MvcResult result =
                 mockMvc.perform(
                                 patch("/api/v1/dossiers/" + dossier.getId() + "/status")
@@ -309,6 +313,47 @@ class TransitionMatrixBackendE2ETest extends BaseBackendE2ETest {
 
     private RequestPostProcessor as(String role) {
         return asUser(ORG, "matrice-" + role.toLowerCase(), role);
+    }
+
+    private static boolean isSale(Case c, DossierWorkflow w) {
+        return DossierWorkflowCatalog.isBuyer(c.caseType())
+                && w.state(c.to()).orElseThrow().stage() == DossierWorkflow.Stage.WON;
+    }
+
+    /** Acheteur ou locataire : le statut seul est refusé, la vente avec prix et date le gagne. */
+    private void concludeSale(Case c, Dossier dossier, Map<String, Object> body, long historyBefore)
+            throws Exception {
+        String path = "/api/v1/dossiers/" + dossier.getId();
+        mockMvc.perform(
+                        patch(path + "/status")
+                                .header("X-Org-Id", ORG)
+                                .with(as(c.role()))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(dossierRepository.findById(dossier.getId()).orElseThrow().getStatusCode())
+                .isEqualTo(c.from());
+        assertThat(historyCount(dossier.getId())).isEqualTo(historyBefore);
+
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                                        path + "/sale")
+                                .header("X-Org-Id", ORG)
+                                .with(as(c.role()))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"finalPrice\":900000,\"closedOn\":\""
+                                                + java.time.LocalDate.now()
+                                                + "\"}"))
+                .andExpect(status().isNoContent());
+        entityManager.flush();
+        entityManager.clear();
+        Dossier after = dossierRepository.findById(dossier.getId()).orElseThrow();
+        assertThat(after.getStatusCode()).isEqualTo(c.to());
+        assertThat(after.getStatus()).isEqualTo(DossierStatus.WON);
+        assertThat(historyCount(dossier.getId())).isEqualTo(historyBefore + 1);
     }
 
     /** Un dossier placé directement dans l'état de départ (préparation, pas l'action testée). */

@@ -205,17 +205,17 @@ class CompleteWorkflowBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPOINTMENT"));
 
-        DossierStatusPatchRequest statusPatchToWon = new DossierStatusPatchRequest();
-        statusPatchToWon.setStatus(DossierStatus.WON);
-        statusPatchToWon.setUserId("agent-001");
-        statusPatchToWon.setReason("Client signed the contract");
-
         mockMvc.perform(
                         withTenantHeaders(
-                                patch("/api/v1/dossiers/" + dossierId + "/status")
+                                post("/api/v1/dossiers/" + dossierId + "/sale")
                                         .contentType(MediaType.APPLICATION_JSON)
-                                        .content(objectMapper.writeValueAsString(statusPatchToWon)),
+                                        .content(
+                                                "{\"finalPrice\":900000,\"closedOn\":\""
+                                                        + java.time.LocalDate.now()
+                                                        + "\"}"),
                                 TENANT_ID))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(withTenantHeaders(get("/api/v1/dossiers/" + dossierId), TENANT_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(dossierId))
                 .andExpect(jsonPath("$.status").value("WON"));

@@ -246,7 +246,9 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   get titleName(): string {
-    return this.dossier?.leadName?.trim() || this.dossier?.leadPhone?.trim() || `Dossier #${this.dossier?.id ?? ''}`;
+    const d = this.dossier;
+    // Pendant le chargement : « Dossier », jamais « Dossier #null ».
+    return !d ? 'Dossier' : d.leadName?.trim() || d.leadPhone?.trim() || `Dossier #${d.id}`;
   }
 
   /** Dossier clôturé, gagné ou perdu : seul moment où « Archiver » s'affiche. */

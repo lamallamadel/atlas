@@ -8,9 +8,13 @@ test('agent : un lead reconnu devient le même client, avec un compte de plus', 
   const agent = await connecter(page, 'demo-detroit-agent1');
   const api = apiPour(agent.sub);
   const statut = (id: number, statusCode: string) => api.send('PATCH', `/api/v1/dossiers/${id}/status`, { statusCode });
+  const conclure = async (id: number) => {
+    for (const s of ['CRM_QUALIFYING', 'CRM_QUALIFIED', 'CRM_VISIT_PLANNED']) await statut(id, s);
+    await api.send('POST', `/api/v1/dossiers/${id}/sale`, { finalPrice: 900000, closedOn: new Date().toISOString().slice(0, 10) });
+  };
   const telephone = '+2126' + String(Date.now()).slice(-8);
   const premier = await api.nouveauLead('Parcours Client', { leadPhone: telephone });
-  for (const s of ['CRM_QUALIFYING', 'CRM_QUALIFIED', 'CRM_VISIT_PLANNED', 'CRM_CLOSED_WON']) await statut(premier.id, s);
+  await conclure(premier.id);
   const connu = (await api.get(`/api/v1/dossiers/${premier.id}/deal`)).contact;
   // Dossier gagné : le même téléphone peut revenir dans un nouveau dossier.
   const second = await api.nouveauLead('Parcours Retour', { leadPhone: telephone });
@@ -27,7 +31,7 @@ test('agent : un lead reconnu devient le même client, avec un compte de plus', 
   const carte = page.getByRole('region', { name: /et intervenants/ });
   await carte.getByRole('button', { name: `Utiliser le contact ${premier.leadName}` }).click();
   await expect(carte.getByRole('link', { name: premier.leadName, exact: true })).toBeVisible();
-  for (const s of ['CRM_QUALIFYING', 'CRM_QUALIFIED', 'CRM_VISIT_PLANNED', 'CRM_CLOSED_WON']) await statut(second.id, s);
+  await conclure(second.id);
 
   // L'affaire conclue se retrouve parmi les opportunités gagnées.
   await page.goto('/pro/contacts?onglet=opportunites&etat=gagnees&type=achat');

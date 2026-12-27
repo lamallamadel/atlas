@@ -2,7 +2,7 @@ import type { Mock } from 'vitest';
 import { Component, NO_ERRORS_SCHEMA, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError, EMPTY } from 'rxjs';
+import { NEVER, of, throwError, EMPTY } from 'rxjs';
 import { DsToastService, DsDialogService } from '../../design-system';
 
 import { DossierDetailComponent } from './dossier-detail.component';
@@ -247,6 +247,12 @@ describe('DossierDetailComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('pendant le chargement, le titre ne montre pas « #null »', () => {
+    dossierApiService.getById.mockReturnValue(NEVER);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Dossier');
   });
 
   it('should load dossier on init (ngOnInit -> loadDossier)', () => {

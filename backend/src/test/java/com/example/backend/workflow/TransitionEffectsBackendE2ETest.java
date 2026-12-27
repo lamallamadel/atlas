@@ -2,6 +2,7 @@ package com.example.backend.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.annotation.BackendE2ETest;
@@ -90,7 +91,17 @@ class TransitionEffectsBackendE2ETest extends BaseBackendE2ETest {
         Dossier d = dossier("CRM_LEAD_BUY", "CRM_NEW", DossierStatus.NEW);
         move(d, "CRM_QUALIFIED", "");
         move(d, "CRM_VISIT_PLANNED", "");
-        move(d, "CRM_CLOSED_WON", ",\"wonReason\":\"SIGNED\"");
+        mockMvc.perform(
+                        post("/api/v1/dossiers/" + d.getId() + "/sale")
+                                .header("X-Org-Id", ORG)
+                                .with(asUser(ORG, "effets-agent", "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"wonReason\":\"SIGNED\",\"finalPrice\":900000,"
+                                                + "\"closedOn\":\""
+                                                + java.time.LocalDate.now()
+                                                + "\"}"))
+                .andExpect(status().isNoContent());
 
         assertThat(
                         jdbc.queryForList(
