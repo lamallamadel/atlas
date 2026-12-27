@@ -28,7 +28,7 @@ test('rapports puis agenda avec les données de démonstration', async ({ page }
   // Précédent/Suivant et Mois/Semaine/Jour/Planning se touchent sans se recouvrir.
   const ecarts = await page.locator('.fc-button-group').evaluateAll(groupes => groupes.flatMap(g => {
     const r = [...g.querySelectorAll('button')].map(b => b.getBoundingClientRect());
-    return r.slice(1).map((b, i) => Math.round(b.left - r[i].right));
+    return r.slice(1).map((b, i) => Math.abs(Math.round(b.left - r[i].right)));
   }));
   expect(ecarts).toEqual([0, 0, 0, 0]);
   await sansViolationAxe(page, 'main');

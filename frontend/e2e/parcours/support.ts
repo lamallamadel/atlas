@@ -145,6 +145,7 @@ export async function codeOtp(depuis: number): Promise<string> {
 
 /** Aucune violation axe (WCAG 2.1 AA) dans la zone donnée, sinon la liste dans le message d'échec. */
 export async function sansViolationAxe(page: Page, zone?: string): Promise<void> {
+  if (zone) await expect(page.locator(zone).first()).toBeVisible();
   // Même écran en clair puis en sombre (classe `dark-theme` posée par ThemeService), transitions
   // coupées pour qu'axe lise les couleurs finales.
   const sombreAuDepart = await page.evaluate(() => document.body.classList.contains('dark-theme'));
@@ -189,3 +190,9 @@ export async function choisir(page: Page | Locator, groupe: string, option: stri
 }
 
 export { expect };
+
+/** Coche une case comme un utilisateur : par son libellé (la vraie case est invisible à l’écran). */
+export async function cocher(page: Page, libelle: RegExp): Promise<void> {
+  await page.locator('label').filter({ hasText: libelle }).click({ position: { x: 10, y: 12 } });
+  await expect(page.getByRole('checkbox', { name: libelle })).toBeChecked();
+}

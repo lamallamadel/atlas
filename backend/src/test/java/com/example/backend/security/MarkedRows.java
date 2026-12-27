@@ -148,6 +148,9 @@ final class MarkedRows {
                 value = overrides.get(name);
             } else if (name.equals("status") && STATES.containsKey(table)) {
                 value = STATES.get(table);
+            } else if (name.matches("(.*_)?(status|state)") && !allowed(table, name).isEmpty()) {
+                List<String> states = allowed(table, name);
+                value = states.contains("ACTIVE") ? "ACTIVE" : states.get(0);
             } else if (name.equals("id")) {
                 value = id;
             } else if (name.equals("suspended_at") || name.equals("platform_held_at")) {
@@ -191,7 +194,26 @@ final class MarkedRows {
         return id;
     }
 
-    /** États contrôlés par la base (V243) : le marqueur y serait refusé. */
+    /** États acceptés par le CHECK de la colonne (V244) : le marqueur y serait refusé. */
+    private List<String> allowed(String table, String column) {
+        List<String> clauses =
+                jdbc.queryForList(
+                        "SELECT c.check_clause FROM information_schema.constraint_column_usage u"
+                                + " JOIN information_schema.check_constraints c"
+                                + " ON c.constraint_schema = u.constraint_schema"
+                                + " AND c.constraint_name = u.constraint_name"
+                                + " WHERE LOWER(u.table_name) = ? AND LOWER(u.column_name) = ?",
+                        String.class,
+                        table,
+                        column);
+        return java.util.regex.Pattern.compile("'([^']+)'")
+                .matcher(String.join(" ", clauses))
+                .results()
+                .map(m -> m.group(1))
+                .toList();
+    }
+
+    /** États choisis quand le premier accepté ne convient pas. */
     private static final Map<String, String> STATES =
             Map.of(
                     "agency_invoice", "OPEN",

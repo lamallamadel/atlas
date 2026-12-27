@@ -33,7 +33,7 @@ export default defineConfig({
   projects: [
     // PW_CHROMIUM_PATH : un Chrome déjà installé (poste sans téléchargement des navigateurs).
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {} } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'firefox', testIgnore: /10-mobile-agent/ /* isMobile n'existe pas sous Firefox */, use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
 });

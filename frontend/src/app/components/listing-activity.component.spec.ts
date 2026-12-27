@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ListingActivityComponent, requestText } from './listing-activity.component';
@@ -29,6 +31,28 @@ describe('ListingActivityComponent', () => {
     expect(text).toContain('Mounir Chaoui');
     expect(text).toContain("Demande d'information : Libre en janvier ?");
     expect(text).not.toContain('l@example.ma');
+  });
+
+  it('changes the price only when the agent accepts it', () => {
+    const answerPriceHint = vi.fn(() => of(undefined));
+    activity.mockReturnValue(of({ ...full, priceHint: { direction: 'UP', price: 100000, suggested: 102000 } }));
+    TestBed.configureTestingModule({ imports: [ListingActivityComponent], providers: [
+      provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: AnnonceApiService, useValue: { activity, answerPriceHint } }] });
+    const f = TestBed.createComponent(ListingActivityComponent);
+    const changed = vi.fn();
+    f.componentInstance.priceChanged.subscribe(changed);
+    f.componentRef.setInput('annonceId', 7);
+    f.detectChanges();
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const buttons = () => Array.from(el.querySelectorAll('button')).map((b) => b.textContent!.replace(/\s+/g, ' ').trim());
+    expect(buttons()).toEqual(expect.arrayContaining(['Passer à 102 000 MAD', 'Ignorer']));
+    expect(answerPriceHint).not.toHaveBeenCalled();
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent!.includes('Passer à'))!.click();
+    f.detectChanges();
+    expect(answerPriceHint).toHaveBeenCalledWith(7, 102000);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(el.textContent).not.toContain('Prix à revoir');
   });
 
   it('shows the owner and the mandate, and nothing when there is none', () => {

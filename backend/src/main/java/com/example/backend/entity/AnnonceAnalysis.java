@@ -58,6 +58,13 @@ public class AnnonceAnalysis {
     @Column(name = "to_check")
     private Boolean toCheck;
 
+    /** Suggestion de prix de la nuit : {@code UP}, {@code DOWN} ou rien. */
+    @Column(name = "price_hint", length = 8)
+    private String priceHint;
+
+    @Column(name = "price_hint_answered_at")
+    private LocalDateTime priceHintAnsweredAt;
+
     protected AnnonceAnalysis() {}
 
     public AnnonceAnalysis(Long annonceId) {
@@ -91,6 +98,22 @@ public class AnnonceAnalysis {
     public void setVision(Map<String, Object> result, LocalDateTime at) {
         this.aiVisionResult = result;
         this.aiVisionUpdatedAt = at;
+    }
+
+    public String getPriceHint() {
+        return priceHint;
+    }
+
+    public void setPriceHint(String priceHint) {
+        this.priceHint = priceHint;
+    }
+
+    public LocalDateTime getPriceHintAnsweredAt() {
+        return priceHintAnsweredAt;
+    }
+
+    public void setPriceHintAnsweredAt(LocalDateTime at) {
+        this.priceHintAnsweredAt = at;
     }
 
     public void setToCheck(boolean toCheck) {

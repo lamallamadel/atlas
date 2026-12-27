@@ -9,6 +9,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -17,9 +18,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Efface chaque nuit les journaux de plus de 24 mois, toutes agences confondues.
  *
- * <p>Seulement des journaux : ni preuve (historique des consentements, audit des documents), ni
- * échange avec un client (messages), ni donnée de travail. Une table n'entre ici qu'après une
- * décision sur sa durée.
+ * <p>Jamais une preuve (historique des consentements, audit des documents) ni une donnée de
+ * travail. Les messages échangés avec les clients et le journal de l'équipe Atlas ne partent que si
+ * leur durée est réglée sur le serveur ({@code atlas.retention.*-months}) : sans réglage, ils sont
+ * gardés.
  */
 @Component
 public class LogRetention {
@@ -42,37 +44,73 @@ public class LogRetention {
                     new Journal("webhook_delivery", "created_at", false),
                     new Journal("api_usage", "usage_date", true));
 
+    static final List<Journal> CLIENT_MESSAGES =
+            List.of(
+                    new Journal("message", "timestamp", false),
+                    new Journal("outbound_message", "created_at", false));
+
+    static final Journal PLATFORM_JOURNAL = new Journal("platform_journal", "occurred_at", false);
+
+    static final int MIN_MONTHS = 12;
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final int batch;
+    private final Map<Journal, Integer> durations = new LinkedHashMap<>();
 
     Clock clock = Clock.systemUTC();
 
     @Autowired
-    public LogRetention(JdbcTemplate jdbc, TransactionTemplate tx) {
-        this(jdbc, tx, BATCH);
+    public LogRetention(
+            JdbcTemplate jdbc,
+            TransactionTemplate tx,
+            @Value("${atlas.retention.client-messages-months:0}") int messageMonths,
+            @Value("${atlas.retention.platform-journal-months:0}") int platformMonths) {
+        this(jdbc, tx, BATCH, messageMonths, platformMonths);
     }
 
-    LogRetention(JdbcTemplate jdbc, TransactionTemplate tx, int batch) {
+    LogRetention(
+            JdbcTemplate jdbc,
+            TransactionTemplate tx,
+            int batch,
+            int messageMonths,
+            int platformMonths) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.batch = batch;
+        JOURNALS.forEach(j -> durations.put(j, MONTHS));
+        CLIENT_MESSAGES.forEach(j -> optional(j, messageMonths));
+        optional(PLATFORM_JOURNAL, platformMonths);
+    }
+
+    /** Une durée trop courte est une faute de frappe : le serveur refuse de démarrer. */
+    private void optional(Journal journal, int months) {
+        if (months == 0) {
+            return;
+        }
+        if (months < MIN_MONTHS) {
+            throw new IllegalArgumentException(
+                    "atlas.retention : 0 (tout garder) ou au moins " + MIN_MONTHS + " mois");
+        }
+        durations.put(journal, months);
     }
 
     /** Rend le nombre de lignes effacées par table ; une table en échec n'arrête pas les autres. */
     @Scheduled(cron = "${atlas.retention.cron:0 50 3 * * *}")
     public Map<String, Integer> purge() {
-        OffsetDateTime before = OffsetDateTime.now(clock).minusMonths(MONTHS);
         Map<String, Integer> removed = new LinkedHashMap<>();
-        for (Journal journal : JOURNALS) {
-            try {
-                removed.put(journal.table(), purge(journal, before));
-            } catch (RuntimeException e) {
-                log.error("Purge du journal {} en échec", journal.table(), e);
-            }
-        }
+        durations.forEach(
+                (journal, months) -> {
+                    try {
+                        removed.put(
+                                journal.table(),
+                                purge(journal, OffsetDateTime.now(clock).minusMonths(months)));
+                    } catch (RuntimeException e) {
+                        log.error("Purge du journal {} en échec", journal.table(), e);
+                    }
+                });
         if (removed.values().stream().anyMatch(n -> n > 0)) {
-            log.info("Journaux de plus de {} mois effacés : {}", MONTHS, removed);
+            log.info("Lignes trop anciennes effacées : {}", removed);
         }
         return removed;
     }

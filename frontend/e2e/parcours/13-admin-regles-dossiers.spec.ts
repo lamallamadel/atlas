@@ -60,6 +60,8 @@ test('admin : graphe des règles, tâche automatique sur un passage, essai, puis
   await page.getByRole('button', { name: 'Personnaliser les règles' }).click();
 
   const nouveau = page.getByRole('button', { name: /^Nouveau Départ/ });
+  // Sans cela, la page défile au survol et la position lue avant n'est plus la bonne.
+  await nouveau.scrollIntoViewIfNeeded();
   const avant = await nouveau.boundingBox();
   await nouveau.hover();
   await page.mouse.down();

@@ -238,6 +238,8 @@ export interface ListingActivity {
     id: number; ownerName?: string; mandateType?: string; status: string; endsAt?: string;
     commissionKind?: string; commissionValue?: number; commissionPayer?: string;
   } | null;
+  /** Conseil de la nuit : `suggested` est le prix proposé, absent pour une baisse. */
+  priceHint?: { direction: 'UP' | 'DOWN'; price: number; suggested?: number | null } | null;
 }
 
 /** Ce que l'agent a déjà saisi ; tout est facultatif, rien n'est enregistré. */
@@ -377,6 +379,11 @@ export class AnnonceApiService {
     return this.http.get<ListingActivity>(`/api/v1/annonces/${id}/activity`, {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
     });
+  }
+
+  /** Accepte le prix suggéré, ou ignore la suggestion (`null`). */
+  answerPriceHint(id: number, price: number | null): Observable<void> {
+    return this.http.post<void>(`/api/v1/annonces/${id}/price-hint`, { price });
   }
 
   /** Risque de fraude et doublon pendant la saisie. */

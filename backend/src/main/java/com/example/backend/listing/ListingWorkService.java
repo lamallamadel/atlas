@@ -58,6 +58,7 @@ public class ListingWorkService {
     private final AnnonceService annonceService;
     private final MandateLifecycleService mandates;
     private final AnnonceMediaRepository media;
+    private final PriceHints priceHints;
 
     public ListingWorkService(
             AnnonceRepository annonces,
@@ -67,7 +68,8 @@ public class ListingWorkService {
             AnnonceQualityService quality,
             AnnonceService annonceService,
             MandateLifecycleService mandates,
-            AnnonceMediaRepository media) {
+            AnnonceMediaRepository media,
+            PriceHints priceHints) {
         this.annonces = annonces;
         this.matches = matches;
         this.visits = visits;
@@ -76,6 +78,7 @@ public class ListingWorkService {
         this.annonceService = annonceService;
         this.mandates = mandates;
         this.media = media;
+        this.priceHints = priceHints;
     }
 
     public List<Work> work(List<Long> ids) {
@@ -192,7 +195,8 @@ public class ListingWorkService {
                                                 d.getNotes(),
                                                 d.getCreatedAt()))
                         .toList();
-        return new Activity(planned, requests, mandate(a.getMandateId()));
+        return new Activity(
+                planned, requests, mandate(a.getMandateId()), priceHints.of(a));
     }
 
     /** Mandat reçu par la bourse ; vide s'il n'y en a pas ou s'il est confié à un collègue. */

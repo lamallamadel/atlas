@@ -1,3 +1,13 @@
+# Changelog — prix-etats-conservation-2026-12-27
+
+**Atlas ne change plus un prix sans l'accord de l'agent, et la base contrôle tous les états** (V244).
+
+- Annonce très demandée : Atlas suggère un prix sur la page de l'annonce, l'agent accepte ou ignore. La hausse automatique de 2 % chaque nuit est supprimée, avec sa route `/annonces/yield/run`.
+- Annonce en ligne depuis plus de 30 jours sans demande : conseil d'envisager une baisse, sans montant.
+- La base refuse un état inconnu sur toutes les tables, sauf les états des workflows, définis par chaque agence.
+- Messages échangés avec les clients et journal de l'équipe Atlas : durée de conservation réglable sur le serveur, au moins 12 mois. Sans réglage, tout est gardé.
+- Parcours automatiques corrigés pour Firefox et WebKit.
+
 # Changelog — alertes-et-manager-2026-12-27
 
 **Les alertes arrivent, chacun lit les siennes, et le manager voit ce qui l'attend.** Aucune migration.

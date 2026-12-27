@@ -5,11 +5,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Ce qu'il reste à faire sur les annonces, et ce qui se passe autour de l'une d'elles. */
@@ -35,7 +39,15 @@ public class ListingWorkController {
             String missing,
             String photo) {}
 
-    public record Activity(List<Visit> visits, List<Request> requests, Mandate mandate) {}
+    /** {@code priceHint} : suggestion de prix à accepter ou ignorer, vide s'il n'y en a pas. */
+    public record Activity(
+            List<Visit> visits,
+            List<Request> requests,
+            Mandate mandate,
+            PriceHints.PriceHint priceHint) {}
+
+    /** {@code price} : le prix suggéré que l'agent accepte ; vide, il ignore la suggestion. */
+    public record PriceHintAnswer(BigDecimal price) {}
 
     public record Visit(
             Long appointmentId,
@@ -59,9 +71,11 @@ public class ListingWorkController {
             String commissionPayer) {}
 
     private final ListingWorkService service;
+    private final PriceHints priceHints;
 
-    public ListingWorkController(ListingWorkService service) {
+    public ListingWorkController(ListingWorkService service, PriceHints priceHints) {
         this.service = service;
+        this.priceHints = priceHints;
     }
 
     @GetMapping("/work")
@@ -74,5 +88,12 @@ public class ListingWorkController {
     @Operation(summary = "Visites à venir, demandes du portail et mandat d'une annonce")
     public Activity activity(@PathVariable Long id) {
         return service.activity(id);
+    }
+
+    @PostMapping("/{id}/price-hint")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Accepte ou ignore la suggestion de prix d'une annonce")
+    public void answerPriceHint(@PathVariable Long id, @RequestBody PriceHintAnswer answer) {
+        priceHints.answer(id, answer.price());
     }
 }
