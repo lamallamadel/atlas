@@ -1,8 +1,5 @@
 package com.example.backend.service;
 
-import com.example.backend.brain.BrainClientService;
-import com.example.backend.brain.dto.DocumentVerifyRequest;
-import com.example.backend.brain.dto.DocumentVerifyResponse;
 import com.example.backend.dto.DocumentMapper;
 import com.example.backend.dto.DocumentResponse;
 import com.example.backend.entity.DocumentEntity;
@@ -16,14 +13,11 @@ import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -56,7 +50,6 @@ public class DocumentService {
     private final DossierRepository dossierRepository;
     private final DocumentMapper documentMapper;
     private final FileStorageStrategy fileStorageStrategy;
-    private final BrainClientService brainClientService;
 
     @Value("${storage.max-file-size:10485760}")
     private long maxFileSize;
@@ -65,13 +58,11 @@ public class DocumentService {
             DocumentRepository documentRepository,
             DossierRepository dossierRepository,
             DocumentMapper documentMapper,
-            FileStorageStrategy fileStorageStrategy,
-            @Autowired(required = false) @Nullable BrainClientService brainClientService) {
+            FileStorageStrategy fileStorageStrategy) {
         this.documentRepository = documentRepository;
         this.dossierRepository = dossierRepository;
         this.documentMapper = documentMapper;
         this.fileStorageStrategy = fileStorageStrategy;
-        this.brainClientService = brainClientService;
     }
 
     /**
@@ -163,11 +154,6 @@ public class DocumentService {
             document.setUpdatedAt(now);
 
             DocumentEntity saved = documentRepository.save(document);
-
-            // Appel asynchrone (ou synchrone selon besoin) de l'IA pour vérification
-            if ("DPE".equalsIgnoreCase(category) || "AMIANTE".equalsIgnoreCase(category)) {
-                performAiVerification(saved);
-            }
 
             logger.info(
                     "Document uploaded successfully: id={}, fileName={}, dossierId={}, category={}",
@@ -321,41 +307,6 @@ public class DocumentService {
 
     private void performVirusScan(MultipartFile file) {
         logger.info("Virus scan placeholder - file: {}", file.getOriginalFilename());
-    }
-
-    private void performAiVerification(DocumentEntity document) {
-        try {
-            DocumentVerifyRequest request = new DocumentVerifyRequest();
-            request.setDocumentId(document.getId());
-            request.setCategory(document.getCategory());
-            request.setFileName(document.getFileName());
-
-            Optional<DocumentVerifyResponse> responseOpt =
-                    brainClientService.verifyDocument(request);
-            if (responseOpt.isPresent()) {
-                DocumentVerifyResponse response = responseOpt.get();
-                // We update the document directly with the AI's analysis
-                // In a real application, you might want to store this in a separate table or
-                // JSON column
-                String flagStr =
-                        response.getFlags() != null && !response.getFlags().isEmpty()
-                                ? " | Flags: " + String.join(",", response.getFlags())
-                                : "";
-
-                String valStatus = response.isValid() ? "VALIDE" : "INVALIDE";
-                // Misusing content_type just as a quick mockup property for frontend display
-                document.setContentType(document.getContentType() + " | AI_STATUS:" + valStatus);
-                documentRepository.save(document);
-
-                logger.info(
-                        "AI Verification complete for doc ID {}: Valid={} Confidence={}",
-                        document.getId(),
-                        response.isValid(),
-                        response.getConfidence());
-            }
-        } catch (Exception e) {
-            logger.warn("AI verification failed for document ID {}", document.getId(), e);
-        }
     }
 
     private String extractFileType(String fileName) {

@@ -14,18 +14,6 @@ logger = logging.getLogger("document-service")
 router = APIRouter()
 
 
-class VerifyRequest(BaseModel):
-    document_id: int
-    category: str
-    file_name: str
-    content_snippet: str | None = None
-
-class VerifyResponse(BaseModel):
-    is_valid: bool
-    confidence: float
-    analysis: str
-    flags: list[str]
-
 class ContractRequest(BaseModel):
     dossier_id: int
     buyer_name: str | None = None
@@ -36,41 +24,6 @@ class ContractRequest(BaseModel):
 class ContractResponse(BaseModel):
     content: str
     status: str
-
-def mock_verify(req: VerifyRequest) -> VerifyResponse:
-    category = req.category.upper() if req.category else "UNKNOWN"
-    
-    if category == "DPE":
-        return VerifyResponse(
-            is_valid=True,
-            confidence=0.92,
-            analysis="DPE valide. Classe énergétique C détectée. Date d'expiration conforme.",
-            flags=[]
-        )
-    elif category == "AMIANTE":
-        return VerifyResponse(
-            is_valid=False,
-            confidence=0.88,
-            analysis="Anomalie détectée : La date de réalisation semble expirer le mois prochain. Traces signalées dans le rapport.",
-            flags=["EXPIRING_SOON", "TRACES_DETECTED"]
-        )
-    
-    return VerifyResponse(
-        is_valid=True,
-        confidence=0.5,
-        analysis=f"Document de type {category} analysé avec succès (validation standard).",
-        flags=[]
-    )
-
-@router.post("/api/document/verify", response_model=VerifyResponse)
-async def verify_document(req: VerifyRequest, _: str = Depends(verify_api_key)):
-    start = time.time()
-    
-    # Simulate LLM parsing or rule-based document validation
-    result = mock_verify(req)
-        
-    logger.info(f"Verify [{req.file_name}] -> Valid: {result.is_valid} ({round((time.time()-start)*1000)}ms)")
-    return result
 
 @router.post("/api/document/generate-contract", response_model=ContractResponse)
 async def generate_contract(req: ContractRequest, _: str = Depends(verify_api_key)):

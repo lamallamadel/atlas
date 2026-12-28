@@ -6,8 +6,6 @@ import com.example.backend.brain.dto.BienScoreRequest;
 import com.example.backend.brain.dto.BienScoreResponse;
 import com.example.backend.brain.dto.ContractGenerateRequest;
 import com.example.backend.brain.dto.ContractGenerateResponse;
-import com.example.backend.brain.dto.DocumentVerifyRequest;
-import com.example.backend.brain.dto.DocumentVerifyResponse;
 import com.example.backend.brain.dto.DoublonResultDto;
 import com.example.backend.brain.dto.DupliAnnonceDto;
 import com.example.backend.brain.dto.FraudRequest;
@@ -252,24 +250,6 @@ public class BrainClientService {
             return Optional.ofNullable(response.getBody());
         } catch (Exception e) {
             log.warn("Nego service unavailable: {}", e.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    public Optional<DocumentVerifyResponse> verifyDocument(DocumentVerifyRequest request) {
-        try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.set(API_KEY_HEADER, properties.getDocument().getApiKey());
-            headers.setContentType(MediaType.APPLICATION_JSON);
-
-            ResponseEntity<DocumentVerifyResponse> response =
-                    restTemplate.postForEntity(
-                            properties.getDocument().getBaseUrl() + "/api/document/verify",
-                            new HttpEntity<>(request, headers),
-                            DocumentVerifyResponse.class);
-            return Optional.ofNullable(response.getBody());
-        } catch (Exception e) {
-            log.warn("Document service unavailable (verify): {}", e.getMessage());
             return Optional.empty();
         }
     }

@@ -45,9 +45,6 @@ export class DocumentListComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   readonly dossierId = input.required<number>();
 
-  readonly documentAiAnalysisHint =
-    'Analyse sémantique du texte extrait (OCR) de votre document via notre microservice d\'Intelligence Artificielle (document-service)';
-
   documents: DocumentResponse[] = [];
   loading = false;
   error: string | null = null;
@@ -206,21 +203,5 @@ export class DocumentListComponent implements OnInit {
 
   hasDocuments(): boolean {
     return this.documents.length > 0;
-  }
-
-  getAiStatusText(contentType: string | undefined): string | null {
-    if (!contentType) return null;
-    const match = contentType.match(/AI_STATUS:(VALIDE|INVALIDE)/);
-    if (match && match.length > 1) {
-      return match[1];
-    }
-    return null;
-  }
-
-  getAiStatusBadgeStatus(contentType: string | undefined): any {
-    const status = this.getAiStatusText(contentType);
-    if (status === 'VALIDE') return 'success';
-    if (status === 'INVALIDE') return 'error';
-    return 'neutral';
   }
 }
