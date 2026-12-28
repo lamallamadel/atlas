@@ -217,7 +217,7 @@ public class DealSaleService {
         }
         if (Boolean.TRUE.equals(in.cancelAppointments())) {
             for (AppointmentEntity a : upcoming(dossierId)) {
-                appointmentService.updateCancelledBySale(a.getId());
+                appointmentService.updateCancelledByClosing(a.getId());
             }
         }
         return Optional.empty();

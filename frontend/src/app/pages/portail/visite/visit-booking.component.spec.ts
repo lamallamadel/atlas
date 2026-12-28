@@ -8,7 +8,7 @@ import { VisitBooking } from '../../../services/portail.service';
 const BOOKED: VisitBooking = {
   token: 'tok-1', status: 'BOOKED', start: '2026-12-08T14:00:00', end: '2026-12-08T14:45:00',
   annonceId: 42, annonceTitle: 'Appartement Iberia', city: 'Tanger', address: '12 rue de Fès',
-  agency: 'Agence Iberia', phone: '+2126•••••44', cancellable: true,
+  agency: 'Agence Iberia', phone: '+2126•••••44', cancellable: true, confirmation: true,
 };
 
 describe('VisitBookingComponent', () => {

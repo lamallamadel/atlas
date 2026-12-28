@@ -1,3 +1,4 @@
+import { ClientSpaceApiService, ClientSpaceMessage } from '../../services/client-space-api.service';
 import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
 import { isApprovalRequest } from '../../services/status-approval-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
@@ -154,6 +155,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   private outboundMessageApiService = inject(OutboundMessageApiService);
   private consentLinkApi = inject(ConsentLinkApiService);
   private dossierWhatsAppApi = inject(DossierWhatsAppApiService);
+  private clientSpaceApi = inject(ClientSpaceApiService);
   // Application sans zone : une réponse HTTP ne redessine pas la vue d'elle-même.
   private cdr = inject(ChangeDetectorRef);
   private callsApi = inject(CallsApiService);
@@ -333,16 +335,50 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   /** Messages du client, ajoutés à la chronologie. */
-  private receivedFrom: MessageResponse[] | null = null;
-  private receivedCache: ReceivedMessage[] = [];
   get receivedMessages(): ReceivedMessage[] {
-    if (this.receivedFrom !== this.messages) {
-      this.receivedFrom = this.messages;
-      this.receivedCache = this.messages
-        .filter(m => m.direction === MessageDirection.INBOUND)
-        .map(m => ({ id: m.id, content: m.content, at: m.timestamp || m.createdAt, channelLabel: this.getChannelLabel(m.channel) }));
-    }
+    void this.exchanges;
     return this.receivedCache;
+  }
+
+  /** Messages écrits dans l'espace client : un canal de plus dans les échanges et la chronologie. */
+  spaceMessages: ClientSpaceMessage[] = [];
+  get spaceReceived(): number {
+    return this.spaceMessages.filter(m => m.author === 'CLIENT').length;
+  }
+
+  private exchangesFrom: [MessageResponse[], ClientSpaceMessage[]] | null = null;
+  private exchangesCache: (ReceivedMessage & { inbound: boolean })[] = [];
+  private receivedCache: ReceivedMessage[] = [];
+  /** Tous les messages, tous canaux, du plus récent au plus ancien. */
+  get exchanges(): (ReceivedMessage & { inbound: boolean })[] {
+    if (this.exchangesFrom?.[0] !== this.messages || this.exchangesFrom[1] !== this.spaceMessages) {
+      this.exchangesFrom = [this.messages, this.spaceMessages];
+      this.exchangesCache = [
+        ...this.messages.map(m => ({
+          id: m.id, content: m.content, at: m.timestamp || m.createdAt, channelLabel: this.getChannelLabel(m.channel),
+          inbound: m.direction === MessageDirection.INBOUND,
+        })),
+        // Autre table : identifiant négatif pour ne pas heurter celui d'un message ordinaire.
+        ...this.spaceMessages.map(m => ({ id: -m.id, content: m.body, at: m.at, channelLabel: 'Espace client', inbound: m.author === 'CLIENT' })),
+      ].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+      this.receivedCache = this.exchangesCache.filter(m => m.inbound)
+        .map(({ id, content, at, channelLabel }) => ({ id, content, at, channelLabel }));
+    }
+    return this.exchangesCache;
+  }
+
+  loadSpaceMessages(): void {
+    const id = this.dossier?.id;
+    if (!id) return;
+    this.clientSpaceApi.proView(id).subscribe({
+      next: v => {
+        if (this.dossier?.id !== id) return;
+        this.spaceMessages = v.messages;
+        this.showUnread(v.unread);
+        this.cdr.markForCheck();
+      },
+      error: () => undefined,
+    });
   }
 
   /** Vue des échanges (« Suivi ») : conversation WhatsApp, tous les canaux, ou envois et leur statut. */
@@ -351,7 +387,13 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   activityView: 'chronologie' | 'historique' = 'chronologie';
 
   /** Pastille de l'onglet « Espace client » : messages du client non lus. */
+  /** L'onglet « Espace client » a lu ou écrit : les échanges suivent. */
   setClientSpaceUnread(unread: number): void {
+    this.showUnread(unread);
+    this.loadSpaceMessages();
+  }
+
+  private showUnread(unread: number): void {
     const tab = this.dossierTabs.find(t => t.value === 'espace');
     if (tab && tab.badge !== (unread || undefined)) {
       tab.badge = unread || undefined;
@@ -786,6 +828,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   loadRelatedData(): void {
     this.loadMessages();
+    this.loadSpaceMessages();
     this.loadWhatsAppMessages();
     this.loadOutboundMessages();
     this.loadAppointments();

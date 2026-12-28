@@ -120,6 +120,9 @@ export function transitionErrorMessage(err: unknown): string {
                 [(ngModel)]="reason"
                 [disabled]="busy()">
             </ds-select> } @else { <p class="st-final">Passer le dossier à « {{ p.label }} » ? Il ne sera plus à suivre.</p> }
+            @if (p.stage === 'LOST' && upcoming(); as n) {
+              <p class="st-final" role="note">{{ n === 1 ? 'Son rendez-vous à venir sera annulé' : 'Ses ' + n + ' rendez-vous à venir seront annulés' }}. Prévenez le client.</p>
+            }
             <div class="st-reason__actions">
               <ds-button size="sm" variant="ghost" [disabled]="busy()" (dsClick)="cancel()">Annuler</ds-button>
               <ds-button size="sm" [variant]="p.stage === 'LOST' ? 'danger' : 'marine'"
@@ -188,6 +191,8 @@ export class DossierStatusCardComponent {
   readonly label = input<string | null>(null);
   /** Issue demandée depuis le tableau : son formulaire s'ouvre avec la page. */
   readonly open = input<'WON' | 'LOST' | null>(null);
+  /** Rendez-vous à venir du dossier : « Perdu » les annule. */
+  readonly upcoming = input(0);
   /** Émis avec le dossier à jour après un changement de statut. */
   readonly changed = output<DossierResponse>();
 

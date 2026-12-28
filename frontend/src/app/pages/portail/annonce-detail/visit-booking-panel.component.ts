@@ -41,7 +41,11 @@ export function visitDateLabel(value: string, lang: 'fr' | 'ar', opts: Intl.Date
         @if (b.address || b.city) {
           <p class="vb-muted">{{ [b.address, b.city].filter(isSet).join(', ') }}</p>
         }
-        <p class="vb-muted">{{ 'Vous recevez une confirmation par WhatsApp ou par e-mail, avec un lien pour annuler si besoin.' | t }}</p>
+        @if (b.confirmation) {
+          <p class="vb-muted">{{ 'Vous recevez une confirmation par WhatsApp ou par e-mail, avec un lien pour annuler si besoin.' | t }}</p>
+        } @else {
+          <p class="vb-muted">{{ 'Ouvrez votre visite et gardez son adresse : elle permet de la retrouver et de l’annuler.' | t }}</p>
+        }
         <a class="at-btn at-btn-secondary vb-full" [routerLink]="['/visite', b.token]">{{ 'Voir ma visite' | t }}</a>
       </div>
     } @else if (availability.days.length === 0) {

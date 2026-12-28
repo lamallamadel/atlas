@@ -17,7 +17,7 @@ const SLOTS: VisitAvailability = {
 const BOOKED: VisitBooking = {
   token: 'tok-1', status: 'BOOKED', start: '2026-12-08T14:00:00', end: '2026-12-08T14:45:00',
   annonceId: 42, annonceTitle: 'Appartement Iberia', city: 'Tanger', address: '12 rue de Fès',
-  agency: 'Agence Iberia', phone: '+2126•••••44', cancellable: true,
+  agency: 'Agence Iberia', phone: '+2126•••••44', cancellable: true, confirmation: true,
 };
 
 describe('VisitBookingPanelComponent', () => {
@@ -90,7 +90,21 @@ describe('VisitBookingPanelComponent', () => {
 
     expect(text(el)).toContain('Visite réservée');
     expect(text(el)).toContain('12 rue de Fès, Tanger');
+    expect(text(el)).toContain('Vous recevez une confirmation');
     expect(el.querySelector('a')!.getAttribute('href')).toBe('/visite/tok-1');
+  });
+
+  it('ne promet pas de confirmation quand l’agence ne peut pas en envoyer', () => {
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.vb-time')!.click();
+    fixture.componentInstance.form = { name: 'Y', phone: '0611223344', email: '', consent: true };
+    fixture.detectChanges();
+    fixture.componentInstance.book();
+    httpMock.expectOne('/api/v1/portal/annonces/42/visits').flush({ ...BOOKED, confirmation: false });
+    fixture.detectChanges();
+    expect(text(el)).not.toContain('Vous recevez une confirmation');
+    expect(text(el)).toContain('gardez son adresse');
   });
 
   it('asks for another slot when it was just taken', () => {

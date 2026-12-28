@@ -80,6 +80,8 @@ Le consentement est enregistré **par dossier, par canal et par type** (`MARKETI
 | R-RDV-09 | Créneau personnel | Sans client, titre visible de son auteur seul, 30 jours au plus, à toute heure |
 | R-RDV-10 | Page d'un dossier | Qui peut l'ouvrir voit ses rendez-vous, en lecture seule s'ils ne sont pas à lui |
 | R-RDV-11 | Rendez-vous passé | Garde son heure et son agent : seuls le résultat et les notes changent |
+| R-RDV-12 | Dossier perdu | Ses rendez-vous à venir et ses tâches sont annulés, les demandes du client déclinées ; plus aucun rendez-vous ne s'y ajoute |
+| R-RDV-13 | Demande du client | Depuis son espace, le client propose dans les mêmes limites que l'agenda : lundi au samedi, 9 h à 19 h, 4 heures, 3 mois |
 
 - Exceptions : une visite réservée en ligne suit les horaires de visite de l'agence ; la vente conclue et la réponse du client par WhatsApp annulent sans contrôle de propriétaire ; l'espace d'un propriétaire particulier n'a pas ces règles.
 

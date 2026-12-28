@@ -64,6 +64,9 @@ class DossierCaseTypeWorkflowBackendE2ETest extends BaseBackendE2ETest {
             long id, DossierStatus status) throws Exception {
         DossierStatusPatchRequest p = new DossierStatusPatchRequest();
         p.setStatus(status);
+        if (status == DossierStatus.LOST) {
+            p.setLossReason("PRICE_TOO_HIGH");
+        }
         p.setUserId("agent-1");
         p.setReason("test");
         return mockMvc.perform(
@@ -124,7 +127,6 @@ class DossierCaseTypeWorkflowBackendE2ETest extends BaseBackendE2ETest {
         patchStatus(id, DossierStatus.APPOINTMENT)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusCode").value("CRM_VISIT_PLANNED"));
-        // Phase A : pas encore de raison exigée (l'écran Pro ne l'envoie pas).
         patchStatus(id, DossierStatus.LOST)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("LOST"))

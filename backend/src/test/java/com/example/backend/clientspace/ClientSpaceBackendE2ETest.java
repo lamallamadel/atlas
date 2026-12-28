@@ -379,6 +379,108 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.appointments[0].location").value("Agence, 12 bd Pasteur"));
     }
 
+    private void ask(String token, LocalDateTime start, LocalDateTime end, int expected)
+            throws Exception {
+        mockMvc.perform(
+                        client(post("/api/v1/portal/espace-client/appointment-requests"), token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"start\":\"" + start + "\",\"end\":\"" + end + "\"}"))
+                .andExpect(status().is(expected));
+    }
+
+    /** Le client ne propose que ce que l'agenda de l'agence accepte. */
+    @Test
+    void appointmentRequest_followsTheAgencyAgendaRules() throws Exception {
+        Dossier d = dossier(ORG);
+        String token = link(d);
+        LocalDateTime sunday = OpenSlot.nextSunday();
+        LocalDateTime day = OpenSlot.in(3, 10);
+        LocalDateTime far = LocalDateTime.now().plusMonths(3).plusDays(8).withHour(10);
+        ask(token, sunday, sunday.plusHours(1), 400);
+        ask(token, day.withHour(20), day.withHour(21), 400);
+        ask(token, day, day.plusHours(5), 400);
+        ask(token, far, far.plusHours(1), 400);
+        assertThat(requests.findByOrgIdAndDossierIdOrderByCreatedAtDesc(ORG, d.getId())).isEmpty();
+        ask(token, day, day.plusHours(1), 200);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions book(
+            Dossier d, LocalDateTime start) throws Exception {
+        return mockMvc.perform(
+                pro(post("/api/v1/appointments"), ORG)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"dossierId\":"
+                                        + d.getId()
+                                        + ",\"startTime\":\""
+                                        + start
+                                        + "\",\"endTime\":\""
+                                        + start.plusHours(1)
+                                        + "\",\"status\":\"SCHEDULED\"}"));
+    }
+
+    @Test
+    void lostDossier_dropsItsAppointmentsRequestsAndTasks() throws Exception {
+        Dossier d = dossier(ORG);
+        String token = link(d);
+        LocalDateTime start = OpenSlot.in(3, 10);
+        book(d, start).andExpect(status().isCreated());
+        ask(token, OpenSlot.in(4, 11), OpenSlot.in(4, 12), 200);
+
+        mockMvc.perform(
+                        pro(patch(base(d) + "/status"), ORG)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"statusCode\":\"CRM_CLOSED_LOST\",\"lossReason\":"
+                                                + "\"PRICE_TOO_HIGH\"}"))
+                .andExpect(status().isOk());
+        newSession();
+
+        assertThat(appointments.findByDossier_Id(d.getId()))
+                .hasSize(1)
+                .allMatch(
+                        a ->
+                                a.getStatus()
+                                        == com.example.backend.entity.enums.AppointmentStatus
+                                                .CANCELLED);
+        ClientAppointmentRequest r =
+                requests.findByOrgIdAndDossierIdOrderByCreatedAtDesc(ORG, d.getId()).get(0);
+        assertThat(r.getStatus()).isEqualTo(AppointmentRequestStatus.DECLINED);
+        assertThat(tasks.findById(r.getTaskId()).orElseThrow().getStatus())
+                .isEqualTo(TaskStatus.CANCELLED);
+
+        // Plus rien ne se planifie sur ce dossier, ni par le client ni par l'agence.
+        ask(token, OpenSlot.in(5, 11), OpenSlot.in(5, 12), 409);
+        book(d, OpenSlot.in(5, 14)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void cancelledVisit_isNoLongerAnnouncedToTheClient() throws Exception {
+        Dossier d = dossier(ORG);
+        String token = link(d);
+        long id =
+                json(
+                                book(d, OpenSlot.in(3, 10))
+                                        .andExpect(status().isCreated())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .path("id")
+                        .asLong();
+        mockMvc.perform(client(get(PORTAL), token))
+                .andExpect(jsonPath("$.progress.headline").value("Une visite est prévue"));
+        mockMvc.perform(
+                        pro(put("/api/v1/appointments/" + id), ORG)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"CANCELLED\"}"))
+                .andExpect(status().isOk());
+        newSession();
+        mockMvc.perform(client(get(PORTAL), token))
+                .andExpect(
+                        jsonPath("$.progress.headline")
+                                .value("Votre conseiller organise vos visites"));
+    }
+
     @Test
     void appointmentRequest_canBeCancelledByTheClient_orDeclinedByTheAgent() throws Exception {
         Dossier d = dossier(ORG);

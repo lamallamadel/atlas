@@ -727,6 +727,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
 
         DossierStatusPatchRequest request = new DossierStatusPatchRequest();
         request.setStatus(DossierStatus.LOST);
+        request.setLossReason("PRICE_TOO_HIGH");
         request.setUserId("user-123");
         request.setReason("Client not interested");
 
@@ -762,6 +763,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
 
         DossierStatusPatchRequest request = new DossierStatusPatchRequest();
         request.setStatus(DossierStatus.LOST);
+        request.setLossReason("PRICE_TOO_HIGH");
         request.setUserId("user-123");
         request.setReason("Did not meet criteria");
 
@@ -792,6 +794,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
 
         DossierStatusPatchRequest request = new DossierStatusPatchRequest();
         request.setStatus(DossierStatus.LOST);
+        request.setLossReason("PRICE_TOO_HIGH");
         request.setUserId("user-123");
         request.setReason("Found another property");
 
@@ -822,6 +825,7 @@ public class DossierBackendE2ETest extends BaseBackendE2ETest {
 
         DossierStatusPatchRequest request = new DossierStatusPatchRequest();
         request.setStatus(DossierStatus.LOST);
+        request.setLossReason("PRICE_TOO_HIGH");
         request.setUserId("user-123");
         request.setReason("Client no-showed");
 
