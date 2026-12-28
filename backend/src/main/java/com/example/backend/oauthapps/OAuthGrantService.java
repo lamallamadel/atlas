@@ -1,6 +1,7 @@
 package com.example.backend.oauthapps;
 
 import com.example.backend.entity.WebhookSubscriptionEntity;
+import com.example.backend.repository.ApiUsageRepository;
 import com.example.backend.repository.WebhookSubscriptionRepository;
 import com.example.backend.util.CurrentUser;
 import java.time.Clock;
@@ -36,6 +37,11 @@ public class OAuthGrantService {
     public static final String MEMBER_DISABLED = "MEMBER_DISABLED";
     public static final String EXPIRED = "EXPIRED";
 
+    /**
+     * Une autorisation. {@code requestsLast30Days} : appels faits avec elle (application et membre,
+     * EX-OAU-020). {@code paused} : l'administrateur ne permet plus l'application aux membres, ses
+     * jetons sont refusés tant qu'il ne la permet pas de nouveau (EX-OAU-009).
+     */
     public record GrantView(
             Long id,
             Long appId,
@@ -43,12 +49,18 @@ public class OAuthGrantService {
             String subject,
             List<OAuthAppController.ScopeView> scopes,
             LocalDateTime grantedAt,
-            LocalDateTime lastUsedAt) {}
+            LocalDateTime lastUsedAt,
+            long requestsLast30Days,
+            boolean paused) {}
+
+    static final int USAGE_DAYS = 30;
 
     private final OAuthGrantRepository grants;
     private final OAuthAppRepository apps;
     private final WebhookSubscriptionRepository subscriptions;
     private final OAuthClientDirectory directory;
+    private final OAuthMemberAccess memberAccess;
+    private final ApiUsageRepository usage;
 
     private Clock clock = Clock.systemDefaultZone();
 
@@ -56,11 +68,15 @@ public class OAuthGrantService {
             OAuthGrantRepository grants,
             OAuthAppRepository apps,
             WebhookSubscriptionRepository subscriptions,
-            OAuthClientDirectory directory) {
+            OAuthClientDirectory directory,
+            OAuthMemberAccess memberAccess,
+            ApiUsageRepository usage) {
         this.grants = grants;
         this.apps = apps;
         this.subscriptions = subscriptions;
         this.directory = directory;
+        this.memberAccess = memberAccess;
+        this.usage = usage;
     }
 
     /** Horloge, remplacée dans les tests (méthode publique : elle traverse le proxy). */
@@ -68,14 +84,26 @@ public class OAuthGrantService {
         this.clock = clock;
     }
 
+    /**
+     * Les autorisations d'un membre ; {@code admin} : il est administrateur, ses applications ne
+     * sont jamais suspendues par la politique de l'agence.
+     */
+    @Transactional(readOnly = true)
+    public List<GrantView> ofMember(String orgId, String subject, boolean admin) {
+        return views(
+                orgId,
+                grants.findByOrgIdAndSubjectAndRevokedAtIsNullOrderByIdAsc(orgId, subject),
+                !admin);
+    }
+
     @Transactional(readOnly = true)
     public List<GrantView> ofMember(String orgId, String subject) {
-        return views(grants.findByOrgIdAndSubjectAndRevokedAtIsNullOrderByIdAsc(orgId, subject));
+        return ofMember(orgId, subject, false);
     }
 
     @Transactional(readOnly = true)
     public List<GrantView> ofAgency(String orgId) {
-        return views(grants.findByOrgIdAndRevokedAtIsNullOrderByIdAsc(orgId));
+        return views(orgId, grants.findByOrgIdAndRevokedAtIsNullOrderByIdAsc(orgId), false);
     }
 
     /** Retrait par le membre lui-même : seulement ses propres autorisations (404 sinon). */
@@ -112,17 +140,30 @@ public class OAuthGrantService {
         return found.size();
     }
 
-    /**
-     * Rouvre le mode serveur à serveur d'une application après son retrait : une nouvelle
-     * autorisation d'agence, avec les portées de l'application (EX-OAU-011).
-     */
     @Transactional
     public GrantView allowAgency(String orgId, Long appId) {
+        return allowAgency(orgId, appId, null);
+    }
+
+    /**
+     * Ouvre ou rouvre l'accès d'une application pour l'agence, sans membre (EX-OAU-011), avec les
+     * portées que l'administrateur choisit parmi celles de l'application ({@code null} : toutes).
+     * Un accès en cours prend les nouvelles portées : ses jetons suivent aussitôt.
+     */
+    @Transactional
+    public GrantView allowAgency(String orgId, Long appId, List<String> scopes) {
         OAuthApp app =
                 apps.findByIdAndOrgId(appId, orgId)
                         .filter(a -> a.getStatus() == OAuthAppStatus.ACTIVE)
                         .filter(a -> a.getKind() == OAuthAppKind.SERVER)
                         .orElseThrow(OAuthGrantService::notFound);
+        java.util.Set<OAuthScope> chosen =
+                scopes == null
+                        ? OAuthAppService.agencyScopes(
+                                app.scopeSet().stream().map(OAuthScope::value).toList(),
+                                app.scopeSet(),
+                                false)
+                        : OAuthAppService.agencyScopes(scopes, app.scopeSet(), false);
         OAuthGrant grant =
                 grants.findFirstByAppIdAndSubjectIsNullOrderByIdDesc(appId)
                         .filter(OAuthGrant::isActive)
@@ -131,13 +172,14 @@ public class OAuthGrantService {
                                     OAuthGrant created = new OAuthGrant();
                                     created.setOrgId(orgId);
                                     created.setAppId(appId);
-                                    created.setScopeSet(app.scopeSet());
                                     created.setGrantedAt(LocalDateTime.now(clock));
-                                    return grants.save(created);
+                                    return created;
                                 });
+        grant.setScopeSet(chosen);
+        grant = grants.save(grant);
         String clientId = app.getClientId();
         afterCommit(() -> directory.setAgencyAccess(clientId, true));
-        return views(List.of(grant)).get(0);
+        return views(orgId, List.of(grant), false).get(0);
     }
 
     private void revoke(OAuthGrant grant, String reason) {
@@ -167,25 +209,43 @@ public class OAuthGrantService {
                 .orElseThrow(OAuthGrantService::notFound);
     }
 
-    private List<GrantView> views(List<OAuthGrant> found) {
+    private List<GrantView> views(String orgId, List<OAuthGrant> found, boolean checkPaused) {
         Map<Long, OAuthApp> byId =
-                apps.findAllById(found.stream().map(OAuthGrant::getAppId).distinct().toList())
+                apps
+                        .findAllById(found.stream().map(OAuthGrant::getAppId).distinct().toList())
                         .stream()
                         .collect(Collectors.toMap(OAuthApp::getId, Function.identity()));
+        Map<String, Long> calls = new java.util.HashMap<>();
+        for (Object[] row :
+                usage.sumAppRequestsSince(
+                        orgId, java.time.LocalDate.now(clock).minusDays(USAGE_DAYS - 1L))) {
+            calls.merge(
+                    row[0] + "|" + row[1],
+                    row[2] == null ? 0L : ((Number) row[2]).longValue(),
+                    Long::sum);
+        }
         return found.stream()
                 .filter(g -> byId.containsKey(g.getAppId()))
                 .map(
-                        g ->
-                                new GrantView(
-                                        g.getId(),
-                                        g.getAppId(),
-                                        byId.get(g.getAppId()).getName(),
-                                        g.getSubject(),
-                                        g.scopeSet().stream()
-                                                .map(OAuthAppController.ScopeView::of)
-                                                .toList(),
-                                        g.getGrantedAt(),
-                                        g.getLastUsedAt()))
+                        g -> {
+                            OAuthApp app = byId.get(g.getAppId());
+                            boolean paused =
+                                    checkPaused
+                                            && g.getSubject() != null
+                                            && !memberAccess.membersMayUse(app);
+                            return new GrantView(
+                                    g.getId(),
+                                    g.getAppId(),
+                                    app.getName(),
+                                    g.getSubject(),
+                                    g.scopeSet().stream()
+                                            .map(OAuthAppController.ScopeView::of)
+                                            .toList(),
+                                    g.getGrantedAt(),
+                                    g.getLastUsedAt(),
+                                    calls.getOrDefault(g.getAppId() + "|" + g.getSubject(), 0L),
+                                    paused);
+                        })
                 .toList();
     }
 

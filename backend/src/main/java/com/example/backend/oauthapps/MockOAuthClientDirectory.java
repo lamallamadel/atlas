@@ -24,6 +24,7 @@ class MockOAuthClientDirectory implements OAuthClientDirectory {
     private final java.util.Set<String> withSecret = ConcurrentHashMap.newKeySet();
     private final java.util.Set<String> revoked = ConcurrentHashMap.newKeySet();
     private final Map<String, Boolean> agencyAccess = new ConcurrentHashMap<>();
+    private final Map<String, java.time.Duration> previousSecret = new ConcurrentHashMap<>();
 
     @Override
     public String create(ClientSpec spec) {
@@ -46,8 +47,19 @@ class MockOAuthClientDirectory implements OAuthClientDirectory {
     }
 
     @Override
-    public String rotateSecret(String clientId) {
+    public String rotateSecret(String clientId, java.time.Duration previousValidFor) {
+        previousSecret.put(clientId, previousValidFor);
         return secret();
+    }
+
+    @Override
+    public void endPreviousSecret(String clientId) {
+        previousSecret.put(clientId, java.time.Duration.ZERO);
+    }
+
+    /** Durée de validité laissée à l'ancien secret au dernier renouvellement. */
+    java.time.Duration previousSecret(String clientId) {
+        return previousSecret.get(clientId);
     }
 
     @Override

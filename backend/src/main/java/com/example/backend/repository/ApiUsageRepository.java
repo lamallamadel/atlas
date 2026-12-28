@@ -11,8 +11,20 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ApiUsageRepository extends JpaRepository<ApiUsageEntity, Long> {
 
-    Optional<ApiUsageEntity> findByOauthAppIdAndUsageDateAndEndpoint(
+    /** Appels d'un jeton d'agence (sans membre) ; ceux d'avant V257 n'avaient pas de membre. */
+    Optional<ApiUsageEntity> findByOauthAppIdAndSubjectIsNullAndUsageDateAndEndpoint(
             Long oauthAppId, java.time.LocalDate usageDate, String endpoint);
+
+    /** Appels d'un jeton de membre (SF-28, EX-OAU-020). */
+    Optional<ApiUsageEntity> findByOauthAppIdAndSubjectAndUsageDateAndEndpoint(
+            Long oauthAppId, String subject, java.time.LocalDate usageDate, String endpoint);
+
+    /** Appels par application et par membre depuis une date : [appId, subject, total]. */
+    @Query(
+            "SELECT u.oauthAppId, u.subject, SUM(u.requestCount) FROM ApiUsageEntity u WHERE"
+                    + " u.orgId = :orgId AND u.oauthAppId IS NOT NULL AND u.usageDate >= :since"
+                    + " GROUP BY u.oauthAppId, u.subject")
+    List<Object[]> sumAppRequestsSince(String orgId, LocalDate since);
 
     Optional<ApiUsageEntity> findByApiKeyIdAndUsageDateAndEndpoint(
             Long apiKeyId, LocalDate usageDate, String endpoint);

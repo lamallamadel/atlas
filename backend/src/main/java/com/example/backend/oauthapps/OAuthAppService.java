@@ -1,5 +1,6 @@
 package com.example.backend.oauthapps;
 
+import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.util.CurrentUser;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -52,23 +53,45 @@ public class OAuthAppService {
     /** Motif inscrit sur un accord retiré parce que l'application a été supprimée. */
     static final String REVOKED_APP_DELETED = "APP_DELETED";
 
+    /**
+     * Fiche d'application. {@code membersAllowed} : les membres peuvent l'autoriser (EX-OAU-009 ;
+     * vide = non à la création, inchangé à la modification). {@code agencyScopes} : portées de
+     * l'accès pour l'agence, sans membre (EX-OAU-011), lues à la création seulement ; vide = celles
+     * du premier jeton du compte de service, liste vide = pas d'accès pour l'agence.
+     */
     public record AppRequest(
             String name,
             String description,
             List<String> redirectUris,
-            List<String> scopes) {}
+            List<String> scopes,
+            Boolean membersAllowed,
+            List<String> agencyScopes) {
+
+        public AppRequest(
+                String name, String description, List<String> redirectUris, List<String> scopes) {
+            this(name, description, redirectUris, scopes, null, null);
+        }
+    }
 
     public record Created(OAuthApp app, String clientSecret) {}
 
     private final OAuthAppRepository apps;
     private final OAuthGrantRepository grants;
     private final OAuthClientDirectory directory;
+    private final OAuthMemberAccess memberAccess;
+    private final OrganizationRepository organizations;
 
     public OAuthAppService(
-            OAuthAppRepository apps, OAuthGrantRepository grants, OAuthClientDirectory directory) {
+            OAuthAppRepository apps,
+            OAuthGrantRepository grants,
+            OAuthClientDirectory directory,
+            OAuthMemberAccess memberAccess,
+            OrganizationRepository organizations) {
         this.apps = apps;
         this.grants = grants;
         this.directory = directory;
+        this.memberAccess = memberAccess;
+        this.organizations = organizations;
     }
 
     @Transactional(readOnly = true)
@@ -161,8 +184,8 @@ public class OAuthAppService {
 
     @Transactional
     public Created create(String orgId, AppRequest request) {
-        if (apps.countByOrgIdAndKindAndStatus(
-                        orgId, OAuthAppKind.SERVER, OAuthAppStatus.ACTIVE) >= MAX_APPS) {
+        if (apps.countByOrgIdAndKindAndStatus(orgId, OAuthAppKind.SERVER, OAuthAppStatus.ACTIVE)
+                >= MAX_APPS) {
             throw conflict(
                     "OAUTH_APP_LIMIT",
                     "Votre agence a déjà " + MAX_APPS + " applications ; supprimez-en une.");
@@ -171,18 +194,106 @@ public class OAuthAppService {
         app.setOrgId(orgId);
         app.setClientId("atlas-app-" + random(8));
         apply(app, request);
+        // Sans choix, comme avant : l'accès pour l'agence naît au premier jeton du compte de
+        // service, avec les portées de l'application.
+        Set<OAuthScope> forAgency =
+                request.agencyScopes() == null
+                        ? null
+                        : agencyScopes(request.agencyScopes(), app.scopeSet(), true);
         app = apps.save(app);
+        memberAccess.setAllowed(orgId, app.getId(), Boolean.TRUE.equals(request.membersAllowed()));
+        if (forAgency != null && !forAgency.isEmpty()) {
+            OAuthGrant agency = new OAuthGrant();
+            agency.setOrgId(orgId);
+            agency.setAppId(app.getId());
+            agency.setScopeSet(forAgency);
+            agency.setGrantedAt(LocalDateTime.now());
+            grants.save(agency);
+        }
         String secret = directory.create(spec(app));
         String clientId = app.getClientId();
         // Base d'abord, puis le client : si la transaction échoue ensuite, le client disparaît.
         afterRollback(() -> directory.delete(clientId));
+        if (forAgency != null && forAgency.isEmpty()) {
+            directory.setAgencyAccess(clientId, false);
+        }
         return new Created(app, secret);
+    }
+
+    /**
+     * Portées de l'accès pour l'agence (EX-OAU-011) : prises parmi celles de l'application, sans
+     * {@code offline_access} (un serveur redemande un jeton avec son secret).
+     */
+    static Set<OAuthScope> agencyScopes(
+            List<String> raw, Set<OAuthScope> ofApp, boolean emptyAllowed) {
+        Set<OAuthScope> chosen = new LinkedHashSet<>();
+        for (String value : raw) {
+            OAuthScope scope =
+                    OAuthScope.of(value == null ? "" : value.strip())
+                            .orElseThrow(
+                                    () ->
+                                            invalid(
+                                                    "OAUTH_SCOPE_UNKNOWN",
+                                                    "Portée inconnue : " + value));
+            if (!ofApp.contains(scope)) {
+                throw invalid(
+                        "OAUTH_SCOPE_NOT_IN_APP",
+                        "L'accès pour l'agence ne peut pas dépasser ce que l'application demande : "
+                                + scope.value());
+            }
+            if (scope != OAuthScope.OFFLINE_ACCESS) {
+                chosen.add(scope);
+            }
+        }
+        if (chosen.isEmpty() && !emptyAllowed) {
+            throw invalid("OAUTH_SCOPE_REQUIRED", "Choisissez au moins un accès aux données.");
+        }
+        return chosen;
+    }
+
+    /** Les membres peuvent-ils s'en servir (politique de l'agence et application permise). */
+    @Transactional(readOnly = true)
+    public boolean membersMayUse(OAuthApp app) {
+        return memberAccess.membersMayUse(app);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isAllowedForMembers(String orgId, Long appId) {
+        return memberAccess.isAllowed(orgId, appId);
+    }
+
+    /**
+     * Permet ou non l'application aux membres (EX-OAU-009). Les accords déjà donnés restent : leurs
+     * jetons sont refusés tant que l'application n'est plus permise, et valent de nouveau dès
+     * qu'elle l'est.
+     */
+    @Transactional
+    public OAuthApp setAllowedForMembers(String orgId, Long id, boolean allow) {
+        OAuthApp app = own(orgId, id);
+        memberAccess.setAllowed(orgId, id, allow);
+        directory.update(spec(app));
+        return app;
+    }
+
+    /**
+     * Politique de l'agence pour ses membres (EX-OAU-009) ; l'écran d'accord de chaque application
+     * la suit.
+     */
+    @Transactional
+    public void setMemberPolicy(String orgId, OAuthMemberPolicy policy) {
+        memberAccess.setPolicy(orgId, policy);
+        for (OAuthApp app : list(orgId)) {
+            directory.update(spec(app));
+        }
     }
 
     @Transactional
     public OAuthApp update(String orgId, Long id, AppRequest request) {
         OAuthApp app = own(orgId, id);
         apply(app, request);
+        if (request.membersAllowed() != null) {
+            memberAccess.setAllowed(orgId, id, request.membersAllowed());
+        }
         Set<OAuthScope> allowed = app.scopeSet();
         for (OAuthGrant grant : grants.findByOrgIdAndAppIdAndRevokedAtIsNull(orgId, id)) {
             Set<OAuthScope> kept = new LinkedHashSet<>(grant.scopeSet());
@@ -193,12 +304,34 @@ public class OAuthAppService {
         return app;
     }
 
+    /**
+     * Nouveau secret (EX-OAU-003). Par défaut l'ancien vaut encore 24 h, le temps de le remplacer
+     * dans l'application ; {@code keepPrevious} faux le coupe aussitôt (secret divulgué).
+     */
+    @Transactional
+    public Created rotateSecret(String orgId, Long id, boolean keepPrevious) {
+        OAuthApp app = own(orgId, id);
+        java.time.Duration grace =
+                keepPrevious ? OAuthClientDirectory.PREVIOUS_SECRET_GRACE : java.time.Duration.ZERO;
+        String secret = directory.rotateSecret(app.getClientId(), grace);
+        LocalDateTime now = LocalDateTime.now();
+        app.setSecretRotatedAt(now);
+        app.setPreviousSecretUntil(keepPrevious ? now.plus(grace) : null);
+        return new Created(app, secret);
+    }
+
     @Transactional
     public Created rotateSecret(String orgId, Long id) {
+        return rotateSecret(orgId, id, true);
+    }
+
+    /** L'ancien secret cesse aussitôt de valoir. */
+    @Transactional
+    public OAuthApp endPreviousSecret(String orgId, Long id) {
         OAuthApp app = own(orgId, id);
-        String secret = directory.rotateSecret(app.getClientId());
-        app.setSecretRotatedAt(LocalDateTime.now());
-        return new Created(app, secret);
+        directory.endPreviousSecret(app.getClientId());
+        app.setPreviousSecretUntil(null);
+        return app;
     }
 
     @Transactional
@@ -267,8 +400,8 @@ public class OAuthAppService {
     }
 
     /**
-     * Adresse de retour exacte (R-OAU-02) : https, sans joker ni fragment ; http seulement vers
-     * la machine de l'utilisateur (applications installées, RFC 8252).
+     * Adresse de retour exacte (R-OAU-02) : https, sans joker ni fragment ; http seulement vers la
+     * machine de l'utilisateur (applications installées, RFC 8252).
      */
     private static String checkRedirectUri(String uri) {
         URI parsed;
@@ -317,11 +450,21 @@ public class OAuthAppService {
         return scopes;
     }
 
-    private static OAuthClientDirectory.ClientSpec spec(OAuthApp app) {
+    private OAuthClientDirectory.ClientSpec spec(OAuthApp app) {
         return spec(app, app.scopeSet());
     }
 
-    private static OAuthClientDirectory.ClientSpec spec(OAuthApp app, Set<OAuthScope> scopes) {
+    private OAuthClientDirectory.ClientSpec spec(OAuthApp app, Set<OAuthScope> scopes) {
+        if (app.getKind() == OAuthAppKind.MCP) {
+            return new OAuthClientDirectory.ClientSpec(
+                    app.getClientId(),
+                    app.getOrgId(),
+                    app.getName(),
+                    app.getDescription(),
+                    app.redirectUriList(),
+                    scopes,
+                    app.getKind());
+        }
         return new OAuthClientDirectory.ClientSpec(
                 app.getClientId(),
                 app.getOrgId(),
@@ -329,7 +472,19 @@ public class OAuthAppService {
                 app.getDescription(),
                 app.redirectUriList(),
                 scopes,
-                app.getKind());
+                app.getKind(),
+                agencyName(app.getOrgId()),
+                app.getId() != null && memberAccess.membersMayUse(app));
+    }
+
+    /** Nom de l'agence montré sur l'écran d'accord (EX-OAU-006). */
+    private String agencyName(String orgId) {
+        return organizations
+                .findByOrgId(orgId)
+                .map(o -> o.getDisplayName())
+                .filter(n -> n != null && !n.isBlank())
+                .map(String::strip)
+                .orElse(null);
     }
 
     private static void afterRollback(Runnable action) {

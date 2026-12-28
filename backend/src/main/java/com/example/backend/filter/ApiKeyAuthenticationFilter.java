@@ -18,14 +18,32 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     private final ApiKeyService apiKeyService;
     private final ApiUsageTrackingService usageTrackingService;
     private final com.example.backend.oauthapps.OAuthCallerResolver callerResolver;
+    private final org.springframework.beans.factory.ObjectProvider<
+                    com.example.backend.publicapi.ApiKeyLimits>
+            limits;
 
     public ApiKeyAuthenticationFilter(
             ApiKeyService apiKeyService,
             ApiUsageTrackingService usageTrackingService,
-            com.example.backend.oauthapps.OAuthCallerResolver callerResolver) {
+            com.example.backend.oauthapps.OAuthCallerResolver callerResolver,
+            org.springframework.beans.factory.ObjectProvider<
+                            com.example.backend.publicapi.ApiKeyLimits>
+                    limits) {
         this.apiKeyService = apiKeyService;
         this.usageTrackingService = usageTrackingService;
         this.callerResolver = callerResolver;
+        this.limits = limits;
+    }
+
+    /**
+     * Limite par minute d'une application dans son agence (EX-OAU-020, D-API-03) : celle d'une clé,
+     * 60 ou 600 au palier Réseau.
+     */
+    private int appLimit(String orgId) {
+        com.example.backend.publicapi.ApiKeyLimits found = limits.getIfAvailable();
+        return found == null
+                ? com.example.backend.oauthapps.OAuthCaller.REQUESTS_PER_MINUTE
+                : found.ceiling(orgId);
     }
 
     @Override
@@ -46,8 +64,8 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                         .getAuthentication()
                 instanceof
                 org.springframework.security.oauth2.server.resource.authentication
-                                .JwtAuthenticationToken
-                        jwt) {
+                                        .JwtAuthenticationToken
+                                jwt) {
             java.util.Optional<String> clientId =
                     com.example.backend.oauthapps.OAuthCallerResolver.appClientId(jwt);
             if (clientId.isPresent()) {
@@ -134,14 +152,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                 com.example.backend.oauthapps.OAuthCaller.SCOPES_ATTRIBUTE, caller.scopes());
         request.setAttribute(
                 com.example.backend.oauthapps.OAuthCaller.AUTHOR_ATTRIBUTE, caller.signature());
-        request.setAttribute(
-                PublicApiRateLimitFilter.LIMIT_ATTRIBUTE,
-                com.example.backend.oauthapps.OAuthCaller.REQUESTS_PER_MINUTE);
+        request.setAttribute(PublicApiRateLimitFilter.LIMIT_ATTRIBUTE, appLimit(orgId));
 
         long startTime = System.currentTimeMillis();
         filterChain.doFilter(request, response);
         usageTrackingService.trackAppUsage(
                 caller.app().getId(),
+                caller.grant().getSubject(),
                 orgId,
                 route(request, requestUri),
                 response.getStatus(),

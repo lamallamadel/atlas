@@ -24,8 +24,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Clients OAuth des applications d'agence dans Keycloak (SF-28, D-OAU-01). Les portées sont les
- * « client scopes » créés par {@code keycloak-realm-hardening.sh} ; l'agence de l'application part
+ * Clients OAuth des applications d'agence dans Keycloak (SF-28, D-OAU-01). Les portées sont les «
+ * client scopes » créés par {@code keycloak-realm-hardening.sh} ; l'agence de l'application part
  * dans le jeton sous {@code app_org_id}, distincte de l'agence du membre ({@code org_id}).
  */
 @Component
@@ -42,6 +42,12 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
             List.of("ADMIN", "MANAGER", "AGENT", "PRO", "ACCOUNTANT");
 
     private static final String MEMBER_ORG_CLAIM = "org_id";
+
+    /** Agence d'une application privée, nommée sur l'écran d'accord. */
+    static final String AGENCY_ATTRIBUTE = "atlas.private.agency";
+
+    /** « false » : l'écran d'accord dit que l'administrateur n'a pas permis l'application. */
+    static final String MEMBERS_ATTRIBUTE = "atlas.members.allowed";
 
     /**
      * Portées du realm toujours présentes : rôles et nom du membre ({@code preferred_username}
@@ -216,14 +222,71 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
         }
     }
 
+    /**
+     * Attributs que Keycloak (depuis la version 19, lu dans {@code OIDCClientSecretConfigWrapper}
+     * et {@code ClientIdAndSecretAuthenticator} de la 24.0.5) consulte quand le secret présenté
+     * n'est pas le courant : l'ancien secret vaut jusqu'à la date de fin, en secondes.
+     */
+    static final String ROTATED_SECRET = "client.secret.rotated";
+
+    static final String ROTATED_CREATED = "client.secret.rotated.creation.time";
+    static final String ROTATED_EXPIRES = "client.secret.rotated.expiration.time";
+
     @Override
-    public String rotateSecret(String clientId) {
+    public String rotateSecret(String clientId, java.time.Duration previousValidFor) {
         try {
-            return client(realm(), clientId).generateNewSecret().getValue();
+            ClientResource client = client(realm(), clientId);
+            String previous = client.getSecret().getValue();
+            String fresh = client.generateNewSecret().getValue();
+            ClientRepresentation current = client.toRepresentation();
+            current.setAttributes(
+                    merge(
+                            current.getAttributes(),
+                            rotatedAttributes(
+                                    previous,
+                                    java.time.Instant.now().getEpochSecond(),
+                                    previousValidFor)));
+            client.update(current);
+            return fresh;
         } catch (ProcessingException | WebApplicationException e) {
             log.warn("Nouveau secret refusé pour {} : {}", clientId, e.getMessage());
             throw unavailable();
         }
+    }
+
+    @Override
+    public void endPreviousSecret(String clientId) {
+        try {
+            ClientResource client = client(realm(), clientId);
+            ClientRepresentation current = client.toRepresentation();
+            current.setAttributes(merge(current.getAttributes(), rotatedAttributes(null, 0, null)));
+            client.update(current);
+        } catch (ProcessingException | WebApplicationException e) {
+            log.warn("Ancien secret de {} non coupé : {}", clientId, e.getMessage());
+            throw unavailable();
+        }
+    }
+
+    /**
+     * L'ancien secret et ses dates ; sans secret ni durée, des valeurs vides : Keycloak ne garde
+     * alors plus d'ancien secret valable.
+     */
+    static Map<String, String> rotatedAttributes(
+            String previous, long nowSeconds, java.time.Duration validFor) {
+        if (previous == null
+                || previous.isBlank()
+                || validFor == null
+                || validFor.isZero()
+                || validFor.isNegative()) {
+            return Map.of(ROTATED_SECRET, "", ROTATED_CREATED, "", ROTATED_EXPIRES, "");
+        }
+        return Map.of(
+                ROTATED_SECRET,
+                previous,
+                ROTATED_CREATED,
+                Long.toString(nowSeconds),
+                ROTATED_EXPIRES,
+                Long.toString(nowSeconds + validFor.toSeconds()));
     }
 
     @Override
@@ -265,15 +328,19 @@ class KeycloakOAuthClientDirectory implements OAuthClientDirectory {
         client.setName(spec.name());
         client.setDescription(spec.description());
         client.setRedirectUris(spec.redirectUris());
-        client.setAttributes(
-                Map.of(
-                        "pkce.code.challenge.method", "S256",
-                        "post.logout.redirect.uris", "-",
-                        // Jeton d'accès de 15 min (D-OAU-08) ; rotation des jetons de
-                        // renouvellement réglée pour tout le realm (revokeRefreshToken).
-                        "access.token.lifespan", "900"));
-        client.setOptionalClientScopes(
-                spec.scopes().stream().map(OAuthScope::value).toList());
+        Map<String, String> attributes = new java.util.HashMap<>();
+        attributes.put("pkce.code.challenge.method", "S256");
+        attributes.put("post.logout.redirect.uris", "-");
+        // Jeton d'accès de 15 min (D-OAU-08) ; rotation des jetons de renouvellement réglée
+        // pour tout le realm (revokeRefreshToken).
+        attributes.put("access.token.lifespan", "900");
+        if (spec.kind() == OAuthAppKind.SERVER) {
+            // Lus par login-oauth-grant.ftl du thème Atlas (EX-OAU-006, EX-OAU-009).
+            attributes.put(AGENCY_ATTRIBUTE, Objects.requireNonNullElse(spec.agencyName(), ""));
+            attributes.put(MEMBERS_ATTRIBUTE, Boolean.toString(spec.membersAllowed()));
+        }
+        client.setAttributes(attributes);
+        client.setOptionalClientScopes(spec.scopes().stream().map(OAuthScope::value).toList());
         return client;
     }
 

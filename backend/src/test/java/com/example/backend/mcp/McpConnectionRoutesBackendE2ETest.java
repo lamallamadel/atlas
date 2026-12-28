@@ -143,7 +143,9 @@ class McpConnectionRoutesBackendE2ETest extends McpTestSupport {
                                         "CRM",
                                         null,
                                         List.of("https://crm.example.com/retour"),
-                                        List.of("annonces.read")))
+                                        List.of("annonces.read"),
+                                        true,
+                                        null))
                         .app();
         send(
                 get("/api/public/v1/annonces"),

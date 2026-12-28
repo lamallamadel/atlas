@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Applications privées de l'agence (SF-28, § 8) : réservé à l'administrateur. */
@@ -41,7 +42,9 @@ public class OAuthAppController {
             long activeGrants,
             LocalDateTime createdAt,
             String createdBy,
-            LocalDateTime secretRotatedAt) {}
+            LocalDateTime secretRotatedAt,
+            LocalDateTime previousSecretUntil,
+            boolean membersAllowed) {}
 
     /** La seule réponse qui porte le secret : il n'est plus jamais montré ensuite. */
     public record AppWithSecret(AppView app, String clientSecret) {}
@@ -56,7 +59,8 @@ public class OAuthAppController {
     public List<ScopeView> scopes() {
         return Arrays.stream(OAuthScope.values())
                 .filter(s -> !s.assistantOnly())
-                .map(ScopeView::of).toList();
+                .map(ScopeView::of)
+                .toList();
     }
 
     @GetMapping
@@ -74,17 +78,26 @@ public class OAuthAppController {
     }
 
     @PatchMapping("/{id}")
-    public AppView update(
-            @PathVariable Long id, @RequestBody OAuthAppService.AppRequest request) {
+    public AppView update(@PathVariable Long id, @RequestBody OAuthAppService.AppRequest request) {
         String orgId = TenantContext.getOrgId();
         return view(orgId, service.update(orgId, id, request));
     }
 
+    /** Nouveau secret ; l'ancien vaut encore 24 h, sauf {@code keepPrevious=false} (EX-OAU-003). */
     @PostMapping("/{id}/secret")
-    public AppWithSecret rotateSecret(@PathVariable Long id) {
+    public AppWithSecret rotateSecret(
+            @PathVariable Long id,
+            @RequestParam(name = "keepPrevious", defaultValue = "true") boolean keepPrevious) {
         String orgId = TenantContext.getOrgId();
-        OAuthAppService.Created rotated = service.rotateSecret(orgId, id);
+        OAuthAppService.Created rotated = service.rotateSecret(orgId, id, keepPrevious);
         return new AppWithSecret(view(orgId, rotated.app()), rotated.clientSecret());
+    }
+
+    /** L'ancien secret cesse aussitôt de valoir. */
+    @DeleteMapping("/{id}/secret/previous")
+    public AppView endPreviousSecret(@PathVariable Long id) {
+        String orgId = TenantContext.getOrgId();
+        return view(orgId, service.endPreviousSecret(orgId, id));
     }
 
     @DeleteMapping("/{id}")
@@ -94,6 +107,11 @@ public class OAuthAppController {
     }
 
     private AppView view(String orgId, OAuthApp app) {
+        return view(service, orgId, app);
+    }
+
+    /** Fiche d'application vue par l'administrateur ; sans secret. */
+    static AppView view(OAuthAppService service, String orgId, OAuthApp app) {
         return new AppView(
                 app.getId(),
                 app.getClientId(),
@@ -104,6 +122,8 @@ public class OAuthAppController {
                 app.getId() == null ? 0 : service.activeGrants(orgId, app.getId()),
                 app.getCreatedAt(),
                 app.getCreatedBy(),
-                app.getSecretRotatedAt());
+                app.getSecretRotatedAt(),
+                app.getPreviousSecretUntil(),
+                app.getId() != null && service.isAllowedForMembers(orgId, app.getId()));
     }
 }

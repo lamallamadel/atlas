@@ -28,7 +28,7 @@ export const API_ERRORS: { code: string; meaning: string }[] = [
   { code: '400', meaning: 'Paramètre manquant ou invalide. Le message commence par un code, par exemple CONTACT_REQUIRED.' },
   { code: '401', meaning: 'Clé absente, inconnue, révoquée ou expirée (en-tête X-API-Key) ; ou jeton d’application expiré, d’une application supprimée, ou d’une autorisation retirée (OAUTH_GRANT_REVOKED).' },
   { code: '402', meaning: 'L’abonnement de l’agence est en lecture seule : les lectures marchent, les créations sont refusées.' },
-  { code: '403', meaning: 'La clé ne peut que lire (API_SCOPE_REQUIRED), l’application n’a pas reçu la portée de la route (OAUTH_SCOPE_REQUIRED), ou le module API publique est coupé pour l’agence.' },
+  { code: '403', meaning: 'La clé ne peut que lire (API_SCOPE_REQUIRED), l’application n’a pas reçu la portée de la route (OAUTH_SCOPE_REQUIRED), l’administrateur ne permet pas l’application aux membres (OAUTH_APP_NOT_ALLOWED), ou le module API publique est coupé pour l’agence.' },
   { code: '404', meaning: 'Introuvable dans l’agence de la clé. Un objet d’une autre agence répond toujours 404.' },
   { code: '409', meaning: 'Clé d’idempotence déjà utilisée pour un autre contenu, ou limite d’abonnements atteinte.' },
   { code: '429', meaning: 'Limite de requêtes par minute atteinte : attendez le nombre de secondes donné par Retry-After.' },
@@ -203,4 +203,52 @@ export const OAUTH_SCOPES: { value: string; label: string }[] = [
   { value: 'appointments.read', label: 'Lire les rendez-vous' },
   { value: 'webhooks.manage', label: 'S’abonner aux événements que ses autres portées permettent' },
   { value: 'offline_access', label: 'Rester connectée (jeton de renouvellement, 30 jours)' },
+];
+
+/**
+ * Pas à pas d'une application privée (SF-28, EX-OAU-021) : une étape par carte, avec sa requête.
+ * `$ISSUER` vaut l'adresse du serveur de connexion, `$CLIENT_ID` et `$SECRET` les identifiants
+ * montrés une fois dans Paramètres → Applications.
+ */
+export const OAUTH_STEPS: { title: string; text: string; example: string }[] = [
+  {
+    title: '1. Envoyer le membre vers Atlas',
+    text: 'Votre application crée un vérificateur PKCE (43 à 128 caractères au hasard) et son défi S256, puis ouvre cette adresse. L’adresse de retour doit être exactement l’une de celles déclarées ; state protège contre la falsification de requête.',
+    example: `GET $ISSUER/protocol/openid-connect/auth
+  ?response_type=code
+  &client_id=$CLIENT_ID
+  &redirect_uri=https://mon-outil.example.com/retour
+  &scope=openid dossiers.read dossiers.write offline_access
+  &state=<valeur au hasard>
+  &code_challenge=<BASE64URL(SHA-256(vérificateur))>
+  &code_challenge_method=S256`,
+  },
+  {
+    title: '2. Échanger le code contre un jeton',
+    text: 'Le membre se connecte, lit ce que l’application demande et l’accepte. Atlas renvoie vers l’adresse de retour avec code et state : vérifiez state, puis échangez le code dans la minute.',
+    example: `curl -X POST "$ISSUER/protocol/openid-connect/token" \
+  -u "$CLIENT_ID:$SECRET" \
+  -d grant_type=authorization_code \
+  -d code=<code reçu> \
+  -d redirect_uri=https://mon-outil.example.com/retour \
+  -d code_verifier=<vérificateur de l’étape 1>`,
+  },
+  {
+    title: '3. Appeler l’API, puis renouveler le jeton',
+    text: 'Le jeton d’accès vaut 15 minutes. Avec offline_access, le jeton de renouvellement en donne un nouveau sans redemander l’accord ; il ne sert qu’une fois, gardez le nouveau.',
+    example: `curl "$ATLAS/api/public/v1/dossiers/search?phone=0612345678" \
+  -H "Authorization: Bearer <jeton d’accès>"
+
+curl -X POST "$ISSUER/protocol/openid-connect/token" \
+  -u "$CLIENT_ID:$SECRET" \
+  -d grant_type=refresh_token \
+  -d refresh_token=<jeton de renouvellement>`,
+  },
+  {
+    title: '4. Agir pour l’agence, sans membre',
+    text: 'Si l’administrateur a ouvert l’accès pour l’agence, le serveur de l’application demande un jeton avec ses seuls identifiants. Ce jeton voit toute l’agence, avec les accès que l’administrateur a choisis pour elle.',
+    example: `curl -X POST "$ISSUER/protocol/openid-connect/token" \
+  -u "$CLIENT_ID:$SECRET" \
+  -d grant_type=client_credentials`,
+  },
 ];
