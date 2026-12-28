@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
+import { DsBadgeComponent, DsBadgeStatus, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent } from '../../design-system';
 import { AccountListComponent } from '../../components/deals/account-list.component';
 import { ContactConsentsComponent } from '../../components/deals/contact-consents.component';
 import { ManagementFeesComponent } from '../../components/deals/management-fees.component';
@@ -14,27 +14,34 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { Observable, map, switchMap } from 'rxjs';
 import { ContactSheet, PeopleApiService } from '../../services/people-api.service';
 import { statusLabel } from '../../utils/activity-view';
-import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view';
+import { CUSTOMER_ROLE, contactName, contactRole, statusBadge } from '../../utils/people-view';
 
 /** Fiche d'un contact : coordonnées, dossiers, et comptes quand il est client. */
 @Component({
   selector: 'app-contact-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, RouterLink, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, ContactConsentsComponent, ManagementFeesComponent, RecordPickerComponent, WriteActionDirective],
+  imports: [DatePipe, FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, PageHeaderComponent, AccountListComponent, ContactConsentsComponent, ManagementFeesComponent, RecordPickerComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       @if (sheet(); as s) {
-        <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Fiche de" [titleAccent]="name(s.contact)"></ds-page-header>
+        <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Fiche de" [titleAccent]="name(s.contact)"
+          [description]="since(s.contact.createdAt)">
+          @if (s.contact.phone) {
+            <a slot="actions" class="cd-call" [href]="'tel:' + s.contact.phone">Appeler</a>
+          }
+        </ds-page-header>
         @if (s.contact.archivedAt) {
           <div class="cd-archived" role="status">
             <p>Archivé le {{ s.contact.archivedAt | date: 'd MMM y' : '' : 'fr-FR' }} : il n’apparaît plus dans la liste, les propositions ni les campagnes. Rien n’a été effacé.</p>
             <ds-button appWriteAction variant="marine" size="sm" [disabled]="busy()" (dsClick)="restore()">Désarchiver</ds-button>
           </div>
         }
+        <div class="cd-grid">
+        <div class="cd-col">
         <ds-card [pad]="true">
           <div class="cd-head">
-            <h2 class="cd-title">Coordonnées</h2>
+            <div><span class="cd-eyebrow">Fiche</span><h2 class="cd-title">Coordonnées</h2></div>
             @if (!s.contact.archivedAt) {
               <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="archive()">Archiver</ds-button>
             }
@@ -55,10 +62,12 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
         </ds-card>
         <ds-card [pad]="true">
           <section aria-labelledby="cd-company">
+            <span class="cd-eyebrow">Entreprise</span>
             <h2 class="cd-title" id="cd-company">Société</h2>
             @if (s.company; as co) {
               <div class="cd-secret">
-                <a [routerLink]="['/pro/societes', co.id]">{{ co.name }}</a>
+                <div><a class="cd-strong" [routerLink]="['/pro/societes', co.id]">{{ co.name }}</a>
+                  @if (co.ice) { <span class="cd-sub">ICE {{ co.ice }}</span> }</div>
                 <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()" (dsClick)="company(null)">Détacher</ds-button>
               </div>
             } @else if (adding()) {
@@ -77,23 +86,30 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
           </section>
         </ds-card>
         <ds-card [pad]="true">
+          <span class="cd-eyebrow">Loi 09-08</span>
           <h2 class="cd-title">Accords et refus</h2>
           <app-contact-consents [contactId]="s.contact.id"></app-contact-consents>
         </ds-card>
+        </div>
+        <div class="cd-col">
         <ds-card [pad]="true">
+          <span class="cd-eyebrow">Affaires</span>
           <h2 class="cd-title">Dossiers</h2>
           @if (s.dossiers.length) {
-            <ul class="cd-list" aria-label="Dossiers du contact">
+            <ul class="cd-list cd-rows" aria-label="Dossiers du contact">
               @for (d of s.dossiers; track d.id) {
-                <li><a [routerLink]="['/pro/dossiers', d.id]">Dossier {{ d.id }}</a><span class="pro-muted">{{ status(d.statusCode) }} · {{ d.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}@if (d.agent) { · {{ d.agent }} }</span></li>
+                <li><span class="cd-row-main"><a class="cd-strong" [routerLink]="['/pro/dossiers', d.id]">Dossier {{ d.id }}@if (kind(d.caseType); as k) { · {{ k }} }</a>
+                  <span class="cd-sub">Depuis le {{ d.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}@if (d.agent) { · {{ d.agent }} }</span></span>
+                  <ds-badge [status]="badge(d.statusCode)" size="sm">{{ status(d.statusCode) }}</ds-badge></li>
               }
             </ul>
           } @else { <p class="pro-muted">Aucun dossier.</p> }
         </ds-card>
         @if (s.roles.length) {
           <ds-card [pad]="true">
+            <span class="cd-eyebrow">Affaires</span>
             <h2 class="cd-title">Rôles dans les affaires</h2>
-            <ul class="cd-list" aria-label="Rôles du contact">
+            <ul class="cd-list cd-rows" aria-label="Rôles du contact">
               @for (r of s.roles; track $index) {
                 <li><span>{{ role(r.role) }} · <a [routerLink]="['/pro/dossiers', r.dossierId]">Dossier {{ r.dossierId }}</a></span>
                   <span class="pro-muted">@if (r.to) { du {{ r.from | date: 'd MMM y' : '' : 'fr-FR' }} au {{ r.to | date: 'd MMM y' : '' : 'fr-FR' }} } @else { depuis le {{ r.from | date: 'd MMM y' : '' : 'fr-FR' }} }</span></li>
@@ -103,6 +119,7 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
         }
         @for (c of s.customers; track c.id) {
           <ds-card [pad]="true">
+            <span class="cd-eyebrow">Client · {{ c.active ? 'actif' : 'inactif' }}</span>
             <h2 class="cd-title">Comptes de {{ c.displayName || name(s.contact) }}</h2>
             @if (c.contacts.length > 1) {
               <p class="pro-muted">@for (p of c.contacts; track p.contactId; let last = $last) { {{ p.displayName || 'Sans nom' }} ({{ roles[p.role].toLowerCase() }}){{ last ? '' : ', ' }} }</p>
@@ -113,6 +130,8 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
             }
           </ds-card>
         }
+        </div>
+        </div>
       } @else if (failed()) {
         <ds-page-header eyebrow="Contacts" eyebrowLink="/pro/contacts" titleBefore="Contact" titleAccent="introuvable" description="Il n’existe pas, ou il est hors de vos droits."></ds-page-header>
       } @else {
@@ -122,13 +141,23 @@ import { CUSTOMER_ROLE, contactName, contactRole } from '../../utils/people-view
     </div>
   `,
   styles: [`
-    .cd-title { margin: 0 0 var(--ds-space-3); font-size: 15px; font-weight: 700; color: var(--ds-marine); }
+    .cd-grid { display: flex; flex-wrap: wrap; gap: var(--ds-space-5); align-items: flex-start; }
+    .cd-col { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-4); }
+    .cd-eyebrow { display: block; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
+    .cd-title { margin: 2px 0 var(--ds-space-3); font-family: var(--ds-font-display); font-size: 18px; font-weight: 600; color: var(--ds-text); }
+    .cd-strong { font-weight: 600; font-size: 14px; text-decoration: none; }
+    .cd-sub { display: block; font-size: 12.5px; color: var(--ds-text-muted); }
+    .cd-rows { gap: 0; }
+    .cd-rows li { align-items: center; padding: var(--ds-space-3) 0; border-top: 1px solid var(--ds-divider); }
+    .cd-row-main { flex: 1; min-width: 200px; }
+    .cd-call { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); font-weight: 600; font-size: 14px; color: var(--ds-text); text-decoration: none; background: var(--ds-surface); }
+    .cd-call:hover { background: var(--ds-surface-offset); }
     .cd-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ds-space-2); }
     .cd-archived { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); }
     .cd-archived p { margin: 0; }
     .cd-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ds-space-3); }
     .cd-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
-    .cd-save { grid-column: 1 / -1; }
+    .cd-save { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--ds-space-2); }
     .cd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }
     .cd-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-4); }
   `],
@@ -158,6 +187,20 @@ export class ContactDetailComponent {
   }
 
   status(code: string | null): string { return code ? statusLabel(code) : 'Sans statut'; }
+
+  badge(code: string | null): DsBadgeStatus { return statusBadge(code); }
+
+  /** Achat, Location ou Mandat, d'après le type du dossier ; rien s'il est inconnu. */
+  kind(type: string | null): string {
+    const t = type ?? '';
+    return t.includes('MANDATE') ? (t.includes('RENT') ? 'Location' : 'Mandat') : t.includes('RENT') ? 'Location' : t.includes('BUY') ? 'Achat' : '';
+  }
+
+  since(createdAt: string | null): string | null {
+    if (!createdAt) return null;
+    const d = new Date(createdAt);
+    return Number.isNaN(d.getTime()) ? null : `Contact depuis le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  }
 
   load(id: number): void {
     this.failed.set(false);

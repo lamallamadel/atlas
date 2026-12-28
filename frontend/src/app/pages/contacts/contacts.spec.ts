@@ -132,3 +132,39 @@ describe('archivage d’un contact', () => {
     expect(el.textContent).not.toContain('Archivé le');
   });
 });
+
+describe('mise en page de la fiche contact', () => {
+  let http: HttpTestingController;
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('range les cartes en deux colonnes, garde chaque section et montre l’étape de chaque dossier', () => {
+    const f = TestBed.createComponent(ContactDetailComponent);
+    f.detectChanges();
+    http.expectOne('/api/v1/contacts/0').flush({
+      contact: { ...contact(5, 'Nadia Benali'), phone: '0662000017', createdAt: '2026-12-12T10:00:00' },
+      company: { id: 2, name: 'Benali Conseil', ice: '001234567000089', rcNumber: null },
+      dossiers: [{ id: 41, caseType: 'BUY', statusCode: 'QUALIFIED', agent: 'Salma I.', createdAt: '2026-12-18T09:00:00' }],
+      customers: [],
+      roles: [{ dossierId: 41, role: 'CO_BUYER', from: '2026-12-18', to: null }],
+    });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const cols = el.querySelectorAll('.cd-col');
+    expect(cols).toHaveLength(2);
+    const titles = (c: Element) => Array.from(c.querySelectorAll('h2')).map((h) => h.textContent?.trim());
+    expect(titles(cols[0])).toEqual(['Coordonnées', 'Société', 'Accords et refus']);
+    expect(titles(cols[1])).toEqual(['Dossiers', 'Rôles dans les affaires']);
+    expect(el.textContent).toContain('Contact depuis le 12 déc. 2026');
+    expect(el.textContent).toContain('ICE 001234567000089');
+    expect(el.querySelector('a.cd-call')?.getAttribute('href')).toBe('tel:0662000017');
+    const dossier = el.querySelector('[aria-label="Dossiers du contact"] li') as HTMLElement;
+    expect(dossier.textContent).toContain('Dossier 41 · Achat');
+    expect(dossier.querySelector('ds-badge')?.textContent?.trim()).toBeTruthy();
+    for (const label of ['Archiver', 'Enregistrer', 'Détacher']) {
+      expect(Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === label)).toBe(true);
+    }
+  });
+});
