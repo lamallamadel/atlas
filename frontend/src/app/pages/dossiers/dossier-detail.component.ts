@@ -1055,12 +1055,17 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     return list;
   }
 
+  /** Personne choisie dans Suivi qui n'est pas dans la liste (copropriétaire lié à l'affaire). */
+  private pickedPerson: DossierPerson | null = null;
+
   /** Personne dont « Personnes et accords » montre les accords. */
   selectedPersonKey: string | null = null;
 
   get selectedPerson(): DossierPerson | null {
     const list = this.people;
-    return list.find(p => p.key === this.selectedPersonKey) ?? list.find(p => p.main) ?? list[0] ?? null;
+    return list.find(p => p.key === this.selectedPersonKey)
+      ?? (this.pickedPerson && this.pickedPerson.key === this.selectedPersonKey ? this.pickedPerson : undefined)
+      ?? list.find(p => p.main) ?? list[0] ?? null;
   }
 
   /** Clic sur une personne dans Suivi : ses accords, dans « Personnes et accords ». */
@@ -1069,7 +1074,11 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     const found = (pick.key ? list.find(p => p.key === pick.key) : undefined)
       ?? (pick.contactId != null ? list.find(p => p.contactId === pick.contactId) : undefined)
       ?? (pick.main ? list.find(p => p.main) : undefined);
-    this.selectedPersonKey = found?.key ?? null;
+    // Copropriétaire lié à l'affaire sans être une personne ajoutée : ses accords, par sa fiche contact.
+    this.pickedPerson = !found && !pick.main && pick.contactId != null
+      ? { key: `c${pick.contactId}`, name: pick.name, role: '', phone: null, contactId: pick.contactId, main: false }
+      : null;
+    this.selectedPersonKey = this.pickedPerson?.key ?? found?.key ?? null;
     this.activeTab = 'client';
     window.scrollTo?.({ top: 0 });
   }

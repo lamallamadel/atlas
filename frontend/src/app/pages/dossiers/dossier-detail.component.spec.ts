@@ -588,13 +588,16 @@ describe('DossierDetailComponent', () => {
       component.dossier = { ...mockDossier, leadName: 'Salma Bennani', leadPhone: '0612345678', caseType: 'CRM_LEAD_BUY',
         parties: [{ id: 3, role: 'NOTARY', name: 'Me Alaoui', contactId: 9 }] as any[] };
       component.activeTab = 'suivi';
-      component.openPersonAccords({ key: 'p3', contactId: 9, main: false });
+      component.openPersonAccords({ key: 'p3', contactId: 9, main: false, name: 'Me Alaoui' });
       expect([component.activeTab, component.selectedPerson?.name]).toEqual(['client', 'Me Alaoui']);
       // Après l'affaire, la carte ne connaît que la fiche contact : on retrouve la personne par elle.
-      component.openPersonAccords({ key: null, contactId: 9, main: false });
+      component.openPersonAccords({ key: null, contactId: 9, main: false, name: 'Me Alaoui' });
       expect(component.selectedPerson?.key).toBe('p3');
-      component.openPersonAccords({ key: null, contactId: 77, main: true });
+      component.openPersonAccords({ key: null, contactId: 77, main: true, name: 'Salma Bennani' });
       expect(component.selectedPerson?.key).toBe('main');
+      // Copropriétaire lié à l'affaire, absent des personnes ajoutées : ses propres accords, jamais ceux du client.
+      component.openPersonAccords({ key: null, contactId: 55, main: false, name: 'Karim Tazi' });
+      expect(component.selectedPerson).toEqual(expect.objectContaining({ name: 'Karim Tazi', contactId: 55, main: false }));
     });
 
     it('projet et biens seulement pour un client qui cherche', () => {

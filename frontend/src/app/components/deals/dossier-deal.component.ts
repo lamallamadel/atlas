@@ -18,6 +18,7 @@ export interface PersonPick {
   key: string | null;
   contactId: number | null;
   main: boolean;
+  name: string;
 }
 
 /** Une personne du dossier, telle que la fiche la montre. */
@@ -49,7 +50,7 @@ export interface DossierPerson {
                 <li class="dl-row">
                   <span class="dl-avatar dl-avatar--main" aria-hidden="true">{{ initials(name(c)) }}</span>
                   <span class="dl-who">
-                    <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: c.id, main: true })">{{ name(c) }}</button>
+                    <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: c.id, main: true, name: name(c) })">{{ name(c) }}</button>
                     <span class="dl-role">{{ mainRole(d.kind) }}</span>
                     <span class="dl-main">Personne principale du dossier</span>
                   </span>
@@ -60,7 +61,7 @@ export interface DossierPerson {
                 <li class="dl-row">
                   <span class="dl-avatar" [class.dl-avatar--main]="p.main" aria-hidden="true">{{ initials(p.name) }}</span>
                   <span class="dl-who">
-                    <button type="button" class="dl-pick" (click)="pick.emit({ key: p.key, contactId: p.contactId, main: p.main })">{{ p.name }}</button>
+                    <button type="button" class="dl-pick" (click)="pick.emit({ key: p.key, contactId: p.contactId, main: p.main, name: p.name })">{{ p.name }}</button>
                     <span class="dl-role">{{ p.role }}</span>
                     @if (p.main) { <span class="dl-main">Personne principale du dossier</span> }
                   </span>
@@ -75,7 +76,7 @@ export interface DossierPerson {
               <li class="dl-row">
                 <span class="dl-avatar dl-avatar--main" aria-hidden="true">{{ initials(name(c)) }}</span>
                 <span class="dl-who">
-                  <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: c.id, main: true })">{{ name(c) }}</button>
+                  <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: c.id, main: true, name: name(c) })">{{ name(c) }}</button>
                   <span class="dl-role">{{ mainRole(d.kind) }}</span>
                   <span class="dl-main">Personne principale du dossier</span>
                 </span>
@@ -86,7 +87,7 @@ export interface DossierPerson {
               <li class="dl-row">
                 <span class="dl-avatar" aria-hidden="true">{{ initials(name(o.contact)) }}</span>
                 <span class="dl-who">
-                  <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: o.contact.id, main: false })">{{ name(o.contact) }}</button>
+                  <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: o.contact.id, main: false, name: name(o.contact) })">{{ name(o.contact) }}</button>
                   <span class="dl-role">{{ role(o.role) }}</span>
                 </span>
                 @if (o.contact.phone) { <a class="dl-icon" [href]="'tel:' + o.contact.phone" [attr.aria-label]="'Appeler ' + name(o.contact)"><ds-icon name="phone" [size]="16"></ds-icon></a> }
