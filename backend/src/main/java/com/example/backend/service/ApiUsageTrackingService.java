@@ -19,19 +19,28 @@ public class ApiUsageTrackingService {
     @Transactional
     public void trackApiUsage(
             Long apiKeyId, String orgId, String endpoint, int httpStatus, double responseTimeMs) {
-        track(apiKeyId, null, orgId, endpoint, httpStatus, responseTimeMs);
+        track(apiKeyId, null, null, orgId, endpoint, httpStatus, responseTimeMs);
     }
 
-    /** Appel par jeton d'application (SF-28, EX-OAU-020) : compté pour l'application. */
+    /**
+     * Appel par jeton d'application (SF-28, EX-OAU-020) : compté pour l'application et, pour un
+     * jeton de membre, pour ce membre ({@code subject} vide : jeton d'agence).
+     */
     @Transactional
     public void trackAppUsage(
-            Long appId, String orgId, String endpoint, int httpStatus, double responseTimeMs) {
-        track(null, appId, orgId, endpoint, httpStatus, responseTimeMs);
+            Long appId,
+            String subject,
+            String orgId,
+            String endpoint,
+            int httpStatus,
+            double responseTimeMs) {
+        track(null, appId, subject, orgId, endpoint, httpStatus, responseTimeMs);
     }
 
     private void track(
             Long apiKeyId,
             Long appId,
+            String subject,
             String orgId,
             String endpoint,
             int httpStatus,
@@ -40,16 +49,22 @@ public class ApiUsageTrackingService {
         LocalDate today = LocalDate.now();
 
         ApiUsageEntity usage =
-                (appId != null
-                                ? apiUsageRepository.findByOauthAppIdAndUsageDateAndEndpoint(
-                                        appId, today, endpoint)
-                                : apiUsageRepository.findByApiKeyIdAndUsageDateAndEndpoint(
-                                        apiKeyId, today, endpoint))
+                (appId == null
+                                ? apiUsageRepository.findByApiKeyIdAndUsageDateAndEndpoint(
+                                        apiKeyId, today, endpoint)
+                                : subject == null
+                                        ? apiUsageRepository
+                                                .findByOauthAppIdAndSubjectIsNullAndUsageDateAndEndpoint(
+                                                        appId, today, endpoint)
+                                        : apiUsageRepository
+                                                .findByOauthAppIdAndSubjectAndUsageDateAndEndpoint(
+                                                        appId, subject, today, endpoint))
                         .orElseGet(
                                 () -> {
                                     ApiUsageEntity newUsage = new ApiUsageEntity();
                                     newUsage.setApiKeyId(apiKeyId);
                                     newUsage.setOauthAppId(appId);
+                                    newUsage.setSubject(subject);
                                     newUsage.setOrgId(orgId);
                                     newUsage.setUsageDate(today);
                                     newUsage.setEndpoint(endpoint);

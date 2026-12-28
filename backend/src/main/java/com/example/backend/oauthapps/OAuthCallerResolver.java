@@ -13,10 +13,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reconnaît un jeton Keycloak délivré à une application d'agence et en tire ses droits (SF-28,
- * lot 4.2) : l'application doit être active, le membre de l'agence de l'application et membre
- * d'agence (pas comptable seul), l'autorisation non retirée ; les portées sont celles du jeton,
- * de l'application et de l'autorisation à la fois.
+ * Reconnaît un jeton Keycloak délivré à une application d'agence et en tire ses droits (SF-28, lot
+ * 4.2) : l'application doit être active, le membre de l'agence de l'application et membre d'agence
+ * (pas comptable seul), l'autorisation non retirée ; les portées sont celles du jeton, de
+ * l'application et de l'autorisation à la fois.
  */
 @Component
 public class OAuthCallerResolver {
@@ -29,10 +29,21 @@ public class OAuthCallerResolver {
 
     private final OAuthAppRepository apps;
     private final OAuthGrantRepository grants;
+    private final OAuthMemberAccess memberAccess;
+    private final OAuthAppRequests requests;
+    private final OAuthClientDirectory directory;
 
-    public OAuthCallerResolver(OAuthAppRepository apps, OAuthGrantRepository grants) {
+    public OAuthCallerResolver(
+            OAuthAppRepository apps,
+            OAuthGrantRepository grants,
+            OAuthMemberAccess memberAccess,
+            OAuthAppRequests requests,
+            OAuthClientDirectory directory) {
         this.apps = apps;
         this.grants = grants;
+        this.memberAccess = memberAccess;
+        this.requests = requests;
+        this.directory = directory;
     }
 
     /** Le client du jeton, s'il est une application d'Atlas ; sinon vide. */
@@ -49,12 +60,13 @@ public class OAuthCallerResolver {
                 : Optional.empty();
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = OAuthCaller.Refusal.class)
     public OAuthCaller resolve(JwtAuthenticationToken auth, String clientId) {
         return resolve(auth, clientId, OAuthAppKind.SERVER);
     }
 
-    @Transactional
+    /** Un refus n'annule rien : la demande transmise aux administrateurs part quand même. */
+    @Transactional(noRollbackFor = OAuthCaller.Refusal.class)
     public OAuthCaller resolve(JwtAuthenticationToken auth, String clientId, OAuthAppKind kind) {
         Jwt jwt = auth.getToken();
         OAuthApp app =
@@ -91,6 +103,9 @@ public class OAuthCallerResolver {
                         403,
                         "OAUTH_ROLE_REFUSED",
                         "Votre rôle ne donne pas accès à ces données par une application.");
+            }
+            if (kind == OAuthAppKind.SERVER && !hasRole(auth, "ROLE_ADMIN")) {
+                checkAllowedForMembers(app, subject, jwt);
             }
         }
 
@@ -154,6 +169,49 @@ public class OAuthCallerResolver {
         grant.setScopeSet(scopes);
         grant.setGrantedAt(LocalDateTime.now());
         return grant;
+    }
+
+    /**
+     * EX-OAU-009 : un membre n'utilise que les applications que l'administrateur lui permet. Un
+     * premier accord n'est pas enregistré (Keycloak l'oublie aussi, il sera redemandé) et les
+     * administrateurs reçoivent la demande ; un accord déjà donné est seulement suspendu.
+     */
+    private void checkAllowedForMembers(OAuthApp app, String subject, Jwt jwt) {
+        if (memberAccess.membersMayUse(app)) {
+            return;
+        }
+        boolean none = memberAccess.policy(app.getOrgId()) == OAuthMemberPolicy.NONE;
+        boolean known =
+                grants.findFirstByAppIdAndSubjectOrderByIdDesc(app.getId(), subject)
+                        .filter(OAuthGrant::isActive)
+                        .isPresent();
+        if (known) {
+            throw new OAuthCaller.Refusal(
+                    403,
+                    "OAUTH_APP_NOT_ALLOWED",
+                    none
+                            ? "Votre agence ne permet plus aux membres d'utiliser des applications."
+                            : "Votre administrateur ne permet plus cette application aux membres.");
+        }
+        directory.revokeMember(app.getClientId(), subject);
+        if (none) {
+            throw new OAuthCaller.Refusal(
+                    403,
+                    "OAUTH_APP_NOT_ALLOWED",
+                    "Votre agence ne permet pas aux membres d'autoriser des applications.");
+        }
+        String name = jwt.getClaimAsString("name");
+        requests.requested(
+                app, subject, name == null ? jwt.getClaimAsString("preferred_username") : name);
+        throw new OAuthCaller.Refusal(
+                403,
+                "OAUTH_APP_NOT_ALLOWED",
+                "Votre administrateur n'a pas encore permis cette application : votre demande lui a"
+                        + " été transmise.");
+    }
+
+    private static boolean hasRole(JwtAuthenticationToken auth, String role) {
+        return auth.getAuthorities().stream().anyMatch(a -> role.equals(a.getAuthority()));
     }
 
     private static boolean agencyMember(JwtAuthenticationToken auth) {

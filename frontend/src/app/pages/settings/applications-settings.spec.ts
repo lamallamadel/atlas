@@ -18,10 +18,14 @@ function app(id: number): OAuthAppView {
     id, clientId: `atlas-app-${id}`, name: `Mon CRM ${id}`, description: null,
     redirectUris: ['https://crm.example.com/retour'], scopes: [READ], activeGrants: 1,
     createdAt: '2026-12-01T10:00:00', createdBy: 'admin-1', secretRotatedAt: null,
+    previousSecretUntil: null, membersAllowed: false,
   };
 }
 function grant(id: number, subject: string | null, appId = 1): OAuthGrantView {
-  return { id, appId, appName: `Mon CRM ${appId}`, subject, scopes: [READ], grantedAt: '2026-12-02T10:00:00', lastUsedAt: null };
+  return {
+    id, appId, appName: `Mon CRM ${appId}`, subject, scopes: [READ], grantedAt: '2026-12-02T10:00:00', lastUsedAt: null,
+    requestsLast30Days: 3, paused: false,
+  };
 }
 
 function api(over: Partial<Record<keyof OAuthAppsApiService, unknown>> = {}) {
@@ -35,6 +39,10 @@ function api(over: Partial<Record<keyof OAuthAppsApiService, unknown>> = {}) {
     agencyGrants: vi.fn(() => of([grant(10, 'agent-1')])),
     revokeGrant: vi.fn(() => of(undefined)),
     allowAgency: vi.fn(() => of(grant(11, null))),
+    endPreviousSecret: vi.fn(() => of(app(1))),
+    policy: vi.fn(() => of({ memberPolicy: 'ALLOWED_ONLY' })),
+    setPolicy: vi.fn((p: string) => of({ memberPolicy: p })),
+    allowForMembers: vi.fn(() => of({ ...app(1), membersAllowed: true })),
     myGrants: vi.fn(() => of([grant(20, 'me')])),
     revokeMine: vi.fn(() => of(undefined)),
     ...over,
@@ -81,8 +89,10 @@ describe('Paramètres → Applications (administrateur)', () => {
     const row = el.querySelector('[data-testid="oauth-grant"]');
     expect(text(row)).toContain('Nadia Agent');
     expect(text(row)).not.toContain('agent-1');
-    // Pas d'accès d'agence en cours : l'administrateur peut le rouvrir.
-    expect(button(el, 'Rouvrir l’accès pour l’agence')).toBeTruthy();
+    // Pas d'accès d'agence en cours : l'administrateur peut l'ouvrir.
+    expect(button(el, 'Ouvrir l’accès pour l’agence')).toBeTruthy();
+    expect(text(el.querySelector('[data-testid="agency-access"]'))).toContain('pas d’accès');
+    expect(text(row)).toContain('3');
   });
 
   it('creates an app and shows its secret once', () => {
@@ -97,6 +107,7 @@ describe('Paramètres → Applications (administrateur)', () => {
     expect(mock.create).toHaveBeenCalledWith({
       name: 'Mon outil', description: null,
       redirectUris: ['https://outil.example.com/retour'], scopes: ['dossiers.read', 'dossiers.write'],
+      membersAllowed: false, agencyScopes: ['dossiers.read', 'dossiers.write'],
     });
     expect(text(el.querySelector('[data-testid="app-secret"]'))).toContain('secret-montre-une-fois');
     button(el, 'J’ai copié le secret').click();
@@ -121,15 +132,48 @@ describe('Paramètres → Applications (administrateur)', () => {
     expect(mock.create).not.toHaveBeenCalled();
   });
 
-  it('asks before replacing the secret, then shows the new one', () => {
+  it('asks before replacing the secret, keeps the old one 24 h by default, then shows the new one', () => {
     const { el, api: mock, fixture } = setupAdmin();
     button(el, 'Nouveau secret').click();
     fixture.detectChanges();
-    expect(text(el)).toContain('L’ancien secret cesse de valoir');
+    expect(text(el)).toContain('L’ancien secret vaut encore 24 heures');
     button(el, 'Remplacer le secret').click();
     fixture.detectChanges();
-    expect(mock.rotateSecret).toHaveBeenCalledWith(1);
+    expect(mock.rotateSecret).toHaveBeenCalledWith(1, true);
     expect(text(el.querySelector('[data-testid="app-secret"]'))).toContain('nouveau-secret');
+  });
+
+  it('cuts the old secret at once when asked', () => {
+    const { el, api: mock, fixture } = setupAdmin({ list: vi.fn(() => of([{ ...app(1), previousSecretUntil: '2026-12-29T10:00:00' }])) });
+    expect(text(el.querySelector('[data-testid="previous-secret"]'))).toContain('L’ancien secret vaut encore');
+    button(el, 'Couper l’ancien secret').click();
+    fixture.detectChanges();
+    expect(mock.endPreviousSecret).toHaveBeenCalledWith(1);
+    button(el, 'Nouveau secret').click();
+    fixture.detectChanges();
+    button(el, 'Remplacer et couper l’ancien').click();
+    expect(mock.rotateSecret).toHaveBeenCalledWith(1, false);
+  });
+
+  it('lets the admin choose what members may authorize, and allow one app (EX-OAU-009)', () => {
+    const { el, api: mock, fixture } = setupAdmin();
+    expect(text(el)).toContain('Réservée aux administrateurs');
+    const none = el.querySelector('input[name="memberPolicy"][value="NONE"]') as HTMLInputElement;
+    none.click();
+    fixture.detectChanges();
+    expect(mock.setPolicy).toHaveBeenCalledWith('NONE');
+    button(el, 'Permettre aux membres').click();
+    expect(mock.allowForMembers).toHaveBeenCalledWith(1, true);
+  });
+
+  it('opens the agency access with narrower scopes (EX-OAU-011)', () => {
+    const scoped = { ...app(1), scopes: [READ, WRITE] };
+    const { el, api: mock, fixture, cmp } = setupAdmin({ list: vi.fn(() => of([scoped])) });
+    button(el, 'Ouvrir l’accès pour l’agence').click();
+    fixture.detectChanges();
+    cmp.toggleAgencyScope('dossiers.write');
+    button(el, 'Enregistrer l’accès').click();
+    expect(mock.allowAgency).toHaveBeenCalledWith(1, ['dossiers.read']);
   });
 
   it('revokes a grant after confirmation', () => {
@@ -170,6 +214,12 @@ describe('Paramètres → Applications autorisées (membre)', () => {
     const confirm = Array.from(el.querySelectorAll('button')).filter((b) => text(b) === 'Retirer l’accès');
     confirm[0].click();
     expect(mock.revokeMine).toHaveBeenCalledWith(20);
+  });
+
+  it('says when the administrator no longer allows an app', () => {
+    const { el } = setupMember({ myGrants: vi.fn(() => of([{ ...grant(20, 'me'), paused: true }])) });
+    expect(text(el.querySelector('[data-testid="authorized-app-paused"]'))).toContain('ne permet plus');
+    expect(text(el)).toContain('3 appels sur 30 jours');
   });
 
   it('shows an empty state', () => {

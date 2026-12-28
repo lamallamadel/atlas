@@ -18,7 +18,10 @@ public record OAuthCaller(
     /** Attribut de requête : signature des écritures (« Nom via « appli » »…). */
     public static final String AUTHOR_ATTRIBUTE = "apiAuthor";
 
-    /** Limite par minute d'une application dans son agence (EX-OAU-020). */
+    /**
+     * Limite par minute d'une application dans son agence (EX-OAU-020) quand le plafond de l'agence
+     * n'est pas connu, et des assistants MCP ; sinon celui d'une clé (600 au palier Réseau).
+     */
     public static final int REQUESTS_PER_MINUTE = 60;
 
     public boolean forMember() {

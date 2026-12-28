@@ -81,8 +81,9 @@ public class ControllerTestConfiguration {
         return new ApiKeyAuthenticationFilter(
                 apiKeyService,
                 apiUsageTrackingService,
-                org.mockito.Mockito.mock(
-                        com.example.backend.oauthapps.OAuthCallerResolver.class));
+                org.mockito.Mockito.mock(com.example.backend.oauthapps.OAuthCallerResolver.class),
+                new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                        .getBeanProvider(com.example.backend.publicapi.ApiKeyLimits.class));
     }
 
     @Bean
