@@ -78,7 +78,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
     private ResultActions leads(
             String path, String org, String role, String name, byte[] bytes, Map<String, String> p)
             throws Exception {
-        var request = multipart("/api/v1/leads/import" + path).file(file(name, bytes));
+        var request = multipart(path).file(file(name, bytes));
         p.forEach(request::param);
         ResultActions result =
                 mockMvc.perform(
@@ -131,7 +131,13 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         openDossier(A, "Chama Déjà", "06 00 00 01 03", null);
         int dossiersBefore = count("SELECT COUNT(*) FROM dossier WHERE org_id = ?", A);
 
-        leads("/simulate", A, "AGENT", "leads.csv", tenLeads(), Map.of("mapping", LEAD_MAPPING))
+        leads(
+                        "/api/v1/leads/import/simulate",
+                        A,
+                        "AGENT",
+                        "leads.csv",
+                        tenLeads(),
+                        Map.of("mapping", LEAD_MAPPING))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.simulation").value(true))
                 .andExpect(jsonPath("$.totalRows").value(10))
@@ -164,7 +170,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                         .getBytes(StandardCharsets.UTF_8);
 
         leads(
-                        "",
+                        "/api/v1/leads/import",
                         A,
                         "AGENT",
                         "clients.csv",
@@ -241,11 +247,13 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                 "Nom;Téléphone;E-mail\nNouveau Nom;0600000301;\n".getBytes(StandardCharsets.UTF_8);
         Map<String, String> replace = Map.of("mapping", LEAD_MAPPING, "duplicates", "REPLACE");
 
-        leads("/simulate", A, "AGENT", "f.csv", csv, replace).andExpect(status().isForbidden());
-        leads("", A, "AGENT", "f.csv", csv, replace).andExpect(status().isForbidden());
+        leads("/api/v1/leads/import/simulate", A, "AGENT", "f.csv", csv, replace)
+                .andExpect(status().isForbidden());
+        leads("/api/v1/leads/import", A, "AGENT", "f.csv", csv, replace)
+                .andExpect(status().isForbidden());
         assertThat(dossiers.findById(known).orElseThrow().getLeadName()).isEqualTo("Ancien Nom");
 
-        leads("", A, "ADMIN", "f.csv", csv, replace)
+        leads("/api/v1/leads/import", A, "ADMIN", "f.csv", csv, replace)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completed").value(1));
         entityManager.clear();
@@ -257,12 +265,18 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
     @Test
     void ca005_aDossierCreatedBetweenSimulationAndImportIsReported() throws Exception {
         byte[] csv = "Nom;Téléphone\nSara Alami;0661000501\n".getBytes(StandardCharsets.UTF_8);
-        leads("/simulate", A, "AGENT", "s.csv", csv, Map.of("mapping", "{\"NAME\":0,\"PHONE\":1}"))
+        leads(
+                        "/api/v1/leads/import/simulate",
+                        A,
+                        "AGENT",
+                        "s.csv",
+                        csv,
+                        Map.of("mapping", "{\"NAME\":0,\"PHONE\":1}"))
                 .andExpect(jsonPath("$.lines[0].outcome").value("CREATED"));
         openDossier(A, "Sara Alami", "+212661000501", null);
 
         leads(
-                        "",
+                        "/api/v1/leads/import",
                         A,
                         "AGENT",
                         "s.csv",
@@ -289,26 +303,56 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                         List.of("Nom", "Téléphone", "E-mail"),
                         List.of("Leila", "0661000601", "l@exemple.ma")));
         byte[] xlsx = workbook(sheets);
-        leads("/preview", A, "AGENT", "clients.xlsx", xlsx, Map.of())
+        leads("/api/v1/leads/import/preview", A, "AGENT", "clients.xlsx", xlsx, Map.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sheet").value("Clients"))
                 .andExpect(jsonPath("$.sheets.length()").value(2))
                 .andExpect(jsonPath("$.columns[0].suggestedField").value("NAME"))
                 .andExpect(jsonPath("$.columns[1].suggestedField").value("PHONE"))
                 .andExpect(jsonPath("$.columns[2].suggestedField").value("EMAIL"));
-        leads("/preview", A, "AGENT", "clients.xlsx", xlsx, Map.of("sheet", "Vide"))
+        leads(
+                        "/api/v1/leads/import/preview",
+                        A,
+                        "AGENT",
+                        "clients.xlsx",
+                        xlsx,
+                        Map.of("sheet", "Vide"))
                 .andExpect(status().isBadRequest());
-        leads("/preview", A, "AGENT", "clients.xlsx", "pas un classeur".getBytes(), Map.of())
+        leads(
+                        "/api/v1/leads/import/preview",
+                        A,
+                        "AGENT",
+                        "clients.xlsx",
+                        "pas un classeur".getBytes(),
+                        Map.of())
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void leadImportIsForAgencyMembersOnly() throws Exception {
-        leads("/simulate", A, "OWNER", "l.csv", tenLeads(), Map.of("mapping", LEAD_MAPPING))
+        leads(
+                        "/api/v1/leads/import/simulate",
+                        A,
+                        "OWNER",
+                        "l.csv",
+                        tenLeads(),
+                        Map.of("mapping", LEAD_MAPPING))
                 .andExpect(status().isForbidden());
-        leads("/simulate", A, "ACCOUNTANT", "l.csv", tenLeads(), Map.of("mapping", LEAD_MAPPING))
+        leads(
+                        "/api/v1/leads/import/simulate",
+                        A,
+                        "ACCOUNTANT",
+                        "l.csv",
+                        tenLeads(),
+                        Map.of("mapping", LEAD_MAPPING))
                 .andExpect(status().isForbidden());
-        leads("/simulate", A, "AGENT", "l.csv", tenLeads(), Map.of("mapping", "{\"NAME\":0}"))
+        leads(
+                        "/api/v1/leads/import/simulate",
+                        A,
+                        "AGENT",
+                        "l.csv",
+                        tenLeads(),
+                        Map.of("mapping", "{\"NAME\":0}"))
                 .andExpect(status().isBadRequest());
     }
 

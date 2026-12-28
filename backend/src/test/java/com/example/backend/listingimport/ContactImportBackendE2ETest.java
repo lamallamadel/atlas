@@ -40,9 +40,11 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
     private ResultActions send(String path, String org, String role, String mapping)
             throws Exception {
         var request =
-                (path.isEmpty()
-                                ? multipart("/api/v1/contacts/import")
-                                : multipart("/api/v1/contacts/import/preview"))
+                (switch (path) {
+                            case "" -> multipart("/api/v1/contacts/import");
+                            case "/simulate" -> multipart("/api/v1/contacts/import/simulate");
+                            default -> multipart("/api/v1/contacts/import/preview");
+                        })
                         .file(
                                 new MockMultipartFile(
                                         "file",
@@ -74,6 +76,18 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.columns[1].suggestedField").value("PHONE"))
                 .andExpect(jsonPath("$.columns[2].suggestedField").value("EMAIL"));
         assertThat(count("contact", A)).isZero();
+    }
+
+    @Test
+    void simulationGivesTheSameCounters_andWritesNothing() throws Exception {
+        send("/simulate", A, "AGENT", MAPPING)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.simulation").value(true))
+                .andExpect(jsonPath("$.created").value(3))
+                .andExpect(jsonPath("$.ignored").value(1))
+                .andExpect(jsonPath("$.refused").value(2));
+        assertThat(count("contact", A)).isZero();
+        send("/simulate", A, "ACCOUNTANT", MAPPING).andExpect(status().isForbidden());
     }
 
     @Test
