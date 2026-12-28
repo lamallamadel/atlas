@@ -8,8 +8,10 @@ import java.util.regex.Pattern;
 /** Coordonnées et numéros d'identité reconnus dans un texte libre (SF-27, A7 ; EX-MCP-007). */
 public final class PersonalData {
 
+    /** Commence en début de mot et ne revient pas en arrière : temps linéaire sur tout texte. */
     private static final Pattern EMAIL =
-            Pattern.compile("[\\p{Alnum}._%+-]+@[\\p{Alnum}.-]+\\.\\p{Alpha}{2,}");
+            Pattern.compile(
+                    "(?<![\\p{Alnum}._%+-])[\\p{Alnum}._%+-]++@[\\p{Alnum}.-]{1,253}\\.\\p{Alpha}{2,}");
 
     /**
      * Numéro international (« + », « 00 » ou 212 sans rien, comme dans un lien WhatsApp), ou
@@ -24,8 +26,8 @@ public final class PersonalData {
     /** « titre foncier n° 12345/67 », « TF 12345/C ». */
     private static final Pattern LAND_TITLE =
             Pattern.compile(
-                    "(?iu)(?<!\\p{L})(?:titre\\s+foncier|t\\.?f\\.?)\\s*(?:n\\s*[°o]\\s*)?:?\\s*"
-                            + "\\d{2,}(?:\\s*/\\s*\\p{Alnum}{1,3})?(?!\\p{Alnum})");
+                    "(?iu)(?<!\\p{L})(?:titre\\s{1,5}foncier|t\\.?f\\.?)\\s{0,5}(?:n\\s{0,5}[°o]\\s{0,5})?:?\\s{0,5}"
+                            + "\\d{2,}(?:\\s{0,5}/\\s{0,5}\\p{Alnum}{1,3})?(?!\\p{Alnum})");
 
     /** Carte nationale marocaine : une ou deux lettres et cinq ou six chiffres. */
     private static final Pattern ID_CARD =

@@ -35,8 +35,9 @@ def _error(status: int, message: str, code: str | None = None) -> JSONResponse:
 
 
 def _failed(what: str, e: Exception) -> JSONResponse:
+    """Le détail reste dans le journal du service, jamais dans la réponse."""
     logger.error("%s : %s", what, e, exc_info=True)
-    return _error(500, str(e))
+    return _error(500, f"{what} : échec, voir le journal du brain")
 
 
 @router.post("/api/v1/predict")
@@ -48,9 +49,11 @@ def predict(data: dict | None = None):
             data["features"], data.get("org_id", "default"), data.get("feature_version")
         )
     except FeatureVersionMismatch as e:
-        return _error(409, str(e), "FEATURE_VERSION_MISMATCH")
+        logger.warning("Prédiction refusée : %s", e)
+        return _error(409, "The model was trained with another feature version", "FEATURE_VERSION_MISMATCH")
     except (FileNotFoundError, ValueError) as e:
-        return _error(404, str(e), "NO_MODEL")
+        logger.info("Pas de modèle : %s", e)
+        return _error(404, "No active model", "NO_MODEL")
     except Exception as e:  # noqa: BLE001
         return _failed("Prédiction", e)
 

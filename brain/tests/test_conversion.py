@@ -231,3 +231,19 @@ def test_the_no_show_model_lives_beside_the_other_one(tmp_path, monkeypatch):
     assert 0 <= result['probability'] <= 1
     # Le modèle gagné / perdu n'est pas touché.
     assert registry.get_active_model_version('platform') is None
+
+
+def test_une_erreur_interne_ne_donne_pas_son_detail(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import conversion.router as conv
+    from config import settings
+    from main import app
+
+    def panne(*_):
+        raise RuntimeError("/app/models/secret-interne")
+
+    monkeypatch.setattr(conv.model_registry, "get_model_info", panne)
+    r = TestClient(app).get("/api/v1/model/info", headers={"X-API-Key": settings.api_key})
+    assert r.status_code == 500
+    assert "secret-interne" not in r.text
