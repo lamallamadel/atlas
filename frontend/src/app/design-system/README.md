@@ -28,7 +28,10 @@ src/app/design-system/
 │   ├── stage-stepper/      # Progression workflow (pills horizontales)
 │   ├── timeline/           # Événements chronologiques (dot + line)
 │   ├── messaging-thread/   # Conversation inbound/outbound
-│   └── auth-hero/          # Split desktop : form + hero photo marine
+│   ├── auth-hero/          # Split desktop : form + hero photo marine
+│   ├── call-stage/         # Salle de réunion, toujours sombre : vignettes, partage, panneau, commandes
+│   ├── call-control/       # Bouton de commande d'une réunion (bascule : `pressed`)
+│   └── participant-tile/   # Vignette d'un participant : parole, micro coupé, main levée
 ├── platform/               # À créer — iOS & Android (Capacitor)
 │   ├── ios/                # large-title.directive, glass-tabbar
 │   └── android/            # m3-app-bar, m3-fab
@@ -66,7 +69,7 @@ import { PageHeaderComponent } from '../../design-system/patterns/page-header/pa
 | Token | Valeur Light | Usage |
 |---|---|---|
 | `--ds-marine` | `#0d2c4a` | CTA primaire, sidebar active, liens |
-| `--ds-primary` | `#b5622e` | Accent Copper, italic-accent, highlights |
+| `--ds-primary` | `#b55126` | Accent Copper, italic-accent, highlights |
 | `--ds-bg` | `#f8f7f4` | Fond page warm off-white |
 | `--ds-surface` | `#ffffff` | Cards, inputs, modals |
 | `--ds-font-display` | Playfair Display | Titres, display, eyebrow display |
@@ -84,3 +87,4 @@ import { PageHeaderComponent } from '../../design-system/patterns/page-header/pa
 | `timeline` | `dossier-detail.html` |
 | `messaging-thread` | `dossier-detail.html` |
 | `auth-hero` | `auth.html`, `Atlasia Signup.html` |
+| `call-stage`, `call-control`, `participant-tile` | `meeting.html` |
