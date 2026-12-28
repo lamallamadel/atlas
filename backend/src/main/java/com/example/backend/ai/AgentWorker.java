@@ -435,6 +435,9 @@ public class AgentWorker {
         Map<String, Object> out = new LinkedHashMap<>();
         read.forEach(
                 (k, v) -> {
+                    if ("empty".equals(k)) {
+                        return; // DossierSearchCriteria.isEmpty(), pas un critère
+                    }
                     Object known = current.get(k);
                     if (v instanceof List<?> values) {
                         List<Object> added = new ArrayList<>(values);

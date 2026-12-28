@@ -367,6 +367,18 @@ class AgentQueueBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void aReadingWithoutAnyCriterionProposesNothing() {
+        when(brain.extractCriteria(any()))
+                .thenReturn(
+                        Optional.of(
+                                Map.of("criteres", Map.of(), "preuves", Map.of(), "moteur", "x")));
+        message();
+        worker.run(later());
+        assertThat(proposals("PROPOSED")).isZero();
+        assertThat(tasks()).containsExactly("DONE:Rien de nouveau");
+    }
+
+    @Test
     void onlyWhatTheDossierDoesNotSayYetIsProposed() {
         assertThat(
                         AgentWorker.onlyNew(
