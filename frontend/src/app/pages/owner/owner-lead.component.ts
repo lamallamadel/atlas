@@ -49,6 +49,21 @@ import { OwnerVisitDialogComponent } from './owner-visit-dialog.component';
           </ng-container>
         </ds-page-header>
 
+        @if (c.statusCode === 'CRM_CLOSED_WON' && c.annonceOnline && c.propertyId && !kept()) {
+          <ds-card [pad]="true" elevation="xs">
+            <div class="ol-done" role="status">
+              <div>
+                <h2 class="ol-card-title">Votre annonce est toujours en ligne</h2>
+                <p class="ol-muted">L'affaire est conclue : retirez l'annonce pour ne plus recevoir de demandes.</p>
+              </div>
+              <div class="ol-done__actions">
+                <ds-button variant="ghost" size="md" [disabled]="busy()" (dsClick)="kept.set(true)">La laisser en ligne</ds-button>
+                <ds-button variant="marine" size="md" [disabled]="busy()" (dsClick)="withdrawListing(c.propertyId)">Retirer l'annonce</ds-button>
+              </div>
+            </div>
+          </ds-card>
+        }
+
         <div class="ol-layout">
           <ds-card [pad]="true" elevation="xs">
             <h2 class="ol-card-title">Échanges</h2>
@@ -61,7 +76,7 @@ import { OwnerVisitDialogComponent } from './owner-visit-dialog.component';
               [sending]="sending()"
               replyLabel="Répondre"
               hint="Le visiteur est prévenu par WhatsApp ou e-mail."
-              emptyText="Répondez à sa demande : il recevra un lien pour vous lire et vous répondre."
+              [emptyText]="c.closed ? '' : 'Répondez à sa demande : il recevra un lien pour vous lire et vous répondre.'"
               (send)="send($event)">
             </app-conversation-thread>
           </ds-card>
@@ -111,7 +126,7 @@ import { OwnerVisitDialogComponent } from './owner-visit-dialog.component';
                   <div><ds-button variant="ghost" size="sm" [disabled]="busy()" (dsClick)="withdraw()">Retirer les créneaux</ds-button></div>
                 }
                 @if (!c.visits.length && !c.proposals.length) {
-                  <p class="ol-muted">Aucune visite prévue. Proposez jusqu'à 3 créneaux : le visiteur choisit celui qui lui convient.</p>
+                  <p class="ol-muted">Aucune visite prévue.{{ c.closed ? '' : ' Proposez jusqu\\'à 3 créneaux : le visiteur choisit celui qui lui convient.' }}</p>
                 }
               </div>
             </ds-card>
@@ -134,6 +149,8 @@ import { OwnerVisitDialogComponent } from './owner-visit-dialog.component';
     .ol-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: var(--ds-space-6); align-items: start; }
     @media (max-width: 960px) { .ol-layout { grid-template-columns: 1fr; } }
     .ol-side { display: flex; flex-direction: column; gap: var(--ds-space-6); }
+    .ol-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-4); }
+    .ol-done__actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
     .ol-card-title { margin: 0 0 var(--ds-space-3); font-size: var(--ds-text-base); font-weight: 700; color: var(--ds-marine); }
     .ol-side .ol-card-title { margin: 0; }
     .ol-muted { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
@@ -163,6 +180,8 @@ export class OwnerLeadComponent implements OnInit {
   readonly loading = signal(true);
   readonly sending = signal(false);
   readonly busy = signal(false);
+  /** Le propriétaire a choisi de laisser son annonce en ligne. */
+  readonly kept = signal(false);
   readonly statusOptions = computed<DsSelectOption[]>(() => {
     const c = this.conv();
     return c ? [{ value: c.statusCode, label: c.statusLabel }, ...c.next.map(o => ({ value: o.code, label: o.label }))] : [];
@@ -206,6 +225,14 @@ export class OwnerLeadComponent implements OnInit {
     this.api.changeLeadStatus(this.id, code).subscribe({
       next: () => this.reload(),
       error: err => { this.busy.set(false); this.toast.error(serverMessage(err, 'Changement impossible')); this.reload(); },
+    });
+  }
+
+  withdrawListing(propertyId: number): void {
+    this.busy.set(true);
+    this.api.withdraw(propertyId).subscribe({
+      next: () => { this.toast.success('Annonce retirée'); this.reload(); },
+      error: err => { this.busy.set(false); this.toast.error(serverMessage(err, 'Retrait impossible')); },
     });
   }
 

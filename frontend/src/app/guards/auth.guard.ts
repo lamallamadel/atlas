@@ -55,6 +55,8 @@ export class AuthGuard implements CanActivate, CanActivateChild {
     if (back) {
       sessionStorage.setItem('returnUrl', back);
     }
-    return this.router.createUrlTree(['/login']);
+    return state.url.startsWith('/proprietaire')
+      ? this.router.createUrlTree(['/login'], { queryParams: { espace: 'proprietaire' } })
+      : this.router.createUrlTree(['/login']);
   }
 }

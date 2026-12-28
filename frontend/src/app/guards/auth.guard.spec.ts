@@ -105,6 +105,12 @@ describe('AuthGuard', () => {
     expect(router.createUrlTree).not.toHaveBeenCalled();
   });
 
+  it('envoie le propriétaire déconnecté vers une page de connexion qui lui parle de son numéro', () => {
+    authService.isAuthenticated.mockReturnValue(false);
+    guard.canActivate(mockRoute, { url: '/proprietaire/biens/1' } as RouterStateSnapshot);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], { queryParams: { espace: 'proprietaire' } });
+  });
+
   it('should deny access and redirect to /login if user is not authenticated', () => {
     authService.isAuthenticated.mockReturnValue(false);
 

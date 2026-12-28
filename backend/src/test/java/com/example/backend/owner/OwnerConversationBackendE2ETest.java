@@ -189,7 +189,8 @@ class OwnerConversationBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void prospectPicksASlot_whichBooksTheVisit() throws Exception {
         Long leadId = submitLead();
-        LocalDateTime base = LocalDateTime.now().plusDays(3).truncatedTo(ChronoUnit.HOURS);
+        LocalDateTime base =
+                LocalDateTime.now().plusDays(3).truncatedTo(ChronoUnit.DAYS).withHour(10);
 
         JsonNode conv =
                 read(
@@ -278,7 +279,8 @@ class OwnerConversationBackendE2ETest extends BaseBackendE2ETest {
                                                 "end",
                                                 past.plusHours(1).toString()))))
                 .andExpect(status().isBadRequest());
-        LocalDateTime later = LocalDateTime.now().plusDays(1);
+        LocalDateTime later =
+                LocalDateTime.now().plusDays(2).truncatedTo(ChronoUnit.DAYS).withHour(10);
         json(
                         owner(post(url)),
                         Map.of(
@@ -290,6 +292,53 @@ class OwnerConversationBackendE2ETest extends BaseBackendE2ETest {
                                                 "end",
                                                 later.plusHours(5).toString()))))
                 .andExpect(status().isBadRequest());
+        // Ni la nuit, ni à cheval sur la fermeture ; 8 h et 21 h pile passent, dimanche compris.
+        assertThat(slot(url, later.withHour(3), later.withHour(4))).isEqualTo(400);
+        assertThat(slot(url, later.withHour(7).withMinute(59), later.withHour(9))).isEqualTo(400);
+        assertThat(slot(url, later.withHour(20), later.withHour(21).withMinute(1))).isEqualTo(400);
+        assertThat(slot(url, later.withHour(23), later.plusDays(1).withHour(1))).isEqualTo(400);
+        assertThat(slot(url, later.withHour(8), later.withHour(9))).isEqualTo(200);
+        assertThat(slot(url, later.withHour(20), later.withHour(21))).isEqualTo(200);
+    }
+
+    private int slot(String url, LocalDateTime start, LocalDateTime end) throws Exception {
+        return json(
+                        owner(post(url)),
+                        Map.of(
+                                "slots",
+                                List.of(Map.of("start", start.toString(), "end", end.toString()))))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+    }
+
+    @Test
+    void aDealDone_saysWhetherTheListingIsStillOnline() throws Exception {
+        Long leadId = submitLead();
+        String url = "/api/v1/owner/leads/" + leadId + "/conversation";
+        // Une visite choisie par le visiteur mène à « Visite prévue », d'où l'affaire se conclut.
+        LocalDateTime visit =
+                LocalDateTime.now().plusDays(2).truncatedTo(ChronoUnit.DAYS).withHour(10);
+        String proposals = "/api/v1/owner/leads/" + leadId + "/visit-proposals";
+        assertThat(slot(proposals, visit, visit.plusHours(1))).isEqualTo(200);
+        String token = lastProspectToken();
+        long proposal =
+                read(mockMvc.perform(get("/api/v1/portal/conversation").header(TOKEN, token)))
+                        .get("proposals")
+                        .get(0)
+                        .get("id")
+                        .asLong();
+        mockMvc.perform(
+                        post("/api/v1/portal/conversation/visit-proposals/" + proposal + "/accept")
+                                .header(TOKEN, token))
+                .andExpect(status().isOk());
+        json(
+                        owner(put("/api/v1/owner/leads/" + leadId + "/status")),
+                        Map.of("statusCode", "CRM_CLOSED_WON"))
+                .andExpect(status().isOk());
+        mockMvc.perform(owner(get(url)))
+                .andExpect(jsonPath("$.closed").value(true))
+                .andExpect(jsonPath("$.annonceOnline").value(true));
     }
 
     @Test

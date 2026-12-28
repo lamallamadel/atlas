@@ -482,6 +482,18 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void aRentalMandate_speaksOfTenants_notBuyers() {
+        var open = com.example.backend.workflow.DossierWorkflow.Stage.OPEN;
+        var step = com.example.backend.workflow.DossierWorkflow.FunnelStep.QUALIFICATION;
+        assertThat(ClientSpaceService.headline("CRM_LISTED", open, step, true, true))
+                .isEqualTo("Votre bien est proposé aux locataires");
+        assertThat(ClientSpaceService.headline("CRM_LISTED", open, step, true, false))
+                .isEqualTo("Votre bien est proposé aux acquéreurs");
+        assertThat(ClientSpaceService.headline("CRM_COMPROMISE_SIGNED", open, step, true, true))
+                .isEqualTo("Bail en cours de signature");
+    }
+
+    @Test
     void appointmentRequest_canBeCancelledByTheClient_orDeclinedByTheAgent() throws Exception {
         Dossier d = dossier(ORG);
         String token = link(d);

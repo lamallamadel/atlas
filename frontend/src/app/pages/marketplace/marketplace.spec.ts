@@ -66,6 +66,7 @@ function setup(params: Record<string, string>, extra: unknown[] = []) {
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: AuthService, useValue: { hasRole: () => false } },
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params) } } },
       { provide: DialogRef, useValue: { close: (v: unknown) => closed.push(v) } },

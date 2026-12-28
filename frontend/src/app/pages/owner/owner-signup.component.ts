@@ -68,7 +68,7 @@ type Step = 'phone' | 'details' | 'done';
             <div class="os-done">
               <span class="os-done__icon" aria-hidden="true"><ds-icon name="check" [size]="28"></ds-icon></span>
               <h2 class="os-title">Votre compte est prêt</h2>
-              <p class="os-help">Connectez-vous avec votre numéro <strong>{{ username() }}</strong> et votre mot de passe, puis déclarez votre bien.</p>
+              <p class="os-help">Connectez-vous avec votre numéro de téléphone et votre mot de passe, puis déclarez votre bien.</p>
               <ds-button variant="marine" (dsClick)="login()">Se connecter</ds-button>
             </div>
           }
@@ -155,6 +155,6 @@ export class OwnerSignupComponent {
   /** La page de connexion commune ; un compte propriétaire est ensuite dirigé vers son espace. */
   login(): void {
     sessionStorage.setItem('returnUrl', '/proprietaire');
-    this.router.navigate(['/login']);
+    this.router.navigate(['/login'], { queryParams: { espace: 'proprietaire' } });
   }
 }

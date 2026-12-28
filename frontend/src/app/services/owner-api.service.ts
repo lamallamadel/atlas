@@ -140,6 +140,9 @@ export interface OwnerConversation {
   statusLabel: string;
   next: OwnerStatusOption[];
   annonceTitle: string | null;
+  propertyId: number | null;
+  /** L'annonce est encore sur le portail (à retirer une fois l'affaire conclue). */
+  annonceOnline: boolean;
   closed: boolean;
   messages: ThreadMessage[];
   proposals: VisitSlot[];

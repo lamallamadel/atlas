@@ -380,11 +380,10 @@ export class OwnerPropertyComponent implements OnInit, OnDestroy {
   saveListing(form: NgForm): void {
     if (form.invalid || this.saving()) return;
     this.saving.set(true);
-    const price = Number(this.draft.price);
     this.api.saveAnnonce(this.id, {
       title: this.draft.title.trim(),
       description: (this.draft.description || '').trim(),
-      price: Number.isFinite(price) && price > 0 ? price : null,
+      price: this.draft.price === null || this.draft.price === '' ? null : Number(this.draft.price),
     }).subscribe({
       next: a => { this.saving.set(false); this.setAnnonce(a); this.toast.success('Annonce enregistrée'); },
       error: err => { this.saving.set(false); this.toast.error(serverMessage(err, 'Enregistrement impossible')); },

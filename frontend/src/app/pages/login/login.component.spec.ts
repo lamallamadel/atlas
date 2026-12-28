@@ -48,6 +48,13 @@ describe('LoginComponent', () => {
     expect(el.querySelector('#orgId')?.closest('details')?.open ?? false).toBe(false);
   });
 
+  it('venu de l’espace propriétaire : on lui demande son téléphone, pas un e-mail', () => {
+    const el = create({ espace: 'proprietaire' }).nativeElement as HTMLElement;
+    expect(el.textContent).toContain('numéro de téléphone (06…)');
+    expect(el.textContent).not.toContain('Espace Pro');
+    expect(el.querySelector('.login-owner-help a')?.getAttribute('href')).toBe('/proprietaire/inscription');
+  });
+
   it('lien « mot de passe oublié » des propriétaires', () => {
     const link = (create().nativeElement as HTMLElement).querySelector('.login-owner-help a');
     expect(link?.getAttribute('href')).toBe('/proprietaire/mot-de-passe');

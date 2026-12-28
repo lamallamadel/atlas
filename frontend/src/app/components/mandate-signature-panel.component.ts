@@ -13,6 +13,9 @@ import {
 } from '../design-system';
 import { MandateDocumentView, MandateSignatureView, OwnerMandateApiService } from '../services/mandate-api.service';
 import { MarketplaceApiService } from '../services/marketplace-api.service';
+import { AuthService } from '../services/auth.service';
+import { agencyRoleOf } from '../services/agency-role';
+import { WriteActionDirective } from '../directives/write-action.directive';
 import { serverMessage } from './annonce-publication-panel.component';
 
 /**
@@ -26,7 +29,7 @@ import { serverMessage } from './annonce-publication-panel.component';
   selector: 'app-mandate-signature-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent, DsSkeletonComponent],
+  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent, DsSkeletonComponent, WriteActionDirective],
   template: `
     <section class="msp" aria-labelledby="msp-title">
       <header class="msp-head">
@@ -60,6 +63,21 @@ import { serverMessage } from './annonce-publication-panel.component';
           <p class="msp-note">{{ side() === 'owner' ? 'Ce mandat se signe sur papier avec l’agence.' : 'La signature en ligne n’est pas activée pour votre agence : faites signer ce document sur papier, puis déclarez-le signé.' }}</p>
         } @else if (s.blockedReason === 'TEMPLATE_NOT_VALIDATED') {
           <p class="msp-note">La signature en ligne ouvrira quand le modèle aura été validé. En attendant, le mandat se signe sur papier.</p>
+        } @else if (s.blockedReason === 'AGENCY_IDENTITY_MISSING') {
+          @if (side() === 'owner') {
+            <p class="msp-note msp-note--warning"><ds-icon name="alert-circle" [size]="16"></ds-icon><span>Le registre de commerce et l'ICE de l'agence manquent sur ce mandat. Vous pourrez signer dès que l'agence les aura indiqués.</span></p>
+          } @else if (s.ownerSignedAt || s.agencySignedAt) {
+            <p class="msp-note msp-note--warning"><ds-icon name="alert-circle" [size]="16"></ds-icon><span>Ce mandat a été signé par une partie sans le registre de commerce ni l'ICE de l'agence : terminez-le sur papier.</span></p>
+          } @else if (canIdentify) {
+            <form class="msp-identity" (ngSubmit)="saveIdentity()" novalidate>
+              <p class="msp-note msp-note--warning"><ds-icon name="alert-circle" [size]="16"></ds-icon><span>Le registre de commerce et l'ICE de votre agence manquent sur ce mandat. Indiquez-les une fois : ils serviront à tous vos mandats et ne se modifient plus ici.</span></p>
+              <ds-input label="Registre de commerce" name="rc" placeholder="Ex. RC 123456 Tanger" [(ngModel)]="rc"></ds-input>
+              <ds-input label="ICE (15 chiffres)" name="ice" placeholder="001234567000089" [(ngModel)]="ice"></ds-input>
+              <div class="msp-actions"><ds-button variant="marine" size="md" nativeType="submit" appWriteAction [loading]="busy()" [disabled]="busy() || !rc.trim() || !ice.trim()">Enregistrer</ds-button></div>
+            </form>
+          } @else {
+            <p class="msp-note msp-note--warning"><ds-icon name="alert-circle" [size]="16"></ds-icon><span>Le registre de commerce et l'ICE de l'agence manquent sur ce mandat. Demandez à votre administrateur ou à un manager de les indiquer ici.</span></p>
+          }
         } @else if (s.canSignOnline && !mySignature()) {
           @if (side() === 'owner') {
             @if (step() === 'code') {
@@ -96,6 +114,7 @@ import { serverMessage } from './annonce-publication-panel.component';
     .msp-note--warning { color: var(--ds-warning); }
     .msp-note ds-icon { flex: none; margin-top: 2px; }
     .msp-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); justify-content: flex-end; }
+    .msp-identity { display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .msp-legal { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
   `],
 })
@@ -123,6 +142,10 @@ export class MandateSignaturePanelComponent implements OnInit {
   });
   code = '';
   consent = false;
+  rc = '';
+  ice = '';
+  /** Comme la demande de vérification : l'administrateur ou un manager. */
+  readonly canIdentify = ['ADMIN', 'MANAGER'].includes(agencyRoleOf(inject(AuthService)) ?? '');
 
   constructor() {
     effect(() => {
@@ -184,6 +207,14 @@ export class MandateSignaturePanelComponent implements OnInit {
     this.agency.signMandate(this.mandateId(), d.documentSha256).subscribe({
       next: s => this.afterSign(s),
       error: err => { this.busy.set(false); this.toast.error(serverMessage(err, 'Signature impossible')); },
+    });
+  }
+
+  saveIdentity(): void {
+    this.busy.set(true);
+    this.agency.requestVerification({ rc: this.rc.trim(), ice: this.ice }).subscribe({
+      next: () => { this.busy.set(false); this.toast.success('Agence identifiée sur le mandat'); this.load(); },
+      error: err => { this.busy.set(false); this.toast.error(serverMessage(err, 'Enregistrement impossible')); },
     });
   }
 

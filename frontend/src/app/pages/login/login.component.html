@@ -1,10 +1,10 @@
 <ds-auth-hero
-  eyebrow="Espace Pro"
+  [eyebrow]="owner ? 'Espace propriétaire' : 'Espace Pro'"
   titleBefore="Votre espace"
-  titleAccent="de travail."
-  subtitle="Connectez-vous avec l’e-mail et le mot de passe de votre compte Atlas."
-  heroDisplay="Vos clients, vos biens, votre journée."
-  heroSub="Le logiciel des agences immobilières.">
+  [titleAccent]="owner ? 'propriétaire.' : 'de travail.'"
+  [subtitle]="owner ? 'Connectez-vous avec votre numéro de téléphone (06…) et votre mot de passe.' : 'Connectez-vous avec l’e-mail et le mot de passe de votre compte Atlas.'"
+  [heroDisplay]="owner ? 'Votre bien, vos contacts, vos visites.' : 'Vos clients, vos biens, votre journée.'"
+  [heroSub]="owner ? 'Publiez vous-même ou confiez votre bien à une agence.' : 'Le logiciel des agences immobilières.'">
 
   <!-- Motif d'arrivée (déconnexion, inactivité, session expirée) -->
   @if (noticeMessage && !errorMessage) {
@@ -37,7 +37,8 @@
 
   <!-- Propriétaire inscrit par téléphone : pas de lien par e-mail, code par SMS -->
   <p class="login-owner-help">
-    Propriétaire inscrit avec votre téléphone ?
+    {{ owner ? 'Pas encore de compte ?' : 'Vous êtes propriétaire ? Votre numéro de téléphone est votre identifiant.' }}
+    @if (owner) { <a routerLink="/proprietaire/inscription">S'inscrire</a> · }
     <a routerLink="/proprietaire/mot-de-passe">Mot de passe oublié</a>
   </p>
 

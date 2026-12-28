@@ -88,6 +88,6 @@ describe('OwnerPasswordResetComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     c.login();
     expect(sessionStorage.getItem('returnUrl')).toBe('/proprietaire');
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { espace: 'proprietaire' } });
   });
 });

@@ -125,11 +125,16 @@ public class AgencyVerificationService {
         if (org.isOwner()) {
             throw bad("NOT_AN_AGENCY: cette organisation est celle d'un propriétaire.");
         }
-        if (org.isVerified()) {
+        // Vérifiée sans RC ni ICE : elle peut encore les donner, une seule fois, pour ses mandats.
+        boolean completing =
+                org.isVerified()
+                        && (trim(org.getVerificationRc()).isEmpty()
+                                || trim(org.getVerificationIce()).isEmpty());
+        if (org.isVerified() && !completing) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "ALREADY_VERIFIED: votre agence est déjà vérifiée.");
         }
-        List<String> missing = missing(orgId);
+        List<String> missing = completing ? List.of() : missing(orgId);
         if (!missing.isEmpty()) {
             throw bad(
                     "VERIFICATION_INCOMPLETE: complétez d'abord "
@@ -149,6 +154,10 @@ public class AgencyVerificationService {
         String contact = trim(in.contact());
         org.setVerificationRc(rc);
         org.setVerificationIce(ice);
+        if (completing) {
+            organizations.save(org);
+            return mine();
+        }
         org.setVerificationContact(contact.isEmpty() ? null : truncate(contact, 255));
         org.setVerificationStatus(PENDING);
         org.setVerificationRequestedAt(LocalDateTime.now());

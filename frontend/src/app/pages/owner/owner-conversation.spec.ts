@@ -27,6 +27,8 @@ const OWNER_CONV: OwnerConversation = {
   statusLabel: 'En contact',
   next: [{ code: 'CRM_CLOSED_LOST', label: 'Sans suite' }],
   annonceTitle: 'Appartement Malabata',
+  propertyId: 21,
+  annonceOnline: true,
   closed: false,
   messages: MESSAGES,
   proposals: [{ id: 3, start: '2026-11-28T10:00:00', end: '2026-11-28T10:45:00' }],
@@ -85,6 +87,24 @@ describe('Échanges propriétaire ↔ prospect', () => {
     req.flush({ ...OWNER_CONV, messages: [...MESSAGES, { id: 4, author: 'OWNER', body: 'Oui, samedi 10h.', at: '2026-11-25T10:06:00' }] });
     fixture.detectChanges();
     expect(el.querySelectorAll('.ct-item').length).toBe(4);
+  });
+
+  it('affaire conclue : propose de retirer l’annonce, sans plus parler de créneaux', () => {
+    const fixture = TestBed.createComponent(OwnerLeadComponent);
+    fixture.detectChanges();
+    const won = { ...OWNER_CONV, statusCode: 'CRM_CLOSED_WON', statusLabel: 'Conclu', next: [], closed: true, messages: [], proposals: [] };
+    http.expectOne('/api/v1/owner/leads/7/conversation').flush(won);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text(el)).toContain('Votre annonce est toujours en ligne');
+    expect(text(el)).not.toContain('Proposez jusqu');
+    expect(text(el)).not.toContain('il recevra un lien');
+
+    fixture.componentInstance.withdrawListing(21);
+    http.expectOne('/api/v1/owner/properties/21/annonce/withdraw').flush({});
+    http.expectOne('/api/v1/owner/leads/7/conversation').flush({ ...won, annonceOnline: false });
+    fixture.detectChanges();
+    expect(text(el)).not.toContain('toujours en ligne');
   });
 
   it('la boîte de créneaux calcule la fin à partir de la durée', () => {
