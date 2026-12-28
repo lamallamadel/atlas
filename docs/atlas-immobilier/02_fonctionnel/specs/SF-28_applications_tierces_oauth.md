@@ -1,7 +1,7 @@
 # SF-28 Applications tierces et OAuth : une application agit pour un membre ou pour l'agence, sans clé partagée
 
 > **Type** : TO-BE, en partie construit (prolonge SF-20, qui livre l'API publique à clé)  
-> **Statut** : Brouillon. Rédigé le 2026-12-22 à la demande d'Adel ; les lots 4.1 à 4.4 sont sur `master` (package `oauthapps/`, migrations V219 et V223). Sur 21 exigences : 9 faites, 6 partielles, 3 à faire, 3 à décider. Ni priorité ni vague décidées pour la suite (D-OAU-07).  
+> **Statut** : Brouillon. Rédigé le 2026-12-22 à la demande d'Adel ; les lots 4.1 à 4.4 sont sur `master` (package `oauthapps/`, migrations V219 et V223). Sur 21 exigences : 9 faites, 6 partielles, 3 à faire, 3 à décider. Décision d'Adel du 2026-12-28 (D-OAU-07) : finir d'abord les applications privées, les applications publiques ensuite.  
 > **Source de vérité** : Oui (applications tierces, autorisation OAuth 2.0 de l'API publique, extensions d'écran)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
@@ -283,8 +283,8 @@ Applications privées et publiques actives ; autorisations par agence (membre, a
 | D-OAU-01 | Qui délivre les jetons ? (a) **Keycloak**, déjà serveur d'identité : connexion, double authentification et thème déjà là ; Atlas garde le registre, les politiques d'agence et les autorisations, et le serveur de ressources vérifie à chaque appel que l'autorisation est active. (b) **Spring Authorization Server** dans le backend : contrôle complet du lien à l'agence et de l'écran, mais un composant de sécurité de plus à maintenir. | **Keycloak** délivre les jetons ; Atlas garde le registre et les autorisations | 2026-12-22 | Adel |
 | D-OAU-02 | Applications publiques dès la phase 1, ou seulement les applications privées d'agence d'abord ? | Applications privées d’agence d’abord ; publiques ensuite | 2026-12-22 | Adel |
 | D-OAU-03 | Liste et noms définitifs des portées (§ 8) ; faut-il séparer `leads.write` et `notes.write` ? | Appliquée par défaut (lot 4.1) : les six portées du § 8, modifiables | 2026-12-22 | — |
-| D-OAU-04 | Politique par défaut d'une agence pour ses membres | Proposition : « seulement les applications permises » | — | À décider |
+| D-OAU-04 | Politique par défaut d'une agence pour ses membres | « Seulement les applications permises » par l'administrateur (EX-OAU-009) | 2026-12-28 | Adel |
 | D-OAU-05 | Extensions d'écran : liens d'application en phase 2, panneaux intégrés plus tard ou jamais ? | Plus tard : OAuth sur l’API publique d’abord, liens en phase 2, panneaux après une étude de sécurité | 2026-12-22 | Adel |
-| D-OAU-06 | L'application Zapier (SF-20, vague C) passe-t-elle par OAuth plutôt que par une clé ? Zapier recommande OAuth pour une application publique. | Proposition : clé d'API sur invitation (D-API-04), OAuth à la publication dans l'annuaire Zapier | — | À décider |
-| D-OAU-07 | Priorité et vague | — | — | À décider |
+| D-OAU-06 | L'application Zapier (SF-20, vague C) passe-t-elle par OAuth plutôt que par une clé ? Zapier recommande OAuth pour une application publique. | Clé d'API tant que l'application Zapier est sur invitation (D-API-04), OAuth à son entrée dans l'annuaire public de Zapier | 2026-12-28 | Adel |
+| D-OAU-07 | Priorité et vague | Finir d'abord les applications privées : les six exigences partielles (EX-OAU-003, 006, 008, 011, 020, 021) et le réglage par défaut (EX-OAU-009). Les applications publiques (EX-OAU-002, 004) viennent ensuite | 2026-12-28 | Adel |
 | D-OAU-08 | Durées : jeton d'accès 15 min, rafraîchissement 30 jours, expiration d'une autorisation inutilisée à 90 jours | Appliquée par défaut, réglée dans Keycloak au lot 4.2 | 2026-12-22 | — |
