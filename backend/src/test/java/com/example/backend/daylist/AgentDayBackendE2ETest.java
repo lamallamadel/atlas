@@ -165,11 +165,12 @@ class AgentDayBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void sale_isRefused_beforeAVisit_andForAMandate() throws Exception {
+    void sale_isRefused_beforeAVisit_andBeforeTheCompromise() throws Exception {
         long lead = create("Trop tôt", "0633001004");
         call(A, sale(lead, null, 100, LocalDate.now())).andExpect(status().isConflict());
         long mandate = create("Mandat", "0633001005", "CRM_MANDATE_SALE");
-        call(A, get("/api/v1/dossiers/" + mandate + "/sale")).andExpect(status().isConflict());
+        call(A, get("/api/v1/dossiers/" + mandate + "/sale")).andExpect(status().isOk());
+        call(A, sale(mandate, null, 100, LocalDate.now())).andExpect(status().isConflict());
     }
 
     @Test

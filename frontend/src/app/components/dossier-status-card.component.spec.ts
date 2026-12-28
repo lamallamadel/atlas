@@ -197,6 +197,15 @@ describe('DossierStatusCardComponent', () => {
     expect(text(fixture.nativeElement)).toContain('Prix final');
   });
 
+  it('« Gagné » d’un mandat demande aussi le prix', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_COMPROMISE_SIGNED' });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush({ ...BUYER, caseType: 'CRM_MANDATE_SALE' });
+    fixture.componentInstance.choose(BUYER.transitions[0]);
+    expect(fixture.componentInstance.sale()?.statusCode).toBe('CRM_CLOSED_WON');
+  });
+
   it('un autre dossier gagné demande une confirmation', () => {
     const fixture = TestBed.createComponent(DossierStatusCardComponent);
     fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });

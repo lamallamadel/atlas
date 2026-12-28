@@ -15,7 +15,7 @@ import { PickerOption, RecordPickerComponent } from './deals/record-picker.compo
 const ELSEWHERE = 0;
 
 /**
- * « Gagné » d'un acheteur ou d'un locataire : quel bien, à quel prix, quand. L'annonce encore en
+ * « Gagné » d'un acheteur, d'un locataire ou d'un mandat : quel bien, à quel prix, quand. L'annonce encore en
  * ligne et les visites à venir sont traitées dans le même geste, si l'agent les laisse cochées.
  */
 @Component({
@@ -67,6 +67,7 @@ const ELSEWHERE = 0;
           <ds-button size="sm" variant="ghost" [disabled]="busy()" (dsClick)="closed.emit()">Annuler</ds-button>
           <ds-button appWriteAction size="sm" variant="marine" [disabled]="busy() || !ready()" (dsClick)="conclude()">{{ option().needsApproval ? 'Demander la validation' : f.rental ? 'Conclure la location' : 'Conclure la vente' }}</ds-button>
         </div>
+        @if (f.suggestedPrice) { <p class="sale__muted">Prix repris de l’offre acceptée par le propriétaire. Corrigez-le si le prix signé est différent.</p> }
         @if (!ready()) { <p class="sale__muted">Choisissez le bien et indiquez le prix.</p> }
       } @else if (error()) {
         <p class="sale__error" role="alert">{{ error() }}</p>
@@ -132,6 +133,7 @@ export class DossierSaleFormComponent implements OnInit {
         this.form.set(f);
         this.listings.set(f.listings);
         this.listing.set(f.suggestedAnnonceId);
+        this.price.set(f.suggestedPrice ?? null);
       },
       error: err => this.error.set(serverMessage(err, 'Le formulaire n’a pas pu être chargé. Réessayez.')),
     });

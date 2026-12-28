@@ -438,7 +438,7 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
 
     private void move(long id, String code) throws Exception {
         String caseType = dossier(id).getCaseType();
-        if (code.equals("CRM_CLOSED_WON") && DossierWorkflowCatalog.isBuyer(caseType)) {
+        if (code.equals("CRM_CLOSED_WON") && DossierWorkflowCatalog.concludesWithPrice(caseType)) {
             call(
                             json(
                                     post("/api/v1/dossiers/" + id + "/sale"),

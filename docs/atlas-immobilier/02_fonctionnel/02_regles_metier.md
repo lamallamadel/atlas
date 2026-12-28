@@ -137,6 +137,8 @@ Règles détaillées et numérotées (R-PROP-01 à R-PROP-16) : `02_fonctionnel/
 - **Délégation sans publication** : un propriétaire peut confier son bien à un agent sans jamais le publier ; le bien reste privé jusqu'à l'annonce de l'agence mandatée.
 - **Un bien, plusieurs annonces** : toute annonce d'un bien déclaré par un propriétaire porte son `property_id` ; le portail affiche une seule fiche par bien et le contrôle doublon ignore les annonces d'un même bien.
 - **Exclusivité** : un mandat exclusif actif suspend l'annonce du propriétaire et interdit toute autre demande ou mandat sur le bien.
+- **Annonce douteuse d'un particulier** : un doublon certain ou une fraude présumée n'arrête pas sa demande de publication ; elle part à la modération d'Atlas, qui décide. Le propriétaire est prévenu par message de la validation comme du refus.
+- **Affaire conclue** : « Gagné » d'un mandat demande le prix final et la date (l'offre acceptée est proposée). Le mandat se termine avec le dossier, les offres en attente sont retirées, les tâches des conditions suspensives sont closes, et la demande de facture reprend ce prix.
 - **Isolation** : les objets qui relient propriétaire et agence (demande, proposition, mandat, messagerie) ne se lisent qu'à travers un service d'accès qui vérifie l'appartenance à l'une des deux organisations (ADR 0005).
 - **Modération** : la première annonce d'un propriétaire est validée par la plateforme avant d'être visible.
 

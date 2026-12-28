@@ -118,7 +118,7 @@ import { MarketplaceApiService, PendingAgencyVerification, PendingPropertyVerifi
                   @if (a.fraudScore !== null && a.fraudScore !== undefined) {
                     <ds-badge size="sm" [status]="a.fraudScore >= 50 ? 'error' : 'neutral'">Fraude {{ a.fraudScore }}</ds-badge>
                   }
-                  @if (a.duplicateStatut) { <ds-badge size="sm" status="warning">Doublon : {{ a.duplicateStatut }}</ds-badge> }
+                  @if (a.duplicateStatut) { <ds-badge size="sm" status="warning">{{ a.duplicateStatut === 'DOUBLON_CERTAIN' ? 'Doublon certain' : 'Doublon possible' }}</ds-badge> }
                   <ds-badge size="sm" [status]="a.overTarget ? 'error' : 'neutral'" [attr.title]="'Délai cible : 4 heures ouvrées'">{{ waiting(a.waitingBusinessMinutes) }}{{ a.overTarget ? ' · délai dépassé' : '' }}</ds-badge>
                 </div>
               </header>

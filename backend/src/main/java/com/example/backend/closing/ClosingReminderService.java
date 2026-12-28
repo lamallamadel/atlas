@@ -1,6 +1,7 @@
 package com.example.backend.closing;
 
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.MessageChannel;
@@ -128,7 +129,10 @@ public class ClosingReminderService {
     boolean remind(Long conditionId, LocalDate today) {
         ClosingConditionEntity c = conditions.findById(conditionId).orElse(null);
         Dossier d = c == null ? null : dossiers.findById(c.getDossierId()).orElse(null);
-        if (c == null || d == null) {
+        if (c == null
+                || d == null
+                || d.getStatus() == DossierStatus.WON
+                || d.getStatus() == DossierStatus.LOST) {
             return false;
         }
         c.setLastReminderAt(LocalDateTime.now());

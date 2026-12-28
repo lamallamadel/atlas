@@ -47,6 +47,12 @@ describe('DossierSaleFormComponent', () => {
     expect(done).toEqual([null]);
   });
 
+  it('mandat : le prix de l’offre acceptée est déjà rempli', () => {
+    const c = create({ ...FORM, suggestedPrice: 670_000 }).componentInstance;
+    expect(c.price()).toBe(670_000);
+    expect(c.ready()).toBe(true);
+  });
+
   it('un bien hors d’Atlas : rien à retirer du portail', () => {
     const c = create({ ...FORM, suggestedAnnonceId: null, upcoming: [] }).componentInstance;
     c.price.set(1);

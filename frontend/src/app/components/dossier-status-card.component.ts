@@ -151,10 +151,11 @@ export function transitionErrorMessage(err: unknown): string {
     .st-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
     .st-label { font-family: var(--ds-font-display); font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--ds-text); }
     .st-label__em { font-style: italic; font-weight: 500; color: var(--ds-primary); }
-    .st-steps { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
-    .st-step { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ds-text-muted); }
+    .st-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    /* Jamais plus étroite que son plus long mot : « commercialisation » ne se coupe pas. */
+    .st-step { flex: 1 1 0; min-width: min-content; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ds-text-muted); }
     .st-bar { display: block; height: 8px; border-radius: 4px; background: var(--ds-surface-offset); }
-    .st-name { overflow-wrap: anywhere; }
+    .st-name { overflow-wrap: break-word; }
     .st-step--done { color: var(--ds-marine); }
     .st-step--done .st-bar { background: var(--ds-marine); }
     .st-step--now { color: var(--ds-primary); font-weight: 700; }
@@ -213,7 +214,7 @@ export class DossierStatusCardComponent {
   /** Transition en attente de sa raison. */
   readonly pending = signal<DossierTransitionOption | null>(null);
   reason = '';
-  /** « Gagné » d'un acheteur ou locataire : le bien et le prix se demandent d'abord. */
+  /** « Gagné » d'un acheteur, locataire ou mandat : le bien et le prix se demandent d'abord. */
   readonly sale = signal<DossierTransitionOption | null>(null);
 
   /** Recharge les transitions quand le dossier ou son statut change. */
@@ -274,7 +275,7 @@ export class DossierStatusCardComponent {
   }
 
   choose(t: DossierTransitionOption): void {
-    if (t.stage === 'WON' && this.isBuyer()) {
+    if (t.stage === 'WON' && this.asksPrice()) {
       this.sale.set(t);
       return;
     }
@@ -305,9 +306,9 @@ export class DossierStatusCardComponent {
     if (move.stage === 'WON' || this.needsReason(move)) this.choose(move);
   }
 
-  private isBuyer(): boolean {
+  private asksPrice(): boolean {
     const type = this.state()?.caseType ?? '';
-    return type.startsWith('CRM_LEAD') && type !== 'CRM_LEAD_B2B_DEMO';
+    return type.startsWith('CRM_MANDATE') || (type.startsWith('CRM_LEAD') && type !== 'CRM_LEAD_B2B_DEMO');
   }
 
   onConcluded(t: DossierTransitionOption, waiting: StatusChangeRequestView | null): void {

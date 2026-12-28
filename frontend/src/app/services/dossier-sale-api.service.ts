@@ -12,6 +12,8 @@ export interface SaleForm {
   suggestedAnnonceId: number | null;
   listings: SaleListing[];
   upcoming: { id: number; startTime: string; location: string | null }[];
+  /** Mandat : dernière offre acceptée par le propriétaire. */
+  suggestedPrice?: number | null;
 }
 
 export interface SaleRequest {
@@ -24,7 +26,7 @@ export interface SaleRequest {
   cancelAppointments: boolean;
 }
 
-/** Conclusion d'un dossier acheteur ou locataire. */
+/** Conclusion d'une vente ou d'une location (acheteur, locataire, mandat). */
 @Injectable({ providedIn: 'root' })
 export class DossierSaleApiService {
   private readonly http = inject(HttpClient);

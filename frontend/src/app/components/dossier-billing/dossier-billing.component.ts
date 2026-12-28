@@ -29,7 +29,7 @@ import { parseAmount } from '../../utils/accounting-view';
                 Sans mandat, vous saisissez les lignes à l’étape suivante.
                 La demande sera ensuite émise par le logiciel comptable de l’agence, qui lui donnera son numéro légal.
               </p>
-              <label class="ds-field db-price"><span class="ds-field__label">Prix final de la transaction (MAD, facultatif)</span>
+              <label class="ds-field db-price"><span class="ds-field__label">Prix final (MAD, vide : le prix indiqué à la conclusion)</span>
                 <input class="ds-field__input" name="salePrice" inputmode="decimal" [(ngModel)]="salePrice" /></label>
               @if (error()) { <p class="db-error" role="alert">{{ error() }}</p> }
               <div><ds-button appWriteAction variant="marine" size="sm" [loading]="busy()" (dsClick)="prepare()">Préparer la demande</ds-button></div>

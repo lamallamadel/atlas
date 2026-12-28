@@ -198,7 +198,8 @@ public class OwnerAnnonceService {
         boolean trusted =
                 annonces.existsByOrgIdAndModerationStatus(annonce.getOrgId(), MOD_APPROVED);
         boolean suspicious =
-                annonce.getFraudScore() != null && annonce.getFraudScore() >= fraudThreshold;
+                (annonce.getFraudScore() != null && annonce.getFraudScore() >= fraudThreshold)
+                        || publicationService.awaitsTrustReview(annonce);
         // Suspendue par Atlas : la confiance acquise ne suffit plus, la modération relit
         // (R-PLT-26).
         boolean held = annonce.getPlatformHeldAt() != null;
@@ -299,7 +300,10 @@ public class OwnerAnnonceService {
                 mediaService.list(a.getId()));
     }
 
-    /** Le blocage d'Atlas n'empêche pas de redemander : c'est la modération qui le lève. */
+    /**
+     * Ni le blocage d'Atlas ni un doublon ou une fraude présumés n'empêchent de demander : un
+     * particulier n'a pas de manager, c'est la modération qui décide.
+     */
     private List<AnnoncePublicationService.Blocker> ownerBlockers(Annonce annonce) {
         List<AnnoncePublicationService.Blocker> blockers =
                 new ArrayList<>(
@@ -307,7 +311,9 @@ public class OwnerAnnonceService {
                                 .filter(
                                         b ->
                                                 !AnnoncePublicationService.PLATFORM_HOLD.equals(
-                                                        b.code()))
+                                                                b.code())
+                                                        && !AnnoncePublicationService.TRUST_BLOCKERS
+                                                                .contains(b.code()))
                                 .toList());
         if (showsContact(annonce)) {
             blockers.add(new AnnoncePublicationService.Blocker(CONTACT_IN_TEXT, CONTACT_MESSAGE));

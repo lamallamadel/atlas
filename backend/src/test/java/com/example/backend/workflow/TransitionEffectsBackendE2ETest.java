@@ -156,7 +156,24 @@ class TransitionEffectsBackendE2ETest extends BaseBackendE2ETest {
                 .as("pas encore d'issue : le dossier reste ouvert")
                 .isEmpty();
 
-        move(d, "CRM_CLOSED_WON", "");
+        mockMvc.perform(
+                        post("/api/v1/dossiers/" + d.getId() + "/sale")
+                                .header("X-Org-Id", ORG)
+                                .with(asUser(ORG, "effets-agent", "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"finalPrice\":900000,\"closedOn\":\""
+                                                + java.time.LocalDate.now()
+                                                + "\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM task WHERE dossier_id = ? AND status IN"
+                                        + " ('TODO', 'IN_PROGRESS')",
+                                Integer.class,
+                                d.getId()))
+                .as("les tâches des conditions suspensives se ferment avec l'affaire")
+                .isZero();
         assertThat(
                         jdbc.queryForList(
                                 "SELECT outcome FROM dossier_outcome WHERE dossier_id = ?",

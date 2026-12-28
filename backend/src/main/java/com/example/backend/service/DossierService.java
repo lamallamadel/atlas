@@ -465,7 +465,8 @@ public class DossierService {
             return;
         }
         DossierTransitionsResponse moves = transitions(id);
-        if (com.example.backend.workflow.DossierWorkflowCatalog.isBuyer(moves.caseType())
+        if (com.example.backend.workflow.DossierWorkflowCatalog.concludesWithPrice(
+                        moves.caseType())
                 && moves.transitions().stream().anyMatch(o -> targetCode.equals(o.statusCode()))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, SALE_DETAILS_REQUIRED);
