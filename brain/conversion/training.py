@@ -94,7 +94,10 @@ class TrainingService:
         self.min_samples = int(os.getenv('ML_MIN_SAMPLES', '300'))
         self.min_per_class = int(os.getenv('ML_MIN_PER_CLASS', '30'))
 
-    def train_model(self, org_id: str, samples: List[dict], feature_version: str) -> dict:
+    def train_model(
+        self, org_id: str, samples: List[dict], feature_version: str, classes: Tuple[str, str] = ('won', 'lost')
+    ) -> dict:
+        positive, negative = classes
         if not feature_version:
             return {'status': 'error', 'org_id': org_id, 'error': 'feature_version is required'}
 
@@ -106,11 +109,11 @@ class TrainingService:
                 'status': 'insufficient_data',
                 'org_id': org_id,
                 'message': (
-                    f'Need {self.min_samples} samples with at least {self.min_per_class} won and'
-                    f' {self.min_per_class} lost, got {won} won and {lost} lost'
+                    f'Need {self.min_samples} samples with at least {self.min_per_class} {positive} and'
+                    f' {self.min_per_class} {negative}, got {won} {positive} and {lost} {negative}'
                 ),
-                'won': won,
-                'lost': lost,
+                positive: won,
+                negative: lost,
                 'rejected': rejected,
             }
 
@@ -135,9 +138,9 @@ class TrainingService:
             'org_id': org_id,
             'feature_names': feature_names,
             'feature_version': feature_version,
-            'label': 'won_vs_lost',
+            'label': f'{positive}_vs_{negative}',
             'training_data_size': len(labels),
-            'class_counts': {'won': won, 'lost': lost},
+            'class_counts': {positive: won, negative: lost},
             'test_size': int(len(y_test)),
             'metrics': metrics,
             'model_type': 'CalibratedRandomForest',

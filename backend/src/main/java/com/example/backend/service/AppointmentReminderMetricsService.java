@@ -324,6 +324,12 @@ public class AppointmentReminderMetricsService {
                         });
     }
 
+    @org.springframework.context.event.EventListener
+    @Transactional
+    public void onNoShow(AppointmentNoShowEvent event) {
+        updateNoShowStatus(event.appointmentId(), event.absent());
+    }
+
     @Transactional
     public void updateNoShowStatus(Long appointmentId, Boolean noShowOccurred) {
         List<AppointmentReminderMetricsEntity> metricsList =

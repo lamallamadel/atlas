@@ -403,7 +403,7 @@ public class PitchReplyService {
         if (match.getVisitAppointmentId() != null
                 && appointmentRepository
                         .findById(match.getVisitAppointmentId())
-                        .filter(v -> v.getStatus() != AppointmentStatus.CANCELLED)
+                        .filter(v -> !AppointmentStatus.NOT_HELD.contains(v.getStatus()))
                         .isPresent()) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Une visite est déjà planifiée pour cet acheteur.");

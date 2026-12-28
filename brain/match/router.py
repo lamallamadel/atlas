@@ -63,7 +63,7 @@ def calculer(req: MatchRequest, _: str = Depends(verify_api_key)):
 
 # ─── Extraction des critères depuis les notes et messages du client ──────────
 
-from match.extract import extract_criteria  # noqa: E402
+from match.extract import extract_criteria, supports  # noqa: E402
 
 
 class Texte(BaseModel):
@@ -79,6 +79,8 @@ class ExtractionResponse(BaseModel):
     criteres: dict
     preuves: dict[str, str]
     moteur: str
+    # Par champ : source de la citation, valeur retrouvée par les règles, valeur contredite ailleurs.
+    appuis: dict[str, dict] = {}
 
 
 @router.post("/api/match/extraire-criteres", response_model=ExtractionResponse)
@@ -88,7 +90,9 @@ async def extraire_criteres(req: ExtractionRequest, _: str = Depends(verify_api_
         raise HTTPException(status_code=422, detail="Aucun texte à analyser.")
     criteres, preuves, moteur = await extract_criteria(textes)
     logger.info("Extraction critères : %d champ(s) via %s", len(criteres), moteur)
-    return ExtractionResponse(criteres=criteres, preuves=preuves, moteur=moteur)
+    return ExtractionResponse(
+        criteres=criteres, preuves=preuves, moteur=moteur, appuis=supports(textes, criteres, preuves)
+    )
 
 
 # ─── Matching inverse : un bien face à plusieurs acheteurs ───────────────────

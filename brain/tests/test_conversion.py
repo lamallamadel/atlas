@@ -209,3 +209,25 @@ def test_explanation_says_what_helps_or_hurts_this_dossier(trainer, registry):
     assert any(f['effect'] > 0 for f in fast['feature_contributions'])
     importance = predictor.get_feature_importance('platform')
     assert importance['features'][0]['rank'] == 1
+
+
+def test_the_no_show_model_lives_beside_the_other_one(tmp_path, monkeypatch):
+    registry = ModelRegistry(str(tmp_path))
+    monkeypatch.setattr(app_module, 'prediction_service', PredictionService(registry))
+    trainer = TrainingService(registry)
+    trainer.min_samples, trainer.min_per_class = 100, 20
+    monkeypatch.setattr(app_module, 'training_service', trainer)
+    client = TestClient(app, headers={'X-API-Key': settings.api_key})
+
+    body = {'features': {'appointments': 1.0}, 'feature_version': 'ns-v1'}
+    assert client.post('/api/v1/model/predict/no-show', json=body).status_code == 404
+
+    done = client.post(
+        '/api/v1/model/train/no-show',
+        json={'samples': synthetic_samples(), 'feature_version': 'ns-v1'},
+    ).json()
+    assert done['status'] == 'success' and done['org_id'] == 'platform-no-show'
+    result = client.post('/api/v1/model/predict/no-show', json=body).json()
+    assert 0 <= result['probability'] <= 1
+    # Le modèle gagné / perdu n'est pas touché.
+    assert registry.get_active_model_version('platform') is None

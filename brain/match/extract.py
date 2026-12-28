@@ -347,6 +347,38 @@ def keep_justified(raw: dict, source_text: str) -> tuple[dict, dict[str, str]]:
     return criteres, {k: v for k, v in preuves.items() if k in criteres}
 
 
+def _same(found, value) -> bool:
+    if isinstance(value, list):
+        return bool(value) and {norm(str(v)) for v in value} <= {norm(str(v)) for v in (found or [])}
+    if isinstance(value, float) and isinstance(found, (int, float)) and not isinstance(found, bool):
+        return abs(found - value) < 0.5
+    return found == value
+
+
+def supports(textes: list[dict], criteres: dict, preuves: dict[str, str]) -> dict[str, dict]:
+    """Ce qui appuie chaque valeur : d'où vient la citation, et ce que disent les règles.
+
+    Un message du client compte plus qu'une note de l'agent. ``contredit`` : un texte donne, par
+    les règles, une autre valeur simple (deux budgets différents, par exemple).
+    """
+    read = [(t.get("source") or "message", redact(t["texte"])) for t in textes if (t.get("texte") or "").strip()]
+    read.sort(key=lambda t: t[0] == "notes")
+    by_rules = [rules_extract([text])[0] for _, text in read]
+    out: dict[str, dict] = {}
+    for field, value in criteres.items():
+        quote = norm(preuves.get(field, "").strip("… "))
+        source = next((s for s, text in read if quote and quote in norm(text)), None)
+        found = [r[field] for r in by_rules if field in r]
+        merged = sum(found, []) if isinstance(value, list) and found else None
+        agrees = _same(merged, value) if merged else any(_same(f, value) for f in found)
+        out[field] = {
+            "source": source,
+            "regles": agrees,
+            "contredit": not isinstance(value, list) and any(not _same(f, value) for f in found),
+        }
+    return out
+
+
 async def extract_criteria(textes: list[dict]) -> tuple[dict, dict[str, str], str]:
     """Renvoie (critères, preuves, moteur)."""
     cleaned = [redact(t["texte"]) for t in textes if (t.get("texte") or "").strip()]

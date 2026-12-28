@@ -77,12 +77,36 @@ def train_model(data: dict | None = None):
         return _error(409, "A training is already running", "TRAINING_RUNNING")
     try:
         return training_service.train_model(
-            data.get("org_id", "default"), data["samples"], data.get("feature_version")
+            data.get("org_id", "default"),
+            data["samples"],
+            data.get("feature_version"),
+            tuple(data.get("classes") or ("won", "lost")),
         )
     except Exception as e:  # noqa: BLE001
         return _failed("Entraînement", e)
     finally:
         _training.release()
+
+
+# Modèle d'absences aux rendez-vous (SF-27, A17) : même entraînement, même barrière de qualité.
+NO_SHOW = "platform-no-show"
+
+
+@router.post("/api/v1/model/train/no-show")
+def train_no_show(data: dict | None = None):
+    return train_model({**(data or {}), "org_id": NO_SHOW, "classes": ["no_show", "held"]})
+
+
+@router.post("/api/v1/model/predict/no-show")
+def predict_no_show(data: dict | None = None):
+    result = predict({**(data or {}), "org_id": NO_SHOW})
+    if isinstance(result, JSONResponse):
+        return result
+    return {
+        "probability": result["conversion_probability"],
+        "base_rate": result["base_rate"],
+        "model_version": result["model_version"],
+    }
 
 
 @router.get("/api/v1/model/info")

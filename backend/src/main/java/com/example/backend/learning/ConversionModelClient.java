@@ -36,6 +36,15 @@ public class ConversionModelClient {
         return post("/api/v1/predict", body, SHORT);
     }
 
+    /** Modèle d'absences, à côté du modèle gagné / perdu (SF-27, A17). */
+    public Map<String, Object> trainNoShow(Map<String, Object> body) {
+        return post("/api/v1/model/train/no-show", body, Duration.ofMinutes(30));
+    }
+
+    public Map<String, Object> predictNoShow(Map<String, Object> body) {
+        return post("/api/v1/model/predict/no-show", body, SHORT);
+    }
+
     public Map<String, Object> rollback(String orgId, String version) {
         return post("/api/v1/model/rollback", Map.of("org_id", orgId, "version", version), SHORT);
     }

@@ -2,6 +2,7 @@ package com.example.backend.service;
 
 import com.example.backend.ai.AiField;
 import com.example.backend.ai.AiSettings;
+import com.example.backend.ai.EvidenceLevel;
 import com.example.backend.ai.NameMask;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.brain.dto.MatchRequest;
@@ -360,9 +361,29 @@ public class DossierMatchingService {
                 new CriteriaSuggestionResponse(
                         suggestion,
                         evidence,
+                        levels(brain.get()),
                         String.valueOf(brain.get().getOrDefault("moteur", "inconnu")),
                         notes,
                         messages));
+    }
+
+    /** Niveau de chaque champ, d'après l'appui renvoyé par le brain. */
+    private static Map<String, EvidenceLevel> levels(Map<String, Object> brain) {
+        Map<String, EvidenceLevel> out = new LinkedHashMap<>();
+        Map<String, Object> support = asMap(brain.get("appuis"));
+        asMap(brain.get("criteres"))
+                .keySet()
+                .forEach(
+                        k -> {
+                            Map<String, Object> s = asMap(support.get(k));
+                            out.put(
+                                    toCamel(k),
+                                    EvidenceLevel.of(
+                                            s.get("source") instanceof String src ? src : null,
+                                            Boolean.TRUE.equals(s.get("regles")),
+                                            Boolean.TRUE.equals(s.get("contredit"))));
+                        });
+        return out;
     }
 
     private static String truncate(String s) {
