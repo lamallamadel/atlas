@@ -8,7 +8,7 @@ import { DossierCallsComponent } from '../../components/calls/dossier-calls.comp
 import { DossierConversionScoreComponent } from '../../components/conversion-score/dossier-conversion-score.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
-import { DossierPerson } from '../../components/deals/dossier-deal.component';
+import { DossierPerson, PersonPick } from '../../components/deals/dossier-deal.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, effect, viewChild, inject } from '@angular/core';
 import { CallsApiService } from '../../services/calls-api.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -207,7 +207,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { value: 'suivi',      label: 'Suivi' },
     { value: 'rendezvous', label: 'Rendez-vous' },
     { value: 'compromis',  label: 'Compromis et documents' },
-    { value: 'client',     label: 'Client et accords' },
+    { value: 'client',     label: 'Personnes et accords' },
     { value: 'espace',     label: 'Espace client' },
     { value: 'activite',   label: 'Activité' },
   ];
@@ -1040,7 +1040,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   private peopleCache: { key: unknown[]; list: DossierPerson[] } | null = null;
 
-  /** Personnes du dossier : le client du lead, puis les personnes ajoutées. Même liste dans Suivi et dans « Client et accords ». */
+  /** Personnes du dossier : le client du lead, puis les personnes ajoutées. Même liste dans Suivi et dans « Personnes et accords ». */
   get people(): DossierPerson[] {
     const d = this.dossier;
     const key = [d, d?.parties, d?.leadName, d?.leadPhone, d?.caseType];
@@ -1061,6 +1061,17 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   get selectedPerson(): DossierPerson | null {
     const list = this.people;
     return list.find(p => p.key === this.selectedPersonKey) ?? list.find(p => p.main) ?? list[0] ?? null;
+  }
+
+  /** Clic sur une personne dans Suivi : ses accords, dans « Personnes et accords ». */
+  openPersonAccords(pick: PersonPick): void {
+    const list = this.people;
+    const found = (pick.key ? list.find(p => p.key === pick.key) : undefined)
+      ?? (pick.contactId != null ? list.find(p => p.contactId === pick.contactId) : undefined)
+      ?? (pick.main ? list.find(p => p.main) : undefined);
+    this.selectedPersonKey = found?.key ?? null;
+    this.activeTab = 'client';
+    window.scrollTo?.({ top: 0 });
   }
 
   /** Nom du client du dossier, pour les accords du dossier. */

@@ -30,7 +30,7 @@ test('agent : un lead reconnu devient le même client, avec un compte de plus', 
   // 2. Atlas propose la personne connue, l'agent confirme.
   const carte = page.getByRole('region', { name: /et intervenants/ });
   await carte.getByRole('button', { name: `Utiliser le contact ${premier.leadName}` }).click();
-  await expect(carte.getByRole('link', { name: premier.leadName, exact: true })).toBeVisible();
+  await expect(carte.getByRole('button', { name: premier.leadName, exact: true })).toBeVisible();
   await conclure(second.id);
 
   // L'affaire conclue se retrouve parmi les opportunités gagnées.

@@ -549,7 +549,7 @@ describe('DossierDetailComponent', () => {
       expect(component.closed).toBe(true);
     });
 
-    it('personnes et accords : une liste pour Suivi et « Client et accords », le client choisi par défaut', () => {
+    it('personnes et accords : une liste pour Suivi et « Personnes et accords », le client choisi par défaut', () => {
       const d = { ...mockDossier, leadName: 'Salma Bennani', leadPhone: '0612345678', caseType: 'CRM_LEAD_BUY',
         parties: [{ id: 3, role: 'NOTARY', name: 'Me Alaoui', contactId: 9 }, { id: 4, role: 'BANK', name: 'Banque X' }] as any[] };
       component.dossier = d;
@@ -581,6 +581,20 @@ describe('DossierDetailComponent', () => {
       fixture.detectChanges();
       expect([component.activeTab, component.pane]).toEqual(['suivi', 'echanges']);
       calls.logRequested.set(null);
+    });
+
+    it('l’onglet s’appelle « Personnes et accords » ; un clic sur une personne dans Suivi y montre ses accords', () => {
+      expect(component.dossierTabs.find(t => t.value === 'client')?.label).toBe('Personnes et accords');
+      component.dossier = { ...mockDossier, leadName: 'Salma Bennani', leadPhone: '0612345678', caseType: 'CRM_LEAD_BUY',
+        parties: [{ id: 3, role: 'NOTARY', name: 'Me Alaoui', contactId: 9 }] as any[] };
+      component.activeTab = 'suivi';
+      component.openPersonAccords({ key: 'p3', contactId: 9, main: false });
+      expect([component.activeTab, component.selectedPerson?.name]).toEqual(['client', 'Me Alaoui']);
+      // Après l'affaire, la carte ne connaît que la fiche contact : on retrouve la personne par elle.
+      component.openPersonAccords({ key: null, contactId: 9, main: false });
+      expect(component.selectedPerson?.key).toBe('p3');
+      component.openPersonAccords({ key: null, contactId: 77, main: true });
+      expect(component.selectedPerson?.key).toBe('main');
     });
 
     it('projet et biens seulement pour un client qui cherche', () => {
