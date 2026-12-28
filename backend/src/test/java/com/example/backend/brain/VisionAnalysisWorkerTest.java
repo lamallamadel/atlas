@@ -45,6 +45,7 @@ class VisionAnalysisWorkerTest {
     @Mock private AnnonceMediaRepository mediaRepository;
     @Mock private AnnonceMediaService mediaService;
     @Mock private BrainVisionClient visionClient;
+    @Mock private RemotePhotoFetcher photoFetcher;
 
     private VisionAnalysisWorker worker;
     private Annonce annonce;
@@ -58,7 +59,8 @@ class VisionAnalysisWorkerTest {
                         mediaRepository,
                         mediaService,
                         visionClient,
-                        null);
+                        null,
+                        photoFetcher);
         annonce = new Annonce();
         annonce.setId(1L);
         annonce.setOrgId("org-1");
@@ -165,6 +167,44 @@ class VisionAnalysisWorkerTest {
         assertThat(b.getAnalysisStatus()).isEqualTo(AnnonceMedia.STATUS_DONE);
         verify(visionClient)
                 .buildProfile(eq(List.of(Map.of("room_type", "chambre"))), anyMap(), anyList());
+    }
+
+    @Test
+    void photo_par_lien_telechargee_part_en_base64() throws Exception {
+        AnnonceMedia link = media(11, AnnonceMedia.SOURCE_URL, AnnonceMedia.STATUS_PENDING);
+        when(mediaRepository.findByAnnonceIdOrderByPositionAscIdAsc(1L)).thenReturn(List.of(link));
+        when(photoFetcher.fetch(link.getExternalUrl()))
+                .thenReturn(
+                        Optional.of(
+                                new RemotePhotoFetcher.Photo(new byte[] {1, 2, 3}, "image/webp")));
+        when(visionClient.analyzePhoto(any(), any(), any(), anyMap()))
+                .thenReturn(
+                        ok(Map.of("analysis", Map.of("room_type", "salon"), "engine", "cerebras")));
+        when(visionClient.buildProfile(anyList(), anyMap(), anyList()))
+                .thenReturn(ok(Map.of("profile", Map.of())));
+
+        worker.analyze(1L);
+
+        // Le moteur reçoit l'image elle-même, plus le lien : Cerebras peut la lire
+        verify(visionClient).analyzePhoto(isNull(), eq("AQID"), eq("image/webp"), anyMap());
+        assertThat(link.getAnalysisStatus()).isEqualTo(AnnonceMedia.STATUS_DONE);
+        assertThat(link.getAnalysisEngine()).isEqualTo("cerebras");
+    }
+
+    @Test
+    void lien_vers_le_reseau_interne_refuse_sans_appel_au_brain() throws Exception {
+        AnnonceMedia link = media(11, AnnonceMedia.SOURCE_URL, AnnonceMedia.STATUS_PENDING);
+        when(mediaRepository.findByAnnonceIdOrderByPositionAscIdAsc(1L)).thenReturn(List.of(link));
+        when(photoFetcher.fetch(link.getExternalUrl()))
+                .thenThrow(
+                        new RemotePhotoFetcher.RefusedLink(
+                                "Lien de photo refusé (adresse interne)"));
+
+        worker.analyze(1L);
+
+        verify(visionClient, never()).analyzePhoto(any(), any(), any(), anyMap());
+        assertThat(link.getAnalysisStatus()).isEqualTo(AnnonceMedia.STATUS_REJECTED);
+        assertThat(link.getAnalysisError()).isEqualTo("Lien de photo refusé (adresse interne)");
     }
 
     @Test

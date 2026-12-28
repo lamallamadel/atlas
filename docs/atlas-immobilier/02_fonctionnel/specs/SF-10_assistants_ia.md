@@ -4,7 +4,7 @@
 > **Statut** : Validé (décrit le code). **Visible au lancement** (décision produit du 2026-12-14).  
 > **Source de vérité** : Oui (fonctions IA visibles par l'agence et leurs garde-fous)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-27, sur `master` au commit `bc5396f` (lecture du code, sans appel réel au modèle)  
+> **Dernière vérification** : 2026-12-28, sur `master` au commit `25829fe`, plus la branche `feat/sf10-ia` (photos par lien)  
 > **Dépendances** :  
 - `docs/adr/0009-brain-et-ml-service-en-python.md` (services brain et ml-service)  
 - `docs/adr/0006-donnees-apprentissage-issue-des-dossiers.md` (score de conversion)  
@@ -35,7 +35,7 @@ Côté modèle de langage, quatre moteurs sont câblés dans le `brain` : Cerebr
 | EX-IA-013 | Critères de recherche d'un dossier | Lit les messages du client et en tire les critères (budget en darija et en arabe compris) ; chaque critère doit s'appuyer sur une citation du message | Corrige les critères | Livré. Avec un modèle allumé, extraction par le modèle ; sinon, règles (français, darija, arabe) |
 | EX-IA-003 | Acheteurs pour un bien (appariement inversé) | Classe les dossiers acheteurs compatibles avec une annonce | Choisit à qui proposer, écarte | Livré |
 | EX-IA-004 | Biens pour un dossier | Score de compatibilité dossier ↔ biens, y compris hors marché | Propose ou non au client | Livré |
-| EX-IA-005 | Analyse des photos | Décrit les photos, propose une description | Applique la description ou non | Livré pour les photos téléversées. Cerebras refuse les photos importées par lien (il lui faut l'image elle-même) |
+| EX-IA-005 | Analyse des photos | Décrit les photos, propose une description | Applique la description ou non | Livré, photos téléversées et photos importées par lien. Une photo par lien est téléchargée par le serveur Atlas (https seulement, jamais le réseau interne, 10 Mo au plus) puis envoyée comme image : tous les moteurs la lisent. Si elle ne se télécharge pas, le lien part tel quel (OpenAI et Claude seuls le lisent) |
 | EX-IA-006 | Doublons d'annonces | Signale les annonces proches (seuil 0,85) | Fusionne, garde ou ignore | Livré |
 | EX-IA-007 | Fraude sur une annonce | Donne un indice de risque | Modère | Livré |
 | EX-IA-008 | Clauses du compromis | Met en forme les clauses ; les montants sont recalculés et vérifiés par le code | Relit et produit le document | Livré (module `closing`). Avec Cerebras, modèle `CEREBRAS_CLAUSES_MODEL` s'il est posé, sinon `CEREBRAS_MODEL` |
@@ -54,7 +54,7 @@ Côté modèle de langage, quatre moteurs sont câblés dans le `brain` : Cerebr
 | Lecture des réponses (EX-IA-002) | Marche | Citation exigée |
 | Critères de recherche (EX-IA-013) | Marche | Critère gardé seulement s'il est justifié par le texte |
 | Photos téléversées et description (EX-IA-005) | Marche | `CEREBRAS_VISION_MODEL` ou `CEREBRAS_MODEL` |
-| Photos importées par lien (EX-IA-005) | Ne marche pas | Cerebras n'accepte pas d'adresse d'image |
+| Photos importées par lien (EX-IA-005) | Marche | Téléchargées par le serveur Atlas, puis envoyées comme image |
 | Clauses du compromis (EX-IA-008) | Marche | `gpt-oss-120b` possible, 5 requêtes par minute |
 | Assistant : questions, actions proposées, suite de saisie (EX-IA-011) | Marche | Pièces jointes refusées avec le Cerebras du serveur |
 | Appariement, doublons, fraude, prochaines actions (EX-IA-003, 004, 006, 007, 009) | Marche, sans modèle de langage | Règles et embeddings locaux |
@@ -72,6 +72,7 @@ Le code réserve le Cerebras du serveur aux données fictives : Cerebras ne publ
 | R-IA-03 | Un module en observation calcule et journalise, mais n'affiche rien qui pousse l'agent à agir ; le passage en mode actif est un choix de l'agence. |
 | R-IA-04 | Le score de conversion n'est servi que si le modèle passe le contrôle de qualité de `brain/conversion/` (ADR 0006). |
 | R-IA-05 | Les moteurs de langage externes (Cerebras, Claude, OpenAI) restent coupés dans les valeurs par défaut du dépôt ; ils s'allument par l'environnement du serveur ou par le choix de l'agence (SF-29). Le Cerebras du serveur ne reçoit que des données fictives. |
+| R-IA-06 | Une photo importée par lien n'est téléchargée que depuis une adresse https publique : le serveur refuse la boucle locale, les réseaux privés et les métadonnées du cloud, à chaque redirection (3 au plus). L'image n'est pas gardée. |
 
 ## 6. API
 
@@ -94,5 +95,4 @@ Les évolutions décidées le 2026-12-21 (preuves, liste blanche des champs, jou
 
 - Quand passer `next_actions` et `conversion_score` du mode observation au mode actif : à l'ouverture, ou après quelques mois de données ?
 - Quel fournisseur pour les données réelles des agences (Cerebras reste pour le développement), avec quelles données envoyées et quel accord des agences ?
-- Faut-il que le `brain` télécharge lui-même les photos importées par lien pour que Cerebras puisse les lire ?
 - Quelles fonctions IA sont incluses dans chaque palier (SF-08) ?
