@@ -42,7 +42,8 @@ updates:
       prefix: "build"
       include: "scope"
     ignore:
-      # @angular/build 21.2.33 bloque `ng test` : les outils de build restent en 21.2.9.
+      # @angular/build bloque `ng test` (21.2.33 et 21.2.34 essayées) : les outils de build restent en 21.2.9,
+      # leurs composants à corriger sont fixés par "overrides" dans package.json.
       - dependency-name: "@angular/build"
         update-types: ["version-update:semver-minor", "version-update:semver-patch"]
       - dependency-name: "@angular/cli"
