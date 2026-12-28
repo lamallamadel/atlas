@@ -8,6 +8,7 @@
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (connexion, jetons, états)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md` (réservation de visites en ligne)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-32_atlas_meeting.md` (réunions d'équipe et salle de visio d'Atlas)  
 - `backend/.../calendar/` (`CalendarSyncService`, `GoogleCalendarProvider`, `MicrosoftCalendarProvider`)
 
 ## 1. En bref
@@ -30,7 +31,7 @@ Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son 
 
 **Inclus :** envoi des rendez-vous Atlas vers l'agenda du membre assigné ; lecture des plages occupées ; lien Meet ou Teams ; invitation du client ; retour vers Atlas d'un rendez-vous déplacé ou supprimé dans l'agenda ; choix de l'agenda cible quand le compte en a plusieurs.
 
-**Exclu :** import dans Atlas des événements personnels (seules les plages occupées sont lues, sans titre ni invités) ; agenda partagé de l'agence (à rediscuter après la vague C) ; Zoom.
+**Exclu :** import dans Atlas des événements personnels (seules les plages occupées sont lues, sans titre ni invités) ; agenda partagé de l'agence (à rediscuter après la vague C) ; Zoom ; réunions d'équipe, qui ont leur salle dans Atlas (SF-32). Meet et Teams restent la visio des rendez-vous avec un client.
 
 ## 4. Exigences et parcours
 

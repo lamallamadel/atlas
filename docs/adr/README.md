@@ -24,3 +24,4 @@ ADR 0008 à 0013 sont rétroactifs : ils écrivent, le 2026-12-14, des choix dé
 | [0013](0013-whatsapp-cloud-api-et-twilio.md) | Messagerie : WhatsApp Cloud API de Meta, SMS et appels par Twilio | Accepté (rétroactif) |
 | [0014](0014-modele-de-conversion-dans-brain.md) | Le modèle de conversion rejoint brain, ml-service est retiré | Accepté |
 | [0015](0015-modele-client-compte-opportunite.md) | Client, compte et opportunité : le dossier devient une enveloppe | Accepté |
+| [0016](0016-visio-livekit-hebergee.md) | La visio des réunions d'équipe passe par un serveur LiveKit à nous | Accepté pour le principe, à construire |

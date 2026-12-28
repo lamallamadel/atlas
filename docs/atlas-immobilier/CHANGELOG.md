@@ -1,3 +1,11 @@
+# Changelog — atlas-meeting-conception-2026-12-28
+
+**Atlas Meeting est conçu, pas encore construit** (SF-32, ADR 0016).
+
+- Maquette cliquable des six écrans et composants du design system pour la salle (`ds-call-stage`, `ds-participant-tile`, `ds-call-control`), avec leurs stories.
+- Spécification SF-32, choix d'un serveur LiveKit hébergé par nous, plan d'implémentation en six lots.
+- Couleurs des maquettes de `frontend/design-system-source` réalignées sur celles de l'application.
+
 # Changelog — ia-sf27-2026-12-28
 
 **L'IA est coupée tant que l'administrateur de l'agence ne l'a pas acceptée, et elle justifie ce qu'elle propose** (SF-27, V253 à V256).

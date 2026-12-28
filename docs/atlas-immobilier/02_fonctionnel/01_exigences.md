@@ -50,6 +50,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Comptabilité de l'agence (Odoo, puis Hisab) | CPT | SF-25 | Won't au lancement : fin juillet à fin octobre 2027, pilote fin octobre (revu le 2026-12-24, D-CPT-13) | EX-CPT-001 à 022 | — |
 | Qualité des données (import simulé, doublons, consentement) | QDD | SF-31 | Must pour le lot 1, avant le lancement (décidé le 2026-12-25, CH-020) ; corbeille et fusion après, d'avril à mai 2027 | EX-QDD-001 à 042 | Tout |
 | Passeport du bien (preuves datées, comparateur) | PAS | SF-30 | Won't au lancement : mi-juin à mi-juillet 2027, puis 14 jours réservés aux agences (décidé le 2026-12-24) ; les badges actuels restent au lancement | EX-PAS-001 à 025 | Tout |
+| Atlas Meeting (réunions d'équipe, absences, visio) | MTG | SF-32 | Won't au lancement (proposé, CH-021) | EX-MTG-001 à 053 | Tout ; décisions D-MTG-05 à 09 |
 | Signature qualifiée par prestataire (Q7) | MAN | SF-07 | Won't | EX-MAN-011 | — |
 
 ## 3. Ce qui reste à faire avant le lancement
