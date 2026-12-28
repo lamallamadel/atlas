@@ -1,7 +1,7 @@
 # SF-32 Atlas Meeting : l'équipe planifie ses réunions, se voit en visio et garde les décisions, sans quitter Atlas
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Maquette et composants visuels faits le 2026-12-28 ; aucun code du module.  
+> **Statut** : Brouillon. Maquette, composants visuels et lot 1 (API des absences et des réunions) faits le 2026-12-28 ; aucun écran.  
 > **Source de vérité** : Oui (réunions d'équipe, absences des membres, salle de visio)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-28, commit `47c49a2`  
@@ -20,7 +20,7 @@ Une agence fait son point d'équipe hors d'Atlas : la réunion n'est dans aucun 
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Maquette, composants du design system | Fait le 2026-12-28 |
-| 1 | Absences et réunions : données, API, droits, notifications | À faire |
+| 1 | Absences et réunions : données, API, droits, notifications | Fait le 2026-12-28 |
 | 2 | Écrans liste, planification, absences ; agenda et créneaux occupés | À faire |
 | 3 | Serveur de visio, jetons, présences | À faire, dépend d'un serveur à commander |
 | 4 | Entrée et salle | À faire |
@@ -77,7 +77,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | EX-MTG-010 | Tout membre doit pouvoir créer une réunion avec des membres actifs de son agence ; il en est l'hôte et le premier participant. | 1 |
 | EX-MTG-011 | Un collègue absent ou occupé doit être signalé avant l'envoi, sans dire pourquoi à qui n'a pas le droit de le lire, et sans bloquer. | 1 |
 | EX-MTG-012 | L'hôte et la direction doivent pouvoir modifier et annuler une réunion prévue ; les participants sont prévenus. Un nouvel horaire remet leurs réponses « en attente ». | 1 |
-| EX-MTG-013 | Un invité doit pouvoir décliner puis accepter de nouveau, jusqu'au début. | 1 |
+| EX-MTG-013 | Un invité doit pouvoir décliner puis accepter de nouveau, tant que la réunion n'est ni terminée ni annulée. | 1 |
 | EX-MTG-014 | La réunion doit occuper le créneau de chaque participant qui n'a pas décliné : ni visite en ligne, ni nouveau rendez-vous. Décliner ou annuler le libère. | 2 |
 | EX-MTG-015 | Un membre non invité doit lire seulement « Occupé » dans l'agenda d'un collègue ; un participant y lit le titre et ouvre la réunion. | 2 |
 | EX-MTG-016 | L'onglet « À venir » doit montrer d'abord la réunion en cours, puis les suivantes par date ; « Passées », les plus récentes d'abord. | 2 |
@@ -198,11 +198,11 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | GET | `/api/v1/meetings?view=UPCOMING\|PAST&page&size` | Membre | 200, page de 50 au plus ; `videoReady` |
 | GET | `/api/v1/meetings/{id}` | Participant, direction | 200, avec les droits du lecteur (`canEdit`, `canEnter`, `canNote`) ; 404 |
 | GET | `/api/v1/meetings/availability?start&end&except` | Membre | 200 `[{userId, state}]`, `state` = `FREE`, `BUSY` ou `ABSENT` |
-| POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_LINK` |
+| POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_AGENDA` (50 points au plus, 200 caractères), `MEETING_LINK` |
 | POST | `/api/v1/meetings/instant` | Membre | 201, réunion de 30 minutes ouverte tout de suite |
 | PUT | `/api/v1/meetings/{id}` | Hôte, direction | 200 ; mêmes 400 ; 403 `MEETING_NOT_HOST` ; 409 `MEETING_CLOSED` |
 | POST | `/api/v1/meetings/{id}/cancel` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED` |
-| PUT | `/api/v1/meetings/{id}/reply` | Invité | 200 ; 400 pour l'hôte ; 409 `MEETING_CLOSED` |
+| PUT | `/api/v1/meetings/{id}/reply` | Invité | 200 ; 400 `MEETING_REPLY` (hôte, réponse inconnue) ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_CLOSED` |
 | POST | `/api/v1/meetings/join` `{code}` | Membre | 200 `{id}` ; 404 `MEETING_CODE_UNKNOWN` ; 429 `MEETING_CODE_TRIES` |
 | POST | `/api/v1/meetings/{id}/room` | Invité | 200 `{url, token, participants}` ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_ROOM_CLOSED` ; 503 `VIDEO_UNAVAILABLE` |
 | POST | `/api/v1/meetings/{id}/end` | Hôte, direction | 200 ; 403 ; 409 |

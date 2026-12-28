@@ -387,7 +387,7 @@ Exemples:
 - `VAT_RATE` : `0`, `7`, `10`, `14`, `20` (en pourcentage).
 - Rôle proposé : `ACCOUNTANT` (comptable de l'agence, D-CPT-12).
 
-## 11 quater) Atlas Meeting (TO-BE, SF-32)
+## 11 quater) Atlas Meeting (SF-32 ; codes en base depuis V257)
 
 - Module : `module.meeting`, coupé par défaut.
 - `MEETING_STATUS` : `PLANNED`, `LIVE`, `ENDED`, `CANCELLED`.

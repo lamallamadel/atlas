@@ -384,6 +384,31 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void aMeetingKeepsItsHostAndItsEnd() {
+        jdbc.update(
+                "INSERT INTO meeting (org_id, title, start_time, end_time, status, host_id,"
+                        + " join_code, room_key, created_at, updated_at) VALUES (?, 'Point',"
+                        + " TIMESTAMP '2027-04-07 10:00:00', TIMESTAMP '2027-04-07 11:00:00',"
+                        + " 'PLANNED', 'hote', 'ABCD-2345', 'cle', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG);
+        Long id = jdbc.queryForObject("SELECT id FROM meeting WHERE room_key = 'cle'", Long.class);
+        assertThat(violated()).contains("reunion-hote-participant");
+        jdbc.update(
+                "INSERT INTO meeting_participant (org_id, meeting_id, user_id, reply, created_at,"
+                        + " updated_at) VALUES (?, ?, 'hote', 'ACCEPTED', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG,
+                id);
+        assertThat(violated()).doesNotContain("reunion-hote-participant", "reunion-terminee-datee");
+
+        jdbc.update("UPDATE meeting SET status = 'ENDED' WHERE id = ?", id);
+        assertThat(violated()).contains("reunion-terminee-datee");
+        jdbc.update("UPDATE meeting SET ended_at = CURRENT_TIMESTAMP WHERE id = ?", id);
+        assertThat(violated()).doesNotContain("reunion-terminee-datee");
+    }
+
+    @Test
     void statusCodeOutsideTheWorkflowOrBadlyProjected() {
         Dossier outside = dossier(DossierStatus.QUALIFIED);
         jdbc.update(

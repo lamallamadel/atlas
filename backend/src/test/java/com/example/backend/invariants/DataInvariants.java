@@ -162,7 +162,19 @@ public final class DataInvariants {
                                     + " de la même agence que son application (SF-28, EX-OAU-004)",
                             "SELECT g.id FROM oauth_grant g JOIN oauth_app a ON a.id = g.app_id"
                                     + " WHERE (a.status = 'DELETED' AND g.revoked_at IS NULL)"
-                                    + " OR g.org_id <> a.org_id"));
+                                    + " OR g.org_id <> a.org_id"),
+                    new Rule(
+                            "reunion-terminee-datee",
+                            "une réunion terminée porte son heure de fin, une autre n'en a pas"
+                                    + " (SF-32)",
+                            "SELECT id FROM meeting WHERE (status = 'ENDED' AND ended_at IS NULL)"
+                                    + " OR (status <> 'ENDED' AND ended_at IS NOT NULL)"),
+                    new Rule(
+                            "reunion-hote-participant",
+                            "l'hôte d'une réunion en est toujours participant (SF-32, R-MTG-01)",
+                            "SELECT m.id FROM meeting m WHERE NOT EXISTS (SELECT 1 FROM"
+                                    + " meeting_participant p WHERE p.meeting_id = m.id AND"
+                                    + " p.user_id = m.host_id)"));
 
     private final JdbcTemplate jdbc;
 

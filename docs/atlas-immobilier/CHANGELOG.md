@@ -1,8 +1,9 @@
 # Changelog — atlas-meeting-conception-2026-12-28
 
-**Atlas Meeting est conçu, pas encore construit** (SF-32, ADR 0016).
+**Atlas Meeting est conçu ; seul son premier lot est construit** (SF-32, ADR 0016).
 
 - Maquette cliquable des six écrans et composants du design system pour la salle (`ds-call-stage`, `ds-participant-tile`, `ds-call-control`), avec leurs stories.
+- Lot 1 : absences des membres et réunions d'équipe côté serveur (tables V257, routes `/api/v1/absences` et `/api/v1/meetings`), sans écran ; module `module.meeting` coupé par défaut.
 - Spécification SF-32, choix d'un serveur LiveKit hébergé par nous, plan d'implémentation en six lots.
 - Couleurs des maquettes de `frontend/design-system-source` réalignées sur celles de l'application.
 
