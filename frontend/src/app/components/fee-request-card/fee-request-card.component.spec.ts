@@ -5,23 +5,9 @@ import { provideRouter } from '@angular/router';
 import { FeeRequestCardComponent } from './fee-request-card.component';
 import { AuthService } from '../../services/auth.service';
 import type { FeeRequest } from '../../services/accounting-api.service';
+import { feeRequest } from './fee-request.fixture';
 
 const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
-
-export function feeRequest(extra: Partial<FeeRequest> = {}): FeeRequest {
-  return {
-    id: 7, atlasRef: 'AT-ORG-7', title: 'Demande n° AT-ORG-7', notice: 'Demande de facture, ne vaut pas facture',
-    dossierId: 3, mandateId: null, kind: 'INVOICE', creditedRequestId: null, status: 'DRAFT', payer: null, sharePercent: null,
-    salePriceCents: null,
-    billingParty: { id: 1, kind: 'COMPANY', legalName: 'Société Revue SARL', addressLine: null, city: null, country: 'MA', ice: '001234567000089',
-      taxId: null, rcNumber: null, rcCourt: null, email: null, phone: null, invoiceable: true },
-    lines: [{ id: 70, position: 1, label: 'Honoraires de vente', feeKind: 'SALE_COMMISSION', quantity: 1, unitHtCents: 1_000_000, tvaRate: 20,
-      totalHtCents: 1_000_000, totalTvaCents: 200_000, totalTtcCents: 1_200_000, creditedLineId: null }],
-    totalHtCents: 1_000_000, totalTvaCents: 200_000, totalTtcCents: 1_200_000, paidCents: 0, creditedCents: 0, remainingCents: 1_200_000,
-    reason: null, legalNumber: null, issuedAt: null, validatedAt: null, cancelReason: null, payments: [],
-    ...extra,
-  };
-}
 
 describe('Demande de facture d’honoraires', () => {
   let http: HttpTestingController;
