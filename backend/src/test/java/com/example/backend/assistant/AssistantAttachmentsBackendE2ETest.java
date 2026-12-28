@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.assistant.AssistantBrainClient.Attachment;
 import com.example.backend.assistant.AssistantBrainClient.Message;
 import com.example.backend.assistant.AssistantBrainClient.TurnRequest;
@@ -43,12 +44,14 @@ class AssistantAttachmentsBackendE2ETest extends BaseBackendE2ETest {
     private static final String MESSAGES = "/api/v1/assistant/messages";
 
     @MockitoBean private AssistantBrainClient brain;
+    @Autowired private AgencyStates agencies;
     @Autowired private JdbcTemplate jdbc;
 
     private final List<TurnRequest> seen = new ArrayList<>();
 
     @BeforeEach
     void model() {
+        agencies.aiOn(A);
         seen.clear();
         when(brain.turn(any()))
                 .thenAnswer(

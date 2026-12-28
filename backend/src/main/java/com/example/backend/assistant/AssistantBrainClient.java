@@ -2,6 +2,7 @@ package com.example.backend.assistant;
 
 import com.example.backend.llm.LlmBrainHeaders;
 import com.example.backend.util.TenantContext;
+import com.example.backend.ai.AiFunction;
 import com.example.backend.brain.BrainProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -121,7 +122,10 @@ public class AssistantBrainClient {
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-API-Key", properties.getAssistant().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
+            if (!llmHeaders.apply(
+                    headers, TenantContext.getOrgId(), AiFunction.SUGGESTION, List.of("question"))) {
+                return Optional.empty();
+            }
             CompleteResponse r =
                     quick.postForObject(
                             properties.getAssistant().getBaseUrl() + "/api/assistant/complete",
@@ -134,13 +138,28 @@ public class AssistantBrainClient {
         }
     }
 
+    /** Ce qui part au modèle, par nom : question, outils lus, pièces jointes. */
+    static List<String> sent(TurnRequest request) {
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(List.of("question"));
+        for (Message m : request.messages()) {
+            if (m.toolCalls() != null) {
+                m.toolCalls().forEach(c -> names.add(c.name().replaceAll("[^a-z_]", "")));
+            }
+            if (m.attachments() != null) {
+                names.add("pieces_jointes");
+            }
+        }
+        return List.copyOf(names);
+    }
+
     public Optional<TurnResponse> turn(TurnRequest request) {
         for (int attempt = 1; ; attempt++) {
             try {
                 HttpHeaders headers = new HttpHeaders();
                 headers.set("X-API-Key", properties.getAssistant().getApiKey());
                 headers.setContentType(MediaType.APPLICATION_JSON);
-                llmHeaders.apply(headers, TenantContext.getOrgId());
+                llmHeaders.apply(
+                        headers, TenantContext.getOrgId(), AiFunction.ASSISTANT, sent(request));
                 TurnResponse r =
                         rest.postForObject(
                                 properties.getAssistant().getBaseUrl() + "/api/assistant/turn",

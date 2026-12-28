@@ -1,8 +1,14 @@
 package com.example.backend.closing;
 
+import com.example.backend.ai.KnownNames;
+import com.example.backend.ai.NameMask;
 import com.example.backend.brain.BrainClientService;
+import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.PartiePrenanteEntity;
+import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.PartiePrenanteRepository;
 import com.example.backend.util.TenantContext;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -35,14 +41,23 @@ public class CompromisClauseService {
     private final CompromisClauseRepository clauses;
     private final DossierRepository dossiers;
     private final BrainClientService brain;
+    private final PartiePrenanteRepository parties;
+    private final AnnonceRepository annonces;
+    private final KnownNames knownNames;
 
     public CompromisClauseService(
             CompromisClauseRepository clauses,
             DossierRepository dossiers,
-            BrainClientService brain) {
+            BrainClientService brain,
+            PartiePrenanteRepository parties,
+            AnnonceRepository annonces,
+            KnownNames knownNames) {
         this.clauses = clauses;
         this.dossiers = dossiers;
         this.brain = brain;
+        this.parties = parties;
+        this.annonces = annonces;
+        this.knownNames = knownNames;
     }
 
     /**
@@ -88,8 +103,9 @@ public class CompromisClauseService {
             throw bad("Les points convenus dépassent " + MAX_POINTS + " caractères.");
         }
         Dossier d = dossier(dossierId);
+        NameMask mask = mask(d, points);
         BrainClientService.DraftedClauses drafted =
-                brain.draftClauses(points, context(d))
+                brain.draftClauses(mask.mask(points), context(d))
                         .orElseThrow(
                                 () ->
                                         new ResponseStatusException(
@@ -99,7 +115,7 @@ public class CompromisClauseService {
         Set<String> known = numbers(points);
         List<Suggestion> out = new ArrayList<>();
         for (String c : drafted.clauses()) {
-            String text = c == null ? "" : c.strip();
+            String text = c == null ? "" : mask.unmask(c).strip();
             if (text.isEmpty()) {
                 continue;
             }
@@ -193,6 +209,28 @@ public class CompromisClauseService {
             parts.add(cur.toString());
         }
         return parts;
+    }
+
+    /** Parties et adresse du bien : le modèle rédige avec « [acheteur A] », jamais leur nom. */
+    private NameMask mask(Dossier d, String points) {
+        NameMask mask = NameMask.lettered();
+        for (PartiePrenanteEntity p : parties.findByDossierId(d.getId())) {
+            String kind =
+                    switch (p.getRole()) {
+                        case BUYER, TENANT -> "acheteur";
+                        case OWNER, SELLER, LANDLORD -> "vendeur";
+                        default -> NameMask.CLIENT;
+                    };
+            mask.register(p.getName(), kind);
+        }
+        mask.register(d.getLeadName(), NameMask.CLIENT);
+        if (d.getAnnonceId() != null) {
+            annonces.findById(d.getAnnonceId())
+                    .map(Annonce::getAddress)
+                    .ifPresent(a -> mask.register(a, "bien"));
+        }
+        knownNames.addTo(mask, List.of(points));
+        return mask;
     }
 
     private static String context(Dossier d) {

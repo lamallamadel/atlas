@@ -14,6 +14,7 @@ import com.example.backend.assistant.AssistantBrainClient.TurnRequest;
 import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierStatus;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
@@ -46,6 +47,7 @@ class AssistantHomeBackendE2ETest extends BaseBackendE2ETest {
     private static final String SKILLS = "/api/v1/assistant/skills";
 
     @MockitoBean private AssistantBrainClient brain;
+    @Autowired private AgencyStates agencies;
     @Autowired private BackendE2ETestDataBuilder data;
     @Autowired private JdbcTemplate jdbc;
     @PersistenceContext private EntityManager em;
@@ -58,6 +60,8 @@ class AssistantHomeBackendE2ETest extends BaseBackendE2ETest {
 
     @BeforeEach
     void seed() {
+        agencies.aiOn(A);
+        agencies.aiOn(B);
         late =
                 data.dossierBuilder()
                         .withOrgId(A)
@@ -254,8 +258,8 @@ class AssistantHomeBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer.consulted[0]").value("vos relances"));
         assertThat(lastToolResult())
-                .contains("Karim Idrissi", "/pro/dossiers/" + late.getId())
-                .doesNotContain("Client de Omar", "Client de B", "Youssef Tazi");
+                .contains("[client 1]", "/pro/dossiers/" + late.getId())
+                .doesNotContain("Karim Idrissi", "Client de Omar", "Client de B", "Youssef Tazi");
     }
 
     @Test

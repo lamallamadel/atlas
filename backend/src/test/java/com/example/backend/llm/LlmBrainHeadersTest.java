@@ -1,5 +1,7 @@
 package com.example.backend.llm;
 
+import com.example.backend.ai.AiFunction;
+import com.example.backend.ai.AiSettings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -18,11 +20,11 @@ class LlmBrainHeadersTest {
 
     @Test
     void headersSentWhenAgencyHasProvider() {
-        when(resolver.resolve("ORG-A"))
+        when(resolver.resolve(any(), any()))
                 .thenReturn(Optional.of(new LlmSelection(LlmProvider.OPENAI, "gpt-x", null, "sk-agency", true)));
         HttpHeaders headers = new HttpHeaders();
 
-        new LlmBrainHeaders(resolver, null).apply(headers, "ORG-A");
+        headers(resolver).apply(headers, "ORG-A", AiFunction.ASSISTANT, java.util.List.of());
 
         assertThat(headers.getFirst("X-LLM-Provider")).isEqualTo("openai");
         assertThat(headers.getFirst("X-LLM-Model")).isEqualTo("gpt-x");
@@ -32,11 +34,21 @@ class LlmBrainHeadersTest {
 
     @Test
     void noHeadersWhenNoSelection() {
-        when(resolver.resolve(any())).thenReturn(Optional.empty());
+        when(resolver.resolve(any(), any())).thenReturn(Optional.empty());
         HttpHeaders headers = new HttpHeaders();
 
-        new LlmBrainHeaders(resolver, null).apply(headers, "ORG-A");
+        headers(resolver).apply(headers, "ORG-A", AiFunction.ASSISTANT, java.util.List.of());
 
-        assertThat(headers.toSingleValueMap().keySet().stream().filter(k -> k.startsWith("X-LLM-")).toList()).isEmpty();
+        assertThat(headers.getFirst("X-LLM-Allowed")).isEqualTo("1");
+        assertThat(headers.getFirst("X-LLM-Provider")).isNull();
+    }
+
+    private static LlmBrainHeaders headers(LlmProviderResolver resolver) {
+        AiSettings settings = org.mockito.Mockito.mock(AiSettings.class);
+        when(settings.of("ORG-A"))
+                .thenReturn(
+                        new AiSettings.State(
+                                true, AiSettings.Region.STANDARD, false, java.util.Set.of(), null));
+        return new LlmBrainHeaders(resolver, null, settings, null);
     }
 }

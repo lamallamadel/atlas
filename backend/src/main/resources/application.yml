@@ -185,6 +185,10 @@ atlas:
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
   features:
     off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat}
+  # SF-27 : version publiée de l'annexe IA du contrat. Vide = aucune agence ne peut allumer l'IA
+  # (en production tant que le juriste n'a pas remis le texte).
+  ai:
+    annex-version: ${ATLAS_AI_ANNEX_VERSION:}
   # Rapports programmés (page Rapports) : adresse d'expéditeur, acceptée par le serveur MAIL_HOST.
   reports:
     mail-from: ${ATLAS_REPORTS_MAIL_FROM:${MAIL_USERNAME:}}

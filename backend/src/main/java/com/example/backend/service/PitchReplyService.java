@@ -2,6 +2,7 @@ package com.example.backend.service;
 
 import com.example.backend.agenda.AgendaConflicts;
 import com.example.backend.agenda.AgendaRules;
+import com.example.backend.ai.NameMask;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
@@ -175,7 +176,11 @@ public class PitchReplyService {
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("message", content.length() > 4000 ? content.substring(0, 4000) : content);
+        NameMask mask = NameMask.lettered();
+        mask.register(dossier.getLeadName(), NameMask.CLIENT);
+        body.put(
+                "message",
+                mask.mask(content.length() > 4000 ? content.substring(0, 4000) : content));
         body.put("recu_le", at.truncatedTo(ChronoUnit.SECONDS).toString());
         body.put("titre_bien", annonce.getTitle());
         Optional<Map<String, Object>> analysed = brainClientService.analyseReply(body);

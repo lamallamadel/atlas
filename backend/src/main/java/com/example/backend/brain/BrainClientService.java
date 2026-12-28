@@ -1,7 +1,6 @@
 package com.example.backend.brain;
 
-import com.example.backend.llm.LlmBrainHeaders;
-import com.example.backend.util.TenantContext;
+import com.example.backend.ai.AiFunction;
 import com.example.backend.brain.dto.BienScoreRequest;
 import com.example.backend.brain.dto.BienScoreResponse;
 import com.example.backend.brain.dto.ContractGenerateRequest;
@@ -16,6 +15,8 @@ import com.example.backend.brain.dto.NegoRequest;
 import com.example.backend.brain.dto.NegoResponse;
 import com.example.backend.brain.dto.ProposalRequest;
 import com.example.backend.brain.dto.ProposalResponse;
+import com.example.backend.llm.LlmBrainHeaders;
+import com.example.backend.util.TenantContext;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -131,6 +132,17 @@ public class BrainClientService {
         }
     }
 
+    /** Sources des textes lus (notes, whatsapp…), pour le journal. */
+    private static List<String> sources(Map<String, Object> body) {
+        return body.get("textes") instanceof List<?> l
+                ? l.stream()
+                        .filter(Map.class::isInstance)
+                        .map(t -> String.valueOf(((Map<?, ?>) t).get("source")))
+                        .distinct()
+                        .toList()
+                : List.of();
+    }
+
     /**
      * Critères de recherche extraits de textes du client (notes, messages). Corps : {@code
      * {"textes": [{"source": ..., "texte": ...}]}}. Réponse : {@code criteres}, {@code preuves},
@@ -142,7 +154,8 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
+            llmHeaders.apply(
+                    headers, TenantContext.getOrgId(), AiFunction.CRITERIA, sources(body));
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/extraire-criteres",
@@ -185,7 +198,8 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
+            llmHeaders.apply(
+                    headers, TenantContext.getOrgId(), AiFunction.REPLY, List.of("message", "titre_bien"));
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/reponse",
@@ -205,7 +219,8 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
+            llmHeaders.apply(
+                    headers, TenantContext.getOrgId(), AiFunction.PITCH, List.copyOf(body.keySet()));
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/proposition",
@@ -281,7 +296,8 @@ public class BrainClientService {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
-            llmHeaders.apply(headers, TenantContext.getOrgId());
+            llmHeaders.apply(
+                    headers, TenantContext.getOrgId(), AiFunction.CLAUSES, List.of());
             ResponseEntity<java.util.Map> response =
                     restTemplate.exchange(
                             properties.getClauses().getBaseUrl() + "/api/document/capabilities",
@@ -305,7 +321,8 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(headers, TenantContext.getOrgId());
+            llmHeaders.apply(
+                    headers, TenantContext.getOrgId(), AiFunction.CLAUSES, List.of("points", "type_dossier"));
             java.util.Map<String, Object> body = new java.util.HashMap<>();
             body.put("points", points);
             body.put("context", context);

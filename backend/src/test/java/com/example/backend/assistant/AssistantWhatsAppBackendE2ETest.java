@@ -19,6 +19,7 @@ import com.example.backend.entity.WhatsAppProviderConfig;
 import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.WhatsAppMessageProcessingService;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
@@ -56,6 +57,7 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
     private static final String NADIA_PHONE = "212612345678";
 
     @MockitoBean private AssistantBrainClient brain;
+    @Autowired private AgencyStates agencies;
     @Autowired private BackendE2ETestDataBuilder data;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private WhatsAppProviderConfigRepository configs;
@@ -68,6 +70,8 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
 
     @BeforeEach
     void setUp() {
+        agencies.aiOn(A);
+        agencies.aiOn(B);
         whatsApp.runInline();
     }
 
@@ -247,7 +251,8 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
 
         String toolResult = seen.get(1).messages().getLast().content();
         assertThat(toolResult)
-                .contains("Karim Idrissi")
+                .contains("/pro/dossiers/" + own.getId())
+                .doesNotContain("Karim")
                 .doesNotContain("Bennani")
                 .doesNotContain("de B");
         List<Map<String, Object>> sent = sentTo(A, "+" + NADIA_PHONE);

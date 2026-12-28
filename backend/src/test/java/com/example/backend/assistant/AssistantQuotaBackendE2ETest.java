@@ -8,10 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
@@ -24,7 +26,13 @@ class AssistantQuotaBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String A = "ORG-QUOTA-A";
 
+    @org.springframework.beans.factory.annotation.Autowired private AgencyStates agencies;
     @MockitoBean private AssistantBrainClient brain;
+
+    @BeforeEach
+    void aiOn() {
+        agencies.aiOn(A);
+    }
 
     @Test
     void theThirdMessageOfTheMonthIsRefusedWhenTheLimitIsTwo() throws Exception {

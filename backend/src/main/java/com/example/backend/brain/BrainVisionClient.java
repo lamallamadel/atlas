@@ -1,5 +1,6 @@
 package com.example.backend.brain;
 
+import com.example.backend.ai.AiFunction;
 import com.example.backend.llm.LlmBrainHeaders;
 import com.example.backend.util.TenantContext;
 import java.time.Duration;
@@ -49,6 +50,10 @@ public class BrainVisionClient {
             return new Result(outcome, null, error);
         }
     }
+
+    /** Montré à l'agent sur la photo. */
+    static final String PHOTOS_OFF =
+            "L'analyse des photos par l'IA est coupée dans les réglages de l'agence.";
 
     private final BrainProperties properties;
     private final RestTemplate restTemplate;
@@ -120,7 +125,17 @@ public class BrainVisionClient {
         HttpHeaders headers = new HttpHeaders();
         headers.set(API_KEY_HEADER, cfg.getApiKey());
         headers.setContentType(MediaType.APPLICATION_JSON);
-        llmHeaders.apply(headers, TenantContext.getOrgId());
+        boolean photo = "/api/vision/analyze".equals(path);
+        boolean allowed =
+                llmHeaders.apply(
+                        headers,
+                        TenantContext.getOrgId(),
+                        photo ? AiFunction.PHOTOS : AiFunction.DESCRIPTION,
+                        List.copyOf(body.keySet()));
+        if (photo && !allowed) {
+            // Rien ne part : ni la photo, ni son adresse.
+            return Result.failure(Outcome.UNAVAILABLE, PHOTOS_OFF);
+        }
         try {
             Map<String, Object> response =
                     restTemplate

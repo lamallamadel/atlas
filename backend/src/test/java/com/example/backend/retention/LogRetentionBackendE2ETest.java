@@ -75,6 +75,10 @@ class LogRetentionBackendE2ETest extends BaseBackendE2ETest {
                 org,
                 org,
                 Date.valueOf(at.toLocalDate()));
+        db.update(
+                "INSERT INTO ai_call_log (org_id, function_code, provider, tokens_in, tokens_out, duration_ms, calls, succeeded, created_at) VALUES (?, 'ASSISTANT', 'anthropic', 1, 1, 1, 1, TRUE, ?)",
+                org,
+                when);
     }
 
     private int count(String table, String org) {

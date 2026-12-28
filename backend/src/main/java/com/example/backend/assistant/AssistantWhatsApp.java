@@ -721,6 +721,9 @@ public class AssistantWhatsApp {
         if (e.getStatusCode().value() == 429 || code.equals("ASSISTANT_QUOTA_REACHED")) {
             return "Votre agence a utilisé tous les messages d'Atlas IA de ce mois.";
         }
+        if (code.equals("AI_DISABLED")) {
+            return "L'IA est coupée pour votre agence. Votre administrateur peut l'allumer dans Paramètres, MCP et IA.";
+        }
         if (e.getStatusCode().value() == 503) {
             return "Atlas IA ne répond pas pour le moment. Réessayez dans un instant.";
         }

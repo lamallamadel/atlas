@@ -20,6 +20,7 @@ MAX_WORDS = 14
 SYSTEM = """Tu complètes la question qu'un agent immobilier tape dans l'assistant de son CRM (Atlas, au Maroc).
 Donne seulement la suite du texte, sans répéter ce qui est déjà tapé, en français, 14 mots au plus.
 Pas de nom de client, de prix, de date ou d'adresse que le texte ne contient pas déjà.
+Un repère comme [client 1] remplace un nom : garde-le tel quel.
 Si aucune suite utile ne vient, réponds par un texte vide."""
 
 

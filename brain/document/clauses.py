@@ -17,7 +17,8 @@ SYSTEM = (
     "fait, montant, date, délai, nom, banque, pourcentage ni condition qui ne figure pas dans les "
     "points ; ne cite aucun article de loi ; si un point est ambigu ou incomplet, écris "
     "« [à préciser] » à l'endroit du manque ; n'écris ni titre ni numérotation ; pas de formule de "
-    "politesse. Réponds uniquement avec le JSON demandé."
+    "politesse ; un repère comme « [acheteur A] » ou « [vendeur A] » remplace un nom : recopie-le tel "
+    "quel, crochets compris. Réponds uniquement avec le JSON demandé."
 )
 
 SCHEMA = {

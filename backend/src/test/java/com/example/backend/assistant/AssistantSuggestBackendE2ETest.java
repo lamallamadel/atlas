@@ -14,6 +14,7 @@ import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
 import com.example.backend.entity.Dossier;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -41,6 +42,7 @@ class AssistantSuggestBackendE2ETest extends BaseBackendE2ETest {
     private static final String SUGGEST = "/api/v1/assistant/suggest";
 
     @MockitoBean private AssistantBrainClient brain;
+    @Autowired private AgencyStates agencies;
     @Autowired private BackendE2ETestDataBuilder data;
     @PersistenceContext private EntityManager em;
 
@@ -48,6 +50,8 @@ class AssistantSuggestBackendE2ETest extends BaseBackendE2ETest {
 
     @BeforeEach
     void seed() {
+        agencies.aiOn(A);
+        agencies.aiOn(B);
         data.dossierBuilder().withOrgId(A).withLeadName("Karim Idrissi").persist();
         ofB = data.dossierBuilder().withOrgId(B).withLeadName("Karla Bennis").persist();
         em.flush();

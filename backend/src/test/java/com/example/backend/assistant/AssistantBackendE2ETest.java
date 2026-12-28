@@ -60,6 +60,8 @@ class AssistantBackendE2ETest extends BaseBackendE2ETest {
 
     @BeforeEach
     void seed() {
+        agencies.aiOn(A);
+        agencies.aiOn(B);
         alamiOfA = data.dossierBuilder().withOrgId(A).withLeadName("Ahmed Alami").persist();
         secretOfB = data.dossierBuilder().withOrgId(B).withLeadName("Client secret de B").persist();
         em.flush();
@@ -126,7 +128,11 @@ class AssistantBackendE2ETest extends BaseBackendE2ETest {
                                 .value(org.hamcrest.Matchers.startsWith("Ahmed Alami attend")))
                 .andExpect(jsonPath("$.answer.consulted[0]").value("vos dossiers"));
 
-        assertThat(toolResult(1)).contains("Ahmed Alami").doesNotContain("Client secret de B");
+        // Le nom reste chez Atlas (SF-27, A7) : le modèle lit un repère.
+        assertThat(toolResult(1))
+                .contains("[client 1]")
+                .doesNotContain("Alami")
+                .doesNotContain("Client secret de B");
         assertThat(seen.get(0).context()).contains("heure du Maroc").contains("agent");
         assertThat(seen.get(1).messages())
                 .extracting(Message::role)
@@ -150,7 +156,8 @@ class AssistantBackendE2ETest extends BaseBackendE2ETest {
         send(as(post(MESSAGES), A, "nadia", "AGENT"), Map.of("text", "Lis le dossier d'Ahmed"))
                 .andExpect(status().isOk());
         assertThat(toolResult(1))
-                .contains("Ahmed Alami")
+                .contains("[client 1]")
+                .doesNotContain("Alami")
                 .contains("/pro/dossiers/" + alamiOfA.getId());
     }
 
@@ -287,7 +294,7 @@ class AssistantBackendE2ETest extends BaseBackendE2ETest {
                                 "page",
                                 Map.of("type", "dossier", "id", secretOfB.getId())))
                 .andReturn();
-        assertThat(seen.get(0).context()).contains("Ahmed Alami");
+        assertThat(seen.get(0).context()).contains("[client 1]").doesNotContain("Alami");
     }
 
     @Test
@@ -341,5 +348,100 @@ class AssistantBackendE2ETest extends BaseBackendE2ETest {
         assertThat(embed)
                 .as("lecture d'un tableau : pas bloquée par l'abonnement")
                 .isNotEqualTo(402);
+    }
+
+    /** SF-27 A7 : question, historique, outil, carte et réponse, avec deux clients homonymes. */
+    @Test
+    void namesNeverReachTheModelAndComeBackInTheAnswer() throws Exception {
+        Dossier karim =
+                data.dossierBuilder().withOrgId(A).withLeadName("Karim Tazi").persist();
+        data.dossierBuilder().withOrgId(A).withLeadName("Karim Bennis").persist();
+        em.flush();
+        em.clear();
+        List<TurnResponse> script =
+                new ArrayList<>(
+                        List.of(
+                                new TurnResponse(
+                                        null,
+                                        List.of(
+                                                call(
+                                                        "chercher_dossiers",
+                                                        Map.of("texte", "[client 1]"))),
+                                        "test"),
+                                new TurnResponse(
+                                        null,
+                                        List.of(
+                                                call(
+                                                        "proposer_tache",
+                                                        Map.of(
+                                                                "titre",
+                                                                "Rappeler [client 1]",
+                                                                "dossier_id",
+                                                                karim.getId()))),
+                                        "test"),
+                                new TurnResponse(
+                                        "La carte pour [client 1](/pro/dossiers/"
+                                                + karim.getId()
+                                                + ") attend.",
+                                        List.of(),
+                                        "test")));
+        org.mockito.Mockito.doAnswer(
+                        inv -> {
+                            TurnRequest r = inv.getArgument(0);
+                            seen.add(
+                                    new TurnRequest(
+                                            List.copyOf(r.messages()), r.tools(), r.context()));
+                            // Deux Karim : le modèle recopie le repère reçu dans la question.
+                            String asked = seen.get(0).messages().getLast().text();
+                            String token = asked.substring(asked.indexOf('['), asked.indexOf(']') + 1);
+                            String next =
+                                    objectMapper
+                                            .writeValueAsString(script.remove(0))
+                                            .replace("[client 1]", token);
+                            return Optional.of(objectMapper.readValue(next, TurnResponse.class));
+                        })
+                .when(brain)
+                .turn(any());
+
+        send(
+                        as(post(MESSAGES), A, "nadia", "ADMIN"),
+                        Map.of("text", "Rappelle karim tazi au 06 12 34 56 78"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.question.content")
+                                .value("Rappelle karim tazi au 06 12 34 56 78"))
+                .andExpect(
+                        jsonPath("$.answer.content")
+                                .value(
+                                        "La carte pour [Karim Tazi](/pro/dossiers/"
+                                                + karim.getId()
+                                                + ") attend."))
+                .andExpect(jsonPath("$.answer.actions[0].text").value("Rappeler Karim Tazi"));
+
+        String sent = objectMapper.writeValueAsString(seen);
+        assertThat(sent)
+                .doesNotContainIgnoringCase("tazi")
+                .doesNotContainIgnoringCase("karim")
+                .doesNotContain("06 12 34");
+    }
+
+    /** SF-27 A8 et A12 : coupée par défaut, et un champ coupé n'est lu par aucun outil. */
+    @Test
+    void anAgencyWithoutAiIsRefusedAndACutFieldIsNotRead() throws Exception {
+        agencies.ai(A, Map.of("generative", false));
+        send(as(post(MESSAGES), A, "nadia", "AGENT"), Map.of("text", "Bonjour"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("AI_DISABLED"));
+        verify(brain, never()).turn(any());
+
+        agencies.ai(A, Map.of("fieldsOff", List.of("STATUS", "APPOINTMENTS")));
+        model("Voici.", call("lire_dossier", Map.of("id", alamiOfA.getId())));
+        send(as(post(MESSAGES), A, "nadia", "AGENT"), Map.of("text", "Lis le dossier"))
+                .andExpect(status().isOk());
+        assertThat(toolResult(1))
+                .contains("[client 1]")
+                .doesNotContain("statut")
+                .doesNotContain("rendez_vous");
+        assertThat(seen.get(0).tools()).extracting(Tool::name).doesNotContain("agenda");
     }
 }

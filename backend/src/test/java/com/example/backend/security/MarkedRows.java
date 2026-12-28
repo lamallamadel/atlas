@@ -148,7 +148,7 @@ final class MarkedRows {
                 value = overrides.get(name);
             } else if (name.equals("status") && STATES.containsKey(table)) {
                 value = STATES.get(table);
-            } else if (name.matches("(.*_)?(status|state)") && !allowed(table, name).isEmpty()) {
+            } else if (name.matches("(.*_)?(status|state|provider)") && !allowed(table, name).isEmpty()) {
                 List<String> states = allowed(table, name);
                 value = states.contains("ACTIVE") ? "ACTIVE" : states.get(0);
             } else if (name.equals("id")) {
