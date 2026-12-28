@@ -532,8 +532,8 @@
           <app-activity-timeline [dossierId]="dossier.id" [received]="receivedMessages" [clientName]="dossier.leadName || 'Le client'"></app-activity-timeline>
         } @else {
           <div class="ds-form-stack">
-            <div class="historique-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
-              <div style="display: flex; gap: 16px; flex: 1; min-width: 300px;">
+            <div class="historique-header" style="margin-bottom: var(--ds-space-6); display: flex; justify-content: space-between; align-items: flex-end; gap: var(--ds-space-4); flex-wrap: wrap;">
+              <div style="display: flex; gap: var(--ds-space-4); flex: 1; min-width: 300px;">
                 <ds-select
                   label="Filtrer par type"
                   [options]="[
@@ -564,7 +564,7 @@
             </div>
 
             @if (auditEventsLoading) {
-              <div style="padding: 48px 0;">
+              <div style="padding: var(--ds-space-12) 0;">
                 <ds-skeleton variant="rect" width="100%" height="400px" [animate]="true"></ds-skeleton>
               </div>
             }
@@ -596,13 +596,13 @@
                     <span style="font-size: 12px; font-style: italic; color: var(--ds-text-faint);">Aucun changement</span>
                   }
                   @if (parseDiffChanges(event.diff).length > 0) {
-                    <div class="changes-list" style="display: flex; flex-direction: column; gap: 4px;">
+                    <div class="changes-list" style="display: flex; flex-direction: column; gap: var(--ds-space-1);">
                       @for (change of parseDiffChanges(event.diff); track change) {
                         <div class="change-item" style="font-size: 12px; line-height: 1.4;">
                           <span style="font-weight: 700; color: var(--ds-marine);">{{ change.field }}</span>:
                           @if (change.oldValue !== null) {
                             <span style="color: var(--ds-error); text-decoration: line-through; opacity: 0.6;">{{ formatDiffValue(change.oldValue) }}</span>
-                            <span style="margin: 0 4px; color: var(--ds-text-faint);">→</span>
+                            <span style="margin: 0 var(--ds-space-1); color: var(--ds-text-faint);">→</span>
                           }
                           <span style="color: var(--ds-success); font-weight: 600;">{{ formatDiffValue(change.newValue) }}</span>
                         </div>
@@ -614,7 +614,7 @@
             }
 
             @if (!auditEventsLoading && auditEvents.length === 0) {
-              <div style="padding: 64px 0;">
+              <div style="padding: var(--ds-space-16) 0;">
                 <ds-empty-state
                   icon="clock"
                   title="Aucun événement d'audit"

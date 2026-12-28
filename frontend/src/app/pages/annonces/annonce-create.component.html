@@ -222,10 +222,10 @@
 </ng-template>
 <ng-template #mapTpl>
 <div [formGroup]="step2FormGroup">
-            <fieldset class="map-fieldset" style="border: 0; padding: 0; margin: 8px 0 0;">
-                <legend style="font-weight: 600; margin-bottom: 4px;">Position sur la carte</legend>
-                <p style="margin: 0 0 12px; font-size: 14px; color: var(--ds-text-muted);">Facultatif. Cliquez sur la carte ou déplacez le repère ; sans position, aucune carte n'est affichée.</p>
-                <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+            <fieldset class="map-fieldset" style="border: 0; padding: 0; margin: var(--ds-space-2) 0 0;">
+                <legend style="font-weight: 600; margin-bottom: var(--ds-space-1);">Position sur la carte</legend>
+                <p style="margin: 0 0 var(--ds-space-3); font-size: 14px; color: var(--ds-text-muted);">Facultatif. Cliquez sur la carte ou déplacez le repère ; sans position, aucune carte n'est affichée.</p>
+                <div style="display: flex; gap: var(--ds-space-3); flex-wrap: wrap; margin-bottom: var(--ds-space-3);">
                   <ds-button variant="ghost" size="sm" [loading]="geocoding" (dsClick)="locateAddress()">Situer l'adresse</ds-button>
                   @if (hasPoint) {
                     <ds-button variant="ghost" size="sm" (dsClick)="removePoint()">Retirer la position</ds-button>
@@ -235,7 +235,7 @@
                   <p class="ds-field__error" role="status">{{ geocodeError }}</p>
                 }
                 @if (candidates.length > 0) {
-                  <ul class="geo-candidates" aria-label="Adresses trouvées" style="list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px;">
+                  <ul class="geo-candidates" aria-label="Adresses trouvées" style="list-style: none; margin: 0 0 var(--ds-space-3); padding: 0; display: grid; gap: 6px;">
                     @for (c of candidates; track c.label) {
                       <li><button type="button" class="ds-link-button" (click)="chooseCandidate(c)">{{ c.label }}</button></li>
                     }
@@ -268,9 +268,9 @@
 <ng-template #rulesTpl>
             @if (isRent) {
               <div [formGroup]="stepFeaturesGroup">
-              <fieldset class="rules-fieldset" style="border: 0; padding: 0; margin: 32px 0 0;">
-                  <legend style="font-weight: 600; margin-bottom: 4px;">Conditions de location</legend>
-                  <p style="margin: 0 0 16px; font-size: 14px; color: var(--ds-text-muted);">Affichées sur l'annonce, seulement si vous les précisez.</p>
+              <fieldset class="rules-fieldset" style="border: 0; padding: 0; margin: var(--ds-space-8) 0 0;">
+                  <legend style="font-weight: 600; margin-bottom: var(--ds-space-1);">Conditions de location</legend>
+                  <p style="margin: 0 0 var(--ds-space-4); font-size: 14px; color: var(--ds-text-muted);">Affichées sur l'annonce, seulement si vous les précisez.</p>
                   <div class="nc-two">
                     <ds-select label="Animaux" [options]="triOptions" formControlName="petsAllowed"></ds-select>
                     <ds-select label="Fumeurs" [options]="triOptions" formControlName="smokingAllowed"></ds-select>
@@ -287,8 +287,8 @@
 </ng-template>
 <ng-template #linksTpl>
             <section class="media-links" aria-labelledby="links-title" [formGroup]="step3FormGroup">
-                <h3 id="links-title" style="margin: 0 0 8px; font-size: 16px; font-weight: 700;">Vidéo et visite 3D</h3>
-                <p style="margin: 0 0 16px; color: var(--ds-text-muted); font-size: 13px;">Collez un lien YouTube ou Vimeo, et un lien de visite 3D (Matterport, Kuula, Momento360, CloudPano). Les fichiers vidéo ne sont pas importés dans Atlas.</p>
+                <h3 id="links-title" style="margin: 0 0 var(--ds-space-2); font-size: 16px; font-weight: 700;">Vidéo et visite 3D</h3>
+                <p style="margin: 0 0 var(--ds-space-4); color: var(--ds-text-muted); font-size: 13px;">Collez un lien YouTube ou Vimeo, et un lien de visite 3D (Matterport, Kuula, Momento360, CloudPano). Les fichiers vidéo ne sont pas importés dans Atlas.</p>
                 <div class="ds-form-stack">
                   <ds-input label="Lien de la vidéo" formControlName="videoUrl" placeholder="https://www.youtube.com/watch?v=…" prefixIcon="globe"
                     [error]="step3FormGroup.get('videoUrl')?.invalid && step3FormGroup.get('videoUrl')?.dirty ? 'Lien YouTube ou Vimeo en https attendu.' : ''"></ds-input>
@@ -313,15 +313,15 @@
                   (dragover)="onDragOver($event)"
                   (dragleave)="onDragLeave($event)"
                   (drop)="onDrop($event)"
-                  style="border: 2px dashed var(--ds-border); border-radius: var(--ds-radius-lg); padding: 24px; text-align: center; background: var(--ds-bg-subtle); transition: all 0.2s ease;">
-                  <ds-icon name="upload" [size]="24" style="color: var(--ds-text-faint); margin-bottom: 16px; opacity: 0.5;"></ds-icon>
-                  <p style="font-weight: 600; font-size: 15px; margin-bottom: 4px;">Glissez-déposez un lien de photo ici</p>
+                  style="border: 2px dashed var(--ds-border); border-radius: var(--ds-radius-lg); padding: var(--ds-space-6); text-align: center; background: var(--ds-bg-subtle); transition: all 0.2s ease;">
+                  <ds-icon name="upload" [size]="24" style="color: var(--ds-text-faint); margin-bottom: var(--ds-space-4); opacity: 0.5;"></ds-icon>
+                  <p style="font-weight: 600; font-size: 15px; margin-bottom: var(--ds-space-1);">Glissez-déposez un lien de photo ici</p>
                   <p style="font-size: 13px; color: var(--ds-text-muted);">ou utilisez le champ ci-dessous</p>
                 </div>
 
                 <!-- Add Photo Input -->
-                <div class="add-photo-section" style="margin-top: 24px;">
-                  <div style="display: flex; gap: 12px; align-items: flex-end;">
+                <div class="add-photo-section" style="margin-top: var(--ds-space-6);">
+                  <div style="display: flex; gap: var(--ds-space-3); align-items: flex-end;">
                     <ds-input
                       style="flex: 1;"
                       label="Ou ajouter une photo par lien"
@@ -338,9 +338,9 @@
                 </div>
 
                 @if (photos.length > 0) {
-                  <div class="photos-grid" cdkDropList (cdkDropListDropped)="dropPhoto($event)" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; margin-top: 32px;">
+                  <div class="photos-grid" cdkDropList (cdkDropListDropped)="dropPhoto($event)" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--ds-space-5); margin-top: var(--ds-space-8);">
                     @for (photo of photos.controls; track photo; let i = $index) {
-                      <div class="photo-item ds-card" cdkDrag style="padding: 8px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); background: var(--ds-surface); position: relative; cursor: grab; box-shadow: var(--ds-shadow-xs);">
+                      <div class="photo-item ds-card" cdkDrag style="padding: var(--ds-space-2); border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); background: var(--ds-surface); position: relative; cursor: grab; box-shadow: var(--ds-shadow-xs);">
                         <div class="photo-drag-placeholder" *cdkDragPlaceholder></div>
                         <div class="photo-thumbnail-wrapper" style="position: relative; height: 120px; border-radius: 4px; overflow: hidden;">
                           @if (!photoLoadErrors[i]) {
@@ -357,7 +357,7 @@
                               <span>Erreur</span>
                             </div>
                           }
-                          <div class="photo-overlay" style="position: absolute; top: 4px; right: 4px;">
+                          <div class="photo-overlay" style="position: absolute; top: var(--ds-space-1); right: var(--ds-space-1);">
                             <ds-button
                               variant="icon"
                               size="sm"
@@ -367,7 +367,7 @@
                             </ds-button>
                           </div>
                         </div>
-                        <div style="font-size: 11px; color: var(--ds-text-faint); text-align: center; margin-top: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Photo {{ i + 1 }}</div>
+                        <div style="font-size: 11px; color: var(--ds-text-faint); text-align: center; margin-top: var(--ds-space-2); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Photo {{ i + 1 }}</div>
                       </div>
                     }
                   </div>
