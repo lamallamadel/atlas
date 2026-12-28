@@ -13,7 +13,9 @@ import {
   BuyerMatch,
   VisitPlanResult,
 } from '../services/annonce-buyer-matches-api.service';
-import { apiErrorMessage } from './annonce-pitch-composer.component';
+import { AuthService } from '../services/auth.service';
+import { isManagerOrAdmin } from '../services/agency-role';
+import { OUTSIDE_HOURS, agendaCode, agendaMessage } from '../utils/agenda';
 
 export const DURATION_OPTIONS: DsSelectOption[] = [
   { value: 30, label: '30 min' },
@@ -75,10 +77,13 @@ function localStamp(d: Date): string {
       } @else if (free() && start() === free()) {
         <p class="vp__hint">Premier créneau libre dans votre agenda. Changez-le si le client en préfère un autre.</p>
       }
+      @if (outsideHours()) {
+        <p class="vp__hint" role="alert">Cet horaire sort des heures de l’agence (lundi au samedi, 9 h à 19 h).</p>
+      }
       <div class="vp__actions">
         <ds-button variant="ghost" size="sm" (dsClick)="closed.emit()">Annuler</ds-button>
         <ds-button variant="marine" size="sm" prefixIcon="calendar" [loading]="saving()" [disabled]="!canSave()"
-                   (dsClick)="save()" data-testid="visit-save">Créer le rendez-vous</ds-button>
+                   (dsClick)="save()" data-testid="visit-save">{{ outsideHours() ? 'Garder cet horaire' : 'Créer le rendez-vous' }}</ds-button>
       </div>
     </section>
   `,
@@ -110,6 +115,10 @@ export class AnnonceVisitPlannerComponent implements OnInit {
   readonly duration = signal(45);
   readonly saving = signal(false);
   readonly free = signal('');
+  private readonly management = isManagerOrAdmin(inject(AuthService));
+  /** Début refusé hors des heures de l'agence : la direction peut le garder en cliquant à nouveau. */
+  private readonly refusedStart = signal('');
+  readonly outsideHours = computed(() => !!this.refusedStart() && this.refusedStart() === this.start());
   proposed = '';
 
   readonly startError = computed(() => {
@@ -147,7 +156,7 @@ export class AnnonceVisitPlannerComponent implements OnInit {
     this.saving.set(true);
     const startTime = `${this.start()}:00`;
     const endTime = `${addMinutesLocal(this.start(), this.duration())}:00`;
-    this.api.planVisit(this.annonceId(), this.match().id, { startTime, endTime }).subscribe({
+    this.api.planVisit(this.annonceId(), this.match().id, { startTime, endTime, ...(this.outsideHours() ? { confirmOutsideHours: true } : {}) }).subscribe({
       next: (r) => {
         this.saving.set(false);
         this.toast.success('Visite planifiée');
@@ -156,7 +165,8 @@ export class AnnonceVisitPlannerComponent implements OnInit {
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
-        this.toast.error(apiErrorMessage(e, "Le rendez-vous n'a pas pu être créé"));
+        if (this.management && agendaCode(e) === OUTSIDE_HOURS) this.refusedStart.set(this.start());
+        else this.toast.error(agendaMessage(e, "Le rendez-vous n'a pas pu être créé"));
       },
     });
   }

@@ -16,7 +16,7 @@ interface Turn {
 }
 export interface FauxAssistant { turns: Turn[]; close: () => Promise<void> }
 
-export async function fauxBrainAssistant(port = 8095): Promise<FauxAssistant> {
+export async function fauxBrainAssistant({ port = 8095, debut = '' } = {}): Promise<FauxAssistant> {
   const turns: Turn[] = [];
   const server = http.createServer((req, res) => {
     let body = '';
@@ -32,9 +32,12 @@ export async function fauxBrainAssistant(port = 8095): Promise<FauxAssistant> {
       const question = [...msgs].reverse().find((m) => m.role === 'user')?.text ?? '';
       const intent = /visite/i.test(question) ? 'visite' : /tâche/i.test(question) ? 'tache' : null;
       const propose = (dossierId: number) => {
-        const demain = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+        // Demain, ou lundi : l'agenda refuse le dimanche.
+        const d = new Date(Date.now() + 86_400_000);
+        if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
+        const demain = d.toISOString().slice(0, 10);
         const call = intent === 'visite'
-          ? { id: 'p1', name: 'proposer_rendez_vous', input: { dossier_id: dossierId, debut: `${demain} 10:00`, lieu: 'Agence' } }
+          ? { id: 'p1', name: 'proposer_rendez_vous', input: { dossier_id: dossierId, debut: debut || `${demain} 10:00`, lieu: 'Agence' } }
           : { id: 'p1', name: 'proposer_tache', input: { dossier_id: dossierId, titre: 'Rappeler le client', echeance: `${demain} 09:00` } };
         return json(200, { text: '', engine: 'faux', tool_calls: [call] });
       };

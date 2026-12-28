@@ -61,11 +61,27 @@ Le consentement est enregistré **par dossier, par canal et par type** (`MARKETI
 
 ## 4) Rendez-vous (RDV)
 
-- Un RDV est rattaché à un dossier.
+- Un RDV est rattaché à un dossier ; un créneau sans client est un créneau personnel (`agenda_block`), pas un RDV.
 - Création/modification RDV :
   - crée un audit event
   - crée une activity `APPOINTMENT_LOG`
-- Chevauchement : warning minimum, blocage optionnel selon org.
+- Règles d'agenda (décisions du 2026-12-28), appliquées par le serveur (`agenda/`) pour l'écran, l'API interne, Atlas IA et Claude/ChatGPT :
+
+| ID | Sujet | Règle |
+|---|---|---|
+| R-RDV-01 | Agenda des autres | Un agent voit « Occupé » : l'heure et le nom du membre, ni client, ni lieu, ni notes, ni identifiant |
+| R-RDV-02 | Manager | Voit et modifie les agents et les managers ; « Occupé » pour l'administrateur |
+| R-RDV-03 | Administrateur | Voit et modifie tout, sauf les créneaux personnels |
+| R-RDV-04 | Planifier pour un autre | Direction seulement ; un nouveau rendez-vous est toujours confié à quelqu'un, l'auteur par défaut |
+| R-RDV-05 | À l'avance | 3 mois au plus ; jamais dans le passé (tolérance de 5 minutes) |
+| R-RDV-06 | Horaires | Lundi au samedi, 9 h à 19 h ; la direction peut passer outre après confirmation |
+| R-RDV-07 | Durée | 4 heures au plus, dans la même journée |
+| R-RDV-08 | Conflit | Bloqué pour tous : même membre, ou même client (même dossier ou même contact) ; deux rendez-vous qui se touchent sont permis |
+| R-RDV-09 | Créneau personnel | Sans client, titre visible de son auteur seul, 30 jours au plus, à toute heure |
+| R-RDV-10 | Page d'un dossier | Qui peut l'ouvrir voit ses rendez-vous, en lecture seule s'ils ne sont pas à lui |
+| R-RDV-11 | Rendez-vous passé | Garde son heure et son agent : seuls le résultat et les notes changent |
+
+- Exceptions : une visite réservée en ligne suit les horaires de visite de l'agence ; la vente conclue et la réponse du client par WhatsApp annulent sans contrôle de propriétaire ; l'espace d'un propriétaire particulier n'a pas ces règles.
 
 ## 5) Multi-tenancy (isolement)
 

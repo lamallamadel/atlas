@@ -4,13 +4,12 @@ import { takeUntil } from 'rxjs/operators';
 import { DsDialogService } from '../design-system';
 import { DossierResponse, DossierStatus } from '../services/dossier-api.service';
 import { MessageFormDialogComponent } from './message-form-dialog.component';
-import { AppointmentFormDialogComponent, AppointmentFormData } from './appointment-form-dialog.component';
+import { AppointmentFormDialogComponent } from './appointment-form-dialog.component';
 import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { QuickActionsService, QuickAction, RecentAction } from '../services/quick-actions.service';
 import { CallsApiService, telLink } from '../services/calls-api.service';
 import { MessageCreateRequest } from '../services/message-api.service';
 import { MessageApiService } from '../services/message-api.service';
-import { AppointmentApiService, AppointmentCreateRequest } from '../services/appointment-api.service';
 import { DossierApiService } from '../services/dossier-api.service';
 import { CommonModule } from '@angular/common';
 import { 
@@ -39,7 +38,6 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
   private quickActionsService = inject(QuickActionsService);
   private callsApi = inject(CallsApiService);
   private messageApiService = inject(MessageApiService);
-  private appointmentApiService = inject(AppointmentApiService);
   private dossierApiService = inject(DossierApiService);
 
   readonly dossier = input<DossierResponse | null>(null);
@@ -150,18 +148,8 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
   scheduleAppointment(): void {
     const d = this.dossier();
     if (!d) return;
-    const dialogRef = this.dialog.open(AppointmentFormDialogComponent, { width: '600px', data: { dossierId: d.id } });
-    dialogRef.closed.subscribe((result: AppointmentFormData) => {
-      if (result && result.startTime && result.endTime) {
-        const request: AppointmentCreateRequest = { dossierId: result.dossierId, startTime: result.startTime, endTime: result.endTime, location: result.location, assignedTo: result.assignedTo, notes: result.notes, status: result.status };
-        this.appointmentApiService.create(request).subscribe({
-          next: () => {
-            this.toastService.success('Rendez-vous créé avec succès');
-            this.quickActionsService.addRecentAction({ dossierId: d.id, actionId: 'schedule-appointment', actionLabel: 'Rendez-vous planifié', timestamp: new Date().toISOString() });
-          },
-          error: (err) => this.toastService.error(err.error?.message || 'Échec création rdv')
-        });
-      }
+    this.dialog.open<boolean>(AppointmentFormDialogComponent, { width: '600px', data: { dossierId: d.id } }).closed.subscribe(saved => {
+      if (saved) this.quickActionsService.addRecentAction({ dossierId: d.id, actionId: 'schedule-appointment', actionLabel: 'Rendez-vous planifié', timestamp: new Date().toISOString() });
     });
     this.closeMenu();
   }

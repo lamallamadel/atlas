@@ -1,48 +1,169 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
-import { AppointmentFormDialogComponent } from './appointment-form-dialog.component';
-import { DatetimePickerComponent } from './datetime-picker.component';
-import { AppointmentStatus } from '../services/appointment-api.service';
+import { AppointmentFormData, AppointmentFormDialogComponent } from './appointment-form-dialog.component';
+import { AppointmentApiService, AppointmentResponse } from '../services/appointment-api.service';
+import { AuthService } from '../services/auth.service';
+import { DossierApiService } from '../services/dossier-api.service';
+import { TeamApiService } from '../services/team-api.service';
+import { DsToastService } from '../design-system';
+import { localIso } from '../utils/agenda';
+
+const inDays = (days: number, hour: number) => {
+  const d = new Date();
+  return localIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour));
+};
+const refuse = (detail: string) => throwError(() => new HttpErrorResponse({ status: 409, error: { detail } }));
 
 describe('AppointmentFormDialogComponent', () => {
-  let component: AppointmentFormDialogComponent;
   let fixture: ComponentFixture<AppointmentFormDialogComponent>;
-  let mockDialogRef: { close: ReturnType<typeof vi.fn> };
+  const close = vi.fn();
+  const api = {
+    create: vi.fn(), update: vi.fn(), createBlock: vi.fn(), updateBlock: vi.fn(), deleteBlock: vi.fn(),
+  };
+  const dossiers = { list: vi.fn() };
+  const team = { members: vi.fn() };
+  const visit = (p: Partial<AppointmentResponse> = {}) =>
+    ({ id: 7, dossierId: 3, leadName: 'Leïla', ownerId: 'moi', startTime: inDays(2, 10), endTime: inDays(2, 11), status: 'SCHEDULED', editable: true, ...p }) as AppointmentResponse;
 
-  beforeEach(async () => {
-    mockDialogRef = {
-      close: vi.fn().mockName('DialogRef.close')};
-
-    await TestBed.configureTestingModule({
-      imports: [
-        AppointmentFormDialogComponent,
-        DatetimePickerComponent],
+  function open(data: AppointmentFormData, role = 'AGENT') {
+    TestBed.configureTestingModule({
+      imports: [AppointmentFormDialogComponent],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: DialogRef, useValue: mockDialogRef },
-        { provide: DIALOG_DATA, useValue: { dossierId: 1 } }]}).compileComponents();
-
+        { provide: DialogRef, useValue: { close } },
+        { provide: DIALOG_DATA, useValue: data },
+        { provide: AppointmentApiService, useValue: api },
+        { provide: DossierApiService, useValue: dossiers },
+        { provide: TeamApiService, useValue: team },
+        { provide: AuthService, useValue: { getUserId: () => 'moi', hasRole: (r: string) => r === role } },
+        { provide: DsToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
+    });
     fixture = TestBed.createComponent(AppointmentFormDialogComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+  const el = () => fixture.nativeElement as HTMLElement;
+  const text = () => el().textContent!.replace(/\s+/g, ' ');
+  const click = (name: string) => {
+    [...el().querySelectorAll('button')].find(b => b.textContent!.trim() === name)!.click();
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    team.members.mockReturnValue(of([
+      { userId: 'moi', name: 'Moi', role: 'MANAGER' }, { userId: 'a2', name: 'Amine', role: 'AGENT' },
+      { userId: 'chef', name: 'Chef', role: 'ADMIN' }, { userId: 'c', name: 'Compta', role: 'ACCOUNTANT' },
+    ]));
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('un agent planifie pour lui, sans choisir d’agent ni de statut', () => {
+    api.create.mockReturnValue(of({}));
+    const c = open({ dossierId: 3, startTime: inDays(2, 10), endTime: inDays(2, 11) });
+    expect(text()).not.toContain('Assigné à');
+    expect(text()).not.toContain('Statut');
+    expect(team.members).not.toHaveBeenCalled();
+    c.duration.set(90);
+    click('Planifier');
+    expect(api.create).toHaveBeenCalledWith({ dossierId: 3, startTime: inDays(2, 10), endTime: inDays(2, 11).replace(':00:00', ':30:00'), location: '', notes: '' });
+    expect(close).toHaveBeenCalledWith(true);
   });
 
-  it('should initialize form with default values', () => {
-    expect(component.appointmentForm.get('status')?.value).toBe(
-      AppointmentStatus.SCHEDULED
-    );
+  it('ne propose pas de date au-delà de 3 mois', () => {
+    const c = open({ dossierId: 3 });
+    const day = el().querySelector<HTMLInputElement>('#af-day')!;
+    expect(day.min).toBe(c.minDay);
+    expect(day.max).toBe(c.maxDay);
   });
 
-  it('should close dialog on cancel', () => {
-    component.onCancel();
-    expect(mockDialogRef.close).toHaveBeenCalled();
+  it('depuis l’agenda, le client se cherche avant d’enregistrer', () => {
+    vi.useFakeTimers();
+    dossiers.list.mockReturnValue(of({ content: [{ id: 12, leadName: 'Karim', leadPhone: '+212600000000' }] }));
+    api.create.mockReturnValue(of({}));
+    const c = open({});
+    expect(c.canSave()).toBe(false);
+    c.search('kar');
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    fixture.detectChanges();
+    el().querySelector<HTMLButtonElement>('.af-found button')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Karim');
+    click('Planifier');
+    expect(api.create.mock.calls[0][0].dossierId).toBe(12);
+  });
+
+  it('un refus reste dans le formulaire, la saisie aussi', () => {
+    api.create.mockReturnValue(refuse('AGENDA_CONFLICT: ce créneau est déjà pris.'));
+    const c = open({ dossierId: 3 });
+    c.notes.set('Apporter les clés');
+    click('Planifier');
+    expect(el().querySelector('[role=alert]')!.textContent).toContain('Ce créneau est déjà pris.');
+    expect(close).not.toHaveBeenCalled();
+    expect(c.notes()).toBe('Apporter les clés');
+  });
+
+  it('hors horaires : l’agent est refusé, la direction confirme', () => {
+    api.create.mockReturnValue(refuse('AGENDA_OUTSIDE_HOURS: les rendez-vous se prennent du lundi au samedi.'));
+    open({ dossierId: 3 });
+    click('Planifier');
+    expect(text()).toContain('Les rendez-vous se prennent');
+    expect(text()).not.toContain('Garder cet horaire');
+
+    TestBed.resetTestingModule();
+    open({ dossierId: 3 }, 'MANAGER');
+    click('Planifier');
+    api.create.mockReturnValue(of({}));
+    click('Garder cet horaire');
+    expect(api.create.mock.lastCall![0].confirmOutsideHours).toBe(true);
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('un manager choisit l’agent, jamais l’administrateur ni le comptable', () => {
+    const c = open({ dossierId: 3 }, 'MANAGER');
+    expect(c.assignees().map(o => o.label)).toEqual(['Moi', 'Amine']);
+    TestBed.resetTestingModule();
+    expect(open({ dossierId: 3 }, 'ADMIN').assignees().map(o => o.label)).toEqual(['Moi', 'Amine', 'Chef']);
+  });
+
+  it('bloque un créneau personnel, sans client', () => {
+    api.createBlock.mockReturnValue(of({}));
+    const c = open({ startTime: inDays(1, 8), endTime: inDays(1, 9) });
+    c.kind.set('PERSONAL');
+    c.title.set('  Médecin ');
+    fixture.detectChanges();
+    click('Bloquer ce créneau');
+    expect(api.createBlock).toHaveBeenCalledWith({ title: 'Médecin', startTime: inDays(1, 8), endTime: inDays(1, 9) });
+  });
+
+  it('annule après confirmation, sans toucher au reste', () => {
+    api.update.mockReturnValue(of({}));
+    open({ appointment: visit() });
+    click('Annuler le rendez-vous');
+    expect(api.update).not.toHaveBeenCalled();
+    expect(text()).toContain('Le client ne sera pas prévenu');
+    click('Oui, annuler le rendez-vous');
+    expect(api.update).toHaveBeenCalledWith(7, { status: 'CANCELLED' });
+  });
+
+  it('un rendez-vous passé garde son heure et son agent', () => {
+    api.update.mockReturnValue(of({}));
+    const c = open({ appointment: visit({ startTime: inDays(-2, 10), endTime: inDays(-2, 11) }) }, 'ADMIN');
+    expect(text()).not.toContain('Assigné à');
+    c.status.set('COMPLETED');
+    click('Enregistrer');
+    expect(api.update).toHaveBeenCalledWith(7, { location: '', notes: '', status: 'COMPLETED' });
+  });
+
+  it('supprime un créneau personnel', () => {
+    api.deleteBlock.mockReturnValue(of(undefined));
+    open({ block: { kind: 'PERSONAL', blockId: 4, title: 'Congé', startTime: inDays(1, 0), endTime: inDays(6, 0) } });
+    click('Supprimer le créneau');
+    click('Oui, supprimer');
+    expect(api.deleteBlock).toHaveBeenCalledWith(4);
   });
 });

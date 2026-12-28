@@ -11,8 +11,8 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.invariants.DataInvariants;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.utils.OpenSlot;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -97,7 +97,7 @@ class ClientSpaceCommitBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isUnprocessableEntity());
 
         LocalDateTime start =
-                LocalDateTime.now().plusDays(4).withHour(9).truncatedTo(ChronoUnit.HOURS);
+                OpenSlot.in(4, 9);
         mockMvc.perform(
                         post("/api/v1/portal/espace-client/appointment-requests")
                                 .header(ClientSpaceController.TOKEN_HEADER, token)

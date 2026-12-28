@@ -1,5 +1,8 @@
 package com.example.backend.service;
 
+import com.example.backend.agenda.AgendaAccess;
+import com.example.backend.agenda.AgendaConflicts;
+import com.example.backend.agenda.AgendaRules;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentMapper;
 import com.example.backend.dto.AppointmentResponse;
@@ -12,24 +15,31 @@ import com.example.backend.event.AppointmentCancelledEvent;
 import com.example.backend.event.AppointmentCreatedEvent;
 import com.example.backend.observability.MetricsService;
 import com.example.backend.repository.AppointmentRepository;
+import com.example.backend.security.AccessPolicy;
+import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.JoinType;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AppointmentService {
@@ -48,6 +58,8 @@ public class AppointmentService {
     private final ActivityService activityService;
     private final ApplicationEventPublisher eventPublisher;
     private final TeamDirectoryService teamDirectoryService;
+    private final AgendaAccess access;
+    private final AgendaConflicts conflicts;
 
     public AppointmentService(
             AppointmentRepository appointmentRepository,
@@ -55,17 +67,48 @@ public class AppointmentService {
             MetricsService metricsService,
             ActivityService activityService,
             ApplicationEventPublisher eventPublisher,
-            TeamDirectoryService teamDirectoryService) {
+            TeamDirectoryService teamDirectoryService,
+            AgendaAccess access,
+            AgendaConflicts conflicts) {
         this.appointmentRepository = appointmentRepository;
         this.teamDirectoryService = teamDirectoryService;
         this.appointmentMapper = appointmentMapper;
         this.metricsService = metricsService;
         this.activityService = activityService;
         this.eventPublisher = eventPublisher;
+        this.access = access;
+        this.conflicts = conflicts;
     }
 
+    /** Règles d'agenda appliquées à une création. */
+    private enum Rules {
+        /** Un membre planifie : droits, dates, horaires et créneau libre. */
+        MEMBER,
+        /** Visite réservée en ligne : créneau libre seulement, les horaires sont ceux du portail. */
+        PORTAL,
+        /** Propriétaire particulier : il n'a pas d'équipe. */
+        OWNER
+    }
+
+    /** Un membre de l'agence planifie un rendez-vous, à l'écran ou par un assistant. */
     @Transactional
     public AppointmentResponse create(AppointmentCreateRequest request) {
+        return create(request, Rules.MEMBER);
+    }
+
+    /** Visite réservée par un client sur le portail. */
+    @Transactional
+    public AppointmentResponse createFromPortal(AppointmentCreateRequest request) {
+        return create(request, Rules.PORTAL);
+    }
+
+    /** Visite d'un propriétaire particulier. */
+    @Transactional
+    public AppointmentResponse createForOwner(AppointmentCreateRequest request) {
+        return create(request, Rules.OWNER);
+    }
+
+    private AppointmentResponse create(AppointmentCreateRequest request, Rules rules) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
@@ -77,12 +120,26 @@ public class AppointmentService {
         appointment.setCreatedAt(now);
         appointment.setUpdatedAt(now);
 
-        List<String> warnings =
-                checkOverlappingAppointments(
-                        appointment.getAssignedTo(),
-                        appointment.getStartTime(),
-                        appointment.getEndTime(),
-                        null);
+        if (rules == Rules.MEMBER) {
+            if (appointment.getAssignedTo() == null) {
+                appointment.setAssignedTo(CurrentUser.id().orElse(null));
+            }
+            if (appointment.getAssignedTo() != null) {
+                access.requirePlanFor(appointment.getAssignedTo());
+            }
+            AgendaRules.checkAppointment(
+                    appointment.getStartTime(),
+                    appointment.getEndTime(),
+                    now,
+                    outsideHoursAccepted(request.getConfirmOutsideHours()));
+        }
+        if (rules != Rules.OWNER) {
+            requireFree(
+                    appointment,
+                    AgendaAccess.ownerOf(appointment),
+                    appointment.getStartTime(),
+                    appointment.getEndTime());
+        }
 
         AppointmentEntity saved = appointmentRepository.save(appointment);
         metricsService.incrementAppointmentsCreated();
@@ -92,11 +149,7 @@ public class AppointmentService {
         }
 
         AppointmentResponse response = appointmentMapper.toResponse(saved);
-        withAgentNames(orgId, List.of(response));
-
-        if (!warnings.isEmpty()) {
-            response.setWarnings(warnings);
-        }
+        complete(orgId, List.of(saved), List.of(response));
 
         eventPublisher.publishEvent(new AppointmentCreatedEvent(this, saved, saved.getCreatedBy()));
         com.example.backend.publicapi.ApiEvents.emit(
@@ -127,12 +180,24 @@ public class AppointmentService {
         }
 
         AppointmentResponse response = appointmentMapper.toResponse(appointment);
-        withAgentNames(orgId, List.of(response));
+        complete(orgId, List.of(appointment), List.of(response));
         return response;
     }
 
     @Transactional
     public AppointmentResponse update(Long id, AppointmentUpdateRequest request) {
+        return update(id, request, true);
+    }
+
+    /** La vente est conclue : ses visites à venir tombent, quel que soit l'agent qui les tenait. */
+    @Transactional
+    public AppointmentResponse updateCancelledBySale(Long id) {
+        AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
+        cancel.setStatus(AppointmentStatus.CANCELLED);
+        return update(id, cancel, false);
+    }
+
+    private AppointmentResponse update(Long id, AppointmentUpdateRequest request, boolean member) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
@@ -152,18 +217,16 @@ public class AppointmentService {
 
         AppointmentStatus oldStatus = appointment.getStatus();
 
+        if (member) {
+            access.requireManage(AgendaAccess.ownerOf(appointment));
+            checkMove(appointment, request);
+        }
         appointmentMapper.updateEntity(appointment, request);
-
-        LocalDateTime startTime = appointment.getStartTime();
-        LocalDateTime endTime = appointment.getEndTime();
-        String assignedTo = appointment.getAssignedTo();
-
-        List<String> warnings = checkOverlappingAppointments(assignedTo, startTime, endTime, id);
 
         appointment.setUpdatedAt(LocalDateTime.now());
         AppointmentEntity updated = appointmentRepository.save(appointment);
         AppointmentResponse response = appointmentMapper.toResponse(updated);
-        withAgentNames(orgId, List.of(response));
+        complete(orgId, List.of(updated), List.of(response));
 
         // Business metrics: completion & duration
         if (oldStatus != AppointmentStatus.COMPLETED
@@ -192,11 +255,67 @@ public class AppointmentService {
                     com.example.backend.publicapi.ApiEvents.appointment(updated));
         }
 
-        if (!warnings.isEmpty()) {
-            response.setWarnings(warnings);
-        }
-
         return response;
+    }
+
+    /**
+     * Les règles de date ne valent que si l'heure, le membre ou l'annulation changent : noter un
+     * résultat sur un rendez-vous d'avant ces règles reste possible.
+     */
+    private void checkMove(AppointmentEntity a, AppointmentUpdateRequest request) {
+        LocalDateTime start = or(request.getStartTime(), a.getStartTime());
+        LocalDateTime end = or(request.getEndTime(), a.getEndTime());
+        AppointmentStatus status = or(request.getStatus(), a.getStatus());
+        String member = or(request.getAssignedTo(), a.getAssignedTo());
+        if (member != null && member.isBlank()) {
+            member = null;
+        }
+        boolean moved = !sameMinute(start, a.getStartTime()) || !sameMinute(end, a.getEndTime());
+        boolean handedOver = member != null && !member.equals(a.getAssignedTo());
+        boolean reopened =
+                AppointmentStatus.PLANNED.contains(status)
+                        && !AppointmentStatus.PLANNED.contains(a.getStatus());
+        if (handedOver) {
+            access.requirePlanFor(member);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (moved && a.getEndTime().isBefore(now)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "AGENDA_PAST: ce rendez-vous a déjà eu lieu, son heure ne change plus. Créez-en"
+                            + " un nouveau.");
+        }
+        if (status == AppointmentStatus.CANCELLED || !(moved || handedOver || reopened)) {
+            return;
+        }
+        AgendaRules.checkAppointment(
+                start, end, now, outsideHoursAccepted(request.getConfirmOutsideHours()));
+        String owner =
+                AgendaAccess.ownerOf(
+                        member,
+                        a.getDossier() == null ? null : a.getDossier().getAssignedTo(),
+                        a.getCreatedBy());
+        requireFree(a, owner, start, end);
+    }
+
+    private void requireFree(
+            AppointmentEntity a, String owner, LocalDateTime start, LocalDateTime end) {
+        conflicts.lock(a.getOrgId());
+        conflicts.requireMemberFree(a.getOrgId(), owner, start, end, a.getId(), null);
+        conflicts.requireClientFree(a.getOrgId(), a.getDossier().getId(), start, end, a.getId());
+    }
+
+    /** Seule la direction peut confirmer un horaire inhabituel. */
+    private static boolean outsideHoursAccepted(Boolean confirmed) {
+        return Boolean.TRUE.equals(confirmed) && AccessPolicy.isManagerOrAdmin();
+    }
+
+    private static <T> T or(T asked, T current) {
+        return asked != null ? asked : current;
+    }
+
+    private static boolean sameMinute(LocalDateTime a, LocalDateTime b) {
+        return a.truncatedTo(ChronoUnit.MINUTES).equals(b.truncatedTo(ChronoUnit.MINUTES));
     }
 
     @Transactional
@@ -218,6 +337,7 @@ public class AppointmentService {
             throw new EntityNotFoundException("Appointment not found with id: " + id);
         }
 
+        access.requireManage(AgendaAccess.ownerOf(appointment));
         eventPublisher.publishEvent(new AppointmentCancelledEvent(appointment.getId(), orgId));
         java.util.Map<String, Object> cancelled =
                 com.example.backend.publicapi.ApiEvents.appointment(appointment);
@@ -227,6 +347,10 @@ public class AppointmentService {
         appointmentRepository.delete(appointment);
     }
 
+    /**
+     * Avec un dossier : tous ses rendez-vous, car qui ouvre le dossier doit pouvoir répondre au
+     * client. Sans dossier : seulement ceux que le membre a le droit de lire en entier.
+     */
     @Transactional(readOnly = true)
     public Page<AppointmentResponse> listByDossier(
             Long dossierId,
@@ -248,6 +372,8 @@ public class AppointmentService {
                     spec.and(
                             (root, query, cb) ->
                                     cb.equal(root.get("dossier").get("id"), dossierId));
+        } else {
+            spec = spec.and(readableOnly(orgId));
         }
 
         if (fromDate != null) {
@@ -271,8 +397,54 @@ public class AppointmentService {
 
         Page<AppointmentEntity> appointments = appointmentRepository.findAll(spec, pageable);
         Page<AppointmentResponse> responses = appointments.map(appointmentMapper::toResponse);
-        withAgentNames(orgId, responses.getContent());
+        complete(orgId, appointments.getContent(), responses.getContent());
         return responses;
+    }
+
+    /** Rendez-vous de la période que le membre lit en entier, tous statuts. */
+    @Transactional(readOnly = true)
+    public List<AppointmentResponse> readable(LocalDateTime from, LocalDateTime to) {
+        String orgId = TenantContext.getOrgId();
+        Specification<AppointmentEntity> spec =
+                Specification.<AppointmentEntity>where(
+                                (root, query, cb) -> cb.equal(root.get("orgId"), orgId))
+                        .and((root, query, cb) -> cb.lessThan(root.get("startTime"), to))
+                        .and((root, query, cb) -> cb.greaterThan(root.get("endTime"), from))
+                        .and(readableOnly(orgId));
+        List<AppointmentEntity> found =
+                appointmentRepository.findAll(spec, Pageable.unpaged()).getContent();
+        List<AppointmentResponse> responses =
+                found.stream().map(appointmentMapper::toResponse).toList();
+        complete(orgId, found, responses);
+        return responses;
+    }
+
+    private Specification<AppointmentEntity> readableOnly(String orgId) {
+        Optional<Set<String>> owners = access.readable(conflicts.owners(orgId));
+        return (root, query, cb) -> {
+            if (owners.isEmpty()) {
+                return cb.conjunction();
+            }
+            var dossier = root.join("dossier", JoinType.LEFT);
+            var owner =
+                    cb.<String>coalesce()
+                            .value(cb.nullif(root.<String>get("assignedTo"), ""))
+                            .value(cb.nullif(dossier.<String>get("assignedTo"), ""))
+                            .value(root.<String>get("createdBy"));
+            return owners.get().isEmpty()
+                    ? cb.isNull(owner)
+                    : cb.or(cb.isNull(owner), owner.in(owners.get()));
+        };
+    }
+
+    private void complete(
+            String orgId, List<AppointmentEntity> rows, List<AppointmentResponse> responses) {
+        for (int i = 0; i < rows.size(); i++) {
+            String owner = AgendaAccess.ownerOf(rows.get(i));
+            responses.get(i).setOwnerId(owner);
+            responses.get(i).setEditable(access.canManage(owner));
+        }
+        withAgentNames(orgId, responses);
     }
 
     /**
@@ -301,32 +473,6 @@ public class AppointmentService {
             }
         }
         return names;
-    }
-
-    private List<String> checkOverlappingAppointments(
-            String assignedTo, LocalDateTime startTime, LocalDateTime endTime, Long excludeId) {
-        List<String> warnings = new ArrayList<>();
-
-        if (assignedTo == null || assignedTo.trim().isEmpty()) {
-            return warnings;
-        }
-
-        Long excludeIdToUse = excludeId != null ? excludeId : -1L;
-
-        List<AppointmentEntity> overlapping =
-                appointmentRepository.findOverlappingAppointments(
-                        assignedTo, startTime, endTime, excludeIdToUse);
-
-        if (!overlapping.isEmpty()) {
-            warnings.add(
-                    overlapping.size() == 1
-                            ? "Ce rendez-vous en chevauche un autre du même agent."
-                            : "Ce rendez-vous en chevauche "
-                                    + overlapping.size()
-                                    + " autres du même agent.");
-        }
-
-        return warnings;
     }
 
     private void logAppointmentScheduledActivity(AppointmentEntity appointment) {
@@ -427,6 +573,7 @@ public class AppointmentService {
             throw new EntityNotFoundException("Appointment not found with id: " + id);
         }
 
+        access.requireManage(AgendaAccess.ownerOf(appointment));
         appointment.setReminderStrategy(strategy);
         appointment.setUpdatedAt(LocalDateTime.now());
 
@@ -462,7 +609,7 @@ public class AppointmentService {
         }
 
         AppointmentResponse response = appointmentMapper.toResponse(updated);
-        withAgentNames(orgId, List.of(response));
+        complete(orgId, List.of(updated), List.of(response));
         return response;
     }
 }

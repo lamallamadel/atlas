@@ -15,6 +15,7 @@ import com.example.backend.assistant.AssistantBrainClient.TurnResponse;
 import com.example.backend.entity.Dossier;
 import com.example.backend.support.AgencyStates;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -313,7 +314,7 @@ class AssistantActionsBackendE2ETest extends BaseBackendE2ETest {
                                 "dossier_id",
                                 alami.getId(),
                                 "debut",
-                                tomorrowAt(15),
+                                OpenSlot.in(1, 15).toString().replace('T', ' '),
                                 "duree_minutes",
                                 45,
                                 "lieu",

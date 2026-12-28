@@ -19,6 +19,7 @@ import com.example.backend.repository.TaskRepository;
 import com.example.backend.service.AppointmentReminderScheduler;
 import com.example.backend.support.AgencyStates;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -138,7 +139,7 @@ class McpActionsBackendE2ETest extends McpTestSupport {
         assertThat(t.getDueDate()).isEqualTo(LocalDateTime.of(2030, 1, 5, 9, 0));
         assertThat(task.path("lien").asText()).startsWith(addresses.appUrl() + "/pro/dossiers/");
 
-        LocalDateTime start = LocalDateTime.now().plusDays(3).withSecond(0).withNano(0);
+        LocalDateTime start = OpenSlot.in(3, 10);
         JsonNode rdv = ok("creer_rendez_vous", appointment(d.getId(), start));
         AppointmentEntity a = appointments.findById(rdv.path("id").asLong()).orElseThrow();
         assertThat(a.getCreatedBy()).isEqualTo(AUTHOR);
@@ -236,12 +237,18 @@ class McpActionsBackendE2ETest extends McpTestSupport {
     void creatingAnAppointmentSendsNothingToTheClient() throws Exception {
         Dossier d = dossier("membre-1");
         long before = messages.count();
-        for (LocalDateTime start :
-                List.of(LocalDateTime.now().plusHours(24), LocalDateTime.now().plusHours(4))) {
-            JsonNode rdv = ok("creer_rendez_vous", appointment(d.getId(), start.plusMinutes(3)));
+        List<LocalDateTime> soon =
+                List.of(LocalDateTime.now().plusHours(24), LocalDateTime.now().plusHours(4));
+        for (int i = 0; i < soon.size(); i++) {
+            JsonNode rdv =
+                    ok("creer_rendez_vous", appointment(d.getId(), OpenSlot.in(i + 1, 10)));
             AppointmentEntity a = appointments.findById(rdv.path("id").asLong()).orElseThrow();
             assertThat(a.getReminderSent()).isTrue();
             assertThat(a.getReminderStrategy()).isEqualTo(ReminderStrategy.MINIMAL);
+            // À l'heure des rappels, quel que soit le jour où passe le test.
+            a.setStartTime(soon.get(i).plusMinutes(3));
+            a.setEndTime(soon.get(i).plusMinutes(63));
+            appointments.saveAndFlush(a);
         }
         ok("creer_lead", "{\"nom\":\"Sans accusé\",\"telephone\":\"+212662000333\"}");
         reminders.processUpcomingAppointments();

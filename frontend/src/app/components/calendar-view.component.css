@@ -26,6 +26,16 @@
   border-color: var(--ds-text-faint);
 }
 
+.legend-color--personal {
+  background-color: var(--ds-primary-hl);
+  border-color: var(--ds-primary);
+}
+
+.legend-color--busy {
+  background-color: var(--ds-surface-offset);
+  border-color: var(--ds-divider);
+}
+
 /* FullCalendar — couleurs / boutons : styles/_fullcalendar-ds.scss (global) */
 
 ::ng-deep .fc {

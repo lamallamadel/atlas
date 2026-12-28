@@ -18,6 +18,7 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.repository.AnnonceRepository;
+import com.example.backend.utils.OpenSlot;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -249,7 +250,7 @@ class AgentDayBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private void visit(long dossier, int days) throws Exception {
-        LocalDateTime start = LocalDateTime.now().plusDays(days);
+        LocalDateTime start = OpenSlot.in(days, 10);
         call(
                         A,
                         post("/api/v1/appointments")

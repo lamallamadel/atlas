@@ -14,6 +14,7 @@ import com.example.backend.repository.*;
 import com.example.backend.service.*;
 import com.example.backend.util.TenantContext;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -304,8 +305,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
 
         AppointmentCreateRequest createRequest = new AppointmentCreateRequest();
         createRequest.setDossierId(dossier.getId());
-        createRequest.setStartTime(LocalDateTime.now().plusDays(1));
-        createRequest.setEndTime(LocalDateTime.now().plusDays(1).plusHours(1));
+        createRequest.setStartTime(OpenSlot.in(1, 10));
+        createRequest.setEndTime(OpenSlot.in(1, 11));
         createRequest.setLocation("123 Main Street");
         createRequest.setStatus(AppointmentStatus.SCHEDULED);
         AppointmentResponse appointment = appointmentService.create(createRequest);
@@ -646,8 +647,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
 
         AppointmentCreateRequest appointmentRequest = new AppointmentCreateRequest();
         appointmentRequest.setDossierId(dossier.getId());
-        appointmentRequest.setStartTime(LocalDateTime.now().plusDays(1));
-        appointmentRequest.setEndTime(LocalDateTime.now().plusDays(1).plusHours(1));
+        appointmentRequest.setStartTime(OpenSlot.in(1, 10));
+        appointmentRequest.setEndTime(OpenSlot.in(1, 11));
         appointmentRequest.setStatus(AppointmentStatus.SCHEDULED);
         AppointmentResponse appointment = appointmentService.create(appointmentRequest);
 
@@ -901,8 +902,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
         DossierResponse dossier = dossierService.create(dossierRequest);
 
         createRequest.setDossierId(dossier.getId());
-        createRequest.setStartTime(LocalDateTime.now().plusDays(1));
-        createRequest.setEndTime(LocalDateTime.now().plusDays(1).plusHours(2));
+        createRequest.setStartTime(OpenSlot.in(1, 10));
+        createRequest.setEndTime(OpenSlot.in(1, 12));
         createRequest.setLocation("Office Building");
         createRequest.setNotes("Important meeting");
         createRequest.setStatus(AppointmentStatus.SCHEDULED);
@@ -1073,8 +1074,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
 
         AppointmentCreateRequest apptReq = new AppointmentCreateRequest();
         apptReq.setDossierId(dossier.getId());
-        apptReq.setStartTime(LocalDateTime.now().plusDays(1));
-        apptReq.setEndTime(LocalDateTime.now().plusDays(1).plusHours(1));
+        apptReq.setStartTime(OpenSlot.in(1, 10));
+        apptReq.setEndTime(OpenSlot.in(1, 11));
         apptReq.setStatus(AppointmentStatus.SCHEDULED);
         appointmentService.create(apptReq);
 
@@ -1143,8 +1144,8 @@ class AuditTrailBackendE2ETest extends BaseBackendE2ETest {
 
         AppointmentCreateRequest apptReq = new AppointmentCreateRequest();
         apptReq.setDossierId(dossier.getId());
-        apptReq.setStartTime(LocalDateTime.now().plusDays(2));
-        apptReq.setEndTime(LocalDateTime.now().plusDays(2).plusHours(1));
+        apptReq.setStartTime(OpenSlot.in(2, 10));
+        apptReq.setEndTime(OpenSlot.in(2, 11));
         apptReq.setStatus(AppointmentStatus.SCHEDULED);
         appointmentService.create(apptReq);
 

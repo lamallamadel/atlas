@@ -16,6 +16,7 @@ import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.utils.OpenSlot;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -181,8 +182,8 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
         mockMvc.perform(withTenantHeaders(post(choose), ORG1))
                 .andExpect(jsonPath("$.id").value(matchId));
 
-        String start = java.time.LocalDateTime.now().plusDays(2).withNano(0).toString();
-        String end = java.time.LocalDateTime.now().plusDays(2).plusMinutes(45).withNano(0) + "";
+        String start = OpenSlot.in(2, 10) + ":00";
+        String end = OpenSlot.in(2, 11) + ":00";
         mockMvc.perform(
                         withTenantHeaders(
                                         post(

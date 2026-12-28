@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DossierClientSpaceComponent } from './dossier-client-space.component';
+import { AuthService } from '../../services/auth.service';
 import { ClientSpacePro } from '../../services/client-space-api.service';
 
 const NO_ACCESS: ClientSpacePro = {
@@ -37,7 +38,8 @@ describe('DossierClientSpaceComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [DossierClientSpaceComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: AuthService, useValue: { getUserId: () => 'moi', hasRole: (r: string) => r === 'MANAGER' } }],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -89,6 +91,20 @@ describe('DossierClientSpaceComponent', () => {
     fixture.detectChanges();
     expect(text(el)).toContain('Acceptée');
     expect(accepted).toHaveBeenCalled();
+  });
+
+  it('asks the management before accepting an unusual hour', () => {
+    const fixture = create('requests');
+    const el: HTMLElement = fixture.nativeElement;
+    const url = '/api/v1/dossiers/12/client-space/appointment-requests/4/accept';
+    button(el, 'Accepter').click();
+    httpMock.expectOne(url).flush({ detail: 'AGENDA_OUTSIDE_HOURS: trop tard.' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(text(el)).toContain('sort des heures de l’agence');
+    button(el, 'Garder cet horaire').click();
+    const req = httpMock.expectOne(url);
+    expect(req.request.body).toEqual({ confirmOutsideHours: true });
+    req.flush({ ...NO_ACCESS, unread: 0 });
   });
 
   it('declines with a message for the client', () => {

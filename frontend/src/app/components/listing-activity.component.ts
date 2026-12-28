@@ -71,8 +71,8 @@ export function requestText(message: string | undefined): string {
         <section aria-labelledby="la-visits">
           <h2 class="la-title" id="la-visits">Visites à venir</h2>
           <ul>
-            @for (v of data()?.visits; track v.appointmentId) {
-              <li><strong class="la-cap">{{ when(v.startTime) }}</strong><a class="la-link" [routerLink]="['/pro/dossiers', v.dossierId]">{{ v.clientName || 'Dossier n° ' + v.dossierId }}</a></li>
+            @for (v of data()?.visits; track $index) {
+              <li><strong class="la-cap">{{ when(v.startTime) }}</strong>@if (v.dossierId) { <a class="la-link" [routerLink]="['/pro/dossiers', v.dossierId]">{{ v.clientName || 'Dossier n° ' + v.dossierId }}</a> } @else { <span class="la-muted">Visite d’un collègue</span> }</li>
             } @empty { <li class="la-muted">{{ data() ? 'Aucune. Planifiez-la depuis un acheteur qui a répondu.' : 'Chargement…' }}</li> }
           </ul>
         </section>

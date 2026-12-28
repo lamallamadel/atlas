@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { AnnonceVisitPlannerComponent, addMinutesLocal, defaultStart, toLocalInput } from './annonce-visit-planner.component';
 import { AnnonceBuyerMatchesApiService, BuyerMatch } from '../services/annonce-buyer-matches-api.service';
+import { AuthService } from '../services/auth.service';
 import { DsToastService } from '../design-system';
 
 const FUTURE = '2099-11-21T10:00:00';
@@ -37,6 +38,7 @@ describe('dates locales', () => {
 
 describe('AnnonceVisitPlannerComponent', () => {
   let fixture: ComponentFixture<AnnonceVisitPlannerComponent>;
+  let role = 'AGENT';
   let api: { planVisit: ReturnType<typeof vi.fn>; visitSlot: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
 
@@ -56,6 +58,7 @@ describe('AnnonceVisitPlannerComponent', () => {
       providers: [
         { provide: AnnonceBuyerMatchesApiService, useValue: api },
         { provide: DsToastService, useValue: toast },
+        { provide: AuthService, useValue: { getUserId: () => 'moi', hasRole: (r: string) => r === role } },
       ],
     });
   });
@@ -103,6 +106,20 @@ describe('AnnonceVisitPlannerComponent', () => {
     d.start.set('2099-12-01T15:00');
     late.next({ startTime: '2099-11-21T11:30:00', endTime: '2099-11-21T12:15:00' });
     expect(d.start()).toBe('2099-12-01T15:00');
+  });
+
+  it('hors horaires : l’agent est refusé, la direction garde l’heure en cliquant à nouveau', () => {
+    const outside = throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'AGENDA_OUTSIDE_HOURS: trop tard.' } }));
+    api.planVisit.mockReturnValue(outside);
+    create().save();
+    expect(toast.error).toHaveBeenCalledWith('Trop tard.');
+    role = 'MANAGER';
+    const c = create();
+    c.save();
+    expect(c.outsideHours()).toBe(true);
+    c.save();
+    expect(api.planVisit.mock.lastCall![2].confirmOutsideHours).toBe(true);
+    role = 'AGENT';
   });
 
   it('refus du serveur affiché', () => {

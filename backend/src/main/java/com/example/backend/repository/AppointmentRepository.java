@@ -24,16 +24,6 @@ public interface AppointmentRepository
     Page<AppointmentEntity> findAll(Specification<AppointmentEntity> spec, Pageable pageable);
 
     @Query(
-            "SELECT a FROM AppointmentEntity a WHERE a.assignedTo = :assignedTo "
-                    + "AND a.id != :excludeId "
-                    + "AND ((a.startTime < :endTime AND a.endTime > :startTime))")
-    List<AppointmentEntity> findOverlappingAppointments(
-            @Param("assignedTo") String assignedTo,
-            @Param("startTime") LocalDateTime startTime,
-            @Param("endTime") LocalDateTime endTime,
-            @Param("excludeId") Long excludeId);
-
-    @Query(
             "SELECT a FROM AppointmentEntity a WHERE a.status = :status "
                     + "AND a.reminderSent = false "
                     + "AND a.startTime BETWEEN :windowStart AND :windowEnd")

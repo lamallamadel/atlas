@@ -1,5 +1,9 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { AuthService } from '../../services/auth.service';
+import { isManagerOrAdmin } from '../../services/agency-role';
+import { OUTSIDE_HOURS, agendaCode } from '../../utils/agenda';
 import { FormsModule } from '@angular/forms';
 import {
   DsBadgeComponent,
@@ -56,9 +60,10 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
                         <ds-button variant="marine" size="sm" [loading]="busy() === 'decline'" [disabled]="!!busy()" (dsClick)="decline(r)">Refuser la demande</ds-button>
                       </div>
                     } @else {
+                      @if (outsideHours() === r.id) { <p class="dcs-muted" role="alert">Cet horaire sort des heures de l’agence (lundi au samedi, 9 h à 19 h).</p> }
                       <div class="dcs-actions">
                         <ds-button variant="ghost" size="sm" [disabled]="!!busy()" (dsClick)="declining.set(r.id); declineMessage = ''">Refuser</ds-button>
-                        <ds-button variant="marine" size="sm" prefixIcon="check" [loading]="busy() === 'accept'" [disabled]="!!busy()" (dsClick)="accept(r)">Accepter</ds-button>
+                        <ds-button variant="marine" size="sm" prefixIcon="check" [loading]="busy() === 'accept'" [disabled]="!!busy()" (dsClick)="accept(r)">{{ outsideHours() === r.id ? 'Garder cet horaire' : 'Accepter' }}</ds-button>
                       </div>
                     }
                   }
@@ -228,6 +233,9 @@ export class DossierClientSpaceComponent implements OnChanges {
   readonly error = signal<string | null>(null);
   readonly busy = signal<string | null>(null);
   readonly declining = signal<number | null>(null);
+  private readonly management = isManagerOrAdmin(inject(AuthService));
+  /** Demande hors des heures de l'agence : la direction confirme en acceptant à nouveau. */
+  readonly outsideHours = signal<number | null>(null);
   /** Lien affiché quand le presse-papiers est indisponible. */
   readonly manualUrl = signal<string | null>(null);
   readonly holderUrl = signal<string | null>(null);
@@ -302,7 +310,14 @@ export class DossierClientSpaceComponent implements OnChanges {
   }
 
   accept(r: ClientSpaceAppointmentRequest): void {
-    this.run('accept', this.api.accept(this.dossierId, r.id, {}), 'Rendez-vous créé et confirmé au client.', () => this.accepted.emit());
+    this.run('accept', this.api.accept(this.dossierId, r.id, this.outsideHours() === r.id ? { confirmOutsideHours: true } : {}), 'Rendez-vous créé et confirmé au client.', () => {
+      this.outsideHours.set(null);
+      this.accepted.emit();
+    }, err => {
+      const ask = this.management && agendaCode(err) === OUTSIDE_HOURS;
+      if (ask) this.outsideHours.set(r.id);
+      return ask;
+    });
   }
 
   decline(r: ClientSpaceAppointmentRequest): void {
@@ -361,11 +376,14 @@ export class DossierClientSpaceComponent implements OnChanges {
     );
   }
 
-  private run(key: string, call: ReturnType<ClientSpaceApiService['proView']>, success: string, after?: () => void): void {
+  private run(key: string, call: ReturnType<ClientSpaceApiService['proView']>, success: string, after?: () => void, handled?: (err: HttpErrorResponse) => boolean): void {
     this.busy.set(key);
     call.subscribe({
       next: v => { this.busy.set(null); this.set(v); after?.(); this.toast.success(success); },
-      error: err => { this.busy.set(null); this.toast.error(serverMessage(err, "L'opération a échoué. Réessayez.")); },
+      error: (err: HttpErrorResponse) => {
+        this.busy.set(null);
+        if (!handled?.(err)) this.toast.error(serverMessage(err, "L'opération a échoué. Réessayez."));
+      },
     });
   }
 }

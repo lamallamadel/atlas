@@ -32,7 +32,29 @@ public class AppointmentResponse {
     private String templateCode;
     private ReminderStrategy reminderStrategy;
 
+    /** Membre dont c'est l'agenda : l'agent, sinon celui du dossier, sinon l'auteur. */
+    private String ownerId;
+
+    /** Le membre connecté peut le modifier ou l'annuler. */
+    private Boolean editable;
+
     public AppointmentResponse() {}
+
+    public String getOwnerId() {
+        return ownerId;
+    }
+
+    public void setOwnerId(String ownerId) {
+        this.ownerId = ownerId;
+    }
+
+    public Boolean getEditable() {
+        return editable;
+    }
+
+    public void setEditable(Boolean editable) {
+        this.editable = editable;
+    }
 
     public Long getId() {
         return id;

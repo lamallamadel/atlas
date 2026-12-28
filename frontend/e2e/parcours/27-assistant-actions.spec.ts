@@ -1,5 +1,5 @@
 import { fauxBrainAssistant } from './faux-brain-assistant';
-import { connecter, expect, sansViolationAxe, test } from './support';
+import { connecter, creneauLibre, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 27 — Agent : Atlas IA prépare, l'agent décide. Sur la page du dossier, l'assistant
@@ -7,7 +7,8 @@ import { connecter, expect, sansViolationAxe, test } from './support';
  * Ensuite l'agent cite le client avec @ pour une tâche, corrige le titre, puis annule : aucune tâche.
  */
 test('agent : visite confirmée depuis une carte, tâche citée avec @ puis annulée', async ({ page, apiPour }) => {
-  const brain = await fauxBrainAssistant();
+  const libre = await creneauLibre(apiPour('demo-detroit-agent1'));
+  const brain = await fauxBrainAssistant({ debut: `${libre.jour} ${libre.heure}` });
   try {
     const agent = await connecter(page, 'demo-detroit-agent1');
     const api = apiPour(agent.sub);

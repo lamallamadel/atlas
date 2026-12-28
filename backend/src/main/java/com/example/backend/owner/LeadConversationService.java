@@ -515,7 +515,7 @@ public class LeadConversationService {
         req.setStatus(AppointmentStatus.SCHEDULED);
         req.setNotes("Visite choisie par le prospect sur la plateforme.");
         req.setReminderStrategy(ReminderStrategy.MINIMAL);
-        AppointmentResponse created = appointmentService.create(req);
+        AppointmentResponse created = appointmentService.createForOwner(req);
         // Les rappels automatiques passent par les fournisseurs de l'organisation, qu'un
         // propriétaire n'a pas : on les coupe (rappel de visite propriétaire : à venir).
         appointments

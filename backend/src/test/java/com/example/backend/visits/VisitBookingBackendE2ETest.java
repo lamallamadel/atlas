@@ -45,6 +45,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -463,7 +465,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
         BookingView v = visits.book(a.getId(), request(at(1, 10), "0611223344"), null, null, NOW);
         VisitBookingEntity b = bookings.findByToken(v.token()).orElseThrow();
 
-        orgScope.run(ORG, () -> appointmentService.delete(b.getAppointmentId()));
+        asManager(() -> appointmentService.delete(b.getAppointmentId()));
 
         assertThat(bookings.findById(b.getId()).orElseThrow().getSlotKey()).isNull();
     }
@@ -471,7 +473,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
     private void cancelFromTheAgenda(Long appointmentId) {
         AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
         cancel.setStatus(AppointmentStatus.CANCELLED);
-        orgScope.run(ORG, () -> appointmentService.update(appointmentId, cancel));
+        asManager(() -> appointmentService.update(appointmentId, cancel));
     }
 
     private void whatsApp() {
@@ -642,5 +644,18 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
                                         new VisitSettingsService.VisitSettings(
                                                 true, List.of(1), "10:00", "18:00", 50, 3, 14)))
                 .hasMessageContaining("30, 45, 60 ou 90");
+    }
+
+    /** La direction peut toucher à l'agenda d'un agent ; sans membre connecté, personne. */
+    private void asManager(Runnable work) {
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        new TestingAuthenticationToken(
+                                "chef", null, "ROLE_MANAGER", "ROLE_PRO"));
+        try {
+            orgScope.run(ORG, work);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }

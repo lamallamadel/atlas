@@ -32,6 +32,7 @@ import { CallLog } from '../../services/calls-api.service';
 import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
 import { dayLabel, statusLabel as statusName, time } from '../../utils/activity-view';
 import { initials } from '../../utils/people-view';
+import { agendaMessage } from '../../utils/agenda';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { CollaborationService, CollaborationEdit } from '../../services/collaboration.service';
@@ -1081,53 +1082,11 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   openAppointmentDialog(appointment?: AppointmentResponse): void {
     if (!this.dossier) return;
-    const dialogData = appointment ? { id: appointment.id, dossierId: this.dossier.id, startTime: appointment.startTime, endTime: appointment.endTime, location: appointment.location, assignedTo: appointment.assignedTo, notes: appointment.notes, status: appointment.status } : { dossierId: this.dossier.id };
-    const dialogRef = this.dsDialogService.open<AppointmentFormData>(AppointmentFormDialogComponent, { width: '600px', data: dialogData });
-    dialogRef.closed.subscribe((result: AppointmentFormData | undefined) => {
-      if (result) {
-        if (result.id) this.updateAppointment(result.id, result);
-        else this.createAppointment(result);
-      }
-    });
-  }
-
-  createAppointment(data: AppointmentFormData): void {
-    if (!data.startTime || !data.endTime) return;
-    this.appointmentApiService.create({ 
-      dossierId: data.dossierId, 
-      startTime: data.startTime,
-      endTime: data.endTime,
-      location: data.location,
-      assignedTo: data.assignedTo,
-      notes: data.notes,
-      status: data.status || AppointmentStatus.SCHEDULED
-    }).subscribe({
-      next: (resp) => {
-        resp.warnings?.forEach(w => this.toastService.warning(w));
-        this.toastService.success('Rendez-vous créé');
-        this.loadAppointments();
-        this.refreshStatus();
-      },
-      error: (err: any) => this.toastService.error(err.error?.message || 'Échec création')
-    });
-  }
-
-  updateAppointment(id: number, data: AppointmentFormData): void {
-    if (!data.startTime || !data.endTime) return;
-    this.appointmentApiService.update(id, {
-      startTime: data.startTime,
-      endTime: data.endTime,
-      location: data.location,
-      assignedTo: data.assignedTo,
-      notes: data.notes,
-      status: data.status || AppointmentStatus.SCHEDULED
-    }).subscribe({
-      next: (resp) => {
-        resp.warnings?.forEach(w => this.toastService.warning(w));
-        this.toastService.success('Rendez-vous modifié');
-        this.loadAppointments();
-      },
-      error: (err: any) => this.toastService.error(err.error?.message || 'Échec modification')
+    const data: AppointmentFormData = appointment ? { appointment } : { dossierId: this.dossier.id };
+    this.dsDialogService.open<boolean>(AppointmentFormDialogComponent, { width: '600px', data }).closed.subscribe(changed => {
+      if (!changed) return;
+      this.loadAppointments();
+      this.refreshStatus();
     });
   }
 
@@ -1143,7 +1102,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
             this.loadAppointments();
           },
           error: (err) => {
-            this.toastService.error(err.error?.message || 'Échec de la suppression');
+            this.toastService.error(agendaMessage(err, 'Échec de la suppression'));
           }
         });
       }
@@ -1398,11 +1357,9 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   completeAppointment(appointment: AppointmentResponse): void {
-    this.updateAppointment(appointment.id, { 
-      dossierId: appointment.dossierId,
-      startTime: appointment.startTime,
-      endTime: appointment.endTime,
-      status: AppointmentStatus.COMPLETED 
+    this.appointmentApiService.update(appointment.id, { status: AppointmentStatus.COMPLETED }).subscribe({
+      next: () => { this.toastService.success('Rendez-vous terminé'); this.loadAppointments(); },
+      error: (err) => this.toastService.error(agendaMessage(err, 'Échec modification')),
     });
   }
 

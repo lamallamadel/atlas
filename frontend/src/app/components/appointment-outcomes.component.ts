@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DsButtonComponent, DsCardComponent, DsInputComponent, DsToastService } from '../design-system';
 import { WriteActionDirective } from '../directives/write-action.directive';
 import { AppointmentApiService, AppointmentResponse, AppointmentStatus } from '../services/appointment-api.service';
+import { agendaMessage } from '../utils/agenda';
 import { appointmentTitle, formatSlot } from '../utils/appointment-labels';
 
 /** Rendez-vous montrés à la fois : les plus récents d'abord. */
@@ -90,17 +92,17 @@ export class AppointmentOutcomesComponent {
     this.busy.set(a.id);
     const note = (this.notes()[a.id] ?? '').trim();
     this.api.update(a.id, {
-      startTime: a.startTime, endTime: a.endTime, location: a.location, assignedTo: a.assignedTo, status,
-      notes: note ? [a.notes, `Compte rendu : ${note}`].filter(Boolean).join('\n') : a.notes,
+      status,
+      ...(note ? { notes: [a.notes, `Compte rendu : ${note}`].filter(Boolean).join('\n') } : {}),
     }).subscribe({
       next: r => {
         this.busy.set(null);
         this.toast.success(status === AppointmentStatus.COMPLETED ? 'Rendez-vous terminé' : 'Rendez-vous annulé : il n’a pas eu lieu');
         this.updated.emit(r);
       },
-      error: () => {
+      error: (e: HttpErrorResponse) => {
         this.busy.set(null);
-        this.toast.error('La suite n’a pas pu être enregistrée. Réessayez dans un instant.');
+        this.toast.error(agendaMessage(e, 'La suite n’a pas pu être enregistrée. Réessayez dans un instant.'));
       },
     });
   }

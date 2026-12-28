@@ -1,5 +1,6 @@
 package com.example.backend.assistant;
 
+import com.example.backend.agenda.AgendaRules;
 import com.example.backend.assistant.AssistantBrainClient.Tool;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.DossierResponse;
@@ -227,8 +228,14 @@ public class AssistantActions {
         }
         int minutes =
                 in.get("duree_minutes") instanceof Number n
-                        ? Math.max(15, Math.min(480, n.intValue()))
+                        ? Math.max(15, Math.min(240, n.intValue()))
                         : 60;
+        try {
+            AgendaRules.checkAppointment(
+                    start, start.plusMinutes(minutes), LocalDateTime.now(), false);
+        } catch (ResponseStatusException e) {
+            throw new IllegalArgumentException(AgendaRules.sentence(e.getReason()));
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("debut", start.format(INPUT));
         payload.put("duree_minutes", minutes);
@@ -469,7 +476,7 @@ public class AssistantActions {
         if (e instanceof ResponseStatusException r
                 && r.getReason() != null
                 && !r.getReason().matches("[A-Z_]+")) {
-            return r.getReason();
+            return AgendaRules.sentence(r.getReason());
         }
         if (e instanceof ResponseStatusException r
                 && r.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {

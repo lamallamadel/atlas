@@ -145,9 +145,9 @@ export class AnnonceBuyerMatchesApiService {
   planVisit(
     annonceId: number,
     matchId: number,
-    body: { startTime: string; endTime: string; location?: string; notes?: string },
+    body: { startTime: string; endTime: string; location?: string; notes?: string; confirmOutsideHours?: boolean },
   ): Observable<VisitPlanResult> {
-    return this.http.post<VisitPlanResult>(`${this.base(annonceId)}/${matchId}/visit`, body);
+    return this.http.post<VisitPlanResult>(`${this.base(annonceId)}/${matchId}/visit`, body, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** Envoie le message relu et validé par l'agent. */

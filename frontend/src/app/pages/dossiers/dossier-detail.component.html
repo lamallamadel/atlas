@@ -251,6 +251,7 @@
                       <div class="dd-msg__meta">
                         <ds-badge [status]="appointmentBadge(a.status)" size="sm">{{ getAppointmentStatusLabel(a.status) }}</ds-badge>
                         <strong>{{ appointmentWhen(a) }}</strong>
+                        @if (a.editable !== false) {
                         <span class="dd-push dd-actions">
                           @if (a.status === 'SCHEDULED') {
                             <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
@@ -258,6 +259,7 @@
                           <ds-button appWriteAction variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
                           <ds-button appWriteAction variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
                         </span>
+                        } @else { <span class="dd-push dd-muted">{{ a.assignedToName || "Un collègue" }}</span> }
                       </div>
                       @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
                       @if (a.notes) { <p class="dd-muted">{{ a.notes }}</p> }
@@ -275,6 +277,7 @@
                       <div class="dd-msg__meta">
                         <ds-badge [status]="appointmentBadge(a.status)" size="sm">{{ getAppointmentStatusLabel(a.status) }}</ds-badge>
                         <strong>{{ appointmentWhen(a) }}</strong>
+                        @if (a.editable !== false) {
                         <span class="dd-push dd-actions">
                           @if (a.status === 'SCHEDULED') {
                             <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="completeAppointment(a)">Marquer terminé</ds-button>
@@ -282,6 +285,7 @@
                           <ds-button appWriteAction variant="icon" ariaLabel="Modifier le rendez-vous" size="sm" (dsClick)="editAppointment(a)"><ds-icon name="edit" [size]="16"></ds-icon></ds-button>
                           <ds-button appWriteAction variant="icon" ariaLabel="Supprimer le rendez-vous" size="sm" (dsClick)="deleteAppointment(a)"><ds-icon name="trash" [size]="16"></ds-icon></ds-button>
                         </span>
+                        } @else { <span class="dd-push dd-muted">{{ a.assignedToName || "Un collègue" }}</span> }
                       </div>
                       @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
                       @if (a.notes) { <p class="dd-muted">{{ a.notes }}</p> }

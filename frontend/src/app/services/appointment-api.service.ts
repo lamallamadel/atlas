@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 export enum AppointmentStatus {
   SCHEDULED = 'SCHEDULED',
@@ -17,15 +18,19 @@ export interface AppointmentCreateRequest {
   notes?: string;
   status?: AppointmentStatus;
   locale?: string;
+  /** La direction confirme un horaire hors du lundi-samedi, 9 h-19 h. */
+  confirmOutsideHours?: boolean;
 }
 
+/** Un champ absent garde sa valeur. */
 export interface AppointmentUpdateRequest {
-  startTime: string;
-  endTime: string;
+  startTime?: string;
+  endTime?: string;
   location?: string;
   assignedTo?: string;
   notes?: string;
   status?: AppointmentStatus;
+  confirmOutsideHours?: boolean;
 }
 
 export interface AppointmentResponse {
@@ -46,7 +51,30 @@ export interface AppointmentResponse {
   updatedAt: string;
   createdBy?: string;
   updatedBy?: string;
+  /** Membre à qui appartient le rendez-vous. */
+  ownerId?: string;
+  /** Faux : la personne connectée le voit sans pouvoir le changer. */
+  editable?: boolean;
   warnings?: string[];
+}
+
+/** Ligne de l'agenda. « BUSY » : l'heure prise par un collègue, sans rien d'autre que son nom. */
+export interface AgendaEntry {
+  kind: 'APPOINTMENT' | 'PERSONAL' | 'BUSY';
+  startTime: string;
+  endTime: string;
+  userId?: string;
+  userName?: string;
+  /** Créneau personnel de la personne connectée. */
+  blockId?: number;
+  title?: string;
+  appointment?: AppointmentResponse;
+}
+
+export interface AgendaBlockRequest {
+  title: string;
+  startTime: string;
+  endTime: string;
 }
 
 export interface Page<T> {
@@ -82,8 +110,9 @@ export interface AppointmentListParams {
   dossierId?: number;
   status?: AppointmentStatus;
   assignedTo?: string;
-  startTimeFrom?: string;
-  startTimeTo?: string;
+  /** Heures locales, sans fuseau. */
+  from?: string;
+  to?: string;
   page?: number;
   size?: number;
   sort?: string;
@@ -95,6 +124,7 @@ export interface AppointmentListParams {
 export class AppointmentApiService {
 
   private readonly apiUrl = '/api/v1/appointments';
+  private readonly agendaUrl = '/api/v1/agenda';
 
   constructor(private http: HttpClient) { }
 
@@ -110,11 +140,11 @@ export class AppointmentApiService {
     if (params.assignedTo !== undefined) {
       httpParams = httpParams.set('assignedTo', params.assignedTo);
     }
-    if (params.startTimeFrom !== undefined) {
-      httpParams = httpParams.set('startTimeFrom', params.startTimeFrom);
+    if (params.from !== undefined) {
+      httpParams = httpParams.set('from', params.from);
     }
-    if (params.startTimeTo !== undefined) {
-      httpParams = httpParams.set('startTimeTo', params.startTimeTo);
+    if (params.to !== undefined) {
+      httpParams = httpParams.set('to', params.to);
     }
     if (params.page !== undefined) {
       httpParams = httpParams.set('page', params.page.toString());
@@ -133,15 +163,37 @@ export class AppointmentApiService {
     return this.http.get<AppointmentResponse>(`${this.apiUrl}/${id}`);
   }
 
+  // L'écran qui enregistre affiche lui-même le refus de l'agenda.
   create(request: AppointmentCreateRequest): Observable<AppointmentResponse> {
-    return this.http.post<AppointmentResponse>(this.apiUrl, request);
+    return this.http.post<AppointmentResponse>(this.apiUrl, request, this.silent());
   }
 
   update(id: number, request: AppointmentUpdateRequest): Observable<AppointmentResponse> {
-    return this.http.put<AppointmentResponse>(`${this.apiUrl}/${id}`, request);
+    return this.http.put<AppointmentResponse>(`${this.apiUrl}/${id}`, request, this.silent());
   }
 
   delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, this.silent());
+  }
+
+  /** Rendez-vous visibles, créneaux personnels et heures occupées, sur 62 jours au plus. */
+  agenda(from: string, to: string): Observable<AgendaEntry[]> {
+    return this.http.get<AgendaEntry[]>(this.agendaUrl, { params: { from, to }, ...this.silent() });
+  }
+
+  createBlock(request: AgendaBlockRequest): Observable<AgendaEntry> {
+    return this.http.post<AgendaEntry>(`${this.agendaUrl}/blocks`, request, this.silent());
+  }
+
+  updateBlock(id: number, request: AgendaBlockRequest): Observable<AgendaEntry> {
+    return this.http.put<AgendaEntry>(`${this.agendaUrl}/blocks/${id}`, request, this.silent());
+  }
+
+  deleteBlock(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.agendaUrl}/blocks/${id}`, this.silent());
+  }
+
+  private silent(): { context: HttpContext } {
+    return { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
   }
 }

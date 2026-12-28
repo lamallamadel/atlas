@@ -9,4 +9,5 @@ public record VisitPlanRequest(
         @NotNull LocalDateTime startTime,
         @NotNull LocalDateTime endTime,
         @Size(max = 500) String location,
-        @Size(max = 2000) String notes) {}
+        @Size(max = 2000) String notes,
+        Boolean confirmOutsideHours) {}
