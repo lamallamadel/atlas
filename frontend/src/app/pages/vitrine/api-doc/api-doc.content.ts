@@ -127,7 +127,7 @@ export const API_ROUTES: ApiRoute[] = [
     oauth: 'appointments.read',
     scope: 'Lecture',
     summary: 'Lire les rendez-vous',
-    details: ['Mêmes règles de tri et de pages que les annonces. status : SCHEDULED, CONFIRMED, COMPLETED, CANCELLED ou RESCHEDULED.'],
+    details: ['Mêmes règles de tri et de pages que les annonces. status : SCHEDULED, CONFIRMED, COMPLETED, NO_SHOW (client absent), CANCELLED ou RESCHEDULED.'],
     request: `curl "$ATLAS/api/public/v1/appointments?status=SCHEDULED" -H "X-API-Key: $CLE"`,
     response: `200 OK
 { "content": [ { "id": 77, "dossierId": 4521, "annonceId": 128, "status": "SCHEDULED",

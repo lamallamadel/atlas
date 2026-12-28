@@ -125,8 +125,11 @@ export class AnnonceBuyerMatchesApiService {
     language: PitchLanguage,
     channel: PitchChannel,
     purpose: PitchPurpose = 'PITCH',
+    write = true,
   ): Observable<PitchDraft> {
-    const params = new HttpParams().set('language', language).set('channel', channel).set('purpose', purpose);
+    let params = new HttpParams().set('language', language).set('channel', channel).set('purpose', purpose);
+    // Un texte est déjà prêt : seulement les contrôles d'envoi, sans appel au modèle.
+    if (!write) params = params.set('write', false);
     return this.http.post<PitchDraft>(`${this.base(annonceId)}/${matchId}/pitch/draft`, null, { params });
   }
 

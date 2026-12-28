@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, ElementRef, HostListener, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -26,6 +27,7 @@ import {
   prepareFile,
   sizeText,
 } from '../utils/assistant-attachments';
+import { AuthService } from '../services/auth.service';
 import { AssistantActionCardComponent } from './assistant-action-card.component';
 import { assistantHtml, assistantPageOf } from '../utils/assistant-text';
 
@@ -53,7 +55,7 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
 @Component({
   selector: 'app-assistant-panel',
   standalone: true,
-  imports: [FormsModule, DsButtonComponent, DsIconComponent, AssistantActionCardComponent],
+  imports: [RouterLink, FormsModule, DsButtonComponent, DsIconComponent, AssistantActionCardComponent],
   template: `
     @if (service.open()) {
       <section class="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
@@ -151,7 +153,9 @@ const SUGGESTIONS_PAGE: Record<AssistantPage['type'], string[]> = {
               <p class="msg msg--assistant msg--wait" role="status">Atlas IA cherche…</p>
             }
             @if (error()) {
-              <p class="assistant-error" role="alert">{{ error() }}</p>
+              <p class="assistant-error" role="alert">{{ error() }}
+                @if (aiOff() && admin) { <a routerLink="/pro/parametres/mcp" [queryParams]="{ onglet: 'ia' }">Régler l’IA de l’agence</a> }
+              </p>
             }
           </div>
 
@@ -365,6 +369,9 @@ export class AssistantPanelComponent implements OnDestroy {
   readonly conversationId = signal<number | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
+  /** Refus dû aux réglages d'IA de l'agence : l'administrateur a un lien pour les changer. */
+  readonly aiOff = signal(false);
+  readonly admin = inject(AuthService).hasRole('ADMIN');
   readonly history = signal<AssistantConversation[]>([]);
   readonly historyQuery = signal('');
   readonly renaming = signal<number | null>(null);
@@ -720,6 +727,9 @@ export class AssistantPanelComponent implements OnDestroy {
     if (err.status === 413 || detail === 'ATTACHMENT_TOO_LARGE') return 'Les fichiers dépassent 10 Mo en tout (5 Mo par photo).';
     if (err.status === 415 || detail === 'ATTACHMENT_TYPE') return 'Atlas IA lit les PDF et les photos JPEG, PNG ou WebP.';
     if (String(detail).startsWith('ATTACHMENT_')) return 'Un fichier joint n’a pas pu être lu. Retirez-le ou joignez-le de nouveau.';
+    this.aiOff.set(String(detail).startsWith('AI_'));
+    if (detail === 'AI_FILES_DISABLED') return 'Votre agence n’a pas permis l’envoi de fichiers à l’IA. Posez la question sans eux.';
+    if (detail === 'AI_DISABLED') return `L’IA est coupée pour votre agence.${this.admin ? '' : ' Votre administrateur peut l’allumer.'}`;
     if (err.status === 403) return 'L’assistant n’est pas activé pour votre agence.';
     if (err.status === 429) return 'Votre agence a utilisé tous les messages d’Atlas IA de ce mois.';
     if (err.status === 400) return 'Question trop longue ou vide.';

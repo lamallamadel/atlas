@@ -14,7 +14,8 @@ const SHOWN = 3;
 /** Rendez-vous terminés dont personne n'a dit s'ils ont eu lieu, le plus récent d'abord. */
 export function withoutOutcome(list: AppointmentResponse[], now = new Date()): AppointmentResponse[] {
   return list
-    .filter(a => a.status !== AppointmentStatus.COMPLETED && a.status !== AppointmentStatus.CANCELLED && new Date(a.endTime) < now)
+    .filter(a => a.status !== AppointmentStatus.COMPLETED && a.status !== AppointmentStatus.CANCELLED
+      && a.status !== AppointmentStatus.NO_SHOW && new Date(a.endTime) < now)
     .sort((a, b) => b.startTime.localeCompare(a.startTime));
 }
 
@@ -42,6 +43,8 @@ export function withoutOutcome(list: AppointmentResponse[], now = new Date()): A
                 <div class="ao-actions">
                   <ds-button appWriteAction size="sm" variant="marine" prefixIcon="check" [loading]="busy() === a.id" [disabled]="busy() !== null"
                              [ariaLabel]="'A eu lieu : ' + title(a)" (dsClick)="close(a, done)">A eu lieu</ds-button>
+                  <ds-button appWriteAction size="sm" variant="ghost" [disabled]="busy() !== null"
+                             [ariaLabel]="'Client absent : ' + title(a)" (dsClick)="close(a, absent)">Client absent</ds-button>
                   <ds-button appWriteAction size="sm" variant="ghost" [disabled]="busy() !== null"
                              [ariaLabel]="'N’a pas eu lieu : ' + title(a)" (dsClick)="close(a, cancelled)">N’a pas eu lieu</ds-button>
                 </div>
@@ -75,6 +78,7 @@ export class AppointmentOutcomesComponent {
 
   readonly done = AppointmentStatus.COMPLETED;
   readonly cancelled = AppointmentStatus.CANCELLED;
+  readonly absent = AppointmentStatus.NO_SHOW;
   readonly title = appointmentTitle;
   readonly slot = formatSlot;
   readonly all = signal(false);
@@ -97,7 +101,8 @@ export class AppointmentOutcomesComponent {
     }).subscribe({
       next: r => {
         this.busy.set(null);
-        this.toast.success(status === AppointmentStatus.COMPLETED ? 'Rendez-vous terminé' : 'Rendez-vous annulé : il n’a pas eu lieu');
+        this.toast.success(status === AppointmentStatus.COMPLETED ? 'Rendez-vous terminé'
+          : status === AppointmentStatus.NO_SHOW ? 'Absence du client notée' : 'Rendez-vous annulé : il n’a pas eu lieu');
         this.updated.emit(r);
       },
       error: (e: HttpErrorResponse) => {

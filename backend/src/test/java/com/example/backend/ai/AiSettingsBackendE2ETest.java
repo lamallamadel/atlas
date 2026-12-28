@@ -151,6 +151,26 @@ class AiSettingsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void theEuropeProviderIsTheAtlasTeamsAndOnlyMistral() throws Exception {
+        String url = "/api/v1/admin/llm/platform/europe";
+        String body =
+                "{\"provider\":\"ANTHROPIC\",\"model\":\"m\",\"apiKey\":\"sk-test\"}";
+        mockMvc.perform(
+                        put(url)
+                                .with(asUser("PLATFORM", "root", "SUPER_ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        put(url)
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "u", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void aCutFieldLeavesEveryAnswerAndAnUnknownKeyNeverGoesOut() {
         Map<String, Object> dossier =
                 Map.of(

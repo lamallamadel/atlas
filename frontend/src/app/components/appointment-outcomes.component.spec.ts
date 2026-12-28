@@ -50,6 +50,14 @@ describe('AppointmentOutcomesComponent', () => {
     expect(cmp.busy()).toBeNull();
   });
 
+  it('client absent : noté comme tel, et plus rien à demander', () => {
+    const { cmp, el } = create([rdv(1, '2020-01-01')]);
+    api.update.mockReturnValue(of(rdv(1, '2020-01-01', 'NO_SHOW')));
+    [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Client absent'))!.click();
+    expect(api.update).toHaveBeenCalledWith(1, { status: 'NO_SHOW' });
+    expect(withoutOutcome([rdv(1, '2020-01-01', 'NO_SHOW')])).toEqual([]);
+  });
+
   it('rien à montrer sans rendez-vous passé', () => {
     expect(create([rdv(5, '2099-01-01')]).el.textContent?.trim()).toBe('');
   });

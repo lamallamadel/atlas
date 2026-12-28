@@ -22,6 +22,7 @@ class LogRetentionBackendE2ETest extends BaseBackendE2ETest {
     private static final List<String> ORGS = List.of("ORG-PURGE-A", "ORG-PURGE-B");
 
     @Autowired private LogRetention retention;
+    @Autowired private com.example.backend.repository.DossierRepository dossiers;
     @Autowired private JdbcTemplate db;
     @Autowired private TransactionTemplate tx;
 
@@ -75,9 +76,27 @@ class LogRetentionBackendE2ETest extends BaseBackendE2ETest {
                 org,
                 org,
                 Date.valueOf(at.toLocalDate()));
+        task(org, when);
         db.update(
                 "INSERT INTO ai_call_log (org_id, function_code, provider, tokens_in, tokens_out, duration_ms, calls, succeeded, created_at) VALUES (?, 'ASSISTANT', 'anthropic', 1, 1, 1, 1, TRUE, ?)",
                 org,
+                when);
+    }
+
+    private void task(String org, Timestamp when) {
+        com.example.backend.entity.Dossier d = new com.example.backend.entity.Dossier();
+        d.setOrgId(org);
+        d.setCaseType("CRM_LEAD_BUY");
+        d.setLeadName("Journal Test");
+        d.setStatus(com.example.backend.entity.enums.DossierStatus.NEW);
+        d.setStatusCode("CRM_NEW");
+        Long dossier = dossiers.saveAndFlush(d).getId();
+        db.update(
+                "INSERT INTO agent_task (org_id, dossier_id, kind, status, due_at, priority, attempts, created_at, updated_at) VALUES (?, ?, 'READ_CRITERIA', 'DONE', ?, 1, 1, ?, ?)",
+                org,
+                dossier,
+                when,
+                when,
                 when);
     }
 

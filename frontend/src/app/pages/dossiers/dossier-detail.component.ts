@@ -1,4 +1,5 @@
 import { ClientSpaceApiService, ClientSpaceMessage } from '../../services/client-space-api.service';
+import { DossierAiComponent } from '../../components/dossier-ai/dossier-ai.component';
 import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
 import { isApprovalRequest } from '../../services/status-approval-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
@@ -106,7 +107,7 @@ export interface WhatsAppTemplate {
     standalone: true,
     templateUrl: './dossier-detail.component.html',
     styleUrls: ['./dossier-detail.component.css'],
-    imports: [WriteActionDirective, DossierBillingComponent, 
+    imports: [DossierAiComponent, WriteActionDirective, DossierBillingComponent, 
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DossierNextActionsComponent,
@@ -209,6 +210,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { value: 'compromis',  label: 'Compromis et documents' },
     { value: 'client',     label: 'Personnes et accords' },
     { value: 'espace',     label: 'Espace client' },
+    { value: 'ia',         label: 'IA' },
     { value: 'activite',   label: 'Activité' },
   ];
   /** Colonne de « Suivi » affichée sur téléphone. */
@@ -880,6 +882,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     switch (status) {
       case AppointmentStatus.COMPLETED: return 'success';
       case AppointmentStatus.CANCELLED: return 'neutral';
+      case AppointmentStatus.NO_SHOW: return 'warning';
       default: return 'info';
     }
   }
@@ -1411,6 +1414,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       case AppointmentStatus.SCHEDULED: return 'Planifié';
       case AppointmentStatus.COMPLETED: return 'Terminé';
       case AppointmentStatus.CANCELLED: return 'Annulé';
+      case AppointmentStatus.NO_SHOW: return 'Client absent';
       default: return status;
     }
   }

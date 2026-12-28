@@ -127,6 +127,21 @@ public class PropertyPitchService {
     @Transactional(readOnly = true)
     public PitchDraftResponse draft(
             Long annonceId, Long matchId, String language, String channelName, String purpose) {
+        return draft(annonceId, matchId, language, channelName, purpose, true);
+    }
+
+    /**
+     * @param write {@code false} : un texte est déjà prêt, seuls les contrôles d'envoi comptent et
+     *     le modèle n'est pas appelé
+     */
+    @Transactional(readOnly = true)
+    public PitchDraftResponse draft(
+            Long annonceId,
+            Long matchId,
+            String language,
+            String channelName,
+            String purpose,
+            boolean write) {
         Context ctx = load(annonceId, matchId);
         String lang = normalizeLanguage(language);
         MessageChannel channel = parseChannel(channelName);
@@ -164,7 +179,8 @@ public class PropertyPitchService {
         String message;
         String engine;
         String aiRejection = null;
-        Optional<Map<String, Object>> generated = brainClientService.generatePitch(body);
+        Optional<Map<String, Object>> generated =
+                write ? brainClientService.generatePitch(body) : Optional.empty();
         if (generated.isPresent() && generated.get().get("message") instanceof String m) {
             message = mask.unmask(m);
             engine = String.valueOf(generated.get().getOrDefault("moteur", "modele"));

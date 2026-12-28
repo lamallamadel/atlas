@@ -55,6 +55,7 @@ const STATUS_LABELS: Record<string, string> = {
   RESCHEDULED: 'Reporté',
   COMPLETED: 'Terminé',
   CANCELLED: 'Annulé',
+  NO_SHOW: 'Client absent',
 };
 
 function durationLabel(minutes: number): string {
@@ -188,7 +189,7 @@ export class AppointmentFormDialogComponent implements OnInit {
       (known ? DURATIONS : [...DURATIONS, minutes].sort((x, y) => x - y)).map(m => ({ value: m, label: durationLabel(m) })),
     );
     const offered = [...new Set<string>([a?.status ?? AppointmentStatus.SCHEDULED, AppointmentStatus.SCHEDULED, AppointmentStatus.COMPLETED,
-      ...(this.past ? [AppointmentStatus.CANCELLED] : [])])];
+      ...(this.past ? [AppointmentStatus.NO_SHOW, AppointmentStatus.CANCELLED] : [])])];
     this.statuses.set(offered.map(s => ({ value: s, label: STATUS_LABELS[s] ?? s })));
 
     if (this.management) {

@@ -4,6 +4,8 @@ import { DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupCompo
 import { McpStepsComponent } from '../../components/mcp-steps.component';
 import { McpAssistant, McpConnectionsService, McpPlatformAccess } from '../../services/mcp-connections.service';
 import { MCP_ASSISTANTS } from '../../utils/mcp-view';
+import { AiEuropeComponent } from './ai-europe.component';
+import { AiUsageComponent } from './ai-usage.component';
 import { AuthService } from '../../services/auth.service';
 import {
   LlmProviderApiService,
@@ -27,7 +29,7 @@ import {
   selector: 'app-llm-platform',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent, McpStepsComponent, PageHeaderComponent],
+  imports: [AiEuropeComponent, AiUsageComponent, FormsModule, DsButtonComponent, DsCardComponent, DsInputComponent, DsRadioGroupComponent, DsSkeletonComponent, McpStepsComponent, PageHeaderComponent],
   template: `
     <div class="pro-page ds-form-stack">
       <ds-page-header eyebrow="Plateforme" titleBefore="MCP et" titleAccent="IA"
@@ -103,6 +105,8 @@ import {
           </form>
         }
       </ds-card>
+      <app-ai-europe></app-ai-europe>
+      <app-ai-usage></app-ai-usage>
       }
     </div>
   `,

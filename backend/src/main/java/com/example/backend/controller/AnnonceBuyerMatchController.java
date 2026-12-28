@@ -97,8 +97,9 @@ public class AnnonceBuyerMatchController {
             @PathVariable Long matchId,
             @RequestParam(name = "language", defaultValue = "fr") String language,
             @RequestParam(name = "channel", defaultValue = "WHATSAPP") String channel,
-            @RequestParam(name = "purpose", defaultValue = "PITCH") String purpose) {
-        return pitchService.draft(annonceId, matchId, language, channel, purpose);
+            @RequestParam(name = "purpose", defaultValue = "PITCH") String purpose,
+            @RequestParam(name = "write", defaultValue = "true") boolean write) {
+        return pitchService.draft(annonceId, matchId, language, channel, purpose, write);
     }
 
     @PostMapping("/{matchId}/pitch/send")

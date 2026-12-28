@@ -70,7 +70,7 @@ describe('AnnoncePitchComposerComponent', () => {
 
   it('charge un brouillon WhatsApp en français et autorise l\'envoi', () => {
     const c = create();
-    expect(api.draftPitch).toHaveBeenCalledWith(5, 3, 'fr', 'WHATSAPP', 'PITCH');
+    expect(api.draftPitch).toHaveBeenCalledWith(5, 3, 'fr', 'WHATSAPP', 'PITCH', true);
     expect(c.message()).toContain('Youssef');
     expect(c.canSend()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('IA (openai)');
@@ -78,7 +78,7 @@ describe('AnnoncePitchComposerComponent', () => {
 
   it('reprend le canal de la proposition précédente', () => {
     create(draft({ channel: 'SMS' }), { ...MATCH, pitchChannel: 'SMS' });
-    expect(api.draftPitch).toHaveBeenCalledWith(5, 3, 'fr', 'SMS', 'PITCH');
+    expect(api.draftPitch).toHaveBeenCalledWith(5, 3, 'fr', 'SMS', 'PITCH', true);
   });
 
   it('bloque l\'envoi et propose le SMS hors fenêtre WhatsApp', () => {
@@ -91,7 +91,7 @@ describe('AnnoncePitchComposerComponent', () => {
 
     api.draftPitch.mockReturnValue(of(draft({ channel: 'SMS', whatsappWindowOpen: null })));
     c.switchToSms();
-    expect(api.draftPitch).toHaveBeenLastCalledWith(5, 3, 'fr', 'SMS', 'PITCH');
+    expect(api.draftPitch).toHaveBeenLastCalledWith(5, 3, 'fr', 'SMS', 'PITCH', true);
     expect(c.canSend()).toBe(true);
   });
 
@@ -142,7 +142,7 @@ describe('AnnoncePitchComposerComponent', () => {
     const c = create();
     c.language = 'ar';
     c.onOptionsChange();
-    expect(api.draftPitch).toHaveBeenLastCalledWith(5, 3, 'ar', 'WHATSAPP', 'PITCH');
+    expect(api.draftPitch).toHaveBeenLastCalledWith(5, 3, 'ar', 'WHATSAPP', 'PITCH', true);
   });
 
   it('mode relance : brouillon et envoi marqués FOLLOW_UP', () => {
@@ -153,7 +153,7 @@ describe('AnnoncePitchComposerComponent', () => {
     fixture.componentRef.setInput('purpose', 'FOLLOW_UP');
     fixture.detectChanges();
     const c = fixture.componentInstance;
-    expect(api.draftPitch).toHaveBeenCalledWith(5, 3, 'fr', 'WHATSAPP', 'FOLLOW_UP');
+    expect(api.draftPitch).toHaveBeenCalledWith(5, 3, 'fr', 'WHATSAPP', 'FOLLOW_UP', true);
     api.sendPitch.mockReturnValue(of({ outboundMessageId: 9, status: 'QUEUED', channel: 'WHATSAPP', pitchedAt: 'x', photosQueued: 0 }));
     c.send();
     expect(api.sendPitch.mock.calls[0][2].purpose).toBe('FOLLOW_UP');
@@ -203,5 +203,17 @@ describe('AnnoncePitchComposerComponent', () => {
       c.send();
       expect(api.sendPitch.mock.calls[1][2].mediaIds).toEqual([]);
     });
+  });
+
+  it('texte déjà prêt : repris tel quel, sans le faire rédiger de nouveau', () => {
+    api.draftPitch.mockReturnValue(of(draft()));
+    fixture = TestBed.createComponent(AnnoncePitchComposerComponent);
+    fixture.componentRef.setInput('annonceId', 5);
+    fixture.componentRef.setInput('match', MATCH);
+    fixture.componentRef.setInput('purpose', 'FOLLOW_UP');
+    fixture.componentRef.setInput('prepared', 'Bonjour, toujours intéressée ?');
+    fixture.detectChanges();
+    expect(api.draftPitch).toHaveBeenLastCalledWith(5, 3, 'fr', 'WHATSAPP', 'FOLLOW_UP', false);
+    expect(fixture.componentInstance.message()).toBe('Bonjour, toujours intéressée ?');
   });
 });

@@ -1,3 +1,4 @@
+import { AuthService } from '../services/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -37,6 +38,7 @@ describe('AssistantPanelComponent', () => {
       providers: [
         provideRouter([{ path: 'pro/dossiers/:id', component: BlankComponent }, { path: '**', component: BlankComponent }]),
         { provide: AssistantApiService, useValue: api },
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === 'ADMIN' } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AssistantPanelComponent);
@@ -91,6 +93,17 @@ describe('AssistantPanelComponent', () => {
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('ne répond pas');
     expect(fixture.componentInstance.text).toBe('Mes relances ?');
     expect(el().querySelectorAll('.msg').length).toBe(0);
+  });
+
+  it('IA coupée : le dit, avec le réglage pour l’administrateur', () => {
+    api.ask.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403, error: { detail: 'AI_DISABLED' } })));
+    service.openPanel();
+    fixture.detectChanges();
+    fixture.componentInstance.ask('Mes relances ?');
+    fixture.detectChanges();
+    const alert = el().querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain('L’IA est coupée pour votre agence');
+    expect(alert.querySelector('a')?.getAttribute('href')).toBe('/pro/parametres/mcp?onglet=ia');
   });
 
   it('reprend une conversation depuis l’historique', () => {
