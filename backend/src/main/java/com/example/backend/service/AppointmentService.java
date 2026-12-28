@@ -263,6 +263,13 @@ public class AppointmentService {
      * résultat sur un rendez-vous d'avant ces règles reste possible.
      */
     private void checkMove(AppointmentEntity a, AppointmentUpdateRequest request) {
+        // L'écran ne connaît que les minutes : la même minute garde l'heure enregistrée.
+        if (request.getStartTime() != null && sameMinute(request.getStartTime(), a.getStartTime())) {
+            request.setStartTime(a.getStartTime());
+        }
+        if (request.getEndTime() != null && sameMinute(request.getEndTime(), a.getEndTime())) {
+            request.setEndTime(a.getEndTime());
+        }
         LocalDateTime start = or(request.getStartTime(), a.getStartTime());
         LocalDateTime end = or(request.getEndTime(), a.getEndTime());
         AppointmentStatus status = or(request.getStatus(), a.getStatus());
@@ -270,13 +277,19 @@ public class AppointmentService {
         if (member != null && member.isBlank()) {
             member = null;
         }
-        boolean moved = !sameMinute(start, a.getStartTime()) || !sameMinute(end, a.getEndTime());
-        boolean handedOver = member != null && !member.equals(a.getAssignedTo());
+        // Sans agent désigné, il revient à celui du dossier, sinon à son auteur.
+        String owner =
+                AgendaAccess.ownerOf(
+                        member,
+                        a.getDossier() == null ? null : a.getDossier().getAssignedTo(),
+                        a.getCreatedBy());
+        boolean moved = !start.equals(a.getStartTime()) || !end.equals(a.getEndTime());
+        boolean handedOver = owner != null && !owner.equals(AgendaAccess.ownerOf(a));
         boolean reopened =
                 AppointmentStatus.PLANNED.contains(status)
                         && !AppointmentStatus.PLANNED.contains(a.getStatus());
         if (handedOver) {
-            access.requirePlanFor(member);
+            access.requirePlanFor(owner);
         }
         LocalDateTime now = LocalDateTime.now();
         if (moved && a.getEndTime().isBefore(now)) {
@@ -290,11 +303,6 @@ public class AppointmentService {
         }
         AgendaRules.checkAppointment(
                 start, end, now, outsideHoursAccepted(request.getConfirmOutsideHours()));
-        String owner =
-                AgendaAccess.ownerOf(
-                        member,
-                        a.getDossier() == null ? null : a.getDossier().getAssignedTo(),
-                        a.getCreatedBy());
         requireFree(a, owner, start, end);
     }
 

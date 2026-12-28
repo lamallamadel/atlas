@@ -1,5 +1,6 @@
 package com.example.backend.agenda;
 
+import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -98,8 +99,8 @@ class AgendaBackendE2ETest extends BaseBackendE2ETest {
             throws Exception {
         Map<String, Object> in = new HashMap<>();
         in.put("dossierId", d.getId());
-        in.put("startTime", at.toString() + ":00");
-        in.put("endTime", end.toString() + ":00");
+        in.put("startTime", ISO_LOCAL_DATE_TIME.format(at));
+        in.put("endTime", ISO_LOCAL_DATE_TIME.format(end));
         in.put("assignedTo", member);
         in.put("location", "12 rue secrète");
         in.put("notes", "Code porte 4711");
@@ -262,6 +263,29 @@ class AgendaBackendE2ETest extends BaseBackendE2ETest {
         plan(AMINE, d, null, DAY.plusHours(2))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.assignedTo").value(AMINE.id()));
+    }
+
+    @Test
+    void retirer_l_agent_ne_donne_pas_le_rendez_vous_a_un_collegue() throws Exception {
+        LocalDateTime at = OpenSlot.in(5, 10);
+        Dossier d = dossier("Client de Salma", SALMA.id());
+        long id = planned(AMINE, d, null, at);
+        edit(AMINE, id, "{\"assignedTo\": \"\"}").andExpect(status().isForbidden());
+        planned(SALMA, dossier("Autre client", SALMA.id()), null, at);
+        edit(NADIA, id, "{\"assignedTo\": \"\"}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void un_changement_de_quelques_secondes_ne_cree_pas_de_chevauchement() throws Exception {
+        LocalDateTime half = OpenSlot.in(5, 10).plusMinutes(30);
+        LocalDateTime odd = half.plusSeconds(30);
+        plan(AMINE, dossier("Premier", AMINE.id()), null, half.minusMinutes(30), odd, null)
+                .andExpect(status().isCreated());
+        long id = planned(AMINE, dossier("Second", AMINE.id()), null, odd);
+        String json = objectMapper.writeValueAsString(java.util.Map.of("startTime", half));
+        edit(AMINE, id, json).andExpect(status().isOk());
+        assertThat(em.find(com.example.backend.entity.AppointmentEntity.class, id).getStartTime())
+                .isEqualTo(odd);
     }
 
     @Test
