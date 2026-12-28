@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * Champs d'un lead qu'une colonne du fichier peut alimenter (SF-31, EX-QDD-002) ; les en-têtes
  * français sont reconnus, les alias ne font que proposer. Aucun champ ne porte de consentement : un
- * import n'en donne jamais (R-QDD-08).
+ * import n'en donne jamais seul (R-QDD-08) : le responsable peut le déclarer pour tout le fichier
+ * (SF-03, EX-CRM-042).
  */
 public enum LeadImportField {
     NAME(
@@ -37,7 +38,17 @@ public enum LeadImportField {
     ORIGIN(
             "Origine",
             List.of("origine", "source", "provenance", "canal", "lead source", "lead_source")),
-    NOTES("Notes", List.of("notes", "note", "commentaire", "commentaires", "remarque", "message"));
+    NOTES("Notes", List.of("notes", "note", "commentaire", "commentaires", "remarque", "message")),
+    COMPANY(
+            "Société",
+            List.of(
+                    "societe",
+                    "entreprise",
+                    "company",
+                    "raison sociale",
+                    "organisation",
+                    "employeur")),
+    COMPANY_ICE("ICE de la société", List.of("ice", "ice societe", "ice de la societe"));
 
     private final String label;
     private final List<String> aliases;

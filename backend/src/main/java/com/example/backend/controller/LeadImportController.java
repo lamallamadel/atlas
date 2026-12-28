@@ -47,7 +47,7 @@ public class LeadImportController {
     }
 
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(
             summary =
                     "Lire un fichier Excel ou CSV de leads et proposer les colonnes (rien n'est"
@@ -62,7 +62,7 @@ public class LeadImportController {
     }
 
     @PostMapping(value = "/import/simulate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(
             summary = "Simuler l'import de leads : ce qui serait créé, complété, ignoré, refusé",
             description =
@@ -72,17 +72,31 @@ public class LeadImportController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "sheet", required = false) String sheet,
             @RequestParam("mapping") String mapping,
-            @RequestParam(value = "duplicates", required = false) String duplicates) {
+            @RequestParam(value = "duplicates", required = false) String duplicates,
+            @RequestParam(value = "rowModes", required = false) String rowModes,
+            @RequestParam(value = "corrections", required = false) String corrections,
+            @RequestParam(value = "consentOrigin", required = false) String consentOrigin,
+            @RequestParam(value = "consentChannels", required = false) String consentChannels,
+            @RequestParam(value = "consentType", required = false) String consentType,
+            @RequestParam(value = "caseType", required = false) String caseType) {
         return fileImport.simulate(
                 file.getOriginalFilename(),
                 com.example.backend.listingimport.ListingImportController.bytes(file),
                 sheet,
                 com.example.backend.listingimport.ListingImportController.fieldMap(mapping),
-                com.example.backend.listingimport.ListingImportController.duplicates(duplicates));
+                com.example.backend.listingimport.GuidedImport.choices(
+                        duplicates,
+                        rowModes,
+                        corrections,
+                        consentOrigin,
+                        consentChannels,
+                        consentType,
+                        null),
+                blankToNull(caseType));
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(
             summary = "Import leads from CSV",
             description =
@@ -128,7 +142,25 @@ public class LeadImportController {
             @RequestParam(value = "duplicates", required = false) String duplicates,
             @Parameter(description = "Sort de chaque ligne annoncé par la simulation (JSON)")
                     @RequestParam(value = "expected", required = false)
-                    String expected) {
+                    String expected,
+            @Parameter(description = "Choix de l'agent par ligne en doublon : {\"3\":\"IGNORE\"}")
+                    @RequestParam(value = "rowModes", required = false)
+                    String rowModes,
+            @Parameter(description = "Cellules corrigées dans l'aperçu : {\"5\":{\"1\":\"0612…\"}}")
+                    @RequestParam(value = "corrections", required = false)
+                    String corrections,
+            @Parameter(description = "Accord déclaré pour tout le fichier : son origine")
+                    @RequestParam(value = "consentOrigin", required = false)
+                    String consentOrigin,
+            @Parameter(description = "Canaux de l'accord déclaré : EMAIL,SMS,PHONE,WHATSAPP")
+                    @RequestParam(value = "consentChannels", required = false)
+                    String consentChannels,
+            @Parameter(description = "Usage de l'accord déclaré : TRANSACTIONNEL ou MARKETING")
+                    @RequestParam(value = "consentType", required = false)
+                    String consentType,
+            @Parameter(description = "Import de dossiers : type des dossiers créés (SF-03)")
+                    @RequestParam(value = "caseType", required = false)
+                    String caseType) {
         if (mapping != null) {
             return ResponseEntity.ok(
                     fileImport.importLeads(
@@ -137,9 +169,15 @@ public class LeadImportController {
                             sheet,
                             com.example.backend.listingimport.ListingImportController.fieldMap(
                                     mapping),
-                            com.example.backend.listingimport.ListingImportController.duplicates(
-                                    duplicates),
-                            com.example.backend.listingimport.ImportJobs.expectedOf(expected)));
+                            com.example.backend.listingimport.GuidedImport.choices(
+                                    duplicates,
+                                    rowModes,
+                                    corrections,
+                                    consentOrigin,
+                                    consentChannels,
+                                    consentType,
+                                    expected),
+                            blankToNull(caseType)));
         }
 
         if (file.isEmpty()) {
@@ -222,5 +260,9 @@ public class LeadImportController {
         }
 
         return ResponseEntity.ok(importJobMapper.toResponse(job));
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v.strip();
     }
 }

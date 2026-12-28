@@ -40,4 +40,35 @@ public record ImportTable(
         String trimmed = value.replace(' ', ' ').strip();
         return trimmed.isEmpty() ? null : trimmed;
     }
+
+    /**
+     * Feuille avec les cellules corrigées par l'agent dans l'aperçu (SF-03, EX-CRM-044) : numéro de
+     * ligne du tableur → colonne → nouvelle valeur. Les lignes et colonnes inconnues sont ignorées.
+     */
+    public ImportTable corrected(java.util.Map<Integer, java.util.Map<Integer, String>> fixes) {
+        if (fixes == null || fixes.isEmpty()) {
+            return this;
+        }
+        List<List<String>> copy = new java.util.ArrayList<>(rows);
+        fixes.forEach(
+                (row, cells) -> {
+                    int i = row - firstDataRow;
+                    if (i < 0 || i >= copy.size() || cells == null) {
+                        return;
+                    }
+                    List<String> line = new java.util.ArrayList<>(copy.get(i));
+                    cells.forEach(
+                            (column, value) -> {
+                                if (column == null || column < 0 || column >= headers.size()) {
+                                    return;
+                                }
+                                while (line.size() <= column) {
+                                    line.add(null);
+                                }
+                                line.set(column, value);
+                            });
+                    copy.set(i, line);
+                });
+        return new ImportTable(headers, copy, firstDataRow, sheet, sheets);
+    }
 }

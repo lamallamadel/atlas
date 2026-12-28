@@ -112,6 +112,29 @@ public final class ConsentProof {
         return use + " " + Character.toUpperCase(v.charAt(0)) + v.substring(1) + ".";
     }
 
+    public static final String IMPORT_DECLARATION_V1 = "IMPORT_DECLARATION_V1";
+
+    /**
+     * Déclaration du responsable pour tout un fichier importé (SF-03, EX-CRM-042) : l'accord a été
+     * recueilli ailleurs, il dit où.
+     */
+    public static String importDeclaration(
+            String filename, String origin, ConsentementType type, ConsentementChannel channel) {
+        String use =
+                type == ConsentementType.MARKETING
+                        ? "recevoir des propositions de biens"
+                        : "être contactées au sujet de leur demande";
+        return "Déclaration de l'agence à l'import du fichier « "
+                + filename
+                + " » : les personnes de ce fichier ont donné leur accord pour "
+                + use
+                + " "
+                + via(channel)
+                + ". Origine de l'accord : "
+                + origin
+                + ".";
+    }
+
     /** Ce que l'agent a déclaré en notant l'accord. */
     public static String agentNote(
             ConsentementChannel channel,

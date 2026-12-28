@@ -69,7 +69,7 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void previewProposesTheColumns_andWritesNothing() throws Exception {
-        send("/preview", A, "AGENT", null)
+        send("/preview", A, "MANAGER", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(6))
                 .andExpect(jsonPath("$.columns[0].suggestedField").value("NAME"))
@@ -80,7 +80,7 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void simulationGivesTheSameCounters_andWritesNothing() throws Exception {
-        send("/simulate", A, "AGENT", MAPPING)
+        send("/simulate", A, "MANAGER", MAPPING)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.simulation").value(true))
                 .andExpect(jsonPath("$.created").value(3))
@@ -92,7 +92,7 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void contactsAreCreatedOnce_withoutDossierNorConsent() throws Exception {
-        send("", A, "AGENT", MAPPING)
+        send("", A, "MANAGER", MAPPING)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(6))
                 .andExpect(jsonPath("$.created").value(3))
@@ -121,20 +121,20 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
                 .isEqualTo("+212661000001");
 
         // Même fichier renvoyé : plus rien à créer. Une autre agence a ses propres contacts.
-        send("", A, "AGENT", MAPPING)
+        send("", A, "MANAGER", MAPPING)
                 .andExpect(jsonPath("$.created").value(0))
                 .andExpect(jsonPath("$.ignored").value(4));
-        send("", B, "AGENT", MAPPING).andExpect(jsonPath("$.created").value(3));
+        send("", B, "MANAGER", MAPPING).andExpect(jsonPath("$.created").value(3));
         assertThat(count("contact", A)).isEqualTo(3);
     }
 
     @Test
     void incompleteMapping_accountantAndReadOnlyAgency_areRefused() throws Exception {
-        send("", A, "AGENT", "{\"NAME\":0}").andExpect(status().isBadRequest());
-        send("", A, "AGENT", "{\"INCONNU\":0}").andExpect(status().isBadRequest());
+        send("", A, "MANAGER", "{\"NAME\":0}").andExpect(status().isBadRequest());
+        send("", A, "MANAGER", "{\"INCONNU\":0}").andExpect(status().isBadRequest());
         send("", A, "ACCOUNTANT", MAPPING).andExpect(status().isForbidden());
         agencies.readOnly(A);
-        send("", A, "AGENT", MAPPING).andExpect(status().isPaymentRequired());
+        send("", A, "MANAGER", MAPPING).andExpect(status().isPaymentRequired());
         assertThat(count("contact", A)).isZero();
     }
 }

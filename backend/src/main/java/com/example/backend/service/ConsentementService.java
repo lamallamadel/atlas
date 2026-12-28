@@ -73,7 +73,7 @@ public class ConsentementService {
      * attestent une confirmation par le client (IP, double opt-in) sont retirés — seule la page de
      * confirmation peut les renseigner.
      */
-    static void stampAgentProof(Map<String, Object> meta, LocalDateTime now) {
+    public static void stampAgentProof(Map<String, Object> meta, LocalDateTime now) {
         CLIENT_PROOF_KEYS.forEach(meta::remove);
         String user = TenantContext.getUserId();
         if (user == null) {

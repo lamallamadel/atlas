@@ -11,6 +11,13 @@ public interface SocieteRepository extends JpaRepository<SocieteEntity, Long> {
 
     Optional<SocieteEntity> findFirstByOrgIdAndIce(String orgId, String ice);
 
+    /** Même nom, sans tenir compte des majuscules (import guidé, SF-03 EX-CRM-039). */
+    @Query(
+            "SELECT s FROM SocieteEntity s WHERE s.orgId = :orgId AND LOWER(TRIM(s.name)) ="
+                    + " LOWER(TRIM(:name)) ORDER BY s.id")
+    java.util.List<SocieteEntity> findByName(
+            @Param("orgId") String orgId, @Param("name") String name);
+
     @Query(
             "SELECT s FROM SocieteEntity s WHERE s.orgId = :orgId AND (LOWER(s.name) LIKE :q ESCAPE"
                     + " '\\' OR s.ice LIKE :q ESCAPE '\\') ORDER BY LOWER(s.name), s.id")

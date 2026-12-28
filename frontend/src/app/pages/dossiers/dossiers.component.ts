@@ -13,6 +13,7 @@ import { ArchivedDossiersDialogComponent, archiveRefusal } from '../../component
 import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
 import { DossierCreateDialogComponent } from './dossier-create-dialog.component';
 import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { RecentImportsDialogComponent } from '../../components/recent-imports-dialog.component';
 import { ListingImportResult } from '../../services/listing-import-api.service';
 import { LeadExportDialogComponent } from '../../components/lead-export-dialog.component';
 import { FeatureService } from '../../services/feature.service';
@@ -101,6 +102,8 @@ export class DossiersComponent implements OnInit {
   readonly canBulkAssign = isManagerOrAdmin(inject(AuthService));
   /** La suppression d'un dossier est réservée à l'admin (DELETE /api/v1/dossiers/{id}). */
   readonly canArchive = inject(AuthService).hasRole('ADMIN');
+  /** Import et annulation d'import : responsable de l'agence seulement (SF-03, EX-CRM-046). */
+  readonly canImport = isManagerOrAdmin(inject(AuthService));
   selection: DossierResponse[] = [];
   readonly selectionLabel = (d: DossierResponse) => d.leadName || `dossier ${d.id}`;
 
@@ -269,7 +272,7 @@ export class DossiersComponent implements OnInit {
       // Lien « Importer des leads » de l'accueil et de la liste de démarrage de l'essai.
       if (params['import'] === '1') {
         this.router.navigate([], { relativeTo: this.route, queryParams: { import: null }, queryParamsHandling: 'merge', replaceUrl: true });
-        this.openImportDialog();
+        this.openImportDialog('leads');
       }
     });
   }
@@ -533,10 +536,20 @@ export class DossiersComponent implements OnInit {
       .closed.subscribe(restored => { if (restored) this.loadDossiers(); });
   }
 
-  openImportDialog(): void {
-    // Import de leads simulé avant écriture, comme celui des annonces (SF-31, EX-QDD-002).
-    this.dsDialogService.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { kind: 'leads' } })
+  /**
+   * Import simulé avant écriture (SF-31) : dossiers d'un type choisi depuis le bouton, leads depuis
+   * le lien de l'accueil (SF-03, EX-CRM-040). Réservé au responsable (EX-CRM-046).
+   */
+  openImportDialog(kind: 'dossiers' | 'leads' = 'dossiers'): void {
+    if (!this.canImport) return;
+    this.dsDialogService.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { kind } })
       .closed.subscribe(r => { if (r && (r.created || r.completed)) this.loadDossiers(); });
+  }
+
+  /** Imports des 14 derniers jours, annulables en un clic (EX-CRM-045). */
+  openRecentImports(): void {
+    this.dsDialogService.open<boolean>(RecentImportsDialogComponent, { width: '680px' })
+      .closed.subscribe(changed => { if (changed) this.loadDossiers(); });
   }
 
   openExportDialog(): void {

@@ -5,6 +5,7 @@ import com.example.backend.listingimport.ListingImportResult.RowMessage;
 import com.example.backend.owner.PhoneNumbers;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
+import com.example.backend.people.SocieteRepository;
 import com.example.backend.util.TenantContext;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -18,11 +19,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Import de contacts seuls, sans dossier, avec simulation (SF-31). Une personne déjà connue (même
- * nom, et même téléphone ou même e-mail) est complétée par défaut, ignorée ou remplacée au choix ;
- * un téléphone connu sous un autre nom crée une autre personne et le signale. Un numéro illisible
- * est gardé tel quel et signalé (R-QDD-01). Aucun consentement n'est déduit (R-QDD-08), aucun
- * message n'est envoyé.
+ * Import de contacts sans dossier, avec simulation (SF-31) et import guidé (SF-03, EX-CRM-039 à
+ * 044). Une personne déjà connue (même nom, et même téléphone ou même e-mail) est complétée par
+ * défaut, ignorée ou remplacée au choix ; un téléphone connu sous un autre nom crée une autre
+ * personne, sauf si l'agent décide autrement pour cette ligne. Les colonnes Société et ICE
+ * rattachent le contact à sa société, reprise ou créée une seule fois. Un numéro illisible est
+ * gardé tel quel et signalé (R-QDD-01). Aucun consentement n'est déduit (R-QDD-08) : le responsable
+ * peut le déclarer pour tout le fichier. Aucun message n'est envoyé.
  */
 @Service
 public class ContactImportService {
@@ -31,10 +34,18 @@ public class ContactImportService {
 
     private final ContactRepository contacts;
     private final ImportJobs jobs;
+    private final SocieteRepository companies;
+    private final GuidedImport guided;
 
-    public ContactImportService(ContactRepository contacts, ImportJobs jobs) {
+    public ContactImportService(
+            ContactRepository contacts,
+            ImportJobs jobs,
+            SocieteRepository companies,
+            GuidedImport guided) {
         this.contacts = contacts;
         this.jobs = jobs;
+        this.companies = companies;
+        this.guided = guided;
     }
 
     public ListingImportPreview preview(String filename, byte[] bytes, String sheet) {
@@ -59,8 +70,8 @@ public class ContactImportService {
             byte[] bytes,
             String sheet,
             Map<String, Integer> mapping,
-            DuplicateMode duplicates) {
-        return run(filename, bytes, sheet, mapping, duplicates, false, null);
+            GuidedImport.Choices choices) {
+        return run(filename, bytes, sheet, mapping, choices, false);
     }
 
     @Transactional
@@ -69,30 +80,38 @@ public class ContactImportService {
             byte[] bytes,
             String sheet,
             Map<String, Integer> mapping,
-            DuplicateMode duplicates,
-            Map<Integer, ImportOutcome> expected) {
-        return run(filename, bytes, sheet, mapping, duplicates, true, expected);
+            GuidedImport.Choices choices) {
+        return run(filename, bytes, sheet, mapping, choices, true);
     }
 
     private record Row(
-            String name, String first, String last, String phone, String email, String address) {}
+            String name,
+            String first,
+            String last,
+            String phone,
+            String email,
+            String address,
+            String company,
+            String companyIce) {}
 
     private ImportReport run(
             String filename,
             byte[] bytes,
             String sheet,
             Map<String, Integer> mapping,
-            DuplicateMode duplicates,
-            boolean apply,
-            Map<Integer, ImportOutcome> expected) {
+            GuidedImport.Choices choices,
+            boolean apply) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
         }
-        ImportTable table = ImportFileReader.read(filename, bytes, sheet);
+        ImportTable table =
+                ImportFileReader.read(filename, bytes, sheet).corrected(choices.corrections());
         Map<ContactImportField, Integer> map = check(mapping, table.headers().size());
-        ImportRun run = new ImportRun(KIND, filename, table, apply, duplicates);
+        ImportRun run = new ImportRun(KIND, filename, table, apply, choices.duplicates());
+        run.rowModes = choices.rowModes();
         ImportJobEntity job = apply ? jobs.start(orgId, KIND, filename, table.sheet()) : null;
+        ImportCompanies societes = new ImportCompanies(companies, guided, orgId, run, job);
         // nom|téléphone ou nom|e-mail déjà vus dans le fichier → ligne
         Map<String, Integer> inFile = new HashMap<>();
 
@@ -150,8 +169,22 @@ public class ContactImportService {
                                                             c.getDisplayName())))
                             .findFirst()
                             .orElse(null);
-            if (known == null) {
-                if (!sameDetails.isEmpty()) {
+            DuplicateMode mode = run.modeFor(line);
+            if (known == null && !sameDetails.isEmpty()) {
+                // Mêmes coordonnées sous un autre nom : une autre personne, sauf si l'agent dit
+                // pour cette ligne que c'est la même (EX-CRM-041).
+                ContactEntity other = sameDetails.get(0);
+                run.match(line, "Contact « " + other.getDisplayName() + " » (autre nom)");
+                if (run.rowModes.containsKey(line) && mode != DuplicateMode.CREATE) {
+                    known = other;
+                } else {
+                    mode = DuplicateMode.CREATE;
+                }
+            } else if (known != null) {
+                run.match(line, "Contact « " + known.getDisplayName() + " »");
+            }
+            if (known == null || mode == DuplicateMode.CREATE) {
+                if (!sameDetails.isEmpty() && !run.rowModes.containsKey(line)) {
                     run.warnings.add(
                             new RowMessage(
                                     line,
@@ -159,6 +192,7 @@ public class ContactImportService {
                                     "Téléphone ou e-mail déjà connu sous un autre nom : ajouté"
                                             + " comme une autre personne."));
                 }
+                ImportCompanies.Pick company = societes.pick(line, r.company(), r.companyIce());
                 if (apply) {
                     ContactEntity contact = new ContactEntity();
                     contact.setOrgId(orgId);
@@ -168,18 +202,34 @@ public class ContactImportService {
                     contact.setPhone(r.phone());
                     contact.setEmail(cut(r.email(), 255));
                     contact.setAddress(cut(r.address(), 500));
+                    contact.setSocieteId(company == null ? null : company.id());
                     contact.setImportJobId(job.getId());
-                    contacts.save(contact);
+                    Long id = contacts.save(contact).getId();
+                    guided.record(job, ImportJobRecordEntity.Type.CONTACT, id);
+                    guided.declare(choices.consent(), id, filename, job);
                 }
-                run.line(line, ImportOutcome.CREATED, run.notes(line, "Nouveau contact."));
+                String note =
+                        (known == null ? "Nouveau contact." : "Nouveau contact, à votre demande.")
+                                + ImportCompanies.note(company)
+                                + (choices.consent() == null
+                                        ? ""
+                                        : " Accord déclaré pour le fichier.");
+                run.line(line, ImportOutcome.CREATED, run.notes(line, note));
                 continue;
             }
             String ref = "Contact déjà connu (" + known.getDisplayName() + ")";
-            if (run.duplicates == DuplicateMode.IGNORE) {
+            if (mode == DuplicateMode.IGNORE) {
                 run.line(line, ImportOutcome.IGNORED, run.notes(line, ref + " : ignoré."));
                 continue;
             }
-            Map<String, String> changes = changes(known, r, run.duplicates);
+            Map<String, String> changes = changes(known, r, mode);
+            ImportCompanies.Pick company =
+                    known.getSocieteId() == null
+                            ? societes.pick(line, r.company(), r.companyIce())
+                            : null;
+            if (company != null) {
+                changes.put("société", company.name());
+            }
             if (changes.isEmpty()) {
                 run.line(line, ImportOutcome.IGNORED, run.notes(line, ref + " : déjà à jour."));
                 continue;
@@ -190,9 +240,10 @@ public class ContactImportService {
                 if (changes.containsKey("téléphone")) known.setPhone(r.phone());
                 if (changes.containsKey("e-mail")) known.setEmail(cut(r.email(), 255));
                 if (changes.containsKey("adresse")) known.setAddress(cut(r.address(), 500));
+                if (company != null) known.setSocieteId(company.id());
                 contacts.save(known);
             }
-            String verb = run.duplicates == DuplicateMode.REPLACE ? "remplacé" : "ajouté";
+            String verb = mode == DuplicateMode.REPLACE ? "remplacé" : "ajouté";
             run.line(
                     line,
                     ImportOutcome.COMPLETED,
@@ -209,7 +260,7 @@ public class ContactImportService {
         if (job != null) {
             jobs.finish(job, run);
         }
-        return run.report(expected, null, null, job == null ? null : job.getId());
+        return run.report(choices.expected(), null, null, job == null ? null : job.getId());
     }
 
     private Row parse(
@@ -223,6 +274,8 @@ public class ContactImportService {
         String phone = ImportTable.cell(row, map.get(ContactImportField.PHONE));
         String email = ImportTable.cell(row, map.get(ContactImportField.EMAIL));
         String address = ImportTable.cell(row, map.get(ContactImportField.ADDRESS));
+        String company = ImportTable.cell(row, map.get(ContactImportField.COMPANY));
+        String companyIce = ImportTable.cell(row, map.get(ContactImportField.COMPANY_ICE));
         if (name.isBlank()) {
             run.errors.add(new RowMessage(line, null, "Le nom manque."));
         } else if (email != null && !email.matches("[^@\\s]+@[^@\\s]+\\.\\w+")) {
@@ -245,7 +298,9 @@ public class ContactImportService {
                 last,
                 phone == null ? null : PhoneNumbers.canonical(phone),
                 email == null ? null : email.toLowerCase(Locale.ROOT),
-                address);
+                address,
+                company,
+                companyIce);
     }
 
     private static Map<String, String> changes(ContactEntity c, Row r, DuplicateMode mode) {

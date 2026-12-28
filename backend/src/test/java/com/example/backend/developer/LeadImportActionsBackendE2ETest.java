@@ -56,8 +56,8 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
         entityManager.flush();
         return jdbc.queryForList(
                 "SELECT d.id, l.name AS lead_name, l.phone AS lead_phone, l.email AS lead_email,"
-                    + " case_type, status, status_code, assigned_to, score FROM dossier d JOIN lead"
-                    + " l ON l.id = d.lead_id WHERE d.org_id = ? ORDER BY l.name",
+                        + " case_type, status, status_code, assigned_to, score FROM dossier d JOIN lead"
+                        + " l ON l.id = d.lead_id WHERE d.org_id = ? ORDER BY l.name",
                 org);
     }
 
@@ -65,7 +65,7 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
     void importedLeadsAreOrdinaryDossiers() throws Exception {
         importCsv(
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "leads.csv",
                         HEADER
                                 + "Nadia"
@@ -80,7 +80,7 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
         for (Map<String, Object> d : rows) {
             assertThat(d.get("status_code")).as("état initial du workflow").isNotNull();
             assertThat(d.get("case_type")).isNotNull();
-            assertThat(d.get("assigned_to")).isEqualTo("agent-" + A);
+            assertThat(d.get("assigned_to")).isEqualTo("manager-" + A);
             Long id = ((Number) d.get("id")).longValue();
             assertThat(
                             jdbc.queryForObject(
@@ -99,7 +99,7 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
     void badRowsAreReportedAndTheOthersImported() throws Exception {
         importCsv(
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "leads.csv",
                         HEADER
                                 + "Sans téléphone,,,web,,,\n"
@@ -118,15 +118,15 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void aKnownPhoneIsSkippedOrUpdatedAsAsked() throws Exception {
-        importCsv(A, "AGENT", "a.csv", HEADER + "Nadia,+212600000020,,web,,Première,\n")
+        importCsv(A, "MANAGER", "a.csv", HEADER + "Nadia,+212600000020,,web,,Première,\n")
                 .andExpect(status().isOk());
-        importCsv(A, "AGENT", "b.csv", HEADER + "Nadia A.,+212600000020,,web,,Deuxième,\n")
+        importCsv(A, "MANAGER", "b.csv", HEADER + "Nadia A.,+212600000020,,web,,Deuxième,\n")
                 .andExpect(jsonPath("$.skippedCount").value(1));
         assertThat(dossiers(A)).hasSize(1);
 
         importCsv(
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "c.csv",
                         HEADER + "Nadia Alami,+212600000020,,web,,Troisième,\n",
                         "OVERWRITE")
@@ -134,7 +134,7 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(dossiers(A)).extracting(d -> d.get("lead_name")).containsExactly("Nadia Alami");
 
         // Le même numéro dans une autre agence n'est pas un doublon.
-        importCsv(B, "AGENT", "d.csv", HEADER + "Nadia,+212600000020,,web,,,\n")
+        importCsv(B, "MANAGER", "d.csv", HEADER + "Nadia,+212600000020,,web,,,\n")
                 .andExpect(jsonPath("$.successCount").value(1));
         assertThat(dossiers(A)).hasSize(1);
         assertThat(dossiers(B)).hasSize(1);
@@ -150,7 +150,7 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
                         multipart("/api/v1/leads/import")
                                 .file(new MockMultipartFile("file", "leads.csv", "text/csv", csv))
                                 .header(TENANT_HEADER, A)
-                                .with(asUser(A, "agent-" + A, "AGENT")))
+                                .with(asUser(A, "manager-" + A, "MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.successCount").value(1));
         assertThat(dossiers(A)).extracting(d -> d.get("lead_name")).containsExactly("Rémi Lahlou");
@@ -158,11 +158,11 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void unreadableFilesAreRefusedWithoutAServerError() throws Exception {
-        importCsv(A, "AGENT", "leads.xlsx", HEADER).andExpect(status().isBadRequest());
-        importCsv(A, "AGENT", "vide.csv", "").andExpect(status().isBadRequest());
-        importCsv(A, "AGENT", "leads.csv", "nom;tel\n\"pas fermé,1\n")
+        importCsv(A, "MANAGER", "leads.xlsx", HEADER).andExpect(status().isBadRequest());
+        importCsv(A, "MANAGER", "vide.csv", "").andExpect(status().isBadRequest());
+        importCsv(A, "MANAGER", "leads.csv", "nom;tel\n\"pas fermé,1\n")
                 .andExpect(status().isBadRequest());
-        importCsv(A, "AGENT", "leads.csv", HEADER + "X,+212600000030,,web,,,\n", "FUSION")
+        importCsv(A, "MANAGER", "leads.csv", HEADER + "X,+212600000030,,web,,,\n", "FUSION")
                 .andExpect(status().isBadRequest());
         assertThat(dossiers(A)).isEmpty();
     }
@@ -172,7 +172,7 @@ class LeadImportActionsBackendE2ETest extends BaseBackendE2ETest {
         importCsv(A, "OWNER", "leads.csv", HEADER + "X,+212600000040,,web,,,\n")
                 .andExpect(status().isForbidden());
         agencies.readOnly(A);
-        importCsv(A, "AGENT", "leads.csv", HEADER + "X,+212600000041,,web,,,\n")
+        importCsv(A, "MANAGER", "leads.csv", HEADER + "X,+212600000041,,web,,,\n")
                 .andExpect(status().isPaymentRequired());
         assertThat(dossiers(A)).isEmpty();
     }

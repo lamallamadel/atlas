@@ -88,6 +88,13 @@ public class DealConversionService {
     private final MandateRepository mandates;
     private final PropertyOwnerRepository propertyOwners;
     private final com.example.backend.repository.MessageRepository messages;
+    private com.example.backend.people.SocieteRepository societes;
+
+    /** Société notée sur un lead importé (SF-03, EX-CRM-039), reportée sur son contact. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSocietes(com.example.backend.people.SocieteRepository societes) {
+        this.societes = societes;
+    }
 
     public DealConversionService(
             DossierRepository dossiers,
@@ -240,11 +247,22 @@ public class DealConversionService {
             dossier.setContactId(contact.getId());
         }
         if (lead != null) {
+            // Société notée par l'import (SF-03), lue avant que l'identité du dossier ne recopie
+            // les détails du lead.
+            Object societe = lead.getDetails() == null ? null : lead.getDetails().get("societeId");
             copyIdentity(dossier, lead);
             if (known == null) {
                 contact.setFirstName(PartyIdentity.cut(lead.getFirstName()));
                 contact.setLastName(PartyIdentity.cut(lead.getLastName()));
                 contact.setAddress(lead.getAddress());
+                if (societe instanceof Number n
+                        && contact.getSocieteId() == null
+                        && societes != null
+                        && societes.findById(n.longValue())
+                                .filter(x -> x.getOrgId().equals(dossier.getOrgId()))
+                                .isPresent()) {
+                    contact.setSocieteId(n.longValue());
+                }
                 contacts.save(contact);
             }
             lead.setContactId(contact.getId());

@@ -13,7 +13,17 @@ public enum ContactImportField {
             List.of("nom", "nom complet", "nom et prenom", "name", "contact", "client")),
     PHONE("Téléphone", List.of("telephone", "tel", "gsm", "mobile", "phone", "portable")),
     EMAIL("E-mail", List.of("email", "e mail", "mail", "courriel")),
-    ADDRESS("Adresse", List.of("adresse", "address"));
+    ADDRESS("Adresse", List.of("adresse", "address")),
+    COMPANY(
+            "Société",
+            List.of(
+                    "societe",
+                    "entreprise",
+                    "company",
+                    "raison sociale",
+                    "organisation",
+                    "employeur")),
+    COMPANY_ICE("ICE de la société", List.of("ice", "ice societe", "ice de la societe"));
 
     private final String label;
     private final List<String> aliases;
