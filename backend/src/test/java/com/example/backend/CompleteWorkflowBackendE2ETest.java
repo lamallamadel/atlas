@@ -8,6 +8,7 @@ import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.dto.*;
 import com.example.backend.entity.enums.*;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -182,10 +183,9 @@ class CompleteWorkflowBackendE2ETest extends BaseBackendE2ETest {
 
         AppointmentCreateRequest appointmentRequest = new AppointmentCreateRequest();
         appointmentRequest.setDossierId(dossierId);
-        appointmentRequest.setStartTime(LocalDateTime.now().plusDays(2));
-        appointmentRequest.setEndTime(LocalDateTime.now().plusDays(2).plusHours(1));
+        appointmentRequest.setStartTime(OpenSlot.in(2, 10));
+        appointmentRequest.setEndTime(OpenSlot.in(2, 11));
         appointmentRequest.setLocation("Property Address");
-        appointmentRequest.setAssignedTo("Agent Smith");
         appointmentRequest.setStatus(AppointmentStatus.SCHEDULED);
 
         mockMvc.perform(

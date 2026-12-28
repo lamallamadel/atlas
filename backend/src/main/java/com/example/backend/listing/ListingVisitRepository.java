@@ -18,7 +18,8 @@ public interface ListingVisitRepository extends Repository<AppointmentEntity, Lo
             Long dossierId,
             String clientName,
             LocalDateTime startTime,
-            String location) {}
+            String location,
+            String owner) {}
 
     /**
      * Visite planifiée avec un acheteur compatible, ou rendez-vous d'un dossier ouvert pour ce bien
@@ -26,7 +27,8 @@ public interface ListingVisitRepository extends Repository<AppointmentEntity, Lo
      */
     @Query(
             "SELECT new com.example.backend.listing.ListingVisitRepository$Row("
-                    + "an.id, a.id, d.id, d.leadName, a.startTime, a.location)"
+                    + "an.id, a.id, d.id, d.leadName, a.startTime, a.location,"
+                    + " COALESCE(NULLIF(a.assignedTo, ''), NULLIF(d.assignedTo, ''), a.createdBy))"
                     + " FROM AppointmentEntity a JOIN a.dossier d, Annonce an"
                     + " WHERE a.orgId = :org AND an.orgId = :org AND an.id IN :ids"
                     + " AND a.startTime > :now AND a.status IN :statuses"

@@ -88,6 +88,19 @@ app-calendar-view .fc .fc-event-cancelled {
   --fc-event-text-color: var(--ds-text-muted);
 }
 
+app-calendar-view .fc .fc-event-personal {
+  --fc-event-bg-color: var(--ds-primary-hl);
+  --fc-event-border-color: var(--ds-primary);
+  --fc-event-text-color: var(--ds-text);
+}
+
+/* Heure prise par un collègue : rien à ouvrir. */
+app-calendar-view .fc .fc-event-busy {
+  --fc-event-bg-color: var(--ds-surface-offset);
+  --fc-event-border-color: var(--ds-divider);
+  --fc-event-text-color: var(--ds-text-muted);
+}
+
 /* Vue mois : les rendez-vous à l'heure sont une pastille + du texte, sans fond. */
 app-calendar-view .fc .fc-daygrid-dot-event.fc-event-custom {
   border-inline-start-width: 0 !important;
@@ -130,6 +143,10 @@ app-calendar-view .fc .fc-event,
 app-task-list .fc .fc-event {
   cursor: pointer;
   border-radius: var(--ds-radius-sm);
+}
+
+app-calendar-view .fc .fc-event.fc-event-busy {
+  cursor: default;
 }
 
 app-calendar-view .fc .fc-highlight,

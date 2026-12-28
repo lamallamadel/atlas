@@ -1,5 +1,6 @@
 package com.example.backend.daylist;
 
+import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.dto.BuyerInboxItem;
 import com.example.backend.dto.BuyerInboxResponse;
 import com.example.backend.entity.Dossier;
@@ -88,12 +89,17 @@ public class DayListService {
     private final BuyerInboxService inbox;
     private final DayListQueries queries;
     private final DossierRepository dossiers;
+    private final AgendaAccess access;
 
     public DayListService(
-            BuyerInboxService inbox, DayListQueries queries, DossierRepository dossiers) {
+            BuyerInboxService inbox,
+            DayListQueries queries,
+            DossierRepository dossiers,
+            AgendaAccess access) {
         this.inbox = inbox;
         this.queries = queries;
         this.dossiers = dossiers;
+        this.access = access;
     }
 
     /**
@@ -189,6 +195,8 @@ public class DayListService {
                                 now.plusDays(APPOINTMENT_DAYS),
                                 MAX)
                         .stream()
+                        // « Toute l'agence » ne montre pas l'agenda qu'on n'a pas le droit de lire.
+                        .filter(a -> access.canManage(AgendaAccess.ownerOf(a)))
                         .map(
                                 a ->
                                         new AppointmentLine(

@@ -1,5 +1,6 @@
 package com.example.backend.mcp;
 
+import com.example.backend.agenda.AgendaRules;
 import com.example.backend.assistant.AssistantTools;
 import com.example.backend.billing.SubscriptionService;
 import com.example.backend.dto.AppointmentCreateRequest;
@@ -194,7 +195,7 @@ public class AgencyActions {
                     e.getStatusCode().value() == HttpStatus.NOT_FOUND.value()
                                     || e.getReason() == null
                             ? NOT_FOUND
-                            : e.getReason());
+                            : AgendaRules.sentence(e.getReason()));
         } catch (IllegalArgumentException e) {
             return McpToolResult.error("Refusé : " + e.getMessage());
         }
@@ -331,9 +332,6 @@ public class AgencyActions {
                         "Rendez-vous créé. Le client n'a pas été prévenu.",
                         created.getId(),
                         dossierLink(dossierId, "rendezvous"));
-        if (created.getWarnings() != null && !created.getWarnings().isEmpty()) {
-            done.put("attention", "Un autre rendez-vous occupe déjà ce créneau.");
-        }
         return done;
     }
 

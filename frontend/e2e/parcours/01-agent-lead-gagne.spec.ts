@@ -1,4 +1,4 @@
-import { choisir, connecter, expect, sansViolationAxe, test, etapeEnCours } from './support';
+import { choisir, connecter, creneauLibre, expect, sansViolationAxe, test, etapeEnCours } from './support';
 
 /**
  * Parcours 1 — Agent : nouveau lead → appel noté → qualification → visite planifiée → gagné.
@@ -37,17 +37,14 @@ test('agent : du nouveau lead au dossier gagné', async ({ page, apiPour }) => {
   await expect(etapeEnCours(page)).toContainText('Qualifié');
 
   // 4. Visite planifiée : le rendez-vous fait avancer le statut.
-  const visite = new Date(Date.now() + 3 * 86_400_000);
-  const jour = `${visite.getFullYear()}-${String(visite.getMonth() + 1).padStart(2, '0')}-${String(visite.getDate()).padStart(2, '0')}`;
+  const { jour, heure } = await creneauLibre(api);
   await page.getByRole('tab', { name: 'Rendez-vous' }).click();
   await page.getByRole('button', { name: 'Nouveau rendez-vous' }).click();
   const rdv = page.getByRole('dialog', { name: 'Planifier un rendez-vous' });
-  await rdv.getByRole('textbox', { name: 'Début', exact: true }).fill(jour);
-  await rdv.getByRole('textbox', { name: 'Heure', exact: true }).first().fill('10:00');
-  await rdv.getByRole('textbox', { name: 'Fin', exact: true }).fill(jour);
-  await rdv.getByRole('textbox', { name: 'Heure', exact: true }).nth(1).fill('11:00');
+  await rdv.getByLabel('Date', { exact: true }).fill(jour);
+  await rdv.getByLabel('Heure', { exact: true }).fill(heure);
   await rdv.getByRole('textbox', { name: 'Lieu' }).fill('Résidence Malabata, Tanger');
-  await rdv.getByRole('button', { name: 'Planifier' }).click();
+  await rdv.getByRole('button', { name: 'Planifier', exact: true }).click();
   await expect(rdv).toBeHidden();
   // Le lieu figure dans la liste des rendez-vous (et dans le bandeau du prochain rendez-vous).
   await expect(page.getByTestId('dd-appointments').getByText('Résidence Malabata, Tanger')).toBeVisible();

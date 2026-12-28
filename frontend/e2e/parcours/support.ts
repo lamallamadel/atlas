@@ -111,6 +111,28 @@ export class Api {
   }
 }
 
+/**
+ * Première heure ouvrée libre dans l'agenda du compte (lundi au samedi, 9 h à 18 h), à partir
+ * d'après-demain : un parcours rejoué ne retombe pas sur le rendez-vous du passage précédent.
+ */
+export async function creneauLibre(api: Api): Promise<{ jour: string; heure: string }> {
+  const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const jourA = (n: number) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  const lignes = await api.get<{ userId?: string; startTime: string; endTime: string }[]>(
+    `/api/v1/agenda?from=${iso(jourA(2))}T00:00:00&to=${iso(jourA(30))}T00:00:00`);
+  const pris = lignes.filter(l => l.userId === api.account.sub);
+  for (let n = 2; n < 30; n++) {
+    if (jourA(n).getDay() === 0) continue;
+    const jour = iso(jourA(n));
+    for (let h = 9; h < 18; h++) {
+      const heure = `${String(h).padStart(2, '0')}:00`;
+      const [debut, fin] = [`${jour}T${heure}:00`, `${jour}T${String(h + 1).padStart(2, '0')}:00:00`];
+      if (!pris.some(l => l.startTime < fin && l.endTime > debut)) return { jour, heure };
+    }
+  }
+  throw new Error('Aucune heure libre dans les 30 prochains jours');
+}
+
 /** Étape en cours d'un dossier, dans la ligne des étapes de l'en-tête (région « Statut »). */
 export function etapeEnCours(zone: Page): Locator {
   return zone.getByRole('list', { name: 'Étapes du dossier' }).locator('[aria-current="step"]');

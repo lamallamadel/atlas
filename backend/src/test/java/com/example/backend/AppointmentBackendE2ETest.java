@@ -20,6 +20,7 @@ import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.AuditEventRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.example.backend.utils.OpenSlot;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -30,7 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 
 @BackendE2ETest
-@WithMockUser(roles = {"PRO"})
+@WithMockUser(roles = {"ADMIN"})
 class AppointmentBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String ORG_ID = "org123";
@@ -45,6 +46,16 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private BackendE2ETestDataBuilder testDataBuilder;
 
     private Dossier testDossier;
+
+    /** L'administrateur lit et modifie tout : les droits sont dans AgendaBackendE2ETest. */
+    @Override
+    protected String[] e2eJwtRoles() {
+        return new String[] {"ADMIN"};
+    }
+
+    private static LocalDateTime at(int hour, int minute) {
+        return OpenSlot.in(3, hour).plusMinutes(minute);
+    }
 
     @BeforeEach
     void setUp() {
@@ -79,8 +90,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     void create_ValidRequest_Returns201WithCreatedEntity() throws Exception {
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(testDossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 10, 0));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 11, 0));
+        request.setStartTime(at(10, 0));
+        request.setEndTime(at(11, 0));
         request.setLocation("123 Main St");
         request.setAssignedTo("agent@example.com");
         request.setNotes("Initial consultation");
@@ -95,8 +106,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.orgId").value(ORG_ID))
                 .andExpect(jsonPath("$.dossierId").value(testDossier.getId()))
-                .andExpect(jsonPath("$.startTime").value("2024-06-15T10:00:00"))
-                .andExpect(jsonPath("$.endTime").value("2024-06-15T11:00:00"))
+                .andExpect(jsonPath("$.startTime").value(at(10, 0) + ":00"))
+                .andExpect(jsonPath("$.endTime").value(at(11, 0) + ":00"))
                 .andExpect(jsonPath("$.location").value("123 Main St"))
                 .andExpect(jsonPath("$.assignedTo").value("agent@example.com"))
                 .andExpect(jsonPath("$.notes").value("Initial consultation"))
@@ -108,8 +119,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     void create_EndTimeBeforeStartTime_Returns400() throws Exception {
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(testDossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 11, 0));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 10, 0));
+        request.setStartTime(at(11, 0));
+        request.setEndTime(at(10, 0));
         request.setStatus(AppointmentStatus.SCHEDULED);
 
         mockMvc.perform(
@@ -123,15 +134,15 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void create_OverlappingAppointment_ReturnsCreatedWithWarning() throws Exception {
+    void create_OverlappingAppointment_IsRefused() throws Exception {
         testDataBuilder.withOrgId(ORG_ID);
 
         // Create first appointment using testDataBuilder
         testDataBuilder
                 .appointmentBuilder()
                 .withDossier(testDossier)
-                .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                .withStartTime(at(10, 0))
+                .withEndTime(at(11, 0))
                 .withAssignedTo("agent@example.com")
                 .withStatus(AppointmentStatus.SCHEDULED)
                 .persist();
@@ -139,8 +150,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
         // Create overlapping appointment via API
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(testDossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 10, 30));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 11, 30));
+        request.setStartTime(at(10, 30));
+        request.setEndTime(at(11, 30));
         request.setAssignedTo("agent@example.com");
         request.setStatus(AppointmentStatus.SCHEDULED);
 
@@ -148,23 +159,20 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                         withTenantHeaders(post("/api/v1/appointments"), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.warnings").exists())
-                .andExpect(jsonPath("$.warnings").isArray())
-                .andExpect(jsonPath("$.warnings[0]").value(containsString("chevauche")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("AGENDA_CONFLICT")));
     }
 
     @Test
-    void create_OverlappingAppointmentDifferentAssignee_NoWarning() throws Exception {
+    void create_OverlappingAppointmentDifferentAssigneeAndClient_IsAccepted() throws Exception {
         testDataBuilder.withOrgId(ORG_ID);
 
-        // Create first appointment using testDataBuilder
+        Dossier other = testDataBuilder.dossierBuilder().withOrgId(ORG_ID).persist();
         testDataBuilder
                 .appointmentBuilder()
-                .withDossier(testDossier)
-                .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                .withDossier(other)
+                .withStartTime(at(10, 0))
+                .withEndTime(at(11, 0))
                 .withAssignedTo("agent1@example.com")
                 .withStatus(AppointmentStatus.SCHEDULED)
                 .persist();
@@ -172,38 +180,9 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
         // Create overlapping appointment with different assignee
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(testDossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 10, 30));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 11, 30));
+        request.setStartTime(at(10, 30));
+        request.setEndTime(at(11, 30));
         request.setAssignedTo("agent2@example.com");
-        request.setStatus(AppointmentStatus.SCHEDULED);
-
-        mockMvc.perform(
-                        withTenantHeaders(post("/api/v1/appointments"), ORG_ID)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.warnings").doesNotExist());
-    }
-
-    @Test
-    void create_NoAssignedTo_NoOverlapWarning() throws Exception {
-        testDataBuilder.withOrgId(ORG_ID);
-
-        // Create first appointment with assignee using testDataBuilder
-        testDataBuilder
-                .appointmentBuilder()
-                .withDossier(testDossier)
-                .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
-                .withAssignedTo("agent@example.com")
-                .withStatus(AppointmentStatus.SCHEDULED)
-                .persist();
-
-        // Create overlapping appointment without assignee
-        AppointmentCreateRequest request = new AppointmentCreateRequest();
-        request.setDossierId(testDossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 10, 30));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 11, 30));
         request.setStatus(AppointmentStatus.SCHEDULED);
 
         mockMvc.perform(
@@ -218,8 +197,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     void create_CreatesAuditTrail() throws Exception {
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(testDossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 10, 0));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 11, 0));
+        request.setStartTime(at(10, 0));
+        request.setEndTime(at(11, 0));
         request.setStatus(AppointmentStatus.SCHEDULED);
 
         String response =
@@ -234,7 +213,11 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
 
         Long appointmentId = objectMapper.readTree(response).get("id").asLong();
 
-        List<AuditEventEntity> auditEvents = auditEventRepository.findAll();
+        // Le dossier passe aussi à « Visite planifiée » : seul le rendez-vous est vérifié ici.
+        List<AuditEventEntity> auditEvents =
+                auditEventRepository.findAll().stream()
+                        .filter(e -> e.getEntityType() == AuditEntityType.APPOINTMENT)
+                        .toList();
         assertThat(auditEvents).hasSize(1);
 
         AuditEventEntity auditEvent = auditEvents.get(0);
@@ -259,8 +242,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 testDataBuilder
                         .appointmentBuilder()
                         .withDossier(testDossier)
-                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withStartTime(at(10, 0))
+                        .withEndTime(at(11, 0))
                         .withAssignedTo("agent1@example.com")
                         .withStatus(AppointmentStatus.SCHEDULED)
                         .persist();
@@ -303,8 +286,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 testDataBuilder
                         .appointmentBuilder()
                         .withDossier(testDossier)
-                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withStartTime(at(10, 0))
+                        .withEndTime(at(11, 0))
                         .withStatus(AppointmentStatus.SCHEDULED)
                         .persist();
 
@@ -329,8 +312,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 testDataBuilder
                         .appointmentBuilder()
                         .withDossier(testDossier)
-                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withStartTime(at(10, 0))
+                        .withEndTime(at(11, 0))
                         .withStatus(AppointmentStatus.COMPLETED)
                         .persist();
 
@@ -355,8 +338,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 testDataBuilder
                         .appointmentBuilder()
                         .withDossier(testDossier)
-                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withStartTime(at(10, 0))
+                        .withEndTime(at(11, 0))
                         .withStatus(AppointmentStatus.SCHEDULED)
                         .persist();
 
@@ -392,8 +375,8 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 testDataBuilder
                         .appointmentBuilder()
                         .withDossier(testDossier)
-                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withStartTime(at(10, 0))
+                        .withEndTime(at(11, 0))
                         .withStatus(AppointmentStatus.SCHEDULED)
                         .persist();
 
@@ -427,15 +410,15 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void update_WithOverlap_ReturnsWarning() throws Exception {
+    void update_WithOverlap_IsRefused() throws Exception {
         testDataBuilder.withOrgId(ORG_ID);
 
         // Create first appointment
         testDataBuilder
                 .appointmentBuilder()
                 .withDossier(testDossier)
-                .withStartTime(LocalDateTime.of(2024, 6, 15, 14, 0))
-                .withEndTime(LocalDateTime.of(2024, 6, 15, 15, 0))
+                .withStartTime(at(14, 0))
+                .withEndTime(at(15, 0))
                 .withAssignedTo("agent@example.com")
                 .withStatus(AppointmentStatus.SCHEDULED)
                 .persist();
@@ -445,26 +428,24 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                 testDataBuilder
                         .appointmentBuilder()
                         .withDossier(testDossier)
-                        .withStartTime(LocalDateTime.of(2024, 6, 15, 10, 0))
-                        .withEndTime(LocalDateTime.of(2024, 6, 15, 11, 0))
+                        .withStartTime(at(10, 0))
+                        .withEndTime(at(11, 0))
                         .withAssignedTo("agent@example.com")
                         .withStatus(AppointmentStatus.SCHEDULED)
                         .persist();
 
         // Update second appointment to overlap with first
         AppointmentUpdateRequest request = new AppointmentUpdateRequest();
-        request.setStartTime(LocalDateTime.of(2024, 6, 15, 14, 30));
-        request.setEndTime(LocalDateTime.of(2024, 6, 15, 15, 30));
+        request.setStartTime(at(14, 30));
+        request.setEndTime(at(15, 30));
 
         mockMvc.perform(
                         withTenantHeaders(
                                         put("/api/v1/appointments/" + appointment2.getId()), ORG_ID)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.warnings").exists())
-                .andExpect(jsonPath("$.warnings").isArray())
-                .andExpect(jsonPath("$.warnings[0]").value(containsString("chevauche")));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("AGENDA_CONFLICT")));
     }
 
     // ========== GET /api/v1/appointments - Filter Tests ==========
@@ -819,8 +800,9 @@ class AppointmentBackendE2ETest extends BaseBackendE2ETest {
                         .persist();
 
         mockMvc.perform(
-                        withTenantHeaders(
-                                delete("/api/v1/appointments/" + appointment.getId()), ORG_ID))
+                        delete("/api/v1/appointments/" + appointment.getId())
+                                .header(TENANT_HEADER, ORG_ID)
+                                .with(asUser(ORG_ID, USER_ID, "MANAGER")))
                 .andExpect(status().isForbidden());
 
         assertThat(appointmentRepository.findById(appointment.getId())).isPresent();

@@ -1,15 +1,16 @@
 import { Component, OnChanges, OnDestroy, OnInit, SimpleChanges, input, output } from '@angular/core';
-import { AppointmentApiService, AppointmentResponse, AppointmentStatus } from '../services/appointment-api.service';
+import { AppointmentApiService, AppointmentListParams, AppointmentResponse, AppointmentStatus } from '../services/appointment-api.service';
 import { Subject, takeUntil } from 'rxjs';
 import { NotificationService } from '../services/notification.service';
 import { DsDialogService } from '../design-system';
-import { AppointmentFormDialogComponent, AppointmentFormData } from './appointment-form-dialog.component';
+import { AppointmentFormDialogComponent } from './appointment-form-dialog.component';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DsSkeletonComponent } from '../design-system/primitives/ds-skeleton/ds-skeleton.component';
 import { DsEmptyStateComponent } from '../design-system/primitives/ds-empty-state/ds-empty-state.component';
 import { DsBadgeComponent, DsBadgeStatus } from '../design-system/primitives/ds-badge/ds-badge.component';
 import { DsIconComponent } from '../design-system/icons/ds-icon.component';
 import { appointmentTitle, assigneeLabel, isMine } from '../utils/appointment-labels';
+import { localIso } from '../utils/agenda';
 
 interface AppointmentGroup {
   date: Date;
@@ -86,7 +87,7 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
 
   loadAppointments(): void {
     this.isLoading = true;
-    const params: any = { 
+    const params: AppointmentListParams = { 
       size: 1000,
       sort: 'startTime,asc'
     };
@@ -96,26 +97,21 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
       params.status = filterByStatus;
     }
 
-    const filterByAssignedTo = this.filterByAssignedTo();
-    if (filterByAssignedTo) {
-      params.assignedTo = filterByAssignedTo;
-    }
-
     const startDate = this.startDate();
     if (startDate) {
-      params.startTimeFrom = startDate.toISOString();
+      params.from = localIso(startDate);
     }
 
     const endDate = this.endDate();
     if (endDate) {
-      params.startTimeTo = endDate.toISOString();
+      params.to = localIso(endDate);
     }
 
     this.appointmentService.list(params)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
-          const user = this.onlyUser();
+          const user = this.filterByAssignedTo() ?? this.onlyUser();
           this.appointments = user ? response.content.filter(a => isMine(a, user)) : response.content;
           this.groupAppointmentsByDate();
           this.isLoading = false;
@@ -246,34 +242,15 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
 
   onAppointmentClick(appointment: AppointmentResponse): void {
     this.appointmentClick.emit(appointment);
-    
-    if (this.isMobile) {
-      this.openAppointmentDetails(appointment);
-    }
+    if (appointment.editable !== false) this.openAppointmentDetails(appointment);
   }
 
   openAppointmentDetails(appointment: AppointmentResponse): void {
-    const dialogRef = this.dialog.open(AppointmentFormDialogComponent, {
-      width: this.isMobile ? '95vw' : '600px',
-      maxWidth: this.isMobile ? '95vw' : '600px',
-      data: {
-        id: appointment.id,
-        dossierId: appointment.dossierId,
-        startTime: appointment.startTime,
-        endTime: appointment.endTime,
-        location: appointment.location,
-        assignedTo: appointment.assignedTo,
-        assignedToName: appointment.assignedToName,
-        notes: appointment.notes,
-        status: appointment.status
-      } as AppointmentFormData
-    });
-
-    dialogRef.closed
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(result => {
-        if (result) {
-          this.appointmentUpdated.emit(result);
+    this.dialog.open<boolean>(AppointmentFormDialogComponent, { width: this.isMobile ? '95vw' : '600px', data: { appointment } })
+      .closed.pipe(takeUntil(this.destroy$))
+      .subscribe(changed => {
+        if (changed) {
+          this.appointmentUpdated.emit(appointment);
           this.loadAppointments();
         }
       });

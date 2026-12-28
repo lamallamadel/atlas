@@ -305,7 +305,8 @@ public class ClientSpaceProService {
             LocalDateTime start,
             LocalDateTime end,
             String location,
-            String message) {
+            String message,
+            Boolean confirmOutsideHours) {
         Dossier d = dossier(dossierId);
         ClientAppointmentRequest r = pending(d, requestId);
         LocalDateTime s = start != null ? start : r.getProposedStartTime();
@@ -324,6 +325,7 @@ public class ClientSpaceProService {
         create.setAssignedTo(d.getAssignedTo());
         create.setNotes("Demandé par le client depuis son espace.");
         create.setStatus(AppointmentStatus.SCHEDULED);
+        create.setConfirmOutsideHours(confirmOutsideHours);
         AppointmentResponse created = appointments.create(create);
         LocalDateTime now = LocalDateTime.now();
         r.setStatus(AppointmentRequestStatus.ACCEPTED);

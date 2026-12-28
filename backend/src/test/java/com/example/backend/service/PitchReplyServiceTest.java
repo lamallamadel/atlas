@@ -2,18 +2,15 @@ package com.example.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.example.backend.agenda.AgendaConflicts;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
-import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
-import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.AppointmentRepository;
@@ -30,6 +27,7 @@ class PitchReplyServiceTest {
 
     private AnnonceDossierMatchRepository matchRepository;
     private AppointmentRepository appointmentRepository;
+    private AgendaConflicts conflicts;
     private BrainClientService brain;
     private NotificationService notifications;
     private PitchReplyService service;
@@ -46,6 +44,7 @@ class PitchReplyServiceTest {
         appointmentRepository = mock(AppointmentRepository.class);
         brain = mock(BrainClientService.class);
         notifications = mock(NotificationService.class);
+        conflicts = mock(AgendaConflicts.class);
         service =
                 new PitchReplyService(
                         matchRepository,
@@ -55,6 +54,7 @@ class PitchReplyServiceTest {
                         brain,
                         notifications,
                         mock(AppointmentService.class),
+                        conflicts,
                         45,
                         mock(PlatformTransactionManager.class));
 
@@ -80,9 +80,6 @@ class PitchReplyServiceTest {
         when(matchRepository.findFirstByOrgIdAndDossierIdAndPitchedAtIsNotNullOrderByPitchedAtDesc(
                         "ORG", 10L))
                 .thenReturn(Optional.of(match));
-        when(appointmentRepository.findOverlappingAppointments(
-                        anyString(), any(), any(), anyLong()))
-                .thenReturn(List.of());
     }
 
     private static LocalDateTime[] w(LocalDateTime a, LocalDateTime b) {
@@ -104,19 +101,12 @@ class PitchReplyServiceTest {
     @Test
     void creneau_dans_la_disponibilite_du_client_en_evitant_l_agenda() {
         LocalDateTime sat9 = LocalDateTime.of(2026, 11, 21, 9, 0);
-        AppointmentEntity busy = new AppointmentEntity();
-        busy.setStatus(AppointmentStatus.SCHEDULED);
-        when(appointmentRepository.findOverlappingAppointments(
-                        eq("agent-1"), eq(sat9), any(), anyLong()))
-                .thenReturn(List.of(busy));
-        AppointmentEntity cancelled = new AppointmentEntity();
-        cancelled.setStatus(AppointmentStatus.CANCELLED);
-        when(appointmentRepository.findOverlappingAppointments(
-                        eq("agent-1"), eq(sat9.plusMinutes(30)), any(), anyLong()))
-                .thenReturn(List.of(cancelled));
+        when(conflicts.memberBusy(any(), eq("agent-1"), eq(sat9), any(), any(), any()))
+                .thenReturn(true);
 
         Optional<LocalDateTime[]> slot =
                 service.findSlot(
+                        "ORG",
                         java.util.Collections.singletonList(w(sat9, sat9.withHour(12))),
                         "agent-1",
                         NOW,
@@ -134,6 +124,7 @@ class PitchReplyServiceTest {
         LocalDateTime tonight = NOW.withHour(21);
         assertThat(
                         service.findSlot(
+                                "ORG",
                                 java.util.Collections.singletonList(
                                         w(tonight, tonight.plusHours(1))),
                                 "agent-1",
@@ -145,6 +136,7 @@ class PitchReplyServiceTest {
         LocalDateTime w9 = LocalDateTime.of(2026, 11, 20, 9, 0);
         assertThat(
                         service.findSlot(
+                                "ORG",
                                 java.util.Collections.singletonList(w(w9, w9.plusHours(1))),
                                 "agent-1",
                                 morning,
@@ -156,7 +148,7 @@ class PitchReplyServiceTest {
     void sans_disponibilite_prochain_jour_ouvre() {
         // samedi 21 novembre 18 h 30 : rien samedi, pas le dimanche, lundi 9 h
         LocalDateTime sat = LocalDateTime.of(2026, 11, 21, 18, 30);
-        Optional<LocalDateTime[]> slot = service.findSlot(List.of(), "agent-1", sat, 45);
+        Optional<LocalDateTime[]> slot = service.findSlot("ORG", List.of(), "agent-1", sat, 45);
         assertThat(slot.get()[0]).isEqualTo(LocalDateTime.of(2026, 11, 23, 9, 0));
     }
 

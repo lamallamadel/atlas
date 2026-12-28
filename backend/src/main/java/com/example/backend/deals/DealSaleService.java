@@ -1,6 +1,5 @@
 package com.example.backend.deals;
 
-import com.example.backend.dto.AppointmentUpdateRequest;
 import com.example.backend.dto.DossierStatusPatchRequest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
@@ -218,9 +217,7 @@ public class DealSaleService {
         }
         if (Boolean.TRUE.equals(in.cancelAppointments())) {
             for (AppointmentEntity a : upcoming(dossierId)) {
-                AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
-                cancel.setStatus(AppointmentStatus.CANCELLED);
-                appointmentService.update(a.getId(), cancel);
+                appointmentService.updateCancelledBySale(a.getId());
             }
         }
         return Optional.empty();

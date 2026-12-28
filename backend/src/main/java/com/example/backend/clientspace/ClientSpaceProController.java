@@ -24,7 +24,11 @@ public class ClientSpaceProController {
     public record MessageBody(String body) {}
 
     public record AcceptBody(
-            LocalDateTime start, LocalDateTime end, String location, String message) {}
+            LocalDateTime start,
+            LocalDateTime end,
+            String location,
+            String message,
+            Boolean confirmOutsideHours) {}
 
     public record DeclineBody(String message) {}
 
@@ -70,8 +74,15 @@ public class ClientSpaceProController {
             @PathVariable Long dossierId,
             @PathVariable Long requestId,
             @RequestBody(required = false) AcceptBody body) {
-        AcceptBody b = body == null ? new AcceptBody(null, null, null, null) : body;
-        return service.accept(dossierId, requestId, b.start(), b.end(), b.location(), b.message());
+        AcceptBody b = body == null ? new AcceptBody(null, null, null, null, null) : body;
+        return service.accept(
+                dossierId,
+                requestId,
+                b.start(),
+                b.end(),
+                b.location(),
+                b.message(),
+                b.confirmOutsideHours());
     }
 
     @PostMapping("/appointment-requests/{requestId}/decline")

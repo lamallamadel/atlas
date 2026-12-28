@@ -289,7 +289,7 @@ export class ClientSpaceApiService {
     return this.http.post<ClientSpacePro>(`${this.pro(dossierId)}/messages/read`, {}, { context: this.silent() });
   }
 
-  accept(dossierId: number, requestId: number, body: { start?: string | null; end?: string | null; location?: string | null; message?: string | null }): Observable<ClientSpacePro> {
+  accept(dossierId: number, requestId: number, body: { start?: string | null; end?: string | null; location?: string | null; message?: string | null; confirmOutsideHours?: boolean }): Observable<ClientSpacePro> {
     return this.http.post<ClientSpacePro>(`${this.pro(dossierId)}/appointment-requests/${requestId}/accept`, body, { context: this.silent() });
   }
 

@@ -1,5 +1,6 @@
 package com.example.backend.visits;
 
+import com.example.backend.agenda.AgendaBlockRepository;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
 import com.example.backend.dto.PortalLeadRequest;
@@ -119,6 +120,7 @@ public class VisitBookingService {
     private final VisitSettingsService visitSettings;
     private final VisitBookingRepository bookings;
     private final AppointmentRepository appointments;
+    private final AgendaBlockRepository agendaBlocks;
     private final AppointmentService appointmentService;
     private final DossierRepository dossiers;
     private final DossierAssignmentService assignment;
@@ -135,6 +137,7 @@ public class VisitBookingService {
             VisitSettingsService visitSettings,
             VisitBookingRepository bookings,
             AppointmentRepository appointments,
+            AgendaBlockRepository agendaBlocks,
             AppointmentService appointmentService,
             DossierRepository dossiers,
             DossierAssignmentService assignment,
@@ -148,6 +151,7 @@ public class VisitBookingService {
         this.visitSettings = visitSettings;
         this.bookings = bookings;
         this.appointments = appointments;
+        this.agendaBlocks = agendaBlocks;
         this.appointmentService = appointmentService;
         this.dossiers = dossiers;
         this.assignment = assignment;
@@ -262,6 +266,11 @@ public class VisitBookingService {
         if (calendarBusy != null && !ctx.agents().isEmpty()) {
             for (var b : calendarBusy.findBusy(ctx.org().getOrgId(), ctx.agents(), from, to)) {
                 out.add(new Busy(b.getUserId(), b.getStartAt(), b.getEndAt()));
+            }
+        }
+        if (!ctx.agents().isEmpty()) {
+            for (var b : agendaBlocks.busy(ctx.org().getOrgId(), ctx.agents(), from, to)) {
+                out.add(new Busy(b.getUserId(), b.getStartTime(), b.getEndTime()));
             }
         }
         return out;
@@ -404,7 +413,8 @@ public class VisitBookingService {
                                             + in.name().trim()
                                             + " — "
                                             + ctx.annonce().getTitle());
-                            AppointmentResponse appointment = appointmentService.create(rdv);
+                            AppointmentResponse appointment =
+                                    appointmentService.createFromPortal(rdv);
 
                             VisitBookingEntity b = new VisitBookingEntity();
                             b.setOrgId(orgId);

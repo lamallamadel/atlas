@@ -13,6 +13,7 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.DossierStatusHistory;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.DossierStatusHistoryRepository;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -159,8 +160,12 @@ class B2bDemoPipelineBackendE2ETest extends BaseBackendE2ETest {
                                 .content(
                                         "{\"dossierId\":"
                                                 + id
-                                                + ",\"startTime\":\"2030-02-10T10:00:00\","
-                                                + "\"endTime\":\"2030-02-10T11:00:00\"}"))
+                                                + ",\"startTime\":\""
+                                                + OpenSlot.in(3, 10)
+                                                + ":00\","
+                                                + "\"endTime\":\""
+                                                + OpenSlot.in(3, 11)
+                                                + ":00\"}"))
                 .andExpect(status().isCreated());
         entityManager.flush();
         entityManager.clear();

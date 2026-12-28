@@ -1,6 +1,6 @@
 import { DemoAccount } from '../../src/app/pages/login/demo-accounts';
 import { fauxGoogleAgenda } from './faux-google-agenda';
-import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
+import { agenceNeuve, connecter, creneauLibre, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 16 — Agenda Google : un agent relie son Google Agenda depuis Paramètres → Agenda (faux
@@ -15,9 +15,9 @@ test('agent : Google Agenda connecté, rendez-vous ajouté, plages occupées rel
     const agent = { ...admin, sub: `${admin.orgId.toLowerCase()}-agent`, name: `Agent ${admin.orgId}`, roles: ['AGENT'] } as DemoAccount;
     const api = apiPour(admin);
     const lead = await api.nouveauLead('Client agenda');
-    const demain = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const { jour } = await creneauLibre(apiPour(agent));
     await api.send('POST', '/api/v1/appointments', {
-      dossierId: lead.id, startTime: `${demain}T10:00:00`, endTime: `${demain}T11:00:00`,
+      dossierId: lead.id, startTime: `${jour}T10:00:00`, endTime: `${jour}T11:00:00`,
       location: '12 rue de Fès, Tanger', assignedTo: agent.sub, status: 'SCHEDULED',
     });
 

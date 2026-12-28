@@ -13,6 +13,7 @@ import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,14 +67,14 @@ class AppointmentControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = {"PRO"})
+    @WithMockUser(roles = {"ADMIN"})
     void create_ValidRequest_Returns201WithCreatedAppointment() throws Exception {
         Dossier dossier = createDossier(ORG_ID);
 
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(dossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 1, 10, 0));
-        request.setEndTime(LocalDateTime.of(2024, 6, 1, 11, 0));
+        request.setStartTime(OpenSlot.in(1, 10));
+        request.setEndTime(OpenSlot.in(1, 11));
         request.setLocation("Office");
         request.setAssignedTo("agent@example.com");
         request.setNotes("Initial consultation");
@@ -179,8 +180,8 @@ class AppointmentControllerTest {
 
         AppointmentCreateRequest request = new AppointmentCreateRequest();
         request.setDossierId(dossier.getId());
-        request.setStartTime(LocalDateTime.of(2024, 6, 1, 10, 0));
-        request.setEndTime(LocalDateTime.of(2024, 6, 1, 11, 0));
+        request.setStartTime(OpenSlot.in(1, 10));
+        request.setEndTime(OpenSlot.in(1, 11));
 
         mockMvc.perform(
                         withHeaders(
@@ -256,12 +257,12 @@ class AppointmentControllerTest {
         AppointmentEntity appointment =
                 createAppointment(
                         dossier,
-                        LocalDateTime.of(2024, 6, 1, 10, 0),
-                        LocalDateTime.of(2024, 6, 1, 11, 0));
+                        OpenSlot.in(1, 10),
+                        OpenSlot.in(1, 11));
 
         AppointmentUpdateRequest request = new AppointmentUpdateRequest();
-        request.setStartTime(LocalDateTime.of(2024, 6, 2, 14, 0));
-        request.setEndTime(LocalDateTime.of(2024, 6, 2, 15, 0));
+        request.setStartTime(OpenSlot.in(2, 14));
+        request.setEndTime(OpenSlot.in(2, 15));
         request.setStatus(AppointmentStatus.COMPLETED);
         request.setNotes("Updated notes");
 
@@ -435,7 +436,7 @@ class AppointmentControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = {"PRO"})
+    @WithMockUser(roles = {"ADMIN"})
     void list_FilterByAssignedTo_ReturnsFilteredResults() throws Exception {
         Dossier dossier = createDossier(ORG_ID);
 
@@ -509,7 +510,7 @@ class AppointmentControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = {"PRO"})
+    @WithMockUser(roles = {"ADMIN"})
     void list_FilterByMultipleCriteria_ReturnsFilteredResults() throws Exception {
         Dossier dossier = createDossier(ORG_ID);
 

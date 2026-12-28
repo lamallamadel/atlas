@@ -24,8 +24,8 @@ import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.MessageRepository;
 import com.example.backend.service.PitchReplyService;
 import com.example.backend.service.WhatsAppMessageProcessingService;
+import com.example.backend.utils.OpenSlot;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,7 +89,7 @@ class PitchReplyBackendE2ETest extends BaseBackendE2ETest {
         m.setPitchChannel("WHATSAPP");
         matchId = matchRepository.save(m).getId();
 
-        slot = LocalDateTime.now().plusDays(3).withHour(10).truncatedTo(ChronoUnit.HOURS);
+        slot = OpenSlot.in(3, 10);
         when(brainClientService.analyseReply(any()))
                 .thenReturn(
                         Optional.of(

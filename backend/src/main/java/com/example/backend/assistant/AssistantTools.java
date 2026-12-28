@@ -1,5 +1,6 @@
 package com.example.backend.assistant;
 
+import com.example.backend.agenda.AgendaService;
 import com.example.backend.assistant.AssistantBrainClient.Tool;
 import com.example.backend.dto.ActivityResponse;
 import com.example.backend.dto.AnnonceResponse;
@@ -68,6 +69,7 @@ public class AssistantTools {
     private final DossierService dossiers;
     private final AnnonceService annonces;
     private final AppointmentService appointments;
+    private final AgendaService agenda;
     private final ActivityService activities;
     private final ReportingService reporting;
     private final AssistantWorkQueries work;
@@ -77,6 +79,7 @@ public class AssistantTools {
             DossierService dossiers,
             AnnonceService annonces,
             AppointmentService appointments,
+            AgendaService agenda,
             ActivityService activities,
             ReportingService reporting,
             AssistantWorkQueries work,
@@ -84,6 +87,7 @@ public class AssistantTools {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.appointments = appointments;
+        this.agenda = agenda;
         this.activities = activities;
         this.reporting = reporting;
         this.work = work;
@@ -155,7 +159,7 @@ public class AssistantTools {
                                         Map.of(
                                                 "type", "boolean",
                                                 "description",
-                                                        "Seulement ceux de l'utilisateur (vrai par défaut)"))));
+                                                        "Seulement ceux de l'utilisateur (vrai par défaut). Les autres agendas se lisent « occupé », sans client"))));
         tools.add(
                 tool(
                         "mes_relances",
@@ -437,9 +441,28 @@ public class AssistantTools {
                         mine,
                         null,
                         PageRequest.of(0, 50, Sort.by(Sort.Direction.ASC, "startTime")));
+        // Créneaux pris sans détail : les siens hors client, et ceux des collègues si demandés.
+        List<Map<String, Object>> taken =
+                agenda.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream()
+                        .filter(e -> e.appointment() == null)
+                        .filter(e -> mine == null || AgendaService.PERSONAL.equals(e.kind()))
+                        .limit(100)
+                        .map(this::takenLine)
+                        .toList();
         return Map.of(
                 "total", page.getTotalElements(),
-                "rendez_vous", page.getContent().stream().map(this::appointmentLine).toList());
+                "rendez_vous", page.getContent().stream().map(this::appointmentLine).toList(),
+                "creneaux_occupes", taken);
+    }
+
+    private Map<String, Object> takenLine(AgendaService.Entry e) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("debut", when(e.startTime()));
+        m.put("fin", when(e.endTime()));
+        m.put("membre", e.userName());
+        m.put("titre", e.title());
+        m.values().removeIf(Objects::isNull);
+        return m;
     }
 
     private Map<String, Object> appointmentLine(AppointmentResponse a) {

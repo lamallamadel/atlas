@@ -1,5 +1,7 @@
 package com.example.backend.service;
 
+import com.example.backend.agenda.AgendaConflicts;
+import com.example.backend.agenda.AgendaRules;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
@@ -8,7 +10,6 @@ import com.example.backend.dto.VisitPlanResponse;
 import com.example.backend.dto.VisitSlotResponse;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
-import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
@@ -63,8 +64,8 @@ public class PitchReplyService {
     /** Une réponse plus de N jours après la proposition ne s'y rapporte plus. */
     static final int REPLY_WINDOW_DAYS = 14;
 
-    static final LocalTime DAY_START = LocalTime.of(9, 0);
-    static final LocalTime DAY_END = LocalTime.of(19, 0);
+    static final LocalTime DAY_START = AgendaRules.DAY_START;
+    static final LocalTime DAY_END = AgendaRules.DAY_END;
 
     /** Délai minimal avant une visite proposée. */
     static final int MIN_NOTICE_HOURS = 2;
@@ -76,6 +77,7 @@ public class PitchReplyService {
     private final BrainClientService brainClientService;
     private final NotificationService notificationService;
     private final AppointmentService appointmentService;
+    private final AgendaConflicts conflicts;
     private final int visitMinutes;
     private final TransactionTemplate newTransaction;
 
@@ -87,6 +89,7 @@ public class PitchReplyService {
             BrainClientService brainClientService,
             @Nullable NotificationService notificationService,
             AppointmentService appointmentService,
+            AgendaConflicts conflicts,
             @Value("${atlas.visit.duration-minutes:45}") int visitMinutes,
             PlatformTransactionManager transactionManager) {
         this.matchRepository = matchRepository;
@@ -96,6 +99,7 @@ public class PitchReplyService {
         this.brainClientService = brainClientService;
         this.notificationService = notificationService;
         this.appointmentService = appointmentService;
+        this.conflicts = conflicts;
         this.visitMinutes = visitMinutes;
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -197,7 +201,12 @@ public class PitchReplyService {
         if (VISITE.equals(intent) && match.getVisitAppointmentId() == null) {
             List<LocalDateTime[]> windows = windows(analysed.get().get("disponibilites"));
             Optional<LocalDateTime[]> slot =
-                    findSlot(windows, agentOf(dossier), LocalDateTime.now(), visitMinutes);
+                    findSlot(
+                            orgId,
+                            windows,
+                            agentOf(dossier),
+                            LocalDateTime.now(),
+                            visitMinutes);
             match.setProposedStart(slot.map(x -> x[0]).orElse(null));
             match.setProposedEnd(slot.map(x -> x[1]).orElse(null));
         }
@@ -244,7 +253,11 @@ public class PitchReplyService {
      * l'avance.
      */
     Optional<LocalDateTime[]> findSlot(
-            List<LocalDateTime[]> clientWindows, String agent, LocalDateTime now, int minutes) {
+            String org,
+            List<LocalDateTime[]> clientWindows,
+            String agent,
+            LocalDateTime now,
+            int minutes) {
         LocalDateTime earliest = roundUp(now.plusHours(MIN_NOTICE_HOURS));
         List<LocalDateTime[]> windows = new ArrayList<>(clientWindows);
         boolean fromClient = !windows.isEmpty();
@@ -266,7 +279,7 @@ public class PitchReplyService {
                     && !start.plusMinutes(minutes).toLocalTime().isAfter(DAY_END)
                     && start.toLocalDate().equals(w[0].toLocalDate())) {
                 LocalDateTime end = start.plusMinutes(minutes);
-                if (isFree(agent, start, end)) {
+                if (isFree(org, agent, start, end)) {
                     return Optional.of(new LocalDateTime[] {start, end});
                 }
                 start = start.plusMinutes(30);
@@ -275,13 +288,11 @@ public class PitchReplyService {
         return Optional.empty();
     }
 
-    private boolean isFree(String agent, LocalDateTime start, LocalDateTime end) {
+    private boolean isFree(String org, String agent, LocalDateTime start, LocalDateTime end) {
         if (agent == null || agent.isBlank()) {
             return true;
         }
-        List<AppointmentEntity> overlapping =
-                appointmentRepository.findOverlappingAppointments(agent, start, end, -1L);
-        return overlapping.stream().noneMatch(a -> a.getStatus() != AppointmentStatus.CANCELLED);
+        return !conflicts.memberBusy(org, agent, start, end, null, null);
     }
 
     static LocalDateTime roundUp(LocalDateTime t) {
@@ -348,7 +359,12 @@ public class PitchReplyService {
     @Transactional(readOnly = true)
     public Optional<VisitSlotResponse> nextFreeSlot(Long annonceId, Long matchId) {
         requireMatch(annonceId, matchId);
-        return findSlot(List.of(), currentUser(), LocalDateTime.now(), visitMinutes)
+        return findSlot(
+                        TenantContext.getOrgId(),
+                        List.of(),
+                        currentUser(),
+                        LocalDateTime.now(),
+                        visitMinutes)
                 .map(s -> new VisitSlotResponse(s[0], s[1]));
     }
 
@@ -406,6 +422,7 @@ public class PitchReplyService {
                         : location(annonce));
         create.setAssignedTo(currentUser());
         create.setStatus(AppointmentStatus.SCHEDULED);
+        create.setConfirmOutsideHours(request.confirmOutsideHours());
         create.setNotes(
                 "Visite : "
                         + (annonce.getTitle() != null

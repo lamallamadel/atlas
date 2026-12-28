@@ -1,439 +1,247 @@
-import {
-  ComponentFixture,
-  TestBed} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import interactionPlugin from '@fullcalendar/interaction';
+
 import { CalendarViewComponent, statusClass } from './calendar-view.component';
-import {
-  AppointmentApiService,
-  AppointmentStatus,
-  AppointmentResponse} from '../services/appointment-api.service';
+import { AppointmentFormDialogComponent } from './appointment-form-dialog.component';
+import { AgendaEntry, AppointmentApiService, AppointmentResponse, AppointmentStatus } from '../services/appointment-api.service';
 import { AuthService } from '../services/auth.service';
-import { isMine } from '../utils/appointment-labels';
-import { NotificationService } from '../services/notification.service';
 import { CalendarSyncService } from '../services/calendar-sync.service';
-import {
-  provideHttpClient,
-  withInterceptorsFromDi} from '@angular/common/http';
-import { BreakpointObserver } from '@angular/cdk/layout';
+import { NotificationService } from '../services/notification.service';
+import { DsDialogService } from '../design-system';
+import { localIso } from '../utils/agenda';
 
-interface CalendarViewComponentPrivateApi {
-  loadCalendarPlugins(): Promise<void>;
-  checkConflict(
-    appointmentId: number,
-    start: Date,
-    end: Date,
-    assignedTo?: string | null
-  ): boolean;
-}
+const inDays = (days: number, hour: number) => {
+  const d = new Date();
+  return localIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour));
+};
+const visit = (id: number, ownerId: string, p: Partial<AppointmentResponse> = {}): AppointmentResponse =>
+  ({ id, ownerId, dossierId: 100 + id, leadName: `Client ${id}`, location: 'Agence', status: AppointmentStatus.SCHEDULED, editable: true,
+    startTime: inDays(id, 10), endTime: inDays(id, 11), ...p }) as AppointmentResponse;
+const entryOf = (a: AppointmentResponse, userName: string): AgendaEntry =>
+  ({ kind: 'APPOINTMENT', startTime: a.startTime, endTime: a.endTime, userId: a.ownerId, userName, appointment: a });
 
-interface CalendarTestEvent {
-  extendedProps: {
-    assignedTo?: string;
-  };
-}
-
-/** FullCalendar utilise rAF ; `whenStable()` ne se résout pas sous jsdom/Vitest. */
-async function afterCalendarBindings(
-  fixture: ComponentFixture<CalendarViewComponent>
-): Promise<void> {
-  fixture.detectChanges();
-  await Promise.resolve();
-  await Promise.resolve();
-}
+const MINE = visit(1, 'moi');
+const DONE = visit(2, 'moi', { status: AppointmentStatus.COMPLETED });
+const ENTRIES: AgendaEntry[] = [
+  entryOf(MINE, 'Moi'), entryOf(DONE, 'Moi'),
+  { kind: 'PERSONAL', blockId: 5, title: 'Médecin', userId: 'moi', userName: 'Moi', startTime: inDays(3, 8), endTime: inDays(3, 9) },
+  { kind: 'BUSY', userId: 'chef', userName: 'Nadia Chef', startTime: inDays(1, 10), endTime: inDays(1, 11) },
+];
 
 describe('CalendarViewComponent', () => {
   let component: CalendarViewComponent;
   let fixture: ComponentFixture<CalendarViewComponent>;
-  let appointmentService: AngularVitestPartialMock<AppointmentApiService>;
-  let toastService: AngularVitestPartialMock<NotificationService>;
+  let role: string;
+  let api: Record<'agenda' | 'list' | 'update' | 'updateBlock', ReturnType<typeof vi.fn>>;
+  let toast: Record<'success' | 'error', ReturnType<typeof vi.fn>>;
+  let dialog: { open: ReturnType<typeof vi.fn> };
+  let sync: { downloadICalendar: ReturnType<typeof vi.fn> };
+  let closed: Subject<unknown>;
 
-  const mockAppointments: AppointmentResponse[] = [
-    {
-      id: 1,
-      orgId: 'org1',
-      dossierId: 100,
-      startTime: '2024-01-15T10:00:00Z',
-      endTime: '2024-01-15T11:00:00Z',
-      location: 'Office A',
-      assignedTo: 'John Doe',
-      notes: 'Initial meeting',
-      status: AppointmentStatus.SCHEDULED,
-      createdAt: '2024-01-10T08:00:00Z',
-      updatedAt: '2024-01-10T08:00:00Z'},
-    {
-      id: 2,
-      orgId: 'org1',
-      dossierId: 101,
-      startTime: '2024-01-15T14:00:00Z',
-      endTime: '2024-01-15T15:00:00Z',
-      location: 'Office B',
-      assignedTo: 'Jane Smith',
-      notes: 'Follow-up',
-      status: AppointmentStatus.COMPLETED,
-      createdAt: '2024-01-10T09:00:00Z',
-      updatedAt: '2024-01-15T15:00:00Z'}];
+  const events = () => component.calendarOptions.events as { id: string; title: string; editable: boolean; extendedProps: Record<string, unknown> }[];
+  const el = () => fixture.nativeElement as HTMLElement;
+  const button = (name: string) => [...el().querySelectorAll('button')].find(b => b.textContent!.trim().startsWith(name))!;
+  const moved = (entry: AgendaEntry) => ({
+    event: { start: new Date(2027, 0, 5, 14, 0), end: new Date(2027, 0, 5, 15, 0), extendedProps: { entry } }, revert: vi.fn(),
+  });
 
   beforeEach(async () => {
-    const appointmentServiceSpy = {
-      list: vi.fn().mockName('AppointmentApiService.list'),
-      getById: vi.fn().mockName('AppointmentApiService.getById'),
-      create: vi.fn().mockName('AppointmentApiService.create'),
-      update: vi.fn().mockName('AppointmentApiService.update'),
-      delete: vi.fn().mockName('AppointmentApiService.delete')};
-    const toastServiceSpy = {
-      success: vi.fn().mockName('NotificationService.success'),
-      error: vi.fn().mockName('NotificationService.error'),
-      warning: vi.fn().mockName('NotificationService.warning')};
-    const calendarSyncServiceSpy = {
-      downloadICalendar: vi
-        .fn()
-        .mockName('CalendarSyncService.downloadICalendar')};
-
+    role = 'AGENT';
+    closed = new Subject();
+    api = {
+      agenda: vi.fn().mockReturnValue(of(ENTRIES)), list: vi.fn().mockReturnValue(of({ content: [] })),
+      update: vi.fn().mockReturnValue(of({})), updateBlock: vi.fn().mockReturnValue(of({})),
+    };
+    toast = { success: vi.fn(), error: vi.fn() };
+    dialog = { open: vi.fn().mockReturnValue({ closed }) };
+    sync = { downloadICalendar: vi.fn() };
     await TestBed.configureTestingModule({
       schemas: [NO_ERRORS_SCHEMA],
-      imports: [
-        BrowserAnimationsModule,
-        CalendarViewComponent],
+      imports: [CalendarViewComponent],
       providers: [
-        { provide: AppointmentApiService, useValue: appointmentServiceSpy },
-        { provide: NotificationService, useValue: toastServiceSpy },
-        { provide: AuthService, useValue: { getUserId: () => null } },
         provideRouter([]),
-        { provide: CalendarSyncService, useValue: calendarSyncServiceSpy },
-        {
-          provide: BreakpointObserver,
-          useValue: {
-            observe: () =>
-              of({ matches: false, breakpoints: {} }),
-            isMatched: () => false}},
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting()]}).compileComponents();
-
-    appointmentService = TestBed.inject(
-      AppointmentApiService
-    ) as AngularVitestPartialMock<AppointmentApiService>;
-    toastService = TestBed.inject(
-      NotificationService
-    ) as AngularVitestPartialMock<NotificationService>;
+        { provide: AppointmentApiService, useValue: api },
+        { provide: NotificationService, useValue: toast },
+        { provide: DsDialogService, useValue: dialog },
+        { provide: CalendarSyncService, useValue: sync },
+        { provide: AuthService, useValue: { getUserId: () => 'moi', hasRole: (r: string) => r === role } },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false, breakpoints: {} }), isMatched: () => false } },
+      ],
+    }).compileComponents();
   });
 
-  beforeEach(() => {
-    appointmentService.list.mockReturnValue(
-      of({
-        content: mockAppointments,
-        pageable: {
-          sort: { empty: true, sorted: false, unsorted: true },
-          offset: 0,
-          pageNumber: 0,
-          pageSize: 20,
-          paged: true,
-          unpaged: false},
-        last: true,
-        totalPages: 1,
-        totalElements: 2,
-        size: 20,
-        number: 0,
-        sort: { empty: true, sorted: false, unsorted: true },
-        first: true,
-        numberOfElements: 2,
-        empty: false})
-    );
-
+  /** FullCalendar est dessiné sans ses imports dynamiques. */
+  function create(): void {
     fixture = TestBed.createComponent(CalendarViewComponent);
     component = fixture.componentInstance;
-    vi.spyOn(
-      component as unknown as CalendarViewComponentPrivateApi,
-      'loadCalendarPlugins'
-    ).mockReturnValue(Promise.resolve());
-    component.calendarOptions.plugins = [
-      dayGridPlugin,
-      timeGridPlugin,
-      listPlugin,
-      interactionPlugin];
+    component.calendarOptions.plugins = [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin];
     component.calendarLoaded = true;
-    component.calendarLoading = false;
+    component.loadAppointments();
+  }
+
+  afterEach(() => fixture?.destroy());
+
+  it('ouvre la semaine en cours, sur mes rendez-vous et mes créneaux personnels', () => {
+    create();
+    const [from, to] = api.agenda.mock.calls[0] as string[];
+    expect(new Date(from).getDay()).toBe(1);
+    expect(from).toMatch(/T00:00:00$/);
+    expect(new Date(to).getTime()).toBeGreaterThan(Date.now());
+    expect(events().map(e => e.id)).toEqual(['a1', 'a2', 'p5']);
   });
 
-  afterEach(() => {
-    fixture?.destroy();
+  it('« Toute l’agence » montre un collègue « Occupé », sans pouvoir l’ouvrir ni le déplacer', () => {
+    create();
+    component.setMine(false);
+    const busy = events().find(e => e.title.startsWith('Occupé'))!;
+    expect(busy.title).toBe('Occupé · Nadia Chef');
+    expect(busy.editable).toBe(false);
+    expect(busy.extendedProps['look']).toBe('fc-event-busy');
+    component.handleEventClick({ event: busy } as never);
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('relit l’agenda quand la période change, une fois par période', () => {
+    create();
+    api.agenda.mockClear();
+    const view = { calendar: {} };
+    const arg = { start: new Date(2027, 0, 4), end: new Date(2027, 0, 11), view };
+    component.calendarOptions.datesSet(arg);
+    component.calendarOptions.datesSet(arg);
+    expect(api.agenda).toHaveBeenCalledTimes(1);
+    expect(api.agenda).toHaveBeenCalledWith('2027-01-04T00:00:00', '2027-01-11T00:00:00');
   });
 
-  it('should load appointments on init', async () => {
-    await afterCalendarBindings(fixture);
-    expect(appointmentService.list).toHaveBeenCalledWith({ size: 1000 });
-    expect(component.appointments.length).toBe(2);
-    expect(component.isLoading).toBe(false);
+  it('filtre par agent et par statut', () => {
+    create();
+    expect(component.availableAssignees).toEqual(['moi', 'chef']);
+    component.onFilterByAssignedToChange('chef');
+    expect(component.mine).toBe(false);
+    expect(events()).toHaveLength(1);
+    component.setMine(true);
+    component.onFilterByStatusChange(AppointmentStatus.COMPLETED);
+    expect(events().map(e => e.id)).toEqual(['a2']);
   });
 
-  it('should extract available assignees from appointments', async () => {
-    await afterCalendarBindings(fixture);
-    expect(component.availableAssignees).toContain('John Doe');
-    expect(component.availableAssignees).toContain('Jane Smith');
-    expect(component.availableAssignees.length).toBe(2);
+  it('ne propose ni le passé ni au-delà de 3 mois', () => {
+    create();
+    const allow = component.calendarOptions.selectAllow as (s: { start: Date; end: Date }) => boolean;
+    const at = (days: number) => ({ start: new Date(inDays(days, 10)), end: new Date(inDays(days, 11)) });
+    expect(allow(at(1))).toBe(true);
+    expect(allow(at(-1))).toBe(false);
+    expect(allow(at(100))).toBe(false);
   });
 
-  it('should filter appointments by assignedTo', async () => {
-    await afterCalendarBindings(fixture);
-    component.onFilterByAssignedToChange('John Doe');
-    const events = component.calendarOptions
-      .events as unknown as CalendarTestEvent[];
-    expect(events.length).toBe(1);
-    expect(events[0].extendedProps.assignedTo).toBe('John Doe');
+  it('ouvre le formulaire sur le créneau choisi, puis relit l’agenda', () => {
+    create();
+    const unselect = vi.fn();
+    component.handleDateSelect({ allDay: false, start: new Date(2027, 0, 5, 14), end: new Date(2027, 0, 5, 15), view: { calendar: { unselect } } } as never);
+    expect(dialog.open).toHaveBeenCalledWith(AppointmentFormDialogComponent, { width: '600px', data: { startTime: '2027-01-05T14:00:00', endTime: '2027-01-05T15:00:00' } });
+    api.agenda.mockClear();
+    closed.next(true);
+    expect(api.agenda).toHaveBeenCalled();
   });
 
-  it('should filter appointments by status', () => {
-    appointmentService.list.mockClear();
-    appointmentService.list.mockReturnValue(
-      of({
-        content: [mockAppointments[0]],
-        pageable: {
-          sort: { empty: true, sorted: false, unsorted: true },
-          offset: 0,
-          pageNumber: 0,
-          pageSize: 20,
-          paged: true,
-          unpaged: false},
-        last: true,
-        totalPages: 1,
-        totalElements: 1,
-        size: 20,
-        number: 0,
-        sort: { empty: true, sorted: false, unsorted: true },
-        first: true,
-        numberOfElements: 1,
-        empty: false})
-    );
-
-    component.onFilterByStatusChange(AppointmentStatus.SCHEDULED);
-
-    expect(appointmentService.list).toHaveBeenCalledWith({
-      size: 1000,
-      status: AppointmentStatus.SCHEDULED});
+  it('ouvre un rendez-vous ou un créneau personnel', () => {
+    create();
+    component.handleEventClick({ event: events()[0] } as never);
+    expect(dialog.open.mock.lastCall![1].data).toEqual({ appointment: MINE });
+    component.handleEventClick({ event: events()[2] } as never);
+    expect(dialog.open.mock.lastCall![1].data).toEqual({ block: ENTRIES[2] });
   });
 
-  it('marque chaque statut par une classe (couleur et ✓ / barré en CSS)', () => {
-    expect(statusClass(AppointmentStatus.SCHEDULED)).toBe('fc-event-scheduled');
-    expect(statusClass(AppointmentStatus.COMPLETED)).toBe('fc-event-completed');
-    expect(statusClass(AppointmentStatus.CANCELLED)).toBe('fc-event-cancelled');
+  it('déplace à l’heure locale, sans renvoyer le reste', () => {
+    create();
+    component.move(moved(ENTRIES[0]) as never);
+    expect(api.update).toHaveBeenCalledWith(1, { startTime: '2027-01-05T14:00:00', endTime: '2027-01-05T15:00:00' });
+    component.move(moved(ENTRIES[2]) as never);
+    expect(api.updateBlock).toHaveBeenCalledWith(5, { title: 'Médecin', startTime: '2027-01-05T14:00:00', endTime: '2027-01-05T15:00:00' });
   });
 
-  it('should detect conflict between appointments', async () => {
-    await afterCalendarBindings(fixture);
-    const start = new Date('2024-01-15T10:30:00Z');
-    const end = new Date('2024-01-15T11:30:00Z');
-    const hasConflict = (
-      component as unknown as CalendarViewComponentPrivateApi
-    ).checkConflict(999, start, end, 'John Doe');
-    expect(hasConflict).toBe(true);
+  it('remet le rendez-vous à son heure et dit pourquoi', () => {
+    create();
+    api.update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'AGENDA_CONFLICT: ce créneau est déjà pris.' } })));
+    const info = moved(ENTRIES[0]);
+    component.move(info as never);
+    expect(info.revert).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Ce créneau est déjà pris.');
   });
 
-  it('should not detect conflict for different assignees', () => {
-    fixture.detectChanges();
+  it('hors horaires, la direction confirme le déplacement ; l’agent est refusé', () => {
+    const outside = () => throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'AGENDA_OUTSIDE_HOURS: trop tard.' } }));
+    create();
+    api.update.mockReturnValue(outside());
+    const refused = moved(ENTRIES[0]);
+    component.move(refused as never);
+    expect(refused.revert).toHaveBeenCalled();
+    fixture.destroy();
 
-    const start = new Date('2024-01-15T10:30:00Z');
-    const end = new Date('2024-01-15T11:30:00Z');
-
-    const hasConflict = (
-      component as unknown as CalendarViewComponentPrivateApi
-    ).checkConflict(999, start, end, 'Other Person');
-
-    expect(hasConflict).toBe(false);
+    role = 'MANAGER';
+    create();
+    component.move(moved(ENTRIES[0]) as never);
+    api.update.mockReturnValue(of({}));
+    closed.next(true);
+    expect(api.update.mock.lastCall![1].confirmOutsideHours).toBe(true);
   });
 
-  it('should not detect conflict for cancelled appointments', () => {
-    const cancelledAppointment: AppointmentResponse = {
-      ...mockAppointments[0],
-      status: AppointmentStatus.CANCELLED};
-    component.appointments = [cancelledAppointment];
-
-    const start = new Date('2024-01-15T10:30:00Z');
-    const end = new Date('2024-01-15T11:30:00Z');
-
-    const hasConflict = (
-      component as unknown as CalendarViewComponentPrivateApi
-    ).checkConflict(999, start, end, 'John Doe');
-
-    expect(hasConflict).toBe(false);
-  });
-
-  it('should create appointment', () => {
-    const newAppointment: AppointmentResponse = {
-      id: 3,
-      orgId: 'org1',
-      dossierId: 102,
-      startTime: '2024-01-16T10:00:00Z',
-      endTime: '2024-01-16T11:00:00Z',
-      location: 'Office C',
-      assignedTo: 'John Doe',
-      notes: 'New appointment',
-      status: AppointmentStatus.SCHEDULED,
-      createdAt: '2024-01-15T08:00:00Z',
-      updatedAt: '2024-01-15T08:00:00Z'};
-
-    appointmentService.create.mockReturnValue(of(newAppointment));
-    fixture.detectChanges();
-
-    const initialCount = component.appointments.length;
-
-    component.createAppointment({
-      dossierId: 102,
-      startTime: '2024-01-16T10:00:00Z',
-      endTime: '2024-01-16T11:00:00Z',
-      location: 'Office C',
-      assignedTo: 'John Doe',
-      notes: 'New appointment',
-      status: AppointmentStatus.SCHEDULED});
-
-    expect(appointmentService.create).toHaveBeenCalled();
-    expect(component.appointments.length).toBe(initialCount + 1);
-    expect(toastService.success).toHaveBeenCalledWith(
-      'Rendez-vous planifié'
-    );
-  });
-
-  it('should update appointment', () => {
-    const updatedAppointment: AppointmentResponse = {
-      ...mockAppointments[0],
-      location: 'Updated Location'};
-
-    appointmentService.update.mockReturnValue(of(updatedAppointment));
-    fixture.detectChanges();
-
-    component.updateAppointment({
-      id: 1,
-      dossierId: 100,
-      startTime: '2024-01-15T10:00:00Z',
-      endTime: '2024-01-15T11:00:00Z',
-      location: 'Updated Location',
-      assignedTo: 'John Doe',
-      status: AppointmentStatus.SCHEDULED});
-
-    expect(appointmentService.update).toHaveBeenCalledWith(
-      1,
-      expect.any(Object)
-    );
-    expect(toastService.success).toHaveBeenCalledWith(
-      'Rendez-vous enregistré'
-    );
-  });
-
-  it('should handle error when loading appointments', async () => {
-    appointmentService.list.mockReturnValue(
-      throwError(() => new Error('Network error'))
-    );
-    await afterCalendarBindings(fixture);
-    expect(toastService.error).toHaveBeenCalledWith(
-      'L’agenda n’a pas pu être chargé. Vérifiez votre connexion, puis actualisez.'
-    );
-    expect(component.isLoading).toBe(false);
-  });
-
-  it('should export to iCal format', () => {
-    fixture.detectChanges();
-
-    vi.spyOn(document, 'createElement');
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
-    vi.spyOn(URL, 'revokeObjectURL');
-
-    component.exportToICal();
-
-    expect(toastService.success).toHaveBeenCalledWith(
-      'Fichier .ics téléchargé : importez-le dans Google Agenda ou Outlook.'
-    );
-  });
-
-  it('should generate iCal content correctly', () => {
-    fixture.detectChanges();
-    component.appointments = [mockAppointments[0]];
-    component.exportToICal();
-    expect(toastService.success).toHaveBeenCalledWith(
-      'Fichier .ics téléchargé : importez-le dans Google Agenda ou Outlook.'
-    );
-  });
-
-  it('should refresh calendar', () => {
-    fixture.detectChanges();
-    appointmentService.list.mockClear();
-
+  it('demande la suite des rendez-vous passés, quelle que soit la semaine affichée', async () => {
+    api.list.mockReturnValue(of({ content: [visit(8, 'moi', { startTime: inDays(-30, 10), endTime: inDays(-30, 11) }), visit(9, 'a2')] }));
+    create();
     component.refreshCalendar();
-
-    expect(appointmentService.list).toHaveBeenCalled();
+    expect(component.scoped.map(a => a.id)).toEqual([8]);
+    component.setMine(false);
+    expect(component.scoped.map(a => a.id)).toEqual([8, 9]);
   });
 
-  describe('écran', () => {
-    const el = () => fixture.nativeElement as HTMLElement;
-    const button = (name: string) => [...el().querySelectorAll('button')].find(b => b.textContent!.trim().startsWith(name))!;
+  it('exporte mes rendez-vous lisibles, jamais les heures « Occupé »', () => {
+    api.list.mockReturnValue(of({ content: [MINE, visit(9, 'a2')] }));
+    create();
+    component.exportToICal();
+    expect(sync.downloadICalendar).toHaveBeenCalledWith([MINE], expect.stringMatching(/\.ics$/));
+  });
 
-    beforeEach(async () => {
-      await component.ngOnInit();
-      fixture.changeDetectorRef.markForCheck();
-      fixture.detectChanges();
-    });
+  it('dit quand l’agenda n’a pas pu être chargé', () => {
+    api.agenda.mockReturnValue(throwError(() => new Error('réseau')));
+    create();
+    expect(toast.error).toHaveBeenCalledWith('L’agenda n’a pas pu être chargé. Vérifiez votre connexion, puis actualisez.');
+    expect(component.isLoading).toBe(false);
+  });
 
-    it('filtre par statut sans faire disparaître le calendrier', () => {
-      const calendar = el().querySelector('full-calendar');
-      expect(calendar).not.toBeNull();
-      appointmentService.list.mockClear();
-      button('Terminés').click();
-      fixture.detectChanges();
-      expect(appointmentService.list).toHaveBeenCalledWith({ size: 1000, status: AppointmentStatus.COMPLETED });
-      expect(el().querySelector('full-calendar')).toBe(calendar);
-    });
-
-    it('passe du calendrier à la liste, relue quand un filtre change', () => {
-      button('Liste').click();
-      fixture.detectChanges();
-      expect(el().querySelector('app-calendar-list-view')).not.toBeNull();
-      expect(button('Liste').getAttribute('aria-pressed')).toBe('true');
-      appointmentService.list.mockClear();
-      button('Annulés').click();
-      fixture.detectChanges();
-      expect(appointmentService.list).toHaveBeenCalledWith({ size: 1000, sort: 'startTime,asc', status: AppointmentStatus.CANCELLED });
-    });
-
-    it('montre l’agent choisi, et l’enlève d’un clic', () => {
-      component.onFilterByAssignedToChange('John Doe');
-      fixture.changeDetectorRef.markForCheck();
-      fixture.detectChanges();
-      const chip = el().querySelector<HTMLButtonElement>('.pro-chip')!;
-      expect(chip.textContent).toContain('Agent : John Doe');
-      chip.click();
-      fixture.detectChanges();
-      expect(component.filterByAssignedTo).toBeNull();
-      expect(el().querySelector('.pro-chip')).toBeNull();
-    });
+  it('à l’écran : filtre, passe en liste, ouvre un nouveau rendez-vous', async () => {
+    create();
+    await component.ngOnInit();
+    fixture.detectChanges();
+    const calendar = el().querySelector('full-calendar');
+    expect(calendar).not.toBeNull();
+    button('Terminés').click();
+    fixture.detectChanges();
+    expect(el().querySelector('full-calendar')).toBe(calendar);
+    button('Liste').click();
+    fixture.detectChanges();
+    expect(el().querySelector('app-calendar-list-view')).not.toBeNull();
+    button('Nouveau rendez-vous').click();
+    expect(dialog.open).toHaveBeenCalledWith(AppointmentFormDialogComponent, { width: '600px', data: {} });
   });
 
   it('s’ouvre en liste sur téléphone', async () => {
     vi.spyOn(TestBed.inject(BreakpointObserver), 'observe').mockReturnValue(of({ matches: true, breakpoints: {} }));
+    create();
     await component.ngOnInit();
     expect(component.calendarOptions.initialView).toBe('listWeek');
   });
 
-  it('s’ouvre sur mes rendez-vous, puis montre ceux de l’agence', () => {
-    vi.spyOn(TestBed.inject(AuthService), 'getUserId').mockReturnValue('John Doe');
-    const c = TestBed.createComponent(CalendarViewComponent).componentInstance;
-    c.loadAppointments();
-    expect(c.mine).toBe(true);
-    expect((c.calendarOptions.events as unknown[]).length).toBe(1);
-    c.setMine(false);
-    expect((c.calendarOptions.events as unknown[]).length).toBe(2);
-    // Sans agent : à celui qui l'a créé.
-    expect(isMine({ createdBy: 'John Doe' }, 'John Doe')).toBe(true);
-    c.setMine(true);
-    c.onFilterByAssignedToChange('Jane Smith');
-    expect(c.mine).toBe(false);
+  it('marque chaque statut par une classe', () => {
+    expect(statusClass(AppointmentStatus.SCHEDULED)).toBe('fc-event-scheduled');
+    expect(statusClass(AppointmentStatus.COMPLETED)).toBe('fc-event-completed');
+    expect(statusClass(AppointmentStatus.CANCELLED)).toBe('fc-event-cancelled');
   });
 });

@@ -232,7 +232,8 @@ export interface ListingWork {
 
 /** GET /api/v1/annonces/{id}/activity */
 export interface ListingActivity {
-  visits: { appointmentId: number; dossierId: number; clientName?: string; startTime: string; location?: string }[];
+  /** Visite dans l'agenda d'un collègue : son heure seulement. */
+  visits: { appointmentId?: number; dossierId?: number; clientName?: string; startTime: string; location?: string }[];
   requests: { dossierId: number; clientName?: string; message?: string; createdAt: string }[];
   mandate?: {
     id: number; ownerName?: string; mandateType?: string; status: string; endsAt?: string;

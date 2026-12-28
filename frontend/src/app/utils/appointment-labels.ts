@@ -21,7 +21,8 @@ export function formatSlot(iso: string): string {
   return `${day} à ${time}`;
 }
 
-/** Rendez-vous de cette personne : le sien, ou sans agent mais créé par elle. */
-export function isMine(apt: Pick<AppointmentResponse, 'assignedTo' | 'createdBy'>, userId: string): boolean {
+/** Rendez-vous de cette personne, selon le serveur ; à défaut, le sien ou sans agent mais créé par elle. */
+export function isMine(apt: Pick<AppointmentResponse, 'ownerId' | 'assignedTo' | 'createdBy'>, userId: string): boolean {
+  if (apt.ownerId) return apt.ownerId === userId;
   return apt.assignedTo ? apt.assignedTo === userId : apt.createdBy === userId;
 }

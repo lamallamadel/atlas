@@ -38,6 +38,7 @@ import com.example.backend.service.DocumentService;
 import com.example.backend.support.AgencyStates;
 import com.example.backend.util.TenantContext;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -307,7 +308,7 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
         Dossier d = dossier(ORG);
         String token = link(d);
         LocalDateTime start =
-                LocalDateTime.now().plusDays(3).withHour(10).truncatedTo(ChronoUnit.HOURS);
+                OpenSlot.in(3, 10);
 
         mockMvc.perform(
                         client(post("/api/v1/portal/espace-client/appointment-requests"), token)
@@ -383,7 +384,7 @@ class ClientSpaceBackendE2ETest extends BaseBackendE2ETest {
         Dossier d = dossier(ORG);
         String token = link(d);
         LocalDateTime start =
-                LocalDateTime.now().plusDays(5).withHour(15).truncatedTo(ChronoUnit.HOURS);
+                OpenSlot.in(5, 15);
         String slot = "{\"start\":\"" + start + "\",\"end\":\"" + start.plusMinutes(45) + "\"}";
         for (int i = 0; i < 2; i++) {
             mockMvc.perform(

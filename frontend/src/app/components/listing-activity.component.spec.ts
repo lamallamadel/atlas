@@ -33,6 +33,11 @@ describe('ListingActivityComponent', () => {
     expect(text).not.toContain('l@example.ma');
   });
 
+  it('gives only the time of a colleague’s visit', () => {
+    activity.mockReturnValue(of({ ...full, visits: [{ startTime: '2099-01-12T15:00:00' }] }));
+    expect(render()).toContain('Visite d’un collègue');
+  });
+
   it('changes the price only when the agent accepts it', () => {
     const answerPriceHint = vi.fn(() => of(undefined));
     activity.mockReturnValue(of({ ...full, priceHint: { direction: 'UP', price: 100000, suggested: 102000 } }));

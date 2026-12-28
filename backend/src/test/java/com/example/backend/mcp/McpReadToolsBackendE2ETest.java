@@ -11,6 +11,7 @@ import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.oauthapps.OAuthApp;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
@@ -162,6 +163,26 @@ class McpReadToolsBackendE2ETest extends McpTestSupport {
                     .doesNotContain("SECRET-B");
             fresh();
         }
+    }
+
+    /** L'agenda d'un collègue se lit « occupé » : l'heure, sans le client ni le lieu. */
+    @Test
+    void aColleaguesAgendaGivesOnlyTheTime() throws Exception {
+        Dossier his = dossier(ORG, "Client Discret", "membre-2", null);
+        data.appointmentBuilder()
+                .withDossier(his)
+                .withTimeRange(OpenSlot.in(1, 10), OpenSlot.in(1, 11))
+                .withLocation("Adresse discrète")
+                .withAssignedTo("membre-2")
+                .persist();
+        fresh();
+
+        JsonNode seen = result(agent(app), "agenda", TODAY);
+        assertThat(seen.toString()).doesNotContain("Discret", "discrète");
+        assertThat(seen.path("structuredContent").path("creneaux_occupes")).hasSize(1);
+        fresh();
+        assertThat(result(token(app, "chef", ALL, "ADMIN").build(), "agenda", TODAY).toString())
+                .contains("Client Discret");
     }
 
     /** EX-MCP-007 : ni les champs, ni un numéro recopié dans une note. */

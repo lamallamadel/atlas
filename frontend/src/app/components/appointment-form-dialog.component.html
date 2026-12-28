@@ -1,110 +1,108 @@
-<ds-dialog-header (close)="onCancel()">
-  <div style="display: flex; align-items: center; gap: 12px;">
-    <ds-icon name="calendar" [size]="24" aria-hidden="true"></ds-icon>
-    <span>{{ isEditMode ? 'Modifier' : 'Planifier' }} un rendez-vous</span>
-  </div>
+<ds-dialog-header (close)="close()">
+  <span>{{ personal() ? (editing ? 'Modifier un créneau personnel' : 'Bloquer un créneau personnel') : (editing ? 'Modifier un rendez-vous' : 'Planifier un rendez-vous') }}</span>
 </ds-dialog-header>
 
 <ds-dialog-content>
-  <form [formGroup]="appointmentForm" class="ds-form-stack">
-    @if (getFormErrorMessage()) {
-      <div class="ds-alert ds-alert--error" role="alert" aria-live="assertive" style="margin-bottom: 24px; display: flex; align-items: center; gap: 12px; background: var(--ds-error-hl); color: var(--ds-error); padding: 12px; border-radius: var(--ds-radius-md);">
-        <ds-icon name="info" [size]="20"></ds-icon>
-        <span>{{ getFormErrorMessage() }}</span>
-      </div>
+  <form class="ds-form-stack af" (ngSubmit)="save()" (input)="touched()" (change)="touched()">
+    @if (choosesKind) {
+      <ds-radio-group label="Pour" name="af-kind" [options]="kinds" [inline]="true" [ngModel]="kind()" (ngModelChange)="kind.set($event)"></ds-radio-group>
     }
 
-    <ds-card [pad]="true" elevation="xs" style="margin-bottom: 24px;">
-      <div class="section-header" style="margin-bottom: 20px;">
-        <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); display: flex; align-items: center; gap: 8px;">
-          <ds-icon name="clock" [size]="20"></ds-icon>
-          Date et heure
-        </h3>
-      </div>
-
-      <div class="ds-form-stack">
-        <app-datetime-picker
-          formControlName="startTime"
-          [required]="true"
-          label="Début">
-        </app-datetime-picker>
-
-        <app-datetime-picker
-          formControlName="endTime"
-          [required]="true"
-          label="Fin">
-        </app-datetime-picker>
-      </div>
-    </ds-card>
-
-    <ds-card [pad]="true" elevation="xs">
-      <div class="section-header" style="margin-bottom: 20px;">
-        <h3 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); display: flex; align-items: center; gap: 8px;">
-          <ds-icon name="info" [size]="20"></ds-icon>
-          Détails du rendez-vous
-        </h3>
-      </div>
-
-      <div class="ds-form-stack">
-        <ds-input
-          label="Lieu"
-          formControlName="location"
-          placeholder="Adresse complète..."
-          prefixIcon="map-pin">
-        </ds-input>
-
-        <ds-select
-          label="Assigné à"
-          [options]="assigneeOptions()"
-          formControlName="assignedTo"
-          prefixIcon="user">
-        </ds-select>
-
-        <div class="ds-form-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-          <ds-select
-            label="Statut"
-            [options]="statusOptions"
-            formControlName="status">
-          </ds-select>
-
-          <ds-select
-            label="Langue du client"
-            [options]="localeOptions"
-            formControlName="locale"
-            prefixIcon="globe">
-          </ds-select>
+    @if (personal()) {
+      <ds-input label="Titre" name="af-title" placeholder="Réunion, formation, congé…" [ngModel]="title()" (ngModelChange)="title.set($event)"></ds-input>
+      <p class="af-hint">Vous seul voyez ce titre. Pour les autres, vous êtes « Occupé ».</p>
+    } @else if (choosesKind) {
+      @if (client(); as c) {
+        <div class="af-client" role="group" aria-label="Client choisi">
+          <span><strong>{{ c.name }}</strong>@if (c.phone) { · {{ c.phone }} }</span>
+          <ds-button variant="ghost" size="sm" (dsClick)="choose(null)">Changer</ds-button>
         </div>
-
-        <div class="ds-field">
-          <label for="appointment-form-dialog-field-80" class="ds-field__label">Notes</label>
-          <div class="ds-field__wrap">
-            <textarea id="appointment-form-dialog-field-80"
-              class="ds-field__input"
-              formControlName="notes"
-              placeholder="Notes additionnelles..."
-              rows="4"
-              style="height: auto; padding: 12px;"></textarea>
+      } @else {
+        <div>
+          <ds-input label="Client" name="af-client" prefixIcon="search" placeholder="Nom ou téléphone" autocomplete="off" [ngModel]="query()" (ngModelChange)="search($event)"></ds-input>
+          <div aria-live="polite">
+            @if (found(); as list) {
+              @if (list.length) {
+                <ul class="af-found" aria-label="Clients trouvés">
+                  @for (c of list; track c.id) {
+                    <li><button type="button" (click)="choose(c)"><strong>{{ c.name }}</strong><span>{{ c.phone }}</span></button></li>
+                  }
+                </ul>
+              } @else {
+                <p class="af-hint">Aucun dossier à ce nom ni à ce numéro.</p>
+              }
+            }
           </div>
         </div>
+      }
+    } @else if (data.appointment?.leadName) {
+      <p class="af-lead"><strong>{{ data.appointment?.leadName }}</strong></p>
+    }
+
+    <div class="af-when">
+      <div class="ds-field">
+        <label class="ds-field__label" for="af-day">{{ personal() ? 'Début' : 'Date' }}</label>
+        <div class="ds-field__wrap"><input id="af-day" class="ds-field__input" type="date" name="af-day" required [min]="past ? '' : minDay" [max]="maxDay" [disabled]="past" [ngModel]="day()" (ngModelChange)="day.set($event)" /></div>
       </div>
-    </ds-card>
+      <div class="ds-field">
+        <label class="ds-field__label" for="af-time">{{ personal() ? 'Heure de début' : 'Heure' }}</label>
+        <div class="ds-field__wrap"><input id="af-time" class="ds-field__input" type="time" step="300" name="af-time" required [disabled]="past" [ngModel]="time()" (ngModelChange)="time.set($event)" /></div>
+      </div>
+      @if (personal()) {
+        <div class="ds-field">
+          <label class="ds-field__label" for="af-end-day">Fin</label>
+          <div class="ds-field__wrap"><input id="af-end-day" class="ds-field__input" type="date" name="af-end-day" required [min]="day()" [ngModel]="endDay()" (ngModelChange)="endDay.set($event)" /></div>
+        </div>
+        <div class="ds-field">
+          <label class="ds-field__label" for="af-end-time">Heure de fin</label>
+          <div class="ds-field__wrap"><input id="af-end-time" class="ds-field__input" type="time" step="300" name="af-end-time" required [ngModel]="endTime()" (ngModelChange)="endTime.set($event)" /></div>
+        </div>
+      } @else {
+        <ds-select label="Durée" name="af-duration" [options]="durations()" [disabled]="past" [ngModel]="duration()" (ngModelChange)="duration.set(+$event)"></ds-select>
+      }
+    </div>
+    <p class="af-hint">
+      @if (past) { Un rendez-vous passé garde son heure : notez son résultat. }
+      @else if (personal()) { Tous les horaires sont possibles, 30 jours au plus. }
+      @else { Du lundi au samedi, de 9 h à 19 h, dans les 3 mois à venir. }
+    </p>
+
+    @if (!personal()) {
+      @if (management && !past) {
+        <ds-select label="Assigné à" name="af-assignee" prefixIcon="user" [options]="assignees()" [ngModel]="assignedTo()" (ngModelChange)="assignedTo.set($event)"></ds-select>
+      }
+      @if (editing) {
+        <ds-select label="Statut" name="af-status" [options]="statuses()" [ngModel]="status()" (ngModelChange)="status.set($event)"></ds-select>
+      }
+      <ds-input label="Lieu" name="af-location" prefixIcon="map-pin" [ngModel]="location()" (ngModelChange)="location.set($event)"></ds-input>
+      <ds-textarea label="Notes" name="af-notes" [rows]="3" [ngModel]="notes()" (ngModelChange)="notes.set($event)"></ds-textarea>
+    }
+
+    @if (refusal(); as why) {
+      <p class="af-alert" role="alert">{{ why }}</p>
+    }
+    @switch (asking()) {
+      @case ('HOURS') {
+        <div class="af-ask" role="alert">
+          <p>Cet horaire sort des heures de l’agence (lundi au samedi, 9 h à 19 h).</p>
+          <ds-button appWriteAction variant="marine" size="sm" (dsClick)="save(true)">Garder cet horaire</ds-button>
+        </div>
+      }
+      @case ('CANCEL') {
+        <div class="af-ask" role="alert">
+          <p>{{ data.block ? 'Ce créneau sera supprimé.' : 'Le créneau sera libéré. Le client ne sera pas prévenu automatiquement.' }}</p>
+          <ds-button appWriteAction variant="marine" size="sm" [disabled]="saving()" (dsClick)="cancel()">{{ data.block ? 'Oui, supprimer' : 'Oui, annuler le rendez-vous' }}</ds-button>
+        </div>
+      }
+    }
+    <button type="submit" hidden></button>
   </form>
 </ds-dialog-content>
 
 <ds-dialog-actions align="end">
-  <ds-button variant="ghost" size="md" (dsClick)="onCancel()" [disabled]="isSubmitting">
-    Annuler
-  </ds-button>
-  <ds-button
-    variant="marine"
-    size="md"
-    (dsClick)="onSubmit()"
-    [disabled]="!appointmentForm.valid || isSubmitting">
-    @if (isSubmitting) {
-      <span class="spinner-small" style="margin-right: 8px; border-color: rgba(255,255,255,0.3); border-top-color: #fff;"></span>
-    } @else {
-      <ds-icon [name]="isEditMode ? 'check' : 'calendar'" [size]="20" style="margin-right: 8px;"></ds-icon>
-    }
-    <span>{{ isSubmitting ? 'En cours...' : (isEditMode ? 'Enregistrer' : 'Planifier') }}</span>
-  </ds-button>
+  @if (canCancel && asking() !== 'CANCEL') {
+    <ds-button class="af-cancel" appWriteAction variant="ghost" [disabled]="saving()" (dsClick)="refusal.set(null); asking.set('CANCEL')">{{ data.block ? 'Supprimer le créneau' : 'Annuler le rendez-vous' }}</ds-button>
+  }
+  <ds-button variant="ghost" (dsClick)="close()" [disabled]="saving()">Fermer</ds-button>
+  <ds-button appWriteAction variant="marine" [loading]="saving()" [disabled]="!canSave()" (dsClick)="save()">{{ editing ? 'Enregistrer' : personal() ? 'Bloquer ce créneau' : 'Planifier' }}</ds-button>
 </ds-dialog-actions>

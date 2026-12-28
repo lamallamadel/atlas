@@ -1,5 +1,6 @@
 package com.example.backend.listing;
 
+import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.AnnonceMedia;
@@ -59,6 +60,7 @@ public class ListingWorkService {
     private final MandateLifecycleService mandates;
     private final AnnonceMediaRepository media;
     private final PriceHints priceHints;
+    private final AgendaAccess access;
 
     public ListingWorkService(
             AnnonceRepository annonces,
@@ -69,7 +71,8 @@ public class ListingWorkService {
             AnnonceService annonceService,
             MandateLifecycleService mandates,
             AnnonceMediaRepository media,
-            PriceHints priceHints) {
+            PriceHints priceHints,
+            AgendaAccess access) {
         this.annonces = annonces;
         this.matches = matches;
         this.visits = visits;
@@ -79,6 +82,7 @@ public class ListingWorkService {
         this.mandates = mandates;
         this.media = media;
         this.priceHints = priceHints;
+        this.access = access;
     }
 
     public List<Work> work(List<Long> ids) {
@@ -171,12 +175,17 @@ public class ListingWorkService {
                         .sorted(Comparator.comparing(ListingVisitRepository.Row::startTime))
                         .map(
                                 v ->
-                                        new Visit(
-                                                v.appointmentId(),
-                                                v.dossierId(),
-                                                v.clientName(),
-                                                v.startTime(),
-                                                v.location()))
+                                        // Visite d'un collègue : l'heure compte pour le bien, le
+                                        // client ne regarde que lui.
+                                        access.canManage(v.owner())
+                                                ? new Visit(
+                                                        v.appointmentId(),
+                                                        v.dossierId(),
+                                                        v.clientName(),
+                                                        v.startTime(),
+                                                        v.location())
+                                                : new Visit(
+                                                        null, null, null, v.startTime(), null))
                         .distinct()
                         .toList();
         List<Request> requests =

@@ -31,7 +31,18 @@ public class AppointmentUpdateRequest {
 
     private ReminderStrategy reminderStrategy;
 
+    /** La direction confirme un rendez-vous hors horaires. */
+    private Boolean confirmOutsideHours;
+
     public AppointmentUpdateRequest() {}
+
+    public Boolean getConfirmOutsideHours() {
+        return confirmOutsideHours;
+    }
+
+    public void setConfirmOutsideHours(Boolean confirmOutsideHours) {
+        this.confirmOutsideHours = confirmOutsideHours;
+    }
 
     @AssertTrue(message = "Start time must be before end time")
     public boolean isValidTimeRange() {

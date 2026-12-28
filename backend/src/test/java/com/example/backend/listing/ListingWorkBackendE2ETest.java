@@ -235,10 +235,24 @@ class ListingWorkBackendE2ETest extends BaseBackendE2ETest {
                 .withLeadSource("WALK_IN")
                 .persist();
         AppointmentEntity v = visit(lead, 1);
+        v.setAssignedTo("user-agent");
+        // La visite d'une collègue : son heure seulement.
+        Dossier hers =
+                data.dossierBuilder()
+                        .withOrgId(ORG)
+                        .withAnnonceId(a.getId())
+                        .withLeadName("Cliente Discrète")
+                        .withLeadSource("WALK_IN")
+                        .persist();
+        visit(hers, 2).setAssignedTo("membre-2");
 
         as("AGENT", get("/api/v1/annonces/" + a.getId() + "/activity"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.visits", hasSize(1)))
+                .andExpect(jsonPath("$.visits", hasSize(2)))
+                .andExpect(jsonPath("$.visits[1].startTime").exists())
+                .andExpect(jsonPath("$.visits[1].appointmentId").doesNotExist())
+                .andExpect(jsonPath("$.visits[1].dossierId").doesNotExist())
+                .andExpect(jsonPath("$.visits[1].clientName").doesNotExist())
                 .andExpect(jsonPath("$.visits[0].appointmentId").value(v.getId()))
                 .andExpect(jsonPath("$.visits[0].clientName").value("Leïla"))
                 .andExpect(jsonPath("$.requests", hasSize(1)))
