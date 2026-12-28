@@ -247,3 +247,21 @@ def test_une_erreur_interne_ne_donne_pas_son_detail(monkeypatch):
     r = TestClient(app).get("/api/v1/model/info", headers={"X-API-Key": settings.api_key})
     assert r.status_code == 500
     assert "secret-interne" not in r.text
+
+
+def test_un_nom_recu_ne_sort_jamais_du_registre(tmp_path):
+    from conversion.registry import ModelRegistry
+
+    (tmp_path / "dehors").mkdir()
+    (tmp_path / "dehors" / "model_v1.pkl").write_bytes(b"x")
+    registre = ModelRegistry(str(tmp_path / "modeles"))
+    for nom in ("../dehors", "..", "/etc", "a/b", ""):
+        with pytest.raises(ValueError):
+            registre.save_model(nom, {"m": 1}, {})
+        with pytest.raises((ValueError, FileNotFoundError)):
+            registre.load_model(nom, "1")
+        assert registre.list_versions(nom) == []
+    version = registre.save_model("platform", {"m": 1}, {})
+    assert registre.load_model("platform") == {"m": 1}
+    with pytest.raises(FileNotFoundError):
+        registre.load_model("platform", f"../platform/model_v{version}")

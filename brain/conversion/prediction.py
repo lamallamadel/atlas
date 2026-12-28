@@ -67,7 +67,7 @@ class PredictionService:
                 results.append(self.predict(features, org_id, feature_version))
             except Exception as e:  # noqa: BLE001 - une ligne en erreur n'arrête pas le lot
                 logger.error('Batch prediction error: %s', e)
-                results.append({'error': str(e)})
+                results.append({'error': 'prediction failed'})
         return results
 
     def get_feature_importance(self, org_id: str = 'default') -> Dict:

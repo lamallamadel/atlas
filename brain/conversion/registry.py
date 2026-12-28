@@ -2,11 +2,14 @@ import os
 import joblib
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
+ORG_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,99}')
 
 class ModelRegistry:
     def __init__(self, base_path: str = None):
@@ -30,36 +33,41 @@ class ModelRegistry:
             json.dump(self.active_models, f, indent=2)
         os.replace(tmp, registry_file)
     
-    def get_model_path(self, org_id: str, version: str = None) -> Path:
-        if version:
-            return self.base_path / org_id / f'model_v{version}.pkl'
-        
-        active_version = self.get_active_model_version(org_id)
-        if not active_version:
-            raise ValueError(f"No active model for org {org_id}")
-        
-        return self.base_path / org_id / f'model_v{active_version}.pkl'
-    
-    def get_metadata_path(self, org_id: str, version: str) -> Path:
-        return self.base_path / org_id / f'metadata_v{version}.json'
-    
+    def _org_dir(self, org_id: str) -> Optional[Path]:
+        """Dossier existant de ce nom ; le chemin vient du disque, jamais de la valeur reçue."""
+        if not self.base_path.is_dir():
+            return None
+        return next((d for d in self.base_path.iterdir() if d.is_dir() and d.name == org_id), None)
+
+    def _existing(self, org_id: str, name: str) -> Optional[Path]:
+        folder = self._org_dir(org_id)
+        return next((f for f in folder.iterdir() if f.name == name), None) if folder else None
+
+    def _new_org_dir(self, org_id: str) -> Path:
+        """Crée le dossier d'un modèle ; un nom qui sortirait du registre est refusé."""
+        if not ORG_NAME.fullmatch(org_id):
+            raise ValueError('Invalid model name')
+        root = os.path.realpath(self.base_path)
+        full = os.path.realpath(os.path.join(root, org_id))
+        if not full.startswith(root + os.sep):
+            raise ValueError('Invalid model name')
+        os.makedirs(full, exist_ok=True)
+        return Path(full)
+
     def save_model(self, org_id: str, model, metadata: dict, activate: bool = True) -> str:
         """Enregistre une version ; ``activate=False`` la garde sans remplacer le modèle actif
         (modèle refusé par la barrière de qualité)."""
         self._load_active_models()
-        org_path = self.base_path / org_id
-        org_path.mkdir(parents=True, exist_ok=True)
+        org_path = self._new_org_dir(org_id)
         
         version = datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')
         
-        model_path = self.get_model_path(org_id, version)
-        joblib.dump(model, model_path)
-        logger.info(f"Model saved: {model_path}")
+        joblib.dump(model, org_path / f'model_v{version}.pkl')
+        logger.info("Model saved: version %s", version)
         
         metadata['version'] = version
         metadata['created_at'] = datetime.now(timezone.utc).isoformat()
-        metadata_path = self.get_metadata_path(org_id, version)
-        with open(metadata_path, 'w') as f:
+        with open(org_path / f'metadata_v{version}.json', 'w') as f:
             json.dump(metadata, f, indent=2)
         
         if activate:
@@ -73,9 +81,12 @@ class ModelRegistry:
         return version
     
     def load_model(self, org_id: str, version: str = None):
-        model_path = self.get_model_path(org_id, version)
-        if not model_path.exists():
-            raise FileNotFoundError(f"Model not found: {model_path}")
+        version = version or self.get_active_model_version(org_id)
+        if not version:
+            raise ValueError(f"No active model for org {org_id}")
+        model_path = self._existing(org_id, f'model_v{version}.pkl')
+        if model_path is None:
+            raise FileNotFoundError(f"Model not found: {org_id} {version}")
         
         return joblib.load(model_path)
     
@@ -83,8 +94,8 @@ class ModelRegistry:
         if version is None:
             version = self.get_active_model_version(org_id)
         
-        metadata_path = self.get_metadata_path(org_id, version)
-        if not metadata_path.exists():
+        metadata_path = self._existing(org_id, f'metadata_v{version}.json')
+        if metadata_path is None:
             return {}
         
         with open(metadata_path, 'r') as f:
@@ -96,8 +107,8 @@ class ModelRegistry:
         return self.active_models.get(org_id, {}).get('version')
     
     def list_versions(self, org_id: str) -> List[dict]:
-        org_path = self.base_path / org_id
-        if not org_path.exists():
+        org_path = self._org_dir(org_id)
+        if org_path is None:
             return []
         
         versions = []
@@ -114,8 +125,7 @@ class ModelRegistry:
         return sorted(versions, key=lambda x: x['version'], reverse=True)
     
     def rollback_to_version(self, org_id: str, version: str) -> dict:
-        model_path = self.get_model_path(org_id, version)
-        if not model_path.exists():
+        if self._existing(org_id, f'model_v{version}.pkl') is None:
             raise ValueError(f"Version {version} not found for org {org_id}")
         
         metadata = self.load_metadata(org_id, version)
