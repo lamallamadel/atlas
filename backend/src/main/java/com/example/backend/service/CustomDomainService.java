@@ -17,18 +17,37 @@ public class CustomDomainService {
     private static final Logger logger = LoggerFactory.getLogger(CustomDomainService.class);
     private final CustomDomainMappingRepository domainRepository;
     private final WhiteLabelService whiteLabelService;
+    private final com.example.backend.branding.DomainCertificates certificates;
 
+    /** Nom visé par le CNAME de l'agence ; vide tant que le domaine d'Atlas n'est pas réglé. */
     private final String cnameTarget;
 
     public CustomDomainService(
             CustomDomainMappingRepository domainRepository,
             WhiteLabelService whiteLabelService,
+            com.example.backend.branding.DomainCertificates certificates,
             @org.springframework.beans.factory.annotation.Value(
-                            "${atlas.custom-domains.cname-target:app.atlas-crm.com}")
+                            "${atlas.custom-domains.cname-target:}")
                     String cnameTarget) {
         this.domainRepository = domainRepository;
         this.whiteLabelService = whiteLabelService;
-        this.cnameTarget = cnameTarget;
+        this.certificates = certificates;
+        this.cnameTarget = cnameTarget == null ? "" : cnameTarget.trim();
+    }
+
+    /** Ce que l'écran doit savoir avant l'ajout d'un domaine. */
+    public record Availability(boolean available, String cnameTarget, boolean certificates) {}
+
+    /**
+     * Le domaine propre est ouvert quand la cible du CNAME est réglée ({@code
+     * ATLAS_CUSTOM_DOMAINS_CNAME_TARGET}) ; {@code certificates} dit si un fournisseur de
+     * certificats l'est aussi.
+     */
+    public Availability availability() {
+        return new Availability(
+                !cnameTarget.isEmpty(),
+                cnameTarget.isEmpty() ? null : cnameTarget,
+                certificates.enabled());
     }
 
     /**
@@ -72,6 +91,12 @@ public class CustomDomainService {
     public CustomDomainMappingEntity addCustomDomain(
             String orgId, String domain, boolean isPrimary) {
         String name = normalize(domain);
+        if (cnameTarget.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "CUSTOM_DOMAINS_UNAVAILABLE: le domaine propre n'est pas encore ouvert sur"
+                            + " Atlas.");
+        }
         logger.info("Adding custom domain {} for orgId={}", name, orgId);
 
         if (domainRepository.findByDomain(name).isPresent()) {
@@ -138,9 +163,19 @@ public class CustomDomainService {
         boolean dnsVerified =
                 txtRecordPublished(mapping.getDomain(), mapping.getTxtVerificationCode());
         if (dnsVerified) {
+            boolean already = Boolean.TRUE.equals(mapping.getDnsConfigured());
             mapping.setDnsConfigured(true);
-            mapping.setDnsVerifiedAt(LocalDateTime.now());
-            mapping.setStatus("ssl_pending");
+            if (!already) {
+                mapping.setDnsVerifiedAt(LocalDateTime.now());
+            }
+            // Un domaine déjà ouvert en https le reste : seul le passage des certificats le revoit.
+            if (!"active".equals(mapping.getStatus())) {
+                mapping.setStatus("ssl_pending");
+            }
+            certificates.domainVerified(mapping);
+        } else if (Boolean.TRUE.equals(mapping.getDnsConfigured())) {
+            // TXT retiré après coup : le domaine reste servi tel quel, rien n'est défait ici.
+            logger.info("TXT de {} introuvable, domaine déjà vérifié", mapping.getDomain());
         } else {
             mapping.setStatus("dns_pending");
         }
@@ -194,6 +229,7 @@ public class CustomDomainService {
     @Transactional
     public void removeDomain(String orgId, String domain) {
         CustomDomainMappingEntity mapping = ownDomain(orgId, domain);
+        certificates.domainRemoved(mapping);
         domainRepository.delete(mapping);
         logger.info("Custom domain removed: {}", mapping.getDomain());
     }

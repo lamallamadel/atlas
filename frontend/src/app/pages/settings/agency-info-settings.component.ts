@@ -24,6 +24,7 @@ import { AgencyVerificationPanelComponent } from '../marketplace/agency-verifica
 import { agencyRoleOf } from '../../services/agency-role';
 import { AuthService } from '../../services/auth.service';
 import { AgencyDomainSettingsComponent } from './agency-domain-settings.component';
+import { AgencyEmailSenderSettingsComponent } from './agency-email-sender-settings.component';
 import { AgencyThemeService } from '../../services/agency-theme.service';
 import { agencyThemeVars, brandColorError, normalizeHex } from '../../utils/agency-theme';
 
@@ -82,7 +83,7 @@ function formOf(i: AgencyIdentity): IdentityForm {
   imports: [
     FormsModule, RouterLink,
     DsBadgeComponent, DsButtonComponent, DsCardComponent, DsInputComponent, DsSkeletonComponent,
-    AgencyVerificationPanelComponent, AgencyDomainSettingsComponent,
+    AgencyVerificationPanelComponent, AgencyDomainSettingsComponent, AgencyEmailSenderSettingsComponent,
   ],
   template: `
     @if (error()) {
@@ -188,6 +189,7 @@ function formOf(i: AgencyIdentity): IdentityForm {
 
       @if (id.canEdit && isAdmin) {
         <app-agency-domain-settings></app-agency-domain-settings>
+        <app-agency-email-sender-settings></app-agency-email-sender-settings>
       }
 
       @if (profile(); as p) {

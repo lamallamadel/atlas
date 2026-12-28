@@ -54,6 +54,23 @@ lancement.
 
 La procédure pas à pas est dans [docs/ops/deploiement.md](../../ops/deploiement.md).
 
+## Domaines propres des agences (SF-13)
+
+Éteints par défaut. Une agence vise par un CNAME le nom réglé dans
+`ATLAS_CUSTOM_DOMAINS_CNAME_TARGET` (vide : l'écran dit que le domaine propre n'est pas encore
+ouvert). Le certificat dépend de `ATLAS_CUSTOM_DOMAINS_TLS_PROVIDER` :
+
+- `cloudflare` : Cloudflare for SaaS sur la zone d'Atlas, la cible du CNAME déclarée comme origine
+  de repli ; Atlas déclare chaque domaine vérifié (`ATLAS_CLOUDFLARE_ZONE_ID`,
+  `ATLAS_CLOUDFLARE_API_TOKEN`, permission « SSL and Certificates : Edit ») et le retire avec lui.
+  Rien ne change pour Nginx : le trafic arrive par Cloudflare comme celui d'Atlas.
+- `on-demand` : un serveur web devant Nginx (Caddy, `on_demand_tls` avec `ask` vers
+  `/api/v1/portal/domaines/tls`) émet les certificats ; il n'est pas dans `docker-compose.yml`.
+- `none` (défaut) : aucun certificat.
+
+Dans les deux premiers cas, le backend essaie chaque domaine vérifié en https toutes les 15 minutes
+et ne l'affiche « Actif en https » qu'avec un certificat valide. Détails : spec SF-13, § 7.
+
 ## Limites connues
 
 - **Point unique de défaillance** : une panne du serveur arrête tout (ADR 0010). Le délai de remise
