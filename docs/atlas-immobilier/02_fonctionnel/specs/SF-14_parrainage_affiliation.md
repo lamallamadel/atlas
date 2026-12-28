@@ -1,7 +1,7 @@
 # SF-14 Parrainage et affiliation : des agences et des partenaires qui recommandent Atlas, récompensés quand l'agence recommandée paie
 
 > **Type** : TO-BE, construit  
-> **Statut** : Validé (décisions d'Adel du 2026-12-28). Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 19 sont faites, 1 partielle (la reprise sur remboursement, faite à la main), 1 manquante (l'espace partenaire, phase 2). Adel a validé les onze décisions de la section 14 et le seuil de versement le 2026-12-28 : les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont décidées. Restent ouverts Q-PAR-02 et Q-PAR-03.  
+> **Statut** : Validé (décisions d'Adel du 2026-12-28). Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 20 sont faites et 1 manquante (l'espace partenaire, phase 2). Adel a validé les douze décisions de la section 14 et le seuil de versement le 2026-12-28 : les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont décidées. Restent ouverts Q-PAR-02 et Q-PAR-03.  
 > **Source de vérité** : Oui (règles du programme de parrainage client et du programme partenaires, écrans, données)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-28, sur la branche `feat/sf14-parrainage-lancement` partie de `master` au commit `ec085c2` (lecture du code et tests, sans lancer l'application)  
@@ -74,7 +74,7 @@ flowchart LR
 | EX-PAR-009 | En phase 1, une attribution qualifiée doit être validée par l'équipe Atlas avant de créer la récompense. | Fait (`POST /api/v1/admin/referral/attributions/{id}/validate`) |
 | EX-PAR-010 | Une récompense de parrainage client doit s'appliquer comme une ligne négative « Mois offert, parrainage de <agence> » sur la prochaine facture du parrain, dans la limite de 12 mois offerts par période de 12 mois. | Fait (`ReferralCreditService` : mois offert sur la facture suivante, plafond `credit-cap` = 12) |
 | EX-PAR-011 | Une récompense partenaire doit valoir un mois du palier choisi par l'agence filleule, au prix public, et être versée chaque trimestre dès que le total acquis atteint le seuil de versement. | Fait (`ReferralAdminService` : un mois du palier de la filleule ; versement trimestriel au-delà de `payout-threshold-cents`) |
-| EX-PAR-012 | Une récompense doit être reprise si l'agence filleule est remboursée, impayée ou frauduleuse dans les 90 jours qui suivent la qualification. | Partiel : l'impayé est repris tout seul par la tâche quotidienne (`ReferralAdminService.reclaimUnpaid`, section 5.1) ; le remboursement et la fraude sont repris à la main par l'équipe (`POST /api/v1/admin/referral/rewards/{id}/reclaim`), car la facturation d'Atlas n'enregistre pas de remboursement |
+| EX-PAR-012 | Une récompense doit être reprise si l'agence filleule est remboursée, impayée ou frauduleuse dans les 90 jours qui suivent la qualification. | Fait : l'impayé est repris tout seul par la tâche quotidienne (`ReferralAdminService.reclaimUnpaid`, section 5.1) ; le remboursement et la fraude sont repris à la main par l'équipe (`POST /api/v1/admin/referral/rewards/{id}/reclaim`), car la facturation d'Atlas n'enregistre pas de remboursement (D-PAR-12) |
 | EX-PAR-013 | Une agence filleule ne doit ouvrir droit qu'à une seule récompense, au premier parrain enregistré, et jamais en plus d'une prime commerciale interne. | Fait (`ReferralAttributionService.link` : `ALREADY_REFERRED`, premier parrain retenu) |
 | EX-PAR-014 | L'administrateur parrain doit voir la liste de ses filleuls avec leur état, sans aucune donnée de facturation de l'agence filleule. | Fait (`ReferralService.Referee` : nom seulement une fois l'agence créée, aucune donnée de facturation) |
 | EX-PAR-015 | Un partenaire doit pouvoir postuler depuis `/biz/partenaires` avec une case de consentement non cochée par défaut. | Fait (`POST /api/v1/portal/referral/partner-applications`, `pages/vitrine/partenaires/partenaires.component.ts`) |
@@ -427,7 +427,7 @@ Tous partent d'Atlas, vers un compte existant ; aucun n'est envoyé à une adres
 
 ## 14. Décisions et questions ouvertes
 
-Adel a validé les décisions D-PAR-01 à D-PAR-11 et le seuil Q-PAR-01 le 2026-12-28, en retenant chaque fois la proposition de la spec. Q-PAR-02 et Q-PAR-03 restent ouverts.
+Adel a validé les décisions D-PAR-01 à D-PAR-12 et le seuil Q-PAR-01 le 2026-12-28, en retenant chaque fois la proposition de la spec. Q-PAR-02 et Q-PAR-03 restent ouverts.
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
@@ -442,6 +442,7 @@ Adel a validé les décisions D-PAR-01 à D-PAR-11 et le seuil Q-PAR-01 le 2026-
 | D-PAR-09 | Réseaux d'agences ? | Conditions négociées au cas par cas, hors des règles standard | 2026-12-28 | Adel |
 | D-PAR-10 | Cumul avec une prime commerciale interne ? | Une seule récompense par agence filleule, jamais en plus d'une prime commerciale interne | 2026-12-28 | Adel |
 | D-PAR-11 | Que livrer au lancement ? | Au lancement, qui n'a plus de date : parrainage client complet ; partenaires suivis à la main dans le back-office ; espace partenaire en phase 2 | 2026-12-28 | Adel |
+| D-PAR-12 | Reprise automatique sur remboursement ? | Non : un remboursement est repris à la main par l'équipe ; pas de bouton « Rembourser » dans la facturation. L'impayé est repris tout seul. | 2026-12-28 | Adel |
 | Q-PAR-01 | Seuil de versement des primes | 1 000 MAD HT, versement trimestriel (`atlas.referral.payout-threshold-cents` = 100000) | 2026-12-28 | Adel |
 | Q-PAR-02 | Bandeau cookies pour le code retenu | Ouvert : avis de l'avocat en phase 0 | — | — |
 | Q-PAR-03 | Nom du parrain affiché à la filleule par défaut | Ouvert : lié à D-PAR-07 | — | — |

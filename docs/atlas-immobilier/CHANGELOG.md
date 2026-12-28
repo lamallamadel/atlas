@@ -4,7 +4,7 @@
 
 - Formulaire de démo : le code de parrainage tapé est vérifié à la sortie du champ, « Code reconnu » ou « Ce code n'existe pas ». Le nom du parrain n'est jamais affiché, et la demande part même avec un code inconnu.
 - Page `/biz/parrainage` : bloc « On vous a donné un code ? » qui vérifie le code et ouvre la démo avec ce code.
-- Une agence recommandée qui ne paie plus dans les 90 jours suivant sa qualification perd la récompense de son parrain toute seule : attribution annulée, mois offert ou prime repris. Un mois déjà déduit d'une facture est gardé ; une résiliation n'est pas un impayé ; un remboursement se reprend toujours à la main.
+- Une agence recommandée qui ne paie plus dans les 90 jours suivant sa qualification perd la récompense de son parrain toute seule : attribution annulée, mois offert ou prime repris. Un mois déjà déduit d'une facture est gardé ; une résiliation n'est pas un impayé ; un remboursement se reprend toujours à la main (décision D-PAR-12).
 - Toute reprise, à la main ou automatique, prévient le parrain (alerte et e-mail) ou le partenaire (e-mail).
 
 # Changelog — ia-sf27-2026-12-28
