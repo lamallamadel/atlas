@@ -1,3 +1,7 @@
+# Changelog — sauvegarde-fichiers-2026-12-29
+
+- **Photos et documents sauvegardés** : `infra/scripts/backup-files.sh` archive le volume `backend_storage`, relit l'archive et signale les fichiers que la base cite et qui manquent. `infra/scripts/restore-files.sh` essaie la restauration ou remet les fichiers en place. Essai automatique : `scripts/tests/sauvegarde_fichiers.sh`.
+
 # Changelog — six-petits-defauts-2026-12-28
 
 - **Photos et documents** : rangés dans le volume Docker `backend_storage` (local et serveur). Avant, ils partaient avec le conteneur à chaque recréation du backend.
