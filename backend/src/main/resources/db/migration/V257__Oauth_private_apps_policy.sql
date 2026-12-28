@@ -6,8 +6,8 @@ CREATE TABLE oauth_org_policy (
     id BIGSERIAL PRIMARY KEY,
     org_id VARCHAR(255) NOT NULL,
     member_policy VARCHAR(20) NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
     created_by VARCHAR(255),
     updated_by VARCHAR(255),
     CONSTRAINT uk_oauth_org_policy_org UNIQUE (org_id)
@@ -19,9 +19,9 @@ CREATE TABLE oauth_org_allowed_app (
     org_id VARCHAR(255) NOT NULL,
     app_id BIGINT NOT NULL REFERENCES oauth_app (id),
     allowed_by VARCHAR(255),
-    allowed_at TIMESTAMP NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
+    allowed_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
     created_by VARCHAR(255),
     updated_by VARCHAR(255),
     CONSTRAINT uk_oauth_org_allowed_app UNIQUE (org_id, app_id)
@@ -35,7 +35,7 @@ WHERE kind = 'SERVER' AND status = 'ACTIVE';
 
 -- EX-OAU-003 : après un nouveau secret, l'ancien vaut encore 24 h chez Keycloak. Atlas ne garde
 -- que la date de fin, jamais le secret.
-ALTER TABLE oauth_app ADD COLUMN previous_secret_until TIMESTAMP;
+ALTER TABLE oauth_app ADD COLUMN previous_secret_until TIMESTAMP WITH TIME ZONE;
 
 -- EX-OAU-020 : un appel par jeton de membre est compté pour ce membre (vide : jeton d'agence).
 ALTER TABLE api_usage ADD COLUMN subject VARCHAR(255);
