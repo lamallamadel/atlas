@@ -362,6 +362,27 @@ class MeetingBackendE2ETest extends MeetingTestBase {
     }
 
     @Test
+    void managerDoesNotOpenTheAdminsMeeting() throws Exception {
+        long secret = id(created(CHEF, body(TEN, OMAR)));
+        long invited = id(created(CHEF, body(TEN.plusHours(2), NADIA)));
+        long agents = id(created(OMAR, body(TEN.plusHours(4), SALMA)));
+
+        assertThat(ids(NADIA, "UPCOMING")).containsExactly(invited, agents);
+        code(read(NADIA, secret), 404, "MEETING_NOT_FOUND");
+        code(act(NADIA, secret, "/cancel"), 404, "MEETING_NOT_FOUND");
+        read(NADIA, invited)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meeting.canEdit").value(false))
+                .andExpect(jsonPath("$.canNote").value(false));
+        code(act(NADIA, invited, "/cancel"), 403, "MEETING_NOT_HOST: seul l'administrateur");
+        read(NADIA, agents).andExpect(jsonPath("$.meeting.canEdit").value(true));
+        assertThat(ids(CHEF, "UPCOMING")).hasSize(3);
+
+        act(CHEF, secret, "/cancel").andExpect(status().isOk());
+        assertThat(ids(NADIA, "PAST")).isEmpty();
+    }
+
+    @Test
     void codeWorksForGuestsOnlyAndIsRateLimited() throws Exception {
         JsonNode v = created(NADIA, body(TEN, SALMA));
         String code = v.path("joinCode").asText();

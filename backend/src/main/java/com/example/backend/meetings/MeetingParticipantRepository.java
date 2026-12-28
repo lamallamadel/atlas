@@ -29,18 +29,4 @@ public interface MeetingParticipantRepository extends JpaRepository<MeetingParti
             @Param("user") String user,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
-
-    /** Membres pris par une réunion sur ce créneau, sauf {@code except} (0 : aucune). */
-    @Query(
-            "SELECT DISTINCT p.userId FROM Meeting m, MeetingParticipant p"
-                    + " WHERE p.meetingId = m.id AND m.orgId = :org AND m.id <> :except"
-                    + " AND p.reply <> com.example.backend.meetings.MeetingReply.DECLINED"
-                    + " AND m.status IN (com.example.backend.meetings.MeetingStatus.PLANNED,"
-                    + " com.example.backend.meetings.MeetingStatus.LIVE)"
-                    + " AND m.startTime < :to AND m.endTime > :from")
-    List<String> inMeeting(
-            @Param("org") String org,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to,
-            @Param("except") Long except);
 }

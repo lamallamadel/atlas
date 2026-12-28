@@ -2,7 +2,6 @@ package com.example.backend.meetings;
 
 import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.agenda.AgendaConflicts;
-import com.example.backend.security.AccessPolicy;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -15,13 +14,13 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -160,17 +159,19 @@ public class MeetingService {
 
     // ------------------------------------------------------------------ lire
 
-    /** La direction lit toutes les réunions de l'agence ; un agent, celles où il est invité. */
+    /** Ses invitations, et les réunions de ceux dont il gère l'agenda. */
     @Transactional(readOnly = true)
     public MeetingPage list(boolean past, int page, int size) {
         String org = TenantContext.getOrgId();
-        String user = AccessPolicy.isManagerOrAdmin() ? null : me();
+        Optional<Set<String>> hosts = team.readable(meetings.hosts(org));
         PageRequest asked =
                 PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, MAX_PAGE)));
         Page<Meeting> found =
                 past
-                        ? meetings.past(org, CLOSED, user, asked)
-                        : meetings.upcoming(org, OPEN, user, asked);
+                        ? meetings.past(
+                                org, CLOSED, hosts.isEmpty(), hosts.orElse(Set.of()), me(), asked)
+                        : meetings.upcoming(
+                                org, OPEN, hosts.isEmpty(), hosts.orElse(Set.of()), me(), asked);
         Map<Long, List<MeetingParticipant>> guests =
                 participants.findByMeetingIdIn(found.map(Meeting::getId).getContent()).stream()
                         .collect(Collectors.groupingBy(MeetingParticipant::getMeetingId));
@@ -199,9 +200,7 @@ public class MeetingService {
         List<String> members = team.activeMembers();
         Set<String> absent =
                 absent(org, members, start.toLocalDate(), end.minusNanos(1).toLocalDate());
-        Set<String> meeting =
-                new HashSet<>(
-                        participants.inMeeting(org, start, end, except == null ? 0L : except));
+        Set<String> busy = conflicts.busyMembers(org, start, end, except);
         return members.stream()
                 .map(
                         u ->
@@ -209,12 +208,7 @@ public class MeetingService {
                                         u,
                                         absent.contains(u)
                                                 ? "ABSENT"
-                                                : meeting.contains(u)
-                                                                || conflicts.memberBusy(
-                                                                        org, u, start, end, null,
-                                                                        null)
-                                                        ? "BUSY"
-                                                        : "FREE"))
+                                                : busy.contains(u) ? "BUSY" : "FREE"))
                 .toList();
     }
 

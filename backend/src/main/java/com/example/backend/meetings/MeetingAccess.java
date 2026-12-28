@@ -1,11 +1,15 @@
 package com.example.backend.meetings;
 
+import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,18 +21,41 @@ public class MeetingAccess {
     private final MeetingRepository meetings;
     private final MeetingParticipantRepository participants;
     private final VideoGateway video;
+    private final AgendaAccess agenda;
 
     public MeetingAccess(
             MeetingRepository meetings,
             MeetingParticipantRepository participants,
-            VideoGateway video) {
+            VideoGateway video,
+            AgendaAccess agenda) {
         this.meetings = meetings;
         this.participants = participants;
         this.video = video;
+        this.agenda = agenda;
     }
 
+    /**
+     * Un invité, ou qui gère l'agenda de l'hôte : un manager n'ouvre pas les réunions de
+     * l'administrateur où il n'est pas invité (D-MTG-09).
+     */
     public boolean readable(Meeting m) {
-        return AccessPolicy.isManagerOrAdmin() || mine(m).isPresent();
+        return leads(m) || mine(m).isPresent();
+    }
+
+    /** Titres de celles que le membre connecté peut lire. */
+    public Map<Long, String> titles(String org, Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        String me = CurrentUser.id().orElse(null);
+        Set<Long> invited =
+                participants.findByMeetingIdIn(ids).stream()
+                        .filter(p -> p.getUserId().equals(me))
+                        .map(MeetingParticipant::getMeetingId)
+                        .collect(Collectors.toSet());
+        return meetings.findByOrgIdAndIdIn(org, ids).stream()
+                .filter(m -> invited.contains(m.getId()) || leads(m))
+                .collect(Collectors.toMap(Meeting::getId, Meeting::getTitle));
     }
 
     public boolean canEdit(Meeting m) {
@@ -69,7 +96,10 @@ public class MeetingAccess {
         if (!leads(m)) {
             throw MeetingRules.refused(
                     HttpStatus.FORBIDDEN,
-                    "MEETING_NOT_HOST: seuls l'hôte et la direction modifient cette réunion.");
+                    AccessPolicy.isManagerOrAdmin()
+                            ? "MEETING_NOT_HOST: seul l'administrateur modifie cette réunion."
+                            : "MEETING_NOT_HOST: seuls l'hôte et la direction modifient cette"
+                                    + " réunion.");
         }
         requireOpen(m);
         return m;
@@ -98,9 +128,8 @@ public class MeetingAccess {
         return CurrentUser.id().flatMap(me -> participants.findByMeetingIdAndUserId(m.getId(), me));
     }
 
-    private static boolean leads(Meeting m) {
-        return AccessPolicy.isManagerOrAdmin()
-                || CurrentUser.id().filter(m.getHostId()::equals).isPresent();
+    private boolean leads(Meeting m) {
+        return agenda.canManage(m.getHostId());
     }
 
     private static boolean open(Meeting m) {

@@ -32,10 +32,15 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     Optional<Long> joinable(
             @Param("org") String org, @Param("code") String code, @Param("user") String user);
 
-    /** À venir, celle en cours d'abord. {@code user} nul : toutes celles de l'agence. */
+    List<Meeting> findByOrgIdAndIdIn(String orgId, Collection<Long> ids);
+
+    @Query("SELECT DISTINCT m.hostId FROM Meeting m WHERE m.orgId = :org")
+    List<String> hosts(@Param("org") String org);
+
+    /** À venir, celle en cours d'abord : {@code all}, ou celles de ces hôtes et ses invitations. */
     @Query(
             "SELECT m FROM Meeting m WHERE m.orgId = :org AND m.status IN :status"
-                    + " AND (:user IS NULL OR EXISTS (SELECT 1 FROM MeetingParticipant p"
+                    + " AND (:all = TRUE OR m.hostId IN :hosts OR EXISTS (SELECT 1 FROM MeetingParticipant p"
                     + " WHERE p.meetingId = m.id AND p.userId = :user))"
                     + " ORDER BY CASE WHEN m.status ="
                     + " com.example.backend.meetings.MeetingStatus.LIVE THEN 0 ELSE 1 END,"
@@ -43,17 +48,21 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     Page<Meeting> upcoming(
             @Param("org") String org,
             @Param("status") Collection<MeetingStatus> status,
+            @Param("all") boolean all,
+            @Param("hosts") Collection<String> hosts,
             @Param("user") String user,
             Pageable page);
 
     @Query(
             "SELECT m FROM Meeting m WHERE m.orgId = :org AND m.status IN :status"
-                    + " AND (:user IS NULL OR EXISTS (SELECT 1 FROM MeetingParticipant p"
+                    + " AND (:all = TRUE OR m.hostId IN :hosts OR EXISTS (SELECT 1 FROM MeetingParticipant p"
                     + " WHERE p.meetingId = m.id AND p.userId = :user))"
                     + " ORDER BY m.startTime DESC, m.id DESC")
     Page<Meeting> past(
             @Param("org") String org,
             @Param("status") Collection<MeetingStatus> status,
+            @Param("all") boolean all,
+            @Param("hosts") Collection<String> hosts,
             @Param("user") String user,
             Pageable page);
 

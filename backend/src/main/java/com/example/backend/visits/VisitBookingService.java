@@ -1,6 +1,7 @@
 package com.example.backend.visits;
 
 import com.example.backend.agenda.AgendaBlockRepository;
+import com.example.backend.agenda.AgendaConflicts;
 import com.example.backend.dto.AppointmentCreateRequest;
 import com.example.backend.dto.AppointmentResponse;
 import com.example.backend.dto.PortalLeadRequest;
@@ -126,6 +127,7 @@ public class VisitBookingService {
     private final VisitBookingRepository bookings;
     private final AppointmentRepository appointments;
     private final AgendaBlockRepository agendaBlocks;
+    private final AgendaConflicts conflicts;
     private final AppointmentService appointmentService;
     private final DossierRepository dossiers;
     private final DossierAssignmentService assignment;
@@ -144,6 +146,7 @@ public class VisitBookingService {
             VisitBookingRepository bookings,
             AppointmentRepository appointments,
             AgendaBlockRepository agendaBlocks,
+            AgendaConflicts conflicts,
             AppointmentService appointmentService,
             DossierRepository dossiers,
             DossierAssignmentService assignment,
@@ -159,6 +162,7 @@ public class VisitBookingService {
         this.bookings = bookings;
         this.appointments = appointments;
         this.agendaBlocks = agendaBlocks;
+        this.conflicts = conflicts;
         this.appointmentService = appointmentService;
         this.dossiers = dossiers;
         this.assignment = assignment;
@@ -280,6 +284,9 @@ public class VisitBookingService {
             for (var b : agendaBlocks.busy(ctx.org().getOrgId(), ctx.agents(), from, to)) {
                 out.add(new Busy(b.getUserId(), b.getStartTime(), b.getEndTime()));
             }
+            conflicts
+                    .teamTime(ctx.org().getOrgId(), from, to)
+                    .forEach(t -> out.add(new Busy(t.member(), t.start(), t.end())));
         }
         return out;
     }
