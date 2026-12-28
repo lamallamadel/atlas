@@ -15,6 +15,7 @@ import com.example.backend.service.RateLimitService;
 import com.example.backend.service.TeamDirectoryService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,7 +53,12 @@ public class PlatformAgencyService {
             RequestLimit requestLimit,
             List<TeamMemberResponse> members,
             /** Faux : annuaire injoignable, la liste vient des dossiers et peut être incomplète. */
-            boolean membersFromDirectory) {}
+            boolean membersFromDirectory,
+            /** Démo gagnée d'où l'agence a été créée, avec son profil ; vide sinon (SF-04). */
+            Demo demo) {}
+
+    /** Profil saisi dans la demande de démo, recopié à la création de l'agence (décision D5). */
+    public record Demo(Long dossierId, Map<String, Object> profile) {}
 
     private final OrganizationRepository organizations;
     private final SubscriptionService subscriptions;
@@ -121,7 +127,12 @@ public class PlatformAgencyService {
                                 .orElse(null),
                         rateLimitConfig.getDefaultRequestsPerMinute()),
                 members.members(),
-                members.authoritative());
+                members.authoritative(),
+                o.getDemoDossierId() == null
+                        ? null
+                        : new Demo(
+                                o.getDemoDossierId(),
+                                o.getDemoProfile() == null ? Map.of() : o.getDemoProfile()));
     }
 
     /**

@@ -135,6 +135,13 @@ public class PlatformSettingsStatus {
                                 "ATLAS_RETENTION_CLIENT_MESSAGES_MONTHS",
                                 "ATLAS_RETENTION_PLATFORM_JOURNAL_MONTHS")));
         out.add(new Setting("REFERRAL", referral.enabled(), List.of("atlas.referral.enabled")));
+        // Demandes de démo (SF-04, décision D1) : l'organisation de l'équipe, pas l'agence de test.
+        String platformOrg = env.getProperty("atlas.portal.platform-org-id", "");
+        out.add(
+                new Setting(
+                        "DEMO_ORG",
+                        !platformOrg.isBlank() && !platformOrg.equals("ORG-001"),
+                        List.of("ATLAS_PLATFORM_ORG_ID")));
         // Plafond de messages d'Atlas IA par formule : sans valeur, pas de limite (coût non
         // mesuré).
         List<String> quota =

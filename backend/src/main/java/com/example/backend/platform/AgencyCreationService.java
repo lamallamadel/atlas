@@ -12,6 +12,7 @@ import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -40,7 +41,9 @@ public class AgencyCreationService {
             String adminFirstName,
             String adminLastName,
             String adminEmail,
-            Long requestId) {}
+            Long requestId,
+            /** Démo gagnée d'où vient l'agence (SF-04, EX-DEM-026) ; vide sinon. */
+            Long demoDossierId) {}
 
     /**
      * {@code invitationSent} faux : l'agence existe, l'e-mail de son administrateur est à renvoyer.
@@ -53,6 +56,7 @@ public class AgencyCreationService {
     private final SubscriptionService subscriptions;
     private final AgencyRequestService requests;
     private final AgencyAdminDirectory directory;
+    private final DemoAgencyService demos;
     private final OrgScope orgScope;
     private final EntityManager entityManager;
 
@@ -63,6 +67,7 @@ public class AgencyCreationService {
             SubscriptionService subscriptions,
             AgencyRequestService requests,
             AgencyAdminDirectory directory,
+            DemoAgencyService demos,
             OrgScope orgScope,
             EntityManager entityManager) {
         this.organizations = organizations;
@@ -71,6 +76,7 @@ public class AgencyCreationService {
         this.subscriptions = subscriptions;
         this.requests = requests;
         this.directory = directory;
+        this.demos = demos;
         this.orgScope = orgScope;
         this.entityManager = entityManager;
     }
@@ -100,6 +106,8 @@ public class AgencyCreationService {
                         : AgencyRequestService.email(in.contactEmail());
         AgencyRequestEntity request =
                 in.requestId() == null ? null : requests.pending(in.requestId());
+        Map<String, Object> demoProfile =
+                in.demoDossierId() == null ? null : demos.claim(in.demoDossierId());
 
         OrganizationEntity org = new OrganizationEntity();
         org.setOrgId(newOrgId(name));
@@ -108,6 +116,10 @@ public class AgencyCreationService {
         org.setCity(city);
         org.setContactPhone(phone);
         org.setContactEmail(contactEmail);
+        if (demoProfile != null) {
+            org.setDemoDossierId(in.demoDossierId());
+            org.setDemoProfile(demoProfile);
+        }
         organizations.save(org);
         String orgId = org.getOrgId();
 

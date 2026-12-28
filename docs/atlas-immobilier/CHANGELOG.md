@@ -1,6 +1,6 @@
 # Changelog — ia-sf27-2026-12-28
 
-**L'IA est coupée tant que l'administrateur de l'agence ne l'a pas acceptée, et elle justifie ce qu'elle propose** (SF-27, V251 à V254).
+**L'IA est coupée tant que l'administrateur de l'agence ne l'a pas acceptée, et elle justifie ce qu'elle propose** (SF-27, V253 à V256).
 
 - *Paramètres → MCP et IA → IA de l'agence* : accord à l'annexe, région, champs lisibles, photos et fichiers, coupure immédiate.
 - Noms, téléphones, e-mails, CIN et titres fonciers connus d'Atlas remplacés avant l'envoi ; journal des appels sans contenu.

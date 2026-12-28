@@ -6,6 +6,19 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: var(--spacing-4) 0;
+  overscroll-behavior-x: contain;
+  /* Le tableau défile de côté à la souris, au doigt et au clavier, sans barre visible. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.kanban-board::-webkit-scrollbar {
+  display: none;
+}
+
+.kanban-board:focus-visible {
+  outline: 2px solid var(--ds-marine);
+  outline-offset: 2px;
 }
 
 .kanban-columns {

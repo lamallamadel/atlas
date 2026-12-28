@@ -21,6 +21,9 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
 
     Optional<OrganizationEntity> findByPublicKey(String publicKey);
 
+    /** Agence créée depuis une démo gagnée (SF-04, EX-DEM-026). */
+    Optional<OrganizationEntity> findByDemoDossierId(Long demoDossierId);
+
     java.util.List<OrganizationEntity> findByOrgIdIn(java.util.Collection<String> orgIds);
 
     java.util.List<OrganizationEntity> findByVerificationStatus(String verificationStatus);

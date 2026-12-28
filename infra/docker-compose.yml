@@ -162,6 +162,9 @@ services:
       # autorisés explicitement (démonstration uniquement, jamais en production).
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${OAUTH2_ISSUER_URI:-}
       ATLAS_SECURITY_MOCK_AUTH_ENABLED: ${ATLAS_SECURITY_MOCK_AUTH_ENABLED:-false}
+      # Organisation de l'équipe Atlas, où arrivent les demandes de démo (SF-04, décision D1).
+      # Les comptes de l'équipe portent cet org_id dans Keycloak.
+      ATLAS_PLATFORM_ORG_ID: ${ATLAS_PLATFORM_ORG_ID:-BAYTEO}
 
       ELASTICSEARCH_ENABLED: ${ELASTICSEARCH_ENABLED:-true}
       ELASTICSEARCH_URIS: ${ELASTICSEARCH_URIS:-http://elasticsearch:9200}

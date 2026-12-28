@@ -43,6 +43,8 @@
             </span>
           </p>
         }
+        <!-- Démo gagnée : proposer de créer l'agence (SF-04, EX-DEM-026). -->
+        <app-demo-agency-card [dossier]="dossier"></app-demo-agency-card>
         <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
         <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
         <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>

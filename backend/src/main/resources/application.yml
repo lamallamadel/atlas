@@ -226,6 +226,10 @@ atlas:
   # Modèle « utilitaire » Meta : {{1}} dans le corps (le texte de l'alerte), un bouton « lien »
   # <site>/alertes/{{1}} (le jeton de gestion). Vide = aucun envoi (sauf journaux en développement).
   portal:
+    # Organisation de l'équipe Atlas : demandes de démo, alertes et codes envoyés au nom
+    # d'Atlas, organisation d'un super-administrateur sans org_id. Sur le serveur : BAYTEO
+    # (SF-04, décision D1, infra/docker-compose.yml) ; ORG-001 en développement et en test.
+    platform-org-id: ${ATLAS_PLATFORM_ORG_ID:ORG-001}
     alerts:
       whatsapp-template: ${PORTAL_ALERT_WHATSAPP_TEMPLATE:}
       whatsapp-language: ${PORTAL_ALERT_WHATSAPP_LANGUAGE:fr}

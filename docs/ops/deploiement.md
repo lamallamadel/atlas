@@ -34,7 +34,7 @@ n'y en avait pas. Le `.jar` qui a passé les tests est maintenant gardé comme a
 
 Brain n'est pas déployé par le pipeline : il se reconstruit à la main sur le
 serveur (`docker compose build brain && docker compose up -d brain`) quand son dossier change.
-Le backend et le brain de SF-27 vont ensemble : jouer les migrations V251 à V254, puis le backend, puis le brain.
+Le backend et le brain de SF-27 vont ensemble : jouer les migrations V253 à V256, puis le backend, puis le brain.
 
 ## Déployer en production
 
