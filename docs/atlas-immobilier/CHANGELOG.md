@@ -1,3 +1,13 @@
+# Changelog — atlas-meeting-lot2-2026-12-28
+
+**L'équipe planifie ses réunions et déclare ses absences dans Atlas, et l'agenda en tient compte** (SF-32, lot 2 ; module `module.meeting` coupé par défaut).
+
+- Menu *Atlas Meeting* (`/pro/reunions`) : réunions à venir et passées, absences ; planifier, modifier, annuler, accepter, décliner.
+- Une réunion non déclinée ou une absence occupe le créneau : ni rendez-vous, ni créneau personnel, ni visite en ligne. Module coupé, rien n'est bloqué.
+- Agenda : la réunion par son titre pour qui peut la lire, « Occupé » pour les autres ; « Absent » en journée entière, sans motif.
+- Un manager non invité à une réunion de l'administrateur ne l'ouvre plus : il lit « Occupé » (D-MTG-09).
+- Sans serveur de visio : ni salle, ni code, ni réunion instantanée à l'écran. Compte rendu au lot 5.
+
 # Changelog — atlas-meeting-conception-2026-12-28
 
 **Atlas Meeting est conçu ; seul son premier lot est construit** (SF-32, ADR 0016).

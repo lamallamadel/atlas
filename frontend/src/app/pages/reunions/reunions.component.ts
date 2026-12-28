@@ -52,8 +52,8 @@ const TABS: { value: Tab; label: string }[] = [
         <ds-tabs [tabs]="tabs" [activeTab]="tab()" label="Réunions et absences" (tabChange)="go({ onglet: $event, page: null })"></ds-tabs>
 
         @if (tab() === 'absences') {
-          <p class="pro-muted rn-note">{{ management ? 'Vous lisez les motifs. Vos agents voient seulement « Absent ».' : 'Vos collègues voient seulement « Absent ». La direction lit le motif.' }}</p>
-        } @else if (list()?.videoReady === false) {
+          <p class="pro-muted rn-note">{{ management ? 'Vous lisez les motifs. Vos agents voient seulement « Absent ».' : 'Vos collègues voient seulement « Absent ». La direction lit le motif.' }}</p>
+        } @else if (tab() === 'a-venir' && list()?.videoReady === false) {
           <p class="pro-muted rn-note">{{ noVideo }}</p>
         }
 
@@ -64,7 +64,7 @@ const TABS: { value: Tab; label: string }[] = [
         } @else if (absences(); as all) {
           @if (all.length) {
             <ds-card>
-              <h2 class="rn-title">En cours et à venir</h2>
+              <h2 class="rn-title rn-title--card">En cours et à venir</h2>
               <ul class="rn-list">
                 @for (a of all; track a.id) {
                   <li>
@@ -113,11 +113,14 @@ const TABS: { value: Tab; label: string }[] = [
   styles: [`
     .rn-note { margin: 0; }
     .rn-title { margin: 0; font-family: var(--ds-font-display); font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
-    .rn-title a { color: var(--ds-text); text-decoration: none; }
+    .rn-title--card { margin-bottom: 14px; }
+    .rn-title a { padding: 0; color: var(--ds-text); text-decoration: none; }
     .rn-title a:hover { color: var(--ds-marine); text-decoration: underline; }
     .rn-list { list-style: none; margin: 0; padding: 0; }
     .rn-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); padding: 14px 0; }
     .rn-list li + li { border-top: 1px solid var(--ds-divider); }
+    .rn-list li:first-child { padding-top: 0; }
+    .rn-list li:last-child { padding-bottom: 0; }
     .rn-time { display: grid; gap: 2px; width: 104px; }
     .rn-main { flex: 1 1 200px; min-width: 0; }
     .rn-main p { margin: 4px 0 0; }
@@ -213,7 +216,7 @@ export class ReunionsComponent {
   remove(a: Absence): void {
     this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
       width: '440px',
-      data: { title: 'Retirer cette absence ?', message: `${a.userName} · ${this.dates(a)}. Ces jours redeviennent libres dans l’agenda.`, confirmLabel: 'Retirer', cancelLabel: 'Garder' },
+      data: { title: 'Retirer cette absence ?', message: `${a.userName} · ${this.dates(a)}. Ces jours redeviennent libres dans l’agenda.`, confirmLabel: 'Retirer', cancelLabel: 'Garder' },
     }).closed.pipe(filter(Boolean), switchMap(() => this.api.removeAbsence(a.id)), takeUntilDestroyed(this.destroyed)).subscribe({
       next: () => { this.toasts.success('Absence retirée'); this.reload(); },
       error: (e) => this.toasts.error(meetingMessage(e, 'L’absence n’a pas pu être retirée. Réessayez dans un instant.')),

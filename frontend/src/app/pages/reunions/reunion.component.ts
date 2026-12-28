@@ -98,10 +98,11 @@ import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
     .ru-sub { margin: 18px 0 6px; font-size: 13px; font-weight: 600; color: var(--ds-text-muted); }
     .ru-agenda { margin: 0; padding-inline-start: 20px; }
     .ru-agenda li { padding: 6px 0; overflow-wrap: anywhere; }
-    .ru-link { color: var(--ds-marine); overflow-wrap: anywhere; }
+    .ru-link { padding: 0; color: var(--ds-marine); overflow-wrap: anywhere; }
     .ru-people { list-style: none; margin: 0; padding: 0; }
     .ru-people li { display: flex; align-items: center; gap: var(--ds-space-3); padding: 10px 0; }
     .ru-people li + li { border-top: 1px solid var(--ds-divider); }
+    .ru-people li:last-child { padding-bottom: 0; }
     .ru-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   `],
 })
@@ -163,7 +164,7 @@ export class ReunionComponent {
     const id = this.view()!.meeting.id;
     this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
       width: '440px',
-      data: { title: 'Annuler cette réunion ?', message: 'Les participants seront prévenus et leur créneau libéré.', confirmLabel: 'Annuler la réunion', cancelLabel: 'Garder la réunion', icon: 'close' },
+      data: { title: 'Annuler cette réunion ?', message: 'Les participants seront prévenus et leur créneau libéré.', confirmLabel: 'Annuler la réunion', cancelLabel: 'Garder la réunion', icon: 'close' },
     }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.run(this.api.cancel(id), 'Réunion annulée'));
   }
 

@@ -48,7 +48,7 @@ import { ABSENCE_REASONS, meetingDay, meetingMessage } from '../../utils/meeting
             </div>
           </div>
           <ds-select label="Motif" name="ad-reason" [options]="reasons" [ngModel]="reason()" (ngModelChange)="reason.set($event)"></ds-select>
-          <p class="ad-hint">Les collègues lisent seulement « Absent ». Seules la personne concernée et la direction lisent le motif.</p>
+          <p class="ad-hint">Les collègues lisent seulement « Absent ». Seules la personne concernée et la direction lisent le motif.</p>
           @if (refusal(); as why) { <p class="ad-alert" role="alert">{{ why }}</p> }
           <button type="submit" hidden></button>
         </form>
@@ -61,6 +61,7 @@ import { ABSENCE_REASONS, meetingDay, meetingMessage } from '../../utils/meeting
   `,
   styles: [`
     .ad p { margin: 0; }
+    .ad [hidden] { display: none; }
     .ad h3 { margin: var(--ds-space-4) 0 var(--ds-space-2); font-size: 14px; font-weight: 600; }
     .ad ul { margin: 0; padding-inline-start: 20px; }
     .ad li { padding: 4px 0; overflow-wrap: anywhere; }

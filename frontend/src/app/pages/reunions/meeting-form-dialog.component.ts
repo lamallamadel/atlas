@@ -87,6 +87,7 @@ import { AVAILABILITY, meetingMessage } from '../../utils/meeting-view';
   `,
   styles: [`
     .mf p { margin: 0; }
+    .mf [hidden] { display: none; }
     .mf-hint { font-size: 13px; color: var(--ds-text-muted); }
     .mf-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--ds-space-3); align-items: end; }
     .mf-people { display: grid; gap: var(--ds-space-3); margin: 0; padding: 0; border: 0; }

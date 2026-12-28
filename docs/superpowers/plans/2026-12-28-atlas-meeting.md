@@ -80,7 +80,7 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
   - `MemberAbsenceRepository.covering(String orgId, Collection<String> users, LocalDate from, LocalDate to): List<MemberAbsence>` (JPQL avec `orgId` explicite)
   - `Feature.MODULE_MEETING`
 
-- [ ] **Step 1: Écrire les tests qui échouent**, sur le modèle de `agenda/AgendaBackendE2ETest` (membres simulés par `TeamDirectoryService`)
+- [x] **Step 1: Écrire les tests qui échouent**, sur le modèle de `agenda/AgendaBackendE2ETest` (membres simulés par `TeamDirectoryService`)
 
 ```java
 @Test void agentDeclaresOnlyHisOwnAbsence()          // soi 201 ; pour SALMA 403 "AGENDA_NOT_YOURS"
@@ -95,12 +95,12 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 @Test void moduleOffAnswers403()                     // AgencyStates -> "FEATURE_DISABLED"
 ```
 
-- [ ] **Step 2: Lancer** `mvn test -Dtest=AbsenceBackendE2ETest` depuis `backend/`. Attendu : échec de compilation, puis 404.
-- [ ] **Step 3: Écrire la migration** selon SF-32 § 6 (modèle : `V248__Agenda_block.sql`). Contraintes nommées `ck_<table>_<colonne>` ; `UNIQUE (org_id, id)` sur `meeting` ; les tables filles référencent `(org_id, meeting_id)`.
-- [ ] **Step 4: Écrire entités, service et contrôleur.** `create` prend `AgendaConflicts.lock(org)` avant de chercher un chevauchement. Aucun champ libre dans `AbsenceRequest(String userId, LocalDate startDate, LocalDate endDate, String reason)`.
-- [ ] **Step 5: Ajouter les six tables à `MarkedRows`**, puis lancer `mvn test -Dtest='AbsenceBackendE2ETest,UnfilteredEntitiesInventoryBackendE2ETest,TenantIsolationSweepBackendE2ETest,StateChecksBackendE2ETest,DateTimeZoneBackendE2ETest'`. Attendu : tout passe.
-- [ ] **Step 6: Vérifier le réglage du serveur** : si `ATLAS_FEATURES_OFF_BY_DEFAULT` y est défini, il remplace la valeur du YAML ; noter dans `infra/README.md` d'y ajouter `module.meeting` **avant** le déploiement.
-- [ ] **Step 7: Commit** `feat(meetings): absences des membres`
+- [x] **Step 2: Lancer** `mvn test -Dtest=AbsenceBackendE2ETest` depuis `backend/`. Attendu : échec de compilation, puis 404.
+- [x] **Step 3: Écrire la migration** selon SF-32 § 6 (modèle : `V248__Agenda_block.sql`). Contraintes nommées `ck_<table>_<colonne>` ; `UNIQUE (org_id, id)` sur `meeting` ; les tables filles référencent `(org_id, meeting_id)`.
+- [x] **Step 4: Écrire entités, service et contrôleur.** `create` prend `AgendaConflicts.lock(org)` avant de chercher un chevauchement. Aucun champ libre dans `AbsenceRequest(String userId, LocalDate startDate, LocalDate endDate, String reason)`.
+- [x] **Step 5: Ajouter les six tables à `MarkedRows`**, puis lancer `mvn test -Dtest='AbsenceBackendE2ETest,UnfilteredEntitiesInventoryBackendE2ETest,TenantIsolationSweepBackendE2ETest,StateChecksBackendE2ETest,DateTimeZoneBackendE2ETest'`. Attendu : tout passe.
+- [x] **Step 6: Vérifier le réglage du serveur** : si `ATLAS_FEATURES_OFF_BY_DEFAULT` y est défini, il remplace la valeur du YAML ; noter dans `infra/README.md` d'y ajouter `module.meeting` **avant** le déploiement.
+- [x] **Step 7: Commit** `feat(meetings): absences des membres`
 
 ---
 
@@ -124,8 +124,8 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
   - `MeetingJob.tick(LocalDateTime now)`, appelé chaque minute
   - `interface VideoGateway { boolean ready(); }`, implémentée à la tâche 5 ; d'ici là un bean qui rend faux
 
-- [ ] **Step 1: Écrire `MeetingRulesTest`** : 14 min et 4 h 01 → `MEETING_DURATION` ; passage de minuit → `MEETING_DURATION` ; 6 min dans le passé → `MEETING_PAST`, 4 min accepté ; 3 mois et 1 jour → `MEETING_TOO_FAR` ; dimanche 21 h accepté ; 1 et 31 participants → `MEETING_PARTICIPANTS` ; titre vide ou de 121 caractères → `MEETING_TITLE`.
-- [ ] **Step 2: Écrire `MeetingBackendE2ETest`**
+- [x] **Step 1: Écrire `MeetingRulesTest`** : 14 min et 4 h 01 → `MEETING_DURATION` ; passage de minuit → `MEETING_DURATION` ; 6 min dans le passé → `MEETING_PAST`, 4 min accepté ; 3 mois et 1 jour → `MEETING_TOO_FAR` ; dimanche 21 h accepté ; 1 et 31 participants → `MEETING_PARTICIPANTS` ; titre vide ou de 121 caractères → `MEETING_TITLE`.
+- [x] **Step 2: Écrire `MeetingBackendE2ETest`**
 
 ```java
 @Test void hostIsAParticipantAndGuestsAreNotified()      // hôte ACCEPTED sans notification, 2 invités PENDING et prévenus
@@ -145,10 +145,10 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 @Test void otherAgencySeesNothing()                      // toutes les routes 404
 ```
 
-- [ ] **Step 3: Lancer** `mvn test -Dtest='Meeting*Test'`. Attendu : échec.
-- [ ] **Step 4: Implémenter.** `joinCode` : 8 caractères de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` tirés par `SecureRandom`, affichés `XXXX-XXXX` ; tirets, espaces et casse ignorés à la saisie. `roomKey` : 32 octets aléatoires en hexadécimal. Essais de code comptés par membre dans un cache Caffeine d'une heure. `MeetingLinks.view` charge l'annonce ou le dossier par son service avec les droits du lecteur et traduit 403 ou 404 en titre nul ; créer un lien vers un élément illisible → 400 `MEETING_LINK`. Les notifications partent après commit.
-- [ ] **Step 5: Relancer**, puis `python3 scripts/tests/untested_routes.py --check`. Attendu : tout passe, aucune route sans test.
-- [ ] **Step 6: Commit** `feat(meetings): réunions d'équipe`
+- [x] **Step 3: Lancer** `mvn test -Dtest='Meeting*Test'`. Attendu : échec.
+- [x] **Step 4: Implémenter.** `joinCode` : 8 caractères de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` tirés par `SecureRandom`, affichés `XXXX-XXXX` ; tirets, espaces et casse ignorés à la saisie. `roomKey` : 32 octets aléatoires en hexadécimal. Essais de code comptés par membre dans un cache Caffeine d'une heure. `MeetingLinks.view` charge l'annonce ou le dossier par son service avec les droits du lecteur et traduit 403 ou 404 en titre nul ; créer un lien vers un élément illisible → 400 `MEETING_LINK`. Les notifications partent après commit.
+- [x] **Step 5: Relancer**, puis `python3 scripts/tests/untested_routes.py --check`. Attendu : tout passe, aucune route sans test.
+- [x] **Step 6: Commit** `feat(meetings): réunions d'équipe`
 
 **Lot 1 terminé quand** `mvn verify -Pbackend-e2e-h2` et `mvn verify -Pbackend-e2e-postgres` passent.
 
@@ -163,7 +163,7 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 **Interfaces:**
 - Produces: `AgendaService.Entry` gagne `Long meetingId` en dernier champ et les sortes `MEETING`, `ABSENCE` ; `MeetingParticipantRepository.busy(String orgId, Collection<String> users, LocalDateTime from, LocalDateTime to): List<Object[]>` (`userId, start, end` ; réunion `PLANNED` ou `LIVE`, réponse différente de `DECLINED`)
 
-- [ ] **Step 1: Écrire les tests**
+- [x] **Step 1: Écrire les tests**
 
 ```java
 @Test void acceptedMeetingBlocksAppointment()       // 10 h-11 h ; rendez-vous 10 h 30 -> 409 "AGENDA_CONFLICT" ; 11 h -> 201
@@ -176,14 +176,16 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 @Test void existingAppointmentStillEditableUnderNewMeeting() // changer les notes d'un rendez-vous chevauché : 200
 ```
 
-- [ ] **Step 2: Lancer** `mvn test -Dtest=MeetingAgendaBackendE2ETest`. Attendu : échec.
-- [ ] **Step 3: Implémenter.** Dans `memberBusy`, deux `SELECT COUNT(*)` avec `org_id` explicite, comme pour `agenda_block`. Une absence couvre `[start_date 00:00, end_date + 1 jour 00:00[`. `AgendaService.between` rend `BUSY` quand `MeetingAccess.readable` est faux.
-- [ ] **Step 4: Relancer** avec `-Dtest='MeetingAgenda*,Agenda*,Appointment*,Visit*'`. Attendu : tout passe.
-- [ ] **Step 5: Commit** `feat(agenda): réunions et absences occupent le créneau`
+- [x] **Step 2: Lancer** `mvn test -Dtest=MeetingAgendaBackendE2ETest`. Attendu : échec.
+- [x] **Step 3: Implémenter.** Dans `memberBusy`, deux `SELECT COUNT(*)` avec `org_id` explicite, comme pour `agenda_block`. Une absence couvre `[start_date 00:00, end_date + 1 jour 00:00[`. `AgendaService.between` rend `BUSY` quand `MeetingAccess.readable` est faux.
+- [x] **Step 4: Relancer** avec `-Dtest='MeetingAgenda*,Agenda*,Appointment*,Visit*'`. Attendu : tout passe.
+- [x] **Step 5: Commit** `feat(agenda): réunions et absences occupent le créneau`
 
 ---
 
 ### Task 4: Écrans liste, absences, planification, détail (lot 2)
+
+> Fait. Écart : « Rejoindre avec un code » et « Réunion instantanée » passent au lot 4, avec la salle.
 
 **Files:**
 - Create: `services/meetings-api.service.ts`, `utils/meeting-view.ts`, `pages/reunions/meetings.component.ts`, `absences-tab.component.ts`, `meeting-form-dialog.component.ts`, `absence-form-dialog.component.ts`, `join-code-dialog.component.ts`, `meeting-lobby.component.ts` (sans caméra à ce stade)
@@ -194,12 +196,12 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 - Consumes: JSON des tâches 1 à 3
 - Produces: `MeetingsApiService` avec `list(view, page)`, `get(id)`, `create(r)`, `instant()`, `update(id, r)`, `cancel(id)`, `reply(id, reply)`, `join(code)`, `availability(start, end, except?)`, `absences(from, to)`, `declareAbsence(r)`, `removeAbsence(id)`, chacune en `Observable` ; types TypeScript du même nom que les records ; `MEETING_FEATURE = 'module.meeting'`
 
-- [ ] **Step 1: Écrire les tests** : l'onglet suit `?onglet=` et inversement ; états vide, chargement et erreur avec « Réessayer » ; sans `videoReady`, pas de « Rejoindre » ni de « Réunion instantanée », et l'avis « La visio n'est pas disponible » ; collègue `ABSENT` signalé et formulaire toujours envoyable ; erreur 400 affichée sous son champ, saisie gardée ; motif masqué affiché « Absent » ; l'invité voit « Décliner », l'hôte « Modifier » et « Annuler la réunion » ; menu visible pour un agent avec le module, absent sans le module et pour le comptable.
-- [ ] **Step 2: Lancer** `npx ng test --watch=false --include 'src/app/pages/reunions/**/*.spec.ts'`. Attendu : échec.
-- [ ] **Step 3: Implémenter** en reprenant la structure des stories « Pages/Atlas Meeting ». Entrée de menu `{ id: 'reunions', label: 'Atlas Meeting', route: '/pro/reunions', icon: 'video', hint: 'Réunions d’équipe, absences et comptes rendus' }`, après `agenda`. La disponibilité est redemandée 300 ms après un changement d'horaire ; une réponse en retard est ignorée. Agenda : clic sur une ligne `MEETING` → `/pro/reunions/:id`.
-- [ ] **Step 4: Relancer**, puis `npm run lint && npm run lint:ds-colors && npm run build`. Attendu : tout passe.
-- [ ] **Step 5: Vérifier à l'écran** (backend `dev,e2e-h2-mock`) en 1280 et 390 px, clair et sombre, comme manager puis agent.
-- [ ] **Step 6: Commit** `feat(reunions): écrans liste, absences et planification`
+- [x] **Step 1: Écrire les tests** : l'onglet suit `?onglet=` et inversement ; états vide, chargement et erreur avec « Réessayer » ; sans `videoReady`, pas de « Rejoindre » ni de « Réunion instantanée », et l'avis « La visio n'est pas disponible » ; collègue `ABSENT` signalé et formulaire toujours envoyable ; erreur 400 affichée sous son champ, saisie gardée ; motif masqué affiché « Absent » ; l'invité voit « Décliner », l'hôte « Modifier » et « Annuler la réunion » ; menu visible pour un agent avec le module, absent sans le module et pour le comptable.
+- [x] **Step 2: Lancer** `npx ng test --watch=false --include 'src/app/pages/reunions/**/*.spec.ts'`. Attendu : échec.
+- [x] **Step 3: Implémenter** en reprenant la structure des stories « Pages/Atlas Meeting ». Entrée de menu `{ id: 'reunions', label: 'Atlas Meeting', route: '/pro/reunions', icon: 'video', hint: 'Réunions d’équipe, absences et comptes rendus' }`, après `agenda`. La disponibilité est redemandée 300 ms après un changement d'horaire ; une réponse en retard est ignorée. Agenda : clic sur une ligne `MEETING` → `/pro/reunions/:id`.
+- [x] **Step 4: Relancer**, puis `npm run lint && npm run lint:ds-colors && npm run build`. Attendu : tout passe.
+- [x] **Step 5: Vérifier à l'écran** (backend `dev,e2e-h2-mock`) en 1280 et 390 px, clair et sombre, comme manager puis agent.
+- [x] **Step 6: Commit** `feat(reunions): écrans liste, absences et planification`
 
 ---
 

@@ -122,6 +122,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     slotDuration: '00:30:00',
     snapDuration: '00:15:00',
     allDaySlot: false,
+    // « Toute la journée » ne tient pas dans la colonne des heures.
+    allDayText: 'Jour',
     height: 'auto',
     editable: true,
     selectable: true,

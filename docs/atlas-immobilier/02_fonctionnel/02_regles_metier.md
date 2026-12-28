@@ -160,7 +160,7 @@ Les règles numérotées propres à un domaine sont dans sa spec ; elles ne sont
 | API publique et espace client | R-API-01, 02 ; R-ECL-01, 02 | `specs/SF-12_api_publique_portail_client.md` |
 | Socle des intégrations | R-INT-01 à 10 | `specs/SF-15_socle_integrations.md` |
 | Agenda Google et Outlook | R-AGD-01 à 05 | `specs/SF-16_agenda.md` |
-| Atlas Meeting (à construire) | R-MTG-01 à 11 | `specs/SF-32_atlas_meeting.md` |
+| Atlas Meeting (lots 1 et 2 faits) | R-MTG-01 à 11 | `specs/SF-32_atlas_meeting.md` |
 | E-mail Gmail et Outlook | R-MEL-01 à 07 | `specs/SF-17_email_gmail_outlook.md` |
 | Import des contacts | R-CTC-01 à 04 | `specs/SF-18_import_contacts.md` |
 | Fichiers Drive et OneDrive | R-FIC-01 à 03 | `specs/SF-19_fichiers_drive_onedrive.md` |

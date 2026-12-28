@@ -1,7 +1,7 @@
 # SF-32 Atlas Meeting : l'équipe planifie ses réunions, se voit en visio et garde les décisions, sans quitter Atlas
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Maquette, composants visuels et lot 1 (API des absences et des réunions) faits le 2026-12-28 ; aucun écran.  
+> **Statut** : Brouillon. Maquette, composants visuels, lot 1 (API) et lot 2 (écrans des réunions et des absences, agenda occupé) faits le 2026-12-28 ; ni visio ni compte rendu.  
 > **Source de vérité** : Oui (réunions d'équipe, absences des membres, salle de visio)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-28, commit `47c49a2`  
@@ -35,7 +35,7 @@ Les lots 1, 2 et 5 servent sans visio, pour une réunion au bureau.
 |---|---|---|
 | Hôte | `ADMIN`, `MANAGER` ou `AGENT` | Crée la réunion ; la modifie, l'annule et la termine |
 | Invité | `ADMIN`, `MANAGER` ou `AGENT` | Accepte ou décline, entre dans la salle, note décisions et actions |
-| Direction | `ADMIN`, `MANAGER` | A les droits de l'hôte sur les réunions de l'agence ; déclare les absences de l'équipe et lit leurs motifs |
+| Direction | `ADMIN`, `MANAGER` | A les droits de l'hôte sur les réunions de l'agence, sauf un manager sur celles de l'administrateur : il lit celles où il est invité, « Occupé » pour les autres (D-MTG-09) ; déclare les absences de l'équipe et lit leurs motifs |
 | Équipe Atlas | `SUPER_ADMIN` | Active le module pour une agence, voit si le serveur de visio est réglé |
 
 Le comptable, le propriétaire particulier, le visiteur du portail et l'accès support n'ont aucun accès.
@@ -135,7 +135,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 
 | ID | Exigence | Lot |
 |---|---|---|
-| EX-MTG-050 | Le module `module.meeting` doit être coupé par défaut ; coupé, ni menu, ni écran, ni API. | 1 |
+| EX-MTG-050 | Le module `module.meeting` doit être coupé par défaut ; coupé, ni menu, ni écran, ni API, et réunions et absences déjà saisies ne prennent plus de créneau. | 1 |
 | EX-MTG-051 | Aucune donnée ne doit être lisible depuis une autre agence, ni par un comptable, un propriétaire ou un accès support. | 1 |
 | EX-MTG-052 | Chaque écran doit respecter le design system et WCAG 2.1 AA, en clair et en sombre, de 390 à 1 280 px. | 2, 4, 5 |
 | EX-MTG-053 | La bibliothèque de visio ne doit se charger qu'en entrant dans une réunion. | 4 |
@@ -150,7 +150,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | R-MTG-04 | Une absence couvre des jours entiers, 60 jours au plus, 12 mois à l'avance au plus ; deux absences d'une même personne ne se chevauchent pas. | `AbsenceService`, sous le verrou de l'agence |
 | R-MTG-05 | Une absence passée ne se retire plus. | `AbsenceService` |
 | R-MTG-06 | Pour une demi-journée, le membre utilise un créneau personnel (R-RDV-09), qui reste privé. | Écran Absences |
-| R-MTG-07 | Le titre d'une réunion, l'ordre du jour et le compte rendu sont lus par les participants et la direction seulement. | `MeetingAccess` |
+| R-MTG-07 | Le titre d'une réunion, l'ordre du jour et le compte rendu sont lus par les participants et par qui gère l'agenda de l'hôte seulement (un manager ne gère pas celui de l'administrateur). | `MeetingAccess` |
 | R-MTG-08 | L'élément lié est gardé par sa sorte et son numéro. Son titre est relu à chaque affichage avec les droits du lecteur ; sinon « Élément hors de vos droits ». | `MeetingLinks` |
 | R-MTG-09 | Une réunion terminée ou annulée ne change plus d'horaire, de participants ni de statut. | `MeetingService` |
 | R-MTG-10 | Retirer un participant pendant la réunion le fait sortir de la salle. | `MeetingRoomService` |
@@ -315,4 +315,4 @@ Agences qui tiennent au moins une réunion par semaine ; part des réunions avec
 | D-MTG-06 | Durée de conservation des comptes rendus et des absences ? | Proposition : 24 mois après la réunion ou l'absence, comme les journaux | — | À décider, avec le juriste |
 | D-MTG-07 | Dans quel palier, à quel prix ? | Le serveur de visio a un coût fixe | — | À décider |
 | D-MTG-08 | Quand ? | Proposition : après le lancement de mars 2027 (CH-021) | — | À décider |
-| D-MTG-09 | Un manager lit-il une réunion de l'administrateur où il n'est pas invité ? | Oui dans cette version. L'agenda, lui, ne lui montre qu'« Occupé » (R-RDV-02) : à confirmer ou à aligner | — | À décider |
+| D-MTG-09 | Un manager lit-il une réunion de l'administrateur où il n'est pas invité ? | Non : « Occupé » partout, comme pour les rendez-vous (R-RDV-02). Invité, il la lit sans la modifier | 2026-12-28 | Décidé |
