@@ -17,12 +17,25 @@ class LlmProviderResolverTest {
     private static final String ORG = "ORG-A";
 
     @Mock LlmProviderConfigRepository repository;
+    @Mock com.example.backend.ai.AiSettings settings;
+
+    private LlmProviderResolver resolver() {
+        when(settings.of(ORG))
+                .thenReturn(
+                        new com.example.backend.ai.AiSettings.State(
+                                true,
+                                com.example.backend.ai.AiSettings.Region.STANDARD,
+                                false,
+                                java.util.Set.of(),
+                                null));
+        return new LlmProviderResolver(repository, settings);
+    }
 
     @Test
     void resolverPrefersAgencyThenPlatformThenEmpty() {
         LlmProviderConfig agency = row(LlmProvider.OPENAI, "sk-agency");
         LlmProviderConfig platform = row(LlmProvider.ANTHROPIC, "sk-platform");
-        LlmProviderResolver resolver = new LlmProviderResolver(repository);
+        LlmProviderResolver resolver = resolver();
 
         when(repository.findByOrgId(ORG)).thenReturn(Optional.of(agency));
         when(repository.findByOrgId(LlmProviderConfig.PLATFORM_ORG)).thenReturn(Optional.of(platform));
@@ -48,7 +61,7 @@ class LlmProviderResolverTest {
     @Test
     void agencyKeyFailureNeverFallsBack() {
         when(repository.findByOrgId(ORG)).thenReturn(Optional.of(row(LlmProvider.OPENAI, "sk-bad")));
-        assertThat(new LlmProviderResolver(repository).resolve(ORG))
+        assertThat(resolver().resolve(ORG))
                 .hasValueSatisfying(s -> {
                     assertThat(s.ownedByAgency()).isTrue();
                     assertThat(s.apiKey()).isEqualTo("sk-bad");

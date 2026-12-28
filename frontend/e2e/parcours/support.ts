@@ -112,6 +112,17 @@ export class Api {
 }
 
 /**
+ * Allume l'IA de l'agence du compte (annexe acceptée par son administrateur) : elle est coupée par
+ * défaut, et sans cela rien ne part vers le modèle.
+ */
+export async function allumerIa(apiPour: (qui: DemoAccount) => Api, compte: DemoAccount, files = false): Promise<void> {
+  const admin = { ...compte, sub: `${compte.orgId.toLowerCase()}-admin-ia`, roles: ['ADMIN'] } as DemoAccount;
+  await apiPour(admin).send('PUT', '/api/v1/integrations/llm/agency/settings', {
+    generative: true, region: 'STANDARD', files, fieldsOff: [], acceptAnnex: true,
+  });
+}
+
+/**
  * Première heure ouvrée libre dans l'agenda du compte (lundi au samedi, 9 h à 18 h), à partir
  * d'après-demain : un parcours rejoué ne retombe pas sur le rendez-vous du passage précédent.
  */

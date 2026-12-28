@@ -11,11 +11,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-import cerebras_client
-import claude_client
-import llm_override
-from assistant.turn import LlmUnavailable, engine
-from config import settings
+from llm import gateway
 
 TIMEOUT_SECONDS = 8
 MAX_TOKENS = 40
@@ -24,6 +20,7 @@ MAX_WORDS = 14
 SYSTEM = """Tu complètes la question qu'un agent immobilier tape dans l'assistant de son CRM (Atlas, au Maroc).
 Donne seulement la suite du texte, sans répéter ce qui est déjà tapé, en français, 14 mots au plus.
 Pas de nom de client, de prix, de date ou d'adresse que le texte ne contient pas déjà.
+Un repère comme [client 1] remplace un nom : garde-le tel quel.
 Si aucune suite utile ne vient, réponds par un texte vide."""
 
 
@@ -55,35 +52,15 @@ def clean(text: str, completion: str) -> str:
 
 
 async def run(req: CompleteRequest) -> CompleteResponse:
-    name = engine()
-    if name is None:
-        raise LlmUnavailable("aucun moteur")
+    """Moteur absent ou injoignable : :class:`gateway.LlmUnavailable`, jamais d'erreur à l'écran."""
     user = f"Page ouverte : {req.context}\n\nTexte tapé : {req.text}" if req.context else f"Texte tapé : {req.text}"
-    try:
-        if name == "anthropic":
-            client = claude_client._client(TIMEOUT_SECONDS)
-            resp = await client.messages.create(
-                model=claude_client.model_name(),
-                max_tokens=MAX_TOKENS,
-                system=SYSTEM,
-                messages=[{"role": "user", "content": user}],
-            )
-            raw = "".join(b.text for b in resp.content if b.type == "text")
-        else:
-            if name == "cerebras":
-                client = cerebras_client._client(TIMEOUT_SECONDS, 0)
-                model = cerebras_client.model_name()
-            else:
-                client = llm_override.openai_client(timeout=TIMEOUT_SECONDS, max_retries=0)
-                model = llm_override.openai_model(settings.openai_model)
-            resp = await client.chat.completions.create(
-                model=model,
-                max_completion_tokens=MAX_TOKENS,
-                messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
-            )
-            raw = resp.choices[0].message.content or ""
-    except LlmUnavailable:
-        raise
-    except Exception as exc:  # moteur injoignable : pas de suggestion, jamais d'erreur à l'écran
-        raise LlmUnavailable(llm_override.note_failure(exc)) from exc
-    return CompleteResponse(completion=clean(req.text, raw), engine=name)
+    question = [{"role": "user", "content": user}]
+    answer, name = await gateway.chat(
+        SYSTEM,
+        lambda: question,
+        lambda: [{"role": "system", "content": SYSTEM}, *question],
+        max_tokens=MAX_TOKENS,
+        timeout=TIMEOUT_SECONDS,
+        retries=0,
+    )
+    return CompleteResponse(completion=clean(req.text, answer.text or ""), engine=name)

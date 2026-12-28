@@ -153,6 +153,12 @@ public class PlatformSettingsStatus {
                         "ASSISTANT_QUOTA",
                         quota.stream().allMatch(k -> env.getProperty(k, Integer.class, 0) > 0),
                         quota));
+        // Sans texte d'annexe publié, aucune agence ne peut allumer l'IA (SF-27).
+        out.add(
+                new Setting(
+                        "AI_ANNEX",
+                        !env.getProperty("atlas.ai.annex-version", "").isBlank(),
+                        List.of("ATLAS_AI_ANNEX_VERSION")));
         return out;
     }
 }

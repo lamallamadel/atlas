@@ -519,6 +519,10 @@
         <app-dossier-client-space [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
       }
 
+      @if (activeTab === 'ia') {
+        <app-dossier-ai [dossierId]="dossier.id"></app-dossier-ai>
+      }
+
       @if (activeTab === 'facturation' && dossier) {
         <app-dossier-billing [dossierId]="dossier.id" [won]="dossier.status === DossierStatus.WON"></app-dossier-billing>
       }

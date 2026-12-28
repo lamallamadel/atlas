@@ -153,3 +153,8 @@ atlas:
 # Jetons fictifs autorisés pour ce profil (SecurityConfig.jwtDecoder) : sans émetteur réel
 # et sans ce réglage, l'application refuse de démarrer.
 atlas.security.mock-auth-enabled: true
+
+# Texte provisoire de l'annexe IA (SF-27).
+atlas.ai.annex-version: provisoire-2026-12
+# La file de l IA ne tourne que sur demande des tests.
+atlas.ai.queue.initial-delay-ms: 86400000

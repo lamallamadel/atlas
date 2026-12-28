@@ -65,15 +65,16 @@ class ModelTrainingServiceTest {
                                                         return response();
                                                     });
                                 });
+        com.example.backend.brain.BrainProperties brain =
+                new com.example.backend.brain.BrainProperties();
+        brain.getConversion().setBaseUrl("http://brain:8000");
+        brain.getConversion().setApiKey("cle");
         service =
                 new ModelTrainingService(
                         versions,
-                        builder,
                         learningData,
                         orgScope,
-                        new com.example.backend.learning.ConversionModelClient(
-                                builder, "http://ml:5000"),
-                        "http://ml:5000",
+                        new com.example.backend.learning.ConversionModelClient(builder, brain),
                         true);
     }
 
@@ -149,7 +150,7 @@ class ModelTrainingServiceTest {
 
         MLModelVersion saved = service.trainPlatformModel();
 
-        assertThat(sentUrl.get()).isEqualTo("http://ml:5000/api/v1/model/train");
+        assertThat(sentUrl.get()).isEqualTo("http://brain:8000/api/v1/model/train");
         JsonNode body = new ObjectMapper().readTree(sentBody.get());
         assertThat(body.get("org_id").asText()).isEqualTo("platform");
         assertThat(body.get("feature_version").asText()).isEqualTo("v2-h72");

@@ -3,6 +3,20 @@
 - Statut : branché le 2026-12-21, **coupé par défaut**
 - Choix : Claude Haiku 5.5 (Anthropic), décidé le 2026-12-21
 
+## Accord de l'agence d'abord (SF-27)
+
+Un fournisseur réglé ne suffit pas : rien ne part tant que l'administrateur de l'agence n'a pas allumé
+l'IA (*Paramètres → MCP et IA → IA de l'agence*). Le backend pose alors `X-LLM-Allowed` ; sans cet
+en-tête, le brain n'appelle aucun moteur, clés du serveur comprises (sauf `/api/llm/check`).
+
+| Variable du backend | Rôle |
+| --- | --- |
+| `ATLAS_AI_ANNEX_VERSION` | Version du texte de l'annexe IA. Vide : aucune agence ne peut allumer l'IA |
+
+Le fournisseur en Europe (Mistral, `https://api.eu.mistral.ai`) se règle à l'écran, dans
+`/plateforme/mcp`. La même page montre les appels par agence et par fonction. Cerebras réglé sur le
+serveur est refusé en production.
+
 ## Ce qu'il fait marcher
 
 | Fonction | Sans modèle | Avec Claude |
@@ -20,8 +34,8 @@
 L'ancien agent (`brain/agent`) n'est pas branché sur Claude. Les pièces jointes d'Atlas IA partent à
 Anthropic avec la question (même transfert que le reste, voir CNDP ci-dessous).
 
-Le code est dans `brain/claude_client.py`, appelé par `vision/providers.py`, `document/clauses.py`,
-`match/extract.py` et `match/pitch.py`. Les garde-fous existants ne changent pas : le backend vérifie
+Le choix du moteur, les délais et le repli sont dans `brain/llm/gateway.py`, seule entrée de toutes les
+fonctions ; les clients sont `claude.py`, `cerebras.py` et `mistral.py`. Les garde-fous existants ne changent pas : le backend vérifie
 les chiffres des clauses et des messages, et chaque critère doit citer le texte du client.
 
 ## Avant de l'allumer en production
@@ -61,7 +75,7 @@ un mois d'usage.
 ## Cerebras choisi à l'écran (SF-29)
 
 Cerebras est un choix de *Paramètres → MCP et IA → Fournisseur d'IA* (agence) et de `/plateforme/mcp`
-(défaut de la plateforme) : une clé et un modèle, sans adresse. Le brain passe par `cerebras_client.py`,
+(défaut de la plateforme) : une clé et un modèle, sans adresse. Le brain passe par `llm/cerebras.py`,
 qui adapte les schémas et envoie les photos en entier ; ne pas utiliser « Service compatible OpenAI »
 pour Cerebras. Les variables `CEREBRAS_*` ci-dessous ne comptent alors pas, sauf l'adresse et le nombre
 d'essais. Atlas IA lit les photos jointes si le modèle le peut, jamais les PDF. Avec `gpt-oss-120b`,
@@ -71,7 +85,7 @@ les photos ne sont pas analysées. Les données partent chez une société amér
 ## Cerebras, moteur du serveur pour le développement
 
 Compte Cerebras de développement (21 décembre 2026), API compatible OpenAI (`https://api.cerebras.ai/v1`),
-appelée par `brain/cerebras_client.py` avec le SDK `openai` déjà
+appelée par `brain/llm/cerebras.py` avec le SDK `openai` déjà
 présent. **Données fictives seulement** : Cerebras est une société américaine et ne publie pas où
 ses serveurs traitent les requêtes ni combien de temps il les garde.
 

@@ -44,7 +44,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * Chances de conclure (phase 5). Le {@code ml-service} est remplacé par un double : on vérifie la
+ * Chances de conclure (phase 5). Le {@code brain} est remplacé par un double : on vérifie la
  * barrière de qualité côté plateforme, la notation des dossiers observables, ce que voit l'agent
  * selon le mode de l'agence, et la mesure des notes face à l'issue réelle.
  */

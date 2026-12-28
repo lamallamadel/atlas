@@ -1,5 +1,6 @@
 package com.example.backend.llm;
 
+import com.example.backend.ai.AiSettings;
 import com.example.backend.service.WebhookTargets;
 import java.net.URI;
 import java.time.LocalDateTime;
@@ -34,30 +35,41 @@ public class LlmProviderService {
 
     private final LlmProviderConfigRepository repository;
     private final LlmProviderCheckClient checkClient;
+    private final AiSettings settings;
 
     public LlmProviderService(
-            LlmProviderConfigRepository repository, LlmProviderCheckClient checkClient) {
+            LlmProviderConfigRepository repository,
+            LlmProviderCheckClient checkClient,
+            AiSettings settings) {
         this.repository = repository;
         this.checkClient = checkClient;
+        this.settings = settings;
     }
 
     public Optional<LlmProviderView> current(String orgId) {
+        boolean platform = LlmProviderConfig.isPlatform(orgId);
         return repository
                 .findByOrgId(orgId)
-                .map(c -> view(c, !LlmProviderConfig.PLATFORM_ORG.equals(orgId)))
+                .map(c -> view(c, !platform))
                 .or(
                         () ->
-                                LlmProviderConfig.PLATFORM_ORG.equals(orgId)
+                                platform
                                         ? Optional.empty()
                                         : repository
-                                                .findByOrgId(LlmProviderConfig.PLATFORM_ORG)
+                                                .findByOrgId(
+                                                        LlmProviderConfig.platformOf(
+                                                                settings.of(orgId).region()))
                                                 .map(c -> view(c, false)));
     }
 
     /** Le test d'abord, hors transaction ; l'enregistrement seulement s'il réussit. */
     public LlmProviderView save(String orgId, String actor, SaveRequest req) {
         LlmSelection candidate = candidate(req);
-        boolean agency = !LlmProviderConfig.PLATFORM_ORG.equals(orgId);
+        boolean agency = !LlmProviderConfig.isPlatform(orgId);
+        if (LlmProviderConfig.PLATFORM_EUROPE.equals(orgId)
+                && candidate.provider() != LlmProvider.MISTRAL) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_EUROPE_PROVIDER");
+        }
         if (agency && !Boolean.TRUE.equals(req.transferAccepted())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LLM_TRANSFER_REQUIRED");
         }

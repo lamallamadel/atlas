@@ -63,3 +63,6 @@ atlas.security.mock-auth-enabled: true
 # Agences de test ORG-001 / ORG-002 (SeedDataLoader) offertes comme les DEMO- : jamais en lecture
 # seule à la fin de l'essai.
 atlas.billing.complimentary-org-prefixes: DEMO-,ORG-
+
+# Texte provisoire de l'annexe IA (SF-27) : permet d'allumer l'IA hors production.
+atlas.ai.annex-version: provisoire-2026-12

@@ -6,6 +6,7 @@ import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ConsentementType;
 import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.entity.enums.ReminderStrategy;
+import com.example.backend.learning.NoShowModel;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.AppointmentReminderMetricsRepository;
 import com.example.backend.util.TenantContext;
@@ -43,7 +44,7 @@ public class AppointmentReminderScheduler {
     private final ActivityService activityService;
     private final TemplateInterpolationService templateInterpolationService;
     private final ConversationStateManager conversationStateManager;
-    private final ModelTrainingService modelTrainingService;
+    private final NoShowModel noShowModel;
     private final AppointmentReminderMetricsService metricsService;
     private final AppointmentReminderMetricsRepository metricsRepository;
     private final WhatsAppTemplateService whatsAppTemplateService;
@@ -63,7 +64,7 @@ public class AppointmentReminderScheduler {
             ActivityService activityService,
             TemplateInterpolationService templateInterpolationService,
             ConversationStateManager conversationStateManager,
-            ModelTrainingService modelTrainingService,
+            NoShowModel noShowModel,
             AppointmentReminderMetricsService metricsService,
             AppointmentReminderMetricsRepository metricsRepository,
             WhatsAppTemplateService whatsAppTemplateService) {
@@ -72,7 +73,7 @@ public class AppointmentReminderScheduler {
         this.activityService = activityService;
         this.templateInterpolationService = templateInterpolationService;
         this.conversationStateManager = conversationStateManager;
-        this.modelTrainingService = modelTrainingService;
+        this.noShowModel = noShowModel;
         this.metricsService = metricsService;
         this.metricsRepository = metricsRepository;
         this.whatsAppTemplateService = whatsAppTemplateService;
@@ -700,45 +701,7 @@ public class AppointmentReminderScheduler {
     }
 
     private double predictNoShowProbability(AppointmentEntity appointment) {
-        try {
-            Map<String, Object> features = buildPredictionFeatures(appointment);
-            String orgId = appointment.getOrgId();
-            
-            return modelTrainingService.predictNoShowProbability(orgId, appointment.getId(), features);
-        } catch (Exception e) {
-            logger.error("Error predicting no-show probability for appointment {}: {}", 
-                    appointment.getId(), e.getMessage(), e);
-            return 0.3;
-        }
-    }
-
-    private Map<String, Object> buildPredictionFeatures(AppointmentEntity appointment) {
-        Map<String, Object> features = new HashMap<>();
-        
-        if (appointment.getDossier() == null) {
-            return features;
-        }
-
-        Long dossierId = appointment.getDossier().getId();
-        LocalDateTime now = LocalDateTime.now();
-
-        Long cancelledCount = appointmentRepository.countByDossierIdAndStatusAndStartTimeBefore(
-                dossierId, AppointmentStatus.CANCELLED, now);
-        features.put("previous_cancelled_count", cancelledCount != null ? cancelledCount : 0L);
-
-        Integer dossierScore = appointment.getDossier().getScore();
-        features.put("dossier_score", dossierScore != null ? dossierScore : 0);
-
-        Double averageResponseRate = metricsRepository.calculateAverageResponseRateForDossier(dossierId, now);
-        features.put("average_response_rate", averageResponseRate != null ? averageResponseRate : 0.0);
-
-        ReminderStrategy strategy = appointment.getReminderStrategy();
-        features.put("reminder_strategy", strategy != null ? strategy.name() : ReminderStrategy.STANDARD.name());
-
-        features.put("hours_until_appointment", 
-                java.time.Duration.between(now, appointment.getStartTime()).toHours());
-
-        return features;
+        return noShowModel.predict(appointment.getOrgId(), appointment.getId());
     }
 
     private void sendAggressiveReminder(AppointmentEntity appointment, double noShowProbability) {

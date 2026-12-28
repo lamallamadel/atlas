@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { fauxBrainAssistant } from './faux-brain-assistant';
-import { connecter, expect, sansViolationAxe, test } from './support';
+import { allumerIa, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 32 — Agent de l'agence PARC-WA (WhatsApp branché, seed db/e2e/V904) : Atlas IA sur
@@ -18,6 +18,7 @@ test('agent : relier son WhatsApp par code, puis questionner Atlas IA par WhatsA
       group: 'Parcours', label: ORG, sub: 'parc-wa-agent', name: 'Nadia Parcours', roles: ['AGENT'], orgId: ORG, email: 'nadia@parc-wa.test',
     } as never);
     const api = apiPour(agent);
+    await allumerIa(apiPour, agent);
     // Comme Meta : pas d'X-Org-Id, l'agence vient du numéro qui reçoit, et le corps est signé avec
     // la clé secrète de l'application (seed V904).
     const recu = (texte: string) => {

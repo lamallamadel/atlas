@@ -332,7 +332,7 @@ public class WorkflowValidationService {
         List<AppointmentEntity> appointments = dossier.getAppointments();
         return appointments != null
                 && appointments.stream()
-                        .anyMatch(a -> a.getStatus() != AppointmentStatus.CANCELLED);
+                        .anyMatch(a -> !AppointmentStatus.NOT_HELD.contains(a.getStatus()));
     }
 
     private boolean hasCompletedAppointment(Dossier dossier) {

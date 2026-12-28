@@ -4,6 +4,7 @@ export const LLM_PROVIDER_OPTIONS: { value: LlmProviderKind; label: string; desc
   { value: 'ANTHROPIC', label: 'Anthropic (Claude)', description: 'Votre clé de l’API Anthropic.' },
   { value: 'OPENAI', label: 'OpenAI', description: 'Votre clé de l’API OpenAI.' },
   { value: 'CEREBRAS', label: 'Cerebras', description: 'Votre clé de l’API Cerebras. Les réponses sont très rapides.' },
+  { value: 'MISTRAL', label: 'Mistral (Europe)', description: 'Votre clé de l’API Mistral, à son adresse européenne. Ne lit pas les PDF.' },
   {
     value: 'OPENAI_COMPATIBLE',
     label: 'Service compatible OpenAI',
@@ -14,6 +15,7 @@ export const LLM_PROVIDER_OPTIONS: { value: LlmProviderKind; label: string; desc
 /** Exemple affiché dans le champ « Modèle » ; vide si Atlas n'en connaît pas pour ce service. */
 const MODEL_EXAMPLES: Partial<Record<LlmProviderKind, string>> = {
   ANTHROPIC: 'ex : claude-sonnet-5-6',
+  MISTRAL: 'ex : mistral-large-latest',
   CEREBRAS: 'ex : qwen-3.8-27b',
 };
 
@@ -36,6 +38,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   LLM_CREDIT_EXHAUSTED: 'Ce compte n’a plus de crédit chez le fournisseur.',
   LLM_UNREACHABLE: 'Atlas n’arrive pas à joindre le fournisseur : la connexion a échoué avant l’essai de la clé. Rien n’a été enregistré, réessayez dans un instant.',
   LLM_UNAVAILABLE: 'Le fournisseur est en panne ou trop lent. Rien n’a été enregistré, réessayez plus tard.',
+  LLM_EUROPE_PROVIDER: 'La région Europe n’accepte que Mistral.',
   LLM_NOT_SELECTED: 'Aucun fournisseur n’est choisi.',
 };
 

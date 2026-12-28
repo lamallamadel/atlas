@@ -53,6 +53,7 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
     [AppointmentStatus.SCHEDULED]: 'Planifié',
     [AppointmentStatus.COMPLETED]: 'Terminé',
     [AppointmentStatus.CANCELLED]: 'Annulé',
+    [AppointmentStatus.NO_SHOW]: 'Client absent',
     CONFIRMED: 'Confirmé',
     RESCHEDULED: 'Reporté'
   };
@@ -216,6 +217,8 @@ export class CalendarListViewComponent implements OnInit, OnChanges, OnDestroy {
     switch (status) {
       case AppointmentStatus.COMPLETED:
         return 'success';
+      case AppointmentStatus.NO_SHOW:
+        return 'warning';
       case AppointmentStatus.CANCELLED:
         return 'archived';
       case AppointmentStatus.SCHEDULED:

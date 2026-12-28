@@ -84,6 +84,11 @@ public class SubscriptionGuard implements HandlerInterceptor {
         if ("DELETE".equals(method) && path.startsWith("/api/v1/integrations/mcp/")) {
             return false;
         }
+        // Couper l'IA de l'agence ; l'allumer reste une écriture.
+        if ("DELETE".equals(method)
+                && path.startsWith("/api/v1/integrations/llm/agency/settings")) {
+            return false;
+        }
         if (WRITING_EXCEPTIONS.stream().anyMatch(path::startsWith)) {
             return true;
         }

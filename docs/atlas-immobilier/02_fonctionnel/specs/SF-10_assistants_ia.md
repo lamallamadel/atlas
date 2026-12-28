@@ -14,7 +14,7 @@
 
 ## 1. En bref
 
-Les fonctions IA d'Atlas aident l'agent sans agir à sa place. Chacune produit une proposition (texte, score, suggestion) que l'agent lit, corrige et valide avant que quoi que ce soit parte chez un client ou modifie une annonce. Les calculs passent par le service `brain` (FastAPI) et, pour le score de conversion, par `ml-service`.
+Les fonctions IA d'Atlas aident l'agent sans agir à sa place. Chacune produit une proposition (texte, score, suggestion) que l'agent lit, corrige et valide avant que quoi que ce soit parte chez un client ou modifie une annonce. Les calculs passent par le service `brain` (FastAPI) ; le score de conversion y est aussi, dans `brain/conversion/`. Toute l'IA générative est coupée tant que l'administrateur de l'agence n'a pas accepté l'annexe IA (SF-27).
 
 Côté modèle de langage, quatre moteurs sont câblés dans le `brain` : Cerebras, Claude (Anthropic), OpenAI et Ollama. Tous sont coupés dans les valeurs par défaut du dépôt (`brain/config.py`, `infra/docker-compose.*.yml`) ; la mise en marche se fait dans l'environnement du serveur. Le moteur utilisé en développement est **Cerebras** (`CEREBRAS_ENABLED=true`, `CEREBRAS_API_KEY`, modèle `qwen-3.8-27b` par défaut). Une agence peut aussi choisir son propre fournisseur et sa clé (SF-29) : seul ce moteur sert alors, sans repli. La section 4 dit ce qui marche avec Cerebras allumé.
 
@@ -40,7 +40,7 @@ Côté modèle de langage, quatre moteurs sont câblés dans le `brain` : Cerebr
 | EX-IA-007 | Fraude sur une annonce | Donne un indice de risque | Modère | Livré |
 | EX-IA-008 | Clauses du compromis | Met en forme les clauses ; les montants sont recalculés et vérifiés par le code | Relit et produit le document | Livré (module `closing`). Avec Cerebras, modèle `CEREBRAS_CLAUSES_MODEL` s'il est posé, sinon `CEREBRAS_MODEL` |
 | EX-IA-009 | Prochaines actions | Règles toutes les 15 min, suggestions par dossier | Suit ou donne son avis | Livré, en observation par défaut |
-| EX-IA-010 | Score de conversion | Probabilité qu'un dossier aboutisse (ml-service, avec contrôle de qualité du modèle) | Priorise | Code livré, en observation par défaut. Aucun modèle entraîné : il faut des dossiers clos par agence (ADR 0006). Ne dépend pas de Cerebras |
+| EX-IA-010 | Score de conversion | Probabilité qu'un dossier aboutisse (`brain/conversion/`, avec contrôle de qualité du modèle) | Priorise | Code livré, en observation par défaut. Aucun modèle entraîné : il faut des dossiers clos par agence (ADR 0006). Ne dépend pas de Cerebras |
 | EX-IA-011 | Assistant conversationnel | Répond aux questions de l'agent sur ses données, propose des actions, suggère la suite d'une saisie | Valide chaque action proposée, agit lui-même | Livré : questions, actions proposées à valider (étape 2), tâches programmées, compétences (`/api/v1/assistant`, voir `03_technique/20_assistant_atlas_ia.md`). Avec le Cerebras du serveur, pièces jointes refusées |
 | EX-IA-012 | Score des prospects | Prédiction et tests A/B du modèle | Priorise | Partie à règles livrée ; prédiction apprise sans modèle entraîné. Ne dépend pas de Cerebras |
 
@@ -58,7 +58,7 @@ Côté modèle de langage, quatre moteurs sont câblés dans le `brain` : Cerebr
 | Clauses du compromis (EX-IA-008) | Marche | `gpt-oss-120b` possible, 5 requêtes par minute |
 | Assistant : questions, actions proposées, suite de saisie (EX-IA-011) | Marche | Pièces jointes refusées avec le Cerebras du serveur |
 | Appariement, doublons, fraude, prochaines actions (EX-IA-003, 004, 006, 007, 009) | Marche, sans modèle de langage | Règles et embeddings locaux |
-| Score de conversion (EX-IA-010) | Ne marche pas | Aucun modèle entraîné dans `ml-service` |
+| Score de conversion (EX-IA-010) | Ne marche pas | Aucun modèle entraîné |
 | Score appris des prospects (EX-IA-012) | Ne marche pas | Aucun modèle entraîné |
 
 Le code réserve le Cerebras du serveur aux données fictives : Cerebras ne publie pas où il traite les requêtes (loi 09-08, transfert hors du Maroc). Pour des données réelles d'agences, il faut un fournisseur dont le transfert est autorisé, ou le choix de l'agence (SF-29).
@@ -70,7 +70,7 @@ Le code réserve le Cerebras du serveur aux données fictives : Cerebras ne publ
 | R-IA-01 | Aucune proposition de l'IA ne part chez un client ni ne modifie une annonce sans action explicite de l'agent. |
 | R-IA-02 | Un montant ou une date dans un document n'est jamais pris tel que l'IA l'a écrit : le code le recalcule et le vérifie. |
 | R-IA-03 | Un module en observation calcule et journalise, mais n'affiche rien qui pousse l'agent à agir ; le passage en mode actif est un choix de l'agence. |
-| R-IA-04 | Le score de conversion n'est servi que si le modèle passe le contrôle de qualité d'ml-service (ADR 0006). |
+| R-IA-04 | Le score de conversion n'est servi que si le modèle passe le contrôle de qualité de `brain/conversion/` (ADR 0006). |
 | R-IA-05 | Les moteurs de langage externes (Cerebras, Claude, OpenAI) restent coupés dans les valeurs par défaut du dépôt ; ils s'allument par l'environnement du serveur ou par le choix de l'agence (SF-29). Le Cerebras du serveur ne reçoit que des données fictives. |
 
 ## 6. API

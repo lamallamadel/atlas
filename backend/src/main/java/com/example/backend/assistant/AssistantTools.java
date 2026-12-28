@@ -1,6 +1,9 @@
 package com.example.backend.assistant;
 
 import com.example.backend.agenda.AgendaService;
+import com.example.backend.ai.AiField;
+import com.example.backend.ai.AiFieldFilter;
+import com.example.backend.ai.AiSettings;
 import com.example.backend.assistant.AssistantBrainClient.Tool;
 import com.example.backend.dto.ActivityResponse;
 import com.example.backend.dto.AnnonceResponse;
@@ -28,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -74,6 +78,7 @@ public class AssistantTools {
     private final ReportingService reporting;
     private final AssistantWorkQueries work;
     private final com.example.backend.service.DossierMatchingService matching;
+    private final AiSettings ai;
 
     public AssistantTools(
             DossierService dossiers,
@@ -83,7 +88,8 @@ public class AssistantTools {
             ActivityService activities,
             ReportingService reporting,
             AssistantWorkQueries work,
-            com.example.backend.service.DossierMatchingService matching) {
+            com.example.backend.service.DossierMatchingService matching,
+            AiSettings ai) {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.appointments = appointments;
@@ -92,13 +98,19 @@ public class AssistantTools {
         this.reporting = reporting;
         this.work = work;
         this.matching = matching;
+        this.ai = ai;
     }
 
     /**
      * Outils permis à l'utilisateur connecté : les chiffres de l'agence pour manager et
-     * administrateur.
+     * administrateur. Un outil dont l'agence a coupé le champ n'est pas offert.
      */
     public List<Tool> available() {
+        Set<AiField> off = ai.fieldsOff();
+        return all().stream().filter(t -> AiFieldFilter.offers(t.name(), off)).toList();
+    }
+
+    private List<Tool> all() {
         List<Tool> tools = new ArrayList<>();
         tools.add(
                 tool(
@@ -186,8 +198,15 @@ public class AssistantTools {
         return tools;
     }
 
-    /** Exécute un outil ; le résultat part au modèle tel quel. */
+    /**
+     * Exécute un outil. Seul point de sortie des données lues par une IA (Atlas IA, Claude,
+     * ChatGPT) : les champs coupés par l'agence en sont retirés ici.
+     */
     public Object run(String name, Map<String, Object> input) {
+        return AiFieldFilter.keep(read(name, input), ai.fieldsOff());
+    }
+
+    Object read(String name, Map<String, Object> input) {
         Map<String, Object> in = input != null ? input : Map.of();
         if (available().stream().noneMatch(t -> t.name().equals(name))) {
             return error("Outil non disponible pour cet utilisateur.");

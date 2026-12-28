@@ -1,6 +1,6 @@
 # ADR 0014 — Le modèle de conversion rejoint brain, ml-service est retiré
 
-- Statut : **accepté**
+- Statut : **accepté**, appliqué le 2026-12-28 (retrait immédiat, voir la fin)
 - Date : 2026-12-21
 - Décideur : Adel
 - Origine : spec SF-27 (amélioration de l'IA), décision D1
@@ -44,4 +44,8 @@ Option B, en janvier 2027 : un module `brain/conversion/` reprend le registre, l
 
 ## Références
 
-ADR 0006, ADR 0009, `docs/atlas-immobilier/02_fonctionnel/specs/SF-27_amelioration_ia.md`, `ml-service/README.md`
+ADR 0006, ADR 0009, `docs/atlas-immobilier/02_fonctionnel/specs/SF-27_amelioration_ia.md`
+
+## Mise en œuvre (2026-12-28)
+
+Adel a choisi de supprimer `ml-service` tout de suite, sans période de transition : aucun modèle n'avait été entraîné et Atlas n'était en service nulle part. Le retour arrière et le retrait différé décrits plus haut ne s'appliquent donc pas ; le code reste dans l'historique git.

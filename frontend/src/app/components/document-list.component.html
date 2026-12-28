@@ -69,18 +69,11 @@
                   <ds-switch label="Visible par le client" [checked]="!!document.sharedWithClient" [disabled]="sharing === document.id" (checkedChange)="toggleShared(document, $event)"></ds-switch>
                 </div>
 
-                @if (document.category || getAiStatusText(document.contentType)) {
+                @if (document.category) {
                   <div class="document-tags" style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ds-divider);">
-                    @if (document.category) {
-                      <ds-badge [status]="getCategoryBadgeStatus(document.category)" [showDot]="false" size="sm">
-                        {{ getCategoryLabel(document.category) }}
-                      </ds-badge>
-                    }
-                    @if (getAiStatusText(document.contentType)) {
-                      <ds-badge [status]="getAiStatusBadgeStatus(document.contentType)" [showDot]="true" size="sm" [attr.title]="documentAiAnalysisHint">
-                        IA Atlas: {{ getAiStatusText(document.contentType) }}
-                      </ds-badge>
-                    }
+                    <ds-badge [status]="getCategoryBadgeStatus(document.category)" [showDot]="false" size="sm">
+                      {{ getCategoryLabel(document.category) }}
+                    </ds-badge>
                   </div>
                 }
               </div>

@@ -8,12 +8,12 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-import claude_client
-import llm_override
+from llm import claude as claude_client
+from llm import override as llm_override
 from config import settings
 from main import app
 
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 SECRET = "sk-ant-SECRET-VALUE-987654"
 
 

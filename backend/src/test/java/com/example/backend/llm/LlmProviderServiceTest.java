@@ -27,7 +27,8 @@ class LlmProviderServiceTest {
     @Mock LlmProviderCheckClient checkClient;
 
     private LlmProviderService service() {
-        return new LlmProviderService(repository, checkClient);
+        return new LlmProviderService(
+                repository, checkClient, org.mockito.Mockito.mock(com.example.backend.ai.AiSettings.class));
     }
 
     @Test

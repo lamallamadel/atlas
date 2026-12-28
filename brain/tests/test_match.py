@@ -5,7 +5,7 @@ from main import app, settings
 from match.engine import Bien, Criteria, exclusion_reason, match, score_bien
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 
 
 def bien(**kw) -> Bien:

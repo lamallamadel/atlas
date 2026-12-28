@@ -216,6 +216,23 @@ public class DayListService {
         return new DayList(replies.items(), counts, unanswered, tasks, silent, appointments);
     }
 
+    /** Clients de l'agence sans nouvelles depuis {@value #SILENT_DAYS} jours, sans suite prévue. */
+    @Transactional(readOnly = true)
+    public List<Dossier> silentClients(String org, LocalDateTime now, int max) {
+        return queries.silent(
+                org,
+                "",
+                OPEN,
+                DossierStatus.NEW,
+                CONTACT,
+                MessageDirection.OUTBOUND,
+                AppointmentStatus.PLANNED,
+                TODO,
+                now.minusDays(SILENT_DAYS),
+                now,
+                PageRequest.of(0, max));
+    }
+
     private static ClientLine client(Dossier d, LocalDateTime since) {
         return new ClientLine(
                 d.getId(),

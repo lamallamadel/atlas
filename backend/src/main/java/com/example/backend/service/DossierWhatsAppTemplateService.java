@@ -373,7 +373,7 @@ public class DossierWhatsAppTemplateService {
                         .filter(a -> a.getEndTime() != null && a.getEndTime().isBefore(now))
                         .filter(
                                 a ->
-                                        a.getStatus() != AppointmentStatus.CANCELLED
+                                        !AppointmentStatus.NOT_HELD.contains(a.getStatus())
                                                 && a.getStatus() != AppointmentStatus.RESCHEDULED)
                         .sorted(Comparator.comparing(AppointmentEntity::getStartTime).reversed())
                         .toList();

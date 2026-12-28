@@ -18,6 +18,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from llm import gateway
 from match.extract import redact
 
 logger = logging.getLogger("match-service")
@@ -275,14 +276,13 @@ def reply_prompt(message: str, titre: str | None) -> str:
 
 
 async def _llm_intent(message: str, titre: str | None) -> tuple[str, str, str] | None:
-    from match.extract import _llm_engines  # noqa: PLC0415
-    from match.pitch import _call_json  # noqa: PLC0415
-
-    for engine in _llm_engines():
-        data = await _call_json(engine, reply_prompt(message, titre), REPLY_SCHEMA, "reponse")
-        if data:
-            return data.get("intention", "AUTRE"), data.get("citation", ""), engine
-    return None
+    try:
+        data, engine = await gateway.json_answer(
+            reply_prompt(message, titre), REPLY_SCHEMA, "reponse", temperature=0.4
+        )
+    except gateway.LlmUnavailable:
+        return None
+    return data.get("intention", "AUTRE"), data.get("citation", ""), engine
 
 
 async def analyse_reply(req: ReponseRequest) -> ReponseResponse:

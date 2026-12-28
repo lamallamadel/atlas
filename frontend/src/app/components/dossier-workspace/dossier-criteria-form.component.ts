@@ -1,8 +1,10 @@
+import { EVIDENCE_LEVELS } from '../../utils/ai-view';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { ListingMapComponent, MapPoint } from '../listing-map/listing-map.component';
 import { FormsModule } from '@angular/forms';
 import {
   DsBadgeStatus,
+  DsBadgeComponent,
   DsButtonComponent,
   DsFilterChipComponent,
   DsInputComponent,
@@ -13,6 +15,7 @@ import {
 } from '../../design-system';
 import {
   CriteriaSuggestion,
+  EvidenceLevel,
   DossierMatchingApiService,
   DossierSearchCriteria,
 } from '../../services/dossier-matching-api.service';
@@ -177,6 +180,7 @@ export interface SuggestionLine {
   label: string;
   value: string;
   evidence: string | null;
+  level: EvidenceLevel | null;
 }
 
 /** Lignes lisibles d'une suggestion (champ, valeur, citation du client). */
@@ -185,7 +189,7 @@ export function suggestionLines(s: CriteriaSuggestion): SuggestionLine[] {
   const c = s.suggestion;
   const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
   const push = (field: string, value: string | null) => {
-    if (value) out.push({ field, label: FIELD_LABELS[field], value, evidence: s.evidence[field] ?? null });
+    if (value) out.push({ field, label: FIELD_LABELS[field], value, evidence: s.evidence[field] ?? null, level: s.levels?.[field] ?? null });
   };
   push('transactionTypes', c.transactionTypes?.map((v) => optionLabel(TRANSACTION_OPTIONS, v)).join(', ') || null);
   push('categories', c.categories?.map((v) => optionLabel(CATEGORY_OPTIONS, v)).join(', ') || null);
@@ -286,6 +290,7 @@ export function projectSummary(c: DossierSearchCriteria): { label: string; value
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    DsBadgeComponent,
     DsButtonComponent,
     DsFilterChipComponent,
     DsInputComponent,
@@ -299,6 +304,8 @@ export function projectSummary(c: DossierSearchCriteria): { label: string; value
 })
 export class DossierCriteriaFormComponent implements OnInit {
   readonly dossierId = input.required<number>();
+  /** Lecture déjà faite par Atlas (onglet « IA »), reprise à l'ouverture. */
+  readonly prefill = input<CriteriaSuggestion | null>(null);
   readonly saved = output<DossierSearchCriteria>();
 
   private readonly api = inject(DossierMatchingApiService);
@@ -340,15 +347,17 @@ export class DossierCriteriaFormComponent implements OnInit {
     return s ? suggestionLines(s) : [];
   });
 
+  /** Champs de la suggestion déjà dans le formulaire. */
+  readonly added = signal<string[]>([]);
+  readonly pendingLines = computed(() => this.suggestionLines().filter((l) => !this.added().includes(l.field)));
+  readonly levels = EVIDENCE_LEVELS;
+
   suggest(): void {
     this.suggesting.set(true);
     this.api.suggestCriteria(this.dossierId()).subscribe({
       next: (s) => {
         this.suggesting.set(false);
-        this.suggestion.set(s);
-        if (!suggestionLines(s).length) {
-          this.toast.info('Aucun critère clair trouvé dans les notes et messages du client');
-        }
+        this.receive(s);
       },
       error: (err) => {
         this.suggesting.set(false);
@@ -364,9 +373,33 @@ export class DossierCriteriaFormComponent implements OnInit {
   applySuggestion(): void {
     const s = this.suggestion();
     if (!s) return;
-    this.form = mergeSuggestion(this.form, s.suggestion);
+    this.form = mergeSuggestion(this.form, this.only(s, this.pendingLines().map((l) => l.field)));
     this.suggestion.set(null);
     this.toast.success('Critères ajoutés au formulaire : vérifiez-les puis enregistrez');
+  }
+
+  /** Vérifié : dans le formulaire tout de suite. Le reste attend l'agent, ligne par ligne. */
+  private receive(s: CriteriaSuggestion): void {
+    const lines = suggestionLines(s);
+    this.suggestion.set(s);
+    if (!lines.length) {
+      this.toast.info('Aucun critère clair trouvé dans les notes et messages du client');
+      return;
+    }
+    const verified = lines.filter((l) => l.level === 'VERIFIED').map((l) => l.field);
+    this.form = mergeSuggestion(this.form, this.only(s, verified));
+    this.added.set(verified);
+  }
+
+  private only(s: CriteriaSuggestion, fields: string[]): Partial<DossierSearchCriteria> {
+    return Object.fromEntries(Object.entries(s.suggestion).filter(([k]) => fields.includes(k)));
+  }
+
+  addField(field: string): void {
+    const s = this.suggestion();
+    if (!s) return;
+    this.form = mergeSuggestion(this.form, this.only(s, [field]));
+    this.added.update((a) => [...a, field]);
   }
 
   dismissSuggestion(): void {
@@ -380,6 +413,8 @@ export class DossierCriteriaFormComponent implements OnInit {
         if (c) {
           this.form = criteriaToForm(c);
         }
+        const read = this.prefill();
+        if (read) this.receive(read);
       },
       error: () => {
         this.loadingCriteria.set(false);

@@ -22,16 +22,24 @@
                 <dt>{{ l.label }}</dt>
                 <dd>
                   <strong>{{ l.value }}</strong>
+                  @if (l.level; as lv) { <ds-badge size="sm" [status]="levels[lv].badge">{{ levels[lv].label }}</ds-badge> }
                   @if (l.evidence) { <q class="dm__quote">{{ l.evidence }}</q> }
+                  @if (added().includes(l.field)) {
+                    <span class="dm__muted">Dans le formulaire</span>
+                  } @else {
+                    <ds-button variant="ghost" size="sm" [ariaLabel]="'Ajouter : ' + l.label" (dsClick)="addField(l.field)">Ajouter</ds-button>
+                  }
                 </dd>
               </div>
             }
           </dl>
           <div class="dm__suggestion-actions">
-            <ds-button variant="ghost" size="sm" (dsClick)="dismissSuggestion()">Ignorer</ds-button>
-            <ds-button variant="marine" size="sm" (dsClick)="applySuggestion()" data-testid="dm-apply-suggestion">
-              Appliquer au formulaire
-            </ds-button>
+            <ds-button variant="ghost" size="sm" (dsClick)="dismissSuggestion()">{{ pendingLines().length ? 'Ignorer' : 'Fermer' }}</ds-button>
+            @if (pendingLines().length) {
+              <ds-button variant="marine" size="sm" (dsClick)="applySuggestion()" data-testid="dm-apply-suggestion">
+                Appliquer au formulaire
+              </ds-button>
+            }
           </div>
         </section>
       }

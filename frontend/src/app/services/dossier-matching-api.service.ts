@@ -64,11 +64,15 @@ export interface PitchReadiness {
   missing: string[];
 }
 
+/** Vérifié : dit par le client et retrouvé par les règles ; seul niveau qui remplit le formulaire. */
+export type EvidenceLevel = 'VERIFIED' | 'LIKELY' | 'POSSIBLE';
+
 export interface CriteriaSuggestion {
   /** Seuls les champs justifiés par une citation du client sont renseignés. */
   suggestion: Partial<DossierSearchCriteria>;
   /** Citation du client pour chaque champ suggéré. */
   evidence: Record<string, string>;
+  levels?: Record<string, EvidenceLevel>;
   /** openai, ollama ou regles (sans IA). */
   engine: string;
   notesUsed: number;

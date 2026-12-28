@@ -4,10 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from assistant import complete, turn
+from llm import claude as claude_client
 from main import app, settings
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +41,7 @@ def test_suite_courte_sans_outils_ni_donnees(monkeypatch):
     fake = FakeAnthropic(' « dois-je relancer cette semaine ? »')
     monkeypatch.setattr(settings, "anthropic_enabled", True)
     monkeypatch.setattr(settings, "anthropic_api_key", "k")
-    monkeypatch.setattr(turn.claude_client, "_client", lambda timeout: fake)
+    monkeypatch.setattr(claude_client, "_client", lambda timeout: fake)
     r = client.post("/api/assistant/complete", headers=HEADERS,
                     json={"text": "Quels clients", "context": "Page ouverte : le dossier 12"})
     assert r.status_code == 200

@@ -75,6 +75,8 @@ export class AnnoncePitchComposerComponent implements OnInit, OnDestroy {
   readonly match = input.required<BuyerMatch>();
   /** Proposition du bien, ou relance (répond au client ou relance un silence). */
   readonly purpose = input<PitchPurpose>('PITCH');
+  /** Texte déjà rédigé par Atlas (onglet « IA ») : les contrôles sont faits, rien n'est rédigé à nouveau. */
+  readonly prepared = input<string | null>(null);
   readonly sent = output<PitchSendResult>();
   readonly closed = output<void>();
 
@@ -122,16 +124,16 @@ export class AnnoncePitchComposerComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const previous = this.match().pitchChannel;
     if (previous) this.channel = previous;
-    this.loadDraft();
+    this.loadDraft(this.prepared());
   }
 
-  loadDraft(): void {
+  loadDraft(prepared: string | null = null): void {
     this.loading.set(true);
     this.loadError.set(false);
-    this.api.draftPitch(this.annonceId(), this.match().id, this.language, this.channel, this.purpose()).subscribe({
+    this.api.draftPitch(this.annonceId(), this.match().id, this.language, this.channel, this.purpose(), !prepared).subscribe({
       next: (d) => {
         this.draft.set(d);
-        this.message.set(d.message);
+        this.message.set(prepared || d.message);
         const photos = d.photos ?? [];
         this.selectedPhotos.set(photos.filter((p) => p.suggested).map((p) => p.mediaId).slice(0, MAX_PITCH_PHOTOS));
         this.loadThumbnails(photos);

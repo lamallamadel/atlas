@@ -1,5 +1,6 @@
 package com.example.backend.mcp;
 
+import com.example.backend.ai.PersonalData;
 import com.example.backend.assistant.AssistantTools;
 import com.example.backend.oauthapps.OAuthScope;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -13,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,19 +28,6 @@ public class AgencyToolset {
     record Reading(OAuthScope scope, String title) {}
 
     static final Map<String, Reading> READINGS = readings();
-
-    private static final Pattern EMAIL =
-            Pattern.compile("[\\p{Alnum}._%+-]+@[\\p{Alnum}.-]+\\.\\p{Alpha}{2,}");
-
-    /**
-     * Numéro international (« + », « 00 » ou 212 sans rien, comme dans un lien WhatsApp), ou
-     * national marocain ou français à dix chiffres.
-     */
-    private static final Pattern PHONE =
-            Pattern.compile(
-                    "(?<!\\d)(?:(?:\\+|00)\\d(?:[\\s.()-]{0,3}\\d){7,13}"
-                            + "|212[\\s.()-]{0,3}(?:0[\\s.()-]{0,3})?[5-7](?:[\\s.-]{0,3}\\d){8}"
-                            + "|0[1-9](?:[\\s.-]{0,3}\\d){8})(?!\\d)");
 
     private final AssistantTools reads;
     private final AgencyActions actions;
@@ -152,7 +139,6 @@ public class AgencyToolset {
     }
 
     static String masked(String text) {
-        return PHONE.matcher(EMAIL.matcher(text).replaceAll("[e-mail masqué]"))
-                .replaceAll("[téléphone masqué]");
+        return PersonalData.masked(text);
     }
 }

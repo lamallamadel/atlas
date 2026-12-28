@@ -37,4 +37,20 @@ public class LlmPlatformController {
     public LlmProviderView save(@RequestBody LlmProviderService.SaveRequest body) {
         return service.save(LlmProviderConfig.PLATFORM_ORG, LlmProviderController.actor(), body);
     }
+
+    /** Fournisseur des agences qui ont choisi l'Europe (SF-27, A15) : Mistral seulement. */
+    @GetMapping("/europe")
+    public ResponseEntity<LlmProviderView> europe() {
+        return service
+                .current(LlmProviderConfig.PLATFORM_EUROPE)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/europe")
+    @PlatformAction(value = "LLM_PLATFORM_SET", org = "'PLATFORM-EU'")
+    public LlmProviderView saveEurope(@RequestBody LlmProviderService.SaveRequest body) {
+        return service.save(
+                LlmProviderConfig.PLATFORM_EUROPE, LlmProviderController.actor(), body);
+    }
 }

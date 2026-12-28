@@ -207,12 +207,19 @@ services:
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
       ANTHROPIC_VISION_MODEL: ${ANTHROPIC_VISION_MODEL:-}
       ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-low}
+      BRAIN_ENV: development
       CEREBRAS_ENABLED: ${CEREBRAS_ENABLED:-false}
       CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
       CEREBRAS_MODEL: ${CEREBRAS_MODEL:-qwen-3.8-27b}
       CEREBRAS_VISION_MODEL: ${CEREBRAS_VISION_MODEL:-}
       CEREBRAS_CLAUSES_MODEL: ${CEREBRAS_CLAUSES_MODEL:-}
       CEREBRAS_REASONING_EFFORT: ${CEREBRAS_REASONING_EFFORT:-}
+      # Modèle gagné / perdu des dossiers (ADR 0014)
+      MODEL_PATH: /app/models
+      ML_MIN_SAMPLES: ${ML_MIN_SAMPLES:-300}
+      ML_MIN_PER_CLASS: ${ML_MIN_PER_CLASS:-30}
+    volumes:
+      - ml_models:/app/models
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
       interval: 15s
@@ -272,6 +279,7 @@ services:
       BRAIN_ASSISTANT_URL: http://brain:8000
       BRAIN_DOCUMENT_URL: http://brain:8000
       BRAIN_VISION_URL: http://brain:8000
+      BRAIN_CONVERSION_URL: http://brain:8000
       BRAIN_API_KEY: local-dev
 
       # Keycloak réel : jetons validés (signature, émetteur), jetons fictifs refusés.
@@ -389,6 +397,7 @@ services:
     profiles: [ "llama" ]
 
 volumes:
+  ml_models:
   postgres_data:
   redis_data:
   backend_logs:

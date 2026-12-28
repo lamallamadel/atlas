@@ -41,8 +41,10 @@ public class LogRetention {
                     new Journal("audit_event", "created_at", false),
                     new Journal("notification", "created_at", false),
                     new Journal("outbound_attempt", "created_at", false),
+                    new Journal("agent_task", "created_at", false),
                     new Journal("webhook_delivery", "created_at", false),
-                    new Journal("api_usage", "usage_date", true));
+                    new Journal("api_usage", "usage_date", true),
+                    new Journal("ai_call_log", "created_at", false));
 
     static final List<Journal> CLIENT_MESSAGES =
             List.of(

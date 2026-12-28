@@ -6,7 +6,9 @@ import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 export enum AppointmentStatus {
   SCHEDULED = 'SCHEDULED',
   COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED'
+  CANCELLED = 'CANCELLED',
+  /** Le client n'est pas venu. */
+  NO_SHOW = 'NO_SHOW'
 }
 
 export interface AppointmentCreateRequest {

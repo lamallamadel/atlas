@@ -23,7 +23,7 @@ const ICON: Record<ActivityCategory, string> = { msg: 'mail', call: 'phone', vis
 const TITLE: Record<string, string> = {
   NOTE: 'Note', STATUS_CHANGE: 'Étape', MESSAGE_SENT: 'Message envoyé', MESSAGE_FAILED: 'Message non envoyé', MESSAGE_RECEIVED: 'Message reçu',
   CONVERSATION_STARTED: 'Conversation ouverte', CONVERSATION_REPLY: 'Réponse du client', CALL_LOGGED: 'Appel',
-  APPOINTMENT_CREATED: 'Rendez-vous créé', APPOINTMENT_SCHEDULED: 'Rendez-vous créé', APPOINTMENT_COMPLETED: 'Rendez-vous terminé',
+  APPOINTMENT_CREATED: 'Rendez-vous créé', APPOINTMENT_SCHEDULED: 'Rendez-vous créé', APPOINTMENT_COMPLETED: 'Rendez-vous terminé', APPOINTMENT_NO_SHOW: 'Client absent au rendez-vous',
   APPOINTMENT_CONFIRMED: 'Rendez-vous confirmé par le client', APPOINTMENT_CANCELLED_BY_CLIENT: 'Rendez-vous annulé par le client',
   APPOINTMENT_RESCHEDULED_BY_CLIENT: 'Report demandé par le client', ASSIGNMENT_CHANGED: 'Agent du dossier',
   CONSENT_GRANTED: 'Accord donné', CONSENT_REVOKED: 'Accord retiré', CONSENT_RENEWED: 'Accord renouvelé',

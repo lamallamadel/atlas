@@ -1,5 +1,6 @@
 package com.example.backend.assistant;
 
+import com.example.backend.ai.NameMask;
 import com.example.backend.assistant.AssistantService.ConversationDetail;
 import com.example.backend.assistant.AssistantService.ConversationView;
 import com.example.backend.assistant.AssistantService.PageContext;
@@ -91,11 +92,15 @@ public class AssistantController {
             @RequestParam @Size(max = 500) String text,
             @RequestParam(required = false) String pageType,
             @RequestParam(required = false) Long pageId) {
+        NameMask mask = NameMask.numbered();
         String label =
                 pageType == null || pageId == null
                         ? null
-                        : assistant.pageLabelFor(new PageContext(pageType, pageId)).orElse(null);
-        return suggest.suggest(text.length() > 500 ? text.substring(0, 500) : text, label);
+                        : assistant
+                                .pageLabelFor(new PageContext(pageType, pageId), mask)
+                                .orElse(null);
+        return suggest.suggest(
+                text.length() > 500 ? text.substring(0, 500) : text, label, mask);
     }
 
     public record ScheduleSwitch(

@@ -5,10 +5,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from assistant import turn
+from llm import claude as claude_client
 from main import app, settings
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 TOOLS = [{"name": "chercher_dossiers", "description": "Chercher des dossiers",
           "input_schema": {"type": "object", "properties": {"texte": {"type": "string"}}}}]
 
@@ -47,7 +48,7 @@ class FakeAnthropic:
 def anthropic_on(monkeypatch, fake):
     monkeypatch.setattr(settings, "anthropic_enabled", True)
     monkeypatch.setattr(settings, "anthropic_api_key", "k")
-    monkeypatch.setattr(turn.claude_client, "_client", lambda timeout: fake)
+    monkeypatch.setattr(claude_client, "_client", lambda timeout: fake)
 
 
 def test_claude_demande_un_outil(monkeypatch):

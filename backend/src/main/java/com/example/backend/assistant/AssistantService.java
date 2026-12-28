@@ -1,5 +1,9 @@
 package com.example.backend.assistant;
 
+import com.example.backend.ai.AiField;
+import com.example.backend.ai.AiSettings;
+import com.example.backend.ai.KnownNames;
+import com.example.backend.ai.NameMask;
 import com.example.backend.assistant.AssistantBrainClient.Message;
 import com.example.backend.assistant.AssistantBrainClient.Tool;
 import com.example.backend.assistant.AssistantBrainClient.ToolCall;
@@ -76,6 +80,8 @@ public class AssistantService {
     private final DossierService dossiers;
     private final AnnonceService annonces;
     private final TransactionTemplate tx;
+    private final AiSettings ai;
+    private final KnownNames knownNames;
     private final ObjectMapper json = new ObjectMapper();
 
     public AssistantService(
@@ -88,7 +94,9 @@ public class AssistantService {
             AssistantSettings settings,
             DossierService dossiers,
             AnnonceService annonces,
-            TransactionTemplate tx) {
+            TransactionTemplate tx,
+            AiSettings ai,
+            KnownNames knownNames) {
         this.conversations = conversations;
         this.messages = messages;
         this.brain = brain;
@@ -99,6 +107,8 @@ public class AssistantService {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.tx = tx;
+        this.ai = ai;
+        this.knownNames = knownNames;
     }
 
     public List<ConversationView> list(String q) {
@@ -158,23 +168,37 @@ public class AssistantService {
             PageContext page,
             List<Mention> mentions,
             List<AssistantAttachments.Incoming> files) {
+        requireAi(files != null && !files.isEmpty());
         List<AssistantAttachments.Checked> attached = AssistantAttachments.check(files);
         String question = text.trim();
-        List<Message> transcript = new ArrayList<>();
+        // Les noms et coordonnées restent chez Atlas : le modèle ne voit que des repères.
+        NameMask mask = NameMask.numbered();
+        List<Message> clear = new ArrayList<>();
         if (conversationId != null) {
             List<AssistantMessage> past =
                     messages.findByConversationIdOrderByIdAsc(own(conversationId).getId());
             for (AssistantMessage m :
                     past.subList(Math.max(0, past.size() - HISTORY), past.size())) {
-                transcript.add(
+                clear.add(
                         AssistantMessage.USER.equals(m.getRole())
                                 ? Message.user(withFormerAttachments(m))
                                 : Message.assistant(m.getContent(), null));
             }
         }
+        List<String> said = new ArrayList<>(clear.stream().map(Message::text).toList());
+        said.add(question);
+        String context = context(page, mentions, mask);
+        knownNames.addTo(mask, said);
+        List<Message> transcript = new ArrayList<>();
+        clear.forEach(
+                m ->
+                        transcript.add(
+                                "user".equals(m.role())
+                                        ? Message.user(mask.mask(m.text()))
+                                        : Message.assistant(mask.mask(m.text()), null)));
         transcript.add(
                 Message.user(
-                        question,
+                        mask.mask(question),
                         attached.stream()
                                 .map(
                                         a ->
@@ -195,9 +219,11 @@ public class AssistantService {
         String answer = null;
         for (int turn = 0; turn < MAX_TURNS && answer == null; turn++) {
             TurnResponse r;
+            // L'administrateur peut couper l'IA pendant la réponse.
+            requireAi(!attached.isEmpty());
             try {
                 r =
-                        brain.turn(new TurnRequest(transcript, offered, context(page, mentions)))
+                        brain.turn(new TurnRequest(transcript, offered, context))
                                 .orElseThrow(AssistantService::unavailable);
             } catch (AssistantBrainClient.AttachmentUnsupported e) {
                 throw new ResponseStatusException(
@@ -205,11 +231,13 @@ public class AssistantService {
             }
             List<ToolCall> calls = r.toolCalls() == null ? List.of() : r.toolCalls();
             if (calls.isEmpty()) {
-                answer = r.text();
+                answer = mask.unmask(r.text());
                 break;
             }
             transcript.add(Message.assistant(r.text(), calls));
-            for (ToolCall call : calls) {
+            for (ToolCall masked : calls) {
+                ToolCall call =
+                        new ToolCall(masked.id(), masked.name(), mask.unmask(masked.input()));
                 // « A consulté » ne liste que les lectures ; une carte se montre elle-même.
                 if (!AssistantActions.NAMES.contains(call.name())) {
                     consulted.add(call.name());
@@ -220,7 +248,8 @@ public class AssistantService {
                                 : AssistantActions.NAMES.contains(call.name())
                                         ? propose(call, proposals)
                                         : tools.run(call.name(), call.input());
-                transcript.add(Message.tool(call.id(), result(out)));
+                learnNames(mask, out);
+                transcript.add(Message.tool(call.id(), result(mask.maskResult(out))));
             }
         }
         if (answer == null || answer.isBlank()) {
@@ -290,28 +319,63 @@ public class AssistantService {
         }
     }
 
-    /** Libellé d'une page que l'utilisateur peut lire (« le dossier 12 (Ahmed Alami) »). */
-    public Optional<String> pageLabelFor(PageContext page) {
-        return pageLabel(page);
+    /** 403 tant que l'administrateur n'a pas allumé l'IA, ou n'a pas permis les fichiers. */
+    private void requireAi(boolean withFiles) {
+        String orgId = TenantContext.getOrgId();
+        if (!ai.available(orgId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "AI_DISABLED");
+        }
+        if (withFiles && !ai.of(orgId).files()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "AI_FILES_DISABLED");
+        }
     }
 
-    private String context(PageContext page, List<Mention> mentions) {
+    /** Cherche dans les textes libres d'un outil (notes, activités) les clients connus d'Atlas. */
+    private void learnNames(NameMask mask, Object out) {
+        if (out instanceof Map<?, ?> m) {
+            List<String> texts = new ArrayList<>();
+            if (m.get("notes") instanceof String notes) {
+                texts.add(notes);
+            }
+            if (m.get("resume") instanceof String summary) {
+                texts.add(summary);
+            }
+            if (m.get("activites") instanceof List<?> l) {
+                l.forEach(
+                        a -> {
+                            if (a instanceof Map<?, ?> line && line.get("texte") instanceof String t) {
+                                texts.add(t);
+                            }
+                        });
+            }
+            if (!texts.isEmpty()) {
+                knownNames.addTo(mask, texts);
+            }
+        }
+    }
+
+    /** Libellé d'une page que l'utilisateur peut lire, sans le nom du client. */
+    public Optional<String> pageLabelFor(PageContext page, NameMask mask) {
+        return pageLabel(page, mask);
+    }
+
+    private String context(PageContext page, List<Mention> mentions, NameMask mask) {
         StringBuilder sb = new StringBuilder();
         sb.append("Nous sommes le ")
                 .append(LocalDateTime.now(MOROCCO).format(TODAY))
                 .append(" (heure du Maroc).\n");
         sb.append("Utilisateur : ")
-                .append(CurrentUser.displayName().orElse("inconnu"))
+                .append(mask.register(CurrentUser.displayName().orElse("inconnu"), NameMask.MEMBER))
                 .append(
                         AccessPolicy.isAdmin()
                                 ? ", administrateur de l'agence."
                                 : AccessPolicy.isManagerOrAdmin() ? ", manager." : ", agent.")
                 .append('\n');
-        pageLabel(page).ifPresent(l -> sb.append("Page ouverte : ").append(l).append('\n'));
+        pageLabel(page, mask).ifPresent(l -> sb.append("Page ouverte : ").append(l).append('\n'));
         if (mentions != null) {
             mentions.stream()
                     .limit(5)
-                    .map(m -> pageLabel(new PageContext(m.type(), m.id())))
+                    .map(m -> pageLabel(new PageContext(m.type(), m.id()), mask))
                     .flatMap(Optional::stream)
                     .forEach(l -> sb.append("Cité par l'utilisateur : ").append(l).append('\n'));
         }
@@ -319,7 +383,7 @@ public class AssistantService {
     }
 
     /** La page ouverte, seulement si l'utilisateur peut la lire. */
-    private Optional<String> pageLabel(PageContext page) {
+    private Optional<String> pageLabel(PageContext page, NameMask mask) {
         if (page == null || page.id() == null || page.type() == null) {
             return Optional.empty();
         }
@@ -330,7 +394,9 @@ public class AssistantService {
                         "le dossier "
                                 + d.getId()
                                 + " ("
-                                + d.getLeadName()
+                                + (d.getLeadName() == null || hidden(AiField.CLIENT)
+                                        ? "client"
+                                        : mask.register(d.getLeadName(), NameMask.CLIENT))
                                 + "), lien /pro/dossiers/"
                                 + d.getId());
             }
@@ -340,7 +406,7 @@ public class AssistantService {
                         "l'annonce "
                                 + a.getId()
                                 + " ("
-                                + a.getTitle()
+                                + (hidden(AiField.LISTINGS) ? "bien" : mask.mask(a.getTitle()))
                                 + "), lien /pro/annonces/"
                                 + a.getId());
             }
@@ -348,6 +414,10 @@ public class AssistantService {
             return Optional.empty();
         }
         return Optional.empty();
+    }
+
+    private boolean hidden(AiField field) {
+        return ai.fieldsOff().contains(field);
     }
 
     private String result(Object value) {

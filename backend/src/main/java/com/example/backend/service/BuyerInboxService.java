@@ -171,9 +171,9 @@ public class BuyerInboxService {
         }
         boolean visitActive =
                 visit != null
-                        && visit.getStatus() != AppointmentStatus.CANCELLED
+                        && !AppointmentStatus.NOT_HELD.contains(visit.getStatus())
                         && visit.getStatus() != AppointmentStatus.COMPLETED;
-        boolean visitCancelled = visit != null && visit.getStatus() == AppointmentStatus.CANCELLED;
+        boolean visitCancelled = visit != null && AppointmentStatus.NOT_HELD.contains(visit.getStatus());
         if ("VISITE".equals(m.getReplyIntent()) && (visit == null || visitCancelled)) {
             return VISIT_TO_PLAN;
         }

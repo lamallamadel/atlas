@@ -24,7 +24,7 @@ public class AgendaConflicts {
 
     private static final String LIVE =
             " FROM appointment a JOIN dossier d ON d.id = a.dossier_id WHERE a.org_id = ?"
-                    + " AND a.status <> 'CANCELLED' AND d.archived_at IS NULL"
+                    + " AND a.status NOT IN ('CANCELLED', 'NO_SHOW') AND d.archived_at IS NULL"
                     + " AND a.start_time < ? AND a.end_time > ?";
 
     private final JdbcTemplate jdbc;

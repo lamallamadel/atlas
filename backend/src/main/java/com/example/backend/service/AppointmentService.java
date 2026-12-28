@@ -115,6 +115,7 @@ public class AppointmentService {
             throw new IllegalStateException("Organization ID not found in context");
         }
 
+        requirePastIfAbsent(request.getStatus(), request.getEndTime());
         AppointmentEntity appointment = appointmentMapper.toEntity(request);
 
         LocalDateTime now = LocalDateTime.now();
@@ -222,6 +223,7 @@ public class AppointmentService {
             access.requireManage(AgendaAccess.ownerOf(appointment));
             checkMove(appointment, request);
         }
+        requirePastIfAbsent(request.getStatus(), appointment.getEndTime());
         appointmentMapper.updateEntity(appointment, request);
 
         appointment.setUpdatedAt(LocalDateTime.now());
@@ -240,6 +242,14 @@ public class AppointmentService {
         } else if (oldStatus != AppointmentStatus.SCHEDULED
                 && updated.getStatus() == AppointmentStatus.SCHEDULED) {
             logAppointmentScheduledActivity(updated);
+        }
+
+        boolean absent = updated.getStatus() == AppointmentStatus.NO_SHOW;
+        if (absent != (oldStatus == AppointmentStatus.NO_SHOW)) {
+            eventPublisher.publishEvent(new AppointmentNoShowEvent(updated.getId(), absent));
+            if (absent) {
+                logAppointmentNoShowActivity(updated);
+            }
         }
 
         if (oldStatus != AppointmentStatus.CANCELLED
@@ -318,6 +328,16 @@ public class AppointmentService {
         conflicts.lock(a.getOrgId());
         conflicts.requireMemberFree(a.getOrgId(), owner, start, end, a.getId(), null);
         conflicts.requireClientFree(a.getOrgId(), a.getDossier().getId(), start, end, a.getId());
+    }
+
+    /** « Absent » se constate : jamais avant la fin du rendez-vous. */
+    private static void requirePastIfAbsent(AppointmentStatus asked, LocalDateTime end) {
+        if (asked == AppointmentStatus.NO_SHOW
+                && (end == null || end.isAfter(LocalDateTime.now()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "AGENDA_NOT_PAST: l'absence du client se note une fois le rendez-vous passé.");
+        }
     }
 
     /** Seule la direction peut confirmer un horaire inhabituel. */
@@ -526,6 +546,17 @@ public class AppointmentService {
                         e);
             }
         }
+    }
+
+    private void logAppointmentNoShowActivity(AppointmentEntity appointment) {
+        if (activityService == null || appointment.getDossier() == null) {
+            return;
+        }
+        activityService.logActivity(
+                appointment.getDossier().getId(),
+                ActivityType.APPOINTMENT_NO_SHOW,
+                "Le client n'est pas venu au rendez-vous",
+                Map.of("appointmentId", appointment.getId()));
     }
 
     private void logAppointmentCompletedActivity(AppointmentEntity appointment) {

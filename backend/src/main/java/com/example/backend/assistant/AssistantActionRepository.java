@@ -10,6 +10,9 @@ public interface AssistantActionRepository extends JpaRepository<AssistantAction
 
     List<AssistantAction> findByConversationIdOrderByIdAsc(Long conversationId);
 
+    List<AssistantAction> findByDossierIdAndUserIdOrderByIdDesc(
+            Long dossierId, String userId, org.springframework.data.domain.Pageable page);
+
     Optional<AssistantAction> findByIdAndUserId(Long id, String userId);
 
     @Modifying(flushAutomatically = true)

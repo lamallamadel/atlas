@@ -188,7 +188,6 @@ docker-compose logs -f    # View logs
 
 ### Services Python
 - `brain/` : FastAPI (agent, matching, négociation, documents, vision, scoring)
-- `ml-service/` : Flask (modèle d'issue gagné / perdu des dossiers)
 
 ### Infrastructure
 - PostgreSQL 16 (H2 en local et en test)

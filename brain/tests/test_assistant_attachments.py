@@ -6,10 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from assistant import turn
+from llm import claude as claude_client
 from main import app, settings
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 PDF = base64.b64encode(b"%PDF-1.7 mandat").decode()
 JPEG = base64.b64encode(b"\xff\xd8\xff\xe0 photo").decode()
 
@@ -60,6 +61,7 @@ def test_un_type_inconnu_est_refuse_par_le_format():
 
 def test_cerebras_ne_lit_aucune_piece_jointe(monkeypatch):
     monkeypatch.setattr(settings, "cerebras_enabled", True)
+    monkeypatch.setattr(settings, "brain_env", "development")
     monkeypatch.setattr(settings, "cerebras_api_key", "k")
     r = client.post("/api/assistant/turn", headers=HEADERS, json={"messages": [question(photo())]})
     assert r.status_code == 422 and r.json()["detail"] == "ATTACHMENT_UNSUPPORTED"
@@ -79,7 +81,7 @@ def test_avec_claude_le_tour_passe_et_la_consigne_dit_que_le_fichier_n_est_pas_u
     fake.messages = fake
     monkeypatch.setattr(settings, "anthropic_enabled", True)
     monkeypatch.setattr(settings, "anthropic_api_key", "k")
-    monkeypatch.setattr(turn.claude_client, "_client", lambda timeout: fake)
+    monkeypatch.setattr(claude_client, "_client", lambda timeout: fake)
     r = client.post("/api/assistant/turn", headers=HEADERS, json={"messages": [question(pdf())]})
     assert r.status_code == 200 and r.json()["text"] == "Mandat exclusif de 3 mois."
     assert seen["messages"][0]["content"][0]["type"] == "document"

@@ -1,3 +1,15 @@
+# Changelog — ia-sf27-2026-12-28
+
+**L'IA est coupée tant que l'administrateur de l'agence ne l'a pas acceptée, et elle justifie ce qu'elle propose** (SF-27, V253 à V256).
+
+- *Paramètres → MCP et IA → IA de l'agence* : accord à l'annexe, région, champs lisibles, photos et fichiers, coupure immédiate.
+- Noms, téléphones, e-mails, CIN et titres fonciers connus d'Atlas remplacés avant l'envoi ; journal des appels sans contenu.
+- Critères lus dans les échanges : phrase citée et niveau Vérifié, Probable ou Possible. Seul le vérifié remplit le formulaire.
+- Dossier : onglet *IA* avec les critères et relances préparés par Atlas ; l'agent décide.
+- Agenda : « Client absent », et un modèle d'absences qui attend assez de données.
+- Fournisseur Mistral en Europe, usage par agence dans `/plateforme/mcp`.
+- `ml-service` supprimé, repris par `brain/conversion/`. Vérification de documents simulée retirée.
+
 # Changelog — validation-manager-api-2026-12-27
 
 - Un passage soumis à la validation d'un manager l'est aussi par `PATCH /api/v2/dossiers/{id}/status` (202, demande en attente, comme en v1). Par l'action groupée, le dossier est refusé avec la raison : la demande se fait dossier par dossier.

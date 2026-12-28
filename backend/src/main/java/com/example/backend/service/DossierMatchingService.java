@@ -1,5 +1,9 @@
 package com.example.backend.service;
 
+import com.example.backend.ai.AiField;
+import com.example.backend.ai.AiSettings;
+import com.example.backend.ai.EvidenceLevel;
+import com.example.backend.ai.NameMask;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.brain.dto.MatchRequest;
 import com.example.backend.brain.dto.MatchResponse;
@@ -71,6 +75,7 @@ public class DossierMatchingService {
     private final BrainClientService brainClientService;
     private final AnnonceDossierMatchRepository matchRepository;
     private final ObjectMapper objectMapper;
+    private final AiSettings ai;
 
     public DossierMatchingService(
             DossierRepository dossierRepository,
@@ -78,13 +83,15 @@ public class DossierMatchingService {
             MessageRepository messageRepository,
             @Autowired(required = false) @Nullable BrainClientService brainClientService,
             ObjectMapper objectMapper,
-            AnnonceDossierMatchRepository matchRepository) {
+            AnnonceDossierMatchRepository matchRepository,
+            AiSettings ai) {
         this.dossierRepository = dossierRepository;
         this.annonceRepository = annonceRepository;
         this.messageRepository = messageRepository;
         this.brainClientService = brainClientService;
         this.objectMapper = objectMapper;
         this.matchRepository = matchRepository;
+        this.ai = ai;
     }
 
     private Dossier requireDossier(Long dossierId) {
@@ -294,9 +301,16 @@ public class DossierMatchingService {
     public Optional<CriteriaSuggestionResponse> suggestCriteria(Long dossierId) {
         Dossier dossier = requireDossier(dossierId);
         List<Map<String, Object>> textes = new ArrayList<>();
+        AiSettings.State settings = ai.of(dossier.getOrgId());
+        // Sans IA allumée, seules les règles d'Atlas lisent ces textes : aucun champ à retirer.
+        Set<AiField> off = settings.generative() ? settings.off() : Set.of();
+        NameMask mask = NameMask.lettered();
+        mask.register(dossier.getLeadName(), NameMask.CLIENT);
         int notes = 0;
-        if (dossier.getNotes() != null && !dossier.getNotes().isBlank()) {
-            textes.add(Map.of("source", "notes", "texte", truncate(dossier.getNotes())));
+        if (!off.contains(AiField.NOTES)
+                && dossier.getNotes() != null
+                && !dossier.getNotes().isBlank()) {
+            textes.add(Map.of("source", "notes", "texte", mask.mask(truncate(dossier.getNotes()))));
             notes = 1;
         }
         List<MessageEntity> inbound =
@@ -317,10 +331,10 @@ public class DossierMatchingService {
                     m.getContent() != null && !m.getContent().isBlank()
                             ? m.getContent()
                             : m.getTextContent();
-            if (text != null && !text.isBlank()) {
+            if (!off.contains(AiField.MESSAGES) && text != null && !text.isBlank()) {
                 String source =
                         m.getChannel() != null ? m.getChannel().name().toLowerCase() : "message";
-                textes.add(Map.of("source", source, "texte", truncate(text)));
+                textes.add(Map.of("source", source, "texte", mask.mask(truncate(text))));
                 messages++;
             }
         }
@@ -338,7 +352,7 @@ public class DossierMatchingService {
         Map<String, Object> criteres = asMap(brain.get().get("criteres"));
         Map<String, Object> preuves = asMap(brain.get().get("preuves"));
         Map<String, String> evidence = new LinkedHashMap<>();
-        preuves.forEach((k, v) -> evidence.put(toCamel(k), String.valueOf(v)));
+        preuves.forEach((k, v) -> evidence.put(toCamel(k), mask.unmask(String.valueOf(v))));
         Map<String, Object> camel = new LinkedHashMap<>();
         criteres.forEach((k, v) -> camel.put(toCamel(k), v));
         DossierSearchCriteria suggestion =
@@ -347,9 +361,29 @@ public class DossierMatchingService {
                 new CriteriaSuggestionResponse(
                         suggestion,
                         evidence,
+                        levels(brain.get()),
                         String.valueOf(brain.get().getOrDefault("moteur", "inconnu")),
                         notes,
                         messages));
+    }
+
+    /** Niveau de chaque champ, d'après l'appui renvoyé par le brain. */
+    private static Map<String, EvidenceLevel> levels(Map<String, Object> brain) {
+        Map<String, EvidenceLevel> out = new LinkedHashMap<>();
+        Map<String, Object> support = asMap(brain.get("appuis"));
+        asMap(brain.get("criteres"))
+                .keySet()
+                .forEach(
+                        k -> {
+                            Map<String, Object> s = asMap(support.get(k));
+                            out.put(
+                                    toCamel(k),
+                                    EvidenceLevel.of(
+                                            s.get("source") instanceof String src ? src : null,
+                                            Boolean.TRUE.equals(s.get("regles")),
+                                            Boolean.TRUE.equals(s.get("contredit"))));
+                        });
+        return out;
     }
 
     private static String truncate(String s) {

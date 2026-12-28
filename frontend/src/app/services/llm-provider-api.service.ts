@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 /** Fournisseur d'IA qui sert Atlas IA (SF-29). La clé n'est jamais renvoyée. */
-export type LlmProviderKind = 'ANTHROPIC' | 'OPENAI' | 'CEREBRAS' | 'OPENAI_COMPATIBLE';
+export type LlmProviderKind = 'ANTHROPIC' | 'OPENAI' | 'CEREBRAS' | 'MISTRAL' | 'OPENAI_COMPATIBLE';
 
 export interface LlmProviderView {
   provider: LlmProviderKind;
@@ -55,6 +55,15 @@ export class LlmProviderApiService {
 
   platformSave(req: LlmProviderRequest): Observable<LlmProviderView> {
     return this.http.put<LlmProviderView>(this.platformBase, req, silent());
+  }
+
+  /** Fournisseur des agences qui ont choisi l'Europe. */
+  europeGet(): Observable<LlmProviderView | null> {
+    return this.http.get<LlmProviderView | null>(`${this.platformBase}/europe`, silent());
+  }
+
+  europeSave(req: LlmProviderRequest): Observable<LlmProviderView> {
+    return this.http.put<LlmProviderView>(`${this.platformBase}/europe`, req, silent());
   }
 
   private readonly platformBase = '/api/v1/admin/llm/platform';

@@ -4,23 +4,25 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { DsTabsComponent } from '../../design-system';
 import type { DsTab } from '../../design-system';
 import { AuthService } from '../../services/auth.service';
+import { AiAgencySettingsComponent } from './ai-agency-settings.component';
 import { LlmProviderSettingsComponent } from './llm-provider-settings.component';
 import { McpConnectionComponent } from './mcp-connection.component';
 import { McpGrantsComponent } from './mcp-grants.component';
 
 /**
- * Paramètres → MCP et IA (SF-29) : onglets dans l'adresse (`?onglet=acces|fournisseur`, connexion
+ * Paramètres → MCP et IA (SF-29) : onglets dans l'adresse (`?onglet=acces|ia|fournisseur`, connexion
  * par défaut). Le fournisseur d'IA de l'agence ne concerne que l'administrateur et le manager.
  */
 @Component({
   selector: 'app-mcp-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsTabsComponent, LlmProviderSettingsComponent, McpConnectionComponent, McpGrantsComponent],
+  imports: [AiAgencySettingsComponent, DsTabsComponent, LlmProviderSettingsComponent, McpConnectionComponent, McpGrantsComponent],
   template: `
     <ds-tabs [tabs]="tabs" [activeTab]="tab()" label="Sections de MCP et IA" (tabChange)="select($event)"></ds-tabs>
     @switch (tab()) {
       @case ('acces') { <app-mcp-grants></app-mcp-grants> }
+      @case ('ia') { <app-ai-agency-settings></app-ai-agency-settings> }
       @case ('fournisseur') { <app-llm-provider-settings></app-llm-provider-settings> }
       @default { <app-mcp-connection></app-mcp-connection> }
     }
@@ -36,7 +38,7 @@ export class McpSettingsComponent {
     { value: 'connexion', label: 'Connexion' },
     { value: 'acces', label: this.auth.hasRole('ADMIN') ? 'Accès des membres' : 'Mes accès' },
     ...(['ADMIN', 'MANAGER', 'SUPER_ADMIN'].some((r) => this.auth.hasRole(r))
-      ? [{ value: 'fournisseur', label: 'Fournisseur d’IA' }]
+      ? [{ value: 'ia', label: 'IA de l’agence' }, { value: 'fournisseur', label: 'Fournisseur d’IA' }]
       : []),
   ];
 

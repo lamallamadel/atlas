@@ -494,8 +494,8 @@ describe('DossierDetailComponent', () => {
     });
   });
   describe('onglets regroupés', () => {
-    it('6 onglets, et les anciens noms ouvrent la bonne vue', () => {
-      expect(component.dossierTabs.map(t => t.value)).toEqual(['suivi', 'rendezvous', 'compromis', 'client', 'espace', 'activite']);
+    it('7 onglets, et les anciens noms ouvrent la bonne vue', () => {
+      expect(component.dossierTabs.map(t => t.value)).toEqual(['suivi', 'rendezvous', 'compromis', 'client', 'espace', 'ia', 'activite']);
       component.selectTab('messages-sortants');
       expect(component.activeTab).toBe('suivi');
       expect(component.exchangeView).toBe('messages-sortants');

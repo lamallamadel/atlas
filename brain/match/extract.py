@@ -8,17 +8,12 @@ Garde-fous :
 Le résultat est une SUGGESTION : l'agent la relit et l'applique, rien n'est enregistré ici.
 """
 
-import json
 import logging
 import re
 import unicodedata
 
-import httpx
 
-import cerebras_client
-import claude_client
-import llm_override
-from config import settings
+from llm import gateway
 from match.engine import EQUIPMENT_SYNONYMS
 
 logger = logging.getLogger("match.extract")
@@ -89,9 +84,26 @@ def redact(text: str) -> str:
 
 # ─── Montants ────────────────────────────────────────────────────────────────
 
+# Un loyer de 4 000 dh est un budget ; en dessous de 1 000, c'est un autre nombre.
+MIN_BUDGET = 1_000
+
+# « million » en français, en darija écrite en lettres latines (melyoun, mlyoun, melyon…) et en arabe.
+_MILLION = r"(?:millions?|mlns?|mio|m[ei]?l[iy]+(?:ou|o|u)ne?s?|ملايين|مليون)"
+_DIRHAM = r"(?:dhs?|mad|dirhams?|drahem|درهم|دراهم)"
+_CENTIMES = r"(?:centimes?|santimes?|santim|سنتيم)"
 _AMOUNT = re.compile(
-    r"(\d+(?:[.,]\d+)?(?:\s\d{3})*)\s*(millions?|mlns?|mdh|mio|k|dh|mad|dhs|درهم|مليون|الف|ألف)?",
+    rf"(\d+(?:[.,]\d+)?(?:\s\d{{3}})*)\s*({_MILLION}(?:\s+(?:de\s+)?{_CENTIMES})?|mdh|alf|k|dhs?|mad|درهم|الف|ألف)?",
     re.IGNORECASE,
+)
+# Montant dit sans chiffre : « un million et demi », « مليون درهم », « مليون ونص ».
+_WORDED = re.compile(
+    rf"(?<![\d\w])(?<!\d\s)(?:un\s+|wahed\s+|واحد\s+)?{_MILLION}(?P<half>\s+(?:et\s+demi|w\s*ness?|و\s*نصف?))?"
+    rf"(?:\s+(?:de\s+)?(?P<dh>{_DIRHAM}))?(?!\w)",
+)
+# Montant en millions de dirhams, assez clair pour se passer du mot « budget ».
+_EXPLICIT = re.compile(rf"(?<!\w)(\d+(?:[.,]\d+)?)\s*({_MILLION})\s+(?:de\s+)?{_DIRHAM}(?!\w)")
+_BUDGET_WORD = re.compile(
+    r"(budget|max|maximum|jusqu'?a|pas plus de|prix|mizani|flous|ميزاني(?:ة|ه|ت\w*)|فلوس|حتى|ماكس)"
 )
 
 
@@ -99,18 +111,21 @@ def parse_amount(number: str, unit: str | None) -> float | None:
     """Convertit en dirhams. « 120 millions » (usage marocain) = 120 millions de centimes."""
     value = float(number.replace(" ", "").replace(",", "."))
     u = norm(unit or "")
-    if u in ("million", "millions", "mln", "mlns", "مليون", "mio"):
+    if re.search(_CENTIMES, u):
+        return value * 10_000
+    if re.fullmatch(_MILLION, u):
         # < 20 : millions de dirhams (1,2 million) ; >= 20 : millions de centimes (120 millions)
         return value * 1_000_000 if value < 20 else value * 10_000
     if u == "mdh":
         return value * 1_000_000
-    if u in ("k", "الف", "ألف"):
+    if u in ("k", "alf", "الف", "ألف"):
         return value * 1_000
     return value
 
 
 def _negated(text: str, pos: int) -> bool:
-    before = text[max(0, pos - 15):pos]
+    # « non meublé à Fès » : la négation porte sur « meublé », pas sur la ville.
+    before = re.sub(r"non meublee?s?", "", text[max(0, pos - 30):pos])[-15:]
     return any(n in before for n in NEGATIONS)
 
 
@@ -154,8 +169,8 @@ def rules_extract(texts: list[str]) -> tuple[dict, dict[str, str]]:
             preuves.setdefault(field, _snippet(full, pos))
 
     for value, variants in {
-        "SALE": ["acheter", "achat", "acquerir", "a vendre", "شراء", "نشري", "نشريو"],
-        "RENT": ["louer", "location", "loyer", "a louer", "كراء", "نكري", "للكراء"],
+        "SALE": ["acheter", "achat", "acquerir", "a vendre", "شراء", "نشري", "نشريو", "nchri", "nchriw", "nechri"],
+        "RENT": ["louer", "location", "loyer", "a louer", "كراء", "نكري", "للكراء", "nkri", "nkriw", "nekri", "lkra"],
     }.items():
         hit = _find(full, variants)
         if hit:
@@ -164,7 +179,7 @@ def rules_extract(texts: list[str]) -> tuple[dict, dict[str, str]]:
     for value, variants in {
         "APARTMENT": ["appartement", "appart", "appt", "شقة", "ابارطمان", "apartment"],
         "HOUSE": ["villa", "maison", "riad", "duplex", "فيلا", "دار", "منزل"],
-        "STUDIO": ["studio", "ستوديو"],
+        "STUDIO": ["studio", "ستوديو", "استوديو"],
         "COMMERCIAL": ["local commercial", "magasin", "bureau", "محل", "مكتب"],
     }.items():
         hit = _find(full, variants)
@@ -181,7 +196,7 @@ def rules_extract(texts: list[str]) -> tuple[dict, dict[str, str]]:
         if hit:
             add_list("equipments", equipment, hit[0])
 
-    unfurnished = _find(full, ["non meuble", "vide", "غير مفروش", "خاوية"])
+    unfurnished = _find(full, ["non meuble", "vide", "غير مفروش", "غير مفروشة", "خاوية"])
     furnished = _find(full, ["meuble", "مفروش", "مفروشة"])
     if unfurnished:
         criteres["furnished"] = False
@@ -205,11 +220,12 @@ def rules_extract(texts: list[str]) -> tuple[dict, dict[str, str]]:
     if between:
         g = between.groups()
         lo, hi = parse_amount(g[0], g[1] or g[3]), parse_amount(g[2], g[3])
-        if lo and hi and 10_000 <= lo <= hi <= 1_000_000_000:
+        if lo and hi and MIN_BUDGET <= lo <= hi <= 1_000_000_000:
             criteres["budget_min"], criteres["budget_max"] = lo, hi
             preuves["budget_min"] = preuves["budget_max"] = _snippet(full, between.start())
     else:
-        kw = re.search(r"(budget|max|maximum|jusqu'?a|pas plus de|prix|ميزانية|فلوس|حتى)", full)
+        kw = _BUDGET_WORD.search(full)
+        worded = _WORDED.search(full, kw.end(), kw.end() + 40) if kw else None
         if kw:
             for am in _AMOUNT.finditer(full, kw.start()):
                 if am.start() - kw.end() > 30:
@@ -217,10 +233,19 @@ def rules_extract(texts: list[str]) -> tuple[dict, dict[str, str]]:
                 if not am.group(2) and len(am.group(1).replace(" ", "")) < 5:
                     continue  # « 3 chambres », pas un prix
                 value = parse_amount(am.group(1), am.group(2))
-                if value and 10_000 <= value <= 1_000_000_000:
+                if value and MIN_BUDGET <= value <= 1_000_000_000:
                     criteres["budget_max"] = value
                     preuves["budget_max"] = _snippet(full, kw.start())
                     break
+        if "budget_max" not in criteres:
+            explicit = _EXPLICIT.search(full)
+            worded = worded or next((w for w in _WORDED.finditer(full) if w.group("dh")), None)
+            if explicit:
+                criteres["budget_max"] = parse_amount(explicit.group(1), explicit.group(2))
+                preuves["budget_max"] = _snippet(full, explicit.start())
+            elif worded:
+                criteres["budget_max"] = 1_500_000.0 if worded.group("half") else 1_000_000.0
+                preuves["budget_max"] = _snippet(full, worded.start())
     return criteres, preuves
 
 
@@ -276,57 +301,11 @@ Textes :
 """
 
 
-def _llm_engines() -> list[str]:
-    forced = llm_override.engine_override()
-    if forced is not None:
-        return [forced]
-    engines = []
-    if settings.openai_enabled and settings.openai_api_key:
-        engines.append("openai")
-    if claude_client.enabled():
-        engines.append(claude_client.ENGINE)
-    if cerebras_client.enabled():
-        engines.append(cerebras_client.ENGINE)
-    if settings.ollama_enabled:
-        engines.append("ollama")
-    return engines
-
-
 async def _call_llm(prompt: str) -> tuple[dict, str] | None:
-    for engine in _llm_engines():
-        try:
-            if engine == "openai":
-                client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
-                resp = await client.chat.completions.create(
-                    model=llm_override.openai_model(settings.openai_model),
-                    **llm_override.openai_options(0),
-                    messages=[{"role": "user", "content": prompt}],
-                    response_format={
-                        "type": "json_schema",
-                        "json_schema": {"name": "search_criteria", "strict": True, "schema": EXTRACTION_SCHEMA},
-                    },
-                )
-                return json.loads(resp.choices[0].message.content), engine
-            if engine == claude_client.ENGINE:
-                return await claude_client.json_completion(prompt, EXTRACTION_SCHEMA), engine
-            if engine == cerebras_client.ENGINE:
-                return await cerebras_client.json_completion(prompt, EXTRACTION_SCHEMA, "search_criteria"), engine
-            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-                r = await client.post(
-                    f"{settings.ollama_url}/api/chat",
-                    json={
-                        "model": settings.ollama_model,
-                        "stream": False,
-                        "format": EXTRACTION_SCHEMA,
-                        "options": {"temperature": 0},
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
-                )
-                r.raise_for_status()
-                return json.loads(r.json()["message"]["content"]), engine
-        except Exception as e:
-            logger.warning("Extraction %s échouée : %s", engine, llm_override.note_failure(e))
-    return None
+    try:
+        return await gateway.json_answer(prompt, EXTRACTION_SCHEMA, "search_criteria")
+    except gateway.LlmUnavailable:
+        return None
 
 
 def keep_justified(raw: dict, source_text: str) -> tuple[dict, dict[str, str]]:
@@ -359,7 +338,7 @@ def keep_justified(raw: dict, source_text: str) -> tuple[dict, dict[str, str]]:
             if isinstance(value, bool):
                 criteres[field] = value
         elif isinstance(value, (int, float)) and not isinstance(value, bool):
-            lo, hi = (10_000, 1_000_000_000) if field.startswith("budget") else (5, 100_000)
+            lo, hi = (MIN_BUDGET, 1_000_000_000) if field.startswith("budget") else (5, 100_000)
             if lo <= value <= hi:
                 criteres[field] = float(value)
 
@@ -368,13 +347,45 @@ def keep_justified(raw: dict, source_text: str) -> tuple[dict, dict[str, str]]:
     return criteres, {k: v for k, v in preuves.items() if k in criteres}
 
 
+def _same(found, value) -> bool:
+    if isinstance(value, list):
+        return bool(value) and {norm(str(v)) for v in value} <= {norm(str(v)) for v in (found or [])}
+    if isinstance(value, float) and isinstance(found, (int, float)) and not isinstance(found, bool):
+        return abs(found - value) < 0.5
+    return found == value
+
+
+def supports(textes: list[dict], criteres: dict, preuves: dict[str, str]) -> dict[str, dict]:
+    """Ce qui appuie chaque valeur : d'où vient la citation, et ce que disent les règles.
+
+    Un message du client compte plus qu'une note de l'agent. ``contredit`` : un texte donne, par
+    les règles, une autre valeur simple (deux budgets différents, par exemple).
+    """
+    read = [(t.get("source") or "message", redact(t["texte"])) for t in textes if (t.get("texte") or "").strip()]
+    read.sort(key=lambda t: t[0] == "notes")
+    by_rules = [rules_extract([text])[0] for _, text in read]
+    out: dict[str, dict] = {}
+    for field, value in criteres.items():
+        quote = norm(preuves.get(field, "").strip("… "))
+        source = next((s for s, text in read if quote and quote in norm(text)), None)
+        found = [r[field] for r in by_rules if field in r]
+        merged = sum(found, []) if isinstance(value, list) and found else None
+        agrees = _same(merged, value) if merged else any(_same(f, value) for f in found)
+        out[field] = {
+            "source": source,
+            "regles": agrees,
+            "contredit": not isinstance(value, list) and any(not _same(f, value) for f in found),
+        }
+    return out
+
+
 async def extract_criteria(textes: list[dict]) -> tuple[dict, dict[str, str], str]:
     """Renvoie (critères, preuves, moteur)."""
     cleaned = [redact(t["texte"]) for t in textes if (t.get("texte") or "").strip()]
     labelled = "\n".join(
         f"[{t.get('source', 'message')}] {redact(t['texte'])}" for t in textes if (t.get("texte") or "").strip()
     )
-    llm = await _call_llm(EXTRACTION_PROMPT + labelled) if _llm_engines() else None
+    llm = await _call_llm(EXTRACTION_PROMPT + labelled)
     if llm:
         raw, engine = llm
         criteres, preuves = keep_justified(raw, "\n".join(cleaned))

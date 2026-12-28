@@ -33,7 +33,7 @@ Ce document remplace la « stratégie de tests » de janvier 2026, restée sur K
 | Unitaires frontend | Vitest (Angular 21) | `frontend/src/app/**/*.spec.ts` | 244 specs | `npm test -- --watch=false` |
 | Parcours | Playwright | `frontend/e2e/parcours/00` à `18` | 19 parcours | `frontend/playwright.parcours.config.ts` |
 | Accessibilité et performance | axe, Lighthouse | workflow `accessibility-ci` | — | sur PR |
-| Services IA | pytest | `brain/`, `ml-service/` | — | workflows `brain-ci` et `ml-service-ci` |
+| Services IA | pytest | `brain/` | — | workflow `brain-ci` |
 
 Le skill `atlas-tests-lancer` donne les commandes exactes, et `atlas-tests-ecrire` les conventions pour écrire un test.
 
@@ -57,7 +57,7 @@ Le skill `atlas-tests-lancer` donne les commandes exactes, et `atlas-tests-ecrir
 | `frontend-e2e-tests` | PR, push, chaque nuit | Parcours Playwright |
 | `accessibility-ci` | PR | axe et Lighthouse |
 | `security-scan` | PR, chaque semaine | Analyse des dépendances et du code |
-| `brain-ci`, `ml-service-ci` | PR, push | Tests Python des services IA |
+| `brain-ci` | PR, push | Tests Python des services IA |
 | `mobile-android`, `mobile-ios` | à la main | Applications mobiles (masquées au lancement) |
 
 ## 5. Écarts connus au 2026-12-14

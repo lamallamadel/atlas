@@ -1,5 +1,6 @@
 package com.example.backend.llm;
 
+import com.example.backend.ai.AiSettings;
 import com.example.backend.entity.BaseEntity;
 import com.example.backend.util.EncryptedStringConverter;
 import jakarta.persistence.Column;
@@ -14,7 +15,8 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 
 /**
- * Fournisseur du modèle d'une agence, ou de la plateforme (ligne {@code org_id = 'PLATFORM'}).
+ * Fournisseur du modèle d'une agence, ou de la plateforme (lignes {@code PLATFORM} et {@code
+ * PLATFORM-EU}).
  * Sans {@code @Filter} : la ligne plateforme n'appartient à aucune agence ; les services lisent
  * par {@code orgId} explicite. La clé est chiffrée et jamais renvoyée.
  */
@@ -23,6 +25,17 @@ import java.time.LocalDateTime;
 public class LlmProviderConfig extends BaseEntity {
 
     public static final String PLATFORM_ORG = "PLATFORM";
+
+    /** Fournisseur d'Atlas pour les agences qui ont choisi l'Europe. */
+    public static final String PLATFORM_EUROPE = "PLATFORM-EU";
+
+    static String platformOf(AiSettings.Region region) {
+        return region == AiSettings.Region.EUROPE ? PLATFORM_EUROPE : PLATFORM_ORG;
+    }
+
+    static boolean isPlatform(String orgId) {
+        return PLATFORM_ORG.equals(orgId) || PLATFORM_EUROPE.equals(orgId);
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,7 +1,7 @@
 # SF-27 Amélioration de l'IA : des propositions justifiées, des données envoyées sous contrôle, un assistant branché sur l'agence
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Choix d'Adel du 2026-12-21 reportés en section 14 ; deux points restent « proposé, à valider ».  
+> **Statut** : Lots 0 à 3 écrits le 2026-12-28 (branche `feat/sf27-ia`). La section 15 dit ce qui diffère du texte d'origine et fait foi en cas d'écart.  
 > **Source de vérité** : Oui (évolutions des fonctions IA décrites dans SF-10, fusion d'`ml-service` dans `brain`)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-22, sur `master` au commit `62231f3`  
@@ -18,10 +18,10 @@ Aujourd'hui aucun modèle de langage n'est allumé en production : le rapprochem
 
 | Lot | Contenu | État |
 |---|---|---|
-| 0 | Ménage : vérification simulée coupée, budget en darija et en arabe, corpus d'évaluation | À faire |
-| 1 | Fondations : fusion d'`ml-service`, passerelle unique vers les modèles, journal des appels, liste blanche des champs, fournisseur traité en Europe | À faire |
-| 2 | Assistant et confiance : rôle Assistant IA, assistant branché, interrupteurs par agence, grille de preuves, modèle d'absences aux rendez-vous | À faire |
-| 3 | Relances : bus d'événements, file de travail de l'IA, onglet IA du dossier | À faire |
+| 0 | Ménage : vérification simulée coupée, budget en darija et en arabe, corpus d'évaluation | Fait |
+| 1 | Fondations : fusion d'`ml-service`, passerelle unique vers les modèles, journal des appels, liste blanche des champs, fournisseur traité en Europe | Fait ; aucun essai avec une vraie clé Mistral |
+| 2 | Assistant et confiance : rôle Assistant IA, assistant branché, interrupteurs par agence, grille de preuves, modèle d'absences aux rendez-vous | Fait ; aucun modèle entraîné, faute de données |
+| 3 | Relances : bus d'événements, file de travail de l'IA, onglet IA du dossier | Fait |
 
 ## 2. Acteurs
 
@@ -204,3 +204,43 @@ Liste blanche des champs envoyés au fournisseur, par fonction :
 | D8 | Envoi des photos | Réglage à part, coupé par défaut | 2026-12-21 | Adel |
 | Q1 | Seuil d'entraînement du modèle d'absences | Proposé, à valider : 300 rendez-vous passés dont 30 absences | | |
 | Q2 | Ordre de report si le temps manque | Proposé, à valider : A13, puis A11, puis A17 (le statut « Absent » reste) | | |
+
+## 15. Ce qui a été construit (2026-12-28)
+
+### Décisions d'Adel du 2026-12-28
+
+| Sujet | Décision |
+|---|---|
+| Atlas IA | Les cartes d'action confirmées par l'agent restent (EX-IAE-011 ne s'applique plus). Photos et fichiers joints partent seulement si l'administrateur l'a permis, par un même réglage coupé par défaut |
+| Allumer l'IA | L'administrateur accepte l'annexe IA à l'écran ; Atlas garde la date, son identifiant et la version du texte |
+| Noms | Remplacés avant tout envoi, même avec la clé de l'agence |
+| Ce que l'IA lit | Réglage champ par champ, valable aussi pour Claude et ChatGPT branchés sur Atlas (SF-29), où les noms restent lisibles |
+| Région | L'agence choisit « standard » ou « Europe ». Europe non réglée par Atlas : IA arrêtée, jamais de bascule |
+| `ml-service` | Supprimé tout de suite |
+| File de l'IA | Prépare critères et brouillons de relance ; rien n'est envoyé ni enregistré sans l'agent |
+
+### Choix faits en construisant, à corriger si besoin
+
+- Toutes les agences partent coupées, y compris celles qui ont leur propre clé.
+- Sans `ATLAS_AI_ANNEX_VERSION`, l'IA ne peut pas s'allumer. Hors production, un texte provisoire est affiché comme tel. Une nouvelle version ne coupe pas une agence déjà allumée ; elle est demandée au prochain allumage.
+- Tous les champs sont permis au départ ; l'écran les montre avant l'accord.
+- Un propriétaire particulier n'a pas d'administrateur : pas d'IA générative, les textes fixes restent.
+- Modèle d'absences : 300 rendez-vous passés dont 30 absences (Q1). File : 50 appels au modèle par jour et par agence (`atlas.ai.queue.daily-calls`).
+
+### Écarts avec les sections 4 à 9
+
+| Prévu | Construit |
+|---|---|
+| `/api/v1/settings/ai` | `GET, PUT, DELETE /api/v1/integrations/llm/agency/settings` (paquet `ai/`) |
+| *Paramètres → Agence → IA* | *Paramètres → MCP et IA → IA de l'agence* |
+| `/api/ai/agent` | `/api/v1/assistant/messages` ; 403 `AI_DISABLED` ou `AI_FILES_DISABLED` |
+| `organization_settings.ai.photos`, `assistantFields` | `ai.generative`, `region`, `files`, `fields`, `annex` |
+| `FOR UPDATE SKIP LOCKED` | Bail pris par `UPDATE` conditionnel, identique sur H2 et PostgreSQL |
+| Résultats `ACCEPTE`, `REPLI`… | Voir `ai/AiCallLog` |
+
+Niveaux de preuve (`ai/EvidenceLevel`) : **Vérifié** (phrase du client, valeur retrouvée par les règles) remplit le formulaire ; **Probable** (valeur déduite par le modèle) et **Possible** (note de l'agent, ou contredit ailleurs) attendent l'agent ; sans citation, le critère est écarté.
+
+### Limites
+
+- Un nom inconnu d'Atlas, tapé à la main, et le contenu d'un fichier joint ne peuvent pas être masqués : l'écran le dit.
+- Restent hors du code : le texte juridique de l'annexe, l'autorisation CNDP, un essai avec une vraie clé Mistral.

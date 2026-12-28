@@ -1,5 +1,7 @@
 package com.example.backend.service;
 
+import com.example.backend.ai.NameMask;
+import com.example.backend.ai.PersonalData;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.dto.PitchDraftResponse;
 import com.example.backend.dto.PitchPhotoResponse;
@@ -125,14 +127,32 @@ public class PropertyPitchService {
     @Transactional(readOnly = true)
     public PitchDraftResponse draft(
             Long annonceId, Long matchId, String language, String channelName, String purpose) {
+        return draft(annonceId, matchId, language, channelName, purpose, true);
+    }
+
+    /**
+     * @param write {@code false} : un texte est déjà prêt, seuls les contrôles d'envoi comptent et
+     *     le modèle n'est pas appelé
+     */
+    @Transactional(readOnly = true)
+    public PitchDraftResponse draft(
+            Long annonceId,
+            Long matchId,
+            String language,
+            String channelName,
+            String purpose,
+            boolean write) {
         Context ctx = load(annonceId, matchId);
         String lang = normalizeLanguage(language);
         MessageChannel channel = parseChannel(channelName);
         boolean followUp = isFollowUp(purpose);
 
         Map<String, Object> body = new LinkedHashMap<>();
+        // Le modèle ne connaît ni le nom ni les coordonnées du client : un repère, remis ensuite.
+        NameMask mask = NameMask.lettered();
+        String first = firstName(ctx.dossier().getLeadName());
         body.put("bien", fiche(ctx.annonce()));
-        body.put("prenom", firstName(ctx.dossier().getLeadName()));
+        body.put("prenom", first == null ? null : mask.register(first, NameMask.CLIENT));
         body.put(
                 "raisons", ctx.match().getReasons() != null ? ctx.match().getReasons() : List.of());
         body.put("langue", lang);
@@ -145,7 +165,8 @@ public class PropertyPitchService {
                             && (m.getPitchedAt() == null
                                     || !m.getReplyAt().isBefore(m.getPitchedAt()));
             if (replied && m.getReplyExcerpt() != null) {
-                body.put("reponse_client", m.getReplyExcerpt());
+                mask.register(ctx.dossier().getLeadName(), NameMask.CLIENT);
+                body.put("reponse_client", mask.mask(m.getReplyExcerpt()));
                 body.put("intention_client", m.getReplyIntent());
             }
             if (m.getProposedStart() != null
@@ -158,9 +179,10 @@ public class PropertyPitchService {
         String message;
         String engine;
         String aiRejection = null;
-        Optional<Map<String, Object>> generated = brainClientService.generatePitch(body);
+        Optional<Map<String, Object>> generated =
+                write ? brainClientService.generatePitch(body) : Optional.empty();
         if (generated.isPresent() && generated.get().get("message") instanceof String m) {
-            message = m;
+            message = mask.unmask(m);
             engine = String.valueOf(generated.get().getOrDefault("moteur", "modele"));
             Object rej = generated.get().get("rejet_ia");
             aiRejection = rej != null ? rej.toString() : null;
@@ -570,7 +592,10 @@ public class PropertyPitchService {
         f.put("devise", a.getCurrency() != null ? a.getCurrency() : "MAD");
         f.put("surface", a.getSurface());
         String desc = a.getDescription();
-        f.put("description", desc != null && desc.length() > 4000 ? desc.substring(0, 4000) : desc);
+        f.put(
+                "description",
+                PersonalData.masked(
+                        desc != null && desc.length() > 4000 ? desc.substring(0, 4000) : desc));
         f.put("meuble", bien.get("vision_meuble"));
         f.put("etat", bien.get("vision_etat"));
         f.put("equipements", bien.getOrDefault("vision_equipements", List.of()));

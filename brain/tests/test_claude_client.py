@@ -10,14 +10,15 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-import claude_client
+from llm import claude as claude_client
 import document.clauses as clauses
 import match.extract as extract
 import match.pitch as pitch
 import vision.providers as providers
+from llm import gateway
 from main import app, settings
 
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 
 
 class FakeMessages:
@@ -151,7 +152,7 @@ def test_clauses_refus_donne_503(monkeypatch):
 def test_criteres_avec_claude(monkeypatch):
     msgs = FakeMessages('{"ok": true}')
     fake_client(monkeypatch, msgs)
-    assert extract._llm_engines() == ["anthropic"]
+    assert gateway.engines() == ["anthropic"]
     assert asyncio.run(extract._call_llm("texte")) == ({"ok": True}, "anthropic")
     assert msgs.calls[0]["output_config"]["format"]["schema"] == extract.EXTRACTION_SCHEMA
 

@@ -32,8 +32,9 @@ Jusqu'au 2026-12-20, Deploy Backend reconstruisait l'image sur le serveur sans y
 n'y en avait pas. Le `.jar` qui a passé les tests est maintenant gardé comme artefact GitHub
 (7 jours) et copié sur le serveur par rsync.
 
-Brain et ml-service ne sont pas déployés par le pipeline : ils se reconstruisent à la main sur le
-serveur (`docker compose build brain && docker compose up -d brain`) quand leur dossier change.
+Brain n'est pas déployé par le pipeline : il se reconstruit à la main sur le
+serveur (`docker compose build brain && docker compose up -d brain`) quand son dossier change.
+Le backend et le brain de SF-27 vont ensemble : jouer les migrations V253 à V256, puis le backend, puis le brain.
 
 ## Déployer en production
 

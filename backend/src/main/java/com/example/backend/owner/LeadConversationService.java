@@ -256,7 +256,7 @@ public class LeadConversationService {
                 appointments
                         .findById(appointmentId)
                         .filter(a -> a.getDossier().getId().equals(dossier.getId()))
-                        .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED)
+                        .filter(a -> !AppointmentStatus.NOT_HELD.contains(a.getStatus()))
                         .orElseThrow(() -> notFound("Visite introuvable"));
         visit.setStatus(AppointmentStatus.CANCELLED);
         visit.setUpdatedAt(LocalDateTime.now());
@@ -685,7 +685,7 @@ public class LeadConversationService {
 
     private List<Visit> visits(Long dossierId) {
         return appointments.findByDossier_Id(dossierId).stream()
-                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED)
+                .filter(a -> !AppointmentStatus.NOT_HELD.contains(a.getStatus()))
                 .sorted(java.util.Comparator.comparing(AppointmentEntity::getStartTime))
                 .map(
                         a ->

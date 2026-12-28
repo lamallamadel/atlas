@@ -92,6 +92,11 @@ brain:
     api-key: ${BRAIN_API_KEY:change-me-in-production}
     timeout-seconds: ${BRAIN_VISION_TIMEOUT:90}
 
+  # Modèle gagné / perdu des dossiers (ancien ml-service, ADR 0014)
+  conversion:
+    base-url: ${BRAIN_CONVERSION_URL:http://localhost:8000}
+    api-key: ${BRAIN_API_KEY:change-me-in-production}
+
 management:
   endpoints:
     web:
@@ -144,8 +149,6 @@ management:
       compression: ${OTLP_COMPRESSION:gzip}
 
 ml:
-  service:
-    url: ${ML_SERVICE_URL:http://localhost:5000}
   training:
     enabled: ${ML_TRAINING_ENABLED:false}
     cron: ${ML_TRAINING_CRON:0 0 2 1 * ?}
@@ -182,6 +185,10 @@ atlas:
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
   features:
     off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat}
+  # SF-27 : version publiée de l'annexe IA du contrat. Vide = aucune agence ne peut allumer l'IA
+  # (en production tant que le juriste n'a pas remis le texte).
+  ai:
+    annex-version: ${ATLAS_AI_ANNEX_VERSION:}
   # Rapports programmés (page Rapports) : adresse d'expéditeur, acceptée par le serveur MAIL_HOST.
   reports:
     mail-from: ${ATLAS_REPORTS_MAIL_FROM:${MAIL_USERNAME:}}

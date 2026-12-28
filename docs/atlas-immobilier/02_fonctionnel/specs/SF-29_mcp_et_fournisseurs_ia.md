@@ -195,3 +195,9 @@ Les écrans suivent le design system (`ds-page-header`, `pro-page`). La clé n'e
 5. Écrans finaux et parcours Playwright.
 
 Chaque étape est testée avant la suivante.
+
+## Lien avec SF-27 (2026-12-28)
+
+- Enregistrer une clé ne suffit plus : l'administrateur allume l'IA dans l'onglet *IA de l'agence*.
+- Un champ coupé dans cet onglet disparaît aussi des outils donnés à Claude et ChatGPT. Les noms y restent lisibles.
+- Mistral, à son adresse européenne, s'ajoute aux fournisseurs. La plateforme a deux réglages : le fournisseur standard et celui des agences qui ont choisi l'Europe.

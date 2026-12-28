@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     api_key: str
     allowed_origins: list[str] = ["http://localhost:8080", "http://localhost:4200"]
 
+    # « development » permet le moteur Cerebras du serveur (données fictives). Toute autre valeur le refuse.
+    brain_env: str = "production"
+
+    # Mistral, adresse européenne (UE ou AELE). La clé vient de l'agence ou de la plateforme, jamais d'ici.
+    mistral_base_url: str = "https://api.eu.mistral.ai/v1"
+
     # LLM local (Ollama)
     ollama_enabled: bool = False
     ollama_url: str = "http://ollama:11434"

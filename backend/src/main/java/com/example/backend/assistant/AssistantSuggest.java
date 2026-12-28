@@ -1,5 +1,7 @@
 package com.example.backend.assistant;
 
+import com.example.backend.ai.KnownNames;
+import com.example.backend.ai.NameMask;
 import com.example.backend.assistant.AssistantSettings.SuggestionMode;
 import com.example.backend.util.CurrentUser;
 import java.text.Normalizer;
@@ -59,28 +61,38 @@ public class AssistantSuggest {
     private final AssistantMessageRepository messages;
     private final AssistantWorkQueries work;
     private final AssistantBrainClient brain;
+    private final KnownNames knownNames;
     private final Map<String, Long> lastModelCall = new ConcurrentHashMap<>();
 
     public AssistantSuggest(
             AssistantSettings settings,
             AssistantMessageRepository messages,
             AssistantWorkQueries work,
-            AssistantBrainClient brain) {
+            AssistantBrainClient brain,
+            KnownNames knownNames) {
         this.settings = settings;
         this.messages = messages;
         this.work = work;
         this.brain = brain;
+        this.knownNames = knownNames;
     }
 
     public Suggestion suggest(String text, String pageLabel) {
+        return suggest(text, pageLabel, NameMask.numbered());
+    }
+
+    /** {@code mask} : celui qui a servi à écrire le libellé de la page. */
+    public Suggestion suggest(String text, String pageLabel, NameMask mask) {
         SuggestionMode mode = settings.suggestionMode();
         if (mode == SuggestionMode.COUPEE || text == null || text.strip().length() < MIN_LENGTH) {
             return new Suggestion(null, mode.name());
         }
         String user = CurrentUser.id().orElse("");
         if (mode == SuggestionMode.CLAUDE && mayCallModel(user)) {
+            knownNames.addTo(mask, List.of(text));
             Optional<String> fromModel =
-                    brain.complete(text, pageLabel == null ? "" : pageLabel)
+                    brain.complete(mask.mask(text), pageLabel == null ? "" : pageLabel)
+                            .map(mask::unmask)
                             .filter(c -> !c.isBlank());
             if (fromModel.isPresent()) {
                 return new Suggestion(fromModel.get(), SuggestionMode.CLAUDE.name());

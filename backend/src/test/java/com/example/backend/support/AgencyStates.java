@@ -6,8 +6,12 @@ import com.example.backend.billing.SubscriptionStatus;
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entitlement.Feature;
 import com.example.backend.entity.OrganizationEntity;
+import com.example.backend.entity.OrganizationSettings;
+import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.OrganizationRepository;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,14 +25,17 @@ public class AgencyStates {
     private final OrganizationRepository organizations;
     private final AgencySubscriptionRepository subscriptions;
     private final EntitlementService entitlements;
+    private final OrganizationSettingsRepository settings;
 
     public AgencyStates(
             OrganizationRepository organizations,
             AgencySubscriptionRepository subscriptions,
-            EntitlementService entitlements) {
+            EntitlementService entitlements,
+            OrganizationSettingsRepository settings) {
         this.organizations = organizations;
         this.subscriptions = subscriptions;
         this.entitlements = entitlements;
+        this.settings = settings;
     }
 
     /** Agence dont l'essai a pris fin il y a 8 jours : délai de grâce passé, lecture seule. */
@@ -63,6 +70,29 @@ public class AgencyStates {
     /** Module coupé pour l'agence ({@code feature_flag}). */
     public void moduleOff(String orgId, Feature feature) {
         entitlements.setEnabled(orgId, feature.key(), false);
+    }
+
+    /** IA générative allumée, annexe acceptée ; fichiers et photos compris, tous les champs lus. */
+    public void aiOn(String orgId) {
+        ai(orgId, Map.of("files", true));
+    }
+
+    /** IA allumée avec d'autres réglages ({@code generative}, {@code region}, {@code fieldsOff}). */
+    public void ai(String orgId, Map<String, Object> changes) {
+        OrganizationSettings row =
+                settings.findByOrgId(orgId).orElseGet(OrganizationSettings::new);
+        row.setOrgId(orgId);
+        Map<String, Object> all =
+                row.getSettings() == null ? new HashMap<>() : new HashMap<>(row.getSettings());
+        Map<String, Object> section = new HashMap<>();
+        section.put("generative", true);
+        section.put(
+                "annex",
+                Map.of("version", "test", "acceptedAt", "2026-12-28T10:00", "acceptedBy", "test"));
+        section.putAll(changes);
+        all.put("ai", section);
+        row.setSettings(all);
+        settings.saveAndFlush(row);
     }
 
     /** Agence enregistrée (type agence), créée si besoin. */

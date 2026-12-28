@@ -55,6 +55,7 @@ function thisWeek(): { from: string; to: string } {
 export function statusClass(status: AppointmentStatus | undefined): string {
   switch (status) {
     case AppointmentStatus.COMPLETED: return 'fc-event-completed';
+    case AppointmentStatus.NO_SHOW:
     case AppointmentStatus.CANCELLED: return 'fc-event-cancelled';
     default: return 'fc-event-scheduled';
   }
@@ -172,7 +173,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     { value: '', label: 'Tous' },
     { value: AppointmentStatus.SCHEDULED, label: 'Planifiés' },
     { value: AppointmentStatus.COMPLETED, label: 'Terminés' },
-    { value: AppointmentStatus.CANCELLED, label: 'Annulés' }
+    { value: AppointmentStatus.CANCELLED, label: 'Annulés' },
+    { value: AppointmentStatus.NO_SHOW, label: 'Client absent' }
   ];
 
   /** Nom affiché de chaque agent des rendez-vous chargés (identifiant si inconnu). */

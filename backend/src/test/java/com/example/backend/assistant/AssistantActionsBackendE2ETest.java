@@ -59,6 +59,8 @@ class AssistantActionsBackendE2ETest extends BaseBackendE2ETest {
 
     @BeforeEach
     void seed() {
+        agencies.aiOn(A);
+        agencies.aiOn(B);
         alami =
                 data.dossierBuilder()
                         .withOrgId(A)

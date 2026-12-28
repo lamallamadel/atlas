@@ -1,5 +1,5 @@
 import { fauxBrainClauses } from './faux-brain-clauses';
-import { connecter, expect, sansViolationAxe, test } from './support';
+import { allumerIa, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 18 — Agent : conditions particulières du compromis. L'agent écrit les points convenus,
@@ -11,6 +11,7 @@ test('agent : conditions particulières rédigées par l’IA, relues et reprise
   try {
     const agent = await connecter(page, 'demo-detroit-agent1');
     const api = apiPour(agent.sub);
+    await allumerIa(apiPour, agent);
     const lead = await api.nouveauLead('Parcours Clauses', { caseType: 'CRM_MANDATE_SALE' });
 
     await page.goto(`/pro/dossiers/${lead.id}`);

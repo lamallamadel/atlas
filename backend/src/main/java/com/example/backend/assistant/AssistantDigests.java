@@ -242,7 +242,8 @@ public class AssistantDigests {
                                 + " AS lead_name FROM appointment a LEFT JOIN dossier d ON d.id ="
                                 + " a.dossier_id AND d.org_id = a.org_id WHERE d.archived_at IS"
                                 + " NULL AND a.org_id = ? AND a.assigned_to = ? AND a.start_time >="
-                                + " ? AND a.start_time < ? AND a.status <> 'CANCELLED' ORDER BY"
+                                + " ? AND a.start_time < ? AND a.status NOT IN ('CANCELLED',"
+                                + " 'NO_SHOW') ORDER BY"
                                 + " a.start_time",
                         orgId,
                         userId,

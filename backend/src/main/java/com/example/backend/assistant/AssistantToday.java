@@ -105,7 +105,7 @@ public class AssistantToday {
                         .findForAgent(
                                 TenantContext.getOrgId(), user, dayStart, dayStart.plusDays(1))
                         .stream()
-                        .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED)
+                        .filter(a -> !AppointmentStatus.NOT_HELD.contains(a.getStatus()))
                         .sorted(Comparator.comparing(AppointmentEntity::getStartTime))
                         .toList();
         if (!visits.isEmpty()) {

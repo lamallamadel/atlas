@@ -10,15 +10,16 @@ import socket
 import pytest
 from fastapi.testclient import TestClient
 
-import claude_client
-import llm_override
+from llm import claude as claude_client
+from llm import override as llm_override
 from assistant import turn
 from config import settings
 from document import clauses
-from llm_override import LlmOverrideError, LlmOverrideMiddleware, Override
+from llm import gateway
+from llm.override import LlmOverrideError, LlmOverrideMiddleware, Override
 from main import app
 
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 SECRET = "sk-SECRET-VALUE-123456"
 
 
@@ -62,15 +63,15 @@ def test_override_no_fallback_when_engine_fails(server_openai, monkeypatch):
     async def failing_claude(*args, **kwargs):
         raise RuntimeError("quota")
 
-    async def spy_openai(req):
+    async def spy_openai(ask):
         called["openai"] += 1
-        return ["x"]
+        return {"clauses": ["x"]}
 
     monkeypatch.setattr(claude_client, "json_completion", failing_claude)
-    monkeypatch.setattr(clauses, "_openai", spy_openai)
+    monkeypatch.setitem(gateway.JSON_ENGINES, "openai", spy_openai)
     token = _use(Override("anthropic", api_key="sk-a"))
     try:
-        with pytest.raises(clauses.LlmUnavailable):
+        with pytest.raises(gateway.LlmUnavailable):
             asyncio.run(clauses.draft(clauses.ClausesRequest(points="Vente 1 000 000 MAD")))
     finally:
         llm_override.reset(token)

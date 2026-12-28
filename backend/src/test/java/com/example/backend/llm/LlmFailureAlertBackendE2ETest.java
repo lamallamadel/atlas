@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.support.AgencyStates;
 import com.example.backend.assistant.AssistantBrainClient;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.brain.BrainProperties;
@@ -43,6 +44,7 @@ class LlmFailureAlertBackendE2ETest extends BaseBackendE2ETest {
         }
     }
 
+    @Autowired private AgencyStates agencies;
     @Autowired private Alerts alerts;
     @Autowired private LlmProviderConfigRepository repository;
     @Autowired private LlmBrainHeaders headers;
@@ -53,6 +55,8 @@ class LlmFailureAlertBackendE2ETest extends BaseBackendE2ETest {
 
     @BeforeEach
     void start() throws Exception {
+        agencies.aiOn(A);
+        agencies.aiOn(B);
         alerts.seen.clear();
         brain = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         brain.createContext(

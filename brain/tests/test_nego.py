@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from main import app, settings
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 URL = "/api/nego/analyser"
 
 

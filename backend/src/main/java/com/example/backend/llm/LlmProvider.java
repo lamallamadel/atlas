@@ -6,5 +6,7 @@ public enum LlmProvider {
     OPENAI,
     OPENAI_COMPATIBLE,
     /** Adresse connue du brain : l'agence ne saisit que sa clé et le modèle. */
-    CEREBRAS
+    CEREBRAS,
+    /** Adresse européenne fixe, connue du brain (SF-27, A15). */
+    MISTRAL
 }

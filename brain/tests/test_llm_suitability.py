@@ -8,15 +8,15 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-import claude_client
-import llm_check
-import llm_override
+from llm import claude as claude_client
+from llm import check as llm_check
+from llm import override as llm_override
 from config import settings
 from document import clauses
-from llm_override import LlmOverrideError, Override
+from llm.override import LlmOverrideError, Override
 from main import app
 
-KEY = {"X-API-Key": settings.api_key}
+KEY = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 CLAUDE = {**KEY, "X-LLM-Provider": "anthropic", "X-LLM-Model": "m", "X-LLM-Api-Key": "sk-agence"}
 COMPAT = {
     **KEY,
@@ -107,16 +107,18 @@ def test_optional_parameters_are_left_out_for_a_chosen_model(claude, openai):
 
     token = llm_override.set_current(Override("openai", "m", None, "k"))
     try:
-        asyncio.run(clauses._openai(clauses.ClausesRequest(points="Remise des clés le 1er mars")))
+        asyncio.run(clauses.draft(clauses.ClausesRequest(points="Remise des clés le 1er mars")))
     finally:
         llm_override.reset(token)
     assert "temperature" not in openai.calls[0]
 
 
-def test_server_model_keeps_its_parameters(claude, openai):
+def test_server_model_keeps_its_parameters(claude, openai, monkeypatch):
     asyncio.run(claude_client.json_completion("x", {"type": "object"}))
     assert claude.calls[0]["output_config"]["effort"] == settings.anthropic_effort
-    asyncio.run(clauses._openai(clauses.ClausesRequest(points="Remise des clés le 1er mars")))
+    monkeypatch.setattr(settings, "openai_enabled", True)
+    monkeypatch.setattr(settings, "openai_api_key", "k")
+    asyncio.run(clauses.draft(clauses.ClausesRequest(points="Remise des clés le 1er mars")))
     assert openai.calls[0]["temperature"] == 0.1
 
 

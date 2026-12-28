@@ -1,5 +1,5 @@
 import { fauxBrainAssistant } from './faux-brain-assistant';
-import { connecter, expect, sansViolationAxe, test } from './support';
+import { allumerIa, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 26 — Agent : Atlas IA. L'agent ouvre l'assistant par la pastille, pose une question sur un
@@ -11,6 +11,7 @@ test('agent : question à Atlas IA, lien vers le dossier, historique', async ({ 
   try {
     const agent = await connecter(page, 'demo-detroit-agent1');
     const api = apiPour(agent.sub);
+    await allumerIa(apiPour, agent);
     const nom = `Parcours Assistant ${Date.now()}`;
     const lead = await api.nouveauLead(nom);
 

@@ -561,7 +561,7 @@ public class ClientSpaceService {
         List<Appointment> upcoming =
                 appointments.findByDossier_Id(d.getId()).stream()
                         .filter(a -> orgId.equals(a.getOrgId()))
-                        .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED)
+                        .filter(a -> !AppointmentStatus.NOT_HELD.contains(a.getStatus()))
                         .filter(a -> a.getEndTime() != null && a.getEndTime().isAfter(now))
                         .sorted(Comparator.comparing(AppointmentEntity::getStartTime))
                         .map(

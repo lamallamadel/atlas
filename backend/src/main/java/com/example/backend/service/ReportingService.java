@@ -672,7 +672,10 @@ public class ReportingService {
 
                     predicates.add(
                             root.get("status")
-                                    .in(AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED));
+                                    .in(
+                                            AppointmentStatus.COMPLETED,
+                                            AppointmentStatus.CANCELLED,
+                                            AppointmentStatus.NO_SHOW));
 
                     return cb.and(
                             predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
