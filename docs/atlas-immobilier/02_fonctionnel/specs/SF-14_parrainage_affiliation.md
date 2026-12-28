@@ -1,10 +1,10 @@
 # SF-14 Parrainage et affiliation : des agences et des partenaires qui recommandent Atlas, récompensés quand l'agence recommandée paie
 
-> **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Les onze décisions de la section 14 sont des **propositions à valider** par Adel ; tant qu'elles ne le sont pas, les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont des propositions.  
+> **Type** : TO-BE, construit  
+> **Statut** : Brouillon. Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 18 sont faites, 2 partielles, 1 manquante. Les onze décisions de la section 14 sont des **propositions à valider** par Adel ; tant qu'elles ne le sont pas, les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont des propositions.  
 > **Source de vérité** : Oui (règles du programme de parrainage client et du programme partenaires, écrans, données)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-15, sur `master` au commit `28e05d7`  
+> **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (paliers, prix publics, prix fondateur)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-02_vitrine_b2b.md` (pages `/biz`, formulaire de démo)  
@@ -63,27 +63,27 @@ flowchart LR
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-PAR-001 | Chaque agence cliente doit disposer d'un code de parrainage unique et d'un lien `/biz?ref=CODE`, visibles par son administrateur. | À faire |
-| EX-PAR-002 | Le code d'un lien `?ref=` doit être retenu 90 jours sur les pages `/biz` du même navigateur et joint à la demande de démo. | À faire |
-| EX-PAR-003 | Le formulaire de démo doit accepter un code saisi à la main et dire tout de suite s'il est reconnu. | À faire |
-| EX-PAR-004 | Une demande de démo portant un code valide doit créer une attribution en attente rattachée au parrain ou au partenaire. | À faire |
-| EX-PAR-005 | L'équipe Atlas doit pouvoir déclarer un parrain à la main sur une demande de démo, avec une preuve obligatoire. | À faire |
-| EX-PAR-006 | Une attribution doit être refusée automatiquement pour une agence déjà cliente ou ancienne cliente, une demande déjà au stade démo planifiée avant le premier clic, ou une agence qui partage ICE, RC, téléphone ou domaine d'e-mail avec le parrain. | À faire |
-| EX-PAR-007 | À la création de l'agence filleule, l'attribution doit être liée à son organisation et l'essai doit durer 30 jours au lieu de 14. | À faire |
-| EX-PAR-008 | Une attribution doit passer à « Qualifiée » quand l'agence filleule a payé deux mois, ou une année puis 60 jours sans remboursement ; pour un virement, à la date où la facture est marquée payée. | À faire |
-| EX-PAR-009 | En phase 1, une attribution qualifiée doit être validée par l'équipe Atlas avant de créer la récompense. | À faire |
-| EX-PAR-010 | Une récompense de parrainage client doit s'appliquer comme une ligne négative « Mois offert, parrainage de <agence> » sur la prochaine facture du parrain, dans la limite de 12 mois offerts par période de 12 mois. | À faire |
-| EX-PAR-011 | Une récompense partenaire doit valoir un mois du palier choisi par l'agence filleule, au prix public, et être versée chaque trimestre dès que le total acquis atteint le seuil de versement. | À faire |
-| EX-PAR-012 | Une récompense doit être reprise si l'agence filleule est remboursée, impayée ou frauduleuse dans les 90 jours qui suivent la qualification. | À faire |
-| EX-PAR-013 | Une agence filleule ne doit ouvrir droit qu'à une seule récompense, au premier parrain enregistré, et jamais en plus d'une prime commerciale interne. | À faire |
-| EX-PAR-014 | L'administrateur parrain doit voir la liste de ses filleuls avec leur état, sans aucune donnée de facturation de l'agence filleule. | À faire |
-| EX-PAR-015 | Un partenaire doit pouvoir postuler depuis `/biz/partenaires` avec une case de consentement non cochée par défaut. | À faire |
-| EX-PAR-016 | L'équipe Atlas doit pouvoir accepter, suspendre ou clore un partenaire, et un code de partenaire suspendu ne doit plus créer d'attribution. | À faire |
-| EX-PAR-017 | L'équipe Atlas doit pouvoir préparer un versement trimestriel par partenaire et le marquer payé avec la référence de sa facture. | À faire |
-| EX-PAR-018 | Les pages `/biz/parrainage` et `/biz/partenaires` doivent exister en français et en arabe et rester masquées tant que le drapeau du module est désactivé. | À faire |
-| EX-PAR-019 | Les e-mails du module ne doivent partir que vers des comptes existants (parrain, partenaire ayant postulé, administrateur de l'agence filleule). | À faire |
-| EX-PAR-020 | Une réclamation d'attribution doit être acceptée dans les 30 jours qui suivent la création de l'agence filleule. | À faire |
-| EX-PAR-021 | L'espace partenaire (phase 2) doit montrer au partenaire ses attributions, primes et versements, sans données de facturation des agences. | À faire |
+| EX-PAR-001 | Chaque agence cliente doit disposer d'un code de parrainage unique et d'un lien `/biz?ref=CODE`, visibles par son administrateur. | Fait (`ReferralController` `/api/v1/referral/me`, `/me/code`, `pages/settings/referral-settings.component.ts`) |
+| EX-PAR-002 | Le code d'un lien `?ref=` doit être retenu 90 jours sur les pages `/biz` du même navigateur et joint à la demande de démo. | Fait (`pages/vitrine/shared/vitrine-referral.ts` : code gardé 90 jours, `atlas.referral.link-days`) |
+| EX-PAR-003 | Le formulaire de démo doit accepter un code saisi à la main et dire tout de suite s'il est reconnu. | Partiel : le formulaire accepte le code (`pages/vitrine/demo/demo.component.ts`) et le serveur sait le vérifier (`GET /api/v1/portal/referral/codes/{code}`), mais aucun écran n'appelle cette vérification (`ReferralApiService.checkCode` n'est utilisé nulle part) |
+| EX-PAR-004 | Une demande de démo portant un code valide doit créer une attribution en attente rattachée au parrain ou au partenaire. | Fait (`ReferralAttributionService.onDemoLead`, événement `ReferralLeadSubmitted` de `PublicLeadService`) |
+| EX-PAR-005 | L'équipe Atlas doit pouvoir déclarer un parrain à la main sur une demande de démo, avec une preuve obligatoire. | Fait (`POST /api/v1/admin/referral/attributions`, preuve obligatoire, `ReferralAdminService`) |
+| EX-PAR-006 | Une attribution doit être refusée automatiquement pour une agence déjà cliente ou ancienne cliente, une demande déjà au stade démo planifiée avant le premier clic, ou une agence qui partage ICE, RC, téléphone ou domaine d'e-mail avec le parrain. | Fait (`ReferralAttributionService` : signaux `MEME_ICE`, RC, téléphone, domaine, agence cliente, `DEMO_SCHEDULED_OR_LATER`) |
+| EX-PAR-007 | À la création de l'agence filleule, l'attribution doit être liée à son organisation et l'essai doit durer 30 jours au lieu de 14. | Fait (`ReferralAttributionService.link`, essai porté à `referee-trial-days` = 30) |
+| EX-PAR-008 | Une attribution doit passer à « Qualifiée » quand l'agence filleule a payé deux mois, ou une année puis 60 jours sans remboursement ; pour un virement, à la date où la facture est marquée payée. | Fait (`ReferralAttributionService.onInvoicePaid` et `dailyRun`, `annual-qualify-days` = 60) |
+| EX-PAR-009 | En phase 1, une attribution qualifiée doit être validée par l'équipe Atlas avant de créer la récompense. | Fait (`POST /api/v1/admin/referral/attributions/{id}/validate`) |
+| EX-PAR-010 | Une récompense de parrainage client doit s'appliquer comme une ligne négative « Mois offert, parrainage de <agence> » sur la prochaine facture du parrain, dans la limite de 12 mois offerts par période de 12 mois. | Fait (`ReferralCreditService` : mois offert sur la facture suivante, plafond `credit-cap` = 12) |
+| EX-PAR-011 | Une récompense partenaire doit valoir un mois du palier choisi par l'agence filleule, au prix public, et être versée chaque trimestre dès que le total acquis atteint le seuil de versement. | Fait (`ReferralAdminService` : un mois du palier de la filleule ; versement trimestriel au-delà de `payout-threshold-cents`) |
+| EX-PAR-012 | Une récompense doit être reprise si l'agence filleule est remboursée, impayée ou frauduleuse dans les 90 jours qui suivent la qualification. | Partiel : la reprise se fait à la main par l'équipe dans les 90 jours (`POST /api/v1/admin/referral/rewards/{id}/reclaim`), pas toute seule sur un remboursement ou un impayé |
+| EX-PAR-013 | Une agence filleule ne doit ouvrir droit qu'à une seule récompense, au premier parrain enregistré, et jamais en plus d'une prime commerciale interne. | Fait (`ReferralAttributionService.link` : `ALREADY_REFERRED`, premier parrain retenu) |
+| EX-PAR-014 | L'administrateur parrain doit voir la liste de ses filleuls avec leur état, sans aucune donnée de facturation de l'agence filleule. | Fait (`ReferralService.Referee` : nom seulement une fois l'agence créée, aucune donnée de facturation) |
+| EX-PAR-015 | Un partenaire doit pouvoir postuler depuis `/biz/partenaires` avec une case de consentement non cochée par défaut. | Fait (`POST /api/v1/portal/referral/partner-applications`, `pages/vitrine/partenaires/partenaires.component.ts`) |
+| EX-PAR-016 | L'équipe Atlas doit pouvoir accepter, suspendre ou clore un partenaire, et un code de partenaire suspendu ne doit plus créer d'attribution. | Fait (`PATCH /api/v1/admin/referral/partners/{id}` ; `usableCode` ignore un recommandant qui n'est pas actif) |
+| EX-PAR-017 | L'équipe Atlas doit pouvoir préparer un versement trimestriel par partenaire et le marquer payé avec la référence de sa facture. | Fait (`POST /api/v1/admin/referral/payouts`, `/payouts/{id}/paid`, export) |
+| EX-PAR-018 | Les pages `/biz/parrainage` et `/biz/partenaires` doivent exister en français et en arabe et rester masquées tant que le drapeau du module est désactivé. | Fait (routes `/biz/parrainage` et `/biz/partenaires` sous `referralPagesOn`, textes dans `i18n/vitrine-messages.ar.ts`) |
+| EX-PAR-019 | Les e-mails du module ne doivent partir que vers des comptes existants (parrain, partenaire ayant postulé, administrateur de l'agence filleule). | Fait (`ReferralService.ReferralMail` : e-mail de la plateforme, jamais vers une adresse saisie par le parrain) |
+| EX-PAR-020 | Une réclamation d'attribution doit être acceptée dans les 30 jours qui suivent la création de l'agence filleule. | Fait (`ReferralAdminService` : `CLAIM_TOO_LATE` au-delà de `claim-days` = 30) |
+| EX-PAR-021 | L'espace partenaire (phase 2) doit montrer au partenaire ses attributions, primes et versements, sans données de facturation des agences. | Manquant (phase 2 : aucune route `/partenaire`) |
 
 ### UC-PAR1 — Une agence cliente parraine une autre agence
 
@@ -277,7 +277,10 @@ Le détail de chaque écran suit. Les textes sont donnés en français ; les pag
   - Pour une agence filleule en essai : « Essai de 30 jours grâce au parrainage de <agence ou partenaire>. Fin le <date>. » Le nom du parrain n'apparaît que si le parrain a accepté d'être nommé (case dans 9.1, cochée par défaut pour un client, à valider en D-PAR-07).
 - **Règles :** R-PAR-06, R-PAR-11.
 
-### 9.3 Back-office Parrainage et partenaires (`/pro/parrainage`)
+### 9.3 Back-office Parrainage et partenaires (`/plateforme/parrainages`)
+
+Dans le code, le back-office est dans la console plateforme (`pages/plateforme/plateforme.routes.ts`, `pages/referral/referral-admin.component.ts`), et non sous `/pro`.
+
 
 - **Accès :** SUPER_ADMIN uniquement, entrée de menu « Parrainage » à côté de « Abonnements » et « Usage des agences ».
 - **Onglet Attributions** (ouvert par défaut sur « À valider ») :

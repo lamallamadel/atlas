@@ -1,10 +1,10 @@
 # SF-29 Connexion MCP et fournisseurs d'IA : piloter Atlas depuis Claude ou ChatGPT, choisir le modèle qui sert Atlas IA
 
-> **Type** : TO-BE (prolonge SF-10 et SF-28)  
-> **Statut** : Fournisseurs d'IA (§ 4.3) et connexion MCP (§ 4.1, 4.2) codés sur `feat/mcp-fournisseurs-ia`, pas encore fusionnés. Restent les essais avec de vrais comptes Claude et ChatGPT et une vraie clé. Rédigé le 2026-12-22 à la demande d'Adel.  
+> **Type** : AS-IS (prolonge SF-10 et SF-28)  
+> **Statut** : Fournisseurs d'IA (§ 4.3) et connexion MCP (§ 4.1, 4.2) fusionnés sur `master` (packages `mcp/` et `llm/`, migration V222) : les 18 exigences sont faites. Restent les essais avec de vrais comptes Claude et ChatGPT et une vraie clé. Rédigé le 2026-12-22 à la demande d'Adel.  
 > **Source de vérité** : Oui (serveur MCP d'Atlas, fournisseurs de modèles de langage par agence et par plateforme)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-23, sur `master` au commit `481ee3b1`  
+> **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-28_applications_tierces_oauth.md` (applications OAuth, autorisations, retrait) : dans `master`
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-10_assistants_ia.md` (fonctions IA, garde-fous)

@@ -1,10 +1,10 @@
 # SF-26 Console plateforme : l'équipe Atlas administre les organisations, modère et garde la trace de ses actions
 
-> **Type** : TO-BE  
-> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Lot 1 livré sur la branche `feat/console-plateforme-lot1`, lot 2 sur `feat/console-plateforme-lot2`, lot 3 sur `feat/console-plateforme-lot3`, lot 4 sur `feat/console-plateforme-lot4`.  
+> **Type** : AS-IS (lots 1 à 4 construits)  
+> **Statut** : Validé sur le principe par Adel le 2026-12-15 ; les choix marqués « proposé » en section 14 restent à confirmer. Les lots 1 à 4 sont fusionnés sur `master` (package `platform/`, espace `/plateforme`) : les 14 exigences sont faites.  
 > **Source de vérité** : Oui (espace `/plateforme`, journal de la plateforme, suspension d'une organisation, rôle `MODERATOR`)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-15, sur `master` au commit `507fe6d`  
+> **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code et des tests, sans lancer l'application)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/03_technique/10_rbac_permissions.md` (rôles ; `MODERATOR` y est prévu)  
 - `docs/atlas-immobilier/03_technique/19_inventaire_ecrans.md` § 5 (« future console plateforme »)  
@@ -42,22 +42,24 @@ L'équipe Atlas a déjà des écrans (modération, zones, usage, abonnements, pa
 
 ## 4. Exigences
 
-| ID | Lot | Exigence |
-|---|---|---|
-| EX-PLT-001 | 1 | Les écrans de l'équipe Atlas doivent se trouver sous `/plateforme` ; les anciennes adresses `/pro/...` doivent rediriger. |
-| EX-PLT-002 | 1 | Un compte `MODERATOR` doit accéder aux vérifications et à la modération, et à rien d'autre sur la plateforme. |
-| EX-PLT-003 | 1 | Toute écriture réussie de l'administration de la plateforme doit créer une ligne de journal, dans la même transaction. |
-| EX-PLT-004 | 1 | Le journal doit donner l'auteur, la date, l'action, l'organisation, l'objet et le motif, et se filtrer par organisation et par action. |
-| EX-PLT-005 | 1 | `SUPER_ADMIN` doit pouvoir suspendre puis réactiver une agence ou un propriétaire, avec un motif obligatoire. |
-| EX-PLT-006 | 1 | Une organisation suspendue ne doit plus accéder à Atlas, ni être visible sur le portail, ni envoyer de message ; la réactivation doit tout rétablir sans ressaisie. |
-| EX-PLT-007 | 2 | Créer une agence doit produire l'organisation, ses réglages, son essai et l'invitation de son premier administrateur, ou ne rien produire. |
-| EX-PLT-008 | 2 | L'inscription publique d'une agence doit créer une vraie demande. |
-| EX-PLT-009 | 2 | Une fiche par agence doit réunir identité, vérification, abonnement, usage, modules, quota de messages, membres et journal. |
-| EX-PLT-010 | 2 | L'équipe Atlas ne doit lire les données d'une agence que par un accès support : motif, lecture seule, 60 minutes, journalisé. |
-| EX-PLT-011 | 3 | Atlas doit voir tous les signalements, et traiter lui-même ceux des annonces de particuliers. |
-| EX-PLT-012 | 3 | Atlas doit pouvoir suspendre une annonce même si l'agence a écarté le signalement. |
-| EX-PLT-013 | 4 | L'accueil doit réunir vérifications, annonces, signalements, virements et essais qui expirent, du plus ancien au plus récent. |
-| EX-PLT-014 | 4 | Les réglages qui agissent doivent être réunis : ceux d'une agence sur sa fiche, l'état de ceux du serveur sur une page, sans leur valeur. |
+Chaque exigence porte un état : **Fait** (le code fait ce qui est écrit), **Partiel**, **Manquant**, avec le fichier ou le test qui le montre. Chemins sous `backend/src/main/java/com/example/backend/platform/` et `frontend/src/app/`.
+
+| ID | Lot | Exigence | État | Preuve |
+|---|---|---|---|---|
+| EX-PLT-001 | 1 | Les écrans de l'équipe Atlas doivent se trouver sous `/plateforme` ; les anciennes adresses `/pro/...` doivent rediriger. | Fait | `pages/plateforme/plateforme.routes.ts`, redirections dans `app.routes.ts` |
+| EX-PLT-002 | 1 | Un compte `MODERATOR` doit accéder aux vérifications et à la modération, et à rien d'autre sur la plateforme. | Fait | `ModeratorRightsBackendE2ETest` |
+| EX-PLT-003 | 1 | Toute écriture réussie de l'administration de la plateforme doit créer une ligne de journal, dans la même transaction. | Fait | `platform/PlatformActionAspect.java`, `PlatformActionBackendE2ETest` |
+| EX-PLT-004 | 1 | Le journal doit donner l'auteur, la date, l'action, l'organisation, l'objet et le motif, et se filtrer par organisation et par action. | Fait | `PlatformJournalController`, `PlatformJournalBackendE2ETest` |
+| EX-PLT-005 | 1 | `SUPER_ADMIN` doit pouvoir suspendre puis réactiver une agence ou un propriétaire, avec un motif obligatoire. | Fait | `PlatformOrganizationController`, `OrganizationSuspensionBackendE2ETest` |
+| EX-PLT-006 | 1 | Une organisation suspendue ne doit plus accéder à Atlas, ni être visible sur le portail, ni envoyer de message ; la réactivation doit tout rétablir sans ressaisie. | Fait | `SuspensionGuard`, `SuspendedOrganizations`, `SuspendedVisibilityBackendE2ETest` |
+| EX-PLT-007 | 2 | Créer une agence doit produire l'organisation, ses réglages, son essai et l'invitation de son premier administrateur, ou ne rien produire. | Fait | `AgencyCreationService`, `AgencyCreationBackendE2ETest` |
+| EX-PLT-008 | 2 | L'inscription publique d'une agence doit créer une vraie demande. | Fait | `AgencyRequestService`, `AgencyRequestBackendE2ETest` |
+| EX-PLT-009 | 2 | Une fiche par agence doit réunir identité, vérification, abonnement, usage, modules, quota de messages, membres et journal. | Fait | `PlatformAgencyController`, page `/plateforme/organisations/:orgId` |
+| EX-PLT-010 | 2 | L'équipe Atlas ne doit lire les données d'une agence que par un accès support : motif, lecture seule, 60 minutes, journalisé. | Fait | `SupportAccessService`, `SupportAccessGuard`, `SupportAccessBackendE2ETest` |
+| EX-PLT-011 | 3 | Atlas doit voir tous les signalements, et traiter lui-même ceux des annonces de particuliers. | Fait | `ReportedListingService`, `ReportedListingsBackendE2ETest` |
+| EX-PLT-012 | 3 | Atlas doit pouvoir suspendre une annonce même si l'agence a écarté le signalement. | Fait | `ReportedListingService`, `ReportedListingsBackendE2ETest` |
+| EX-PLT-013 | 4 | L'accueil doit réunir vérifications, annonces, signalements, virements et essais qui expirent, du plus ancien au plus récent. | Fait | `PlatformTodoService`, `PlatformTodoBackendE2ETest`, page `/plateforme/a-traiter` |
+| EX-PLT-014 | 4 | Les réglages qui agissent doivent être réunis : ceux d'une agence sur sa fiche, l'état de ceux du serveur sur une page, sans leur valeur. | Fait | `PlatformSettingsStatus`, page `/plateforme/reglages` |
 
 ## 5. Règles métier (lot 1)
 

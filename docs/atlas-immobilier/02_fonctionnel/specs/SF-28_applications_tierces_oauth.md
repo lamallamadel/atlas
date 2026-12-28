@@ -1,10 +1,10 @@
 # SF-28 Applications tierces et OAuth : une application agit pour un membre ou pour l'agence, sans clé partagée
 
-> **Type** : TO-BE (prolonge SF-20, qui livre l'API publique à clé)  
-> **Statut** : Brouillon, rien n'est codé. Rédigé le 2026-12-22 à la demande d'Adel ; ni priorité ni vague décidées (D-OAU-07).  
+> **Type** : TO-BE, en partie construit (prolonge SF-20, qui livre l'API publique à clé)  
+> **Statut** : Brouillon. Rédigé le 2026-12-22 à la demande d'Adel ; les lots 4.1 à 4.4 sont sur `master` (package `oauthapps/`, migrations V219 et V223). Sur 21 exigences : 9 faites, 6 partielles, 3 à faire, 3 à décider. Ni priorité ni vague décidées pour la suite (D-OAU-07).  
 > **Source de vérité** : Oui (applications tierces, autorisation OAuth 2.0 de l'API publique, extensions d'écran)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-22, sur `feat/api-publique` au commit `d675a419`  
+> **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-20_api_publique_zapier_make.md` (routes, portées `READ` / `WRITE`, limites, événements)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (Atlas client OAuth de Google, Microsoft, Odoo : le sens inverse)  
@@ -110,7 +110,7 @@ Le standard pour les deux premiers cas est **OAuth 2.0** : *Authorization Code* 
 | EX-OAU-018 | L'administrateur voit toutes les autorisations de l'agence (par membre et pour l'agence) dans *Paramètres → Plateforme → Accès API*, à côté des clés, et peut en retirer chacune. | Fait (lots 4.3-4.4) : *Paramètres → Plateforme → Applications*, membre nommé par l'annuaire de l'équipe |
 | EX-OAU-019 | Retirer une autorisation refuse aussitôt ses jetons, révoque ses jetons de rafraîchissement et supprime ses abonnements aux événements. | Fait (lot 4.3) : jetons refusés, accord retiré chez Keycloak après validation, abonnements supprimés |
 | EX-OAU-020 | Chaque appel par jeton est compté dans `api_usage` avec l'application (et le membre s'il y en a un), comme les appels par clé ; la limite par minute s'applique par application et par agence, 60 par défaut, 600 au palier Réseau (D-API-03). | Partiel (lot 4.2) : compté par application dans `api_usage` (pas encore par membre), limite de 60/min par application et par agence |
-| EX-OAU-021 | Les routes et les événements de l'API publique sont les mêmes avec une clé ou un jeton ; la documentation `/biz/api` décrit les deux, et une page pour les éditeurs explique l'inscription, le parcours OAuth et la revue. | À faire |
+| EX-OAU-021 | Les routes et les événements de l'API publique sont les mêmes avec une clé ou un jeton ; la documentation `/biz/api` décrit les deux, et une page pour les éditeurs explique l'inscription, le parcours OAuth et la revue. | Partiel : `/biz/api` donne la portée de chaque route et les erreurs propres aux jetons (`pages/vitrine/api-doc/api-doc.content.ts`) ; la page pour les éditeurs (inscription, parcours OAuth, revue) manque |
 
 ### UC-OAU1 — Un agent relie son application de signature
 

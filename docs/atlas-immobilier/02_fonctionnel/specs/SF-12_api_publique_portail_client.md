@@ -1,10 +1,10 @@
 # SF-12 API publique et espace client : ouvrir les données à l'agence et au client
 
 > **Type** : AS-IS  
-> **Statut** : Validé (décrit le code). API publique **prévue au lancement (Should)** depuis la décision du 2026-12-15, pour Zapier et Make ; dans le code, `addon.public_api` reste coupé par défaut (PR #135) jusqu'à ce qu'elle soit prête. Espace client disponible.  
+> **Statut** : Validé (décrit le code). API publique **prévue au lancement (Should)** depuis la décision du 2026-12-15, pour Zapier et Make ; `addon.public_api` est désormais actif par défaut (SF-20, lot 3.5) et sa documentation publique est en ligne sur `/biz/api`. Espace client disponible.  
 > **Source de vérité** : Oui (API publique, flux de diffusion, espace client)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
+> **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (`addon.public_api`)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-09_messagerie_whatsapp.md` (envoi de l'invitation)  
@@ -15,8 +15,8 @@
 
 Deux ouvertures distinctes :
 
-- **API publique** (`/api/public/v1`) : l'agence lit ses dossiers et reçoit des webhooks avec une clé d'API. Réservée à l'option `addon.public_api`, coupée par défaut. Les flux XML de diffusion vers Mubawab et Avito passent par la même entrée mais ne dépendent pas de cette option.
-- **Espace client** (`/espace-client/:token`) : le client final suit son dossier depuis un lien personnel, sans compte : messages, demandes de rendez-vous, documents, biens recommandés, questionnaires, consentements.
+- **API publique** (`/api/public/v1`) : l'agence lit ses dossiers et reçoit des webhooks avec une clé d'API. Réservée à l'option `addon.public_api`, active par défaut depuis SF-20 ; une agence peut la couper. La création de leads, les annonces, les rendez-vous et les autres événements sont décrits dans SF-20. Les flux XML de diffusion vers Mubawab et Avito passent par la même entrée mais ne dépendent pas de cette option.
+- **Espace client** (`/espace-client/:token`) : le client final suit son dossier depuis un lien personnel, sans compte : messages, demandes de rendez-vous, documents, biens recommandés, questionnaires, consentements. Depuis l'ADR 0015, le lien est rattaché à la personne : il ouvre tous ses dossiers de l'agence, et un cotitulaire a son propre lien.
 
 ## 2. Acteurs
 
@@ -39,7 +39,7 @@ Deux ouvertures distinctes :
 | EX-API-003 | L'administrateur abonne des webhooks, suit leurs livraisons, les met en pause ou les supprime. | Livré, soumis à `addon.public_api` |
 | EX-API-004 | Les flux XML Mubawab et Avito publient les annonces diffusables de l'agence. | Livré, hors option |
 | EX-API-005 | Une agence sans `addon.public_api` reçoit 403 sur les dossiers et les webhooks. | Livré (test `EntitlementDefaultsTest`) |
-| EX-API-006 | La documentation publique de l'API est publiée pour les développeurs des agences. | À faire |
+| EX-API-006 | La documentation publique de l'API est publiée pour les développeurs des agences. | Livré : page `/biz/api` (`pages/vitrine/api-doc`), détaillée dans SF-20 (EX-API-016) |
 
 ### Espace client
 
@@ -53,6 +53,8 @@ Deux ouvertures distinctes :
 | EX-ECL-006 | Le client marque son intérêt pour un bien recommandé. | Livré |
 | EX-ECL-007 | Le client répond aux questionnaires envoyés par l'agent. | Livré |
 | EX-ECL-008 | Le client donne ou retire ses consentements (prospection, suivi). | Livré |
+| EX-ECL-009 | Le lien est remis à une personne connue et ouvre tous ses dossiers de l'agence ; retirer l'accès coupe tous ses liens (ADR 0015). | Livré (`clientspace/ClientSpaceLinks.java`) |
+| EX-ECL-010 | L'agent invite un cotitulaire du dossier avec son propre lien, et peut le lui retirer. | Livré (`POST` et `DELETE /api/v1/dossiers/{id}/client-space/co-holders/{contactId}/link`) |
 
 ## 4. Règles
 
@@ -72,13 +74,13 @@ Deux ouvertures distinctes :
 | `GET /api/public/v1/syndication/mubawab`, `/avito` | clé d'API | Flux XML |
 | `/api/v1/developer/api-keys/**`, `/usage` | ADMIN, SUPER_ADMIN | Clés d'API et usage |
 | `/api/v1/developer/webhooks/**` | ADMIN, SUPER_ADMIN + `addon.public_api` | Webhooks et livraisons |
-| `/api/v1/dossiers/{id}/client-space/**` | ADMIN, PRO | Invitation, lien, messages, rendez-vous, questionnaires |
+| `/api/v1/dossiers/{id}/client-space/**` | ADMIN, PRO | Invitation, lien, cotitulaires, messages, rendez-vous, questionnaires |
 | `/api/v1/portal/espace-client/**` | `X-Client-Token` | Côté client |
 
 ## 6. Questions ouvertes
 
-- À quel palier (ou à quel prix) l'API publique sera-t-elle ouverte ?
+- ~~À quel palier (ou à quel prix) l'API publique sera-t-elle ouverte ?~~ Réglé par SF-20 (EX-API-017) : `addon.public_api` est actif par défaut pour toutes les agences. Aucune question ouverte.
 
 ## 7. Évolution décidée le 2026-12-15
 
-L'API publique passe de *Won't* à *Should* pour que les agences relient Atlas à Zapier et Make (CH-015). Ce qui manque pour l'ouvrir, en plus d'EX-API-006 : la création de leads par l'API, des événements sur les leads, les rendez-vous et les annonces (aujourd'hui seulement `dossier.created`, `dossier.updated` et `dossier.status_changed`), des limites par clé, puis l'activation de `addon.public_api` par défaut et le retour d'« Accès API » sur la vitrine. Visée : février à début mars 2027, avec un risque de glisser juste après le lancement. Ces compléments sont spécifiés dans `SF-20_api_publique_zapier_make.md` (EX-API-007 à 017, EX-ZAP-001 à 006).
+L'API publique passe de *Won't* à *Should* pour que les agences relient Atlas à Zapier et Make (CH-015). Au 2026-12-27, tout ce qui suit est fait sauf les applications Zapier et Make (SF-20). Ce qui manquait pour l'ouvrir, en plus d'EX-API-006 : la création de leads par l'API, des événements sur les leads, les rendez-vous et les annonces (aujourd'hui seulement `dossier.created`, `dossier.updated` et `dossier.status_changed`), des limites par clé, puis l'activation de `addon.public_api` par défaut et le retour d'« Accès API » sur la vitrine. Visée : février à début mars 2027, avec un risque de glisser juste après le lancement. Ces compléments sont spécifiés dans `SF-20_api_publique_zapier_make.md` (EX-API-007 à 017, EX-ZAP-001 à 006).
