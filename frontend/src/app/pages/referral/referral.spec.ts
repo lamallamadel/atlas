@@ -1,12 +1,16 @@
+import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { NAV_GROUPS, NavContext, visibleGroups } from '../../layout/navigation';
 import { settingsGroups } from '../settings/settings-shell.component';
 import { ReferralSettingsComponent } from '../settings/referral-settings.component';
 import { PartenairesComponent } from '../vitrine/partenaires/partenaires.component';
-import { ReferralMe } from '../../services/referral-api.service';
+import { REFERRAL_ENABLED, ReferralMe } from '../../services/referral-api.service';
+import { DemoComponent } from '../vitrine/demo/demo.component';
+import { ParrainageComponent } from '../vitrine/parrainage/parrainage.component';
 import {
   REFERRAL_STORAGE_KEY, readStoredReferral, referralFields, storeReferralFromLink,
 } from '../../services/vitrine.service';
@@ -139,6 +143,73 @@ describe('Parrainage (SF-14)', () => {
       req.flush({ status: 'REFUSE' });
       fixture.detectChanges();
       expect(text(fixture.nativeElement)).toContain('réservé aux professionnels');
+    });
+  });
+
+  describe('Vitrine → code tapé (EX-PAR-003)', () => {
+    function create<T>(component: Type<T>) {
+      TestBed.configureTestingModule({
+        imports: [component],
+        providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: REFERRAL_ENABLED, useValue: true }],
+      });
+      const fixture = TestBed.createComponent(component);
+      fixture.detectChanges();
+      return { fixture, http: TestBed.inject(HttpTestingController) };
+    }
+
+    function blur(fixture: { nativeElement: HTMLElement }, id: string, value: string) {
+      const input = fixture.nativeElement.querySelector(`#${id}`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+    }
+
+    it('dit sur la démo qu’un code est reconnu, sans jamais demander le nom du parrain', async () => {
+      const { fixture, http } = create(DemoComponent);
+      await fixture.whenStable();
+      blur(fixture, 'd-ref', ' atl7k2 ');
+      const req = http.expectOne('/api/v1/portal/referral/codes/ATL7K2');
+      req.flush({ valide: true, type: 'CLIENT' });
+      fixture.detectChanges();
+      expect(text(fixture.nativeElement)).toContain('Code reconnu : vous aurez 30 jours d’essai.');
+      // La même valeur ne repart pas au serveur.
+      (fixture.nativeElement.querySelector('#d-ref') as HTMLInputElement).dispatchEvent(new Event('blur'));
+      http.expectNone('/api/v1/portal/referral/codes/ATL7K2');
+    });
+
+    it('dit sur la démo qu’un code n’existe pas, et la demande reste possible', async () => {
+      const { fixture, http } = create(DemoComponent);
+      await fixture.whenStable();
+      blur(fixture, 'd-ref', 'ZZZZZZ');
+      http.expectOne('/api/v1/portal/referral/codes/ZZZZZZ').flush(null, { status: 404, statusText: 'Not Found' });
+      fixture.detectChanges();
+      expect(text(fixture.nativeElement)).toContain('Ce code n’existe pas. Vérifiez-le auprès de la personne qui vous l’a donné.');
+      expect(fixture.nativeElement.querySelector('#d-ref').getAttribute('aria-invalid')).toBe('true');
+      const cmp = fixture.componentInstance;
+      Object.assign(cmp.form, { nom: 'Agence Nour', email: 'nour@agence.ma', tel: '0661000000', actorType: 'agence', consent: true });
+      expect(cmp.isValid()).toBe(true);
+    });
+
+    it('ne dit rien quand le serveur ne répond pas', async () => {
+      const { fixture, http } = create(DemoComponent);
+      await fixture.whenStable();
+      blur(fixture, 'd-ref', 'ATL7K2');
+      http.expectOne('/api/v1/portal/referral/codes/ATL7K2').flush(null, { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+      expect(text(fixture.nativeElement)).not.toContain('Ce code n’existe pas');
+      expect(text(fixture.nativeElement)).not.toContain('Code reconnu');
+    });
+
+    it('vérifie le code sur la page Parrainage et ouvre la démo avec ce code', async () => {
+      const { fixture, http } = create(ParrainageComponent);
+      await fixture.whenStable();
+      blur(fixture, 'pr-code-input', 'abc234');
+      http.expectOne('/api/v1/portal/referral/codes/ABC234').flush({ valide: true, type: 'PARTENAIRE' });
+      fixture.detectChanges();
+      expect(text(fixture.nativeElement)).toContain('Code reconnu');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentInstance.askDemo();
+      expect(navigate).toHaveBeenCalledWith(['/biz/demo'], { queryParams: { code: 'ABC234' } });
     });
   });
 
