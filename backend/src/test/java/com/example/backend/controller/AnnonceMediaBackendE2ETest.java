@@ -125,6 +125,24 @@ class AnnonceMediaBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void photo_dont_le_fichier_manque_introuvable_dans_l_agence_et_sur_le_portail() throws Exception {
+        Long mediaId = uploadJpeg();
+        Annonce publiee = annonceRepository.findById(annonceId).orElseThrow();
+        publiee.setStatus(AnnonceStatus.PUBLISHED);
+        annonceRepository.save(publiee);
+        String portail = "/api/v1/portal/annonces/" + annonceId + "/media/" + mediaId;
+        mockMvc.perform(get(portail)).andExpect(status().isOk());
+
+        var media = mediaRepository.findById(mediaId).orElseThrow();
+        media.setStoragePath("ORG1/annonces/" + annonceId + "/media/perdu.jpg");
+        mediaRepository.save(media);
+
+        mockMvc.perform(get(portail)).andExpect(status().isNotFound());
+        mockMvc.perform(withTenantHeaders(get(base() + "/media/" + mediaId + "/content"), ORG1))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void faux_fichier_image_refuse() throws Exception {
         mockMvc.perform(
                         upload(

@@ -7,7 +7,7 @@
 .lg-article li { margin-bottom: var(--ds-space-2); }
 .lg-draft {
   padding: var(--ds-space-4) var(--ds-space-5); margin-bottom: var(--ds-space-6);
-  border: 1px solid var(--ds-warning, #b5622e); border-inline-start-width: 4px; border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-warning); border-inline-start-width: 4px; border-radius: var(--ds-radius-md);
   /* Fond neutre : l'exemple « surlignés » doit se voir comme dans le texte (même fond que le surlignage sinon). */
   background: var(--ds-surface); font-size: var(--ds-text-sm);
 }

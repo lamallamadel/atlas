@@ -316,6 +316,8 @@ services:
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-atlas-local}
     volumes:
       - backend_logs:/var/log/atlas
+      # Photos et documents (stockage local) : sans volume, ils partent à chaque recréation du conteneur.
+      - backend_storage:/app/storage
     healthcheck:
       test: [ "CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/liveness || exit 1" ]
       interval: 15s
@@ -401,6 +403,7 @@ volumes:
   postgres_data:
   redis_data:
   backend_logs:
+  backend_storage:
   frontend_node_modules:
   frontend_angular_cache:
   frontend_npm_cache:

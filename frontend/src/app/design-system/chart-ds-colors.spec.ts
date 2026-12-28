@@ -18,6 +18,14 @@ describe('chart-ds-colors', () => {
     document.documentElement.style.removeProperty('--ds-marine');
   });
 
+  it('lit la couleur du thème sombre, posé sur <body>', () => {
+    document.documentElement.style.setProperty('--ds-marine', '#0d2c4a');
+    document.body.style.setProperty('--ds-marine', '#4a8fc4');
+    expect(resolveDsToken('--ds-marine')).toBe('#4a8fc4');
+    document.body.style.removeProperty('--ds-marine');
+    document.documentElement.style.removeProperty('--ds-marine');
+  });
+
   it('dsRgba builds rgba from hex token', () => {
     document.documentElement.style.setProperty('--ds-success', '#2e7d32');
     expect(dsRgba('--ds-success', 0.5)).toBe('rgba(46, 125, 50, 0.5)');

@@ -45,7 +45,9 @@ export function resolveDsToken(varName: string, fallbackHex?: string): string {
   if (typeof document === 'undefined') {
     return fallbackHex ?? DS_CHART_FALLBACK_HEX[varName] ?? '#18160f';
   }
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  // Le thème sombre est une classe de <body> : lue sur <html>, la couleur serait toujours la claire.
+  const read = (el: Element) => getComputedStyle(el).getPropertyValue(varName).trim();
+  const raw = (document.body && read(document.body)) || read(document.documentElement);
   if (raw.length > 0) return raw;
   return fallbackHex ?? DS_CHART_FALLBACK_HEX[varName] ?? '#18160f';
 }
