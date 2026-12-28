@@ -1,3 +1,12 @@
+# Changelog — atlas-meeting-lot5-2026-12-28
+
+**Une réunion garde ses décisions, et ses actions deviennent des tâches** (SF-32, lot 5 ; module `module.meeting` coupé par défaut).
+
+- *Compte rendu* (`/pro/reunions/:id/compte-rendu`), ouvert depuis « Passées » ou la réunion dès qu'elle a commencé : décisions, actions, points traités, présences (« Présences non relevées » sans visio).
+- L'hôte et la direction notent et corrigent, même après la fin ; un participant présent note pendant la réunion ; les autres invités lisent.
+- « Ajouter aux tâches » crée une tâche par action, une seule fois ; une action envoyée ne se retire plus du compte rendu.
+- **Corrigé :** une agence en lecture seule pouvait encore écrire des réunions et des messages (`/api/v1/me` ouvrait aussi `/api/v1/meetings` et `/api/v1/messages`) ; elle reçoit maintenant 402.
+
 # Changelog — atlas-meeting-lot2-2026-12-28
 
 **L'équipe planifie ses réunions et déclare ses absences dans Atlas, et l'agenda en tient compte** (SF-32, lot 2 ; module `module.meeting` coupé par défaut).

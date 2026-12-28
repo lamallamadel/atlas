@@ -1,7 +1,7 @@
 # SF-32 Atlas Meeting : l'équipe planifie ses réunions, se voit en visio et garde les décisions, sans quitter Atlas
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Maquette, composants visuels, lot 1 (API) et lot 2 (écrans des réunions et des absences, agenda occupé) faits le 2026-12-28 ; ni visio ni compte rendu.  
+> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28 ; pas encore de visio.  
 > **Source de vérité** : Oui (réunions d'équipe, absences des membres, salle de visio)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-28, commit `47c49a2`  
@@ -24,7 +24,7 @@ Une agence fait son point d'équipe hors d'Atlas : la réunion n'est dans aucun 
 | 2 | Écrans liste, planification, absences ; agenda et créneaux occupés | Fait le 2026-12-28 |
 | 3 | Serveur de visio, jetons, présences | À faire, dépend d'un serveur à commander |
 | 4 | Entrée et salle | À faire |
-| 5 | Compte rendu et actions vers Tâches | À faire |
+| 5 | Compte rendu et actions vers Tâches | Fait le 2026-12-28 |
 | 6 | Réunion hebdomadaire, envoi vers Google et Outlook, parcours de bout en bout | À faire |
 
 Les lots 1, 2 et 5 servent sans visio, pour une réunion au bureau.
@@ -154,6 +154,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | R-MTG-08 | L'élément lié est gardé par sa sorte et son numéro. Son titre est relu à chaque affichage avec les droits du lecteur ; sinon « Élément hors de vos droits ». | `MeetingLinks` |
 | R-MTG-09 | Une réunion terminée ou annulée ne change plus d'horaire, de participants ni de statut. | `MeetingService` |
 | R-MTG-10 | Retirer un participant pendant la réunion le fait sortir de la salle. | `MeetingRoomService` |
+| R-MTG-12 | Une action revient à un participant encore actif, à une échéance d'aujourd'hui ou plus tard ; 100 décisions et 100 actions au plus par réunion. Sa tâche est due à 18 h et ne cite pas le titre de la réunion : la liste des tâches se lit par toute l'agence. | `MeetingNotesService` |
 | R-MTG-11 | Le nom affiché dans la salle vient d'Atlas, jamais de ce que déclare le navigateur du participant. | `meeting-room.component` |
 
 ## 6. Modèle de données
@@ -210,7 +211,7 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | PUT | `/api/v1/meetings/{id}/agenda/{itemId}` `{done}` | Qui peut noter | 200 ; 403 ; 409 |
 | POST, DELETE | `/api/v1/meetings/{id}/decisions[/{decisionId}]` | Qui peut noter | 201, 204 ; 400 `MEETING_NOTE` ; 403 |
 | POST, DELETE | `/api/v1/meetings/{id}/actions[/{actionId}]` | Qui peut noter | 201, 204 ; 400 ; 403 ; 409 `MEETING_ACTION_SENT` |
-| POST | `/api/v1/meetings/{id}/actions/tasks` | Hôte, direction | 200 `{created}` ; 403 |
+| POST | `/api/v1/meetings/{id}/actions/tasks` | Hôte, direction | 200 `{created}` ; 403 ; 409 `MEETING_CLOSED` |
 | POST | `/api/v1/webhooks/livekit` | Serveur de visio, signature obligatoire | 200 ; 401 ; 503 sans clé |
 
 « Qui peut noter » : un participant présent tant que la réunion est `LIVE` ; l'hôte et la direction tant qu'elle n'est pas annulée.
@@ -254,7 +255,7 @@ Dans l'application seulement. L'auteur d'une action n'est jamais prévenu de sa 
 - **Son et image :** ils passent par le serveur de visio, chiffrés entre le navigateur et ce serveur, et n'y sont pas enregistrés. Ce n'est pas un chiffrement de bout en bout, et l'écran ne doit pas le prétendre.
 - **Accès à la salle :** jeton signé par le backend, valable 5 minutes pour se connecter, limité à une salle, à un nom choisi au hasard par réunion. Il ne porte ni e-mail ni identifiant Keycloak : seulement le numéro du participant dans la réunion.
 - **Agence :** le webhook retrouve l'agence par la salle, jamais par le contenu du message.
-- **Notes :** texte simple, affiché sans HTML. Le compte rendu n'est ni envoyé à l'IA, ni ouvert à l'API publique, à MCP ou aux exports.
+- **Notes :** texte simple, affiché sans HTML. Le compte rendu n'est ni envoyé à l'IA, ni ouvert à l'API publique, à MCP ou aux exports. Une action ajoutée aux tâches devient une tâche comme une autre, lue comme telle.
 - **Conservation :** durée à décider (D-MTG-06) ; en attendant, rien n'est effacé.
 
 ## 12. Critères d'acceptation

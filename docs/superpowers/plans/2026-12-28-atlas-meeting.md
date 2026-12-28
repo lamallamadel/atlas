@@ -309,7 +309,7 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 - Consumes: `MeetingAccess.canNote`, `TaskService.create(TaskCreateRequest)`
 - Produces: `MeetingNotesService.setDone(id, itemId, done)`, `.addDecision(id, text): DecisionView`, `.addAction(id, ActionRequest(title, assigneeId, dueDate)): ActionView`, `.removeDecision`, `.removeAction`, `.sendTasks(id): int`
 
-- [ ] **Step 1: Écrire les tests backend**
+- [x] **Step 1: Écrire les tests backend**
 
 ```java
 @Test void presentParticipantNotesWhileLive()       // joined_at non nul et LIVE : 201 ; jamais entré : 403
@@ -318,16 +318,16 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 @Test void eachActionBecomesOneTask()               // created 2, puis 0 ; une action de plus -> 1
 @Test void concurrentSendsCreateNoDuplicate()       // deux transactions : 1 tâche par action
 @Test void sentActionIsFrozen()                     // DELETE -> 409 "MEETING_ACTION_SENT"
-@Test void taskGoesToItsAssigneeWithoutDossier()    // assignedTo, dueDate, description "Réunion « … » du …", dossierId null
+@Test void taskGoesToItsAssigneeWithoutDossier()    // assignedTo, dueDate, description « Action décidée en réunion d'équipe le … » (sans titre, R-MTG-12), dossierId null
 @Test void deletedTaskDoesNotReopenAction()         // l'action reste marquée envoyée
 ```
 
-- [ ] **Step 2: Lancer** `mvn test -Dtest=MeetingReportBackendE2ETest`. Attendu : échec.
-- [ ] **Step 3: Implémenter le backend.** `sendTasks` verrouille la ligne `meeting` (`PESSIMISTIC_WRITE`) avant de lire les actions avec `sent_at` nul : c'est `sent_at` qui dit « envoyée », car `task_id` se vide si la tâche est supprimée (`ON DELETE SET NULL`).
-- [ ] **Step 4: Relancer.** Attendu : tout passe.
-- [ ] **Step 5: Écrire les tests puis l'écran** : trois groupes de présences ; `attendance` vide partout → « Présences non relevées » ; textes vides de SF-32 ; bouton « Ajouter 2 actions aux tâches » puis désactivé avec sa raison ; un invité ne voit aucun champ de saisie.
-- [ ] **Step 6: Lancer** `npx ng test --watch=false --include 'src/app/pages/reunions/**/*.spec.ts' && npm run lint`. Attendu : tout passe.
-- [ ] **Step 7: Commit** `feat(reunions): compte rendu et actions vers Tâches`
+- [x] **Step 2: Lancer** `mvn test -Dtest=MeetingReportBackendE2ETest`. Attendu : échec.
+- [x] **Step 3: Implémenter le backend.** `sendTasks` verrouille la ligne `meeting` (`PESSIMISTIC_WRITE`) avant de lire les actions avec `sent_at` nul : c'est `sent_at` qui dit « envoyée », car `task_id` se vide si la tâche est supprimée (`ON DELETE SET NULL`).
+- [x] **Step 4: Relancer.** Attendu : tout passe.
+- [x] **Step 5: Écrire les tests puis l'écran** : trois groupes de présences ; `attendance` vide partout → « Présences non relevées » ; textes vides de SF-32 ; bouton « Ajouter 2 actions aux tâches » puis désactivé avec sa raison ; un invité ne voit aucun champ de saisie.
+- [x] **Step 6: Lancer** `npx ng test --watch=false --include 'src/app/pages/reunions/**/*.spec.ts' && npm run lint`. Attendu : tout passe.
+- [x] **Step 7: Commit** `feat(reunions): compte rendu et actions vers Tâches`
 
 ---
 

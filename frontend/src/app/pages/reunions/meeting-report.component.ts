@@ -156,7 +156,7 @@ export class MeetingReportComponent {
   readonly again = new Subject<void>();
   readonly decision = signal('');
   readonly title = signal('');
-  readonly assignee = signal('');
+  readonly assignee = signal<string | null>(null);
   readonly dueDate = signal('');
 
   readonly enabled = computed(() => !this.features.ready() || this.features.isEnabled(MEETING_FEATURE));
@@ -189,7 +189,8 @@ export class MeetingReportComponent {
       tap(() => {
         this.view.set(null);
         this.busy.set(false);
-        [this.decision, this.title, this.assignee, this.dueDate].forEach((field) => field.set(''));
+        this.decision.set('');
+        this.clearAction();
       }),
     );
     combineLatest([id, this.again.pipe(startWith(undefined)), ready])
@@ -230,11 +231,12 @@ export class MeetingReportComponent {
   addAction(): void {
     const title = this.title().trim();
     if (!title || this.busy()) return;
-    if (!this.assignee() || !this.dueDate()) { this.refusal.set('Choisissez un responsable et une échéance.'); return; }
+    const assigneeId = this.assignee();
+    if (!assigneeId || !this.dueDate()) { this.refusal.set('Choisissez un responsable et une échéance.'); return; }
     if (this.dueDate() < localIso(new Date()).slice(0, 10)) { this.refusal.set('Choisissez une échéance à partir d’aujourd’hui.'); return; }
-    this.run((id) => this.api.addAction(id, { title, assigneeId: this.assignee(), dueDate: this.dueDate() }), (a) => {
+    this.run((id) => this.api.addAction(id, { title, assigneeId, dueDate: this.dueDate() }), (a) => {
       this.change((v) => ({ actions: [...v.actions, a] }));
-      [this.title, this.assignee, this.dueDate].forEach((field) => field.set(''));
+      this.clearAction();
     });
   }
 
@@ -252,6 +254,12 @@ export class MeetingReportComponent {
       this.toasts.success(created ? `${created} action${created > 1 ? 's' : ''} ajoutée${created > 1 ? 's' : ''} aux tâches` : 'Les actions étaient déjà dans les tâches');
       this.again.next();
     });
+  }
+
+  private clearAction(): void {
+    this.title.set('');
+    this.assignee.set(null);
+    this.dueDate.set('');
   }
 
   private confirm(title: string, message: string, then: () => void): void {
