@@ -19,6 +19,17 @@ public interface AnnonceRepository
     boolean existsByOrgIdAndTitleAndCityAndAddress(
             String orgId, String title, String city, String address);
 
+    /**
+     * Annonce déjà présente à l'import (SF-31) : la plus ancienne de même titre, ville, adresse.
+     */
+    java.util.Optional<Annonce> findFirstByOrgIdAndTitleAndCityAndAddressOrderByIdAsc(
+            String orgId, String title, String city, String address);
+
+    default java.util.Optional<Annonce> findFirstByOrgIdAndTitleAndCityAndAddress(
+            String orgId, String title, String city, String address) {
+        return findFirstByOrgIdAndTitleAndCityAndAddressOrderByIdAsc(orgId, title, city, address);
+    }
+
     List<Annonce> findTop10ByOrgIdOrderByCreatedAtDesc(String orgId);
 
     /** Annonces récentes à comparer : une annonce archivée n'est le double de personne. */

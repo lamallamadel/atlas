@@ -256,7 +256,7 @@ export class CustomQueryBuilderComponent implements OnInit {
   deleteQuery(query: CustomQuery): void {
     if (!query.id) return;
 
-    if (confirm(`Voulez-vous vraiment supprimer la requête "${query.name}" ?`)) {
+    if (confirm(`Supprimer la requête enregistrée « ${query.name} » ? Les dossiers qu’elle trouvait ne sont pas touchés.`)) {
       this.analyticsService.deleteCustomQuery(query.id).subscribe({
         next: () => {
           this.toastService.success('Requête supprimée');

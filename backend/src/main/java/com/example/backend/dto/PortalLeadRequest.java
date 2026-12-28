@@ -38,6 +38,22 @@ public class PortalLeadRequest {
     @Schema(description = "Accord pour être recontacté (case cochée). Obligatoire.")
     private Boolean consent;
 
+    @Schema(
+            description =
+                    "Langue dans laquelle la case de consentement a été lue (fr ou ar) ; le texte"
+                            + " arabe est enregistré comme preuve si « ar » (SF-31, EX-QDD-030).",
+            example = "fr")
+    @Size(max = 10)
+    private String language;
+
+    public String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language;
+    }
+
     @Schema(description = "Demande de démo (vitrine) : profil de l'agence, facultatif")
     @jakarta.validation.Valid
     private DemoDetails demo;

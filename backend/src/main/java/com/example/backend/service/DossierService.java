@@ -356,12 +356,15 @@ public class DossierService {
 
         if (q != null && !q.isBlank()) {
             String like = containsPattern(q);
+            // Un numéro tapé 06… est enregistré +212… (SF-31, R-QDD-01).
+            String phone = containsPattern(com.example.backend.owner.PhoneNumbers.searchForm(q));
             spec =
                     spec.and(
                             (root, query, cb) ->
                                     cb.or(
                                             cb.like(cb.lower(root.get("leadName")), like, '\\'),
-                                            cb.like(root.get("leadPhone"), like, '\\')));
+                                            cb.like(root.get("leadPhone"), like, '\\'),
+                                            cb.like(root.get("leadPhone"), phone, '\\')));
         }
 
         Page<Dossier> dossiers = dossierRepository.findAll(spec, pageable);
@@ -733,27 +736,46 @@ public class DossierService {
 
     @Transactional(readOnly = true)
     public List<DossierResponse> checkForDuplicates(String phone) {
-        if (phone == null || phone.trim().isEmpty()) {
+        return checkForDuplicates(phone, null, null);
+    }
+
+    /**
+     * Dossiers ouverts (ni gagnés ni perdus) de l'agence courante qui portent ce téléphone, sous
+     * n'importe quelle écriture, ou cet e-mail sans majuscules ni espaces, sur le client principal
+     * ou une partie prenante (SF-31, EX-QDD-011 et R-QDD-02/03). Le téléphone d'abord, l'e-mail
+     * ensuite ; {@code excludeId} retire le dossier dont on part.
+     */
+    @Transactional(readOnly = true)
+    public List<DossierResponse> checkForDuplicates(String phone, String email, Long excludeId) {
+        String orgId = TenantContext.getOrgId();
+        String p = phone == null || phone.isBlank() ? null : phone.strip();
+        String e = email == null || email.isBlank() ? null : email.strip();
+        if (orgId == null || (p == null && e == null)) {
             return List.of();
         }
-
-        Set<String> phones = com.example.backend.owner.PhoneNumbers.spellings(phone);
-        List<DossierStatus> excludedStatuses = Arrays.asList(DossierStatus.WON, DossierStatus.LOST);
-        List<Dossier> leadPhoneDuplicates =
-                dossierRepository.findByLeadPhoneAndStatusNotIn(phones, excludedStatuses);
-        List<Dossier> partyPhoneDuplicates =
-                dossierRepository.findByPartiesPhoneAndStatusNotIn(phones, excludedStatuses);
-
-        List<Dossier> allDuplicates = new ArrayList<>();
-        allDuplicates.addAll(leadPhoneDuplicates);
-
-        for (Dossier partyDuplicate : partyPhoneDuplicates) {
-            if (!allDuplicates.stream().anyMatch(d -> d.getId().equals(partyDuplicate.getId()))) {
-                allDuplicates.add(partyDuplicate);
-            }
+        List<DossierStatus> open = Arrays.asList(DossierStatus.WON, DossierStatus.LOST);
+        java.util.Map<Long, Dossier> found = new java.util.LinkedHashMap<>();
+        if (p != null) {
+            Set<String> phones = com.example.backend.owner.PhoneNumbers.spellings(p);
+            dossierRepository
+                    .findByAnyLeadPhoneAndOrgIdAndStatusNotIn(phones, orgId, open)
+                    .forEach(d -> found.putIfAbsent(d.getId(), d));
+            dossierRepository
+                    .findByPartiesPhoneAndOrgIdAndStatusNotIn(phones, orgId, open)
+                    .forEach(d -> found.putIfAbsent(d.getId(), d));
         }
-
-        return allDuplicates.stream().map(dossierMapper::toResponse).collect(Collectors.toList());
+        if (e != null) {
+            dossierRepository
+                    .findByLeadEmailAndOrgIdAndStatusNotIn(e, orgId, open)
+                    .forEach(d -> found.putIfAbsent(d.getId(), d));
+            dossierRepository
+                    .findByPartiesEmailAndOrgIdAndStatusNotIn(e, orgId, open)
+                    .forEach(d -> found.putIfAbsent(d.getId(), d));
+        }
+        if (excludeId != null) {
+            found.remove(excludeId);
+        }
+        return found.values().stream().map(dossierMapper::toResponse).collect(Collectors.toList());
     }
 
     @Transactional
@@ -785,11 +807,7 @@ public class DossierService {
                 refuseWonWithoutSale(id, targetCode);
                 refuseLostWithoutReason(id, targetCode);
                 refuseWithoutApproval(dossier, targetCode);
-                applyTransition(
-                        dossier,
-                        targetCode,
-                        request.getUserId(),
-                        request.getReason());
+                applyTransition(dossier, targetCode, request.getUserId(), request.getReason());
 
                 successCount++;
             } catch (Exception e) {
@@ -831,7 +849,7 @@ public class DossierService {
         if (dossierRepository.countProofs(id) > 0) {
             throw refused(
                     "DOSSIER_HAS_PROOFS: ce dossier porte une facture d'honoraires, un mandat, un"
-                        + " parrainage ou une réservation de lot. Il ne peut pas être archivé.");
+                            + " parrainage ou une réservation de lot. Il ne peut pas être archivé.");
         }
         if (dossierRepository.countUpcomingAppointments(id, java.time.LocalDateTime.now()) > 0) {
             throw refused(

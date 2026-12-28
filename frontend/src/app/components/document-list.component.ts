@@ -136,7 +136,7 @@ export class DocumentListComponent implements OnInit {
       width: '400px',
       data: {
         title: 'Supprimer le document',
-        message: `Êtes-vous sûr de vouloir supprimer "${document.fileName}" ? Cette action est irréversible.`
+        message: `Supprimer « ${document.fileName} » ? Le fichier est effacé ; le dossier et ses autres documents ne changent pas. Cette action est irréversible.`
       }
     });
 

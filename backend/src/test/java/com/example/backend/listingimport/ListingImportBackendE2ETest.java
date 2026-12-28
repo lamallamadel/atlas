@@ -120,9 +120,9 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
         entityManager.flush();
         return jdbc.queryForList(
                 "SELECT d.id, annonce_id, case_type, status_code, c.display_name AS lead_name,"
-                    + " c.phone AS lead_phone, c.email AS lead_email, assigned_to FROM dossier d"
-                    + " LEFT JOIN contact c ON c.id = d.contact_id WHERE d.org_id = ? ORDER BY"
-                    + " c.display_name",
+                        + " c.phone AS lead_phone, c.email AS lead_email, assigned_to FROM dossier d"
+                        + " LEFT JOIN contact c ON c.id = d.contact_id WHERE d.org_id = ? ORDER BY"
+                        + " c.display_name",
                 org);
     }
 
@@ -182,7 +182,9 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
                         MAPPING,
                         null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ownersCreated").value(3));
+                .andExpect(jsonPath("$.created").value(3))
+                .andExpect(jsonPath("$.ownersCreated").value(2))
+                .andExpect(jsonPath("$.ownersLinked").value(1));
         entityManager.flush();
         // Un couple partage souvent un téléphone : l'autre nom reste une autre personne.
         assertThat(
@@ -214,7 +216,7 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
         importFile(A, "AGENT", "annonces.xlsx", twoListings(), MAPPING, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(2))
-                .andExpect(jsonPath("$.listingsCreated").value(2))
+                .andExpect(jsonPath("$.created").value(2))
                 .andExpect(jsonPath("$.ownersCreated").value(1))
                 .andExpect(jsonPath("$.errors.length()").value(0));
 
@@ -248,10 +250,10 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT c.email FROM dossier d JOIN contact_opportunity co ON"
-                                    + " co.opportunity_id = d.opportunity_id JOIN contact c ON c.id"
-                                    + " = co.contact_id JOIN bien_proprietaire b ON b.id ="
-                                    + " co.property_owner_id JOIN annonce a ON a.property_id ="
-                                    + " b.property_id AND a.id = d.annonce_id WHERE d.org_id = ?",
+                                        + " co.opportunity_id = d.opportunity_id JOIN contact c ON c.id"
+                                        + " = co.contact_id JOIN bien_proprietaire b ON b.id ="
+                                        + " co.property_owner_id JOIN annonce a ON a.property_id ="
+                                        + " b.property_id AND a.id = d.annonce_id WHERE d.org_id = ?",
                                 String.class,
                                 A))
                 .as("contact du propriétaire relié au bien de l'annonce")
@@ -282,18 +284,19 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void aCorrectedFileCanBeImportedAgainWithoutDuplicates() throws Exception {
         importFile(A, "AGENT", "annonces.xlsx", twoListings(), MAPPING, null)
-                .andExpect(jsonPath("$.listingsCreated").value(2));
+                .andExpect(jsonPath("$.created").value(2));
         importFile(A, "AGENT", "annonces.xlsx", twoListings(), MAPPING, null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.listingsCreated").value(0))
-                .andExpect(jsonPath("$.skippedDuplicates").value(2))
-                .andExpect(jsonPath("$.warnings[0].row").value(2));
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.ignored").value(2))
+                .andExpect(jsonPath("$.lines[0].row").value(2))
+                .andExpect(jsonPath("$.lines[0].outcome").value("IGNORED"));
         assertThat(listings(A)).hasSize(2);
         assertThat(mandates(A)).hasSize(1);
 
         // Une autre agence n'a pas ces annonces : son import n'est pas un doublon.
         importFile(B, "AGENT", "annonces.xlsx", twoListings(), MAPPING, null)
-                .andExpect(jsonPath("$.listingsCreated").value(2));
+                .andExpect(jsonPath("$.created").value(2));
         assertThat(listings(A)).hasSize(2);
         assertThat(listings(B)).hasSize(2);
     }
@@ -341,9 +344,10 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
         importFile(A, "AGENT", "annonces.xlsx", file, MAPPING, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(5))
-                .andExpect(jsonPath("$.listingsCreated").value(2))
+                .andExpect(jsonPath("$.created").value(2))
                 .andExpect(jsonPath("$.ownersCreated").value(0))
                 .andExpect(jsonPath("$.errors.length()").value(3))
+                .andExpect(jsonPath("$.refused").value(3))
                 .andExpect(jsonPath("$.errors[0].row").value(2))
                 .andExpect(jsonPath("$.errors[0].column").value("Ville"))
                 .andExpect(jsonPath("$.errors[1].row").value(3))
@@ -363,7 +367,7 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
     void frenchExcelCsvWithSemicolonsAndADefaultTransactionIsImported() throws Exception {
         byte[] csv =
                 ("Référence;Désignation;Ville;Loyer;Propriétaire;GSM\n"
-                     + "R-12;Appartement meublé Agdal;Rabat;\"7 500\";Karim Benani;0661000002\n")
+                                + "R-12;Appartement meublé Agdal;Rabat;\"7 500\";Karim Benani;0661000002\n")
                         .getBytes(Charset.forName("windows-1252"));
         importFile(
                         A,
@@ -373,7 +377,7 @@ class ListingImportBackendE2ETest extends BaseBackendE2ETest {
                         "{\"TITLE\":1,\"CITY\":2,\"PRICE\":3,\"OWNER_NAME\":4,\"OWNER_PHONE\":5}",
                         "RENT")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.listingsCreated").value(1))
+                .andExpect(jsonPath("$.created").value(1))
                 .andExpect(jsonPath("$.ownersCreated").value(1));
         assertThat(listings(A).get(0).get("title")).isEqualTo("Appartement meublé Agdal");
         assertThat(listings(A).get(0).get("type")).isEqualTo("RENT");

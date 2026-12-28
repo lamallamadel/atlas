@@ -148,6 +148,8 @@ describe('DossierDetailComponent', () => {
       getById: vi.fn().mockName('DossierApiService.getById'),
       patchStatus: vi.fn().mockName('DossierApiService.patchStatus'),
       patchLead: vi.fn().mockName('DossierApiService.patchLead'),
+      // SF-31 : avis « même personne » sur la fiche.
+      checkDuplicates: vi.fn().mockName('DossierApiService.checkDuplicates').mockReturnValue(of([])),
       // Carte « Statut » : transitions servies par le workflow du dossier.
       transitions: vi.fn().mockName('DossierApiService.transitions').mockReturnValue(
         of({ caseType: 'CRM_LEAD', statusCode: 'CRM_NEW', statusLabel: 'Nouveau', stage: 'OPEN', transitions: [] }))};
@@ -514,7 +516,7 @@ describe('DossierDetailComponent', () => {
       expect(component.headMeta).toContain('à attribuer');
     });
 
-    it('accords : une ligne par canal et finalité, « jamais demandé » sans réponse', () => {
+    it('accords : une ligne par canal et finalité, « non renseigné » sans réponse', () => {
       component.consentements = [
         { id: 1, dossierId: 1, channel: 'WHATSAPP', consentType: 'TRANSACTIONNEL', status: 'GRANTED', updatedAt: '2026-12-12T10:00:00' },
         { id: 2, dossierId: 1, channel: 'EMAIL', consentType: 'MARKETING', status: 'DENIED', updatedAt: '2026-12-12T10:00:00' },
@@ -525,7 +527,17 @@ describe('DossierDetailComponent', () => {
       expect(wa.state).toBe('granted');
       expect(wa.text).toContain('accordé le 12');
       expect(rows.find(r => r.key === 'EMAIL-MARKETING')!.state).toBe('denied');
-      expect(rows.find(r => r.key === 'SMS-TRANSACTIONNEL')).toEqual(expect.objectContaining({ state: 'none', text: 'jamais demandé' }));
+      expect(rows.find(r => r.key === 'SMS-TRANSACTIONNEL')).toEqual(expect.objectContaining({ state: 'none', text: 'non renseigné' }));
+    });
+
+    it('accords : montre la preuve, texte lu, version et langue (SF-31, EX-QDD-033)', () => {
+      const proof = component.consentProof({
+        id: 3, dossierId: 1, channel: 'WHATSAPP', consentType: 'TRANSACTIONNEL', status: 'GRANTED', updatedAt: '2026-12-12T10:00:00',
+        meta: { source: 'PORTAIL_FORM', consentText: 'أوافق', consentTextVersion: 'PUBLIC_CONTACT_V1', consentLanguage: 'ar' }
+      } as any);
+      expect(proof).toEqual({ text: 'أوافق', details: 'version PUBLIC_CONTACT_V1 · lu en arabe' });
+      expect(component.consentSourceLabel({ meta: { source: 'PORTAIL_FORM' } } as any)).toBe('formulaire du portail');
+      expect(component.consentProof({ meta: {} } as any)).toBeNull();
     });
 
     it('montre la personne principale du dossier, une seule fois', () => {

@@ -100,7 +100,7 @@ describe('ScheduledReportsComponent', () => {
     api.deleteScheduledReport.mockReturnValue(of(undefined));
     cmp.removing.set(4);
     fixture.detectChanges();
-    expect(text()).toContain('Supprimer cet envoi ?');
+    expect(text()).toContain('Supprimer cet envoi programmé ? Les rapports déjà envoyés restent chez leurs destinataires.');
     cmp.remove(REPORT);
     fixture.detectChanges();
     expect(text()).toContain('Aucun envoi programmé.');

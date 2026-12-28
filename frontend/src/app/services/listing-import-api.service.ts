@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 
 /** Champ d'annonce auquel une colonne du fichier peut correspondre. */
 export interface ListingImportField {
@@ -16,12 +16,21 @@ export interface ListingImportColumn {
   suggestedField: string | null;
 }
 
-/** POST /api/v1/annonces/import/preview : lecture du fichier, rien n'est écrit. */
+/** Feuille d'un classeur Excel ; filledRows = 0 : feuille vide (SF-31, EX-QDD-004). */
+export interface ImportSheet {
+  name: string;
+  filledRows: number;
+}
+
+/** POST …/import/preview : lecture du fichier, rien n'est écrit. */
 export interface ListingImportPreview {
   filename: string;
   totalRows: number;
   columns: ListingImportColumn[];
   fields: ListingImportField[];
+  /** Feuille lue (classeur) ; null pour un CSV. */
+  sheet?: string | null;
+  sheets?: ImportSheet[];
 }
 
 export interface ListingImportRowMessage {
@@ -30,66 +39,161 @@ export interface ListingImportRowMessage {
   message: string;
 }
 
-/** POST /api/v1/annonces/import */
-export interface ListingImportResult {
-  totalRows: number;
-  listingsCreated: number;
-  ownersCreated: number;
-  skippedDuplicates: number;
-  errors: ListingImportRowMessage[];
-  warnings: ListingImportRowMessage[];
-}
+export type ImportOutcome = 'CREATED' | 'COMPLETED' | 'IGNORED' | 'REFUSED';
 
-/** POST /api/v1/contacts/import */
-interface ContactImportResult {
+/** Face à une fiche déjà connue : compléter (défaut), ignorer, remplacer (administrateur). */
+export type DuplicateMode = 'COMPLETE' | 'IGNORE' | 'REPLACE';
+
+export type ImportKind = 'listings' | 'contacts' | 'leads';
+
+/**
+ * Simulation ou bilan d'un import (SF-31) : quatre compteurs, puis le sort de chaque ligne et sa
+ * raison. `changed` : lignes passées d'une case à l'autre depuis la simulation.
+ */
+export interface ImportReport {
+  kind: string;
+  filename: string;
+  sheet: string | null;
+  simulation: boolean;
   totalRows: number;
   created: number;
-  alreadyKnown: number;
+  completed: number;
+  ignored: number;
+  refused: number;
+  lines: { row: number; outcome: ImportOutcome; reason: string }[];
   errors: ListingImportRowMessage[];
   warnings: ListingImportRowMessage[];
+  changed: { row: number; expected: ImportOutcome; actual: ImportOutcome }[];
+  ownersCreated: number | null;
+  ownersLinked: number | null;
+  /** Annonces : propriétaires déjà connus que la simulation propose ; rattachés seulement si l'agent coche la ligne (EX-QDD-013). */
+  ownerProposals?: OwnerProposal[];
+  importJobId: number | null;
 }
 
-/** Import d'annonces et de propriétaires depuis Excel (.xlsx) ou CSV (vague 3, action 11). */
+/** Propriétaire déjà connu trouvé pour une ligne du fichier d'annonces. */
+export interface OwnerProposal {
+  row: number;
+  contactId: number;
+  name: string;
+}
+
+/** Bilan rendu par la fenêtre d'import à qui l'a ouverte. */
+export type ListingImportResult = ImportReport;
+
+/** Réglages communs à la simulation et à l'import. */
+export interface ImportOptions {
+  sheet?: string | null;
+  mapping: Record<string, number>;
+  duplicates: DuplicateMode;
+  /** Annonces seulement : transaction des lignes sans valeur. */
+  defaultType?: 'SALE' | 'RENT' | null;
+}
+
+/** Origine d'une personne importée (EX-QDD-032) : fichier, feuille, date et auteur de l'import. */
+export interface ImportOrigin {
+  kind: string;
+  filename: string | null;
+  sheet: string | null;
+  importedAt: string | null;
+  importedByName: string | null;
+}
+
+const URLS: Record<ImportKind, string> = {
+  listings: '/api/v1/annonces/import',
+  contacts: '/api/v1/contacts/import',
+  leads: '/api/v1/leads/import'
+};
+
+/**
+ * Imports Excel (.xlsx) ou CSV d'annonces et propriétaires, de contacts et de leads, en trois
+ * temps (SF-31) : lecture, simulation qui n'écrit rien, import qui relit le fichier.
+ */
 @Injectable({ providedIn: 'root' })
 export class ListingImportApiService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = '/api/v1/annonces/import';
-  private readonly contactsUrl = '/api/v1/contacts/import';
 
-  preview(file: File, contacts = false): Observable<ListingImportPreview> {
+  preview(file: File, kind: ImportKind = 'listings', sheet?: string | null): Observable<ListingImportPreview> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<ListingImportPreview>(`${contacts ? this.contactsUrl : this.apiUrl}/preview`, form);
+    if (sheet) form.append('sheet', sheet);
+    return this.http.post<ListingImportPreview>(`${URLS[kind]}/preview`, form);
   }
 
-  /** Contacts seuls, sans dossier ; le bilan prend la forme de celui des annonces. */
-  importContacts(file: File, mapping: Record<string, number>): Observable<ListingImportResult> {
-    const form = new FormData();
-    form.append('file', file);
-    form.append('mapping', JSON.stringify(mapping));
-    return this.http.post<ContactImportResult>(this.contactsUrl, form).pipe(
-      map(r => ({
-        totalRows: r.totalRows,
-        listingsCreated: r.created,
-        ownersCreated: 0,
-        skippedDuplicates: r.alreadyKnown,
-        errors: r.errors,
-        warnings: r.warnings
-      }))
-    );
+  simulate(file: File, kind: ImportKind, options: ImportOptions): Observable<ImportReport> {
+    return this.http.post<ImportReport>(`${URLS[kind]}/simulate`, this.form(file, kind, options));
   }
 
-  importListings(
-    file: File,
-    mapping: Record<string, number>,
-    defaultType: 'SALE' | 'RENT' | null
-  ): Observable<ListingImportResult> {
-    const form = new FormData();
-    form.append('file', file);
-    form.append('mapping', JSON.stringify(mapping));
-    if (defaultType) {
-      form.append('defaultType', defaultType);
+  /** `expected` : sort de chaque ligne annoncé par la simulation, pour que le bilan dise ce qui a changé. */
+  /** `linkOwners` : propositions cochées par l'agent ; les autres lignes reçoivent un nouveau propriétaire. */
+  run(file: File, kind: ImportKind, options: ImportOptions, expected?: ImportReport | null,
+      linkOwners: OwnerProposal[] = []): Observable<ImportReport> {
+    const form = this.form(file, kind, options);
+    if (expected) {
+      const byRow: Record<string, ImportOutcome> = {};
+      for (const l of expected.lines) byRow[String(l.row)] = l.outcome;
+      form.append('expected', JSON.stringify(byRow));
     }
-    return this.http.post<ListingImportResult>(this.apiUrl, form);
+    if (kind === 'listings' && linkOwners.length) {
+      const byRow: Record<string, number> = {};
+      for (const o of linkOwners) byRow[String(o.row)] = o.contactId;
+      form.append('linkOwners', JSON.stringify(byRow));
+    }
+    return this.http.post<ImportReport>(URLS[kind], form);
   }
+
+  /** null si la personne du dossier n'a pas été importée (204). */
+  originOfDossier(dossierId: number): Observable<ImportOrigin | null> {
+    return this.http.get<ImportOrigin | null>(`/api/v1/dossiers/${dossierId}/import-origin`);
+  }
+
+  /** null si le contact n'a pas été importé (204). */
+  originOfContact(contactId: number): Observable<ImportOrigin | null> {
+    return this.http.get<ImportOrigin | null>(`/api/v1/contacts/${contactId}/import-origin`);
+  }
+
+  private form(file: File, kind: ImportKind, options: ImportOptions): FormData {
+    const form = new FormData();
+    form.append('file', file);
+    if (options.sheet) form.append('sheet', options.sheet);
+    form.append('mapping', JSON.stringify(options.mapping));
+    form.append('duplicates', options.duplicates);
+    if (kind === 'listings' && options.defaultType) {
+      form.append('defaultType', options.defaultType);
+    }
+    return form;
+  }
+}
+
+const OUTCOME_LABEL: Record<ImportOutcome, string> = {
+  CREATED: 'Créée',
+  COMPLETED: 'Complétée',
+  IGNORED: 'Ignorée',
+  REFUSED: 'Refusée'
+};
+
+export function outcomeLabel(outcome: ImportOutcome): string {
+  return OUTCOME_LABEL[outcome] ?? outcome;
+}
+
+/** Bilan en CSV (point-virgule, BOM pour Excel) : ligne, sort et raison de chaque ligne (EX-QDD-005). */
+export function reportCsv(report: ImportReport): string {
+  const cell = (v: string | number) => {
+    const s = String(v ?? '');
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = [
+    ['Ligne', 'Résultat', 'Raison'],
+    ...report.lines.map(l => [l.row, outcomeLabel(l.outcome), l.reason])
+  ];
+  return '\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
+/** « Importé du fichier « clients.xlsx » le 3 janv. 2027 par Sara Alami. » */
+export function importOriginText(o: ImportOrigin | null | undefined): string {
+  if (!o) return '';
+  const when = o.importedAt
+    ? new Date(o.importedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  return `Importé${o.filename ? ` du fichier « ${o.filename} »` : ''}${when ? ` le ${when}` : ''}${o.importedByName ? ` par ${o.importedByName}` : ''}.`;
 }

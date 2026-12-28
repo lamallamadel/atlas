@@ -85,3 +85,30 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* SF-31 : feuille, compteurs de la simulation et du bilan, lignes changées depuis la simulation */
+.lid-sheet { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.lid-counters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lid-counters li {
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-divider);
+  border-radius: var(--ds-radius-md);
+  font-size: var(--ds-text-sm);
+}
+.lid-counters strong { display: block; font-size: var(--ds-text-lg); }
+.lid-changed {
+  padding: var(--ds-space-3);
+  border-left: 3px solid var(--ds-warning);
+  background: var(--ds-warning-hl);
+  border-radius: var(--ds-radius-md);
+}
+@media (max-width: 600px) {
+  .lid-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

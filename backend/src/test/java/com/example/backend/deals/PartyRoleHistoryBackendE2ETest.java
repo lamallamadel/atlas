@@ -55,7 +55,7 @@ class PartyRoleHistoryBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk());
         sync();
         call(get(URL + "/" + again), "ADMIN")
-                .andExpect(jsonPath("$.phone").value("0699000002"))
+                .andExpect(jsonPath("$.phone").value("+212699000002"))
                 .andExpect(jsonPath("$.role").value("NOTARY"));
 
         call(delete(URL + "/" + party), "ADMIN").andExpect(status().isNoContent());

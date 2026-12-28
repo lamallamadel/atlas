@@ -9,7 +9,7 @@
   <div class="advanced-filters-layout" style="display: grid; grid-template-columns: 280px 1fr; gap: 24px; min-height: 500px;">
     <!-- Sidebar: Presets -->
     <aside class="filters-sidebar" style="border-right: 1px solid var(--ds-divider); padding-right: 24px;">
-      <h3 style="font-size: 13px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 16px;">Presets sauvegardés</h3>
+      <h3 style="font-size: 13px; font-weight: 700; color: var(--ds-text-faint); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 16px;">Filtres enregistrés</h3>
       
       <div class="presets-list" style="display: flex; flex-direction: column; gap: 8px;">
         @if (predefinedPresets.length > 0) {
@@ -46,7 +46,7 @@
         }
 
         @if (predefinedPresets.length === 0 && userPresets.length === 0) {
-          <p style="font-size: 12px; color: var(--ds-text-faint); font-style: italic;">Aucun preset disponible</p>
+          <p style="font-size: 12px; color: var(--ds-text-faint); font-style: italic;">Aucun filtre enregistré</p>
         }
       </div>
     </aside>
@@ -58,7 +58,7 @@
           <ds-card [pad]="true" elevation="sm" style="border: 2px solid var(--ds-marine-light);">
             <h3 style="margin: 0 0 16px; font-size: 15px; font-weight: 700;">Sauvegarder ce filtre</h3>
             <div class="ds-form-stack">
-              <ds-input label="Nom du preset" [(ngModel)]="presetName" placeholder="ex: Prospects VIP"></ds-input>
+              <ds-input label="Nom du filtre" [(ngModel)]="presetName" placeholder="ex: Prospects VIP"></ds-input>
               <ds-input label="Description (optionnel)" [(ngModel)]="presetDescription"></ds-input>
               <ds-checkbox label="Partager avec l'équipe" [(ngModel)]="sharePreset"></ds-checkbox>
               

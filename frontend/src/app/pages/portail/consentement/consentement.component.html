@@ -23,13 +23,21 @@
         <p class="cs__text">Demandez-en un nouveau à votre conseiller.</p>
       } @else {
         <h1 class="cs__title">Bonjour{{ v.clientFirstName ? ' ' + v.clientFirstName : '' }},</h1>
-        <p class="cs__text">Votre conseiller immobilier souhaite {{ purposeText(v) }} par <strong>{{ channelLabel(v.channel) }}</strong>.
-          Êtes-vous d'accord ?</p>
-        <ul class="cs__list">
-          <li>Vous pouvez retirer votre accord à tout moment, en le disant à votre conseiller ou en répondant « STOP ».</li>
-          <li>Votre réponse est enregistrée avec sa date et l'adresse de connexion, pour en garder la preuve.</li>
-          <li>Vos données sont traitées conformément à la loi 09-08 sur la protection des données personnelles.</li>
-        </ul>
+        @if (lines(v); as text) {
+          <!-- Le texte enregistré comme preuve avec la réponse (SF-31, EX-QDD-031). -->
+          <p class="cs__text" data-testid="consent-text">{{ text.ask }}</p>
+          <ul class="cs__list">
+            @for (d of text.details; track $index) { <li>{{ d }}</li> }
+          </ul>
+        } @else {
+          <p class="cs__text">Votre conseiller immobilier souhaite {{ purposeText(v) }} par <strong>{{ channelLabel(v.channel) }}</strong>.
+            Êtes-vous d'accord ?</p>
+          <ul class="cs__list">
+            <li>Vous pouvez retirer votre accord à tout moment, en le disant à votre conseiller ou en répondant « STOP ».</li>
+            <li>Votre réponse est enregistrée avec sa date et l'adresse de connexion, pour en garder la preuve.</li>
+            <li>Vos données sont traitées conformément à la loi 09-08 sur la protection des données personnelles.</li>
+          </ul>
+        }
         @if (error()) { <p class="cs__error">{{ error() }}</p> }
         <div class="cs__actions">
           <ds-button variant="ghost" [loading]="sending() === 'REFUSE'" [disabled]="!!sending()" (dsClick)="answer('REFUSE')" data-testid="consent-refuse">Je refuse</ds-button>

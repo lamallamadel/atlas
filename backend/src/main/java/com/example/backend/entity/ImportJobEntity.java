@@ -38,6 +38,52 @@ public class ImportJobEntity extends BaseEntity {
     @Column(name = "error_report", columnDefinition = "TEXT")
     private String errorReport;
 
+    /** LEADS, LISTINGS ou CONTACTS (SF-31). */
+    @Column(name = "kind", nullable = false, length = 20)
+    private String kind = "LEADS";
+
+    /** Feuille lue dans un classeur Excel ; vide pour un CSV (SF-31, EX-QDD-004). */
+    @Column(name = "sheet_name", length = 255)
+    private String sheetName;
+
+    @Column(name = "created_count", nullable = false)
+    private Integer createdCount = 0;
+
+    @Column(name = "completed_count", nullable = false)
+    private Integer completedCount = 0;
+
+    public String getKind() {
+        return kind;
+    }
+
+    public void setKind(String kind) {
+        this.kind = kind;
+    }
+
+    public String getSheetName() {
+        return sheetName;
+    }
+
+    public void setSheetName(String sheetName) {
+        this.sheetName = sheetName;
+    }
+
+    public Integer getCreatedCount() {
+        return createdCount;
+    }
+
+    public void setCreatedCount(Integer createdCount) {
+        this.createdCount = createdCount;
+    }
+
+    public Integer getCompletedCount() {
+        return completedCount;
+    }
+
+    public void setCompletedCount(Integer completedCount) {
+        this.completedCount = completedCount;
+    }
+
     public ImportJobEntity() {
         this.totalRows = 0;
         this.successCount = 0;

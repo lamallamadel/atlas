@@ -136,6 +136,12 @@ public class ConsentRequestService {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("source", ConsentementService.SOURCE_CLIENT_LINK);
         meta.put("consentRequestId", r.getId());
+        // Le texte et la version que la page a affichés (SF-31, EX-QDD-031).
+        ConsentProof.put(
+                meta,
+                ConsentProof.clientLink(r.getChannel(), r.getConsentType()),
+                ConsentProof.CLIENT_LINK_VERSION,
+                ConsentProof.FR);
         if (ACCEPT.equals(normalized)) {
             meta.put("optInTimestamp", now.toString());
             meta.put("ipAddress", ip != null ? ip : "inconnue");
@@ -202,7 +208,9 @@ public class ConsentRequestService {
                 r.getChannel().name(),
                 r.getConsentType().name(),
                 firstName(dossier),
-                r.getExpiresAt());
+                r.getExpiresAt(),
+                ConsentProof.clientLink(r.getChannel(), r.getConsentType()),
+                ConsentProof.CLIENT_LINK_VERSION);
     }
 
     static String firstName(Dossier dossier) {
