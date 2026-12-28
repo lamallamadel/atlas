@@ -197,6 +197,8 @@ services:
       # Clé de chiffrement des secrets des agences (jetons WhatsApp). À définir avant le premier
       # enregistrement et à ne plus changer : sinon les secrets déjà enregistrés sont illisibles.
       JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:-}
+      # Version publiée de l'annexe IA ; vide : aucune agence ne peut allumer l'IA (SF-27)
+      ATLAS_AI_ANNEX_VERSION: ${ATLAS_AI_ANNEX_VERSION:-}
       ATLAS_BILLING_SELLER_NAME: ${ATLAS_BILLING_SELLER_NAME:-}
       ATLAS_BILLING_SELLER_ADDRESS: ${ATLAS_BILLING_SELLER_ADDRESS:-}
       ATLAS_BILLING_SELLER_ICE: ${ATLAS_BILLING_SELLER_ICE:-}

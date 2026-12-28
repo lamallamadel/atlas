@@ -8,7 +8,7 @@ Le scoring, la détection de doublons et de fraude, le rapprochement, la rédact
 
 ## Décision
 - **brain** (FastAPI, `brain/`) : un seul service qui regroupe neuf routeurs (agent, document, doublons, fraude, rapprochement, négociation, proposition, scoring, vision). Protégé par une clé partagée (`BRAIN_API_KEY`), joignable seulement depuis le serveur. Modèle de langue : OpenAI (désactivé par défaut) ou Ollama local (profil `ai`).
-- **ml-service** (Flask, `ml-service/`) : modèle de conversion (entraînement, prédiction, versions). Démarré seulement avec le profil `ml`.
+- **ml-service** (retiré le 2026-12-28, remplacé par `brain/conversion/`, ADR 0014) : modèle de conversion (entraînement, prédiction, versions). Démarré seulement avec le profil `ml`.
 - Le backend appelle ces services avec un délai maximal par service (`brain.*.timeout-seconds`) et continue sans eux s'ils ne répondent pas.
 
 ## Conséquences

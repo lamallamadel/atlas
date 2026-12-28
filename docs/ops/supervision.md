@@ -13,7 +13,7 @@
 | Prometheus | `127.0.0.1:9090` | Métriques du backend (`/actuator/prometheus`), toutes les 10 secondes |
 | Grafana | `127.0.0.1:3000` | Tableaux « Atlas Backend Overview », « Atlas Business KPIs », « Outbound Messaging Production Observability » |
 | Kibana (Elasticsearch, Logstash, Filebeat) | `127.0.0.1:5601` | Journaux des conteneurs |
-| Contrôles de santé Docker | `docker compose ps` | PostgreSQL, Redis, Keycloak, brain, backend, Elasticsearch, ml-service |
+| Contrôles de santé Docker | `docker compose ps` | PostgreSQL, Redis, Keycloak, brain, backend, Elasticsearch |
 
 Ces adresses ne sont ouvertes que sur le serveur. Pour les consulter depuis un poste :
 `ssh -L 3000:127.0.0.1:3000 <utilisateur>@<serveur>`, puis `http://localhost:3000`.

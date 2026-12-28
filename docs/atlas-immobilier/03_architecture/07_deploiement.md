@@ -41,7 +41,7 @@ flowchart LR
 
 Un seul pipeline : **GitHub Actions** (ADR 0011). GitLab CI et la copie vers GitLab sont retirés.
 
-1. Une pull request lance les tests (backend, frontend, brain, ml-service, analyse de sécurité). Elle
+1. Une pull request lance les tests (backend, frontend, brain, analyse de sécurité). Elle
    ne déploie **jamais**.
 2. La fusion dans `master` lance les tests, puis les jobs Deploy Backend et Deploy Frontend.
 3. Deploy Backend vérifie d'abord qu'aucune migration n'est en attente

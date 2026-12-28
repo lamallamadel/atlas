@@ -16,7 +16,7 @@ Ce document a été réécrit le 2026-11-23 à partir du code, puis mis à jour 
 |---|---|
 | Backend | Spring Boot 4.0.10, Java 25 |
 | Frontend | Angular 21 (composants standalone, signals, zone.js) |
-| Services IA | `brain/` (Python FastAPI) : `agent`, `match`, `nego`, `fraud`, `dupli`, `document`, `vision`, `proposal`, `scoring` ; `ml-service/` (Flask) : modèle d'issue gagné / perdu des dossiers, entraîné sur les données fournies par le backend |
+| Services IA | `brain/` (Python FastAPI) : `agent`, `match`, `nego`, `fraud`, `dupli`, `document`, `vision`, `proposal`, `scoring`, `assistant`, `conversion` : modèle d'issue gagné / perdu des dossiers, entraîné sur les données fournies par le backend |
 | Base | PostgreSQL 16 (prod), H2 (local, tests). Flyway jusqu’à V198 |
 | Messagerie | API WhatsApp Cloud de Meta (v25.0) ; Twilio pour les SMS et la téléphonie |
 | Identité | Keycloak (OIDC), claim `org_id` ; mode simulé en local, refusé au démarrage sans réglage explicite |

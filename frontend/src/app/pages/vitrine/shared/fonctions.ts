@@ -6,7 +6,7 @@ import { CaptureKey } from './captures';
  * les deux pages.
  *
  * Règle : uniquement des fonctions présentes dans le code et qui ne dépendent pas des services d'IA
- * (brain, ml-service). Toutes sont incluses dans chaque palier ; seules les limites changent.
+ * (brain). Toutes sont incluses dans chaque palier ; seules les limites changent.
  * Laissés de côté tant qu'ils ne sont pas vérifiés : darija et photos, plafond d'annonces, doublons,
  * rapprochement acheteurs-biens, score. Revue du 2026-12-23 (SFD et master) : les suggestions
  * d'action sont retirées (mode « mesuré, non affiché » par défaut, NextActionService) ; Atlas IA, MCP,
