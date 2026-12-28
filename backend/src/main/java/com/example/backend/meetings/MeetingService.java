@@ -279,6 +279,9 @@ public class MeetingService {
         }
         if (moved) {
             requireNotLive(m, "seule son heure de fin peut changer.");
+            if (roomOpen) {
+                cleanup.close(m);
+            }
             MeetingRules.checkTime(in.startTime(), in.endTime(), now);
             m.setStartTime(in.startTime());
             m.setEndTime(in.endTime());
@@ -427,7 +430,7 @@ public class MeetingService {
     /** Heure passée et personne n'est entré ; relue sous verrou, quelqu'un a pu entrer. */
     @Transactional
     public void endUnattended(Long id, String org, LocalDateTime now) {
-        meetings.lock(id, org)
+        access.lock(id, org)
                 .filter(m -> m.getStatus() == MeetingStatus.PLANNED)
                 .filter(m -> !m.getEndTime().isAfter(now))
                 .ifPresent(this::end);
@@ -435,7 +438,7 @@ public class MeetingService {
 
     @Transactional
     public void remind(Long id, String org, LocalDateTime now) {
-        meetings.lock(id, org)
+        access.lock(id, org)
                 .filter(m -> m.getStatus() == MeetingStatus.PLANNED && m.getRemindedAt() == null)
                 // Relu sous verrou : elle a pu être reportée entre-temps.
                 .filter(m -> MeetingRules.startsSoon(m.getStartTime(), now))

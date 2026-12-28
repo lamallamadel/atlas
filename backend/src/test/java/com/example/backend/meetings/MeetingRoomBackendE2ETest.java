@@ -2,6 +2,7 @@ package com.example.backend.meetings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -9,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.meetings.video.FakeLiveKitServer;
+import com.example.backend.meetings.video.LiveKitSettings;
+import com.example.backend.meetings.video.LiveKitTokens;
 import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +30,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** Entrée dans la salle, messages de LiveKit et présences (SF-32, lot 3), avec un faux serveur. */
 class MeetingRoomBackendE2ETest extends MeetingTestBase {
@@ -45,6 +49,11 @@ class MeetingRoomBackendE2ETest extends MeetingTestBase {
     @Autowired private MeetingRepository meetings;
     @Autowired private MeetingParticipantRepository participants;
     @Autowired private MeetingRoomService rooms;
+    @Autowired private MeetingAccess access;
+    @Autowired private MeetingService service;
+    @Autowired private LiveKitTokens tokens;
+    @Autowired private LiveKitSettings settings;
+    @Autowired private PlatformTransactionManager txm;
 
     @BeforeEach
     void emptyServer() {
@@ -423,6 +432,105 @@ class MeetingRoomBackendE2ETest extends MeetingTestBase {
         assertThat(person(id, OMAR).getJoinedAt()).isNull();
     }
 
+    /** Une rentrée ou une sortie perdue se répare aussi, sinon une présente ne note plus. */
+    @Test
+    void lostReentryAndLostExitAreRepaired() throws Exception {
+        long id = meeting(-1200);
+        joins(id, OMAR, now().minusMinutes(15));
+        joins(id, SALMA, now().minusMinutes(15));
+        leaves(id, SALMA, now().minusMinutes(5));
+        String room = read(id).getRoomKey();
+        VIDEO.enter(room, "p" + person(id, SALMA).getId());
+        VIDEO.rooms.get(room).remove("p" + person(id, OMAR).getId());
+        LocalDateTime t = now();
+        rooms.sweep(t);
+        assertThat(person(id, SALMA).getLeftAt()).isNull();
+        assertThat(person(id, SALMA).getJoinedAt()).isBefore(t);
+        assertThat(person(id, OMAR).getLeftAt()).isEqualTo(t);
+        assertThat(person(id, NADIA).getJoinedAt()).isNull();
+    }
+
+    /** Sans réponse du serveur, un départ ou une fin annoncés ne sont pas crus. */
+    @Test
+    void anOutageMakesNobodyLeave() throws Exception {
+        long id = meeting(-1200);
+        joins(id, SALMA, now().minusMinutes(15));
+        String room = read(id).getRoomKey();
+        VIDEO.down = true;
+        event("participant_left", room, "p" + person(id, SALMA).getId(), now())
+                .andExpect(status().isOk());
+        event("room_finished", room, null, now()).andExpect(status().isOk());
+        assertThat(person(id, SALMA).getLeftAt()).isNull();
+        assertThat(read(id).getStatus()).isEqualTo(MeetingStatus.LIVE);
+    }
+
+    @Test
+    void aLongOutageDoesNotKeepAMeetingLiveForever() throws Exception {
+        long id = meeting(-1200);
+        joins(id, OMAR, now().minusMinutes(15));
+        LocalDateTime end = read(id).getEndTime();
+        VIDEO.down = true;
+        rooms.sweep(end.plusMinutes(59));
+        assertThat(read(id).getStatus()).isEqualTo(MeetingStatus.LIVE);
+        rooms.sweep(end.plusMinutes(60));
+        assertThat(read(id).getStatus()).isEqualTo(MeetingStatus.ENDED);
+        assertThat(person(id, OMAR).getAttendance()).isEqualTo(MeetingAttendance.PRESENT);
+    }
+
+    /** Visio retirée du serveur : la réunion finit à son heure. */
+    @Test
+    void aVideoServerSwitchedOffEndsMeetingsOnTime() throws Exception {
+        long id = meeting(-1200);
+        joins(id, OMAR, now().minusMinutes(15));
+        LocalDateTime end = read(id).getEndTime();
+        VideoGateway off = mock(VideoGateway.class);
+        MeetingRoomService without =
+                new MeetingRoomService(
+                        meetings, participants, access, service, off, tokens, settings, txm);
+        without.sweep(end.minusMinutes(1));
+        assertThat(read(id).getStatus()).isEqualTo(MeetingStatus.LIVE);
+        without.sweep(end);
+        assertThat(read(id).getStatus()).isEqualTo(MeetingStatus.ENDED);
+    }
+
+    /** Reportée alors que quelqu'un attendait déjà : elle ne commence pas la veille. */
+    @Test
+    void aMovedMeetingDoesNotStartEarly() throws Exception {
+        long id = meeting(300);
+        String room = read(id).getRoomKey();
+        VIDEO.enter(room, "p" + person(id, SALMA).getId());
+        Map<String, Object> in =
+                Map.of(
+                        "title", "Point",
+                        "startTime", iso(TEN),
+                        "endTime", iso(TEN.plusHours(1)),
+                        "participants", List.of(SALMA.id(), NADIA.id()),
+                        "agenda", List.of());
+        call(OMAR, put("/api/v1/meetings/" + id).content(text(in))).andExpect(status().isOk());
+        rooms.sweep(now());
+        assertThat(read(id).getStatus()).isEqualTo(MeetingStatus.PLANNED);
+        assertThat(person(id, SALMA).getJoinedAt()).isNull();
+        assertThat(VIDEO.rooms.get(room)).isEmpty();
+        VIDEO.enter(room, "p1");
+        commit();
+        eventually(() -> assertThat(VIDEO.rooms).isEmpty());
+    }
+
+    /** Deux onglets : la demande du second n'efface pas l'entrée déjà notée du premier. */
+    @Test
+    void askingAgainKeepsTheEntryTime() throws Exception {
+        long id = meeting(0);
+        long salma = person(id, SALMA).getId();
+        LocalDateTime t = now();
+        jdbc.update(
+                "UPDATE meeting_participant SET joined_at = ? WHERE id = ?",
+                Timestamp.valueOf(t),
+                salma);
+        enter(SALMA, id).andExpect(status().isOk());
+        assertThat(person(id, SALMA).getReply()).isEqualTo(MeetingReply.ACCEPTED);
+        assertThat(person(id, SALMA).getJoinedAt()).isEqualTo(t);
+    }
+
     @Test
     void sweepClosesOnlyRoomsOfFinishedMeetings() throws Exception {
         long id = meeting(0);
@@ -471,7 +579,7 @@ class MeetingRoomBackendE2ETest extends MeetingTestBase {
         call(OMAR, post("/api/v1/meetings/" + id + "/end")).andExpect(status().isOk());
         assertThat(VIDEO.rooms).containsKey(room);
         commit();
-        assertThat(VIDEO.rooms).isEmpty();
+        eventually(() -> assertThat(VIDEO.rooms).isEmpty());
     }
 
     @Test
@@ -503,8 +611,21 @@ class MeetingRoomBackendE2ETest extends MeetingTestBase {
         VIDEO.enter(read(other).getRoomKey(), "p1");
         call(OMAR, post("/api/v1/meetings/" + other + "/cancel")).andExpect(status().isOk());
         commit();
-        assertThat(VIDEO.rooms).containsOnlyKeys(room);
-        assertThat(VIDEO.rooms.get(room)).isEmpty();
+        eventually(() -> assertThat(VIDEO.rooms).containsOnlyKeys(room));
+        eventually(() -> assertThat(VIDEO.rooms.get(room)).isEmpty());
+    }
+
+    /** La salle se ferme en arrière-plan, juste après l'enregistrement. */
+    private static void eventually(Runnable check) throws InterruptedException {
+        for (int i = 0; i < 50; i++) {
+            try {
+                check.run();
+                return;
+            } catch (AssertionError e) {
+                Thread.sleep(100);
+            }
+        }
+        check.run();
     }
 
     private void commit() {

@@ -4,7 +4,7 @@
 
 - Serveur LiveKit prêt à installer sur sa propre machine (`infra/livekit`, mode d'emploi compris). Trois réglages côté Atlas (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`), suivis dans *Plateforme → Réglages* ; vides, rien ne change.
 - Un invité reçoit un accès personnel de 5 minutes, pour une seule salle, de 10 minutes avant le début jusqu'à la fin.
-- Présents, excusés et absents viennent des entrées dans la salle, annoncées par des messages signés ; un message perdu est rattrapé toutes les 5 minutes.
+- Présents, excusés et absents viennent des entrées dans la salle, annoncées par des messages signés ; un message perdu est rattrapé toutes les 5 minutes. Si le serveur de visio ne répond plus, une réunion en cours finit une heure après l'heure prévue.
 - L'hôte et la direction coupent un micro, retirent quelqu'un ou terminent pour tous ; une panne de visio n'empêche pas de terminer.
 - Une réunion commencée ne se déplace plus et ne s'annule plus : on la prolonge ou on la termine.
 

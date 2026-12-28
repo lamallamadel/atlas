@@ -92,9 +92,8 @@ public class MeetingAccess {
     /** Un invité, salle ouverte et serveur de visio réglé ; réservée à cette transaction. */
     Meeting requireEnter(Long id) {
         Meeting m = lockReadable(id);
-        if (mine(m).isEmpty()) {
-            throw notInvited();
-        }
+        // Relu comme la réunion : son entrée a pu être notée depuis la première lecture.
+        em.refresh(mine(m).orElseThrow(MeetingAccess::notInvited));
         if (!video.ready()) {
             throw noVideo();
         }

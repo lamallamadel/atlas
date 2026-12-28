@@ -40,7 +40,7 @@ Les deux machines doivent être à l'heure (NTP) : les accès durent 5 minutes.
 - **Certificat (90 jours) :** chaque semaine, par cron, la même image avec `renew`, puis `docker compose exec proxy nginx -s reload`. Le rechargement ne coupe pas les réunions en cours.
 - **Mise à jour :** changer la version dans `docker-compose.yml`, jamais `latest`, relire les notes de version, refaire l'essai ci-dessus sur une autre machine, puis `docker compose up -d` hors des heures de travail : les réunions en cours sont coupées.
 - **Changer le secret :** le changer des deux côtés ; les réunions en cours sont coupées.
-- **Arrêter :** vider les trois `LIVEKIT_…` côté Atlas et redémarrer le backend (la salle n'est plus proposée), puis `docker compose down` ici.
+- **Arrêter :** vider les trois `LIVEKIT_…` côté Atlas et redémarrer le backend (la salle n'est plus proposée, une réunion en cours finit à son heure), puis `docker compose down` ici.
 - **Journaux :** `docker compose logs livekit`. Ils ne contiennent ni nom ni e-mail, seulement des numéros de participants et des adresses IP.
 
 ## Avant d'ouvrir le module à une agence

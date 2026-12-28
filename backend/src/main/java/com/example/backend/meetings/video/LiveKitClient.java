@@ -11,9 +11,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -35,9 +38,23 @@ public class LiveKitClient implements VideoGateway {
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
 
+    /**
+     * Une requête d'Atlas garde sa connexion à la base pendant l'appel : un serveur de visio muet
+     * ne doit pas toutes les prendre. Peu d'appels à la fois, et aucun juste après une panne.
+     */
+    private final Semaphore slots = new Semaphore(8);
+
+    private volatile Duration pause = Duration.ofSeconds(10);
+    private volatile Instant silentSince = Instant.EPOCH;
+
     public LiveKitClient(LiveKitSettings settings, LiveKitTokens tokens) {
         this.settings = settings;
         this.tokens = tokens;
+    }
+
+    /** Pour les tests : temps d'attente après une panne. */
+    void resumeAfter(Duration pause) {
+        this.pause = pause;
     }
 
     @Override
@@ -132,7 +149,15 @@ public class LiveKitClient implements VideoGateway {
         if (!ready()) {
             throw new VideoUnavailableException("serveur de visio non réglé", null);
         }
+        if (Instant.now().isBefore(silentSince.plus(pause))) {
+            throw new VideoUnavailableException(method + " : serveur muet à l'instant", null);
+        }
+        boolean mine = false;
         try {
+            mine = slots.tryAcquire(1, TimeUnit.SECONDS);
+            if (!mine) {
+                throw new VideoUnavailableException(method + " : trop d'appels en cours", null);
+            }
             HttpRequest request =
                     HttpRequest.newBuilder(
                                     URI.create(
@@ -155,10 +180,15 @@ public class LiveKitClient implements VideoGateway {
             }
             throw new VideoUnavailableException(method + " : réponse " + r.statusCode(), null);
         } catch (IOException e) {
+            silentSince = Instant.now();
             throw new VideoUnavailableException(method + " : pas de réponse", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new VideoUnavailableException(method + " : interrompu", e);
+        } finally {
+            if (mine) {
+                slots.release();
+            }
         }
     }
 }

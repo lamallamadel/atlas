@@ -172,7 +172,7 @@ Migration `V257__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V258__
 
 `linked_id` n'est volontairement pas une colonne `dossier_id` : une réunion ne doit pas disparaître pour ses participants quand son dossier est archivé ou hors de leur portée. L'accès au dossier est vérifié à la lecture (R-MTG-08).
 
-**Cycle de vie :** `PLANNED` → `LIVE` (première entrée) → `ENDED` (terminée pour tous, salle vide 10 minutes) ; `PLANNED` → `ENDED` (heure de fin passée, personne n'est entré ; ou terminée par l'hôte ou la direction une fois l'heure de début passée) ; `PLANNED` → `CANCELLED`. Une salle vidée avant l'heure, ou dans les 10 premières minutes, ne finit pas la réunion : d'autres peuvent encore venir. `attendance` est rempli au passage à `ENDED`, seulement si quelqu'un est entré : une absence retirée ensuite ne change pas le compte rendu.
+**Cycle de vie :** `PLANNED` → `LIVE` (première entrée) → `ENDED` (terminée pour tous, salle vide 10 minutes) ; `PLANNED` → `ENDED` (heure de fin passée, personne n'est entré ; ou terminée par l'hôte ou la direction une fois l'heure de début passée) ; `PLANNED` → `CANCELLED`. Une salle vidée avant l'heure, ou dans les 10 premières minutes, ne finit pas la réunion : d'autres peuvent encore venir. Si le serveur de visio ne répond plus, une réunion en cours finit une heure après l'heure prévue ; s'il a été retiré des réglages, elle finit à l'heure prévue. Reporter une réunion vide sa salle. `attendance` est rempli au passage à `ENDED`, seulement si quelqu'un est entré : une absence retirée ensuite ne change pas le compte rendu.
 
 ## 7. Rôles et droits
 

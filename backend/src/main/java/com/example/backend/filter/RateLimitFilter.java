@@ -53,6 +53,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final String LOT_RESERVATION_PATTERN =
             "^/api/v1/portal/programmes/[^/]+/lots/[^/]+/reservations/?$";
     private static final int RETRY_AFTER_SECONDS = 60;
+    private static final String VIDEO_WEBHOOK = "/api/v1/webhooks/livekit";
+    private static final int VIDEO_MESSAGES_PER_MINUTE = 6000;
 
     private final RateLimitService rateLimitService;
     private final ObjectMapper objectMapper;
@@ -88,6 +90,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         if (path.startsWith(PORTAL_PREFIX)) {
             rateLimitType = checkPortal(request, path);
+        } else if (path.equals(VIDEO_WEBHOOK)) {
+            // Une seule adresse pour toutes les agences : la limite commune perdrait des entrées
+            // dans la salle. Le message est de toute façon refusé sans signature.
+            if (!rateLimitService.tryConsumeForPortal(
+                    "livekit", getClientIpAddress(request), VIDEO_MESSAGES_PER_MINUTE, 0, 0)) {
+                rateLimitType = "IP address";
+            }
         } else if (path.startsWith("/api/public/mcp")) {
             // Serveur MCP : limité par membre dans PublicApiRateLimitFilter. Pas par adresse IP :
             // tous les utilisateurs de Claude arrivent par celles d'Anthropic.

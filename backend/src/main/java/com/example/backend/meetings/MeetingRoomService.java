@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,9 @@ public class MeetingRoomService {
 
     /** Salle vide depuis ce temps : la réunion est finie. */
     private static final int EMPTY_MINUTES = 10;
+
+    /** Panne de visio : on laisse ce temps après l'heure de fin avant de clore. */
+    private static final int OUTAGE_MINUTES = 60;
 
     public record RoomPerson(Long id, String name) {}
 
@@ -140,6 +144,7 @@ public class MeetingRoomService {
     /** Rattrape ce qu'un message perdu n'a pas dit ; ne touche pas aux salles inconnues. */
     public void sweep(LocalDateTime now) {
         if (!video.ready()) {
+            endOverdue(now);
             return;
         }
         Set<String> open;
@@ -147,6 +152,7 @@ public class MeetingRoomService {
             open = video.liveRooms();
         } catch (VideoUnavailableException e) {
             log.warn("Salles non vérifiées : {}", e.getMessage());
+            endOverdue(now.minusMinutes(OUTAGE_MINUTES));
             return;
         }
         if (!open.isEmpty()) {
@@ -169,26 +175,33 @@ public class MeetingRoomService {
                 });
     }
 
+    /** Sans serveur pour dire que la salle est vide, une réunion finit d'après son heure. */
+    private void endOverdue(LocalDateTime limit) {
+        each(meetings.liveRooms(), r -> endIf(r, m -> !m.getEndTime().isAfter(limit)));
+    }
+
     private void check(MeetingRepository.Room r, LocalDateTime now) {
         if (r.status() == MeetingStatus.ENDED || r.status() == MeetingStatus.CANCELLED) {
             video.deleteRoom(r.roomKey());
             return;
         }
-        Set<Long> known =
+        // Lus avant la salle : qui entre entre les deux lectures n'est pas pris pour un parti.
+        Set<Long> present =
                 participants.findByMeetingIdOrderById(r.id()).stream()
-                        .filter(p -> p.getJoinedAt() != null)
+                        .filter(p -> p.getJoinedAt() != null && p.getLeftAt() == null)
                         .map(MeetingParticipant::getId)
                         .collect(Collectors.toSet());
-        video.people(r.roomKey()).stream()
-                .filter(p -> !known.contains(p))
-                .forEach(p -> entered(r, p, now));
+        Set<Long> inside = video.people(r.roomKey());
+        inside.stream().filter(p -> !present.contains(p)).forEach(p -> entered(r, p, now));
+        present.stream().filter(p -> !inside.contains(p)).forEach(p -> left(r, p, now));
     }
 
     private void entered(MeetingRepository.Room room, Long participantId, LocalDateTime at) {
-        boolean invited =
+        boolean expected =
                 change(
                         room,
                         participantId,
+                        at,
                         (m, p) -> {
                             if (p.getJoinedAt() == null || at.isBefore(p.getJoinedAt())) {
                                 p.setJoinedAt(at);
@@ -198,8 +211,8 @@ public class MeetingRoomService {
                             }
                             start(m, at);
                         });
-        if (!invited) {
-            // Retiré de la réunion alors que son accès de 5 minutes marchait encore.
+        if (!expected) {
+            // Retiré, ou réunion reportée, alors que son accès de 5 minutes marchait encore.
             try {
                 video.removeParticipant(room.roomKey(), participantId);
             } catch (VideoUnavailableException e) {
@@ -212,6 +225,7 @@ public class MeetingRoomService {
         change(
                 room,
                 participantId,
+                at,
                 (m, p) -> {
                     if (p.getJoinedAt() == null) {
                         p.setJoinedAt(at);
@@ -227,8 +241,12 @@ public class MeetingRoomService {
         void apply(Meeting m, MeetingParticipant p);
     }
 
-    /** Faux : ce participant n'est pas, ou plus, de cette réunion. Finie, elle ne change plus. */
-    private boolean change(MeetingRepository.Room room, Long participantId, Change change) {
+    /**
+     * Faux : ce participant n'est pas, ou plus, de cette réunion, ou elle n'est pas encore ouverte.
+     * Finie, elle ne change plus.
+     */
+    private boolean change(
+            MeetingRepository.Room room, Long participantId, LocalDateTime at, Change change) {
         return Boolean.TRUE.equals(
                 tx.execute(
                         s -> {
@@ -237,6 +255,9 @@ public class MeetingRoomService {
                                     participants
                                             .findById(participantId)
                                             .filter(x -> x.getMeetingId().equals(room.id()));
+                            if (m.filter(x -> tooEarly(x, at)).isPresent()) {
+                                return false;
+                            }
                             if (m.isPresent() && p.isPresent() && MeetingAccess.open(m.get())) {
                                 change.apply(m.get(), p.get());
                                 participants.save(p.get());
@@ -244,6 +265,11 @@ public class MeetingRoomService {
                             }
                             return p.isPresent();
                         }));
+    }
+
+    private static boolean tooEarly(Meeting m, LocalDateTime at) {
+        return m.getStatus() == MeetingStatus.PLANNED
+                && at.isBefore(MeetingRules.opening(m.getStartTime()));
     }
 
     private static void start(Meeting m, LocalDateTime at) {
@@ -258,15 +284,15 @@ public class MeetingRoomService {
      * encore venir : {@link #sweep} finira la réunion si la salle ne rouvre pas.
      */
     private void finish(MeetingRepository.Room room, LocalDateTime now) {
+        endIf(room, m -> !m.getStartTime().plusMinutes(EMPTY_MINUTES).isAfter(now));
+    }
+
+    private void endIf(MeetingRepository.Room room, Predicate<Meeting> over) {
         tx.executeWithoutResult(
                 s ->
                         access.lock(room.id(), room.orgId())
                                 .filter(m -> m.getStatus() == MeetingStatus.LIVE)
-                                .filter(
-                                        m ->
-                                                !m.getStartTime()
-                                                        .plusMinutes(EMPTY_MINUTES)
-                                                        .isAfter(now))
+                                .filter(over)
                                 .ifPresent(
                                         m -> {
                                             service.end(m);
@@ -274,11 +300,12 @@ public class MeetingRoomService {
                                         }));
     }
 
+    /** Sans réponse, on ne croit ni un départ ni une fin : {@link #sweep} les retrouvera. */
     private boolean inside(String roomKey, Long participantId) {
         try {
             return video.people(roomKey).contains(participantId);
         } catch (VideoUnavailableException e) {
-            return false;
+            return true;
         }
     }
 
@@ -286,7 +313,7 @@ public class MeetingRoomService {
         try {
             return video.liveRooms().contains(roomKey);
         } catch (VideoUnavailableException e) {
-            return false;
+            return true;
         }
     }
 

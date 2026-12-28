@@ -80,4 +80,41 @@ class LiveKitClientTest {
         assertThatThrownBy(() -> client("").liveRooms())
                 .isInstanceOf(VideoUnavailableException.class);
     }
+
+    /** Serveur muet : on ne refait pas attendre chaque personne, puis on réessaie. */
+    @Test
+    void aSilentServerIsNotCalledAgainAtOnce() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger seen =
+                new java.util.concurrent.atomic.AtomicInteger();
+        try (java.net.ServerSocket mute = new java.net.ServerSocket(0)) {
+            Thread.ofVirtual()
+                    .start(
+                            () -> {
+                                while (!mute.isClosed()) {
+                                    try (java.net.Socket s = mute.accept()) {
+                                        seen.incrementAndGet();
+                                    } catch (java.io.IOException e) {
+                                        return;
+                                    }
+                                }
+                            });
+            LiveKitSettings to =
+                    new LiveKitSettings(
+                            "ws://127.0.0.1:" + mute.getLocalPort(),
+                            FakeLiveKitServer.KEY,
+                            FakeLiveKitServer.SECRET);
+            LiveKitClient client = new LiveKitClient(to, new LiveKitTokens(to));
+            assertThatThrownBy(client::liveRooms).isInstanceOf(VideoUnavailableException.class);
+            Thread.sleep(200);
+            int first = seen.get();
+            assertThat(first).isPositive();
+            assertThatThrownBy(client::liveRooms).isInstanceOf(VideoUnavailableException.class);
+            Thread.sleep(200);
+            assertThat(seen.get()).isEqualTo(first);
+            client.resumeAfter(java.time.Duration.ZERO);
+            assertThatThrownBy(client::liveRooms).isInstanceOf(VideoUnavailableException.class);
+            Thread.sleep(200);
+            assertThat(seen.get()).isGreaterThan(first);
+        }
+    }
 }

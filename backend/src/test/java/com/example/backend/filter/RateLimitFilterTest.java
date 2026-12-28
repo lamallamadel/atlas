@@ -119,6 +119,20 @@ class RateLimitFilterTest {
         expectRejected("member");
     }
 
+    /** Toutes les agences passent par l'adresse du serveur de visio : sa limite est à part. */
+    @Test
+    void videoServerHasItsOwnLimit() throws Exception {
+        when(request.getRequestURI()).thenReturn("/api/v1/webhooks/livekit");
+        when(request.getRemoteAddr()).thenReturn("192.168.1.100");
+        when(rateLimitService.tryConsumeForPortal("livekit", "192.168.1.100", 6000, 0, 0))
+                .thenReturn(true);
+
+        rateLimitFilter.doFilterInternal(request, response, filterChain);
+
+        verify(rateLimitService, never()).tryConsumeForIp("192.168.1.100");
+        verify(filterChain).doFilter(request, response);
+    }
+
     @Test
     void anonymousCallerIsCountedByIpNeverByOrg() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/v1/webhooks/test");
