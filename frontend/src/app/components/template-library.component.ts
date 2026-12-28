@@ -293,7 +293,7 @@ export class TemplateLibraryComponent implements OnInit {
   }
 
   deleteTemplate(template: WhatsAppTemplateResponse): void {
-    if (confirm(`Supprimer le modèle "${template.name}" ? Cette action est irréversible.`)) {
+    if (confirm(`Supprimer le modèle « ${template.name} » ? Il ne pourra plus servir ; les messages déjà envoyés avec lui restent dans les conversations. Cette action est irréversible.`)) {
       this.templateService.deleteTemplate(template.id).subscribe({
         next: () => {
           this.toastService.success('Modèle supprimé');

@@ -7,6 +7,10 @@ import { Contact, CustomerAccount, Deal } from '../../services/people-api.servic
 import { accountAction, contactName, contactRole } from '../../utils/people-view';
 import { ContactsComponent } from './contacts.component';
 import { ContactDetailComponent } from './contact-detail.component';
+import { AuthService } from '../../services/auth.service';
+
+let admin = false;
+const auth = { provide: AuthService, useValue: { hasRole: (r: string) => admin && r === 'ADMIN' } };
 
 const contact = (id: number, displayName: string | null): Contact => ({ id, displayName, firstName: null, lastName: null, phone: '0611', email: null, address: null, createdAt: '2026-12-26T10:00:00', confidential: false });
 const account: CustomerAccount = { id: 5, kind: 'PURCHASE', status: 'OPEN', dossierId: 9, openedAt: '2026-12-26T10:00:00', closedAt: null, closeReason: null, next: ['ACTIVE', 'CLOSED'] };
@@ -14,8 +18,21 @@ const account: CustomerAccount = { id: 5, kind: 'PURCHASE', status: 'OPEN', doss
 describe('contacts et comptes', () => {
   let http: HttpTestingController;
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    admin = false;
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), auth] });
     http = TestBed.inject(HttpTestingController);
+  });
+
+  it('montre à l’administrateur les numéros illisibles à corriger (SF-31, EX-QDD-014)', () => {
+    admin = true;
+    const f = TestBed.createComponent(ContactsComponent);
+    f.detectChanges();
+    http.expectOne('/api/v1/contacts/unreadable-phones').flush({ total: 1, items: [{ contactId: 4, dossierId: null, name: 'Rachid', phone: 'abc' }] });
+    http.expectOne((r) => r.url === '/api/v1/contacts').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.detectChanges();
+    const box = (f.nativeElement as HTMLElement).querySelector('[data-testid="ct-unreadable"]')!;
+    expect(box.textContent).toContain('1 numéro qu’Atlas ne sait pas lire');
+    expect(box.querySelector('a')!.getAttribute('href')).toBe('/pro/contacts/4');
   });
 
   it('nomme les personnes et les actions en français', () => {
@@ -106,7 +123,7 @@ describe('contacts et comptes', () => {
 describe('archivage d’un contact', () => {
   let http: HttpTestingController;
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), auth] });
     http = TestBed.inject(HttpTestingController);
   });
 

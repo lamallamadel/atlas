@@ -5,7 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { DsBadgeComponent, DsButtonComponent, DsFilterOption, DsRadioGroupComponent, DsDialogService, DsRadioOption, DsSkeletonComponent, FilterBarComponent, PageHeaderComponent } from '../../design-system';
-import { Company, Contact, Customer, DealKind, DealState, Lead, Opportunity, PeopleApiService, PeoplePage } from '../../services/people-api.service';
+import { Company, Contact, Customer, DealKind, DealState, Lead, Opportunity, PeopleApiService, PeoplePage, UnreadablePhones } from '../../services/people-api.service';
+import { AuthService } from '../../services/auth.service';
 import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ListingImportResult } from '../../services/listing-import-api.service';
@@ -43,6 +44,24 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       <ds-filter-bar label="des contacts" [filters]="tabs" [activeFilter]="tab()" [searchValue]="q()"
         [searchPlaceholder]="tab() === 'societes' ? 'Nom ou ICE' : tab() === 'clients' ? 'Nom du client' : tab() === 'opportunites' ? 'Nom ou téléphone' : 'Nom, téléphone ou e-mail'"
         (filterChange)="go({ onglet: $event === 'contacts' ? null : $event, q: null, page: null, etat: null, type: null, vue: null })" (searchChange)="typed.next($event)"></ds-filter-bar>
+      @if (tab() === 'contacts' && unreadable()?.total) {
+        <details class="ct-unreadable" data-testid="ct-unreadable">
+          <summary>{{ unreadable()!.total }} numéro{{ unreadable()!.total > 1 ? 's' : '' }} qu’Atlas ne sait pas lire, gardé{{ unreadable()!.total > 1 ? 's' : '' }} tel{{ unreadable()!.total > 1 ? 's' : '' }} quel{{ unreadable()!.total > 1 ? 's' : '' }} : à corriger</summary>
+          <p class="ct-muted">Un numéro marocain s’écrit 06…, 07… ou 05… ; un numéro étranger commence par « + » ou « 00 » et l’indicatif du pays.</p>
+          <ul>
+            @for (u of unreadable()!.items; track $index) {
+              <li>
+                @if (u.contactId) { <a [routerLink]="['/pro/contacts', u.contactId]">{{ u.name || 'Sans nom' }}</a> }
+                @else { <a [routerLink]="['/pro/dossiers', u.dossierId]">{{ u.name || 'Sans nom' }} (dossier n° {{ u.dossierId }})</a> }
+                : <span class="ct-nowrap">{{ u.phone }}</span>
+              </li>
+            }
+          </ul>
+          @if (unreadable()!.total > unreadable()!.items.length) {
+            <p class="ct-muted">Les {{ unreadable()!.items.length }} premiers sont listés.</p>
+          }
+        </details>
+      }
       @if (tab() === 'contacts') {
         <div class="ct-filters">
           <ds-radio-group label="Contacts" [options]="views" [inline]="true" [ngModel]="archived() ? 'archives' : 'actifs'" (ngModelChange)="go({ vue: $event === 'archives' ? 'archives' : null, page: null })" name="ct-view"></ds-radio-group>
@@ -166,6 +185,9 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
     .ct-muted { color: var(--ds-text-muted); }
     .ct-nowrap { white-space: nowrap; }
     .ct-break { overflow-wrap: anywhere; }
+    .ct-unreadable { padding: var(--ds-space-3) var(--ds-space-4); border-left: 3px solid var(--ds-warning); background: var(--ds-warning-hl); border-radius: var(--ds-radius-md); }
+    .ct-unreadable summary { cursor: pointer; font-weight: 600; }
+    .ct-unreadable ul { margin: var(--ds-space-2) 0 0; padding-left: var(--ds-space-5); }
   `],
 })
 export class ContactsComponent {
@@ -173,6 +195,9 @@ export class ContactsComponent {
   private readonly dialog = inject(DsDialogService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService, { optional: true });
+  /** Numéros illisibles de l'agence, pour l'administrateur (SF-31, EX-QDD-014). */
+  readonly unreadable = signal<UnreadablePhones | null>(null);
 
   readonly tabs: DsFilterOption[] = [{ value: 'leads', label: 'Leads' }, { value: 'opportunites', label: 'Opportunités' }, { value: 'contacts', label: 'Contacts' }, { value: 'clients', label: 'Clients' }, { value: 'societes', label: 'Sociétés' }];
   readonly tab = signal<Tab>('contacts');
@@ -210,6 +235,9 @@ export class ContactsComponent {
 
   constructor() {
     const destroyed = inject(DestroyRef);
+    if (this.auth?.hasRole('ADMIN')) {
+      this.api.unreadablePhones().subscribe({ next: (u) => this.unreadable.set(u), error: () => this.unreadable.set(null) });
+    }
     this.typed.pipe(debounceTime(300), takeUntilDestroyed(destroyed)).subscribe((q) => this.go({ q: q.trim() || null, page: null }));
     this.route.queryParamMap.pipe(takeUntilDestroyed(destroyed)).subscribe((p) => {
       this.tab.set(TABS.find((t) => t === p.get('onglet')) ?? 'contacts');
@@ -249,10 +277,10 @@ export class ContactsComponent {
     else this.api.contacts(this.q(), this.page(), this.archived()).subscribe(done<Contact>((l) => this.contacts.set(l)));
   }
 
-  /** Import de contacts seuls : la liste est relue si des personnes ont été ajoutées. */
+  /** Import de contacts seuls : la liste est relue si des personnes ont été ajoutées ou complétées. */
   openImport(): void {
-    this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { contacts: true } })
-      .closed.subscribe((r) => { if (r?.listingsCreated) this.load(); });
+    this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { kind: 'contacts' } })
+      .closed.subscribe((r) => { if (r && (r.created || r.completed)) this.load(); });
   }
 
   people(c: Customer): string {

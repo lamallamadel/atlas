@@ -48,6 +48,12 @@ export class ConsentementComponent implements OnInit {
     }
   }
 
+  /** Demande puis précisions, telles que le serveur les enregistre comme preuve. */
+  lines(v: PublicConsentView): { ask: string; details: string[] } | null {
+    const all = (v.consentText || '').split('\n').map(l => l.trim()).filter(Boolean);
+    return all.length ? { ask: all[0], details: all.slice(1) } : null;
+  }
+
   purposeText(v: PublicConsentView): string {
     return v.consentType === 'MARKETING'
       ? 'vous envoyer des propositions de biens immobiliers qui correspondent à votre recherche'

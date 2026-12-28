@@ -96,6 +96,26 @@ public interface DossierRepository
             @Param("phones") java.util.Collection<String> phones,
             @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
 
+    /** Parties prenantes de même téléphone, dans une agence (SF-31, EX-QDD-011). */
+    @Query(
+            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE"
+                    + " REPLACE(REPLACE(REPLACE(p.phone, ' ', ''), '.', ''), '-', '') IN :phones AND"
+                    + " d.orgId = :orgId AND d.status NOT IN :excludedStatuses")
+    List<Dossier> findByPartiesPhoneAndOrgIdAndStatusNotIn(
+            @Param("phones") java.util.Collection<String> phones,
+            @Param("orgId") String orgId,
+            @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
+
+    /** Parties prenantes de même e-mail, sans majuscules ni espaces (SF-31, EX-QDD-011). */
+    @Query(
+            "SELECT DISTINCT d FROM Dossier d JOIN d.parties p WHERE LOWER(p.email) ="
+                    + " LOWER(TRIM(:email)) AND d.orgId = :orgId AND d.status NOT IN"
+                    + " :excludedStatuses")
+    List<Dossier> findByPartiesEmailAndOrgIdAndStatusNotIn(
+            @Param("email") String email,
+            @Param("orgId") String orgId,
+            @Param("excludedStatuses") List<DossierStatus> excludedStatuses);
+
     /** Acheteurs en cours ayant des critères de recherche (matching inverse). */
     List<Dossier> findByOrgIdAndSearchCriteriaIsNotNullAndStatusNotIn(
             String orgId, java.util.Collection<DossierStatus> statuses);
@@ -135,9 +155,10 @@ public interface DossierRepository
 
     @Query(
             "SELECT DISTINCT d FROM Dossier d WHERE (d.leadId IN (SELECT l.id FROM LeadEntity l"
-                    + " WHERE l.email = :email) OR d.contactId IN (SELECT c.id FROM ContactEntity c"
-                    + " WHERE c.email = :email AND c.confidential = FALSE)) AND d.orgId = :orgId AND"
-                    + " d.status NOT IN :excludedStatuses")
+                    + " WHERE LOWER(l.email) = LOWER(TRIM(:email))) OR d.contactId IN (SELECT c.id"
+                    + " FROM ContactEntity c WHERE LOWER(c.email) = LOWER(TRIM(:email)) AND"
+                    + " c.confidential = FALSE)) AND d.orgId = :orgId AND d.status NOT IN"
+                    + " :excludedStatuses")
     List<Dossier> findByLeadEmailAndOrgIdAndStatusNotIn(
             @Param("email") String email,
             @Param("orgId") String orgId,

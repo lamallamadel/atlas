@@ -37,8 +37,33 @@ public class ListingImportController {
             summary =
                     "Lire le fichier et proposer une correspondance des colonnes (rien n'est"
                             + " écrit)")
-    public ResponseEntity<ListingImportPreview> preview(@RequestParam("file") MultipartFile file) {
-        return ResponseEntity.ok(service.preview(file.getOriginalFilename(), bytes(file)));
+    public ResponseEntity<ListingImportPreview> preview(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "sheet", required = false) String sheet) {
+        return ResponseEntity.ok(service.preview(file.getOriginalFilename(), bytes(file), sheet));
+    }
+
+    @PostMapping(value = "/simulate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Simuler l'import : ce qui serait créé, complété, ignoré, refusé (SF-31)",
+            description =
+                    "Mêmes contrôles que l'import, rien n'est écrit. duplicates : COMPLETE"
+                            + " (défaut), IGNORE ou REPLACE (administrateur).")
+    public ResponseEntity<ImportReport> simulate(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "sheet", required = false) String sheet,
+            @RequestParam("mapping") String mapping,
+            @RequestParam(value = "defaultType", required = false) String defaultType,
+            @RequestParam(value = "duplicates", required = false) String duplicates) {
+        return ResponseEntity.ok(
+                service.simulate(
+                        file.getOriginalFilename(),
+                        bytes(file),
+                        sheet,
+                        mapping(mapping),
+                        defaultType(defaultType),
+                        duplicates(duplicates)));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -48,17 +73,57 @@ public class ListingImportController {
             description =
                     "mapping : objet JSON champ → index de colonne, par exemple"
                             + " {\"TITLE\":0,\"CITY\":2}. defaultType : SALE ou RENT si aucune"
-                            + " colonne Transaction.")
-    public ResponseEntity<ListingImportResult> importListings(
+                            + " colonne Transaction. expected : sort de chaque ligne annoncé par la"
+                            + " simulation, pour dire au bilan quelles lignes ont changé.")
+    public ResponseEntity<ImportReport> importListings(
             @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "sheet", required = false) String sheet,
             @RequestParam("mapping") String mapping,
-            @RequestParam(value = "defaultType", required = false) String defaultType) {
+            @RequestParam(value = "defaultType", required = false) String defaultType,
+            @RequestParam(value = "duplicates", required = false) String duplicates,
+            @RequestParam(value = "expected", required = false) String expected) {
         return ResponseEntity.ok(
                 service.importListings(
                         file.getOriginalFilename(),
                         bytes(file),
+                        sheet,
                         mapping(mapping),
-                        defaultType(defaultType)));
+                        defaultType(defaultType),
+                        duplicates(duplicates),
+                        ImportJobs.expectedOf(expected)));
+    }
+
+    /** Correspondance { CHAMP: index de colonne } envoyée par l'écran, sans contrôle du champ. */
+    public static Map<String, Integer> fieldMap(String json) {
+        try {
+            Map<String, Integer> raw =
+                    JSON.readValue(json, new TypeReference<Map<String, Integer>>() {});
+            return raw == null ? Map.of() : raw;
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalArgumentException("Correspondance des colonnes illisible.");
+        }
+    }
+
+    /**
+     * Choix face aux doublons ; « Remplacer » est réservé à l'administrateur (SF-31, proposition de
+     * Q-QDD-03).
+     */
+    public static DuplicateMode duplicates(String raw) {
+        DuplicateMode mode = DuplicateMode.parse(raw);
+        if (mode == DuplicateMode.REPLACE) {
+            var auth =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext()
+                            .getAuthentication();
+            boolean admin =
+                    auth != null
+                            && auth.getAuthorities().stream()
+                                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            if (!admin) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Seul l'administrateur peut remplacer les fiches existantes.");
+            }
+        }
+        return mode;
     }
 
     static Map<ListingImportField, Integer> mapping(String json) {
@@ -97,7 +162,7 @@ public class ListingImportController {
         };
     }
 
-    static byte[] bytes(MultipartFile file) {
+    public static byte[] bytes(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Le fichier est vide.");
         }

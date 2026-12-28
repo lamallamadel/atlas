@@ -212,7 +212,7 @@ export class ActivityTimelineComponent {
       width: '400px',
       data: {
         title: 'Supprimer la note',
-        message: 'Êtes-vous sûr de vouloir supprimer cette note ?'
+        message: 'Supprimer cette note ? Elle disparaît de l’historique ; le reste de l’historique et le dossier ne changent pas.'
       }
     });
 

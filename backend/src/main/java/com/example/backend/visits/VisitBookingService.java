@@ -390,6 +390,8 @@ public class VisitBookingService {
         lead.setPhone(phone);
         lead.setEmail(in.email());
         lead.setConsent(true);
+        // Le texte arabe de la case est gardé comme preuve si la page était en arabe (SF-31).
+        lead.setLanguage(in.lang());
         lead.setMessage("Visite le " + VisitMessages.dateFr(start) + ".");
         Long dossierId = publicLeads.createLead(lead, ip, userAgent, false);
 

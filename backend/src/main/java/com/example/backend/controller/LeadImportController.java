@@ -33,14 +33,52 @@ public class LeadImportController {
     private final LeadImportService leadImportService;
     private final ImportJobRepository importJobRepository;
     private final ImportJobMapper importJobMapper;
+    private final com.example.backend.listingimport.LeadFileImportService fileImport;
 
     public LeadImportController(
             LeadImportService leadImportService,
             ImportJobRepository importJobRepository,
-            ImportJobMapper importJobMapper) {
+            ImportJobMapper importJobMapper,
+            com.example.backend.listingimport.LeadFileImportService fileImport) {
         this.leadImportService = leadImportService;
         this.importJobRepository = importJobRepository;
         this.importJobMapper = importJobMapper;
+        this.fileImport = fileImport;
+    }
+
+    @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary =
+                    "Lire un fichier Excel ou CSV de leads et proposer les colonnes (rien n'est"
+                            + " écrit)")
+    public com.example.backend.listingimport.ListingImportPreview preview(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "sheet", required = false) String sheet) {
+        return fileImport.preview(
+                file.getOriginalFilename(),
+                com.example.backend.listingimport.ListingImportController.bytes(file),
+                sheet);
+    }
+
+    @PostMapping(value = "/import/simulate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Simuler l'import de leads : ce qui serait créé, complété, ignoré, refusé",
+            description =
+                    "Mêmes contrôles que l'import, rien n'est écrit (SF-31). duplicates : COMPLETE"
+                            + " (défaut), IGNORE ou REPLACE (administrateur).")
+    public com.example.backend.listingimport.ImportReport simulate(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "sheet", required = false) String sheet,
+            @RequestParam("mapping") String mapping,
+            @RequestParam(value = "duplicates", required = false) String duplicates) {
+        return fileImport.simulate(
+                file.getOriginalFilename(),
+                com.example.backend.listingimport.ListingImportController.bytes(file),
+                sheet,
+                com.example.backend.listingimport.ListingImportController.fieldMap(mapping),
+                com.example.backend.listingimport.ListingImportController.duplicates(duplicates));
     }
 
     @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -69,7 +107,7 @@ public class LeadImportController {
                         description = "Import failed",
                         content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
             })
-    public ResponseEntity<LeadImportResponse> importLeads(
+    public ResponseEntity<?> importLeads(
             @Parameter(description = "CSV file containing leads", required = true)
                     @RequestParam("file")
                     MultipartFile file,
@@ -78,7 +116,31 @@ public class LeadImportController {
                                     "Merge strategy for duplicates: SKIP, OVERWRITE, or CREATE_NEW",
                             schema = @Schema(defaultValue = "SKIP"))
                     @RequestParam(value = "mergeStrategy", defaultValue = "SKIP")
-                    MergeStrategy mergeStrategy) {
+                    MergeStrategy mergeStrategy,
+            @Parameter(
+                            description =
+                                    "Correspondance des colonnes (SF-31) : avec elle, le fichier"
+                                            + " Excel ou CSV suit le parcours simulé et la réponse"
+                                            + " est le bilan en quatre compteurs.")
+                    @RequestParam(value = "mapping", required = false)
+                    String mapping,
+            @RequestParam(value = "sheet", required = false) String sheet,
+            @RequestParam(value = "duplicates", required = false) String duplicates,
+            @Parameter(description = "Sort de chaque ligne annoncé par la simulation (JSON)")
+                    @RequestParam(value = "expected", required = false)
+                    String expected) {
+        if (mapping != null) {
+            return ResponseEntity.ok(
+                    fileImport.importLeads(
+                            file.getOriginalFilename(),
+                            com.example.backend.listingimport.ListingImportController.bytes(file),
+                            sheet,
+                            com.example.backend.listingimport.ListingImportController.fieldMap(
+                                    mapping),
+                            com.example.backend.listingimport.ListingImportController.duplicates(
+                                    duplicates),
+                            com.example.backend.listingimport.ImportJobs.expectedOf(expected)));
+        }
 
         if (file.isEmpty()) {
             throw new IllegalArgumentException("File is empty");

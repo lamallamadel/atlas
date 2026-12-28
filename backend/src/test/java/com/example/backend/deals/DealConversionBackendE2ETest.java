@@ -67,7 +67,8 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
         long id = create(admin, "CRM_LEAD_BUY", "0611000001");
         Dossier d = dossier(id);
         assertThat(d.getOpportunityId()).isNull();
-        assertThat(leads.findById(d.getLeadId()).orElseThrow().getPhone()).isEqualTo("0611000001");
+        assertThat(leads.findById(d.getLeadId()).orElseThrow().getPhone())
+                .isEqualTo("+212611000001");
 
         move(id, "CRM_QUALIFYING");
         assertThat(dossier(id).getOpportunityId()).isNull();
@@ -125,7 +126,7 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].dossierId").value(open))
-                .andExpect(jsonPath("$.content[0].phone").value("0611000031"));
+                .andExpect(jsonPath("$.content[0].phone").value("+212611000031"));
         call(get("/api/v1/leads").param("q", "inconnu"), admin)
                 .andExpect(jsonPath("$.totalElements").value(0));
         move(open, "CRM_QUALIFIED");

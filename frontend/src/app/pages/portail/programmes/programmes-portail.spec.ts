@@ -134,7 +134,7 @@ describe('Portail : programmes neufs', () => {
     fixture.detectChanges();
     button(el, 'Confirmer la réservation').click();
     fixture.detectChanges();
-    expect(reserve).toHaveBeenCalledWith(5, 12, { name: 'Nadia K.', phone: '+212600000002', email: undefined, message: undefined, consent: true });
+    expect(reserve).toHaveBeenCalledWith(5, 12, { name: 'Nadia K.', phone: '+212600000002', email: undefined, message: undefined, consent: true, language: 'fr' });
     expect(text(el.querySelector('[role="status"]'))).toContain('Lot A2 réservé');
     expect(text(el.querySelector('[role="status"]'))).toContain('15 décembre');
   });

@@ -34,7 +34,8 @@ export interface PublicProgram {
 }
 
 export interface OnlineReservation { reservationId: number; programName: string; lotNumber: string; expiryDate: string | null }
-export interface ReservationVisitor { name: string; phone?: string; email?: string; message?: string; consent: boolean }
+/** language : langue dans laquelle la case de consentement a été lue (SF-31, EX-QDD-030). */
+export interface ReservationVisitor { name: string; phone?: string; email?: string; message?: string; consent: boolean; language?: 'fr' | 'ar' }
 
 /** Programmes neufs publiés, sans compte (portail). */
 @Injectable({ providedIn: 'root' })

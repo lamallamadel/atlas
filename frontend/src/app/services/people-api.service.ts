@@ -174,11 +174,20 @@ export interface PeoplePage<T> {
   totalPages: number;
 }
 
+/** Fiche à corriger : un contact (contactId) ou la personne d'un dossier pas encore qualifié (dossierId). */
+export interface UnreadablePhone { contactId: number | null; dossierId: number | null; name: string | null; phone: string }
+export interface UnreadablePhones { total: number; items: UnreadablePhone[] }
+
 @Injectable({ providedIn: 'root' })
 export class PeopleApiService {
   private readonly http = inject(HttpClient);
   /** Les écrans affichent eux-mêmes leurs erreurs. */
   private readonly silent = { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
+
+  /** Numéros qu'Atlas ne sait pas lire, gardés tels quels, à corriger (SF-31, EX-QDD-014 ; administrateur). */
+  unreadablePhones(): Observable<UnreadablePhones> {
+    return this.http.get<UnreadablePhones>('/api/v1/contacts/unreadable-phones', this.silent);
+  }
 
   contacts(q: string, page: number, archived = false): Observable<PeoplePage<Contact>> {
     const params = this.params(q, page);

@@ -15,8 +15,10 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.dhatim.fastexcel.reader.Cell;
 import org.dhatim.fastexcel.reader.CellType;
 import org.dhatim.fastexcel.reader.ReadableWorkbook;
@@ -40,6 +42,14 @@ public final class ImportFileReader {
     private ImportFileReader() {}
 
     public static ImportTable read(String filename, byte[] bytes) {
+        return read(filename, bytes, null);
+    }
+
+    /**
+     * @param sheet feuille à lire dans un classeur Excel ; sans elle, la première feuille qui a des
+     *     lignes. Une feuille vide demandée est refusée en le disant (SF-31, EX-QDD-004).
+     */
+    public static ImportTable read(String filename, byte[] bytes, String sheet) {
         if (bytes == null || bytes.length == 0) {
             throw new IllegalArgumentException("Le fichier est vide.");
         }
@@ -48,7 +58,7 @@ public final class ImportFileReader {
         }
         String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         if (name.endsWith(".xlsx")) {
-            return readXlsx(bytes);
+            return readXlsx(bytes, sheet);
         }
         if (name.endsWith(".csv") || name.endsWith(".txt")) {
             return readCsv(bytes);
@@ -72,7 +82,8 @@ public final class ImportFileReader {
                         .build()) {
             lines = reader.readAll();
         } catch (IOException | CsvException | RuntimeException e) {
-            throw new IllegalArgumentException("Fichier CSV illisible : " + e.getMessage());
+            throw new IllegalArgumentException(
+                    "Ce fichier ne peut pas être lu. Enregistrez-le en .xlsx ou en .csv.");
         }
         List<List<String>> rows = new ArrayList<>();
         for (String[] line : lines) {
@@ -135,43 +146,83 @@ public final class ImportFileReader {
     // ── Excel ───────────────────────────────────────────────────────────────────────────────
 
     static ImportTable readXlsx(byte[] bytes) {
+        return readXlsx(bytes, null);
+    }
+
+    static ImportTable readXlsx(byte[] bytes, String wanted) {
+        Map<String, List<List<String>>> byName = new LinkedHashMap<>();
         try (InputStream in = new ByteArrayInputStream(bytes);
                 ReadableWorkbook workbook = new ReadableWorkbook(in)) {
-            Sheet sheet = workbook.getFirstSheet();
-            if (sheet == null) {
-                throw new IllegalArgumentException("Classeur sans feuille.");
+            for (Sheet sheet : workbook.getSheets().toList()) {
+                byName.put(sheet.getName(), rowsOf(sheet));
             }
-            List<List<String>> rows = new ArrayList<>();
-            try (var stream = sheet.openStream()) {
-                var iterator = stream.iterator();
-                int expectedRow = 1;
-                while (iterator.hasNext()) {
-                    Row row = iterator.next();
-                    // Lignes entièrement vides absentes du fichier : on les garde, pour que les
-                    // numéros de ligne restent ceux d'Excel.
-                    while (expectedRow < row.getRowNum()) {
-                        rows.add(new ArrayList<>());
-                        expectedRow++;
-                    }
-                    List<String> values = new ArrayList<>();
-                    for (int c = 0; c < Math.min(row.getCellCount(), MAX_COLUMNS); c++) {
-                        values.add(text(row.getCell(c)));
-                    }
-                    rows.add(values);
-                    expectedRow = row.getRowNum() + 1;
-                    if (rows.size() > MAX_ROWS + 50) {
-                        break;
-                    }
-                }
-            }
-            return toTable(rows);
         } catch (IOException | RuntimeException e) {
             if (e instanceof IllegalArgumentException iae) {
                 throw iae;
             }
             throw new IllegalArgumentException(
-                    "Fichier Excel illisible : enregistrez-le en .xlsx ou en CSV.");
+                    "Ce fichier ne peut pas être lu. Enregistrez-le en .xlsx ou en .csv.");
         }
+        if (byName.isEmpty()) {
+            throw new IllegalArgumentException("Classeur sans feuille.");
+        }
+        List<ImportTable.Sheet> sheets = new ArrayList<>();
+        byName.forEach(
+                (n, rows) ->
+                        sheets.add(
+                                new ImportTable.Sheet(
+                                        n, (int) rows.stream().filter(r -> !isBlank(r)).count())));
+        String chosen;
+        if (wanted != null && !wanted.isBlank()) {
+            if (!byName.containsKey(wanted)) {
+                throw new IllegalArgumentException(
+                        "Le classeur n'a pas de feuille « " + wanted + " ».");
+            }
+            chosen = wanted;
+        } else {
+            chosen =
+                    sheets.stream()
+                            .filter(sh -> sh.filledRows() > 0)
+                            .map(ImportTable.Sheet::name)
+                            .findFirst()
+                            .orElseThrow(
+                                    () ->
+                                            new IllegalArgumentException(
+                                                    "Le fichier ne contient aucune ligne."));
+        }
+        List<List<String>> rows = byName.get(chosen);
+        if (rows.stream().allMatch(ImportFileReader::isBlank)) {
+            throw new IllegalArgumentException(
+                    "La feuille « " + chosen + " » est vide : choisissez une autre feuille.");
+        }
+        return toTable(rows).inSheet(chosen, List.copyOf(sheets));
+    }
+
+    private static List<List<String>> rowsOf(Sheet sheet) throws IOException {
+        List<List<String>> rows = new ArrayList<>();
+        try (var stream = sheet.openStream()) {
+            var iterator = stream.iterator();
+            int expectedRow = 1;
+            while (iterator.hasNext()) {
+                Row row = iterator.next();
+                // Lignes entièrement vides absentes du fichier : on les garde, pour que les numéros
+                // de ligne restent ceux d'Excel.
+                while (expectedRow < row.getRowNum()) {
+                    rows.add(new ArrayList<>());
+                    expectedRow++;
+                }
+                List<String> values = new ArrayList<>();
+                for (int c = 0; c < Math.min(row.getCellCount(), MAX_COLUMNS); c++) {
+                    values.add(text(row.getCell(c)));
+                }
+                rows.add(values);
+                expectedRow = row.getRowNum() + 1;
+                if (rows.size() > MAX_ROWS + 50) {
+                    break;
+                }
+            }
+        }
+        return rows;
     }
 
     private static String text(Cell cell) {

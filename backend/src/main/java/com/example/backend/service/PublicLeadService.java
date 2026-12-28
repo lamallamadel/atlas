@@ -51,10 +51,8 @@ public class PublicLeadService {
 
     private static final Logger log = LoggerFactory.getLogger(PublicLeadService.class);
 
-    public static final String CONSENT_TEXT_VERSION = "PUBLIC_CONTACT_V1";
-    public static final String CONSENT_TEXT =
-            "J'accepte d'être recontacté(e) au sujet de ma demande, par téléphone, WhatsApp"
-                    + " ou e-mail.";
+    public static final String CONSENT_TEXT_VERSION = ConsentProof.PUBLIC_CONTACT_VERSION;
+    public static final String CONSENT_TEXT = ConsentProof.PUBLIC_CONTACT_FR;
 
     public static final String SOURCE_PORTAIL = "PORTAIL";
     static final String SOURCE_VITRINE = "VITRINE";
@@ -274,7 +272,14 @@ public class PublicLeadService {
                                     dossierService.identityChanged(d);
                                 });
             }
-            recordContactConsent(created.getId(), phone, email, source, ipAddress, userAgent);
+            recordContactConsent(
+                    created.getId(),
+                    phone,
+                    email,
+                    source,
+                    ConsentProof.language(request.getLanguage()),
+                    ipAddress,
+                    userAgent);
             if (announce) {
                 events.publishEvent(new PortalLeadCreatedEvent(created.getId(), orgId));
             }
@@ -299,6 +304,7 @@ public class PublicLeadService {
             String phone,
             String email,
             String source,
+            String language,
             String ipAddress,
             String userAgent) {
         List<ConsentementChannel> channels = new ArrayList<>();
@@ -313,8 +319,9 @@ public class PublicLeadService {
         for (ConsentementChannel channel : channels) {
             Map<String, Object> meta = new HashMap<>();
             meta.put("source", source + "_FORM");
-            meta.put("consentTextVersion", CONSENT_TEXT_VERSION);
-            meta.put("consentText", CONSENT_TEXT);
+            // Le texte lu, dans la langue affichée (SF-31, EX-QDD-030).
+            ConsentProof.put(
+                    meta, ConsentProof.publicContact(language), CONSENT_TEXT_VERSION, language);
             meta.put("ipAddress", ipAddress);
             meta.put("userAgent", userAgent);
             meta.put("grantedAt", now);

@@ -27,6 +27,9 @@ public class DossierMapper {
         dossier.setAnnonceId(request.getAnnonceId());
         dossier.setLeadPhone(request.getLeadPhone());
         dossier.setLeadName(request.getLeadName());
+        if (request.getLeadEmail() != null && !request.getLeadEmail().isBlank()) {
+            dossier.setLeadEmail(request.getLeadEmail().strip());
+        }
         dossier.setLeadSource(request.getLeadSource());
         dossier.setNotes(request.getNotes());
         dossier.setStatus(DossierStatus.NEW);
@@ -60,6 +63,9 @@ public class DossierMapper {
         dossier.setAnnonceId(request.getAnnonceId());
         dossier.setLeadPhone(request.getLeadPhone());
         dossier.setLeadName(request.getLeadName());
+        if (request.getLeadEmail() != null && !request.getLeadEmail().isBlank()) {
+            dossier.setLeadEmail(request.getLeadEmail().strip());
+        }
         dossier.setLeadSource(request.getLeadSource());
         dossier.setNotes(request.getNotes());
         dossier.setStatus(DossierStatus.NEW);

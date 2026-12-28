@@ -228,8 +228,8 @@ export class PhotoGalleryComponent implements OnInit, OnDestroy {
       data: {
         title: 'Supprimer la photo',
         message: photo.title 
-          ? `Êtes-vous sûr de vouloir supprimer "${photo.title}" ?`
-          : 'Êtes-vous sûr de vouloir supprimer cette photo ?'
+          ? `Supprimer la photo « ${photo.title} » ? Elle disparaît de la galerie ; les autres photos restent.`
+          : 'Supprimer cette photo ? Elle disparaît de la galerie ; les autres photos restent.'
       },
       variant: 'danger'
     }).closed.subscribe((confirmed) => {

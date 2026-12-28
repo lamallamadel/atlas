@@ -13,6 +13,7 @@ import { ChangeDetectorRef, Component, OnInit, OnDestroy, effect, viewChild, inj
 import { CallsApiService } from '../../services/calls-api.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DossierApiService, DossierResponse, DossierStatus, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
+import { ImportOrigin, ListingImportApiService, importOriginText } from '../../services/listing-import-api.service';
 import { PartiePrenanteApiService } from '../../services/partie-prenante-api.service';
 import { MessageApiService, MessageResponse, MessageChannel, MessageDirection, MessageDeliveryStatus } from '../../services/message-api.service';
 import { AppointmentApiService, AppointmentResponse, AppointmentStatus } from '../../services/appointment-api.service';
@@ -151,6 +152,13 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   private messageApiService = inject(MessageApiService);
   private appointmentApiService = inject(AppointmentApiService);
   private consentementApiService = inject(ConsentementApiService);
+  private importApi = inject(ListingImportApiService);
+
+  /** Autres dossiers ouverts de même téléphone ou de même e-mail (SF-31, EX-QDD-011). */
+  duplicateDossiers: DossierResponse[] = [];
+  /** Origine de la personne si elle vient d'un import (SF-31, EX-QDD-032). */
+  importOrigin: ImportOrigin | null = null;
+  readonly importOriginText = importOriginText;
   private auditEventApiService = inject(AuditEventApiService);
   private outboundMessageApiService = inject(OutboundMessageApiService);
   private consentLinkApi = inject(ConsentLinkApiService);
@@ -315,7 +323,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
         const c = this.latestConsent(ch, p);
         const label = `${this.getChannelLabel(ch)} · ${this.consentTypeLabel(p)}`;
         if (!c) {
-          rows.push({ key: `${ch}-${p}`, label, state: 'none', text: 'jamais demandé', source: '' });
+          rows.push({ key: `${ch}-${p}`, label, state: 'none', text: 'non renseigné', source: '' });
           continue;
         }
         const when = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
@@ -726,11 +734,14 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   consentSourceLabel(c: ConsentementResponse | undefined): string {
     if (!c) return '';
     const m = c.meta || {};
-    if (m['source'] === 'CLIENT_LINK') return 'confirmé par le client';
+    if (m['source'] === 'CLIENT_LINK') return m['via'] === 'CLIENT_SPACE' ? 'confirmé par le client dans son espace' : 'confirmé par le client';
     if (m['source'] === 'AGENT') {
       const how = this.methodOptions.find(o => o.value === m['method'])?.label?.toLowerCase();
-      return `noté par ${m['recordedBy'] || 'un agent'}${how ? ' — ' + how : ''}`;
+      return `noté par ${m['recordedByName'] || m['recordedBy'] || 'un agent'}${how ? ' — ' + how : ''}`;
     }
+    if (m['source'] === 'PORTAIL_FORM') return 'formulaire du portail';
+    if (m['source'] === 'VITRINE_FORM') return 'formulaire du site Atlas';
+    if (m['source'] === 'API') return 'API publique';
     return this.isClientConfirmed(c) ? 'confirmé par le client' : '';
   }
 
@@ -834,6 +845,44 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     this.loadAppointments();
     this.loadConsentements();
     this.loadAuditEvents();
+    this.loadDuplicates();
+    this.loadImportOrigin();
+  }
+
+  /** Un lead arrivé par le portail, l'API, un import ou WhatsApp est reconnu ici comme doublon. */
+  loadDuplicates(): void {
+    const d = this.dossier;
+    if (!d || d.status === DossierStatus.WON || d.status === DossierStatus.LOST) { this.duplicateDossiers = []; return; }
+    if (!d.leadPhone && !d.leadEmail) { this.duplicateDossiers = []; return; }
+    this.dossierApiService.checkDuplicates(d.leadPhone || '', d.leadEmail || '', d.id).subscribe({
+      next: (list) => { this.cdr.markForCheck(); this.duplicateDossiers = list; },
+      error: () => { this.cdr.markForCheck(); this.duplicateDossiers = []; }
+    });
+  }
+
+  loadImportOrigin(): void {
+    const id = this.dossier?.id;
+    if (!id) return;
+    this.importApi.originOfDossier(id).subscribe({
+      next: (o) => { this.cdr.markForCheck(); this.importOrigin = o ?? null; },
+      error: () => { this.cdr.markForCheck(); this.importOrigin = null; }
+    });
+  }
+
+  /**
+   * Preuve d'un consentement (SF-31, EX-QDD-033) : le texte lu, sa version et sa langue ; la date,
+   * le canal, la source et l'auteur sont sur la même ligne de l'historique.
+   */
+  consentProof(c: ConsentementResponse): { text: string; details: string } | null {
+    const m = c.meta || {};
+    const text = typeof m['consentText'] === 'string' ? m['consentText'] as string : '';
+    if (!text) return null;
+    const lang = m['consentLanguage'] === 'ar' ? 'arabe' : m['consentLanguage'] === 'fr' ? 'français' : (m['consentLanguage'] as string) || '';
+    const version = (m['consentTextVersion'] as string) || '';
+    return {
+      text: text.replace(/\n/g, ' '),
+      details: [version ? `version ${version}` : '', lang ? `lu en ${lang}` : ''].filter(Boolean).join(' · ')
+    };
   }
 
   loadOutboundMessages(): void {
@@ -1155,7 +1204,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   deleteAppointment(appointment: AppointmentResponse): void {
     const dialogRef = this.dsDialogService.open<boolean>(ConfirmDeleteDialogComponent, {
-      data: { title: 'Supprimer le rendez-vous', message: 'Voulez-vous vraiment supprimer ce rendez-vous ?' }
+      data: { title: 'Supprimer le rendez-vous', message: 'Supprimer ce rendez-vous ? Il disparaît de l’agenda et compte comme annulé ; le dossier et ses échanges restent.' }
     });
     dialogRef.closed.subscribe(confirmed => {
       if (confirmed) {

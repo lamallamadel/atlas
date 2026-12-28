@@ -160,7 +160,7 @@ export class TemplateLibraryComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (confirm(`Voulez-vous vraiment supprimer le modèle "${template.name}" ?`)) {
+    if (confirm(`Supprimer le modèle « ${template.name} » ? Les circuits déjà créés à partir de lui ne changent pas.`)) {
       this.templateService.deleteTemplate(template.id!)
         .pipe(takeUntil(this.destroy$))
         .subscribe({

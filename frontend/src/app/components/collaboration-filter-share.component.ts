@@ -48,7 +48,7 @@ import { CommonModule } from '@angular/common';
         @if (sharedFilters.length === 0) {
           <div class="no-filters" style="text-align: center; padding: 32px; color: var(--ds-text-faint);">
             <ds-icon name="search" [size]="24" style="opacity: 0.3; margin-bottom: 12px;"></ds-icon>
-            <p style="font-size: 13px;">Aucun preset partagé</p>
+            <p style="font-size: 13px;">Aucun filtre partagé</p>
           </div>
         }
       </div>
@@ -57,7 +57,7 @@ import { CommonModule } from '@angular/common';
         <h4 style="margin: 0 0 16px 0; font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-muted); letter-spacing: 0.5px;">Partager mes filtres</h4>
         <div class="share-form ds-form-stack">
           <ds-input
-            label="Nom du preset"
+            label="Nom du filtre"
             [(ngModel)]="newFilterName"
             placeholder="ex. Prospects chauds Paris">
           </ds-input>
@@ -115,7 +115,7 @@ export class CollaborationFilterShareComponent implements OnInit, OnDestroy {
       this.sharedFilters.unshift(filter);
     }
 
-    this.toastService.info(`Nouveau preset partagé : ${filter.name}`, {
+    this.toastService.info(`Nouveau filtre partagé : ${filter.name}`, {
       label: 'Voir',
       handler: () => this.applyFilter(filter)
     });
@@ -131,7 +131,7 @@ export class CollaborationFilterShareComponent implements OnInit, OnDestroy {
 
   shareCurrentFilters(): void {
     if (!this.newFilterName.trim()) {
-      this.toastService.warning('Veuillez entrer un nom pour le preset');
+      this.toastService.warning('Donnez un nom au filtre.');
       return;
     }
 
@@ -146,7 +146,7 @@ export class CollaborationFilterShareComponent implements OnInit, OnDestroy {
     };
 
     this.collaborationService.shareFilterPreset(filterPreset);
-    this.toastService.success(`Preset "${this.newFilterName}" partagé`);
+    this.toastService.success(`Filtre « ${this.newFilterName} » partagé`);
 
     this.newFilterName = '';
     this.newFilterDescription = '';

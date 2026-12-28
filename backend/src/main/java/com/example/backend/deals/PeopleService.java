@@ -325,12 +325,12 @@ public class PeopleService {
             found =
                     blank
                             ? contacts.findArchived(org(), user, all, request)
-                            : contacts.searchArchived(org(), like(q), user, all, request);
+                            : contacts.searchArchived(org(), likePerson(q), user, all, request);
         } else {
             found =
                     blank
                             ? contacts.findActive(org(), user, all, request)
-                            : contacts.search(org(), like(q), user, all, request);
+                            : contacts.search(org(), likePerson(q), user, all, request);
         }
         return view(found, found.map(ContactView::of).getContent());
     }
@@ -415,7 +415,7 @@ public class PeopleService {
         Page<Dossier> found =
                 dossiers.findLeads(
                         org(),
-                        q == null || q.isBlank() ? "%" : like(q),
+                        q == null || q.isBlank() ? "%" : likePerson(q),
                         page(page, size).withSort(Sort.unsorted()));
         return view(found, found.map(LeadView::of).getContent());
     }
@@ -428,7 +428,7 @@ public class PeopleService {
                         org(),
                         kind == null ? List.of(OpportunityEntity.Kind.values()) : List.of(kind),
                         state.statuses(),
-                        q == null || q.isBlank() ? "%" : like(q),
+                        q == null || q.isBlank() ? "%" : likePerson(q),
                         page(page, size).withSort(Sort.unsorted()));
         Map<Long, OpportunityEntity.Kind> kinds =
                 opportunities
@@ -860,6 +860,11 @@ public class PeopleService {
                 Math.max(0, page),
                 Math.min(MAX_PAGE, Math.max(1, size)),
                 Sort.by("displayName").and(Sort.by("id")));
+    }
+
+    /** Recherche d'une personne : nom, e-mail, ou numéro sous sa forme enregistrée. */
+    static String likePerson(String q) {
+        return like(com.example.backend.owner.PhoneNumbers.searchForm(q.strip()));
     }
 
     static String like(String q) {

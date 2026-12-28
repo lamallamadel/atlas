@@ -3,11 +3,13 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of, throwError } from 'rxjs';
 import { ListingImportDialogComponent } from './listing-import-dialog.component';
 import {
+  ImportReport,
   ListingImportApiService,
   ListingImportPreview,
-  ListingImportResult
+  reportCsv
 } from '../services/listing-import-api.service';
 import { DsToastService } from '../design-system';
+import { AuthService } from '../services/auth.service';
 
 const PREVIEW: ListingImportPreview = {
   filename: 'annonces.xlsx',
@@ -21,17 +23,25 @@ const PREVIEW: ListingImportPreview = {
     { key: 'TITLE', label: 'Titre', required: false },
     { key: 'TYPE', label: 'Transaction', required: false },
     { key: 'CITY', label: 'Ville', required: true }
-  ]
+  ],
+  sheet: 'Annonces',
+  sheets: [{ name: 'Annonces', filledRows: 3 }, { name: 'Notes', filledRows: 0 }]
 };
 
-const RESULT: ListingImportResult = {
-  totalRows: 2,
-  listingsCreated: 1,
-  ownersCreated: 1,
-  skippedDuplicates: 0,
-  errors: [{ row: 3, column: 'Ville', message: 'Ville manquante.' }],
-  warnings: [{ row: 2, column: null, message: 'Propriétaire sans téléphone.' }]
-};
+function report(simulation: boolean, extra: Partial<ImportReport> = {}): ImportReport {
+  return {
+    kind: 'LISTINGS', filename: 'annonces.xlsx', sheet: 'Annonces', simulation,
+    totalRows: 3, created: 1, completed: 1, ignored: 0, refused: 1,
+    lines: [
+      { row: 2, outcome: 'CREATED', reason: 'Nouvelle annonce en brouillon.' },
+      { row: 3, outcome: 'COMPLETED', reason: 'Annonce déjà présente (n° 4) : prix ajouté.' },
+      { row: 4, outcome: 'REFUSED', reason: 'Ville : Ville manquante.' }
+    ],
+    errors: [], warnings: [], changed: [], ownersCreated: 1, ownersLinked: 0,
+    importJobId: simulation ? null : 7,
+    ...extra
+  };
+}
 
 function text(el: HTMLElement): string {
   return (el.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -40,59 +50,45 @@ function text(el: HTMLElement): string {
 describe('ListingImportDialogComponent', () => {
   let fixture: ComponentFixture<ListingImportDialogComponent>;
   let component: ListingImportDialogComponent;
-  let api: { preview: ReturnType<typeof vi.fn>; importListings: ReturnType<typeof vi.fn> };
+  let api: { preview: ReturnType<typeof vi.fn>; simulate: ReturnType<typeof vi.fn>; run: ReturnType<typeof vi.fn> };
   let toast: { error: ReturnType<typeof vi.fn> };
   let close: ReturnType<typeof vi.fn>;
+  let admin: boolean;
 
-  beforeEach(async () => {
-    api = { preview: vi.fn(() => of(PREVIEW)), importListings: vi.fn(() => of(RESULT)) };
-    toast = { error: vi.fn() };
-    close = vi.fn();
+  async function setup(data: unknown = null): Promise<void> {
+    TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ListingImportDialogComponent],
       providers: [
         { provide: ListingImportApiService, useValue: api },
         { provide: DsToastService, useValue: toast },
-        { provide: DialogRef, useValue: { close } }
+        { provide: DialogRef, useValue: { close } },
+        { provide: AuthService, useValue: { hasRole: (r: string) => admin && r === 'ADMIN' } },
+        ...(data ? [{ provide: DIALOG_DATA, useValue: data }] : [])
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(ListingImportDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  }
 
-  it('importe des contacts seuls, avec un nom et un moyen de les joindre', async () => {
-    const importContacts = vi.fn(() => of({ ...RESULT, listingsCreated: 2, skippedDuplicates: 1 }));
-    TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
-      imports: [ListingImportDialogComponent],
-      providers: [
-        { provide: ListingImportApiService, useValue: { ...api, importContacts } },
-        { provide: DsToastService, useValue: toast },
-        { provide: DialogRef, useValue: { close } },
-        { provide: DIALOG_DATA, useValue: { contacts: true } }
-      ]
-    }).compileComponents();
-    const f = TestBed.createComponent(ListingImportDialogComponent);
-    f.detectChanges();
-    expect(text(f.nativeElement)).toContain('Importer des contacts');
-    expect(text(f.nativeElement)).not.toContain('brouillon');
-    f.componentInstance.choose(new File(['x'], 'contacts.csv'));
-    f.componentInstance.columnField = ['NAME', '', ''];
-    expect(f.componentInstance.missingRequired()).toEqual(['Téléphone ou e-mail']);
-    f.componentInstance.columnField = ['NAME', 'PHONE', ''];
-    f.componentInstance.startImport();
-    expect(importContacts).toHaveBeenCalledWith(expect.any(File), { NAME: 0, PHONE: 1 });
-    f.detectChanges();
-    expect(text(f.nativeElement)).toContain('2 contact(s) ajouté(s)');
-    expect(text(f.nativeElement)).toContain('1 personne(s) déjà connue(s)');
+  beforeEach(async () => {
+    admin = false;
+    api = {
+      preview: vi.fn(() => of(PREVIEW)),
+      simulate: vi.fn(() => of(report(true))),
+      run: vi.fn(() => of(report(false)))
+    };
+    toast = { error: vi.fn() };
+    close = vi.fn();
+    await setup();
   });
 
   it('explique ce que fait l’import avant le choix du fichier', () => {
     const body = text(fixture.nativeElement);
     expect(body).toContain('Glissez un fichier Excel ou CSV ici');
     expect(body).toContain('Les annonces arrivent en brouillon');
-    expect(body).toContain('Aucun message ne lui est envoyé');
+    expect(body).toContain('Aucun accord n\'est déduit du fichier');
   });
 
   it('refuse les anciens .xls et les autres formats sans appeler le serveur', () => {
@@ -102,44 +98,89 @@ describe('ListingImportDialogComponent', () => {
     expect(api.preview).not.toHaveBeenCalled();
   });
 
-  it('reprend la correspondance proposée et envoie { CHAMP: colonne }', () => {
+  it('demande la feuille d’un classeur et relit celle qui est choisie (EX-QDD-004)', () => {
     const file = new File(['x'], 'annonces.xlsx');
     component.choose(file);
     fixture.detectChanges();
-    expect(component.step).toBe('mapping');
-    expect(component.columnField).toEqual(['TITLE', 'CITY', '']);
-    expect(text(fixture.nativeElement)).toContain('Appartement Gauthier');
-
-    component.defaultType = 'RENT';
-    component.startImport();
-    expect(api.importListings).toHaveBeenCalledWith(file, { TITLE: 0, CITY: 1 }, 'RENT');
+    expect(component.hasSeveralSheets()).toBe(true);
+    expect(text(fixture.nativeElement)).toContain('Ce classeur a 2 feuilles. Laquelle importer ?');
+    expect(component.sheetOptions()).toEqual([
+      { value: 'Annonces', label: 'Annonces', disabled: false },
+      { value: 'Notes', label: 'Notes (vide)', disabled: true }
+    ]);
+    component.changeSheet('Autre');
+    expect(api.preview).toHaveBeenLastCalledWith(file, 'listings', 'Autre');
   });
 
-  it('bloque l’import sans ville ou avec un champ pris deux fois', () => {
+  it('simule avant d’importer, puis importe avec la simulation pour repérer les changements', () => {
+    const file = new File(['x'], 'annonces.xlsx');
+    component.choose(file);
+    component.defaultType = 'RENT';
+    component.simulate();
+    fixture.detectChanges();
+    expect(api.simulate).toHaveBeenCalledWith(file, 'listings',
+      { sheet: 'Annonces', mapping: { TITLE: 0, CITY: 1 }, duplicates: 'COMPLETE', defaultType: 'RENT' });
+    expect(component.step).toBe('simulation');
+    const body = text(fixture.nativeElement);
+    expect(body).toContain('rien n\'est encore écrit');
+    expect(body).toContain('1 seront créées');
+    expect(body).toContain('1 seront refusées');
+    expect(body).toContain('Ville : Ville manquante.');
+    expect(api.run).not.toHaveBeenCalled();
+
+    component.startImport();
+    expect(api.run).toHaveBeenCalledWith(file, 'listings', expect.objectContaining({ duplicates: 'COMPLETE' }), component.simulation);
+    fixture.detectChanges();
+    expect(component.step).toBe('result');
+    expect(text(fixture.nativeElement)).toContain('1 complétées');
+    component.close();
+    expect(close).toHaveBeenCalledWith(report(false));
+  });
+
+  it('dit quelles lignes ont changé de case depuis la simulation (R-QDD-04)', () => {
+    api.run.mockReturnValue(of(report(false, { changed: [{ row: 2, expected: 'CREATED', actual: 'COMPLETED' }] })));
+    component.choose(new File(['x'], 'annonces.xlsx'));
+    component.simulate();
+    component.startImport();
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Ligne 2 : créée à la simulation, complétée à l\'import.');
+  });
+
+  it('bloque la simulation sans ville ou avec un champ pris deux fois', () => {
     component.choose(new File(['x'], 'annonces.xlsx'));
     component.columnField = ['TITLE', '', ''];
     expect(component.missingRequired()).toEqual(['Ville']);
-    expect(component.canImport()).toBe(false);
-
+    expect(component.canSimulate()).toBe(false);
     component.columnField = ['CITY', 'CITY', ''];
     expect(component.duplicatedFields()).toEqual(['Ville']);
-    expect(component.canImport()).toBe(false);
-
+    expect(component.canSimulate()).toBe(false);
     component.columnField = ['TITLE', 'CITY', ''];
-    expect(component.canImport()).toBe(true);
+    expect(component.canSimulate()).toBe(true);
   });
 
-  it('montre le résultat ligne par ligne et le rend à la fermeture', () => {
-    component.choose(new File(['x'], 'annonces.xlsx'));
-    component.startImport();
-    fixture.detectChanges();
-    const body = text(fixture.nativeElement);
-    expect(body).toContain('1 annonce(s) importée(s) en brouillon sur 2 ligne(s)');
-    expect(body).toContain('Non importée : Ville manquante.');
-    expect(component.messages().map(m => m.row)).toEqual([2, 3]);
+  it('ne propose « Remplacer » qu’à l’administrateur', async () => {
+    expect(component.duplicateOptions.map(o => o.value)).toEqual(['COMPLETE', 'IGNORE']);
+    admin = true;
+    await setup();
+    expect(component.duplicateOptions.map(o => o.value)).toEqual(['COMPLETE', 'IGNORE', 'REPLACE']);
+  });
 
-    component.close();
-    expect(close).toHaveBeenCalledWith(RESULT);
+  it('importe des leads, avec un nom et un téléphone', async () => {
+    await setup({ kind: 'leads' });
+    expect(text(fixture.nativeElement)).toContain('Importer des leads');
+    component.choose(new File(['x'], 'clients.csv'));
+    expect(api.preview).toHaveBeenCalledWith(expect.any(File), 'leads', null);
+    component.columnField = ['NAME', '', ''];
+    expect(component.missingRequired()).toEqual(['Téléphone']);
+  });
+
+  it('importe des contacts seuls, avec un nom et un moyen de les joindre', async () => {
+    await setup({ contacts: true });
+    expect(text(fixture.nativeElement)).toContain('Importer des contacts');
+    expect(text(fixture.nativeElement)).not.toContain('brouillon');
+    component.choose(new File(['x'], 'contacts.csv'));
+    component.columnField = ['NAME', '', ''];
+    expect(component.missingRequired()).toEqual(['Téléphone ou e-mail']);
   });
 
   it('affiche le message du serveur si le fichier est illisible', () => {
@@ -147,5 +188,11 @@ describe('ListingImportDialogComponent', () => {
     component.choose(new File([''], 'vide.csv'));
     expect(toast.error).toHaveBeenCalledWith('Fichier vide.');
     expect(component.step).toBe('file');
+  });
+
+  it('écrit le bilan en CSV avec la raison de chaque ligne (EX-QDD-005)', () => {
+    const csv = reportCsv(report(false, { lines: [{ row: 2, outcome: 'REFUSED', reason: 'Nom ; manquant' }] }));
+    expect(csv).toContain('Ligne;Résultat;Raison');
+    expect(csv).toContain('2;Refusée;"Nom ; manquant"');
   });
 });

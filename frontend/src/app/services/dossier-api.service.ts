@@ -73,6 +73,7 @@ export interface DossierResponse {
   annonceId?: number;
   annonceTitle?: string;
   leadPhone?: string;
+  leadEmail?: string | null;
   leadName?: string;
   leadSource?: string;
   notes?: string;
@@ -142,6 +143,7 @@ export interface DossierStatusChange {
 export interface DossierCreateRequest {
   annonceId?: number;
   leadPhone?: string;
+  leadEmail?: string;
   leadName?: string;
   leadSource?: string;
   locale?: string;
@@ -305,8 +307,15 @@ export class DossierApiService {
     return this.http.patch<DossierResponse>(`/api/v1/dossiers/${id}/notes`, { notes });
   }
 
-  checkDuplicates(phone: string): Observable<DossierResponse[]> {
-    const params = new HttpParams().set('leadPhone', phone);
+  /**
+   * Dossiers ouverts de l'agence de même téléphone (toute écriture) ou de même e-mail (SF-31,
+   * EX-QDD-011) ; `excludeId` retire le dossier dont on part.
+   */
+  checkDuplicates(phone: string, email = '', excludeId?: number): Observable<DossierResponse[]> {
+    let params = new HttpParams();
+    if (phone) params = params.set('phone', phone);
+    if (email) params = params.set('email', email);
+    if (excludeId != null) params = params.set('excludeId', String(excludeId));
 
     return this.http
       .get<DossierResponse[]>(`${this.apiUrl}/check-duplicates`, {

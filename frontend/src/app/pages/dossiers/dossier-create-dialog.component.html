@@ -34,6 +34,16 @@
           [error]="getFieldError('leadPhone')">
         </ds-input>
 
+        <ds-input
+          label="E-mail"
+          type="email"
+          formControlName="leadEmail"
+          placeholder="nom@exemple.ma"
+          prefixIcon="mail"
+          (dsBlur)="onEmailBlur()"
+          [error]="getFieldError('leadEmail')">
+        </ds-input>
+
         @if (checkingDuplicates) {
           <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ds-text-faint);">
             <span class="spinner-small" style="width: 14px; height: 14px;"></span>
@@ -45,13 +55,13 @@
           <div class="duplicates-warning" style="background: var(--ds-warning-hl); padding: 12px; border-radius: var(--ds-radius-md); border-left: 4px solid var(--ds-warning);">
             <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--ds-warning-dark);">
               <ds-icon name="info" [size]="16" style="vertical-align: middle; margin-right: 4px;"></ds-icon>
-              {{ duplicates.length }} dossier(s) existant(s) avec ce numéro :
+              {{ duplicates.length }} dossier(s) ouvert(s) avec ce téléphone ou cet e-mail. Ouvrez-le plutôt qu'en créer un second, ou continuez :
             </p>
             <ul style="margin: 0; padding: 0 0 0 16px; font-size: 12px; color: var(--ds-warning-dark);">
               @for (dup of duplicates; track dup.id) {
                 <li style="margin-bottom: 4px;">
-                  <a href="javascript:void(0)" (click)="openExistingDossier(dup.id)" style="color: inherit; text-decoration: underline;">
-                    #{{ dup.id }} - {{ dup.leadName || 'Sans nom' }} ({{ statusLabel(dup.statusCode || dup.status) }})
+                  <a href="javascript:void(0)" (click)="openExistingDossier(dup.id)" style="color: inherit; text-decoration: underline;" [attr.data-testid]="'dup-' + dup.id">
+                    Ouvrir le dossier n° {{ dup.id }} : {{ dup.leadName || 'Sans nom' }} ({{ statusLabel(dup.statusCode || dup.status) }})
                   </a>
                 </li>
               }

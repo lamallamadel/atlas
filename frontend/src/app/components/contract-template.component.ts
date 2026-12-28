@@ -234,7 +234,7 @@ export class ContractTemplateComponent implements OnInit {
   deleteTemplate(id: number | undefined): void {
     if (!id) return;
 
-    if (confirm('Êtes-vous sûr de vouloir supprimer ce modèle ?')) {
+    if (confirm('Supprimer ce modèle de contrat ? Il ne pourra plus servir ; les contrats déjà rédigés avec lui ne changent pas.')) {
       this.eSignatureService.deleteTemplate(id).subscribe({
         next: () => {
           this.toastService.success('Modèle supprimé avec succès');

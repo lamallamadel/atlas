@@ -81,11 +81,21 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
         send("", A, "AGENT", MAPPING)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRows").value(6))
-                .andExpect(jsonPath("$.created").value(2))
-                .andExpect(jsonPath("$.alreadyKnown").value(1))
-                .andExpect(jsonPath("$.warnings.length()").value(1))
-                .andExpect(jsonPath("$.errors.length()").value(3));
-        assertThat(count("contact", A)).isEqualTo(2);
+                .andExpect(jsonPath("$.created").value(3))
+                .andExpect(jsonPath("$.ignored").value(1))
+                .andExpect(jsonPath("$.refused").value(2))
+                .andExpect(jsonPath("$.warnings.length()").value(2))
+                .andExpect(jsonPath("$.errors.length()").value(2));
+        // Un numéro illisible est gardé tel quel et signalé, jamais refusé pour ce seul motif
+        // (SF-31, R-QDD-01).
+        assertThat(count("contact", A)).isEqualTo(3);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT phone FROM contact WHERE org_id = ? AND display_name ="
+                                        + " 'Mauvais numéro'",
+                                String.class,
+                                A))
+                .isEqualTo("12");
         assertThat(count("dossier", A)).isZero();
         assertThat(count("consentement", A)).isZero();
         assertThat(
@@ -99,9 +109,9 @@ class ContactImportBackendE2ETest extends BaseBackendE2ETest {
         // Même fichier renvoyé : plus rien à créer. Une autre agence a ses propres contacts.
         send("", A, "AGENT", MAPPING)
                 .andExpect(jsonPath("$.created").value(0))
-                .andExpect(jsonPath("$.alreadyKnown").value(3));
-        send("", B, "AGENT", MAPPING).andExpect(jsonPath("$.created").value(2));
-        assertThat(count("contact", A)).isEqualTo(2);
+                .andExpect(jsonPath("$.ignored").value(4));
+        send("", B, "AGENT", MAPPING).andExpect(jsonPath("$.created").value(3));
+        assertThat(count("contact", A)).isEqualTo(3);
     }
 
     @Test

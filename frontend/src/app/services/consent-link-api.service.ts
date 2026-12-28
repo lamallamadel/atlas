@@ -19,6 +19,12 @@ export interface PublicConsentView {
   consentType: ConsentPurpose;
   clientFirstName?: string | null;
   expiresAt: string;
+  /**
+   * Texte affiché, ligne par ligne (la demande puis ses précisions), que la réponse enregistre
+   * comme preuve avec sa version (SF-31, EX-QDD-031).
+   */
+  consentText?: string | null;
+  consentTextVersion?: string | null;
 }
 
 /** Lien de confirmation du consentement (double opt-in) : création côté agent, réponse côté client. */
