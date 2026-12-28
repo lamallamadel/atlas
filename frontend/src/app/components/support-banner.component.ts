@@ -26,8 +26,9 @@ import { PAGE_LOADER, SupportAccessView, agencySheetUrl, clearSupport, startSupp
       <div class="spb" role="region" aria-label="Accès support encore ouvert">
         <ds-icon name="eye" [size]="16" aria-hidden="true"></ds-icon>
         <p class="spb__text"><strong>Accès support encore ouvert : {{ a.agencyName }}</strong>. Vous l’avez quitté sans le fermer.
+          @if (unread()) { <span role="alert"> L’accès n’a pas pu être repris. Vérifiez la connexion, puis recommencez.</span> }
           @if (failed()) { <span role="alert"> L’accès n’a pas pu être fermé. Vérifiez la connexion, puis recommencez.</span> }</p>
-        <ds-button variant="ghost" size="sm" [disabled]="busy()" (dsClick)="resume(a)">Reprendre l’accès</ds-button>
+        <ds-button variant="ghost" size="sm" [disabled]="busy()" (dsClick)="resume(a.orgId)">Reprendre l’accès</ds-button>
         <ds-button variant="ghost" size="sm" [loading]="busy()" [disabled]="busy()" (dsClick)="quit()">Fermer l’accès</ds-button>
       </div>
     }
@@ -48,6 +49,7 @@ export class SupportBannerComponent {
   readonly left = signal<SupportAccessView | null>(null);
   readonly busy = signal(false);
   readonly failed = signal(false);
+  readonly unread = signal(false);
 
   constructor() {
     const s = supportSession();
@@ -61,6 +63,7 @@ export class SupportBannerComponent {
 
   quit(): void {
     this.busy.set(true);
+    this.unread.set(false);
     this.failed.set(false);
     this.api.closeSupport().subscribe({
       next: () => this.leave(false),
@@ -73,9 +76,23 @@ export class SupportBannerComponent {
     });
   }
 
-  resume(access: SupportAccessView): void {
-    startSupport(access);
-    this.load('/pro/dashboard');
+  /** Relu au clic : la page a pu rester ouverte jusqu'à la fin de l'accès. */
+  resume(orgId: string): void {
+    this.busy.set(true);
+    this.unread.set(false);
+    this.failed.set(false);
+    this.api.currentSupport().subscribe({
+      next: (access) => {
+        if (access?.orgId === orgId) {
+          startSupport(access);
+          this.load('/pro/dashboard');
+        } else {
+          this.left.set(null);
+          this.load(agencySheetUrl(orgId, true));
+        }
+      },
+      error: () => { this.busy.set(false); this.unread.set(true); },
+    });
   }
 
   time(ms: number): string {

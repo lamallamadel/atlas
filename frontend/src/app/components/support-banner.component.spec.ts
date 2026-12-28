@@ -50,8 +50,17 @@ describe('SupportBannerComponent', () => {
       expect(el.textContent).toContain('encore ouvert : Agence A');
       expect(activeSupport()).toBeNull();
       click(el, 'Reprendre');
+      http.expectOne('/api/v1/admin/support-access/current').flush({ orgId: 'AG-A', agencyName: 'Agence A', openedAt: '', expiresAt: '', remainingSeconds: 30 });
+      expect(activeSupport()!.endsAt).toBeLessThanOrEqual(Date.now() + 30_000);
       expect(activeSupport()?.orgId).toBe('AG-A');
       expect(load).toHaveBeenCalledWith('/pro/dashboard');
+    });
+
+    it('expiré entre-temps : revient à la fiche sans entrer dans l’agence', () => {
+      click(left().nativeElement, 'Reprendre');
+      http.expectOne('/api/v1/admin/support-access/current').flush(null, { status: 204, statusText: 'No Content' });
+      expect(activeSupport()).toBeNull();
+      expect(load).toHaveBeenCalledWith('/plateforme/organisations/AG-A?acces=expire');
     });
 
     it('le ferme', () => {
