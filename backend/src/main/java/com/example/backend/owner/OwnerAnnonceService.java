@@ -243,10 +243,13 @@ public class OwnerAnnonceService {
                                         "NO_ANNONCE: rédigez d'abord l'annonce du bien."));
     }
 
+    static AnnonceType typeOf(PropertyEntity property) {
+        return "RENT".equals(property.getTransactionType()) ? AnnonceType.RENT : AnnonceType.SALE;
+    }
+
     /** Ce que l'annonce reprend du bien (jamais l'adresse précise ni le titre foncier). */
     static void copyProperty(Annonce annonce, PropertyEntity property) {
-        annonce.setType(
-                "RENT".equals(property.getTransactionType()) ? AnnonceType.RENT : AnnonceType.SALE);
+        annonce.setType(typeOf(property));
         annonce.setCategory(property.getPropertyType());
         annonce.setCity(property.getCity());
         annonce.setAddress(property.getDistrict());
@@ -263,8 +266,7 @@ public class OwnerAnnonceService {
     }
 
     private static void fillFromProperty(AnnonceCreateRequest create, PropertyEntity property) {
-        create.setType(
-                "RENT".equals(property.getTransactionType()) ? AnnonceType.RENT : AnnonceType.SALE);
+        create.setType(typeOf(property));
         create.setCategory(property.getPropertyType());
         create.setCity(property.getCity());
         create.setAddress(property.getDistrict());

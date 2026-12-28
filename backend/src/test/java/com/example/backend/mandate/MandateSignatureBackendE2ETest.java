@@ -443,6 +443,10 @@ class MandateSignatureBackendE2ETest extends BaseBackendE2ETest {
         json(agent(post(url), A), body).andExpect(status().isForbidden());
         json(as(post(url), A, "admin-" + A, "ADMIN"), Map.of("rc", "RC 4321", "ice", "12"))
                 .andExpect(status().isBadRequest());
+        json(
+                        as(post(url), A, "admin-" + A, "ADMIN"),
+                        Map.of("rc", "RC :", "ice", "009988776000011"))
+                .andExpect(status().isBadRequest());
         json(as(post(url), A, "admin-" + A, "ADMIN"), body).andExpect(status().isOk());
         assertThat(organizations.findByOrgId(A).orElseThrow().isVerified()).isTrue();
         json(as(post(url), A, "admin-" + A, "ADMIN"), body).andExpect(status().isConflict());

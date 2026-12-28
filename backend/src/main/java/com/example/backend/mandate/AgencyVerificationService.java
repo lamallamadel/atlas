@@ -128,7 +128,7 @@ public class AgencyVerificationService {
         // Vérifiée sans RC ni ICE : elle peut encore les donner, une seule fois, pour ses mandats.
         boolean completing =
                 org.isVerified()
-                        && (trim(org.getVerificationRc()).isEmpty()
+                        && (MandateDocumentService.rcNumber(org.getVerificationRc()) == null
                                 || trim(org.getVerificationIce()).isEmpty());
         if (org.isVerified() && !completing) {
             throw new ResponseStatusException(
@@ -145,7 +145,7 @@ public class AgencyVerificationService {
         }
         String rc = trim(in == null ? null : in.rc());
         String ice = in == null || in.ice() == null ? "" : in.ice().replaceAll("\\s", "");
-        if (rc.isEmpty() || rc.length() > 64) {
+        if (MandateDocumentService.rcNumber(rc) == null || rc.length() > 64) {
             throw bad("RC_INVALID: indiquez le numéro du registre de commerce.");
         }
         if (!ICE.matcher(ice).matches()) {

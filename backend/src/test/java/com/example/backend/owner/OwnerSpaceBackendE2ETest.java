@@ -650,6 +650,14 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         addPhotos(org, id, 3);
         publish(org, id);
         putProperty(org, id, Map.of("transactionType", "RENT")).andExpect(status().isConflict());
+
+        // Retirée, elle passe en location sans garder le prix de vente ni pouvoir partir sans prix.
+        String url = "/api/v1/owner/properties/" + id + "/annonce";
+        mockMvc.perform(as(post(url + "/withdraw"), org, "OWNER")).andExpect(status().isOk());
+        putProperty(org, id, Map.of("transactionType", "RENT")).andExpect(status().isOk());
+        assertThat(annonces.findById(annonceId).orElseThrow().getPrice()).isNull();
+        mockMvc.perform(as(post(url + "/publish"), org, "OWNER"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -118,9 +118,15 @@ public class MandateDocumentService {
                 .findByOrgId(m.getAgencyOrgId())
                 .filter(
                         a ->
-                                !MISSING.equals(value(a.getVerificationRc()))
+                                rcNumber(a.getVerificationRc()) != null
                                         && !MISSING.equals(value(a.getVerificationIce())))
                 .isPresent();
+    }
+
+    /** Le numéro sans son « RC » de tête ; null s'il ne contient aucun chiffre. */
+    static String rcNumber(String rc) {
+        String number = rc == null ? "" : rc.replaceFirst("(?i)^\\s*RC\\b[\\s:.]*", "").trim();
+        return number.chars().anyMatch(Character::isDigit) ? number : null;
     }
 
     /** Document établi alors que le RC ou l'ICE manquait. */
@@ -344,10 +350,7 @@ public class MandateDocumentService {
             return "L'agence " + MISSING;
         }
         StringBuilder s = new StringBuilder(value(agency.getDisplayName()));
-        // Saisi « RC 123456 Tanger » ou « 123456 Tanger » : « RC » n'est écrit qu'une fois.
-        String rc = agency.getVerificationRc();
-        s.append(", RC ")
-                .append(value(rc == null ? null : rc.replaceFirst("(?i)^\\s*RC\\b[\\s:.]*", "")));
+        s.append(", RC ").append(value(rcNumber(agency.getVerificationRc())));
         s.append(", ICE ").append(value(agency.getVerificationIce()));
         if (agency.getAddressLine() != null && !agency.getAddressLine().isBlank()) {
             s.append(", ").append(agency.getAddressLine());

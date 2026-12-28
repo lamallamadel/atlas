@@ -83,24 +83,28 @@ public class OwnerPropertyService {
     @Transactional
     public PropertyEntity update(Long id, PropertyRequest request) {
         PropertyEntity p = get(id);
-        String transaction = p.getTransactionType();
         apply(p, request);
         annonces.findFirstByOrgIdAndPropertyId(p.getOrgId(), p.getId())
-                .ifPresent(a -> updateListing(a, p, transaction));
+                .ifPresent(a -> updateListing(a, p));
         return properties.save(p);
     }
 
     /** L'annonce suit le bien : sinon une surface corrigée continue de bloquer la publication. */
-    private void updateListing(Annonce annonce, PropertyEntity p, String previousTransaction) {
+    private void updateListing(Annonce annonce, PropertyEntity p) {
+        boolean otherTransaction = annonce.getType() != OwnerAnnonceService.typeOf(p);
         boolean onlineOrPending =
                 AnnonceStatus.normalize(annonce.getStatus()) == AnnonceStatus.PUBLISHED
                         || OwnerAnnonceService.MOD_PENDING.equals(annonce.getModerationStatus());
-        if (onlineOrPending && !p.getTransactionType().equals(previousTransaction)) {
+        if (onlineOrPending && otherTransaction) {
             // Le prix affiché n'a plus de sens : un prix de vente deviendrait un loyer.
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "ANNONCE_ONLINE: retirez d'abord l'annonce pour passer de la vente à la"
                             + " location, ou l'inverse.");
+        }
+        if (otherTransaction) {
+            // Un prix de vente ne devient pas un loyer : le propriétaire le redonne.
+            annonce.setPrice(null);
         }
         OwnerAnnonceService.copyProperty(annonce, p);
         annonce.setUpdatedAt(LocalDateTime.now());
