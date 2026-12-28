@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -243,5 +243,37 @@ describe('CalendarViewComponent', () => {
     expect(statusClass(AppointmentStatus.SCHEDULED)).toBe('fc-event-scheduled');
     expect(statusClass(AppointmentStatus.COMPLETED)).toBe('fc-event-completed');
     expect(statusClass(AppointmentStatus.CANCELLED)).toBe('fc-event-cancelled');
+  });
+
+  describe('réunions et absences', () => {
+    const meeting = (userId: string): AgendaEntry => ({ kind: 'MEETING', meetingId: 7, title: 'Point d’équipe', userId, userName: userId, startTime: inDays(1, 9), endTime: inDays(1, 10) });
+    const absence: AgendaEntry = { kind: 'ABSENCE', userId: 'nadia', userName: 'Nadia', startTime: '2030-01-02T00:00:00', endTime: '2030-01-05T00:00:00' };
+
+    beforeEach(() => {
+      api.agenda.mockReturnValue(of([meeting('omar'), meeting('moi'), absence]));
+      create();
+    });
+
+    it('montre ma réunion par son titre, sans la laisser glisser', () => {
+      expect(events()).toHaveLength(1);
+      expect(events()[0]).toMatchObject({ title: 'Point d’équipe', editable: false });
+      expect(component.calendarOptions.allDaySlot).toBe(false);
+    });
+
+    it('montre une réunion une seule fois pour toute l’agence, et l’absence en journée entière sans motif', () => {
+      component.setMine(false);
+      expect(events().map(e => e.title)).toEqual(['Point d’équipe', 'Absent · Nadia']);
+      expect(events()[0].extendedProps['userId']).toBe('moi');
+      expect(events()[1]).toMatchObject({ allDay: true, start: '2030-01-02', end: '2030-01-05', editable: false });
+      expect(component.calendarOptions.allDaySlot).toBe(true);
+    });
+
+    it('ouvre la réunion au clic, et rien pour une absence', () => {
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      component.handleEventClick({ event: { extendedProps: { entry: meeting('moi') } } } as never);
+      expect(go).toHaveBeenCalledWith(['/pro/reunions', 7]);
+      component.handleEventClick({ event: { extendedProps: { entry: absence } } } as never);
+      expect(dialog.open).not.toHaveBeenCalled();
+    });
   });
 });

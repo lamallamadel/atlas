@@ -36,6 +36,16 @@
   border-color: var(--ds-divider);
 }
 
+.legend-color--meeting {
+  background-color: var(--ds-surface-2);
+  border-color: var(--ds-marine);
+}
+
+.legend-color--absence {
+  background-color: var(--ds-warning-hl);
+  border-color: var(--ds-warning);
+}
+
 /* FullCalendar — couleurs / boutons : styles/_fullcalendar-ds.scss (global) */
 
 ::ng-deep .fc {

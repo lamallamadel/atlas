@@ -94,6 +94,18 @@ app-calendar-view .fc .fc-event-personal {
   --fc-event-text-color: var(--ds-text);
 }
 
+app-calendar-view .fc .fc-event-meeting {
+  --fc-event-bg-color: var(--ds-surface-2);
+  --fc-event-border-color: var(--ds-marine);
+  --fc-event-text-color: var(--ds-text);
+}
+
+app-calendar-view .fc .fc-event-absence {
+  --fc-event-bg-color: var(--ds-warning-hl);
+  --fc-event-border-color: var(--ds-warning);
+  --fc-event-text-color: var(--ds-text);
+}
+
 /* Heure prise par un collègue : rien à ouvrir. */
 app-calendar-view .fc .fc-event-busy {
   --fc-event-bg-color: var(--ds-surface-offset);
@@ -145,7 +157,8 @@ app-task-list .fc .fc-event {
   border-radius: var(--ds-radius-sm);
 }
 
-app-calendar-view .fc .fc-event.fc-event-busy {
+app-calendar-view .fc .fc-event.fc-event-busy,
+app-calendar-view .fc .fc-event.fc-event-absence {
   cursor: default;
 }
 

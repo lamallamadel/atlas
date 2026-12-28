@@ -1,5 +1,5 @@
 <div class="pro-page ds-form-stack">
-  <ds-page-header eyebrow="Activité" titleAccent="Agenda" description="Vos rendez-vous et vos créneaux personnels, jusqu’à 3 mois à l’avance.">
+  <ds-page-header eyebrow="Activité" titleAccent="Agenda" description="Vos rendez-vous, vos réunions et vos créneaux personnels, jusqu’à 3 mois à l’avance.">
     <ng-container slot="actions">
       <ds-button variant="ghost" size="md" prefixIcon="refresh" [disabled]="isLoading" (dsClick)="refreshCalendar()">Actualiser</ds-button>
       <ds-button variant="ghost" size="md" prefixIcon="download" [disabled]="isLoading" title="Fichier .ics pour Google Agenda ou Outlook" (dsClick)="exportToICal()">Exporter</ds-button>
@@ -53,6 +53,8 @@
           <li><span class="legend-color legend-color--completed" aria-hidden="true"></span>Terminé</li>
           <li><span class="legend-color legend-color--cancelled" aria-hidden="true"></span>Annulé</li>
           <li><span class="legend-color legend-color--personal" aria-hidden="true"></span>Personnel</li>
+          @if (kinds.has('MEETING')) { <li><span class="legend-color legend-color--meeting" aria-hidden="true"></span>Réunion</li> }
+          @if (kinds.has('ABSENCE')) { <li><span class="legend-color legend-color--absence" aria-hidden="true"></span>Absent</li> }
           @if (!mine) { <li><span class="legend-color legend-color--busy" aria-hidden="true"></span>Occupé</li> }
         </ul>
         <p class="pro-muted">Cliquez sur un créneau libre pour le prendre, sur un rendez-vous pour le modifier. « Occupé » : un collègue est pris, sans autre détail.</p>

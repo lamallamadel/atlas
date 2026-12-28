@@ -18,6 +18,11 @@ export function canFollowDossiers(member: Pick<TeamMember, 'role'>): boolean {
   return member.role !== 'ACCOUNTANT';
 }
 
+/** La direction planifie pour ce membre : jamais le comptable, ni l'administrateur pour un manager. */
+export function canPlanFor(member: Pick<TeamMember, 'role'>, manager: boolean): boolean {
+  return canFollowDossiers(member) && !(manager && member.role === 'ADMIN');
+}
+
 /** Réglages d'équipe de l'agence (GET/PUT /api/v1/team/settings). */
 export type LeadRouting = 'SHARED_QUEUE' | 'LISTING_AGENT' | 'ROUND_ROBIN';
 

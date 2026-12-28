@@ -60,9 +60,12 @@ export interface AppointmentResponse {
   warnings?: string[];
 }
 
-/** Ligne de l'agenda. « BUSY » : l'heure prise par un collègue, sans rien d'autre que son nom. */
+/**
+ * Ligne de l'agenda. « BUSY » : l'heure prise par un collègue, sans rien d'autre que son nom.
+ * « ABSENCE » : des jours entiers, sans motif. « MEETING » : une ligne par participant.
+ */
 export interface AgendaEntry {
-  kind: 'APPOINTMENT' | 'PERSONAL' | 'BUSY';
+  kind: 'APPOINTMENT' | 'PERSONAL' | 'BUSY' | 'MEETING' | 'ABSENCE';
   startTime: string;
   endTime: string;
   userId?: string;
@@ -71,6 +74,7 @@ export interface AgendaEntry {
   blockId?: number;
   title?: string;
   appointment?: AppointmentResponse;
+  meetingId?: number;
 }
 
 export interface AgendaBlockRequest {

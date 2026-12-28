@@ -1,0 +1,158 @@
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+export const MEETING_FEATURE = 'module.meeting';
+
+export type MeetingStatus = 'PLANNED' | 'LIVE' | 'ENDED' | 'CANCELLED';
+export type MeetingReply = 'PENDING' | 'ACCEPTED' | 'DECLINED';
+export type MeetingLinkKind = 'ANNONCE' | 'DOSSIER';
+export type AbsenceReason = 'LEAVE' | 'TRAINING' | 'OTHER';
+
+export interface MeetingSummary {
+  id: number;
+  title: string;
+  startTime: string;
+  endTime: string;
+  status: MeetingStatus;
+  hostId: string;
+  hostName: string;
+  participantCount: number;
+  /** `null` : la personne connectée n'est pas invitée. */
+  myReply: MeetingReply | null;
+  canEdit: boolean;
+  canEnter: boolean;
+}
+
+export interface MeetingPage {
+  content: MeetingSummary[];
+  page: number;
+  totalPages: number;
+  totalElements: number;
+  videoReady: boolean;
+}
+
+export interface MeetingParticipant {
+  id: number;
+  userId: string;
+  name: string;
+  reply: MeetingReply;
+}
+
+export interface MeetingLink {
+  kind: MeetingLinkKind;
+  id: number;
+  /** `null` : hors des droits de la personne connectée. */
+  title: string | null;
+}
+
+export interface MeetingView {
+  meeting: MeetingSummary;
+  participants: MeetingParticipant[];
+  agenda: { id: number; title: string; done: boolean }[];
+  link: MeetingLink | null;
+  videoReady: boolean;
+}
+
+export interface MeetingRequest {
+  title: string;
+  startTime: string;
+  endTime: string;
+  participants: string[];
+  /** `id` d'un point déjà enregistré : il garde son état. */
+  agenda: { id: number | null; title: string }[];
+  linkedKind: MeetingLinkKind | null;
+  linkedId: number | null;
+}
+
+export interface Availability {
+  userId: string;
+  state: 'FREE' | 'BUSY' | 'ABSENT';
+}
+
+export interface Absence {
+  id: number;
+  userId: string;
+  userName: string;
+  startDate: string;
+  endDate: string;
+  /** Absent pour qui n'a pas le droit de le lire. */
+  reason?: AbsenceReason;
+  canRemove: boolean;
+}
+
+export interface AbsenceRequest {
+  userId: string;
+  startDate: string;
+  endDate: string;
+  reason: AbsenceReason;
+}
+
+/** Déjà prévu pendant l'absence ; `title` nul : client hors des droits du lecteur. */
+export interface Affected {
+  id: number;
+  start: string;
+  title: string | null;
+}
+
+export interface AbsenceCreated {
+  absence: Absence;
+  appointments: Affected[];
+  meetings: Affected[];
+}
+
+/** Réunions d'équipe et absences (SF-32). Chaque écran montre lui-même ses erreurs. */
+@Injectable({ providedIn: 'root' })
+export class MeetingsApiService {
+  private readonly http = inject(HttpClient);
+  private readonly meetings = '/api/v1/meetings';
+  private readonly absencesUrl = '/api/v1/absences';
+
+  list(view: 'UPCOMING' | 'PAST', page = 0): Observable<MeetingPage> {
+    return this.http.get<MeetingPage>(this.meetings, { params: { view, page, size: 20 }, ...silent() });
+  }
+
+  get(id: number): Observable<MeetingView> {
+    return this.http.get<MeetingView>(`${this.meetings}/${id}`, silent());
+  }
+
+  create(request: MeetingRequest): Observable<MeetingView> {
+    return this.http.post<MeetingView>(this.meetings, request, silent());
+  }
+
+  update(id: number, request: MeetingRequest): Observable<MeetingView> {
+    return this.http.put<MeetingView>(`${this.meetings}/${id}`, request, silent());
+  }
+
+  cancel(id: number): Observable<MeetingView> {
+    return this.http.post<MeetingView>(`${this.meetings}/${id}/cancel`, null, silent());
+  }
+
+  reply(id: number, reply: MeetingReply): Observable<MeetingView> {
+    return this.http.put<MeetingView>(`${this.meetings}/${id}/reply`, { reply }, silent());
+  }
+
+  /** `except` : la réunion qu'on modifie, qui ne se gêne pas elle-même. */
+  availability(start: string, end: string, except?: number): Observable<Availability[]> {
+    let params = new HttpParams().set('start', start).set('end', end);
+    if (except) params = params.set('except', except);
+    return this.http.get<Availability[]>(`${this.meetings}/availability`, { params, ...silent() });
+  }
+
+  absences(from: string, to: string): Observable<Absence[]> {
+    return this.http.get<Absence[]>(this.absencesUrl, { params: { from, to }, ...silent() });
+  }
+
+  declareAbsence(request: AbsenceRequest): Observable<AbsenceCreated> {
+    return this.http.post<AbsenceCreated>(this.absencesUrl, request, silent());
+  }
+
+  removeAbsence(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.absencesUrl}/${id}`, silent());
+  }
+}
+
+function silent(): { context: HttpContext } {
+  return { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
+}

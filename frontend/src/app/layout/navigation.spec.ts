@@ -16,8 +16,12 @@ const groups = (c: NavContext) => visibleGroups(NAV_GROUPS, c).map((g) => g.id);
 describe('navigation', () => {
   it("donne à l'agent la journée et les objets métier, sans pilotage ni administration", () => {
     expect(ids({ ...base, feature: (k: string) => k !== 'module.assistant' })).not.toContain('assistant');
-    expect(ids(base)).toEqual(['accueil', 'assistant', 'relances', 'agenda', 'taches', 'dossiers', 'contacts', 'clients', 'campagnes', 'annonces', 'programmes', 'parametres']);
+    expect(ids(base)).toEqual(['accueil', 'assistant', 'relances', 'agenda', 'reunions', 'taches', 'dossiers', 'contacts', 'clients', 'campagnes', 'annonces', 'programmes', 'parametres']);
     expect(groups(base)).toEqual(['home', 'activite', 'immobilier', 'compte']);
+  });
+
+  it('ne montre Atlas Meeting qu’avec son module', () => {
+    expect(ids({ ...base, feature: (k: string) => k !== 'module.meeting' })).not.toContain('reunions');
   });
 
   it('montre la bourse à un agent seulement si son agence est vérifiée, toujours à un manager', () => {
