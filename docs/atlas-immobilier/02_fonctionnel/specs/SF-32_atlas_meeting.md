@@ -1,7 +1,7 @@
 # SF-32 Atlas Meeting : l'équipe planifie ses réunions, se voit en visio et garde les décisions, sans quitter Atlas
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28 ; pas encore de visio.  
+> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé), 3 (visio côté serveur) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28 ; la salle n'a pas encore d'écran et le serveur de visio reste à commander.  
 > **Source de vérité** : Oui (réunions d'équipe, absences des membres, salle de visio)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-28, commit `47c49a2`  
@@ -22,7 +22,7 @@ Une agence fait son point d'équipe hors d'Atlas : la réunion n'est dans aucun 
 | 0 | Maquette, composants du design system | Fait le 2026-12-28 |
 | 1 | Absences et réunions : données, API, droits, notifications | Fait le 2026-12-28 |
 | 2 | Écrans liste, planification, absences ; agenda et créneaux occupés | Fait le 2026-12-28 |
-| 3 | Serveur de visio, jetons, présences | À faire, dépend d'un serveur à commander |
+| 3 | Serveur de visio, jetons, présences | Fait le 2026-12-28 et essayé avec un vrai LiveKit local ; machine à commander et essai de charge à faire |
 | 4 | Entrée et salle | À faire |
 | 5 | Compte rendu et actions vers Tâches | Fait le 2026-12-28 |
 | 6 | Réunion hebdomadaire, envoi vers Google et Outlook, parcours de bout en bout | À faire |
@@ -172,7 +172,7 @@ Migration `V257__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V258__
 
 `linked_id` n'est volontairement pas une colonne `dossier_id` : une réunion ne doit pas disparaître pour ses participants quand son dossier est archivé ou hors de leur portée. L'accès au dossier est vérifié à la lecture (R-MTG-08).
 
-**Cycle de vie :** `PLANNED` → `LIVE` (première entrée) → `ENDED` (terminée pour tous, salle vide 10 minutes) ; `PLANNED` → `ENDED` (heure de fin passée, personne n'est entré ; ou terminée par l'hôte ou la direction une fois l'heure de début passée) ; `PLANNED` → `CANCELLED`. `attendance` est rempli au passage à `ENDED`, seulement si quelqu'un est entré : une absence retirée ensuite ne change pas le compte rendu.
+**Cycle de vie :** `PLANNED` → `LIVE` (première entrée) → `ENDED` (terminée pour tous, salle vide 10 minutes) ; `PLANNED` → `ENDED` (heure de fin passée, personne n'est entré ; ou terminée par l'hôte ou la direction une fois l'heure de début passée) ; `PLANNED` → `CANCELLED`. Une salle vidée avant l'heure, ou dans les 10 premières minutes, ne finit pas la réunion : d'autres peuvent encore venir. `attendance` est rempli au passage à `ENDED`, seulement si quelqu'un est entré : une absence retirée ensuite ne change pas le compte rendu.
 
 ## 7. Rôles et droits
 
@@ -201,13 +201,13 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | GET | `/api/v1/meetings/availability?start&end&except` | Membre | 200 `[{userId, state}]`, `state` = `FREE`, `BUSY` ou `ABSENT` |
 | POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_AGENDA` (50 points au plus, 200 caractères), `MEETING_LINK` |
 | POST | `/api/v1/meetings/instant` | Membre | 201, réunion de 30 minutes ouverte tout de suite ; 400 `MEETING_TEAM_TOO_LARGE` au-delà de 30 membres actifs |
-| PUT | `/api/v1/meetings/{id}` | Hôte, direction | 200 ; mêmes 400 ; 403 `MEETING_NOT_HOST` ; 409 `MEETING_CLOSED` |
-| POST | `/api/v1/meetings/{id}/cancel` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED` |
+| PUT | `/api/v1/meetings/{id}` | Hôte, direction | 200 ; mêmes 400 ; 403 `MEETING_NOT_HOST` ; 409 `MEETING_CLOSED`, `MEETING_STARTED` (en cours, le début ne change plus) |
+| POST | `/api/v1/meetings/{id}/cancel` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED`, `MEETING_STARTED` (en cours, on la termine) |
 | PUT | `/api/v1/meetings/{id}/reply` | Invité | 200 ; 400 `MEETING_REPLY` (hôte, réponse inconnue) ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_CLOSED` |
 | POST | `/api/v1/meetings/join` `{code}` | Membre | 200 `{id}` ; 404 `MEETING_CODE_UNKNOWN` ; 429 `MEETING_CODE_TRIES` |
-| POST | `/api/v1/meetings/{id}/room` | Invité | 200 `{url, token, participants}` ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_ROOM_CLOSED` ; 503 `VIDEO_UNAVAILABLE` |
+| POST | `/api/v1/meetings/{id}/room` | Invité | 200 `{url, token, participants}` (`participants` = `[{id, name}]`, dans la salle `p<id>`) ; 402 en lecture seule ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_ROOM_CLOSED` ; 503 `VIDEO_UNAVAILABLE` |
 | POST | `/api/v1/meetings/{id}/end` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED`, `MEETING_NOT_STARTED` |
-| POST | `/api/v1/meetings/{id}/participants/{participantId}/mute` | Hôte, direction | 204 ; 403 ; 503 |
+| POST | `/api/v1/meetings/{id}/participants/{participantId}/mute` | Hôte, direction | 204, même si la personne n'est pas dans la salle ; 403 ; 404 `MEETING_PARTICIPANT` ; 503 |
 | PUT | `/api/v1/meetings/{id}/agenda/{itemId}` `{done}` | Qui peut noter | 200 ; 403 ; 409 |
 | POST, DELETE | `/api/v1/meetings/{id}/decisions[/{decisionId}]` | Qui peut noter | 201, 204 ; 400 `MEETING_NOTE` ; 403 |
 | POST, DELETE | `/api/v1/meetings/{id}/actions[/{actionId}]` | Qui peut noter | 201, 204 ; 400 ; 403 ; 409 `MEETING_ACTION_SENT` |

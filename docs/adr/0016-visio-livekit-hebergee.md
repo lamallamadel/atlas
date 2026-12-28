@@ -1,7 +1,7 @@
 # ADR 0016 : La visio des réunions d'équipe passe par un serveur LiveKit à nous
 
 ## Status
-Accepté pour le principe (Adel, 2026-12-28). Rien n'est installé : le serveur est à commander et le module (SF-32) à construire. Complète l'ADR 0010.
+Accepté pour le principe (Adel, 2026-12-28). Côté Atlas, c'est construit et essayé avec un LiveKit local (SF-32, lot 3, `infra/livekit`) ; le serveur reste à commander. Complète l'ADR 0010.
 
 ## Contexte
 Atlas Meeting (SF-32) montre une salle dans Atlas : vignettes, partage d'écran, main levée. SF-16 ne prévoyait qu'un lien Google Meet ou Microsoft Teams.
@@ -28,7 +28,7 @@ L'ADR 0010 pose un serveur par environnement, dont seul Nginx est exposé, derri
 - Un serveur de plus à payer, à surveiller et à mettre à jour, avec ses certificats. Taille à fixer par un essai de charge avant l'ouverture : ce document ne la suppose pas.
 - Le serveur voit passer son et image en clair : chiffrement entre navigateur et serveur, pas de bout en bout.
 - La déclaration CNDP doit citer ce traitement et l'hébergement en France.
-- Un participant exclu pourrait se reconnecter tant que son jeton de 5 minutes est valable. L'option `token_revocation` de LiveKit, éteinte par défaut, est à essayer au lot 3.
+- Un participant exclu pourrait se reconnecter tant que son jeton de 5 minutes est valable. L'option `token_revocation` de LiveKit est allumée dans `infra/livekit/livekit.yaml`, et Atlas fait ressortir toute personne qui n'est plus invitée.
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY` et `LIVEKIT_API_SECRET` rejoignent `/plateforme/reglages`, sans leur valeur. Sans elles, réunions et absences marchent, la salle n'est pas proposée.
 - Meet et Teams restent prévus pour les rendez-vous avec un client (SF-16).
 

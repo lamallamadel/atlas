@@ -23,6 +23,20 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     @Query("SELECT m FROM Meeting m WHERE m.id = :id AND m.orgId = :org")
     Optional<Meeting> lock(@Param("id") Long id, @Param("org") String org);
 
+    /** Réunion d'une salle, toutes agences : les messages de LiveKit ne disent pas laquelle. */
+    record Room(Long id, String orgId, String roomKey, MeetingStatus status) {}
+
+    @Query(
+            "SELECT new com.example.backend.meetings.MeetingRepository$Room(m.id, m.orgId,"
+                    + " m.roomKey, m.status) FROM Meeting m WHERE m.roomKey IN :keys")
+    List<Room> rooms(@Param("keys") Collection<String> keys);
+
+    @Query(
+            "SELECT new com.example.backend.meetings.MeetingRepository$Room(m.id, m.orgId,"
+                    + " m.roomKey, m.status) FROM Meeting m WHERE m.status ="
+                    + " com.example.backend.meetings.MeetingStatus.LIVE ORDER BY m.id")
+    List<Room> liveRooms();
+
     boolean existsByOrgIdAndJoinCode(String orgId, String joinCode);
 
     /** Réunion de ce code, seulement si ce membre y est invité. */

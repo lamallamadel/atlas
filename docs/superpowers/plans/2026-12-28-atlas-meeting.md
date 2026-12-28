@@ -217,7 +217,7 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
   - `LiveKitTokens.participant(String roomKey, Long participantId): String` ; `.server(String roomKey): String` ; `.verifyWebhook(String authorization, byte[] body): boolean`
   - `LiveKitClient implements VideoGateway` : `ready()`, `createRoom(String roomKey)`, `deleteRoom(String roomKey)`, `removeParticipant(String roomKey, Long participantId)`, `muteMicrophone(String roomKey, Long participantId)`, `liveRooms(): Set<String>` ; panne ou délai de 5 s → `VideoUnavailableException`
 
-- [ ] **Step 1: Écrire les tests**
+- [x] **Step 1: Écrire les tests**
 
 ```java
 @Test void participantTokenOpensOneRoomForFiveMinutes()
@@ -231,11 +231,11 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 @Test void outageBecomesVideoUnavailable()
 ```
 
-- [ ] **Step 2: Lancer** `mvn test -Dtest='LiveKit*Test'`. Attendu : échec de compilation.
-- [ ] **Step 3: Implémenter.** Appels `POST {https}/twirp/livekit.RoomService/<Méthode>` en JSON, avec `Authorization: Bearer` ; l'adresse HTTPS se déduit de `LIVEKIT_URL` (`wss://` → `https://`). Webhook : JWT HS256 dans `Authorization`, champ `sha256` égal au SHA-256 du corps en base64, comparaison en temps constant.
-- [ ] **Step 4: Écrire `infra/livekit/`** selon l'ADR 0016 : image LiveKit à version fixée (jamais `latest`), `port_range_start: 50000`, `port_range_end: 60000`, `tcp_port: 7881`, `stun_servers` et TURN sur notre serveur, `room.auto_create: false`, `webhook.urls: [https://afroware.app/api/v1/webhooks/livekit]`, `token_revocation.enabled: true` à essayer. Proxy TLS par nom de serveur (SNI) sur 443. Le README donne les ports, le DNS hors proxy Cloudflare, le renouvellement des certificats, la mise à jour et l'arrêt. Aucun secret dans le dépôt.
-- [ ] **Step 5: Relancer** les tests. Attendu : tout passe.
-- [ ] **Step 6: Commit** `feat(meetings): serveur de visio et jetons`
+- [x] **Step 2: Lancer** `mvn test -Dtest='LiveKit*Test'`. Attendu : échec de compilation.
+- [x] **Step 3: Implémenter.** Appels `POST {https}/twirp/livekit.RoomService/<Méthode>` en JSON, avec `Authorization: Bearer` ; l'adresse HTTPS se déduit de `LIVEKIT_URL` (`wss://` → `https://`). Webhook : JWT HS256 dans `Authorization`, champ `sha256` égal au SHA-256 du corps en base64, comparaison en temps constant.
+- [x] **Step 4: Écrire `infra/livekit/`** selon l'ADR 0016 : image LiveKit à version fixée (jamais `latest`), `port_range_start: 50000`, `port_range_end: 60000`, `tcp_port: 7881`, `stun_servers` et TURN sur notre serveur, `room.auto_create: false`, `webhook.urls: [https://afroware.app/api/v1/webhooks/livekit]`, `token_revocation.enabled: true` à essayer. Proxy TLS par nom de serveur (SNI) sur 443. Le README donne les ports, le DNS hors proxy Cloudflare, le renouvellement des certificats, la mise à jour et l'arrêt. Aucun secret dans le dépôt.
+- [x] **Step 5: Relancer** les tests. Attendu : tout passe.
+- [x] **Step 6: Commit** `feat(meetings): serveur de visio et jetons`
 
 ---
 
@@ -250,7 +250,7 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 - Consumes: `LiveKitTokens`, `LiveKitClient`, `MeetingService.end`, `OrgScope.as`, `OrgScope.unfiltered`
 - Produces: `record RoomAccess(String url, String token, List<RoomPerson> participants)`, `record RoomPerson(Long id, String name)` ; `MeetingRoomService.open(Long meetingId): RoomAccess`, `.end(Long meetingId)`, `.mute(Long meetingId, Long participantId)`, `.received(String event, String roomKey, String identity, LocalDateTime at)`
 
-- [ ] **Step 1: Écrire les tests** avec `FakeLiveKitServer`
+- [x] **Step 1: Écrire les tests** avec `FakeLiveKitServer`
 
 ```java
 @Test void onlyGuestsEnterEvenAdmins()             // admin non invité 403 "MEETING_NOT_INVITED"
@@ -268,10 +268,10 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 @Test void webhookFindsAgencyByRoomOnly()          // salle inconnue -> 200 sans effet
 ```
 
-- [ ] **Step 2: Lancer** `mvn test -Dtest=MeetingRoomBackendE2ETest`. Attendu : échec.
-- [ ] **Step 3: Implémenter.** `open` crée la salle puis signe le jeton. Fin pour tous : `MeetingService.end` d'abord, `deleteRoom` après commit ; une panne de visio n'empêche pas la fin et le job supprime la salle ensuite. `joined_at` garde la première entrée, `left_at` la dernière sortie. Le contrôleur lit le corps brut (`byte[]`) avant toute conversion JSON.
-- [ ] **Step 4: Relancer** ; puis essai réel : serveur LiveKit local en Docker, deux navigateurs, un webhook reçu et vérifié. Noter la version essayée dans `infra/livekit/README.md`.
-- [ ] **Step 5: Commit** `feat(meetings): salle, fin et présences`
+- [x] **Step 2: Lancer** `mvn test -Dtest=MeetingRoomBackendE2ETest`. Attendu : échec.
+- [x] **Step 3: Implémenter.** `open` crée la salle puis signe le jeton. Fin pour tous : `MeetingService.end` d'abord, `deleteRoom` après commit ; une panne de visio n'empêche pas la fin et le job supprime la salle ensuite. `joined_at` garde la première entrée, `left_at` la dernière sortie. Le contrôleur lit le corps brut (`byte[]`) avant toute conversion JSON.
+- [x] **Step 4: Relancer** ; puis essai réel : serveur LiveKit local en Docker, deux navigateurs, un webhook reçu et vérifié. Noter la version essayée dans `infra/livekit/README.md`.
+- [x] **Step 5: Commit** `feat(meetings): salle, fin et présences`
 
 **Avant d'ouvrir le module à une agence :** essai de charge de 30 personnes sur le serveur commandé, essai depuis un réseau qui bloque l'UDP (TURN/TLS), déclaration CNDP complétée.
 

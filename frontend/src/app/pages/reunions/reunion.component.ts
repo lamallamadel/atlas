@@ -34,7 +34,7 @@ import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
                 @if (v.meeting.myReply !== 'ACCEPTED') { <ds-button appWriteAction variant="marine" [disabled]="busy()" (dsClick)="reply('ACCEPTED')">Accepter</ds-button> }
               }
               @if (v.meeting.canEdit) {
-                <ds-button appWriteAction variant="ghost" [disabled]="busy()" (dsClick)="cancel()">Annuler la réunion</ds-button>
+                @if (v.meeting.status === 'PLANNED') { <ds-button appWriteAction variant="ghost" [disabled]="busy()" (dsClick)="cancel()">Annuler la réunion</ds-button> }
                 <ds-button appWriteAction [variant]="invited() ? 'ghost' : 'marine'" [disabled]="busy()" (dsClick)="edit(v)">Modifier</ds-button>
               }
             </ng-container>

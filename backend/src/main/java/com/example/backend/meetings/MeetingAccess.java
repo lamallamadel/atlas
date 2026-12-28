@@ -4,6 +4,7 @@ import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
@@ -22,16 +23,19 @@ public class MeetingAccess {
     private final MeetingParticipantRepository participants;
     private final VideoGateway video;
     private final AgendaAccess agenda;
+    private final EntityManager em;
 
     public MeetingAccess(
             MeetingRepository meetings,
             MeetingParticipantRepository participants,
             VideoGateway video,
-            AgendaAccess agenda) {
+            AgendaAccess agenda,
+            EntityManager em) {
         this.meetings = meetings;
         this.participants = participants;
         this.video = video;
         this.agenda = agenda;
+        this.em = em;
     }
 
     /**
@@ -74,11 +78,50 @@ public class MeetingAccess {
 
     /** La salle ouvre 10 minutes avant, pour les invités seulement. */
     boolean canEnter(Meeting m, boolean invited) {
-        return invited
-                && open(m)
-                && video.ready()
-                && !LocalDateTime.now()
-                        .isBefore(m.getStartTime().minusMinutes(MeetingRules.OPENS_MINUTES_BEFORE));
+        return invited && video.ready() && roomOpen(m, LocalDateTime.now());
+    }
+
+    /** En cours, même au-delà de l'heure prévue ; sinon entre l'ouverture et la fin prévue. */
+    private static boolean roomOpen(Meeting m, LocalDateTime now) {
+        return m.getStatus() == MeetingStatus.LIVE
+                || (m.getStatus() == MeetingStatus.PLANNED
+                        && !now.isBefore(MeetingRules.opening(m.getStartTime()))
+                        && now.isBefore(m.getEndTime()));
+    }
+
+    /** Un invité, salle ouverte et serveur de visio réglé ; réservée à cette transaction. */
+    Meeting requireEnter(Long id) {
+        Meeting m = lockReadable(id);
+        if (mine(m).isEmpty()) {
+            throw notInvited();
+        }
+        if (!video.ready()) {
+            throw noVideo();
+        }
+        if (!roomOpen(m, LocalDateTime.now())) {
+            throw MeetingRules.refused(
+                    HttpStatus.CONFLICT,
+                    m.getStatus() == MeetingStatus.CANCELLED
+                            ? "MEETING_ROOM_CLOSED: cette réunion est annulée."
+                            : m.getStatus() == MeetingStatus.ENDED
+                                            || !m.getEndTime().isAfter(LocalDateTime.now())
+                                    ? "MEETING_ROOM_CLOSED: cette réunion est terminée."
+                                    : "MEETING_ROOM_CLOSED: la salle ouvre 10 minutes avant le"
+                                            + " début.");
+        }
+        return m;
+    }
+
+    static ResponseStatusException notInvited() {
+        return MeetingRules.refused(
+                HttpStatus.FORBIDDEN,
+                "MEETING_NOT_INVITED: vous n'êtes pas invité à cette réunion.");
+    }
+
+    static ResponseStatusException noVideo() {
+        return MeetingRules.refused(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "VIDEO_UNAVAILABLE: la visio n'est pas disponible. Réessayez dans un instant.");
     }
 
     public Meeting requireReadable(Long id) {
@@ -87,7 +130,14 @@ public class MeetingAccess {
 
     /** Réservée à cette transaction, sans autre droit que la lecture. */
     Meeting lockReadable(Long id) {
-        return requireReadable(() -> meetings.lock(id, TenantContext.getOrgId()));
+        return requireReadable(() -> lock(id, TenantContext.getOrgId()));
+    }
+
+    /** Sans contrôle de droits. Relue : le verrou seul rendrait un état déjà lu, donc ancien. */
+    Optional<Meeting> lock(Long id, String org) {
+        Optional<Meeting> m = meetings.lock(id, org);
+        m.ifPresent(em::refresh);
+        return m;
     }
 
     /** Hôte ou direction, réunion ni terminée ni annulée ; réservée à cette transaction. */
@@ -155,7 +205,7 @@ public class MeetingAccess {
                 HttpStatus.NOT_FOUND, "MEETING_NOT_FOUND: réunion introuvable.");
     }
 
-    private Optional<MeetingParticipant> mine(Meeting m) {
+    Optional<MeetingParticipant> mine(Meeting m) {
         return CurrentUser.id().flatMap(me -> participants.findByMeetingIdAndUserId(m.getId(), me));
     }
 
@@ -163,7 +213,7 @@ public class MeetingAccess {
         return agenda.canManage(m.getHostId());
     }
 
-    private static boolean open(Meeting m) {
+    static boolean open(Meeting m) {
         return m.getStatus() == MeetingStatus.PLANNED || m.getStatus() == MeetingStatus.LIVE;
     }
 }

@@ -215,6 +215,10 @@ services:
       ATLAS_BILLING_FOUNDER_OFFER_ENABLED: ${ATLAS_BILLING_FOUNDER_OFFER_ENABLED:-true}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Visio d'Atlas Meeting (infra/livekit) : sans ces trois valeurs, la salle n'est pas proposée.
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       # Agenda Google / Outlook (Paramètres → Agenda) : un fournisseur sans identifiants n'est
       # pas proposé aux membres.
       ATLAS_CALENDAR_GOOGLE_CLIENT_ID: ${ATLAS_CALENDAR_GOOGLE_CLIENT_ID:-}

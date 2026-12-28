@@ -38,10 +38,13 @@ public class MeetingController {
 
     private final MeetingService meetings;
     private final MeetingNotesService notes;
+    private final MeetingRoomService rooms;
 
-    public MeetingController(MeetingService meetings, MeetingNotesService notes) {
+    public MeetingController(
+            MeetingService meetings, MeetingNotesService notes, MeetingRoomService rooms) {
         this.meetings = meetings;
         this.notes = notes;
+        this.rooms = rooms;
     }
 
     @GetMapping
@@ -101,6 +104,20 @@ public class MeetingController {
     @PostMapping("/{id}/end")
     public MeetingService.MeetingView end(@PathVariable Long id) {
         return meetings.end(id);
+    }
+
+    // ------------------------------------------------------------------ salle
+
+    @PostMapping("/{id}/room")
+    public MeetingRoomService.RoomAccess room(@PathVariable Long id) {
+        return rooms.open(id);
+    }
+
+    /** Couper seulement : personne ne rouvre le micro d'un autre. */
+    @PostMapping("/{id}/participants/{participantId}/mute")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void mute(@PathVariable Long id, @PathVariable Long participantId) {
+        rooms.mute(id, participantId);
     }
 
     // ------------------------------------------------------------------ compte rendu

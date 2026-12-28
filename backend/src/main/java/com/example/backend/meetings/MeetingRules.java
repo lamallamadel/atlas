@@ -6,9 +6,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Bornes d'une réunion (SF-32, R-MTG-01 et R-MTG-02). Réunion interne : aucune heure interdite. */
-final class MeetingRules {
+public final class MeetingRules {
 
-    static final int MAX_PARTICIPANTS = 30;
+    public static final int MAX_PARTICIPANTS = 30;
     static final int MONTHS_AHEAD = 3;
     static final int INSTANT_MINUTES = 30;
     static final int OPENS_MINUTES_BEFORE = 10;
@@ -69,6 +69,11 @@ final class MeetingRules {
     private static ResponseStatusException refusedPast() {
         return refused(
                 HttpStatus.BAD_REQUEST, "MEETING_PAST: Choisissez une date et une heure à venir.");
+    }
+
+    /** Heure où la salle ouvre. */
+    static LocalDateTime opening(LocalDateTime start) {
+        return start.minusMinutes(OPENS_MINUTES_BEFORE);
     }
 
     static boolean startsSoon(LocalDateTime start, LocalDateTime now) {

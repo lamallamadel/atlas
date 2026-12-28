@@ -120,6 +120,7 @@ public class MeetingService {
     private final AgendaAccess team;
     private final AgendaConflicts conflicts;
     private final VideoGateway video;
+    private final RoomCleanup cleanup;
     private final EntityManager em;
 
     private final SecureRandom random = new SecureRandom();
@@ -141,6 +142,7 @@ public class MeetingService {
             AgendaAccess team,
             AgendaConflicts conflicts,
             VideoGateway video,
+            RoomCleanup cleanup,
             EntityManager em) {
         this.meetings = meetings;
         this.participants = participants;
@@ -154,6 +156,7 @@ public class MeetingService {
         this.team = team;
         this.conflicts = conflicts;
         this.video = video;
+        this.cleanup = cleanup;
         this.em = em;
     }
 
@@ -259,11 +262,13 @@ public class MeetingService {
         Meeting m = access.requireEdit(id);
         LocalDateTime now = LocalDateTime.now();
         m.setTitle(MeetingRules.title(in.title()));
+        boolean live = m.getStatus() == MeetingStatus.LIVE;
+        boolean roomOpen = mayHaveRoom(m);
         // Commencée : changer la seule heure de fin prolonge la réunion, sans redemander à chacun.
         boolean extended =
                 m.getStartTime().equals(in.startTime())
                         && !m.getEndTime().equals(in.endTime())
-                        && !m.getStartTime().isAfter(now);
+                        && (live || !m.getStartTime().isAfter(now));
         boolean moved =
                 !extended
                         && !(m.getStartTime().equals(in.startTime())
@@ -273,6 +278,7 @@ public class MeetingService {
             m.setEndTime(in.endTime());
         }
         if (moved) {
+            requireNotLive(m, "seule son heure de fin peut changer.");
             MeetingRules.checkTime(in.startTime(), in.endTime(), now);
             m.setStartTime(in.startTime());
             m.setEndTime(in.endTime());
@@ -299,6 +305,9 @@ public class MeetingService {
         invite(m, added);
         saveAgenda(m, in.agenda());
 
+        if (roomOpen) {
+            cleanup.remove(m, gone);
+        }
         notices.removed(m, userIds(gone));
         notices.invited(m, added);
         if (moved) {
@@ -313,6 +322,10 @@ public class MeetingService {
     @Transactional
     public MeetingView cancel(Long id) {
         Meeting m = access.requireEdit(id);
+        requireNotLive(m, "terminez-la au lieu de l'annuler.");
+        if (mayHaveRoom(m)) {
+            cleanup.close(m);
+        }
         m.setStatus(MeetingStatus.CANCELLED);
         notices.cancelled(m, coming(m));
         return view(m);
@@ -325,12 +338,7 @@ public class MeetingService {
         MeetingParticipant mine =
                 participants
                         .findByMeetingIdAndUserId(id, me())
-                        .orElseThrow(
-                                () ->
-                                        MeetingRules.refused(
-                                                HttpStatus.FORBIDDEN,
-                                                "MEETING_NOT_INVITED: vous n'êtes pas invité à"
-                                                        + " cette réunion."));
+                        .orElseThrow(MeetingAccess::notInvited);
         if (m.getHostId().equals(mine.getUserId())) {
             throw MeetingRules.refused(
                     HttpStatus.BAD_REQUEST,
@@ -381,6 +389,7 @@ public class MeetingService {
                     "MEETING_NOT_STARTED: cette réunion n'a pas commencé. Pour y renoncer,"
                             + " annulez-la.");
         }
+        cleanup.close(m);
         end(m);
         return view(m);
     }
@@ -438,6 +447,19 @@ public class MeetingService {
     }
 
     // ------------------------------------------------------------------ outils
+
+    private static void requireNotLive(Meeting m, String advice) {
+        if (m.getStatus() == MeetingStatus.LIVE) {
+            throw MeetingRules.refused(
+                    HttpStatus.CONFLICT, "MEETING_STARTED: cette réunion a commencé, " + advice);
+        }
+    }
+
+    /** Quelqu'un a pu demander l'accès : la salle peut exister. */
+    private static boolean mayHaveRoom(Meeting m) {
+        return m.getStatus() == MeetingStatus.LIVE
+                || !LocalDateTime.now().isBefore(MeetingRules.opening(m.getStartTime()));
+    }
 
     private Meeting open(String title, LocalDateTime start, LocalDateTime end, LocalDateTime now) {
         Meeting m = new Meeting();
@@ -569,7 +591,7 @@ public class MeetingService {
                 HttpStatus.BAD_REQUEST, "MEETING_REPLY: acceptez ou déclinez l'invitation.");
     }
 
-    private String name(String member) {
+    String name(String member) {
         if (team.hasLeft(member)) {
             return "Ancien membre";
         }

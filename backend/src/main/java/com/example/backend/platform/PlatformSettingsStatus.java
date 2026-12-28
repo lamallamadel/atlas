@@ -2,6 +2,7 @@ package com.example.backend.platform;
 
 import com.example.backend.billing.BillingSettings;
 import com.example.backend.calendar.CalendarProvider;
+import com.example.backend.meetings.VideoGateway;
 import com.example.backend.referral.ReferralSettings;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ public class PlatformSettingsStatus {
     private final boolean mockAuth;
     private final String ownerTemplate;
     private final String docusignKey;
+    private final VideoGateway video;
     private final org.springframework.core.env.Environment env;
 
     public PlatformSettingsStatus(
@@ -40,6 +42,7 @@ public class PlatformSettingsStatus {
             @Value("${atlas.security.mock-auth-enabled:false}") boolean mockAuth,
             @Value("${atlas.owner.alerts.owner-whatsapp-template:}") String ownerTemplate,
             @Value("${docusign.connect.hmac-key:${DOCUSIGN_CONNECT_HMAC_KEY:}}") String docusignKey,
+            VideoGateway video,
             org.springframework.core.env.Environment env) {
         this.billing = billing;
         this.calendars = calendars;
@@ -48,6 +51,7 @@ public class PlatformSettingsStatus {
         this.mockAuth = mockAuth;
         this.ownerTemplate = ownerTemplate;
         this.docusignKey = docusignKey;
+        this.video = video;
         this.env = env;
     }
 
@@ -120,11 +124,13 @@ public class PlatformSettingsStatus {
                         List.of("ATLAS_MCP_RESOURCE_URL")));
         out.add(
                 new Setting(
+                        "VIDEO",
+                        video.ready(),
+                        List.of("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")));
+        out.add(
+                new Setting(
                         "RETENTION",
-                        env.getProperty(
-                                                "atlas.retention.client-messages-months",
-                                                Integer.class,
-                                                0)
+                        env.getProperty("atlas.retention.client-messages-months", Integer.class, 0)
                                         > 0
                                 && env.getProperty(
                                                 "atlas.retention.platform-journal-months",

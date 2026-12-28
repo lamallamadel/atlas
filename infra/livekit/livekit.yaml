@@ -1,0 +1,49 @@
+# Serveur de visio d'Atlas Meeting (ADR 0016). Aucun secret ici : la clé, le secret et l'adresse IP
+# publique viennent de infra/livekit/.env. Référence : config-sample.yaml du dépôt livekit/livekit.
+port: 7880
+# L'API et la signalisation ne s'ouvrent que par le proxy TLS de cette machine.
+bind_addresses:
+  - 127.0.0.1
+
+rtc:
+  port_range_start: 50000
+  port_range_end: 60000
+  tcp_port: 7881
+  # L'adresse publique est donnée par NODE_IP : LiveKit ne la demande pas à un serveur tiers.
+  use_external_ip: false
+  # Sans cette ligne, les navigateurs interrogeraient les serveurs STUN de Google.
+  stun_servers:
+    - turn.afroware.app:3478
+
+turn:
+  enabled: true
+  domain: turn.afroware.app
+  udp_port: 3478
+  # Le proxy TLS reçoit turn.afroware.app:443, déchiffre et transmet ici avec l'adresse du client.
+  tls_port: 5349
+  external_tls: true
+  proxy_protocol: true
+
+room:
+  # Seul Atlas ouvre une salle.
+  auto_create: false
+  enable_remote_unmute: false
+  max_participants: 30
+
+# Un participant retiré ne revient pas avec son accès de 5 minutes.
+token_revocation:
+  enabled: true
+
+webhook:
+  api_key: atlas
+  urls:
+    - https://afroware.app/api/v1/webhooks/livekit
+  # Atlas limite les appels par adresse : pas de message à chaque micro ou caméra allumé.
+  filter_params:
+    include_events:
+      - participant_joined
+      - participant_left
+      - room_finished
+
+logging:
+  level: info

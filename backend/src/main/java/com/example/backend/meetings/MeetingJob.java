@@ -18,16 +18,19 @@ class MeetingJob {
 
     private final MeetingRepository meetings;
     private final MeetingService service;
+    private final MeetingRoomService rooms;
     private final EntitlementService features;
     private final SuspendedOrganizations suspended;
 
     MeetingJob(
             MeetingRepository meetings,
             MeetingService service,
+            MeetingRoomService rooms,
             EntitlementService features,
             SuspendedOrganizations suspended) {
         this.meetings = meetings;
         this.service = service;
+        this.rooms = rooms;
         this.features = features;
         this.suspended = suspended;
     }
@@ -35,6 +38,12 @@ class MeetingJob {
     @Scheduled(cron = "${atlas.meetings.cron:0 * * * * *}")
     void run() {
         tick(LocalDateTime.now());
+    }
+
+    /** Toutes les 5 minutes : rattrape les messages perdus du serveur de visio. */
+    @Scheduled(cron = "${atlas.meetings.video-cron:30 */5 * * * *}")
+    void sweepRooms() {
+        rooms.sweep(LocalDateTime.now());
     }
 
     void tick(LocalDateTime now) {

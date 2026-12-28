@@ -547,6 +547,40 @@ class MeetingBackendE2ETest extends MeetingTestBase {
         assertThat(meetings.findById(id).orElseThrow().getStatus()).isEqualTo(MeetingStatus.LIVE);
     }
 
+    /** Sans serveur de visio, rien ne change et rien n'est accepté. */
+    @Test
+    void withoutVideoServerTheRoomStaysClosed() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        started(id);
+        call(OMAR, post("/api/v1/meetings/" + id + "/room"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value(containsString("VIDEO_UNAVAILABLE")));
+        assertThat(meetings.findById(id).orElseThrow().getStatus())
+                .isEqualTo(MeetingStatus.PLANNED);
+        mockMvc.perform(post("/api/v1/webhooks/livekit").content("{}"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    /** Commencée : on la prolonge ou on la termine (cycle de vie, SF-32 § 6). */
+    @Test
+    void aLiveMeetingIsNeitherMovedNorCancelled() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        jdbc.update("UPDATE meeting SET status = 'LIVE' WHERE id = ?", id);
+        em.clear();
+        update(OMAR, id, body(TEN.plusHours(3), SALMA))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("MEETING_STARTED")));
+        call(OMAR, post("/api/v1/meetings/" + id + "/cancel"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("MEETING_STARTED")));
+        // Le début n'est pas encore passé : on est entré en avance.
+        Map<String, Object> longer = body(TEN, SALMA);
+        longer.put("endTime", iso(TEN.plusHours(2)));
+        update(OMAR, id, longer).andExpect(status().isOk());
+        assertThat(replyOf(id, SALMA)).isEqualTo("PENDING");
+        assertThat(meetings.findById(id).orElseThrow().getEndTime()).isEqualTo(TEN.plusHours(2));
+    }
+
     @Test
     void concurrentEndHasOneEffect() throws Exception {
         long id = id(created(OMAR, body(TEN, SALMA)));

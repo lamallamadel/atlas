@@ -95,6 +95,12 @@ describe('ReunionComponent', () => {
     expect(!!el().querySelector('a[href="/pro/reunions/7/compte-rendu"]')).toBe(shown);
   });
 
+  it('commencée : on la modifie encore, on ne l’annule plus', () => {
+    open(view({ status: 'LIVE', hostId: 'moi', canEdit: true, myReply: 'ACCEPTED' }));
+    expect(names()).toContain('Modifier');
+    expect(names()).not.toContain('Annuler la réunion');
+  });
+
   it('un refus reste lisible à l’écran', () => {
     open(view());
     click('Accepter');
