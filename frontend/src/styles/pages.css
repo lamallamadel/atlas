@@ -285,3 +285,41 @@
 .dark-theme .pagination-info {
   color: var(--color-neutral-700);
 }
+
+/* ── Tableaux en cartes sur téléphone (design system) ──
+   Une table marquée .ds-table-stack garde ses colonnes sur grand écran ; sous 720 px,
+   chaque ligne devient une carte : la première cellule en titre, puis chaque valeur
+   précédée du nom de sa colonne (attribut data-label). Rien n'est masqué. */
+@media (max-width: 720px) {
+  table.ds-table-stack { min-width: 0 !important; width: 100%; }
+  table.ds-table-stack thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  table.ds-table-stack tbody,
+  table.ds-table-stack tr { display: block; width: 100%; }
+  table.ds-table-stack tr {
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-bottom: 1px solid var(--ds-divider);
+  }
+  table.ds-table-stack tbody tr:last-child { border-bottom: 0; }
+  table.ds-table-stack tr > th[scope='row'],
+  table.ds-table-stack tr > td {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3);
+    padding: var(--ds-space-1) 0 !important;
+    border: 0 !important;
+    text-align: right !important;
+    white-space: normal !important;
+    background: transparent;
+  }
+  table.ds-table-stack tr > th[scope='row'] {
+    justify-content: flex-start; text-align: left !important;
+    padding-bottom: var(--ds-space-2) !important;
+  }
+  table.ds-table-stack td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--ds-text-muted); text-align: left;
+  }
+}

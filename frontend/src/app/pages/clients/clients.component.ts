@@ -67,7 +67,7 @@ interface Stages { leads: number | null; opportunities: number | null; customers
         <p class="pro-muted">{{ q() ? 'Aucun client pour cette recherche.' : 'Aucun client pour l’instant : un client apparaît quand une affaire est gagnée ou un mandat signé.' }}</p>
       } @else {
         <div class="cl-table-wrap" tabindex="0" role="region" aria-label="Clients et comptes">
-          <table class="cl-table" aria-label="Clients">
+          <table class="ds-table-stack cl-table" aria-label="Clients">
             <thead><tr><th scope="col">Client</th><th scope="col">Client depuis</th><th scope="col">Comptes</th><th scope="col">Espace client</th><th scope="col">Agent</th><th scope="col">État</th></tr></thead>
             <tbody>
               @for (c of customers(); track c.id) {
@@ -81,8 +81,8 @@ interface Stages { leads: number | null; opportunities: number | null; customers
                       </span>
                     </span>
                   </th>
-                  <td class="cl-nowrap">{{ since(c) ? (since(c) | date: 'd MMM y' : '' : 'fr-FR') : '—' }}</td>
-                  <td>
+                  <td data-label="Client depuis" class="cl-nowrap">{{ since(c) ? (since(c) | date: 'd MMM y' : '' : 'fr-FR') : '—' }}</td>
+                  <td data-label="Comptes">
                     @if (c.accounts.length) {
                       <ul class="cl-accounts">
                         @for (a of c.accounts; track a.id) {
@@ -96,15 +96,15 @@ interface Stages { leads: number | null; opportunities: number | null; customers
                       </ul>
                     } @else { <span class="cl-muted">Aucun compte</span> }
                   </td>
-                  <td>
+                  <td data-label="Espace client">
                     @switch (c.space?.state) {
                       @case ('ACTIVE') { <span class="cl-space cl-space--on">Accès actif</span>@if (c.space?.until) { <span class="cl-muted cl-block">jusqu’au {{ c.space!.until | date: 'd MMM' : '' : 'fr-FR' }}</span> } }
                       @case ('EXPIRED') { <span class="cl-space cl-space--late">Accès expiré</span><span class="cl-muted cl-block">à renvoyer depuis le dossier</span> }
                       @default { <span class="cl-space">Pas d’accès</span> }
                     }
                   </td>
-                  <td class="cl-nowrap cl-muted">{{ agents(c) || '—' }}</td>
-                  <td><ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Tous comptes clos' }}</ds-badge></td>
+                  <td data-label="Agent" class="cl-nowrap cl-muted">{{ agents(c) || '—' }}</td>
+                  <td data-label="État"><ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Tous comptes clos' }}</ds-badge></td>
                 </tr>
               }
             </tbody>

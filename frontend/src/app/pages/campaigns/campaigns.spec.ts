@@ -63,6 +63,7 @@ describe('campagnes', () => {
     const cells = Array.from(row.querySelectorAll('td')).map((td) => td.textContent?.trim());
     expect(cells.slice(1, 4)).toEqual(['4', '2', '1']);
     expect(row.textContent).toContain('25 %');
+    expect(Array.from(row.querySelectorAll('td')).map((td) => td.getAttribute('data-label'))).toEqual(['Période', 'Leads', 'Qualifiés', 'Gagnés', 'Leads gagnés', 'État']);
   });
 
   it('un agent inscrit un contact mais ne règle pas la campagne', () => {

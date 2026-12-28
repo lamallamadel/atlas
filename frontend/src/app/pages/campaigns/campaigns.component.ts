@@ -44,23 +44,23 @@ import { campaignDates, campaignState } from '../../utils/people-view';
         <p class="pro-muted">{{ q() ? 'Aucun résultat pour cette recherche.' : 'Aucune campagne pour l’instant.' }}</p>
       } @else {
         <div class="cp-table-wrap" tabindex="0" role="region" aria-label="Campagnes">
-          <table class="cp-table">
+          <table class="ds-table-stack cp-table">
             <thead><tr><th scope="col">Campagne</th><th scope="col">Période</th><th scope="col" class="cp-num">Leads</th><th scope="col" class="cp-num">Qualifiés</th><th scope="col" class="cp-num">Gagnés</th><th scope="col">Leads gagnés</th><th scope="col">État</th></tr></thead>
             <tbody>
               @for (c of campaigns(); track c.id) {
                 <tr class="cp-row">
                   <th scope="row"><a [routerLink]="['/pro/campagnes', c.id]">{{ c.name }}</a></th>
-                  <td class="cp-muted">{{ dates(c) || '—' }}</td>
-                  <td class="cp-num cp-strong">{{ c.leads }}</td>
-                  <td class="cp-num">{{ c.qualified }}</td>
-                  <td class="cp-num">{{ c.won }}</td>
-                  <td>
+                  <td data-label="Période" class="cp-muted">{{ dates(c) || '—' }}</td>
+                  <td data-label="Leads" class="cp-num cp-strong">{{ c.leads }}</td>
+                  <td data-label="Qualifiés" class="cp-num">{{ c.qualified }}</td>
+                  <td data-label="Gagnés" class="cp-num">{{ c.won }}</td>
+                  <td data-label="Leads gagnés">
                     <span class="cp-rate">
                       <span class="cp-bar" aria-hidden="true"><span class="cp-bar__q" [style.width.%]="share(c.qualified, c.leads)"></span><span class="cp-bar__w" [style.width.%]="share(c.won, c.leads)"></span></span>
                       <span class="cp-strong">{{ c.leads ? share(c.won, c.leads) + ' %' : '—' }}</span>
                     </span>
                   </td>
-                  <td>@if (state(c); as st) { <ds-badge [status]="st.badge" size="sm">{{ st.label }}</ds-badge> }</td>
+                  <td data-label="État">@if (state(c); as st) { <ds-badge [status]="st.badge" size="sm">{{ st.label }}</ds-badge> }</td>
                 </tr>
               }
             </tbody>

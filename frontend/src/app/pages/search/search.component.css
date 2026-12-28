@@ -1,1 +1,9 @@
 @use '../../../styles/variables' as vars;
+
+/* Recherche : souple, elle passe à la ligne sur un petit écran. */
+.search-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; width: 100%; }
+.search-actions__query { flex: 1 1 300px; min-width: 0; max-width: 300px; }
+.search-actions__type { flex: 1 1 180px; min-width: 0; max-width: 180px; }
+@media (max-width: 720px) {
+  .search-actions__query, .search-actions__type { max-width: none; flex-basis: 100%; }
+}

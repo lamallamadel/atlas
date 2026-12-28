@@ -4,20 +4,20 @@
     titleBefore="Résultats de"
     titleAccent="recherche"
     [description]="searchResults.length > 0 ? totalHits + ' résultat(s) trouvé(s)' : 'Entrez un terme pour rechercher dans les annonces et dossiers.'">
-    <div slot="actions" style="display: flex; gap: 12px; align-items: flex-end;">
+    <div slot="actions" class="search-actions">
       <ds-input
         [(ngModel)]="searchQuery"
         (keyup.enter)="onSearchQueryChange()"
         placeholder="Rechercher..."
         prefixIcon="search"
-        style="width: 300px;">
+        class="search-actions__query">
       </ds-input>
 
       <ds-select
         [options]="typeOptions"
         [(ngModel)]="selectedType"
         (valueChange)="onTypeChange()"
-        style="width: 180px;">
+        class="search-actions__type">
       </ds-select>
 
       <ds-button variant="marine" size="md" (dsClick)="onSearchQueryChange()">
