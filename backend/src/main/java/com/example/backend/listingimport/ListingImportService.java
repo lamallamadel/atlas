@@ -104,13 +104,16 @@ public class ListingImportService {
             Map<ListingImportField, Integer> mapping,
             AnnonceType defaultType,
             DuplicateMode duplicates) {
-        return run(filename, bytes, sheet, mapping, defaultType, duplicates, false, null);
+        return run(filename, bytes, sheet, mapping, defaultType, duplicates, false, null, Map.of());
     }
 
     /**
      * @param mapping champ → index de colonne (à partir de 0)
      * @param defaultType transaction des lignes sans colonne ou valeur de transaction (SALE ou
      *     RENT) ; obligatoire si la colonne Transaction n'est pas associée
+     * @param linkOwners lignes cochées par l'agent → fiche du propriétaire déjà connu que la
+     *     simulation a proposée ; une ligne absente, ou dont la fiche ne correspond plus, reçoit un
+     *     nouveau propriétaire (EX-QDD-013, EX-CRM-003)
      */
     @Transactional
     public ImportReport importListings(
@@ -120,8 +123,18 @@ public class ListingImportService {
             Map<ListingImportField, Integer> mapping,
             AnnonceType defaultType,
             DuplicateMode duplicates,
-            Map<Integer, ImportOutcome> expected) {
-        return run(filename, bytes, sheet, mapping, defaultType, duplicates, true, expected);
+            Map<Integer, ImportOutcome> expected,
+            Map<Integer, Long> linkOwners) {
+        return run(
+                filename,
+                bytes,
+                sheet,
+                mapping,
+                defaultType,
+                duplicates,
+                true,
+                expected,
+                linkOwners == null ? Map.of() : linkOwners);
     }
 
     /** Import direct, sans simulation ni choix : compléter les annonces déjà présentes. */
@@ -131,7 +144,7 @@ public class ListingImportService {
             byte[] bytes,
             Map<ListingImportField, Integer> mapping,
             AnnonceType defaultType) {
-        return run(filename, bytes, null, mapping, defaultType, null, true, null);
+        return run(filename, bytes, null, mapping, defaultType, null, true, null, Map.of());
     }
 
     /** Propriétaire de la ligne déjà décidé : fiche connue (id) ou ligne qui l'a apporté. */
@@ -155,7 +168,8 @@ public class ListingImportService {
             AnnonceType defaultType,
             DuplicateMode duplicates,
             boolean apply,
-            Map<Integer, ImportOutcome> expected) {
+            Map<Integer, ImportOutcome> expected,
+            Map<Integer, Long> linkOwners) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
@@ -172,6 +186,7 @@ public class ListingImportService {
 
         int ownersCreated = 0;
         int ownersLinked = 0;
+        List<ImportReport.OwnerProposal> proposals = new ArrayList<>();
         Map<String, Integer> seenInFile = new HashMap<>();
         // Téléphone ou e-mail d'un propriétaire déjà décidé plus haut dans le fichier.
         Map<String, OwnerChoice> ownersInFile = new HashMap<>();
@@ -217,10 +232,20 @@ public class ListingImportService {
 
             String ownerNote = "";
             if (parsed.owner != null) {
-                OwnerChoice choice = owner(orgId, parsed, line, ownersInFile, run);
-                if (choice.contactId() == null && choice.line() == null) {
+                int proposed = proposals.size();
+                OwnerChoice choice =
+                        owner(orgId, parsed, line, ownersInFile, run, linkOwners, proposals);
+                if (proposals.size() > proposed) {
+                    // Simulation : propriétaire connu proposé, ni créé ni rattaché tant que
+                    // l'agent n'a pas choisi.
+                    ownerNote = " " + choice.label();
+                } else if (choice.contactId() == null && choice.line() == null) {
                     ownersCreated++;
-                    ownerNote = " Nouveau propriétaire.";
+                    ownerNote =
+                            " "
+                                    + (choice.label() == null
+                                            ? "Nouveau propriétaire."
+                                            : choice.label());
                 } else {
                     ownersLinked++;
                     ownerNote = " " + choice.label();
@@ -245,7 +270,8 @@ public class ListingImportService {
         if (job != null) {
             jobs.finish(job, run);
         }
-        return run.report(expected, ownersCreated, ownersLinked, job == null ? null : job.getId());
+        return run.report(
+                expected, ownersCreated, ownersLinked, proposals, job == null ? null : job.getId());
     }
 
     /** Annonce déjà présente (même titre, ville et adresse) : compléter, ignorer ou remplacer. */
@@ -357,14 +383,18 @@ public class ListingImportService {
     /**
      * Propriétaire déjà vu dans le fichier ou déjà connu de l'agence : même téléphone ou même
      * e-mail (R-QDD-02), à moins que les deux noms soient donnés et différents. Une fiche
-     * confidentielle n'est jamais proposée.
+     * confidentielle n'est jamais proposée. Une fiche déjà connue est seulement proposée : la
+     * simulation la liste, et l'import ne la rattache que si l'agent a coché la ligne pour cette
+     * même fiche (EX-QDD-013, EX-CRM-003) ; sinon la ligne reçoit un nouveau propriétaire.
      */
     private OwnerChoice owner(
             String orgId,
             ParsedRow parsed,
             int line,
             Map<String, OwnerChoice> ownersInFile,
-            ImportRun run) {
+            ImportRun run,
+            Map<Integer, Long> linkOwners,
+            List<ImportReport.OwnerProposal> proposals) {
         String rowName = ListingImportField.normalize(parsed.owner.getLeadName());
         for (String k : ownerKeys(parsed)) {
             OwnerChoice seen = ownersInFile.get(k + "|" + rowName);
@@ -392,12 +422,31 @@ public class ListingImportService {
         for (ContactEntity c : same) {
             String known = ListingImportField.normalize(c.getDisplayName());
             if (name.isEmpty() || known.isEmpty() || name.equals(known)) {
+                String who = c.getDisplayName() == null ? "sans nom" : c.getDisplayName();
+                if (!run.apply) {
+                    proposals.add(new ImportReport.OwnerProposal(line, c.getId(), who));
+                    return new OwnerChoice(
+                            null,
+                            null,
+                            "Propriétaire déjà connu ("
+                                    + who
+                                    + ") : cochez la ligne pour"
+                                    + " le rattacher à sa fiche, sinon un nouveau propriétaire"
+                                    + " est créé.");
+                }
+                if (c.getId().equals(linkOwners.get(line))) {
+                    return new OwnerChoice(
+                            c.getId(),
+                            null,
+                            "Propriétaire déjà connu (" + who + ") : rattaché à sa fiche.");
+                }
                 return new OwnerChoice(
-                        c.getId(),
+                        null,
                         null,
                         "Propriétaire déjà connu ("
-                                + (c.getDisplayName() == null ? "sans nom" : c.getDisplayName())
-                                + ") : rattaché à sa fiche.");
+                                + who
+                                + ") non coché : nouveau"
+                                + " propriétaire.");
             }
         }
         if (!same.isEmpty()) {

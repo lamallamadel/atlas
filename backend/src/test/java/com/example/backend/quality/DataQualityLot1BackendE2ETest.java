@@ -478,17 +478,23 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                 multipart("/api/v1/annonces/import/simulate")
                         .file(file("a.csv", csv.getBytes(StandardCharsets.UTF_8)))
                         .param("mapping", mapping);
+        // Rachid est connu : la simulation le propose (ligne 5) sans le compter, l'agent coche.
         mockMvc.perform(request.header(TENANT_HEADER, A).with(asUser(A, "agent-" + A, "AGENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(4))
                 .andExpect(jsonPath("$.ownersCreated").value(1))
-                .andExpect(jsonPath("$.ownersLinked").value(2));
+                .andExpect(jsonPath("$.ownersLinked").value(1))
+                .andExpect(jsonPath("$.ownerProposals.length()").value(1))
+                .andExpect(jsonPath("$.ownerProposals[0].row").value(5))
+                .andExpect(jsonPath("$.ownerProposals[0].contactId").value(known))
+                .andExpect(jsonPath("$.ownerProposals[0].name").value("Rachid Connu"));
         assertThat(count("SELECT COUNT(*) FROM annonce WHERE org_id = ?", A)).isZero();
 
         mockMvc.perform(
                         multipart("/api/v1/annonces/import")
                                 .file(file("a.csv", csv.getBytes(StandardCharsets.UTF_8)))
                                 .param("mapping", mapping)
+                                .param("linkOwners", "{\"5\":" + known + "}")
                                 .header(TENANT_HEADER, A)
                                 .with(asUser(A, "agent-" + A, "AGENT")))
                 .andExpect(status().isOk())
@@ -515,6 +521,51 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                                 known))
                 .as("une fiche connue garde son origine")
                 .isNull();
+    }
+
+    @Test
+    void ca012_aKnownOwnerIsNeverLinkedWithoutTheAgentsTick() throws Exception {
+        com.example.backend.people.ContactEntity rachid =
+                new com.example.backend.people.ContactEntity();
+        rachid.setOrgId(A);
+        rachid.setDisplayName("Rachid Connu");
+        rachid.setPhone("+212661000801");
+        Long known = contacts.save(rachid).getId();
+        com.example.backend.people.ContactEntity other =
+                new com.example.backend.people.ContactEntity();
+        other.setOrgId(A);
+        other.setDisplayName("Autre Personne");
+        other.setPhone("+212661000899");
+        Long elsewhere = contacts.save(other).getId();
+        entityManager.flush();
+        String csv =
+                "Titre;Transaction;Ville;Propriétaire;Tél. propriétaire\n"
+                        + "Villa A;Vente;Rabat;Rachid Connu;0661000801\n"
+                        + "Villa B;Vente;Rabat;Rachid Connu;0661000801\n";
+        String mapping = "{\"TITLE\":0,\"TYPE\":1,\"CITY\":2,\"OWNER_NAME\":3,\"OWNER_PHONE\":4}";
+
+        // Rien de coché, ou une fiche qui n'est pas celle proposée : un nouveau propriétaire,
+        // repris par la ligne suivante du même fichier.
+        mockMvc.perform(
+                        multipart("/api/v1/annonces/import")
+                                .file(file("a.csv", csv.getBytes(StandardCharsets.UTF_8)))
+                                .param("mapping", mapping)
+                                .param("linkOwners", "{\"2\":" + elsewhere + "}")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "agent-" + A, "AGENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2))
+                .andExpect(jsonPath("$.ownersCreated").value(1))
+                .andExpect(jsonPath("$.ownersLinked").value(1));
+        assertThat(count("SELECT COUNT(*) FROM contact WHERE org_id = ?", A)).isEqualTo(3);
+        assertThat(
+                        count(
+                                "SELECT COUNT(*) FROM dossier WHERE org_id = ? AND contact_id IN"
+                                        + " (?, ?)",
+                                A,
+                                known,
+                                elsewhere))
+                .isZero();
     }
 
     // ── EX-QDD-030 et 031 : preuve de consentement ──────────────────────────────────────────

@@ -76,6 +76,15 @@ final class ImportRun {
             Integer ownersCreated,
             Integer ownersLinked,
             Long importJobId) {
+        return report(expected, ownersCreated, ownersLinked, List.of(), importJobId);
+    }
+
+    ImportReport report(
+            Map<Integer, ImportOutcome> expected,
+            Integer ownersCreated,
+            Integer ownersLinked,
+            List<ImportReport.OwnerProposal> ownerProposals,
+            Long importJobId) {
         List<Changed> changed = new ArrayList<>();
         if (expected != null && !expected.isEmpty()) {
             for (Line l : lines) {
@@ -101,6 +110,7 @@ final class ImportRun {
                 changed,
                 ownersCreated,
                 ownersLinked,
+                List.copyOf(ownerProposals),
                 importJobId);
     }
 }

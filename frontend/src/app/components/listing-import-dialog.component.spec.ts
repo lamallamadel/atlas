@@ -129,12 +129,33 @@ describe('ListingImportDialogComponent', () => {
     expect(api.run).not.toHaveBeenCalled();
 
     component.startImport();
-    expect(api.run).toHaveBeenCalledWith(file, 'listings', expect.objectContaining({ duplicates: 'COMPLETE' }), component.simulation);
+    expect(api.run).toHaveBeenCalledWith(file, 'listings', expect.objectContaining({ duplicates: 'COMPLETE' }), component.simulation, []);
     fixture.detectChanges();
     expect(component.step).toBe('result');
     expect(text(fixture.nativeElement)).toContain('1 complétées');
     component.close();
     expect(close).toHaveBeenCalledWith(report(false));
+  });
+
+  it('propose les propriétaires déjà connus sans rien cocher, et ne rattache que ceux cochés (EX-QDD-013)', () => {
+    const proposals = [{ row: 3, contactId: 41, name: 'Rachid Connu' }, { row: 5, contactId: 42, name: 'Salma Connue' }];
+    api.simulate.mockReturnValue(of(report(true, { ownerProposals: proposals })));
+    const file = new File(['x'], 'annonces.xlsx');
+    component.choose(file);
+    component.defaultType = 'SALE';
+    component.simulate();
+    fixture.detectChanges();
+    const body = text(fixture.nativeElement);
+    expect(body).toContain('Propriétaires déjà connus de l\'agence');
+    expect(body).toContain('Ligne 3 : Rachid Connu');
+    expect(body).toContain('Sans coche, un nouveau propriétaire est créé.');
+    expect(component.linkedRows.size).toBe(0);
+
+    component.toggleOwner(5, true);
+    component.toggleOwner(3, true);
+    component.toggleOwner(3, false);
+    component.startImport();
+    expect(api.run).toHaveBeenCalledWith(file, 'listings', expect.anything(), component.simulation, [proposals[1]]);
   });
 
   it('dit quelles lignes ont changé de case depuis la simulation (R-QDD-04)', () => {

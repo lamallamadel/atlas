@@ -10,7 +10,8 @@ import java.util.List;
  * importJobId} nul). {@code changed} liste les lignes dont le sort diffère de la simulation envoyée
  * avec l'import (R-QDD-04). {@code errors} et {@code warnings} gardent le détail par colonne. Pour
  * les annonces, {@code ownersCreated} et {@code ownersLinked} comptent les propriétaires créés et
- * ceux déjà connus rattachés (EX-QDD-013).
+ * ceux rattachés, et {@code ownerProposals} liste les propriétaires déjà connus que la simulation
+ * propose : l'agent coche ceux à rattacher, Atlas ne rattache jamais seul (EX-QDD-013, EX-CRM-003).
  */
 public record ImportReport(
         String kind,
@@ -28,10 +29,14 @@ public record ImportReport(
         List<Changed> changed,
         Integer ownersCreated,
         Integer ownersLinked,
+        List<OwnerProposal> ownerProposals,
         Long importJobId) {
 
     /** Une ligne du fichier : numéro de ligne du tableur, sort et raison. */
     public record Line(int row, ImportOutcome outcome, String reason) {}
+
+    /** Propriétaire déjà connu trouvé pour une ligne, à rattacher seulement si l'agent le coche. */
+    public record OwnerProposal(int row, Long contactId, String name) {}
 
     /** Ligne passée d'une case à l'autre entre la simulation et l'import. */
     public record Changed(int row, ImportOutcome expected, ImportOutcome actual) {}

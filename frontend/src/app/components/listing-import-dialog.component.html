@@ -127,6 +127,16 @@
         <div class="lid-stack" data-testid="lid-simulation">
           <p class="lid-intro">Simulation sur {{ simulation.totalRows }} ligne(s) : rien n'est encore écrit.</p>
           <ng-container *ngTemplateOutlet="counters; context: { $implicit: simulation }"></ng-container>
+          @if (simulation.ownerProposals?.length) {
+            <fieldset class="lid-fieldset" data-testid="lid-owner-proposals">
+              <legend class="lid-strong">Propriétaires déjà connus de l'agence</legend>
+              <p class="lid-faint">Cochez ceux à rattacher à leur fiche. Sans coche, un nouveau propriétaire est créé.</p>
+              @for (o of simulation.ownerProposals; track o.row) {
+                <ds-checkbox [label]="'Ligne ' + o.row + ' : ' + o.name" [checked]="linkedRows.has(o.row)"
+                  (checkedChange)="toggleOwner(o.row, $event)"></ds-checkbox>
+              }
+            </fieldset>
+          }
           <ng-container *ngTemplateOutlet="lines; context: { $implicit: simulation }"></ng-container>
           @if (!canImport()) {
             <p class="lid-faint">Aucune ligne ne serait créée ni complétée : corrigez le fichier ou la correspondance.</p>

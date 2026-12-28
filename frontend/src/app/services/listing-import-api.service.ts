@@ -66,7 +66,16 @@ export interface ImportReport {
   changed: { row: number; expected: ImportOutcome; actual: ImportOutcome }[];
   ownersCreated: number | null;
   ownersLinked: number | null;
+  /** Annonces : propriétaires déjà connus que la simulation propose ; rattachés seulement si l'agent coche la ligne (EX-QDD-013). */
+  ownerProposals?: OwnerProposal[];
   importJobId: number | null;
+}
+
+/** Propriétaire déjà connu trouvé pour une ligne du fichier d'annonces. */
+export interface OwnerProposal {
+  row: number;
+  contactId: number;
+  name: string;
 }
 
 /** Bilan rendu par la fenêtre d'import à qui l'a ouverte. */
@@ -116,12 +125,19 @@ export class ListingImportApiService {
   }
 
   /** `expected` : sort de chaque ligne annoncé par la simulation, pour que le bilan dise ce qui a changé. */
-  run(file: File, kind: ImportKind, options: ImportOptions, expected?: ImportReport | null): Observable<ImportReport> {
+  /** `linkOwners` : propositions cochées par l'agent ; les autres lignes reçoivent un nouveau propriétaire. */
+  run(file: File, kind: ImportKind, options: ImportOptions, expected?: ImportReport | null,
+      linkOwners: OwnerProposal[] = []): Observable<ImportReport> {
     const form = this.form(file, kind, options);
     if (expected) {
       const byRow: Record<string, ImportOutcome> = {};
       for (const l of expected.lines) byRow[String(l.row)] = l.outcome;
       form.append('expected', JSON.stringify(byRow));
+    }
+    if (kind === 'listings' && linkOwners.length) {
+      const byRow: Record<string, number> = {};
+      for (const o of linkOwners) byRow[String(o.row)] = o.contactId;
+      form.append('linkOwners', JSON.stringify(byRow));
     }
     return this.http.post<ImportReport>(URLS[kind], form);
   }

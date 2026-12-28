@@ -8,6 +8,7 @@ import {
   DsIconComponent,
   DsRadioGroupComponent,
   DsRadioOption,
+  DsCheckboxComponent,
   DsSelectComponent,
   DsSelectOption,
   DsProgressBarComponent,
@@ -76,6 +77,7 @@ const TEXTS: Record<ImportKind, { title: string; intro: string; item: string; ru
     DsButtonComponent,
     DsIconComponent,
     DsRadioGroupComponent,
+    DsCheckboxComponent,
     DsSelectComponent,
     DsProgressBarComponent,
     DsDialogHeaderComponent,
@@ -101,6 +103,8 @@ export class ListingImportDialogComponent {
   file: File | null = null;
   preview: ListingImportPreview | null = null;
   simulation: ImportReport | null = null;
+  /** Lignes dont l'agent a coché le propriétaire déjà connu ; rien n'est coché d'office (EX-CRM-003). */
+  linkedRows = new Set<number>();
   result: ImportReport | null = null;
   busy = false;
   /** Champ choisi pour chaque colonne (index de colonne → clé de champ, '' = ignorée). */
@@ -275,6 +279,7 @@ export class ListingImportDialogComponent {
       next: report => {
         this.busy = false;
         this.simulation = report;
+        this.linkedRows = new Set<number>();
       },
       error: err => {
         this.busy = false;
@@ -291,7 +296,8 @@ export class ListingImportDialogComponent {
   startImport(): void {
     if (!this.file || !this.canImport()) return;
     this.busy = true;
-    this.api.run(this.file, this.kind, this.options(), this.simulation).subscribe({
+    const linked = (this.simulation?.ownerProposals ?? []).filter(o => this.linkedRows.has(o.row));
+    this.api.run(this.file, this.kind, this.options(), this.simulation, linked).subscribe({
       next: report => {
         this.busy = false;
         this.result = report;
@@ -301,6 +307,11 @@ export class ListingImportDialogComponent {
         this.toast.error(errorDetail(err, "L'import n'a pas abouti. Rien n'a été enregistré."));
       }
     });
+  }
+
+  toggleOwner(row: number, checked: boolean): void {
+    if (checked) this.linkedRows.add(row);
+    else this.linkedRows.delete(row);
   }
 
   /** Retour à la correspondance, pour corriger avant de simuler de nouveau. */

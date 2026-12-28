@@ -74,14 +74,18 @@ public class ListingImportController {
                     "mapping : objet JSON champ → index de colonne, par exemple"
                             + " {\"TITLE\":0,\"CITY\":2}. defaultType : SALE ou RENT si aucune"
                             + " colonne Transaction. expected : sort de chaque ligne annoncé par la"
-                            + " simulation, pour dire au bilan quelles lignes ont changé.")
+                            + " simulation, pour dire au bilan quelles lignes ont changé. linkOwners"
+                            + " : objet JSON ligne → fiche du propriétaire déjà connu que l'agent a"
+                            + " coché dans la simulation, par exemple {\"3\":42} ; une ligne non"
+                            + " cochée reçoit un nouveau propriétaire.")
     public ResponseEntity<ImportReport> importListings(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "sheet", required = false) String sheet,
             @RequestParam("mapping") String mapping,
             @RequestParam(value = "defaultType", required = false) String defaultType,
             @RequestParam(value = "duplicates", required = false) String duplicates,
-            @RequestParam(value = "expected", required = false) String expected) {
+            @RequestParam(value = "expected", required = false) String expected,
+            @RequestParam(value = "linkOwners", required = false) String linkOwners) {
         return ResponseEntity.ok(
                 service.importListings(
                         file.getOriginalFilename(),
@@ -90,7 +94,22 @@ public class ListingImportController {
                         mapping(mapping),
                         defaultType(defaultType),
                         duplicates(duplicates),
-                        ImportJobs.expectedOf(expected)));
+                        ImportJobs.expectedOf(expected),
+                        linkOwners(linkOwners)));
+    }
+
+    /** Lignes cochées → fiche proposée : { "3": 42 }. Vide si rien n'est coché. */
+    static Map<Integer, Long> linkOwners(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            Map<Integer, Long> raw =
+                    JSON.readValue(json, new TypeReference<Map<Integer, Long>>() {});
+            return raw == null ? Map.of() : raw;
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalArgumentException("Liste des propriétaires à rattacher illisible.");
+        }
     }
 
     /** Correspondance { CHAMP: index de colonne } envoyée par l'écran, sans contrôle du champ. */
