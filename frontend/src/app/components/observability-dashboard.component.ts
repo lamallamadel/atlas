@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, AfterViewInit, NgZone, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, NgZone, inject, Injector, afterNextRender } from '@angular/core';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { ReportingApiService, ObservabilityMetrics } from '../services/reporting-api.service';
 import { interval, Subject, EMPTY } from 'rxjs';
@@ -46,6 +46,7 @@ interface TimeSeriesPoint {
 })
 export class ObservabilityDashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   private readonly overlay = inject(Overlay);
+  private readonly injector = inject(Injector);
 
   /** Menu export CSV/JSON (remplace `mat-menu`). */
   exportMenuOpen = false;
@@ -308,7 +309,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
             this.channelNames = Object.keys(metrics.queueMetrics.queueDepthByChannel);
             this.lastUpdated = new Date();
             this.addToHistory(metrics);
-            this.updateAllCharts();
+            this.drawChartsAfterRender();
             this.error = null;
           }
         }
@@ -334,14 +335,15 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     this.error = null;
 
     this.reportingService.getObservabilityMetrics(this.dateFrom, this.dateTo)
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (metrics) => {
           this.metrics = metrics;
           this.channelNames = Object.keys(metrics.queueMetrics.queueDepthByChannel);
           this.lastUpdated = new Date();
           this.addToHistory(metrics);
-          this.updateAllCharts();
           this.loading = false;
+          this.drawChartsAfterRender();
         },
         error: (err) => {
           this.error = 'Failed to load metrics: ' + err.message;
@@ -388,6 +390,11 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
           this.error = 'Failed to export metrics: ' + err.message;
         }
       });
+  }
+
+  /** Les graphiques n'ont leur place dans la page qu'une fois les chiffres affichés. */
+  private drawChartsAfterRender(): void {
+    afterNextRender(() => this.updateAllCharts(), { injector: this.injector });
   }
 
   private updateAllCharts(): void {

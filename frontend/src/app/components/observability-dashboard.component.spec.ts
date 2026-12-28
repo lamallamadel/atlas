@@ -4,7 +4,7 @@ import { ReportingApiService } from '../services/reporting-api.service';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { FormsModule } from '@angular/forms';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import {
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
@@ -279,6 +279,33 @@ describe('ObservabilityDashboardComponent', () => {
     }
 
     expect(component['queueDepthHistory'].length).toBe(maxHistoryPoints);
+  });
+
+  it('dessine les graphiques dès les premiers chiffres, et de nouveau après « Actualiser »', async () => {
+    const drawn: string[] = [];
+    const priv = component as unknown as { loadChartJs: () => Promise<void>; ChartClass: unknown };
+    vi.spyOn(priv, 'loadChartJs').mockImplementation(async () => {
+      priv.ChartClass = class {
+        constructor(canvas: HTMLCanvasElement) { if (canvas.isConnected) drawn.push(canvas.id); }
+        // eslint-disable-next-line @typescript-eslint/no-empty-function
+        destroy(): void {}
+      };
+    });
+    const answer = new Subject<unknown>();
+    reportingService.getObservabilityMetrics.mockReturnValue(answer);
+    fixture.detectChanges();
+    await new Promise(r => setTimeout(r, 150));
+
+    answer.next(createMockMetrics());
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(new Set(drawn).size).toBe(6));
+
+    drawn.length = 0;
+    component.loadMetrics();
+    fixture.detectChanges();
+    answer.next(createMockMetrics());
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(new Set(drawn).size).toBe(6));
   });
 
   it('should cleanup on destroy', () => {

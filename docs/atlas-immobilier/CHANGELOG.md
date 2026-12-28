@@ -1,9 +1,17 @@
+# Changelog — six-petits-defauts-2026-12-28
+
+- **Photos et documents** : rangés dans le volume Docker `backend_storage` (local et serveur). Avant, ils partaient avec le conteneur à chaque recréation du backend.
+- Une photo ou un document dont le fichier manque répond 404, sans dire son chemin, au lieu de 500.
+- *Suivi des envois* : graphiques dessinés dès les premiers chiffres (et non 30 s plus tard) et de nouveau après « Actualiser ».
+- Graphiques en thème sombre : couleurs du thème sombre, lues sur `<body>`.
+- `npm run build-storybook` marche de nouveau : Compodoc ne dessine plus le graphe des routes.
+- Pages légales : bordure du brouillon aux couleurs du design system.
+
 # Changelog — dependances-2026-12-28
 
 - **Frontend** : Angular 21.2.28, Storybook 10.6, Vitest 4.1.12 et les outils de développement à jour. `angular-oauth2-oidc` 21 (connexion) et `ng2-charts` 10 (*Rapports*, chargé avec l'écran et non plus au démarrage du site).
 - `@angular/build`, `@angular/cli` et `@angular-devkit/build-angular` restent en 21.2.9 : en 21.2.34, `ng test` ne rend toujours pas la main. Leurs composants sont relevés par `overrides` dans `frontend/package.json`.
 - **Dependabot** : une seule PR de sécurité par partie du projet. Capacitor attend le projet mobile (Node 24) ; la connexion et les graphiques attendent Angular 22.
-- `npm run build-storybook` s'arrête sur Compodoc, comme avant ces mises à jour ; `ng run frontend:build-storybook --compodoc=false` marche.
 
 # Changelog — parrainage-lancement-2026-12-28
 

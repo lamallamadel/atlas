@@ -275,7 +275,8 @@
               "-e",
               "json",
               "-d",
-              "."
+              ".",
+              "--disableRoutesGraph"
             ],
             "port": 6006
           }
@@ -290,7 +291,8 @@
               "-e",
               "json",
               "-d",
-              "."
+              ".",
+              "--disableRoutesGraph"
             ],
             "outputDir": "storybook-static"
           }

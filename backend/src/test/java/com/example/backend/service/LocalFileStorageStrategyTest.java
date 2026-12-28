@@ -3,6 +3,7 @@ package com.example.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityNotFoundException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -39,6 +40,13 @@ class LocalFileStorageStrategyTest {
         }
         storage.delete(path);
         assertThat(storage.exists(path)).isFalse();
+    }
+
+    @Test
+    void aMissingFileIsNotFoundAndItsPathIsNotTold() {
+        assertThatThrownBy(() -> storage.retrieve("ORG-1/annonces/7/media/perdu.jpg"))
+                .isInstanceOf(EntityNotFoundException.class)
+                .hasMessage("Fichier introuvable");
     }
 
     @Test
