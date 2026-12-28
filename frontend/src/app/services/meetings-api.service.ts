@@ -8,6 +8,7 @@ export const MEETING_FEATURE = 'module.meeting';
 export type MeetingStatus = 'PLANNED' | 'LIVE' | 'ENDED' | 'CANCELLED';
 export type MeetingReply = 'PENDING' | 'ACCEPTED' | 'DECLINED';
 export type MeetingLinkKind = 'ANNONCE' | 'DOSSIER';
+export type MeetingAttendance = 'PRESENT' | 'EXCUSED' | 'ABSENT';
 export type AbsenceReason = 'LEAVE' | 'TRAINING' | 'OTHER';
 
 export interface MeetingSummary {
@@ -38,7 +39,33 @@ export interface MeetingParticipant {
   userId: string;
   name: string;
   reply: MeetingReply;
+  /** `null` : personne n'est entré dans une salle, rien n'est déduit. */
+  attendance: MeetingAttendance | null;
 }
+
+export interface MeetingAgendaPoint {
+  id: number;
+  title: string;
+  done: boolean;
+}
+
+export interface MeetingDecision {
+  id: number;
+  text: string;
+}
+
+export interface MeetingAction {
+  id: number;
+  title: string;
+  assigneeId: string;
+  assigneeName: string;
+  dueDate: string;
+  /** Devenue une tâche : ne se retire plus d'ici. */
+  sent: boolean;
+  taskId: number | null;
+}
+
+export type MeetingActionRequest = Pick<MeetingAction, 'title' | 'assigneeId' | 'dueDate'>;
 
 export interface MeetingLink {
   kind: MeetingLinkKind;
@@ -50,8 +77,11 @@ export interface MeetingLink {
 export interface MeetingView {
   meeting: MeetingSummary;
   participants: MeetingParticipant[];
-  agenda: { id: number; title: string; done: boolean }[];
+  agenda: MeetingAgendaPoint[];
+  decisions: MeetingDecision[];
+  actions: MeetingAction[];
   link: MeetingLink | null;
+  canNote: boolean;
   videoReady: boolean;
 }
 
@@ -131,6 +161,31 @@ export class MeetingsApiService {
 
   reply(id: number, reply: MeetingReply): Observable<MeetingView> {
     return this.http.put<MeetingView>(`${this.meetings}/${id}/reply`, { reply }, silent());
+  }
+
+  setDone(id: number, itemId: number, done: boolean): Observable<MeetingAgendaPoint> {
+    return this.http.put<MeetingAgendaPoint>(`${this.meetings}/${id}/agenda/${itemId}`, { done }, silent());
+  }
+
+  addDecision(id: number, text: string): Observable<MeetingDecision> {
+    return this.http.post<MeetingDecision>(`${this.meetings}/${id}/decisions`, { text }, silent());
+  }
+
+  removeDecision(id: number, decisionId: number): Observable<void> {
+    return this.http.delete<void>(`${this.meetings}/${id}/decisions/${decisionId}`, silent());
+  }
+
+  addAction(id: number, request: MeetingActionRequest): Observable<MeetingAction> {
+    return this.http.post<MeetingAction>(`${this.meetings}/${id}/actions`, request, silent());
+  }
+
+  removeAction(id: number, actionId: number): Observable<void> {
+    return this.http.delete<void>(`${this.meetings}/${id}/actions/${actionId}`, silent());
+  }
+
+  /** Une tâche par action pas encore envoyée. */
+  sendTasks(id: number): Observable<{ created: number }> {
+    return this.http.post<{ created: number }>(`${this.meetings}/${id}/actions/tasks`, null, silent());
   }
 
   /** `except` : la réunion qu'on modifie, qui ne se gêne pas elle-même. */

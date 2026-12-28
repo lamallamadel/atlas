@@ -12,7 +12,7 @@ import { AuthService } from '../../services/auth.service';
 import { FeatureService } from '../../services/feature.service';
 import { Absence, MEETING_FEATURE, MeetingPage, MeetingsApiService } from '../../services/meetings-api.service';
 import { localIso } from '../../utils/agenda';
-import { ABSENCE_REASONS, MODULE_OFF, NO_VIDEO, absenceDates, meetingBadge, meetingDay, meetingInfo, meetingMessage } from '../../utils/meeting-view';
+import { ABSENCE_REASONS, MODULE_OFF, NO_VIDEO, absenceDates, meetingBadge, meetingDay, meetingInfo, meetingMessage, meetingReported } from '../../utils/meeting-view';
 import { AbsenceDialogComponent } from './absence-dialog.component';
 import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
 
@@ -90,6 +90,7 @@ const TABS: { value: Tab; label: string }[] = [
                       <div class="rn-head"><h2 class="rn-title"><a [routerLink]="['/pro/reunions', m.id]">{{ m.title }}</a></h2>@if (badge(m); as b) { <ds-badge [status]="b.status">{{ b.label }}</ds-badge> }</div>
                       <p class="pro-muted">{{ info(m, me) }}</p>
                     </div>
+                    @if (reported(m)) { <a class="rn-report" [routerLink]="['/pro/reunions', m.id, 'compte-rendu']" [attr.aria-label]="'Compte rendu : ' + m.title">Compte rendu</a> }
                   </li>
                 }
               </ul>
@@ -124,6 +125,7 @@ const TABS: { value: Tab; label: string }[] = [
     .rn-time { display: grid; gap: 2px; width: 104px; }
     .rn-main { flex: 1 1 200px; min-width: 0; }
     .rn-main p { margin: 4px 0 0; }
+    .rn-report { padding: 0; color: var(--ds-marine); }
     .rn-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
   `],
 })
@@ -155,6 +157,7 @@ export class ReunionsComponent {
   readonly day = meetingDay;
   readonly info = meetingInfo;
   readonly badge = meetingBadge;
+  readonly reported = meetingReported;
 
   constructor() {
     this.features.load();

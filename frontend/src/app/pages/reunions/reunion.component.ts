@@ -11,7 +11,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { AuthService } from '../../services/auth.service';
 import { FeatureService } from '../../services/feature.service';
 import { MEETING_FEATURE, MeetingReply, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
-import { MODULE_OFF, NO_VIDEO, REPLIES, meetingBadge, meetingDay, meetingInfo, meetingMessage } from '../../utils/meeting-view';
+import { MODULE_OFF, NO_VIDEO, REPLIES, meetingBadge, meetingDay, meetingInfo, meetingMessage, meetingReported } from '../../utils/meeting-view';
 import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
 
 /** Une réunion : ordre du jour, réponses, et ce que la personne connectée peut y faire. */
@@ -45,11 +45,12 @@ import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
         @if (v.meeting.status === 'CANCELLED') {
           <p class="ru-note" role="status">Cette réunion est annulée. Le créneau de chacun est libéré.</p>
         } @else if (v.meeting.status === 'ENDED') {
-          <p class="ru-note" role="status">Cette réunion est terminée. Elle ne se modifie plus.</p>
+          <p class="ru-note" role="status">Cette réunion est terminée. Seul son compte rendu se complète encore. <a class="ru-link" [routerLink]="['/pro/reunions', v.meeting.id, 'compte-rendu']">Ouvrir le compte rendu</a></p>
         } @else {
           <div class="ru-state">
             @if (badge(v.meeting); as b) { <ds-badge [status]="b.status">{{ b.label }}</ds-badge> }
             @if (!v.videoReady) { <span class="pro-muted">{{ noVideo }}</span> }
+            @if (reported(v.meeting)) { <a class="ru-link" [routerLink]="['/pro/reunions', v.meeting.id, 'compte-rendu']">Ouvrir le compte rendu</a> }
           </div>
         }
 
@@ -134,6 +135,7 @@ export class ReunionComponent {
   readonly noVideo = NO_VIDEO;
   readonly replies = REPLIES;
   readonly badge = meetingBadge;
+  readonly reported = meetingReported;
 
   constructor() {
     this.features.load();

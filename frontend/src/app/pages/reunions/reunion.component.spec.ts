@@ -87,6 +87,14 @@ describe('ReunionComponent', () => {
     expect(names()).toEqual([]);
   });
 
+  it.each([
+    ['ENDED', '2026-01-07T09:30:00', true], ['LIVE', '2026-01-07T09:30:00', true], ['PLANNED', '2026-01-07T09:30:00', true],
+    ['PLANNED', '2030-01-07T09:30:00', false], ['CANCELLED', '2026-01-07T09:30:00', false],
+  ])('%s du %s : lien vers le compte rendu %s', (status, startTime, shown) => {
+    open(view({ status, startTime }));
+    expect(!!el().querySelector('a[href="/pro/reunions/7/compte-rendu"]')).toBe(shown);
+  });
+
   it('un refus reste lisible à l’écran', () => {
     open(view());
     click('Accepter');

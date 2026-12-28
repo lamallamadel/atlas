@@ -102,6 +102,15 @@ describe('ReunionsComponent', () => {
     expect(text()).toContain('Réunion 9');
   });
 
+  it('« Passées » ouvre le compte rendu, sauf celui d’une réunion annulée', () => {
+    open('passees');
+    list().flush(page([{ ...meeting(1), status: 'ENDED' }, { ...meeting(2), status: 'CANCELLED' }] as never));
+    f.detectChanges();
+    const links = [...el().querySelectorAll('a[href$="/compte-rendu"]')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/pro/reunions/1/compte-rendu']);
+    expect(links[0].getAttribute('aria-label')).toBe('Compte rendu : Réunion 1');
+  });
+
   it('change de page dans l’adresse', () => {
     open();
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
