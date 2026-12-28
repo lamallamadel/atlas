@@ -78,6 +78,11 @@
   &__drop-zone {
     flex: 1;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    /* La colonne défile à la souris, au doigt et au clavier, sans barre visible. */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    &::-webkit-scrollbar { display: none; }
     padding: 10px;
     display: flex;
     flex-direction: column;
