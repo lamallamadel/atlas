@@ -30,6 +30,27 @@ describe('contact sans dossier', () => {
     expect(sent.dossierId).toBeUndefined();
   });
 
+  it('passe à une autre personne sans garder ses accords ni sa réponse en cours', () => {
+    const f = TestBed.createComponent(ContactConsentsComponent);
+    f.componentRef.setInput('contactId', 3);
+    f.detectChanges();
+    const c = { orgId: 'A', channel: 'WHATSAPP', consentType: 'TRANSACTIONNEL', createdAt: '', updatedAt: '2026-12-26T10:00:00', dossierId: null };
+    http.expectOne((r) => r.params.get('contactId') === '3').flush([{ ...c, id: 1, status: 'GRANTED' }]);
+    const cmp = f.componentInstance;
+    cmp.open.set(true);
+    cmp.form.status = 'DENIED' as never;
+    f.componentRef.setInput('contactId', 4);
+    f.detectChanges();
+    // Rien de la première personne : ni ses accords, ni le formulaire ouvert, ni la réponse saisie.
+    expect(cmp.consents()).toBeNull();
+    expect(cmp.open()).toBe(false);
+    expect(cmp.form.status).toBe('GRANTED');
+    http.expectOne((r) => r.params.get('contactId') === '4').flush([]);
+    expect(cmp.consents()).toEqual([]);
+    cmp.save();
+    expect(http.expectOne({ method: 'POST', url: '/api/v1/consentements' }).request.body.contactId).toBe(4);
+  });
+
   it('prépare un mois de gestion sur le compte', () => {
     const f = TestBed.createComponent(ManagementFeesComponent);
     f.componentRef.setInput('account', { id: 5, kind: 'MANAGEMENT', status: 'ACTIVE', dossierId: 9, openedAt: '', closedAt: null, closeReason: null, next: [] });
