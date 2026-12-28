@@ -474,7 +474,8 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
         json(
                         admin(put("/api/v1/admin/properties/" + propertyId + "/verification")),
                         Map.of("verified", true))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orgId").value(OWNER));
         json(
                         admin(put("/api/v1/admin/owners/" + OWNER + "/verification")),
                         Map.of("verified", true))

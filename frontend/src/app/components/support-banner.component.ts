@@ -2,9 +2,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { HttpErrorResponse } from '@angular/common/http';
 import { DsButtonComponent, DsIconComponent } from '../design-system';
 import { PlatformApiService } from '../services/platform-api.service';
-import { PAGE_LOADER, agencySheetUrl, clearSupport, supportSession } from '../services/support-access';
+import { AuthService } from '../services/auth.service';
+import { PAGE_LOADER, SupportAccessView, agencySheetUrl, clearSupport, startSupport, supportSession } from '../services/support-access';
 
-/** Bandeau de l'accès support : quelle agence, jusqu'à quand, et comment en sortir (SF-26). */
+/**
+ * Bandeau de l'accès support : quelle agence, jusqu'à quand, et comment en sortir (SF-26).
+ * L'onglet fermé, l'accès reste ouvert côté serveur : le bandeau propose de le reprendre ou de le fermer.
+ */
 @Component({
   selector: 'app-support-banner',
   standalone: true,
@@ -17,6 +21,14 @@ import { PAGE_LOADER, agencySheetUrl, clearSupport, supportSession } from '../se
         <p class="spb__text"><strong>Accès support : {{ s.agencyName }}</strong>, en lecture seule jusqu’à {{ time(s.endsAt) }}. L’ouverture est inscrite au journal.
           @if (failed()) { <span role="alert"> L’accès n’a pas pu être fermé. Vérifiez la connexion, puis recommencez.</span> }</p>
         <ds-button variant="ghost" size="sm" [loading]="busy()" [disabled]="busy()" (dsClick)="quit()">Quitter l’agence</ds-button>
+      </div>
+    } @else if (left(); as a) {
+      <div class="spb" role="region" aria-label="Accès support encore ouvert">
+        <ds-icon name="eye" [size]="16" aria-hidden="true"></ds-icon>
+        <p class="spb__text"><strong>Accès support encore ouvert : {{ a.agencyName }}</strong>. Vous l’avez quitté sans le fermer.
+          @if (failed()) { <span role="alert"> L’accès n’a pas pu être fermé. Vérifiez la connexion, puis recommencez.</span> }</p>
+        <ds-button variant="ghost" size="sm" [disabled]="busy()" (dsClick)="resume(a)">Reprendre l’accès</ds-button>
+        <ds-button variant="ghost" size="sm" [loading]="busy()" [disabled]="busy()" (dsClick)="quit()">Fermer l’accès</ds-button>
       </div>
     }
   `,
@@ -32,12 +44,17 @@ export class SupportBannerComponent {
   private readonly api = inject(PlatformApiService);
   private readonly load = inject(PAGE_LOADER);
   readonly session = supportSession;
+  /** Accès ouvert sur le serveur, inconnu de cet onglet. */
+  readonly left = signal<SupportAccessView | null>(null);
   readonly busy = signal(false);
   readonly failed = signal(false);
 
   constructor() {
     const s = supportSession();
-    if (!s) return;
+    if (!s) {
+      if (inject(AuthService).hasRole('SUPER_ADMIN')) this.api.currentSupport().subscribe({ next: (a) => this.left.set(a), error: () => undefined });
+      return;
+    }
     const timer = setTimeout(() => this.leave(true), Math.max(0, s.endsAt - Date.now()));
     inject(DestroyRef).onDestroy(() => clearTimeout(timer));
   }
@@ -56,13 +73,19 @@ export class SupportBannerComponent {
     });
   }
 
+  resume(access: SupportAccessView): void {
+    startSupport(access);
+    this.load('/pro/dashboard');
+  }
+
   time(ms: number): string {
     return new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   }
 
   private leave(expired: boolean): void {
-    const orgId = supportSession()?.orgId;
+    const orgId = supportSession()?.orgId ?? this.left()?.orgId;
     clearSupport();
+    this.left.set(null);
     if (orgId) this.load(agencySheetUrl(orgId, expired));
   }
 }

@@ -80,11 +80,19 @@ public class AdminAgencyVerificationController {
     }
 
     @PutMapping("/properties/{id}/verification")
-    @PlatformAction(value = "PROPERTY_VERIFICATION", target = "#id + ':' + #body?.verified()")
+    @PlatformAction(
+            value = "PROPERTY_VERIFICATION",
+            org = "#result['orgId']",
+            target = "#id + ':' + #body?.verified()")
     public ResponseEntity<Map<String, Object>> verifyProperty(
             @PathVariable Long id, @RequestBody VerificationBody body) {
         boolean v = body != null && body.verified();
-        verification.decideProperty(id, v);
-        return ResponseEntity.ok(Map.of("propertyId", id, "verified", v));
+        String orgId = verification.decideProperty(id, v);
+        // Un bien peut n'avoir aucun propriétaire sur Atlas : Map.of refuserait le vide.
+        Map<String, Object> answer = new java.util.HashMap<>();
+        answer.put("propertyId", id);
+        answer.put("verified", v);
+        answer.put("orgId", orgId);
+        return ResponseEntity.ok(answer);
     }
 }

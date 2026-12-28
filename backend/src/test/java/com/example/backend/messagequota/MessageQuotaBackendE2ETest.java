@@ -11,6 +11,7 @@ import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.WhatsAppProviderConfig;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
+import com.example.backend.support.AgencyStates;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,8 +38,11 @@ class MessageQuotaBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private MessageQuotaUsageRepository usages;
     @Autowired private WhatsAppProviderConfigRepository whatsappConfigs;
 
+    @Autowired private AgencyStates agencies;
+
     @BeforeEach
     void setUp() {
+        agencies.agency(ORG);
         WhatsAppProviderConfig c = new WhatsAppProviderConfig();
         c.setOrgId(ORG);
         c.setApiKeyEncrypted("key");

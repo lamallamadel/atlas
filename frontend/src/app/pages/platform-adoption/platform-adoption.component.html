@@ -34,7 +34,7 @@
                 <tr>
                   <th scope="row">{{ u.agencyName }}</th>
                   <td>{{ u.agencySince ? (u.agencySince | date: 'dd/MM/yyyy') : '—' }}</td>
-                  <td>{{ u.members }}</td>
+                  <td>{{ u.members ?? '—' }}</td>
                   <td>{{ u.dossiers }}</td>
                   <td>{{ u.dossiersLast30Days }}</td>
                   <td>{{ u.publishedListings }}</td>

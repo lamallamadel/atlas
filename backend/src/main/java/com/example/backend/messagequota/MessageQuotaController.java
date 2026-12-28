@@ -1,6 +1,7 @@
 package com.example.backend.messagequota;
 
 import com.example.backend.platform.PlatformAction;
+import com.example.backend.platform.PlatformAgencyService;
 import com.example.backend.util.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,9 +20,11 @@ public class MessageQuotaController {
     public record PackRequest(Integer count) {}
 
     private final MessageQuotaService quota;
+    private final PlatformAgencyService agencies;
 
-    public MessageQuotaController(MessageQuotaService quota) {
+    public MessageQuotaController(MessageQuotaService quota, PlatformAgencyService agencies) {
         this.quota = quota;
+        this.agencies = agencies;
     }
 
     @GetMapping("/api/v1/message-quota")
@@ -43,6 +46,7 @@ public class MessageQuotaController {
     @PlatformAction(value = "MESSAGE_QUOTA_MODE", org = "#orgId")
     public MessageQuotaService.Status mode(
             @PathVariable String orgId, @RequestBody ModeRequest body) {
+        agencies.agency(orgId);
         return quota.setModes(
                 orgId, body == null ? null : body.whatsapp(), body == null ? null : body.sms());
     }
@@ -53,6 +57,7 @@ public class MessageQuotaController {
     @PlatformAction(value = "MESSAGE_QUOTA_PACK", org = "#orgId")
     public MessageQuotaService.Status packs(
             @PathVariable String orgId, @RequestBody(required = false) PackRequest body) {
+        agencies.agency(orgId);
         return quota.addPacks(orgId, body == null || body.count() == null ? 1 : body.count());
     }
 }

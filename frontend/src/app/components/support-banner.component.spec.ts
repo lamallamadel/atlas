@@ -2,17 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { SupportBannerComponent } from './support-banner.component';
+import { AuthService } from '../services/auth.service';
 import { PAGE_LOADER, activeSupport, clearSupport, startSupport } from '../services/support-access';
 
 describe('SupportBannerComponent', () => {
   const load = vi.fn();
+  let role = '';
   let http: HttpTestingController;
   beforeEach(() => {
     clearSupport();
     load.mockReset();
+    role = '';
     TestBed.configureTestingModule({
       imports: [SupportBannerComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: PAGE_LOADER, useValue: load }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: PAGE_LOADER, useValue: load },
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === role } }],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -29,6 +33,32 @@ describe('SupportBannerComponent', () => {
     const fixture = TestBed.createComponent(SupportBannerComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent.trim()).toBe('');
+  });
+
+  describe('accès laissé ouvert par un onglet fermé', () => {
+    const left = () => {
+      role = 'SUPER_ADMIN';
+      const fixture = TestBed.createComponent(SupportBannerComponent);
+      http.expectOne('/api/v1/admin/support-access/current').flush({ orgId: 'AG-A', agencyName: 'Agence A', openedAt: '', expiresAt: '', remainingSeconds: 60 });
+      fixture.detectChanges();
+      return fixture;
+    };
+    const click = (el: HTMLElement, label: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!.click();
+
+    it('le signale, et le reprend', () => {
+      const el: HTMLElement = left().nativeElement;
+      expect(el.textContent).toContain('encore ouvert : Agence A');
+      expect(activeSupport()).toBeNull();
+      click(el, 'Reprendre');
+      expect(activeSupport()?.orgId).toBe('AG-A');
+      expect(load).toHaveBeenCalledWith('/pro/dashboard');
+    });
+
+    it('le ferme', () => {
+      click(left().nativeElement, 'Fermer');
+      http.expectOne('/api/v1/admin/support-access/close').flush({});
+      expect(load).toHaveBeenCalledWith('/plateforme/organisations/AG-A');
+    });
   });
 
   it('nomme l’agence et dit que rien n’est modifiable', () => {

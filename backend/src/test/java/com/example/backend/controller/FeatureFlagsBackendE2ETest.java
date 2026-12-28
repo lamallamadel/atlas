@@ -6,8 +6,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.support.AgencyStates;
 import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -23,6 +26,13 @@ class FeatureFlagsBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String ORG = "ORG-FF";
     private static final String OTHER = "ORG-FF2";
+
+    @Autowired private AgencyStates agencies;
+
+    @BeforeEach
+    void agency() {
+        agencies.agency(ORG);
+    }
 
     private static RequestPostProcessor user(String org, String role) {
         return jwt().jwt(j -> j.subject("u-" + role).claim("org_id", org))

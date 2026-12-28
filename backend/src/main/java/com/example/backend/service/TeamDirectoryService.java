@@ -7,6 +7,7 @@ import com.example.backend.security.KeycloakAgencyRoles;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class TeamDirectoryService {
 
     private static final Logger log = LoggerFactory.getLogger(TeamDirectoryService.class);
+
+    private static final int PAGE = 500;
 
     /** Résultat avec sa source : la vérification d'appartenance n'est fiable qu'avec Keycloak. */
     public record Team(List<TeamMemberResponse> members, boolean authoritative) {
@@ -80,6 +83,36 @@ public class TeamDirectoryService {
             out.put(orgId, team(orgId, false, roles));
         }
         return out;
+    }
+
+    /**
+     * Comptes actifs par organisation, lus en une passe de l'annuaire au lieu d'un appel par
+     * agence. Vide si l'annuaire ne répond pas : on ne sait pas, ce n'est pas zéro.
+     */
+    public Optional<Map<String, Long>> activeCounts() {
+        Keycloak client = keycloak.getIfAvailable();
+        if (client == null) {
+            return Optional.empty();
+        }
+        try {
+            Map<String, Long> counts = new HashMap<>();
+            for (int first = 0; ; first += PAGE) {
+                List<UserRepresentation> page =
+                        client.realm(realm).users().search((String) null, first, PAGE, false);
+                for (UserRepresentation u : page) {
+                    String orgId = u.firstAttribute("orgId");
+                    if (orgId != null && !Boolean.FALSE.equals(u.isEnabled())) {
+                        counts.merge(orgId, 1L, Long::sum);
+                    }
+                }
+                if (page.size() < PAGE) {
+                    return Optional.of(counts);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Keycloak unavailable for member counts: {}", e.getMessage());
+            return Optional.empty();
+        }
     }
 
     private Team team(String orgId, boolean includeDisabled, Map<String, AgencyRole> knownRoles) {

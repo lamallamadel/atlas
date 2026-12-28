@@ -1,6 +1,7 @@
 package com.example.backend.billing;
 
 import com.example.backend.platform.PlatformAction;
+import com.example.backend.platform.PlatformAgencyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
@@ -28,10 +29,12 @@ public class PlatformBillingController {
 
     private final SubscriptionService subscriptions;
     private final InvoiceService invoices;
+    private final PlatformAgencyService agencies;
 
-    public PlatformBillingController(SubscriptionService subscriptions, InvoiceService invoices) {
+    public PlatformBillingController(SubscriptionService subscriptions, InvoiceService invoices, PlatformAgencyService agencies) {
         this.subscriptions = subscriptions;
         this.invoices = invoices;
+        this.agencies = agencies;
     }
 
     @GetMapping
@@ -59,6 +62,7 @@ public class PlatformBillingController {
             target = "#body?.complimentary()")
     public SubscriptionService.PlatformRow complimentary(
             @PathVariable String orgId, @RequestBody ComplimentaryRequest body) {
+        agencies.agency(orgId);
         return subscriptions.setComplimentary(orgId, body != null && body.complimentary());
     }
 

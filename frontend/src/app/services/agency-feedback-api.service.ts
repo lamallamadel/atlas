@@ -23,7 +23,8 @@ export interface AgencyUsageRow {
   orgId: string;
   agencyName: string;
   agencySince: string | null;
-  members: number;
+  /** Null : l'annuaire des comptes ne répond pas. */
+  members: number | null;
   dossiers: number;
   dossiersLast30Days: number;
   publishedListings: number;
