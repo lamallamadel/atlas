@@ -164,7 +164,7 @@ export class ReunionComponent {
     const id = this.view()!.meeting.id;
     this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
       width: '440px',
-      data: { title: 'Annuler cette réunion ?', message: 'Les participants seront prévenus et leur créneau libéré.', confirmLabel: 'Annuler la réunion', cancelLabel: 'Garder la réunion', icon: 'close' },
+      data: { title: 'Annuler cette réunion\u00a0?', message: 'Les participants seront prévenus et leur créneau libéré.', confirmLabel: 'Annuler la réunion', cancelLabel: 'Garder la réunion', icon: 'close' },
     }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.run(this.api.cancel(id), 'Réunion annulée'));
   }
 

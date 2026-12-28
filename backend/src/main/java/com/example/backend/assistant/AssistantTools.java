@@ -460,11 +460,11 @@ public class AssistantTools {
                         mine,
                         null,
                         PageRequest.of(0, 50, Sort.by(Sort.Direction.ASC, "startTime")));
-        // Créneaux pris sans détail : les siens hors client, et ceux des collègues si demandés.
+        // Créneaux pris : les siens hors client, et ceux des collègues si demandés.
         List<Map<String, Object>> taken =
                 agenda.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream()
                         .filter(e -> e.appointment() == null)
-                        .filter(e -> mine == null || AgendaService.PERSONAL.equals(e.kind()))
+                        .filter(e -> mine == null || mine.equals(e.userId()))
                         .limit(100)
                         .map(this::takenLine)
                         .toList();
@@ -479,9 +479,18 @@ public class AssistantTools {
         m.put("debut", when(e.startTime()));
         m.put("fin", when(e.endTime()));
         m.put("membre", e.userName());
-        m.put("titre", e.title());
+        m.put("titre", takenTitle(e));
         m.values().removeIf(Objects::isNull);
         return m;
+    }
+
+    /** Le titre d'une réunion d'équipe ne part pas au modèle : on dit seulement ce qui occupe. */
+    private static String takenTitle(AgendaService.Entry e) {
+        return switch (e.kind()) {
+            case AgendaService.MEETING -> "Réunion";
+            case AgendaService.ABSENCE -> "Absent";
+            default -> e.title();
+        };
     }
 
     private Map<String, Object> appointmentLine(AppointmentResponse a) {

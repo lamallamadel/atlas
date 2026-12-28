@@ -22,9 +22,13 @@ describe('meeting-view', () => {
   });
 
   it('marque l’état de la réunion avant ma réponse', () => {
-    expect(meetingBadge(m())).toBeNull();
-    expect(meetingBadge(m({ myReply: 'PENDING' }))).toEqual({ label: 'Vous êtes invité', status: 'info' });
-    expect(meetingBadge(m({ myReply: 'DECLINED' }))?.label).toBe('Vous avez décliné');
+    expect(meetingBadge(m(), NOW)).toBeNull();
+    const during = new Date(2026, 11, 28, 9, 40);
+    expect(meetingBadge(m({ myReply: 'PENDING' }), during)?.label).toBe('En cours');
+    expect(meetingBadge(m(), new Date(2026, 11, 28, 10, 0))).toBeNull();
+    expect(meetingBadge(m({ status: 'CANCELLED' }), during)?.label).toBe('Annulée');
+    expect(meetingBadge(m({ myReply: 'PENDING' }), NOW)).toEqual({ label: 'Vous êtes invité', status: 'info' });
+    expect(meetingBadge(m({ myReply: 'DECLINED' }), NOW)?.label).toBe('Vous avez décliné');
     expect(meetingBadge(m({ status: 'LIVE', myReply: 'PENDING' }))).toEqual({ label: 'En cours', status: 'success' });
     expect(meetingBadge(m({ status: 'CANCELLED' }))?.label).toBe('Annulée');
     expect(meetingBadge(m({ status: 'ENDED' }))).toBeNull();

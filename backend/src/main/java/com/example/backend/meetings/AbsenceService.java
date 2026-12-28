@@ -41,7 +41,10 @@ public class AbsenceService {
             @JsonInclude(JsonInclude.Include.NON_NULL) AbsenceReason reason,
             boolean canRemove) {}
 
-    /** Déjà prévu pendant l'absence : à déplacer par la personne, Atlas n'annule rien. */
+    /**
+     * Déjà prévu pendant l'absence : à déplacer par la personne, Atlas n'annule rien. Une réunion
+     * que le lecteur n'ouvre pas arrive sans numéro ni titre (D-MTG-09).
+     */
     public record Affected(Long id, LocalDateTime start, String title) {}
 
     public record AbsenceCreated(
@@ -57,6 +60,7 @@ public class AbsenceService {
     private final AgendaAccess access;
     private final AgendaConflicts conflicts;
     private final NotificationService notifications;
+    private final MeetingAccess meetings;
 
     public AbsenceService(
             MemberAbsenceRepository absences,
@@ -64,13 +68,15 @@ public class AbsenceService {
             AppointmentService appointments,
             AgendaAccess access,
             AgendaConflicts conflicts,
-            NotificationService notifications) {
+            NotificationService notifications,
+            MeetingAccess meetings) {
         this.absences = absences;
         this.participants = participants;
         this.appointments = appointments;
         this.access = access;
         this.conflicts = conflicts;
         this.notifications = notifications;
+        this.meetings = meetings;
     }
 
     @Transactional(readOnly = true)
@@ -120,11 +126,19 @@ public class AbsenceService {
         }
         LocalDateTime from = a.getStartDate().atStartOfDay();
         LocalDateTime to = a.getEndDate().plusDays(1).atStartOfDay();
+        List<Meeting> met = participants.expected(org, member, from, to);
+        Map<Long, String> titles =
+                meetings.titles(org, met.stream().map(Meeting::getId).collect(Collectors.toSet()));
         return new AbsenceCreated(
                 view(a),
                 appointmentsOf(org, member, from, to),
-                participants.expected(org, member, from, to).stream()
-                        .map(m -> new Affected(m.getId(), m.getStartTime(), m.getTitle()))
+                met.stream()
+                        .map(
+                                m ->
+                                        new Affected(
+                                                titles.containsKey(m.getId()) ? m.getId() : null,
+                                                m.getStartTime(),
+                                                titles.get(m.getId())))
                         .toList());
     }
 

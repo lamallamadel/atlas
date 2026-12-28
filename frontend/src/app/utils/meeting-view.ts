@@ -43,9 +43,14 @@ export function meetingInfo(m: MeetingSummary, me: string | null): string {
   return `${durationLabel(minutesBetween(m.startTime, m.endTime))} · ${n} participant${n > 1 ? 's' : ''} · organisée par ${m.hostId === me ? 'vous' : m.hostName}`;
 }
 
+/** Commencée à l'heure prévue, même si personne n'est entré dans une salle. */
+export function meetingStarted(m: Pick<MeetingSummary, 'status' | 'startTime'>, now = new Date()): boolean {
+  return m.status === 'LIVE' || (m.status === 'PLANNED' && new Date(m.startTime) <= now);
+}
+
 /** État de la réunion, puis ma réponse ; rien quand tout est normal. */
-export function meetingBadge(m: MeetingSummary): { label: string; status: DsBadgeStatus } | null {
-  if (m.status === 'LIVE') return { label: 'En cours', status: 'success' };
+export function meetingBadge(m: MeetingSummary, now = new Date()): { label: string; status: DsBadgeStatus } | null {
+  if (m.status === 'LIVE' || (meetingStarted(m, now) && new Date(m.endTime) > now)) return { label: 'En cours', status: 'success' };
   if (m.status === 'CANCELLED') return { label: 'Annulée', status: 'neutral' };
   if (m.status === 'ENDED') return null;
   if (m.myReply === 'PENDING') return { label: 'Vous êtes invité', status: 'info' };

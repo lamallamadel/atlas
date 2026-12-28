@@ -31,7 +31,7 @@ import { ABSENCE_REASONS, meetingDay, meetingMessage } from '../../utils/meeting
           }
           @if (d.meetings.length) {
             <h3>Réunions</h3>
-            <ul>@for (m of d.meetings; track m.id) { <li><strong>{{ day(m.start) }} à {{ m.start.slice(11, 16) }}</strong> · {{ m.title }}</li> }</ul>
+            <ul>@for (m of d.meetings; track $index) { <li><strong>{{ day(m.start) }} à {{ m.start.slice(11, 16) }}</strong> · {{ m.title || 'Réunion' }}</li> }</ul>
           }
         </div>
       } @else {
@@ -48,7 +48,7 @@ import { ABSENCE_REASONS, meetingDay, meetingMessage } from '../../utils/meeting
             </div>
           </div>
           <ds-select label="Motif" name="ad-reason" [options]="reasons" [ngModel]="reason()" (ngModelChange)="reason.set($event)"></ds-select>
-          <p class="ad-hint">Les collègues lisent seulement « Absent ». Seules la personne concernée et la direction lisent le motif.</p>
+          <p class="ad-hint">Les collègues lisent seulement «\u00a0Absent\u00a0». Seules la personne concernée et la direction lisent le motif.</p>
           @if (refusal(); as why) { <p class="ad-alert" role="alert">{{ why }}</p> }
           <button type="submit" hidden></button>
         </form>
@@ -113,15 +113,18 @@ export class AbsenceDialogComponent {
     this.refusal.set(missing);
     if (missing) return;
     this.saving.set(true);
+    this.dialogRef.disableClose = true;
     this.api.declareAbsence({ userId: this.person(), startDate: this.start(), endDate: this.end(), reason: this.reason() }).subscribe({
       next: (d) => {
         this.saving.set(false);
+        this.dialogRef.disableClose = false;
         this.toasts.success('Absence déclarée');
         if (d.appointments.length || d.meetings.length) this.done.set(d);
         else this.dialogRef.close(true);
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
+        this.dialogRef.disableClose = false;
         this.refusal.set(meetingMessage(e, 'L’absence n’a pas pu être enregistrée. Réessayez dans un instant.'));
       },
     });

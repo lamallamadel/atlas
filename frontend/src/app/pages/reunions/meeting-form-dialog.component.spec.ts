@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import { DsToastService } from '../../design-system';
 import { AuthService } from '../../services/auth.service';
 import { MeetingView } from '../../services/meetings-api.service';
 import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
@@ -22,6 +23,7 @@ describe('MeetingFormDialogComponent', () => {
   let http: HttpTestingController;
   let f: ComponentFixture<MeetingFormDialogComponent>;
   const close = vi.fn();
+  const ref = { close, disableClose: false as boolean | undefined };
   const el = () => f.nativeElement as HTMLElement;
   const text = () => el().textContent!.replace(/\s+/g, ' ');
   const click = (name: string) => { [...el().querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!.click(); f.detectChanges(); };
@@ -31,7 +33,7 @@ describe('MeetingFormDialogComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(), provideHttpClientTesting(),
-        { provide: DialogRef, useValue: { close } },
+        { provide: DialogRef, useValue: ref },
         { provide: DIALOG_DATA, useValue: { meeting } },
         { provide: AuthService, useValue: { getUserId: () => 'moi', hasRole: (r: string) => r === 'AGENT' } },
       ],
@@ -89,6 +91,8 @@ describe('MeetingFormDialogComponent', () => {
     c.title.set(' Point '); c.day.set('2030-01-07'); c.time.set('09:30'); c.duration.set(45);
     c.toggle('nadia', true); c.agenda.set('Mandats\n\n Visites ');
     click('Planifier');
+    // Échap pendant l'envoi ferait croire que rien n'est parti.
+    expect(ref.disableClose).toBe(true);
     const r = http.expectOne('/api/v1/meetings');
     expect(r.request.body).toEqual({
       title: 'Point', startTime: '2030-01-07T09:30:00', endTime: '2030-01-07T10:15:00', participants: ['nadia'],
@@ -98,6 +102,7 @@ describe('MeetingFormDialogComponent', () => {
     f.detectChanges();
     expect(el().querySelector('[role="alert"]')!.textContent).toContain('Une réunion se planifie 3 mois');
     expect(close).not.toHaveBeenCalled();
+    expect(ref.disableClose).toBe(false);
     click('Planifier');
     http.expectOne('/api/v1/meetings').flush({});
     expect(close).toHaveBeenCalledWith(true);
@@ -119,11 +124,14 @@ describe('MeetingFormDialogComponent', () => {
     expect(r.request.body.participants).toEqual(['nadia', 'parti']);
     expect(r.request.body.agenda).toEqual([{ id: 4, title: 'Visites' }, { id: 3, title: 'Mandats' }, { id: null, title: 'Nouveau' }]);
     expect([r.request.body.linkedKind, r.request.body.linkedId]).toEqual(['DOSSIER', 12]);
+    const toast = vi.spyOn(TestBed.inject(DsToastService), 'success');
     r.flush({});
+    // Changer l'ordre du jour ne prévient personne.
+    expect(toast).toHaveBeenCalledWith('Réunion enregistrée');
   });
 
-  it('une réunion commencée ne change que sa durée', async () => {
-    open({ ...EXISTING, meeting: { ...EXISTING.meeting, status: 'LIVE', startTime: '2020-01-07T09:30:00', endTime: '2020-01-07T10:15:00' } } as MeetingView);
+  it('une réunion commencée ne change que sa durée, même si personne n’est entré', async () => {
+    open({ ...EXISTING, meeting: { ...EXISTING.meeting, status: 'PLANNED', startTime: '2020-01-07T09:30:00', endTime: '2020-01-07T10:15:00' } } as MeetingView);
     await Promise.resolve();
     expect((el().querySelector('input[type="date"]') as HTMLInputElement).disabled).toBe(true);
     click('Enregistrer');

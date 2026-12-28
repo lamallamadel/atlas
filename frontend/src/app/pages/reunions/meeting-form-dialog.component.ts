@@ -15,7 +15,7 @@ import { DossierApiService } from '../../services/dossier-api.service';
 import { Availability, MeetingLink, MeetingLinkKind, MeetingRequest, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
 import { TeamApiService, canFollowDossiers } from '../../services/team-api.service';
 import { durationOptions, lastDay, localIso, minutesBetween } from '../../utils/agenda';
-import { AVAILABILITY, meetingMessage } from '../../utils/meeting-view';
+import { AVAILABILITY, meetingMessage, meetingStarted } from '../../utils/meeting-view';
 
 /**
  * Planifie ou modifie une réunion. Le formulaire enregistre lui-même et se ferme sur `true` ; un
@@ -111,7 +111,7 @@ export class MeetingFormDialogComponent {
 
   readonly editing = !!this.before;
   /** Commencée : son début ne bouge plus. */
-  readonly live = this.before?.meeting.status === 'LIVE';
+  readonly live = !!this.before && meetingStarted(this.before.meeting);
   private readonly host = this.before?.meeting.hostId ?? this.me;
   private readonly start = (this.before?.meeting.startTime ?? defaultStart()).slice(0, 16);
 
@@ -228,13 +228,15 @@ export class MeetingFormDialogComponent {
       linkedId: this.link()?.id ?? null,
     };
     this.saving.set(true);
+    this.dialogRef.disableClose = true;
     (this.before ? this.api.update(this.before.meeting.id, request) : this.api.create(request)).subscribe({
       next: () => {
-        this.toasts.success(this.before ? 'Réunion enregistrée, les participants sont prévenus' : 'Réunion planifiée, les participants sont prévenus');
+        this.toasts.success(this.before ? 'Réunion enregistrée' : 'Réunion planifiée, les participants sont prévenus');
         this.dialogRef.close(true);
       },
       error: (e: HttpErrorResponse) => {
         this.saving.set(false);
+        this.dialogRef.disableClose = false;
         this.refusal.set(meetingMessage(e, 'La réunion n’a pas pu être enregistrée. Réessayez dans un instant.'));
       },
     });

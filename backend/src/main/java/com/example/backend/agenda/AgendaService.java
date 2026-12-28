@@ -158,8 +158,11 @@ public class AgendaService {
         }
         AgendaRules.checkBlock(in.startTime(), in.endTime(), LocalDateTime.now());
         conflicts.lock(b.getOrgId());
-        conflicts.requireMemberFree(
-                b.getOrgId(), b.getUserId(), in.startTime(), in.endTime(), null, b.getId());
+        // Renommer un créneau reste possible sous une réunion posée depuis.
+        if (!in.startTime().equals(b.getStartTime()) || !in.endTime().equals(b.getEndTime())) {
+            conflicts.requireMemberFree(
+                    b.getOrgId(), b.getUserId(), in.startTime(), in.endTime(), null, b.getId());
+        }
         b.setTitle(title);
         b.setStartTime(in.startTime());
         b.setEndTime(in.endTime());

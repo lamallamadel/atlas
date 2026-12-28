@@ -21,7 +21,7 @@ Une agence fait son point d'équipe hors d'Atlas : la réunion n'est dans aucun 
 |---|---|---|
 | 0 | Maquette, composants du design system | Fait le 2026-12-28 |
 | 1 | Absences et réunions : données, API, droits, notifications | Fait le 2026-12-28 |
-| 2 | Écrans liste, planification, absences ; agenda et créneaux occupés | À faire |
+| 2 | Écrans liste, planification, absences ; agenda et créneaux occupés | Fait le 2026-12-28 |
 | 3 | Serveur de visio, jetons, présences | À faire, dépend d'un serveur à commander |
 | 4 | Entrée et salle | À faire |
 | 5 | Compte rendu et actions vers Tâches | À faire |
@@ -178,8 +178,8 @@ Migration `V257__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V258__
 | Action | ADMIN | MANAGER | AGENT | ACCOUNTANT | OWNER, visiteur |
 |---|---|---|---|---|---|
 | Créer une réunion | Oui | Oui | Oui | Non | Non |
-| Lire une réunion et son compte rendu | Toutes | Toutes | Les siennes | Non | Non |
-| Modifier, annuler, terminer, compléter le compte rendu | Toutes | Toutes | Celles dont il est l'hôte | Non | Non |
+| Lire une réunion et son compte rendu | Toutes | Celles des agents et des managers, et celles où il est invité | Les siennes | Non | Non |
+| Modifier, annuler, terminer, compléter le compte rendu | Toutes | Celles des agents et des managers | Celles dont il est l'hôte | Non | Non |
 | Entrer dans la salle | S'il est invité | S'il est invité | S'il est invité | Non | Non |
 | Déclarer une absence | Pour tous | Pour soi, les agents et les managers | Pour soi | Non | Non |
 | Lire un motif d'absence | Tous | Le sien, agents et managers | Le sien | Non | Non |

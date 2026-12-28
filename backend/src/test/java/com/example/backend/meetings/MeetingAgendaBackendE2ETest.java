@@ -328,4 +328,54 @@ class MeetingAgendaBackendE2ETest extends MeetingTestBase {
             states.moduleOn(ORG, Feature.MODULE_MEETING);
         }
     }
+
+    /**
+     * D-MTG-09 : déclarer l'absence d'un agent n'apprend rien d'une réunion de l'administrateur.
+     */
+    @Test
+    void absenceForAnAgentHidesTheAdminsMeeting() throws Exception {
+        meeting(CHEF, TEN, OMAR);
+        long hers = meeting(NADIA, TEN.plusHours(2), OMAR);
+        JsonNode met =
+                json(call(
+                                        NADIA,
+                                        post("/api/v1/absences")
+                                                .content(
+                                                        text(
+                                                                Map.of(
+                                                                        "userId",
+                                                                        OMAR.id(),
+                                                                        "startDate",
+                                                                        DAY,
+                                                                        "endDate",
+                                                                        DAY,
+                                                                        "reason",
+                                                                        "LEAVE"))))
+                                .andExpect(status().isCreated()))
+                        .path("meetings");
+        assertThat(met).hasSize(2);
+        assertThat(met.get(0).path("title").asText(null)).isNull();
+        assertThat(met.get(0).path("id").asText(null)).isNull();
+        assertThat(met.get(1).path("id").asLong()).isEqualTo(hers);
+        assertThat(met.get(1).path("title").asText()).isEqualTo("Point secret");
+    }
+
+    @Test
+    void personalSlotUnderAMeetingCanBeRenamedNotMoved() throws Exception {
+        Map<String, Object> slot = new HashMap<>();
+        slot.put("title", "Dentiste");
+        slot.put("startTime", iso(TEN));
+        slot.put("endTime", iso(TEN.plusHours(1)));
+        long id =
+                json(call(OMAR, post("/api/v1/agenda/blocks").content(text(slot)))
+                                .andExpect(status().isCreated()))
+                        .path("blockId")
+                        .asLong();
+        meeting(SALMA, TEN, OMAR);
+        slot.put("title", "Dentiste, rue Allal");
+        call(OMAR, put("/api/v1/agenda/blocks/" + id).content(text(slot)))
+                .andExpect(status().isOk());
+        slot.put("endTime", iso(TEN.plusMinutes(90)));
+        taken(call(OMAR, put("/api/v1/agenda/blocks/" + id).content(text(slot))));
+    }
 }

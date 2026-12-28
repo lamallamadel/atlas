@@ -83,6 +83,15 @@ describe('ReunionsComponent', () => {
     expect(text()).toContain('Aucune réunion passée');
   });
 
+  it('relit les absences même si le dialogue est fermé par Échap', () => {
+    open('absences');
+    absences().flush([]);
+    f.detectChanges();
+    dialog.open.mockReturnValue({ closed: of(undefined) });
+    button('Déclarer une absence').click();
+    absences().flush([]);
+  });
+
   it('ignore la réponse d’un onglet quitté', () => {
     open();
     const late = list();

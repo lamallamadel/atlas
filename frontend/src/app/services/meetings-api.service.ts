@@ -89,9 +89,9 @@ export interface AbsenceRequest {
   reason: AbsenceReason;
 }
 
-/** Déjà prévu pendant l'absence ; `title` nul : client hors des droits du lecteur. */
+/** Déjà prévu pendant l’absence ; `title` nul : hors des droits du lecteur, et `id` aussi pour une réunion. */
 export interface Affected {
-  id: number;
+  id: number | null;
   start: string;
   title: string | null;
 }

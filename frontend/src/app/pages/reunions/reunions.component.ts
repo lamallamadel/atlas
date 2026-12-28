@@ -52,7 +52,7 @@ const TABS: { value: Tab; label: string }[] = [
         <ds-tabs [tabs]="tabs" [activeTab]="tab()" label="Réunions et absences" (tabChange)="go({ onglet: $event, page: null })"></ds-tabs>
 
         @if (tab() === 'absences') {
-          <p class="pro-muted rn-note">{{ management ? 'Vous lisez les motifs. Vos agents voient seulement « Absent ».' : 'Vos collègues voient seulement « Absent ». La direction lit le motif.' }}</p>
+          <p class="pro-muted rn-note">{{ management ? 'Vous lisez les motifs. Vos agents voient seulement «\u00a0Absent\u00a0».' : 'Vos collègues voient seulement «\u00a0Absent\u00a0». La direction lit le motif.' }}</p>
         } @else if (tab() === 'a-venir' && list()?.videoReady === false) {
           <p class="pro-muted rn-note">{{ noVideo }}</p>
         }
@@ -202,21 +202,20 @@ export class ReunionsComponent {
   }
 
   plan(): void {
-    this.reloadAfter(this.dialogs.open<boolean>(MeetingFormDialogComponent, { width: '600px', data: {} }).closed);
+    this.dialogs.open<boolean>(MeetingFormDialogComponent, { width: '600px', data: {} }).closed
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.reload());
   }
 
   declare(): void {
-    this.reloadAfter(this.dialogs.open<boolean>(AbsenceDialogComponent, { width: '520px' }).closed);
-  }
-
-  private reloadAfter(closed: ReturnType<DsDialogService['open']>['closed']): void {
-    closed.pipe(takeUntilDestroyed(this.destroyed)).subscribe((changed) => { if (changed) this.reload(); });
+    // Échap après l'enregistrement ferme sans rien rendre : on relit toujours.
+    this.dialogs.open<boolean>(AbsenceDialogComponent, { width: '520px' }).closed
+      .pipe(takeUntilDestroyed(this.destroyed)).subscribe(() => this.reload());
   }
 
   remove(a: Absence): void {
     this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
       width: '440px',
-      data: { title: 'Retirer cette absence ?', message: `${a.userName} · ${this.dates(a)}. Ces jours redeviennent libres dans l’agenda.`, confirmLabel: 'Retirer', cancelLabel: 'Garder' },
+      data: { title: 'Retirer cette absence\u00a0?', message: `${a.userName} · ${this.dates(a)}. Ces jours redeviennent libres dans l’agenda.`, confirmLabel: 'Retirer', cancelLabel: 'Garder' },
     }).closed.pipe(filter(Boolean), switchMap(() => this.api.removeAbsence(a.id)), takeUntilDestroyed(this.destroyed)).subscribe({
       next: () => { this.toasts.success('Absence retirée'); this.reload(); },
       error: (e) => this.toasts.error(meetingMessage(e, 'L’absence n’a pas pu être retirée. Réessayez dans un instant.')),

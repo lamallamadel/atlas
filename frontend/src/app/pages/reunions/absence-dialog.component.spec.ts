@@ -37,12 +37,13 @@ describe('AbsenceDialogComponent', () => {
     click('Déclarer');
     const r = http.expectOne('/api/v1/absences');
     expect(r.request.body).toEqual({ userId: 'moi', startDate: '2030-01-02', endDate: '2030-01-05', reason: 'TRAINING' });
-    r.flush({ absence: {}, appointments: [{ id: 1, start: '2030-01-03T10:00:00', title: null }], meetings: [{ id: 2, start: '2030-01-04T09:00:00', title: 'Point' }] });
+    r.flush({ absence: {}, appointments: [{ id: 1, start: '2030-01-03T10:00:00', title: null }], meetings: [{ id: 2, start: '2030-01-04T09:00:00', title: 'Point' }, { id: null, start: '2030-01-04T11:00:00', title: null }] });
     f.detectChanges();
     expect(close).not.toHaveBeenCalled();
     expect(text()).toContain('Atlas n’a rien annulé');
     expect(text()).toContain('Rendez-vous client');
     expect(text()).toContain('Point');
+    expect(text()).toContain('à 11:00 · Réunion');
     click('Fermer');
     expect(close).toHaveBeenCalledWith(true);
   });
