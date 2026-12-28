@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { KanbanBoardComponent } from './kanban-board.component';
@@ -34,6 +36,24 @@ describe('KanbanBoardComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('défile au clavier : le tableau est une zone nommée qu’on peut atteindre avec Tab', () => {
+    fixture.detectChanges();
+    const board = (fixture.nativeElement as HTMLElement).querySelector('.kanban-board') as HTMLElement;
+    expect(board.getAttribute('tabindex')).toBe('0');
+    expect(board.getAttribute('role')).toBe('region');
+    expect(board.getAttribute('aria-label')).toBe('Tableau des dossiers');
+  });
+
+  it('masque les barres de défilement du tableau et des colonnes, sans couper le défilement', () => {
+    const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
+    const board = read('src/app/components/kanban-board.component.css');
+    const column = read('src/app/design-system/patterns/kanban-column/kanban-column.component.scss');
+    expect(board).toMatch(/\.kanban-board \{[^}]*overflow-x: auto;[^}]*scrollbar-width: none;/);
+    expect(board).toMatch(/\.kanban-board::-webkit-scrollbar \{\s*display: none;/);
+    expect(column).toMatch(/&__drop-zone \{[^}]*overflow-y: auto;[^}]*scrollbar-width: none;/);
+    expect(column).toMatch(/&::-webkit-scrollbar \{ display: none; \}/);
   });
 
   it('should initialize columns on ngOnInit', () => {
