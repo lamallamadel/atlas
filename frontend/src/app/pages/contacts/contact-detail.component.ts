@@ -16,6 +16,8 @@ import { ContactSheet, PeopleApiService } from '../../services/people-api.servic
 import { statusLabel } from '../../utils/activity-view';
 import { CUSTOMER_ROLE, contactName, contactRole, statusBadge } from '../../utils/people-view';
 
+type AffairRow = ContactSheet['dossiers'][number] & { listed: boolean; roles: ContactSheet['roles'] };
+
 /** Fiche d'un contact : coordonnées, dossiers, et comptes quand il est client. */
 @Component({
   selector: 'app-contact-detail',
@@ -94,29 +96,19 @@ import { CUSTOMER_ROLE, contactName, contactRole, statusBadge } from '../../util
         <div class="cd-col">
         <ds-card [pad]="true">
           <span class="cd-eyebrow">Affaires</span>
-          <h2 class="cd-title">Dossiers</h2>
-          @if (s.dossiers.length) {
-            <ul class="cd-list cd-rows" aria-label="Dossiers du contact">
-              @for (d of s.dossiers; track d.id) {
-                <li><span class="cd-row-main"><a class="cd-strong" [routerLink]="['/pro/dossiers', d.id]">Dossier {{ d.id }}@if (kind(d.caseType); as k) { · {{ k }} }</a>
-                  <span class="cd-sub">Depuis le {{ d.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}@if (d.agent) { · {{ d.agent }} }</span></span>
-                  <ds-badge [status]="badge(d.statusCode)" size="sm">{{ status(d.statusCode) }}</ds-badge></li>
-              }
-            </ul>
-          } @else { <p class="pro-muted">Aucun dossier.</p> }
+          <h2 class="cd-title">Dossiers et rôles</h2>
+          @if (affairs(s); as rows) {
+            @if (rows.length) {
+              <ul class="cd-list cd-rows" aria-label="Dossiers et rôles du contact">
+                @for (r of rows; track r.id) {
+                  <li><span class="cd-row-main"><a class="cd-strong" [routerLink]="['/pro/dossiers', r.id]">Dossier {{ r.id }}@if (kind(r.caseType); as k) { · {{ k }} }</a>
+                    @for (line of affairLines(r); track $index) { <span class="cd-sub">{{ line }}</span> }</span>
+                    @if (r.listed) { <ds-badge [status]="badge(r.statusCode)" size="sm">{{ status(r.statusCode) }}</ds-badge> }</li>
+                }
+              </ul>
+            } @else { <p class="pro-muted">Aucun dossier.</p> }
+          }
         </ds-card>
-        @if (s.roles.length) {
-          <ds-card [pad]="true">
-            <span class="cd-eyebrow">Affaires</span>
-            <h2 class="cd-title">Rôles dans les affaires</h2>
-            <ul class="cd-list cd-rows" aria-label="Rôles du contact">
-              @for (r of s.roles; track $index) {
-                <li><span>{{ role(r.role) }} · <a [routerLink]="['/pro/dossiers', r.dossierId]">Dossier {{ r.dossierId }}</a></span>
-                  <span class="pro-muted">@if (r.to) { du {{ r.from | date: 'd MMM y' : '' : 'fr-FR' }} au {{ r.to | date: 'd MMM y' : '' : 'fr-FR' }} } @else { depuis le {{ r.from | date: 'd MMM y' : '' : 'fr-FR' }} }</span></li>
-              }
-            </ul>
-          </ds-card>
-        }
         @for (c of s.customers; track c.id) {
           <ds-card [pad]="true">
             <span class="cd-eyebrow">Client · {{ c.active ? 'actif' : 'inactif' }}</span>
@@ -189,6 +181,35 @@ export class ContactDetailComponent {
   status(code: string | null): string { return code ? statusLabel(code) : 'Sans statut'; }
 
   badge(code: string | null): DsBadgeStatus { return statusBadge(code); }
+
+  /**
+   * Une ligne par dossier, avec les rôles du contact dessus. Un rôle sur un dossier
+   * absent de la liste garde sa propre ligne, sans étape : rien ne disparaît.
+   */
+  /** Les lignes en gris sous un dossier : chaque rôle et sa période, l'agent sur la dernière. */
+  affairLines(r: AffairRow): string[] {
+    const day = (v: string) => new Date(v).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    const lines = r.roles.map((x) => `${contactRole(x.role)} ${x.to ? `du ${day(x.from)} au ${day(x.to)}` : `depuis le ${day(x.from)}`}`);
+    if (!lines.length && r.createdAt) lines.push(`Depuis le ${day(r.createdAt)}`);
+    if (r.agent) {
+      if (lines.length) lines[lines.length - 1] += ` · ${r.agent}`;
+      else lines.push(r.agent);
+    }
+    return lines;
+  }
+
+  affairs(s: ContactSheet): AffairRow[] {
+    const rows: AffairRow[] = s.dossiers.map((d) => ({ ...d, listed: true, roles: [] }));
+    for (const r of s.roles) {
+      let row = rows.find((x) => x.id === r.dossierId);
+      if (!row) {
+        row = { id: r.dossierId, caseType: null, statusCode: null, agent: null, createdAt: '', listed: false, roles: [] };
+        rows.push(row);
+      }
+      row.roles.push(r);
+    }
+    return rows;
+  }
 
   /** Achat, Location ou Mandat, d'après le type du dossier ; rien s'il est inconnu. */
   kind(type: string | null): string {
