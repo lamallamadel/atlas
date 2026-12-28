@@ -1,7 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import type { AgencyReview, CommissionKind, CommissionPayer, MandateDocumentView, MandateOffer, MandateSignatureView, MandateType, MandateView, MarketplaceThread } from './mandate-api.service';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+/** L'écran de vérification montre l'erreur lui-même : l'intercepteur ne la répète pas. */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 
 /** Demande vue par une agence : anonymisée (ni adresse, ni téléphone). */
 export interface AgencyRequest {
@@ -374,7 +378,7 @@ export class MarketplaceApiService {
 
   /** Super-admin : vérification d'une agence ; un refus porte un motif montré à l'agence. */
   setVerified(orgId: string, verified: boolean, note?: string | null): Observable<{ orgId: string; verified: boolean }> {
-    return this.http.put<{ orgId: string; verified: boolean }>(`/api/v1/admin/agencies/${encodeURIComponent(orgId)}/verification`, { verified, note: note ?? null });
+    return this.http.put<{ orgId: string; verified: boolean }>(`/api/v1/admin/agencies/${encodeURIComponent(orgId)}/verification`, { verified, note: note ?? null }, silent());
   }
 
   /** Super-admin : liquidité de la bourse ville par ville. */
@@ -389,7 +393,7 @@ export class MarketplaceApiService {
 
   /** Super-admin : badge « Propriétaire vérifié » (pièce d'identité contrôlée, non conservée). */
   setOwnerVerified(orgId: string, verified: boolean): Observable<{ orgId: string; verified: boolean }> {
-    return this.http.put<{ orgId: string; verified: boolean }>(`/api/v1/admin/owners/${encodeURIComponent(orgId)}/verification`, { verified });
+    return this.http.put<{ orgId: string; verified: boolean }>(`/api/v1/admin/owners/${encodeURIComponent(orgId)}/verification`, { verified }, silent());
   }
 
   /** Super-admin : titres fonciers en attente de contrôle. */
@@ -398,6 +402,6 @@ export class MarketplaceApiService {
   }
 
   decideProperty(id: number, verified: boolean): Observable<{ propertyId: number; verified: boolean }> {
-    return this.http.put<{ propertyId: number; verified: boolean }>(`/api/v1/admin/properties/${id}/verification`, { verified });
+    return this.http.put<{ propertyId: number; verified: boolean }>(`/api/v1/admin/properties/${id}/verification`, { verified }, silent());
   }
 }
