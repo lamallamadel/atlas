@@ -14,6 +14,7 @@ import type { FeatureStatus } from '../../services/feature.service';
 import { AgencyMember, AgencySheet, JournalEntry, PlatformApiService, PlatformOrganization } from '../../services/platform-api.service';
 import { PAGE_LOADER, SupportAccessView, startSupport } from '../../services/support-access';
 import { actionLabel } from './journal-actions';
+import { demoProfileLines } from '../../utils/demo-profile';
 
 const ACCESS: Record<AccessState, { label: string; badge: DsBadgeStatus }> = {
   TRIAL: { label: 'Essai gratuit', badge: 'info' },
@@ -112,6 +113,20 @@ const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: '
               } @else { <p>Aucune activité.</p> }
             </section>
           </ds-card>
+
+          @if (s.demo; as demo) {
+            <ds-card [pad]="true" elevation="xs">
+              <section class="pf-section" aria-labelledby="ag-demo">
+                <h2 id="ag-demo">Profil à la demande de démo</h2>
+                @if (demoLines(s).length) {
+                  <dl class="pf-dl">
+                    @for (line of demoLines(s); track line.label) { <div><dt>{{ line.label }}</dt><dd>{{ line.value }}</dd></div> }
+                  </dl>
+                } @else { <p>La demande ne donnait pas de profil.</p> }
+                <a class="pf-link" [routerLink]="['/pro/dossiers', demo.dossierId]">Ouvrir la demande de démo</a>
+              </section>
+            </ds-card>
+          }
         </div>
 
         <ds-card [pad]="true" elevation="xs">
@@ -389,6 +404,9 @@ export class AgenceComponent {
 
   access(state: AccessState) { return ACCESS[state]; }
   verification(s: AgencySheet): string { return VERIFICATION[s.verification.status]; }
+
+  /** Profil saisi dans la demande de démo, recopié à la création de l’agence (SF-04, décision D5). */
+  demoLines(s: AgencySheet) { return demoProfileLines(s.demo?.profile); }
   date(iso: string | null): string { return longDate(iso); }
 
   private setModule(key: string, enabled: boolean): void {

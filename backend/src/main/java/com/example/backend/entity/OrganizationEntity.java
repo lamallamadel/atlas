@@ -2,6 +2,9 @@ package com.example.backend.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.Map;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Registre des organisations (ADR 0005). Pas de filtre {@code orgIdFilter} : c'est la table qui dit
@@ -100,6 +103,15 @@ public class OrganizationEntity {
     @Column(name = "suspended_at")
     private LocalDateTime suspendedAt;
 
+    /** Démo gagnée d'où l'agence a été créée (SF-04, EX-DEM-026) ; une agence par démo. */
+    @Column(name = "demo_dossier_id", unique = true)
+    private Long demoDossierId;
+
+    /** Profil saisi dans la demande de démo, recopié à la création (SF-04, décision D5). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "demo_profile", columnDefinition = "jsonb")
+    private Map<String, Object> demoProfile;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -142,6 +154,22 @@ public class OrganizationEntity {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Long getDemoDossierId() {
+        return demoDossierId;
+    }
+
+    public void setDemoDossierId(Long demoDossierId) {
+        this.demoDossierId = demoDossierId;
+    }
+
+    public Map<String, Object> getDemoProfile() {
+        return demoProfile;
+    }
+
+    public void setDemoProfile(Map<String, Object> demoProfile) {
+        this.demoProfile = demoProfile;
     }
 
     public LocalDateTime getSuspendedAt() {

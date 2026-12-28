@@ -11,6 +11,7 @@ import {
 } from '../../design-system';
 import { DossierApiService, DossierResponse } from '../../services/dossier-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { ACTOR_LABELS } from '../../utils/demo-profile';
 
 export const B2B_CASE_TYPE = 'CRM_LEAD_B2B_DEMO';
 
@@ -23,15 +24,6 @@ export const B2B_COLUMNS: readonly { code: string; label: string }[] = [
   { code: 'B2B_WON', label: 'Gagnées' },
   { code: 'B2B_LOST', label: 'Perdues' },
 ];
-
-/** Profils du formulaire de démo de la vitrine (pages/vitrine/demo). */
-const ACTOR_LABELS: Record<string, string> = {
-  agence: 'Agence',
-  promoteur: 'Promoteur',
-  agent: 'Agent indépendant',
-  reseau: 'Réseau d\'agences',
-  autre: 'Autre',
-};
 
 /**
  * Pipeline des demandes de démo reçues par la vitrine : une colonne par statut, une carte par

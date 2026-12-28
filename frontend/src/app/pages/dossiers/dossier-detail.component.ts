@@ -8,6 +8,7 @@ import { DossierCallsComponent } from '../../components/calls/dossier-calls.comp
 import { DossierConversionScoreComponent } from '../../components/conversion-score/dossier-conversion-score.component';
 import { DossierAssigneeCardComponent } from '../../components/dossier-assignee-card.component';
 import { DossierStatusCardComponent } from '../../components/dossier-status-card.component';
+import { DemoAgencyCardComponent } from '../../components/b2b-demo/demo-agency-card.component';
 import { DossierPerson, PersonPick } from '../../components/deals/dossier-deal.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, effect, viewChild, inject } from '@angular/core';
 import { CallsApiService } from '../../services/calls-api.service';
@@ -110,6 +111,7 @@ export interface WhatsAppTemplate {
     imports: [WriteActionDirective, DossierBillingComponent, 
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
+        DemoAgencyCardComponent,
         DossierNextActionsComponent,
         DossierConversionScoreComponent,
         DossierCallsComponent,

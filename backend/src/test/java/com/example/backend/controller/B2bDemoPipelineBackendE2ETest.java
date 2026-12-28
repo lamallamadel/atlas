@@ -9,8 +9,11 @@ import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.dto.DossierCreateRequest;
 import com.example.backend.dto.PortalLeadRequest;
+import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.DossierStatusHistory;
+import com.example.backend.entity.enums.AppointmentStatus;
+import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.DossierStatusHistoryRepository;
 import com.example.backend.utils.OpenSlot;
@@ -45,6 +48,7 @@ class B2bDemoPipelineBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private JwtAuthenticationConverter jwtAuthenticationConverter;
     @Autowired private DossierRepository dossierRepository;
     @Autowired private DossierStatusHistoryRepository historyRepository;
+    @Autowired private AppointmentRepository appointmentRepository;
     @PersistenceContext private EntityManager entityManager;
 
     private final RequestPostProcessor agent = as("agent-sara", "AGENT");
@@ -194,6 +198,41 @@ class B2bDemoPipelineBackendE2ETest extends BaseBackendE2ETest {
         assertThat(history)
                 .extracting(DossierStatusHistory::getToCode)
                 .contains("B2B_QUALIFIED", "B2B_SCHEDULED", "B2B_DONE", "B2B_LOST");
+    }
+
+    /** SF-04, EX-DEM-016 (décision D2) : une démo perdue n'attend plus son rendez-vous. */
+    @Test
+    void lostDemo_cancelsItsComingAppointment() throws Exception {
+        long id = createB2b("+212600700006");
+        move(id, agent, "{\"statusCode\":\"B2B_QUALIFIED\"}").andExpect(status().isOk());
+        mockMvc.perform(
+                        org(post("/api/v1/appointments"))
+                                .with(agent)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"dossierId\":"
+                                                + id
+                                                + ",\"startTime\":\""
+                                                + OpenSlot.in(4, 10)
+                                                + ":00\","
+                                                + "\"endTime\":\""
+                                                + OpenSlot.in(4, 11)
+                                                + ":00\"}"))
+                .andExpect(status().isCreated());
+        entityManager.flush();
+        entityManager.clear();
+        move(id, agent, "{\"statusCode\":\"B2B_SCHEDULED\"}").andExpect(status().isOk());
+
+        move(id, agent, "{\"statusCode\":\"B2B_LOST\",\"lossReason\":\"B2B_LOST_NOT_FIT\"}")
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+
+        List<AppointmentEntity> appointments = appointmentRepository.findByDossier_Id(id);
+        assertThat(appointments)
+                .singleElement()
+                .extracting(AppointmentEntity::getStatus)
+                .isEqualTo(AppointmentStatus.CANCELLED);
     }
 
     @Test

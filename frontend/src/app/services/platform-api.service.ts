@@ -74,6 +74,36 @@ export interface AgencySheet {
   members: AgencyMember[];
   /** Faux : annuaire injoignable, liste tirée des dossiers. */
   membersFromDirectory: boolean;
+  /** Démo gagnée d'où l'agence a été créée, avec le profil saisi ; absent sinon (SF-04). */
+  demo?: { dossierId: number; profile: DemoProfile } | null;
+}
+
+/** Profil saisi dans le formulaire de démo de la vitrine (SF-04, EX-DEM-004). */
+export interface DemoProfile {
+  city?: string;
+  actorType?: string;
+  teamSize?: string;
+  listingVolume?: string;
+  desiredPlan?: string;
+  needs?: string[];
+}
+
+/** Fiche proposée pour l'agence d'une demande de démo (SF-04, EX-DEM-026). */
+export interface DemoAgencyDraft {
+  dossierId: number;
+  statusCode: string;
+  won: boolean;
+  /** Toujours vide : le formulaire de démo ne demande pas le nom de l'agence. */
+  name: string | null;
+  city: string | null;
+  phone: string | null;
+  email: string | null;
+  adminFirstName: string | null;
+  adminLastName: string | null;
+  profile: DemoProfile;
+  /** Rempli : l'agence de cette démo existe déjà. */
+  agencyOrgId: string | null;
+  agencyName: string | null;
 }
 
 export interface NewAgency {
@@ -85,6 +115,8 @@ export interface NewAgency {
   adminLastName: string;
   adminEmail: string;
   requestId: number | null;
+  /** Démo gagnée d'où vient l'agence (SF-04). */
+  demoDossierId?: number | null;
 }
 
 export interface CreatedAgency {
@@ -229,6 +261,11 @@ export class PlatformApiService {
 
   agency(orgId: string): Observable<AgencySheet> {
     return this.http.get<AgencySheet>(`/api/v1/admin/agencies/${encodeURIComponent(orgId)}`, silent());
+  }
+
+  /** Fiche proposée pour l'agence d'une demande de démo, et l'agence déjà créée s'il y en a une. */
+  agencyFromDemo(dossierId: number): Observable<DemoAgencyDraft> {
+    return this.http.get<DemoAgencyDraft>(`/api/v1/admin/agencies/from-demo/${dossierId}`, silent());
   }
 
   createAgency(agency: NewAgency): Observable<CreatedAgency> {

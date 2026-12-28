@@ -18,6 +18,7 @@ const LABELS: Readonly<Record<string, { label: string; effect: string }>> = {
   MCP: { label: 'Connexion à Claude et ChatGPT (MCP)', effect: 'Sans adresse https publique, les assistants ne peuvent pas joindre Atlas.' },
   REFERRAL: { label: 'Parrainage et partenaires', effect: 'Module fermé tant qu’il n’est pas activé.' },
   ASSISTANT_QUOTA: { label: 'Messages d’Atlas IA par mois', effect: 'Sans plafond par formule, les agences n’ont pas de limite de messages.' },
+  DEMO_ORG: { label: 'Organisation de l’équipe Atlas', effect: 'Sans elle, les demandes de démo arrivent dans l’agence de test ORG-001.' },
 };
 
 /** Plateforme : réglages du serveur remplis ou manquants, sans leur valeur (SF-26, EX-PLT-014). */

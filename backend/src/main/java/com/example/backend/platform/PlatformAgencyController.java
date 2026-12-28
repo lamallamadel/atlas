@@ -24,14 +24,26 @@ public class PlatformAgencyController {
     private final AgencyCreationService creation;
     private final PlatformAgencyService agencies;
     private final AgencyAdminDirectory directory;
+    private final DemoAgencyService demos;
 
     public PlatformAgencyController(
             AgencyCreationService creation,
             PlatformAgencyService agencies,
-            AgencyAdminDirectory directory) {
+            AgencyAdminDirectory directory,
+            DemoAgencyService demos) {
         this.creation = creation;
         this.agencies = agencies;
         this.directory = directory;
+        this.demos = demos;
+    }
+
+    @GetMapping("/from-demo/{dossierId}")
+    @Operation(
+            summary =
+                    "Fiche proposée pour l'agence d'une demande de démo, et l'agence déjà créée"
+                            + " s'il y en a une (SF-04)")
+    public DemoAgencyService.Draft fromDemo(@PathVariable Long dossierId) {
+        return demos.draft(dossierId);
     }
 
     @PostMapping
@@ -39,7 +51,10 @@ public class PlatformAgencyController {
     @PlatformAction(
             value = "AGENCY_CREATED",
             org = "#result.orgId()",
-            target = "#body.requestId() == null ? null : 'demande ' + #body.requestId()")
+            target =
+                    "#body.requestId() != null ? 'demande ' + #body.requestId() :"
+                            + " (#body.demoDossierId() != null ? 'démo ' + #body.demoDossierId() :"
+                            + " null)")
     public ResponseEntity<AgencyCreationService.Created> create(
             @RequestBody AgencyCreationService.CreateRequest body) {
         return ResponseEntity.status(HttpStatus.CREATED).body(creation.create(body));
