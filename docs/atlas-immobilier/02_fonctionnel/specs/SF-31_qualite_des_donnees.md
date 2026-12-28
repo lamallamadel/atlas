@@ -1,10 +1,10 @@
 # SF-31 Qualité des données : un import qu'on voit avant d'écrire, des doublons reconnus, une suppression rattrapable et une preuve de consentement fidèle
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon, rien de codé. Rédigé le 2026-12-25 à la demande d'Adel, à partir de sa migration de Twenty vers HubSpot. Décisions du même jour au § 14 : lot 1 avant le lancement de mars 2027, une seule spec, corbeille de 14 jours.  
+> **Statut** : Lot 1 codé le 2026-12-28 (état exigence par exigence au § 4.6) ; lots 2 et 3 à faire. Rédigé le 2026-12-25 à la demande d'Adel, à partir de sa migration de Twenty vers HubSpot. Décisions du même jour au § 14 : lot 1 en premier, une seule spec, corbeille de 14 jours. Le lancement de mars 2027 n'est plus une date (décision du 2026-12-26).  
 > **Source de vérité** : Oui (simulation et bilan des imports, doublons de personnes et fusion de dossiers, corbeille, preuve de consentement de toutes les entrées, domaines de messagerie personnelle)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-25, sur `master` au commit `2a1c879`  
+> **Dernière vérification** : 2026-12-28, sur la branche du lot 1 (partie de `master` au commit `7e4a205`)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-05_publication_annonces.md` (import d'annonces, EX-ANN-005)
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-12_api_publique_portail_client.md` et `SF-20_api_publique_zapier_make.md` (preuve de consentement de l'API, rattachement d'un lead à un dossier ouvert)
@@ -56,7 +56,7 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 | EX-QDD-010 | Atlas doit enregistrer et comparer les téléphones au format international (R-QDD-01), partout où un numéro entre : saisie, imports, formulaires publics, API, WhatsApp. | 1 |
 | EX-QDD-011 | La recherche de doublons doit comparer le téléphone normalisé, puis l'e-mail sans majuscules ni espaces, sur le dossier et ses parties prenantes. | 1 |
 | EX-QDD-012 | À la création d'un dossier, l'agent doit voir les dossiers ouverts de même téléphone ou de même e-mail avant d'enregistrer, et pouvoir ouvrir l'existant. | 1 |
-| EX-QDD-013 | L'import d'annonces doit rattacher un propriétaire déjà connu (même téléphone ou e-mail) au lieu de lui créer un dossier de plus par ligne. | 1 |
+| EX-QDD-013 | L'import d'annonces doit proposer le propriétaire déjà connu (même téléphone ou e-mail) au lieu de lui créer une fiche de plus ; il ne le rattache que si l'agent coche la ligne dans la simulation, comme le veut EX-CRM-003 (SF-03). Un propriétaire répété dans le fichier n'a qu'une fiche. | 1 |
 | EX-QDD-014 | Les numéros déjà en base doivent être normalisés une fois ; ceux qu'Atlas ne sait pas lire restent tels quels et sont listés pour l'administrateur. | 1 |
 | EX-QDD-015 | Un manager doit disposer d'une liste « Doublons possibles » : même téléphone, même e-mail, ou nom très proche. Il fusionne ou marque « Pas un doublon ». | 2 |
 | EX-QDD-016 | Un manager ou un administrateur doit pouvoir fusionner deux dossiers : il choisit la fiche gardée et, champ par champ, la valeur en cas de conflit. Parties prenantes, activités, messages, rendez-vous, documents et consentements passent sur la fiche gardée ; l'autre va en corbeille. | 2 |
@@ -89,6 +89,30 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 | EX-QDD-040 | Atlas doit tenir une liste de domaines de messagerie personnelle (par exemple `gmail.com`, `hotmail.com`, `outlook.com`, `live.fr`, `yahoo.fr`, `menara.ma`, `iam.ma`, `inwi.ma`), modifiable dans la console plateforme. | 3 |
 | EX-QDD-041 | Dans l'envoi vers HubSpot (SF-21), un contact à domaine personnel ne doit être associé à aucune entreprise ; à la connexion, Atlas conseille de couper la création automatique d'entreprises chez HubSpot. | 3 |
 | EX-QDD-042 | Dans l'import depuis HubSpot, une entreprise dont le domaine est personnel ne doit rien créer dans Atlas et doit être comptée « ignorée » au rapport. | 3 |
+
+### 4.6 État du lot 1 (2026-12-28)
+
+Sur les 17 exigences du lot 1 : **16 faites, 1 partielle**. Les personnes sont depuis l'ADR 0015 sur `contact` et `lead`, plus sur le dossier : la normalisation et les doublons s'y appliquent.
+
+| ID | État | Preuve et précision |
+|---|---|---|
+| EX-QDD-001 | Fait | `POST /api/v1/annonces/import/simulate`, `/api/v1/leads/import/simulate`, `/api/v1/contacts/import/simulate` : mêmes contrôles que l'import (`listingimport/ImportRun`), rien n'est écrit ; l'écran simule avant d'importer (`components/listing-import-dialog`). L'import de contacts, venu après la spec, suit le même parcours. |
+| EX-QDD-002 | Fait | `listingimport/LeadFileImportService`, `LeadImportField` (en-têtes français reconnus : Nom, Prénom, Téléphone, E-mail, Origine, Notes) ; bouton « Importer » de la liste des dossiers. L'ancien import CSV à en-têtes fixes reste pour les appels existants, sans effacer une valeur par une cellule vide. |
+| EX-QDD-003 | Fait | `DuplicateMode` : Compléter par défaut, Ignorer, Remplacer réservé à l'administrateur (Q-QDD-03, décidé) ; une cellule vide n'efface jamais. Une annonce publiée n'est que complétée, jamais remplacée. |
+| EX-QDD-004 | Fait | `ImportFileReader.read(…, sheet)` : liste des feuilles, feuille vide signalée et refusée, choix à l'écran ; fichier illisible : « Ce fichier ne peut pas être lu. Enregistrez-le en .xlsx ou en .csv. » |
+| EX-QDD-005 | Fait | `ImportReport` : quatre compteurs, sort et raison de chaque ligne, téléchargement CSV (`reportCsv`) ; `import_job` garde feuille et compteurs (V249). |
+| EX-QDD-010 | Fait | `owner/PhoneNumbers.canonical`, appelé par `ContactEntity.setPhone` et `LeadEntity.setPhone` : saisie, imports, portail, vitrine, API, WhatsApp passent tous par là. Un numéro illisible est gardé tel quel. |
+| EX-QDD-011 | Fait | `DossierService.checkForDuplicates(phone, email, excludeId)` : téléphone sous toutes ses écritures, puis e-mail sans majuscules ni espaces, sur le client principal et les parties prenantes, dans l'agence seulement. |
+| EX-QDD-012 | Fait | Fenêtre de création : téléphone et nouvel e-mail vérifiés à la sortie du champ, lien « Ouvrir le dossier n° … ». La fiche dossier signale aussi les autres dossiers ouverts de même téléphone ou e-mail, quelle que soit l'entrée (portail, API, import, WhatsApp). |
+| EX-QDD-013 | Fait | Avec l'ADR 0015, la personne est le contact et chaque annonce garde son dossier de mandat. Un propriétaire déjà vu dans le fichier reprend la fiche de la première ligne. Un propriétaire déjà connu de l'agence (même téléphone ou e-mail, sans nom contraire, fiche non confidentielle) est listé par la simulation (`ownerProposals`) sans être compté ; l'agent coche les lignes à rattacher, rien n'est coché d'office. L'import ne rattache (`EntrustedPropertyService.linkImported`) que les lignes cochées pour la fiche proposée, et crée un nouveau propriétaire pour les autres (Q-QDD-08). |
+| EX-QDD-014 | Fait | Migration PostgreSQL V250 (règle R-QDD-01, ancienne valeur gardée dans `normalized_phone`) ; liste « numéros illisibles » pour l'administrateur (`GET /api/v1/contacts/unreadable-phones`, page Contacts). Les bases H2 de développement ne sont pas migrées. |
+| EX-QDD-020 | Partiel | Messages réécrits : filtre enregistré, requête, tâche, note, document, photo, rendez-vous, modèles WhatsApp, de contrat et de circuit, conversation de l'assistant, envoi programmé ; « preset » ne paraît plus à l'écran. D'autres suppressions peuvent encore avoir un message court : à revoir écran par écran. |
+| EX-QDD-030 | Fait | `service/ConsentProof` : texte, version et langue posés par le serveur pour le portail et la vitrine (français ou arabe selon `language`), les programmes neufs, la réservation de visite, l'espace client, l'API (version et langue facultatives) et l'agent. Le texte arabe reste à faire relire (Q-QDD-06). |
+| EX-QDD-031 | Fait | La page du lien affiche le texte que donne le serveur (`consentText`, version `CLIENT_LINK_V1`) et la réponse enregistre ce même texte. |
+| EX-QDD-032 | Fait | Aucun champ d'import ne porte de consentement ; `contact.import_job_id` et `lead.import_job_id` (V249) ; « Importé du fichier …, le …, par … » sur la fiche dossier et la fiche contact (`GET …/import-origin`), les accords manquants restent « non renseigné ». |
+| EX-QDD-033 | Fait | Historique des accords de la fiche dossier et accords de la fiche contact : texte lu, version, langue, canal, date, source et auteur. Une modification ne réécrit plus la preuve (R-QDD-09, `ConsentProof.FROZEN_KEYS`). |
+
+Pas fait dans ce lot : la notification « Import terminé avec des lignes refusées » (§ 10) ; l'import étant immédiat, son auteur lit le bilan à l'écran.
 
 ### UC-QDD1 — Une agence importe son fichier de clients
 
@@ -123,7 +147,7 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 
 ## 6. Modèle de données
 
-Proposition, à confirmer à l'écriture des migrations :
+Fait au lot 1 (V249 pour H2 et PostgreSQL, V250 pour PostgreSQL) : téléphone normalisé dans la colonne existante de `contact` et `lead` (pas de colonne à part) ; e-mail comparé en minuscules ; `import_job.kind`, `sheet_name`, `created_count`, `completed_count` ; `contact.import_job_id`, `lead.import_job_id` ; `normalized_phone` (ancienne valeur des numéros réécrits) ; preuve dans `consentement.meta_json`. Proposition d'origine, pour les lots suivants :
 
 - `dossier` et `partie_prenante` : téléphone normalisé indexé (colonne `phone_normalized` ou valeur normalisée dans la colonne existante, à trancher), e-mail comparé en minuscules ; migration Flyway qui normalise les numéros existants et liste ceux qui restent illisibles.
 - `dossier` et `annonce` : `deleted_at`, `deleted_by` ; filtre Hibernate à côté de `orgIdFilter` pour ne jamais lire un élément en corbeille.
@@ -137,7 +161,7 @@ Proposition, à confirmer à l'écriture des migrations :
 | Action | ADMIN | MANAGER | AGENT | OWNER | Visiteur |
 |---|---|---|---|---|---|
 | Simuler et lancer un import | Oui | Oui | Oui | Non | Non |
-| Choisir « Remplacer » à l'import | Oui | À décider (Q-QDD-03) | À décider (Q-QDD-03) | Non | Non |
+| Choisir « Remplacer » à l'import | Oui | Non | Non | Non | Non |
 | Voir les doublons à la création | Oui | Oui | Oui | Non | Non |
 | Liste « Doublons possibles » et fusion | Oui | Oui | Non | Non | Non |
 | Corbeille, restauration, effacement, annulation d'un import | Oui | Non | Non | Non | Non |
@@ -176,24 +200,24 @@ La preuve de consentement doit montrer, en cas de plainte à la CNDP, ce que la 
 
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
-| CA-QDD-001 | EX-QDD-001 | Étant donné un fichier de 10 leads dont 3 déjà en base et 1 sans téléphone, quand l'agent lance la simulation, alors l'écran annonce 6 créés, 3 complétés, 1 refusé et aucune ligne n'est écrite en base. | Sans test |
-| CA-QDD-002 | EX-QDD-002 | Étant donné un fichier Excel de leads avec les en-têtes « Nom », « Téléphone », « E-mail », alors la correspondance est proposée sans saisie. | Sans test |
-| CA-QDD-003 | EX-QDD-003 | Étant donné un dossier avec un e-mail et une ligne du fichier de même téléphone sans e-mail, quand l'import se fait en « Compléter », alors l'e-mail existant est gardé. | Sans test |
-| CA-QDD-004 | EX-QDD-004 | Étant donné un classeur de deux feuilles, alors Atlas demande laquelle importer avant la simulation. | Sans test |
-| CA-QDD-005 | EX-QDD-005, R-QDD-04 | Étant donné un dossier créé à la main entre la simulation et l'import, alors le bilan indique la ligne passée de « créé » à « complété ». | Sans test |
-| CA-QDD-010 | EX-QDD-010, 011 | Étant donné un dossier ouvert avec `+212600000000`, quand un lead arrive avec `06 00 00 00 00` par le portail, l'API ou un import, alors il est reconnu comme doublon. | Sans test |
-| CA-QDD-011 | EX-QDD-011 | Étant donné un dossier avec `Sara@Mail.ma`, quand un lead arrive avec `sara@mail.ma` et un autre téléphone, alors il est reconnu comme doublon. | Sans test |
-| CA-QDD-012 | EX-QDD-013 | Étant donné un fichier de 3 annonces du même propriétaire, alors un seul dossier propriétaire existe après l'import. | Sans test |
-| CA-QDD-013 | EX-QDD-014 | Étant donné des numéros `0612345678` et `abc` en base, après la migration, alors le premier vaut `+212612345678` et le second est listé comme illisible. | Sans test |
-| CA-QDD-014 | R-QDD-03 | Étant donné le même numéro dans deux agences, alors aucune ne voit l'autre en doublon. | Sans test |
+| CA-QDD-001 | EX-QDD-001 | Étant donné un fichier de 10 leads dont 3 déjà en base et 1 sans téléphone, quand l'agent lance la simulation, alors l'écran annonce 6 créés, 3 complétés, 1 refusé et aucune ligne n'est écrite en base. | `DataQualityLot1BackendE2ETest.ca001_*` |
+| CA-QDD-002 | EX-QDD-002 | Étant donné un fichier Excel de leads avec les en-têtes « Nom », « Téléphone », « E-mail », alors la correspondance est proposée sans saisie. | `DataQualityLot1BackendE2ETest.ca002_ca004_*` |
+| CA-QDD-003 | EX-QDD-003 | Étant donné un dossier avec un e-mail et une ligne du fichier de même téléphone sans e-mail, quand l'import se fait en « Compléter », alors l'e-mail existant est gardé. | `DataQualityLot1BackendE2ETest.ca001_ca003_ca032_*` |
+| CA-QDD-004 | EX-QDD-004 | Étant donné un classeur de deux feuilles, alors Atlas demande laquelle importer avant la simulation. | `DataQualityLot1BackendE2ETest.ca002_ca004_*`, `listing-import-dialog.component.spec.ts` |
+| CA-QDD-005 | EX-QDD-005, R-QDD-04 | Étant donné un dossier créé à la main entre la simulation et l'import, alors le bilan indique la ligne passée de « créé » à « complété ». | `DataQualityLot1BackendE2ETest.ca005_*` |
+| CA-QDD-010 | EX-QDD-010, 011 | Étant donné un dossier ouvert avec `+212600000000`, quand un lead arrive avec `06 00 00 00 00` par le portail, l'API ou un import, alors il est reconnu comme doublon. | `DataQualityLot1BackendE2ETest.ca010_ca011_ca014_*` |
+| CA-QDD-011 | EX-QDD-011 | Étant donné un dossier avec `Sara@Mail.ma`, quand un lead arrive avec `sara@mail.ma` et un autre téléphone, alors il est reconnu comme doublon. | `DataQualityLot1BackendE2ETest.ca010_ca011_ca014_*` |
+| CA-QDD-012 | EX-QDD-013 | Étant donné un fichier de 3 annonces du même propriétaire, alors une seule fiche de propriétaire (contact) existe après l'import ; chaque annonce garde son dossier de mandat (ADR 0015). Étant donné un propriétaire déjà connu, alors la simulation le propose et l'import ne le rattache que si l'agent a coché sa ligne ; sinon une nouvelle fiche est créée. | `DataQualityLot1BackendE2ETest.ca012_*` |
+| CA-QDD-013 | EX-QDD-014 | Étant donné des numéros `0612345678` et `abc` en base, après la migration, alors le premier vaut `+212612345678` et le second est listé comme illisible. | `DataQualityLot1BackendE2ETest.ex010_*` (liste) ; la migration V250 se vérifie sur PostgreSQL |
+| CA-QDD-014 | R-QDD-03 | Étant donné le même numéro dans deux agences, alors aucune ne voit l'autre en doublon. | `DataQualityLot1BackendE2ETest.ca010_ca011_ca014_*` |
 | CA-QDD-015 | EX-QDD-016, 034 | Étant donné deux dossiers fusionnés, alors la fiche gardée porte les activités, rendez-vous, messages et consentements des deux, et l'autre est en corbeille. | Sans test |
 | CA-QDD-020 | EX-QDD-020 | Étant donné un filtre enregistré, quand l'agent le supprime, alors le message dit que les dossiers ne sont pas touchés et leur nombre est inchangé. | Sans test |
 | CA-QDD-021 | EX-QDD-021, R-QDD-11 | Étant donné une annonce publiée mise en corbeille, alors elle n'apparaît plus sur le portail, dans le flux Mubawab, dans l'API ni dans la recherche ; restaurée, elle est en brouillon. | Sans test |
 | CA-QDD-022 | EX-QDD-023, R-QDD-05 | Étant donné un dossier en corbeille depuis 14 jours, quand la tâche d'effacement passe, alors il n'existe plus en base ni dans l'index, et le journal d'audit garde l'événement sans nom ni téléphone. | Sans test |
 | CA-QDD-023 | EX-QDD-024, R-QDD-06 | Étant donné une demande d'effacement 09-08, alors le dossier n'apparaît pas dans la corbeille. | Sans test |
-| CA-QDD-030 | EX-QDD-030 | Étant donné un visiteur du portail en arabe, quand il envoie une demande, alors le consentement enregistré porte le texte arabe affiché et la langue `ar`. | Sans test |
-| CA-QDD-031 | EX-QDD-031 | Étant donné un lien de confirmation accepté, alors le consentement porte le texte et la version de la page. | Sans test |
-| CA-QDD-032 | EX-QDD-032, R-QDD-08 | Étant donné un fichier avec une colonne « Consentement : oui », après import, alors aucun consentement n'est « Donné » et la fiche affiche « Non renseigné » avec le nom du fichier. | Sans test |
+| CA-QDD-030 | EX-QDD-030 | Étant donné un visiteur du portail en arabe, quand il envoie une demande, alors le consentement enregistré porte le texte arabe affiché et la langue `ar`. | `DataQualityLot1BackendE2ETest.ca030_*` |
+| CA-QDD-031 | EX-QDD-031 | Étant donné un lien de confirmation accepté, alors le consentement porte le texte et la version de la page. | `DataQualityLot1BackendE2ETest.ca031_*` |
+| CA-QDD-032 | EX-QDD-032, R-QDD-08 | Étant donné un fichier avec une colonne « Consentement : oui », après import, alors aucun consentement n'est « Donné » et la fiche affiche « Non renseigné » avec le nom du fichier. | `DataQualityLot1BackendE2ETest.ca001_ca003_ca032_*` |
 | CA-QDD-040 | EX-QDD-041 | Étant donné l'envoi vers HubSpot activé, quand un dossier avec `@menara.ma` est envoyé, alors le contact HubSpot n'a aucune entreprise associée. | Sans test |
 
 ## 13. Indicateurs
@@ -211,8 +235,9 @@ La preuve de consentement doit montrer, en cas de plainte à la CNDP, ce que la 
 | D-QDD-03 | Durée de la corbeille | 14 jours (Adel, 2026-12-25) | Décidé |
 | D-QDD-04 | Calendrier | Lot 1 en janvier 2027, en premier ; lots 2 et 3a d'avril à mai 2027 ; lot 3b avec SF-21 (validé par Adel le 2026-12-25, CH-020) | Décidé |
 | Q-QDD-01 | Faut-il un objet « contact » séparé du dossier ? SF-18 et SF-21 parlent de contacts sans dossier, qu'Atlas n'a pas. | Oui : contact, lead, opportunité, client et compte séparés (ADR 0015) | Décidé le 2026-12-26 |
-| Q-QDD-02 | Si le lot 1 dépasse sa place en janvier, que reporte-t-on ? | EX-QDD-033 puis EX-QDD-013 au lot 2 | À décider |
-| Q-QDD-03 | Qui peut choisir « Remplacer » à l'import ? | L'administrateur seul ; l'agent n'a que « Compléter » et « Ignorer » | À décider |
+| Q-QDD-02 | Si le lot 1 dépasse sa place en janvier, que reporte-t-on ? | Sans objet : le lot 1 est codé en entier (2026-12-28) | Clos |
+| Q-QDD-03 | Qui peut choisir « Remplacer » à l'import ? | L'administrateur seul ; le responsable et l'agent n'ont que « Compléter » et « Ignorer » (Adel, 2026-12-28) | Décidé |
+| Q-QDD-08 | L'import d'annonces rattache-t-il seul un propriétaire déjà connu ? EX-QDD-013 le demandait, EX-CRM-003 l'interdit. | Non : la simulation le propose, l'agent coche les lignes à rattacher, les autres reçoivent un nouveau propriétaire (Adel, 2026-12-28) | Décidé |
 | Q-QDD-04 | Qu'est-ce qu'un « nom très proche » ? | Même nom sans accents ni majuscules, dans la même agence, sans IA au départ | À décider |
 | Q-QDD-05 | Que met-on en corbeille ? | Dossiers et annonces seulement ; leurs documents, rendez-vous et parties prenantes les suivent | À décider |
 | Q-QDD-06 | Textes de consentement en arabe | Relecture par un juriste et un locuteur natif avant le lancement, avec les autres textes acheteur | À faire |

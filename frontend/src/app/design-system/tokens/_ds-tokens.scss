@@ -10,6 +10,7 @@
   --ds-surface-2:       #faf9f7;
   --ds-surface-offset:  #f2f0eb;
   --ds-surface-dynamic: #e8e5de;
+  --ds-surface-rgb:     255, 255, 255; /* = --ds-surface, pour rgba() */
   --ds-divider:         #e0ddd6;
   --ds-border:          #d4d0c8;
 
@@ -112,6 +113,7 @@
   --ds-surface-2:       #1c1b18;
   --ds-surface-offset:  #221f1b;
   --ds-surface-dynamic: #2a2925;
+  --ds-surface-rgb:     24, 23, 20;    /* = --ds-surface, pour rgba() */
   --ds-divider:         #282622;
   --ds-border:          #363330;
 
@@ -145,4 +147,49 @@
   --ds-shadow-md: 0 6px 20px rgba(0, 0, 0, .55);
   --ds-shadow-lg: 0 14px 40px rgba(0, 0, 0, .6);
   --ds-shadow-xl: 0 20px 60px rgba(0, 0, 0, .5);
+}
+
+/* ── ALIAS ──
+   Noms appelés par des écrans mais qui n'existaient pas : sans eux, un fond, un texte
+   ou une bordure tombait sur rien (fond transparent, texte sans couleur) ou sur une
+   couleur claire fixe, même en thème sombre. Chacun renvoie à un jeton ci-dessus.
+   Déclarés sur les deux thèmes, pour suivre le thème de l'élément qui porte la classe. */
+:root,
+[data-theme='light'],
+[data-theme='dark'],
+.dark-theme {
+  /* Surfaces */
+  --ds-bg-subtle:        var(--ds-surface-offset);
+  --ds-bg-soft:          var(--ds-bg);
+  --ds-surface-1:        var(--ds-surface);
+  --ds-surface-elevated: var(--ds-surface);
+  --ds-surface-subtle:   var(--ds-surface-2);
+  --ds-surface-hover:    var(--ds-bg-soft);
+  /* Texte et bordures */
+  --ds-text-primary:     var(--ds-text);
+  --ds-border-subtle:    var(--ds-divider);
+  --ds-border-soft:      var(--ds-divider);
+  --ds-border-strong:    var(--ds-marine);
+  --ds-focus-ring:       var(--ds-marine);
+  /* Marques */
+  --ds-marine-dark:      var(--ds-marine-hover);
+  --ds-marine-soft:      var(--ds-marine-hl);
+  --ds-copper:           var(--ds-primary);
+  --ds-copper-hl:        var(--ds-primary-hl);
+  --ds-primary-dark:     var(--ds-primary-hover);
+  /* États */
+  --ds-info:             var(--ds-marine);
+  --ds-info-hl:          var(--ds-marine-hl);
+  --ds-danger:           var(--ds-error);
+  --ds-danger-soft:      var(--ds-error-hl);
+  --ds-error-text:       var(--ds-error);
+  --ds-success-soft:     var(--ds-success-hl);
+  --ds-warning-soft:     var(--ds-warning-hl);
+  --ds-warning-dark:     var(--ds-warning);
+  --ds-warning-text:     var(--ds-warning);
+  /* Typographie, formes, mouvement */
+  --ds-font-mono:        ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  --ds-text-md:          var(--ds-text-base);
+  --ds-radius-full:      var(--ds-radius-pill);
+  --ds-transition-normal: var(--ds-transition-med);
 }

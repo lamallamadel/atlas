@@ -33,6 +33,16 @@
       <ds-skeleton variant="rect" width="100%" height="400px" [animate]="true"></ds-skeleton>
     } @else if (dossier) {
       @if (activeTab === 'suivi') {
+        @if (duplicateDossiers.length) {
+          <p class="dd-notice" role="status" data-testid="dd-duplicates">
+            <ds-icon name="alert-circle" [size]="16"></ds-icon>
+            <span>Même téléphone ou même e-mail qu'un autre dossier ouvert :
+              @for (dup of duplicateDossiers; track dup.id; let last = $last) {
+                <a [routerLink]="['/pro/dossiers', dup.id]">n° {{ dup.id }}@if (dup.leadName) { ({{ dup.leadName }})}</a>@if (!last) {, }
+              }.
+            </span>
+          </p>
+        }
         <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
         <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
         <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
@@ -470,6 +480,9 @@
                       </li>
                     }
                   </ul>
+                  @if (importOrigin) {
+                    <p class="dd-muted" data-testid="dd-import-origin">{{ importOriginText(importOrigin) }} Aucun accord n'est déduit d'un fichier importé : ceux qui manquent restent « non renseigné ».</p>
+                  }
                   @if (consentements.length > 0) {
                     <details class="dd-more">
                       <summary>Historique des accords ({{ consentements.length }})</summary>
@@ -483,6 +496,9 @@
                           </div>
                           @if (consentSourceLabel(c) || c.meta?.['note']) {
                             <p class="dd-muted">{{ consentSourceLabel(c) }}@if (c.meta?.['note']) { — « {{ c.meta?.['note'] }} » }</p>
+                          }
+                          @if (consentProof(c); as proof) {
+                            <p class="dd-muted dd-proof" data-testid="dd-consent-proof">Texte lu : « {{ proof.text }} »@if (proof.details) { ({{ proof.details }})}</p>
                           }
                         </li>
                       }

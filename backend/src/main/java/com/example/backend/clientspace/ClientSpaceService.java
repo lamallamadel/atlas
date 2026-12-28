@@ -1,7 +1,7 @@
 package com.example.backend.clientspace;
 
-import com.example.backend.agenda.AgendaRules;
 import com.example.backend.account.UserProfileRepository;
+import com.example.backend.agenda.AgendaRules;
 import com.example.backend.branding.AgencyBrand;
 import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.clientspace.ClientSpaceViews.Agency;
@@ -520,6 +520,13 @@ public class ClientSpaceService {
                     if (granted) {
                         meta.put("optInTimestamp", now.toString());
                         meta.put("doubleOptInConfirmed", true);
+                        // Le libellé de l'interrupteur que le client a basculé (SF-31,
+                        // EX-QDD-030) ; un retrait garde la preuve de l'accord d'origine.
+                        com.example.backend.service.ConsentProof.put(
+                                meta,
+                                com.example.backend.service.ConsentProof.clientSpace(ch, ty),
+                                com.example.backend.service.ConsentProof.CLIENT_SPACE_VERSION,
+                                com.example.backend.service.ConsentProof.FR);
                         ConsentementCreateRequest create = new ConsentementCreateRequest();
                         create.setDossierId(d.getId());
                         create.setChannel(ch);

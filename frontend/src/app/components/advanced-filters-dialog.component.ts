@@ -139,7 +139,7 @@ export class AdvancedFiltersDialogComponent implements OnInit {
 
   savePreset(): void {
     if (!this.presetName.trim() || !this.currentFilter) {
-      this.toastService.warning('Veuillez entrer un nom pour le preset');
+      this.toastService.warning('Donnez un nom au filtre.');
       return;
     }
 
@@ -156,13 +156,13 @@ export class AdvancedFiltersDialogComponent implements OnInit {
 
     this.filterPresetService.create(request).subscribe({
       next: () => {
-        this.toastService.success('Preset sauvegardé avec succès');
+        this.toastService.success('Filtre enregistré');
         this.closeSaveDialog();
         this.loadPresets();
       },
       error: (err) => {
         console.error('Error saving preset:', err);
-        this.toastService.error('Erreur lors de la sauvegarde du preset');
+        this.toastService.error('Le filtre n’a pas pu être enregistré.');
       }
     });
   }
@@ -170,15 +170,15 @@ export class AdvancedFiltersDialogComponent implements OnInit {
   deletePreset(preset: FilterPreset): void {
     if (!preset.id) return;
 
-    if (confirm(`Supprimer le preset "${preset.name}" ?`)) {
+    if (confirm(`Supprimer le filtre enregistré « ${preset.name} » ? Les dossiers ne sont pas touchés.`)) {
       this.filterPresetService.delete(preset.id).subscribe({
         next: () => {
-          this.toastService.success('Preset supprimé avec succès');
+          this.toastService.success('Filtre supprimé ; les dossiers ne sont pas touchés.');
           this.loadPresets();
         },
         error: (err) => {
           console.error('Error deleting preset:', err);
-          this.toastService.error('Erreur lors de la suppression du preset');
+          this.toastService.error('Le filtre n’a pas pu être supprimé.');
         }
       });
     }

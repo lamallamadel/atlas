@@ -83,6 +83,21 @@ public class ConsentementService {
             user = auth != null ? auth.getName() : null;
         }
         meta.put("recordedBy", user != null ? user : "inconnu");
+        // Nom lisible de l'auteur, pour la preuve affichée sur la fiche (SF-31, EX-QDD-033).
+        org.springframework.security.core.Authentication current =
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication();
+        if (current != null
+                && current.getPrincipal()
+                        instanceof org.springframework.security.oauth2.jwt.Jwt jwt) {
+            String name = jwt.getClaimAsString("name");
+            if (name == null || name.isBlank()) {
+                name = jwt.getClaimAsString("preferred_username");
+            }
+            if (name != null && !name.isBlank()) {
+                meta.put("recordedByName", name.length() > 120 ? name.substring(0, 120) : name);
+            }
+        }
         meta.put("recordedAt", now.toString());
         Object method = meta.get("method");
         if (method == null || String.valueOf(method).isBlank()) {
@@ -146,6 +161,19 @@ public class ConsentementService {
         meta.put("changedAt", now.toString());
         if (SOURCE_AGENT.equals(meta.get("source"))) {
             stampAgentProof(meta, now);
+        }
+        if (SOURCE_AGENT.equals(meta.get("source"))
+                || (meta.get("source") == null && meta.get(ConsentProof.TEXT) == null)) {
+            // Ce que l'agent a déclaré, en français, posé par le serveur (SF-31, EX-QDD-030).
+            ConsentProof.put(
+                    meta,
+                    ConsentProof.agentNote(
+                            consentement.getChannel(),
+                            consentement.getConsentType(),
+                            consentement.getStatus(),
+                            meta.get("method")),
+                    ConsentProof.AGENT_NOTE_VERSION,
+                    ConsentProof.FR);
         }
         consentement.setMeta(meta);
 

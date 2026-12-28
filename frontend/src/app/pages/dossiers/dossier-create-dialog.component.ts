@@ -68,6 +68,7 @@ export class DossierCreateDialogComponent implements OnInit {
         Validators.maxLength(50),
         phoneValidator
       ]],
+      leadEmail: ['', [Validators.maxLength(255), Validators.email]],
       leadSource: ['', [Validators.maxLength(255)]],
       annonceId: [null]
     });
@@ -118,18 +119,31 @@ export class DossierCreateDialogComponent implements OnInit {
     this.annonceSearchControl.setValue('', { emitEvent: false });
   }
 
+  /**
+   * Dossiers ouverts de même téléphone ou de même e-mail, montrés avant d'enregistrer (SF-31,
+   * EX-QDD-012) : l'agent ouvre l'existant ou continue.
+   */
   onPhoneBlur(): void {
-    const phone = this.dossierForm.get('leadPhone')?.value;
-    if (phone && phone.trim()) {
-      this.checkDuplicates(phone.trim());
-    } else {
-      this.duplicates = [];
-    }
+    this.refreshDuplicates();
   }
 
-  checkDuplicates(phone: string): void {
+  onEmailBlur(): void {
+    this.refreshDuplicates();
+  }
+
+  refreshDuplicates(): void {
+    const phone = (this.dossierForm.get('leadPhone')?.value || '').trim();
+    const email = this.dossierForm.get('leadEmail')?.valid ? (this.dossierForm.get('leadEmail')?.value || '').trim() : '';
+    if (!phone && !email) {
+      this.duplicates = [];
+      return;
+    }
+    this.checkDuplicates(phone, email);
+  }
+
+  checkDuplicates(phone: string, email = ''): void {
     this.checkingDuplicates = true;
-    this.dossierApiService.checkDuplicates(phone).subscribe({
+    this.dossierApiService.checkDuplicates(phone, email).subscribe({
       next: (duplicates) => {
         this.duplicates = duplicates;
         this.checkingDuplicates = false;
@@ -155,6 +169,7 @@ export class DossierCreateDialogComponent implements OnInit {
     const request: DossierCreateRequest = {
       leadName: formValue.leadName || undefined,
       leadPhone: formValue.leadPhone || undefined,
+      leadEmail: formValue.leadEmail?.trim() || undefined,
       leadSource: formValue.leadSource || undefined,
       annonceId: formValue.annonceId !== null && formValue.annonceId !== '' ? formValue.annonceId : undefined
     };
@@ -221,6 +236,9 @@ export class DossierCreateDialogComponent implements OnInit {
       if (control.errors?.['phone']) {
         return PHONE_ERROR;
       }
+      if (control.errors?.['email']) {
+        return 'Adresse e-mail non reconnue';
+      }
     }
 
     return null;
@@ -230,6 +248,7 @@ export class DossierCreateDialogComponent implements OnInit {
     const labels: { [key: string]: string } = {
       leadName: 'Nom du prospect',
       leadPhone: 'Téléphone du prospect',
+      leadEmail: 'E-mail du prospect',
       leadSource: 'Source du prospect',
       annonceId: 'ID annonce'
     };

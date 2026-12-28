@@ -309,7 +309,7 @@ export class TaskListComponent implements OnInit {
     const dialogRef = this.dialog.open(ConfirmDeleteDialogComponent, {
       data: {
         title: 'Supprimer la tâche',
-        message: 'Supprimer cette tâche ? Cette action est définitive.',
+        message: 'Supprimer cette tâche ? Elle disparaît de la liste ; le dossier et son historique ne changent pas. Cette action est définitive.',
       },
     });
 

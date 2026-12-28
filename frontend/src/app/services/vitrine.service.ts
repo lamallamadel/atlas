@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { PortalI18nService } from '../i18n/portal-i18n.service';
 
 export interface DemoFormData {
   nom: string;
@@ -53,6 +54,8 @@ export interface PublicLeadPayload {
   referralCode?: string | null;
   referralFromLink?: boolean | null;
   referralClickedAt?: number | null;
+  /** Langue dans laquelle la case de consentement a été lue (fr ou ar) : le serveur garde ce texte (SF-31). */
+  language?: 'fr' | 'ar';
 }
 
 /** Champs de parrainage d'une demande de démo : le code saisi, sinon celui du lien gardé 90 jours. */
@@ -109,6 +112,7 @@ export function publicLeadErrorMessage(err: unknown): string {
 
 @Injectable({ providedIn: 'root' })
 export class VitrineService {
+  private readonly i18n = inject(PortalI18nService, { optional: true });
 
   constructor(private http: HttpClient) {}
 
@@ -154,7 +158,8 @@ export class VitrineService {
   }
 
   submitPublicLead(payload: PublicLeadPayload): Observable<{ success: boolean }> {
-    return this.http.post<unknown>('/api/v1/portal/leads', payload).pipe(
+    const body: PublicLeadPayload = { ...payload, language: payload.language ?? (this.i18n?.isArabic() ? 'ar' : 'fr') };
+    return this.http.post<unknown>('/api/v1/portal/leads', body).pipe(
       map(() => ({ success: true }))
     );
   }

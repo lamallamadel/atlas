@@ -235,11 +235,11 @@ export class AnnoncesComponent implements OnInit {
     this.router.navigate(['/pro/annonces/new']);
   }
 
-  /** Import depuis Excel ou CSV : la liste est relue si des annonces ont été créées. */
+  /** Import depuis Excel ou CSV : la liste est relue si des annonces ont été créées ou complétées. */
   openImport(): void {
     const ref = this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px' });
     ref.closed.subscribe(result => {
-      if (result && result.listingsCreated > 0) this.apply();
+      if (result && (result.created > 0 || result.completed > 0)) this.apply();
     });
   }
 

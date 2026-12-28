@@ -102,7 +102,7 @@ public class ConsentementController {
             summary = "Update consent",
             description =
                     "Updates an existing consent record. Stores previousStatus, changedBy, and"
-                        + " changedAt in meta JSONB field.")
+                            + " changedAt in meta JSONB field.")
     @ApiResponses(
             value = {
                 @ApiResponse(
@@ -127,6 +127,12 @@ public class ConsentementController {
             @Parameter(description = "ID of the consent to update", required = true) @PathVariable
                     Long id,
             @Valid @RequestBody ConsentementUpdateRequest request) {
+        // La preuve d'un consentement ne se réécrit pas (SF-31, R-QDD-09).
+        if (request.getMeta() != null) {
+            java.util.Map<String, Object> meta = new java.util.HashMap<>(request.getMeta());
+            com.example.backend.service.ConsentProof.FROZEN_KEYS.forEach(meta::remove);
+            request.setMeta(meta);
+        }
         try {
             ConsentementResponse response = consentementService.update(id, request);
             return ResponseEntity.ok(response);
@@ -141,8 +147,8 @@ public class ConsentementController {
             summary = "List consents",
             description =
                     "Retrieves a list of consent records filtered by dossier ID and optionally by"
-                        + " channel. Results are sorted by updatedAt in descending order (most"
-                        + " recent first). Supports pagination via page and size query parameters.")
+                            + " channel. Results are sorted by updatedAt in descending order (most"
+                            + " recent first). Supports pagination via page and size query parameters.")
     @ApiResponses(
             value = {
                 @ApiResponse(responseCode = "200", description = "Consents retrieved successfully")
@@ -188,8 +194,8 @@ public class ConsentementController {
             summary = "Renew consent",
             description =
                     "Renews a consent by updating its expiration date (expires_at) to 1 year from"
-                        + " now. Logs a CONSENT_RENEWED activity event with previous and new"
-                        + " expiration timestamps.")
+                            + " now. Logs a CONSENT_RENEWED activity event with previous and new"
+                            + " expiration timestamps.")
     @ApiResponses(
             value = {
                 @ApiResponse(

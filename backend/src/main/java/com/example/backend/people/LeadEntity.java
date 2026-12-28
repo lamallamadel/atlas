@@ -47,6 +47,18 @@ public class LeadEntity extends BaseEntity {
     @Column(name = "email", length = 255)
     private String email;
 
+    /** Import qui a créé la personne, pour en montrer l'origine (SF-31, EX-QDD-032). */
+    @Column(name = "import_job_id")
+    private Long importJobId;
+
+    public Long getImportJobId() {
+        return importJobId;
+    }
+
+    public void setImportJobId(Long importJobId) {
+        this.importJobId = importJobId;
+    }
+
     @Column(name = "first_name", length = 255)
     private String firstName;
 
@@ -131,16 +143,18 @@ public class LeadEntity extends BaseEntity {
         return phone;
     }
 
+    /** Enregistré au format international quand il se lit (SF-31, R-QDD-01). */
     public void setPhone(String phone) {
-        this.phone = phone;
+        this.phone = com.example.backend.owner.PhoneNumbers.canonical(phone);
     }
 
     public String getEmail() {
         return email;
     }
 
+    /** Sans espaces autour ; comparé sans majuscules (SF-31, EX-QDD-011). */
     public void setEmail(String email) {
-        this.email = email;
+        this.email = email == null || email.isBlank() ? null : email.strip();
     }
 
     public String getSource() {

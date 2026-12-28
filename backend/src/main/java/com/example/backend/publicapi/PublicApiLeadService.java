@@ -18,6 +18,7 @@ import com.example.backend.event.PortalLeadCreatedEvent;
 import com.example.backend.repository.ActivityRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.service.ConsentProof;
 import com.example.backend.service.ConsentementService;
 import com.example.backend.service.DossierService;
 import com.example.backend.util.TenantContext;
@@ -32,6 +33,7 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -69,9 +71,11 @@ public class PublicApiLeadService {
     /**
      * Accord du contact, tel qu'il l'a donné chez l'appelant : {@code text} est le texte qu'il a
      * vu, {@code grantedAt} sa date ; {@code marketing} ajoute la prospection au suivi de la
-     * demande.
+     * demande. {@code version} et {@code language} (fr, ar…), facultatifs, sont gardés avec la
+     * preuve (SF-31, EX-QDD-030) ; sans eux, la version vaut « API » et la langue « fr ».
      */
-    public record Consent(String text, String grantedAt, Boolean marketing) {}
+    public record Consent(
+            String text, String grantedAt, Boolean marketing, String version, String language) {}
 
     /** Réponse rendue à l'appelant, et rejouée pour la même clé d'idempotence. */
     public record Answer(int status, Map<String, Object> body) {}
@@ -397,7 +401,15 @@ public class PublicApiLeadService {
                 Map<String, Object> meta = new HashMap<>();
                 meta.put("source", "API");
                 meta.put("apiKey", keyName);
-                meta.put("consentText", consent.text().trim());
+                ConsentProof.put(
+                        meta,
+                        consent.text().trim(),
+                        trimmed(consent.version()) == null
+                                ? ConsentProof.API_VERSION
+                                : clip(consent.version().trim(), 60),
+                        trimmed(consent.language()) == null
+                                ? ConsentProof.FR
+                                : clip(consent.language().trim().toLowerCase(Locale.ROOT), 10));
                 meta.put("grantedAt", consent.grantedAt().trim());
                 ConsentementCreateRequest c = new ConsentementCreateRequest();
                 c.setDossierId(dossierId);
@@ -463,5 +475,9 @@ public class PublicApiLeadService {
 
     private static ResponseStatusException bad(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static String clip(String value, int max) {
+        return value.length() <= max ? value : value.substring(0, max);
     }
 }

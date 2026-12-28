@@ -12,7 +12,8 @@ import { DossierAction, MobileDossierCardComponent } from '../../components/mobi
 import { ArchivedDossiersDialogComponent, archiveRefusal } from '../../components/archived-dossiers-dialog.component';
 import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
 import { DossierCreateDialogComponent } from './dossier-create-dialog.component';
-import { LeadImportDialogComponent } from '../../components/lead-import-dialog.component';
+import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { ListingImportResult } from '../../services/listing-import-api.service';
 import { LeadExportDialogComponent } from '../../components/lead-export-dialog.component';
 import { FeatureService } from '../../services/feature.service';
 import { ExportService } from '../../services/export.service';
@@ -533,8 +534,9 @@ export class DossiersComponent implements OnInit {
   }
 
   openImportDialog(): void {
-    const dialogRef = this.dsDialogService.open(LeadImportDialogComponent, { width: '700px' });
-    dialogRef.closed.subscribe(success => { if (success) this.loadDossiers(); });
+    // Import de leads simulé avant écriture, comme celui des annonces (SF-31, EX-QDD-002).
+    this.dsDialogService.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { kind: 'leads' } })
+      .closed.subscribe(r => { if (r && (r.created || r.completed)) this.loadDossiers(); });
   }
 
   openExportDialog(): void {

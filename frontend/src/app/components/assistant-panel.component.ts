@@ -679,7 +679,7 @@ export class AssistantPanelComponent implements OnDestroy {
   }
 
   remove(c: AssistantConversation): void {
-    if (!confirm(`Supprimer la conversation « ${c.title} » ?`)) return;
+    if (!confirm(`Supprimer la conversation « ${c.title} » ? Ses messages disparaissent ; vos dossiers et ce que l’assistant y a fait ne changent pas.`)) return;
     this.api.remove(c.id).subscribe(() => {
       if (c.id === this.conversationId()) {
         this.conversationId.set(null);

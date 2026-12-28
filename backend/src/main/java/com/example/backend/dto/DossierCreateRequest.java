@@ -17,6 +17,19 @@ public class DossierCreateRequest {
     @Size(max = 50, message = "Lead phone must not exceed 50 characters")
     private String leadPhone;
 
+    @Schema(description = "E-mail du client (SF-31, doublons à la création)", nullable = true)
+    @Size(max = 255, message = "Lead email must not exceed 255 characters")
+    @jakarta.validation.constraints.Email(message = "Adresse e-mail non reconnue.")
+    private String leadEmail;
+
+    public String getLeadEmail() {
+        return leadEmail;
+    }
+
+    public void setLeadEmail(String leadEmail) {
+        this.leadEmail = leadEmail;
+    }
+
     @Schema(description = "Lead name", example = "John Doe", nullable = true)
     @Size(max = 255, message = "Lead name must not exceed 255 characters")
     private String leadName;

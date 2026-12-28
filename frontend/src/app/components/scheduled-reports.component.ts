@@ -72,7 +72,7 @@ interface Form {
                 @if (!r.enabled) { <ds-badge size="sm" status="neutral">Coupé</ds-badge> }
                 <div class="sr-actions">
                   @if (removing() === r.id) {
-                    <span>Supprimer cet envoi ?</span>
+                    <span>Supprimer cet envoi programmé ? Les rapports déjà envoyés restent chez leurs destinataires.</span>
                     <ds-button appWriteAction variant="danger" size="sm" [loading]="busy() === r.id" (dsClick)="remove(r)">Supprimer</ds-button>
                     <ds-button variant="ghost" size="sm" (dsClick)="removing.set(null)">Annuler</ds-button>
                   } @else {

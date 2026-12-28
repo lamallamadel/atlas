@@ -16,7 +16,7 @@ public interface ContactRepository extends JpaRepository<ContactEntity, Long> {
     /** Contacts qui portent ce téléphone ou cet e-mail ; proposés, jamais fusionnés. */
     @Query(
             "SELECT c FROM ContactEntity c WHERE c.orgId = :orgId AND c.archivedAt IS NULL AND"
-                    + " (c.phone IN :phones OR LOWER(c.email) = :email) ORDER BY c.id")
+                    + " (c.phone IN :phones OR LOWER(c.email) = LOWER(TRIM(:email))) ORDER BY c.id")
     List<ContactEntity> findMatching(
             @Param("orgId") String orgId,
             @Param("phones") Collection<String> phones,

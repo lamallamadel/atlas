@@ -251,6 +251,7 @@ export class ProgrammePageComponent {
     this.api.reserve(p.id, l.id, {
       name: f.name.trim(), phone: f.phone.trim() || undefined, email: f.email.trim() || undefined,
       message: f.message.trim() || undefined, consent: true,
+      language: this.i18n.isArabic() ? 'ar' : 'fr',
     }).subscribe({
       next: (r) => { this.sending.set(false); this.done.set(r); this.chosen.set(null); this.markTaken(l); },
       error: (err) => {

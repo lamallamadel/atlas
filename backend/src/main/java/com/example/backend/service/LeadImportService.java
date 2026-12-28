@@ -256,12 +256,21 @@ public class LeadImportService {
         return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 
+    /** Une cellule vide du fichier n'efface jamais une valeur (SF-31, EX-QDD-003). */
     private void updateDossierFromRow(Dossier dossier, LeadImportRow row) {
-        dossier.setLeadName(row.getName());
-        dossier.setLeadEmail(row.getEmail());
+        if (blankToNull(row.getName()) != null) {
+            dossier.setLeadName(row.getName().trim());
+        }
+        if (blankToNull(row.getEmail()) != null) {
+            dossier.setLeadEmail(row.getEmail().trim());
+        }
         dossier.setSource(DossierSource.fromValue(row.getSource().toLowerCase()));
-        dossier.setLeadSource(row.getLeadSource());
-        dossier.setNotes(row.getNotes());
+        if (blankToNull(row.getLeadSource()) != null) {
+            dossier.setLeadSource(row.getLeadSource().trim());
+        }
+        if (blankToNull(row.getNotes()) != null) {
+            dossier.setNotes(row.getNotes().trim());
+        }
 
         if (row.getScore() != null && !row.getScore().trim().isEmpty()) {
             try {

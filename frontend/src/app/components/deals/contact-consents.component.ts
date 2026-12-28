@@ -5,6 +5,7 @@ import { DsBadgeComponent, DsBadgeStatus, DsButtonComponent, DsToastService } fr
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ConsentementApiService, ConsentementChannel, ConsentementResponse, ConsentementStatus } from '../../services/consentement-api.service';
 import { serverMessage } from '../annonce-publication-panel.component';
+import { ImportOrigin, ListingImportApiService, importOriginText } from '../../services/listing-import-api.service';
 
 const CHANNELS: Partial<Record<ConsentementChannel, string>> = {
   WHATSAPP: 'WhatsApp', SMS: 'SMS', EMAIL: 'E-mail', PHONE: 'Téléphone', POSTAL_MAIL: 'Courrier', IN_PERSON: 'En personne',
@@ -32,10 +33,12 @@ const METHODS = [['PHONE_CALL', 'Au téléphone'], ['IN_PERSON', 'En agence ou e
         @for (c of latest(); track c.id) {
           <li><span>{{ channels[c.channel] }} · {{ purposes[c.consentType ?? ''] || c.consentType }}</span>
             <span class="cc-muted">{{ c.updatedAt | date: 'd MMM y' : '' : 'fr-FR' }}@if (c.dossierId) { · dossier {{ c.dossierId }} }</span>
-            <ds-badge [status]="statuses[c.status][1]" size="sm">{{ statuses[c.status][0] }}</ds-badge></li>
+            <ds-badge [status]="statuses[c.status][1]" size="sm">{{ statuses[c.status][0] }}</ds-badge>
+            @if (proof(c); as p) { <span class="cc-muted cc-wide" data-testid="cc-proof">Texte lu : {{ p }}</span> }</li>
         }
       </ul>
-    } @else if (consents()) { <p>Aucun accord ni refus noté.</p> }
+    } @else if (consents()) { <p>Non renseigné : aucun accord ni refus noté.</p> }
+    @if (origin()) { <p class="cc-muted" data-testid="cc-import-origin">{{ originText(origin()) }} Aucun accord n’est déduit d’un fichier importé.</p> }
     @if (open()) {
       <form class="cc-form" aria-label="Noter une réponse" (ngSubmit)="save()">
         <label class="ds-field"><span class="ds-field__label">Canal</span>
@@ -67,12 +70,17 @@ const METHODS = [['PHONE_CALL', 'Au téléphone'], ['IN_PERSON', 'En agence ou e
     .cc-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-space-3); width: 100%; }
     .cc-wide { grid-column: 1 / -1; }
     .cc-actions { display: flex; gap: var(--ds-space-2); }
+    .cc-list li .cc-wide { flex-basis: 100%; }
   `],
 })
 export class ContactConsentsComponent {
   readonly contactId = input.required<number>();
   private readonly api = inject(ConsentementApiService);
   private readonly toasts = inject(DsToastService);
+  private readonly imports = inject(ListingImportApiService);
+  /** Origine du contact s'il vient d'un import (SF-31, EX-QDD-032). */
+  readonly origin = signal<ImportOrigin | null>(null);
+  readonly originText = importOriginText;
   readonly channels = CHANNELS;
   readonly purposes = PURPOSES;
   readonly statuses = STATUSES;
@@ -105,10 +113,25 @@ export class ContactConsentsComponent {
       this.form = { channel: ConsentementChannel.WHATSAPP, purpose: 'TRANSACTIONNEL', status: ConsentementStatus.GRANTED, method: 'PHONE_CALL' };
     }
     this.loadError.set(false);
+    this.origin.set(null);
+    this.imports.originOfContact(id).subscribe({
+      next: (o) => { if (id === this.contactId()) this.origin.set(o ?? null); },
+      error: () => undefined,
+    });
     this.api.ofContact(id).subscribe({
       next: (l) => { if (id === this.contactId()) this.consents.set(l); },
       error: () => { if (id === this.contactId()) this.loadError.set(true); },
     });
+  }
+
+  /** Texte que la personne a lu, avec sa version et sa langue (SF-31, EX-QDD-033). */
+  proof(c: ConsentementResponse): string {
+    const m = c.meta || {};
+    const text = typeof m['consentText'] === 'string' ? (m['consentText'] as string).replace(/\n/g, ' ') : '';
+    if (!text) return '';
+    const lang = m['consentLanguage'] === 'ar' ? 'lu en arabe' : m['consentLanguage'] === 'fr' ? 'lu en français' : '';
+    const details = [m['consentTextVersion'] ? `version ${m['consentTextVersion']}` : '', lang].filter(Boolean).join(' · ');
+    return `« ${text} »${details ? ` (${details})` : ''}`;
   }
 
   save(): void {

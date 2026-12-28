@@ -166,12 +166,20 @@ public class DossierController {
         return ResponseEntity.ok(response);
     }
 
-    // 2) NOUVEL ENDPOINT: /api/v1/dossiers/check-duplicates?leadPhone=...
-    // Sans nouveau DTO: on renvoie directement une List<DossierResponse>
+    /**
+     * Dossiers ouverts de l'agence de même téléphone ou de même e-mail (SF-31, EX-QDD-011 et 012) ;
+     * 204 s'il n'y en a aucun. {@code leadPhone} reste accepté pour les anciens appels.
+     */
     @GetMapping("/check-duplicates")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     public ResponseEntity<List<DossierResponse>> checkDuplicates(
-            @RequestParam("leadPhone") String leadPhone) {
-        var duplicates = dossierService.checkForDuplicates(leadPhone);
+            @RequestParam(value = "phone", required = false) String phone,
+            @RequestParam(value = "leadPhone", required = false) String leadPhone,
+            @RequestParam(value = "email", required = false) String email,
+            @RequestParam(value = "excludeId", required = false) Long excludeId) {
+        var duplicates =
+                dossierService.checkForDuplicates(
+                        phone != null ? phone : leadPhone, email, excludeId);
         if (duplicates == null || duplicates.isEmpty()) {
             return ResponseEntity.noContent().build(); // 204
         }
@@ -387,7 +395,7 @@ public class DossierController {
             summary = "Get dossier status history",
             description =
                     "Retrieves the status transition history for a specific dossier. Example: GET"
-                        + " /api/v1/dossiers/123/status-history?page=0&size=20&sort=transitionedAt,desc")
+                            + " /api/v1/dossiers/123/status-history?page=0&size=20&sort=transitionedAt,desc")
     @ApiResponses(
             value = {
                 @ApiResponse(
