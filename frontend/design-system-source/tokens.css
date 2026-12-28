@@ -1,4 +1,4 @@
-/* Atlasia design tokens — light + dark */
+/* Atlasia design tokens — light + dark. Mêmes valeurs que src/app/design-system/tokens/_ds-tokens.scss (contrastes AA). */
 :root, [data-theme="light"] {
   --bg: #f8f7f4;
   --surface: #ffffff;
@@ -9,13 +9,13 @@
   --border: #d4d0c8;
   --text: #18160f;
   --text-muted: #605c52;
-  --text-faint: #a8a49a;
+  --text-faint: #6e6a60;
   --text-inverse: #ffffff;
-  --primary: #b5622e;
-  --primary-hover: #944e22;
-  --primary-active: #6e3917;
-  --primary-hl: #f2e0d5;
-  --primary-subtle: #faf3ee;
+  --primary: #b55126;
+  --primary-hover: #a8451c;
+  --primary-active: #7a3012;
+  --primary-hl: #f7d9c6;
+  --primary-subtle: #fcefe6;
   --marine: #0d2c4a;
   --marine-light: #1a4472;
   --marine-hover: #07203a;
@@ -24,7 +24,7 @@
   --success-hl: #e8f5e9;
   --error: #c62828;
   --error-hl: #ffebee;
-  --warning: #e65100;
+  --warning: #c04300;
   --warning-hl: #fff3e0;
   --shadow-xs: 0 1px 2px rgba(24,22,15,.04);
   --shadow-sm: 0 2px 6px rgba(24,22,15,.06);
@@ -42,16 +42,16 @@
   --border: #363330;
   --text: #e9e4d8;
   --text-muted: #9c9689;
-  --text-faint: #5a5650;
+  --text-faint: #8c877d;
   --text-inverse: #18160f;
-  --primary: #d4804c;
-  --primary-hover: #c06030;
+  --primary: #e08658;
+  --primary-hover: #c8633a;
   --primary-active: #a84820;
-  --primary-hl: #3d2618;
-  --primary-subtle: #221710;
+  --primary-hl: #42210f;
+  --primary-subtle: #251409;
   --marine: #4a8fc4;
   --marine-light: #6aaad8;
-  --marine-hover: #3a7bb5;
+  --marine-hover: #5b9bcd;
   --marine-hl: #15273a;
   --success: #66bb6a;
   --success-hl: #1b3a1e;
