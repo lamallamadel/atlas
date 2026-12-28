@@ -48,6 +48,12 @@ describe('contacts et comptes', () => {
     const cells = Array.from(el.querySelectorAll('.ct-row td')).map((td) => td.textContent?.trim());
     expect(cells).toEqual(expect.arrayContaining(['0612', 'Site web', 'Nouveau', 'Amine']));
     expect(f.componentInstance.count()).toBe('1 lead');
+    // Sur téléphone, chaque valeur garde le nom de sa colonne.
+    const table = el.querySelector('table[aria-label="Leads"]') as HTMLTableElement;
+    expect(table.classList).toContain('ds-table-stack');
+    const heads = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    const labels = Array.from(table.querySelectorAll('tbody tr td')).map((td) => td.getAttribute('data-label'));
+    expect(labels).toEqual(heads.slice(1));
   });
 
   it('liste les opportunités en cours, avec leur type et leur étape', async () => {

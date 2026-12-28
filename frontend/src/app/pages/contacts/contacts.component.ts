@@ -63,66 +63,66 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       } @else {
         <div class="ct-table-wrap" tabindex="0" role="region" [attr.aria-label]="tabLabel()">
           @if (tab() === 'leads') {
-            <table class="ct-table" aria-label="Leads">
+            <table class="ds-table-stack ct-table" aria-label="Leads">
               <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">Vient de</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Arrivé le</th></tr></thead>
               <tbody>
                 @for (l of leads(); track l.dossierId) {
                   <tr class="ct-row">
                     <th scope="row"><span class="ct-person"><span class="ct-avatar" aria-hidden="true">{{ initials(l.name) || '?' }}</span><a [routerLink]="['/pro/dossiers', l.dossierId]">{{ l.name || l.phone || 'Sans nom' }}</a></span></th>
-                    <td class="ct-nowrap">{{ l.phone || '—' }}</td>
-                    <td>{{ origin(l) || '—' }}</td>
-                    <td>@if (l.statusCode) { <ds-badge [status]="badge(l.statusCode)" size="sm">{{ status(l.statusCode) }}</ds-badge> }</td>
-                    <td>{{ l.agent || 'À attribuer' }}</td>
-                    <td class="ct-muted ct-nowrap">{{ l.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                    <td data-label="Téléphone" class="ct-nowrap">{{ l.phone || '—' }}</td>
+                    <td data-label="Vient de">{{ origin(l) || '—' }}</td>
+                    <td data-label="Étape">@if (l.statusCode) { <ds-badge [status]="badge(l.statusCode)" size="sm">{{ status(l.statusCode) }}</ds-badge> }</td>
+                    <td data-label="Agent">{{ l.agent || 'À attribuer' }}</td>
+                    <td data-label="Arrivé le" class="ct-muted ct-nowrap">{{ l.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           } @else if (tab() === 'opportunites') {
-            <table class="ct-table" aria-label="Opportunités">
+            <table class="ds-table-stack ct-table" aria-label="Opportunités">
               <thead><tr><th scope="col">Affaire</th><th scope="col">Type</th><th scope="col">Étape</th><th scope="col">Agent</th><th scope="col">Créée le</th></tr></thead>
               <tbody>
                 @for (o of opportunities(); track o.id) {
                   <tr class="ct-row">
                     <th scope="row"><a [routerLink]="['/pro/dossiers', o.dossierId]">{{ o.name || 'Sans nom' }}</a></th>
-                    <td>{{ kindLabel[o.kind] }}</td>
-                    <td>@if (o.statusCode) { <ds-badge [status]="badge(o.statusCode)" size="sm">{{ status(o.statusCode) }}</ds-badge> }</td>
-                    <td>{{ o.agent || 'À attribuer' }}</td>
-                    <td class="ct-muted ct-nowrap">{{ o.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                    <td data-label="Type">{{ kindLabel[o.kind] }}</td>
+                    <td data-label="Étape">@if (o.statusCode) { <ds-badge [status]="badge(o.statusCode)" size="sm">{{ status(o.statusCode) }}</ds-badge> }</td>
+                    <td data-label="Agent">{{ o.agent || 'À attribuer' }}</td>
+                    <td data-label="Créée le" class="ct-muted ct-nowrap">{{ o.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           } @else if (tab() === 'societes') {
-            <table class="ct-table" aria-label="Sociétés">
+            <table class="ds-table-stack ct-table" aria-label="Sociétés">
               <thead><tr><th scope="col">Raison sociale</th><th scope="col">ICE</th><th scope="col">RC</th></tr></thead>
               <tbody>
                 @for (c of companies(); track c.id) {
                   <tr class="ct-row">
                     <th scope="row"><a [routerLink]="['/pro/societes', c.id]">{{ c.name }}</a></th>
-                    <td class="ct-nowrap">{{ c.ice || 'Sans ICE' }}</td>
-                    <td class="ct-nowrap">{{ c.rcNumber || '—' }}</td>
+                    <td data-label="ICE" class="ct-nowrap">{{ c.ice || 'Sans ICE' }}</td>
+                    <td data-label="RC" class="ct-nowrap">{{ c.rcNumber || '—' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           } @else if (tab() === 'contacts') {
-            <table class="ct-table" aria-label="Contacts">
+            <table class="ds-table-stack ct-table" aria-label="Contacts">
               <thead><tr><th scope="col">Nom</th><th scope="col">Téléphone</th><th scope="col">E-mail</th><th scope="col">Ajouté le</th></tr></thead>
               <tbody>
                 @for (c of contacts(); track c.id) {
                   <tr class="ct-row">
                     <th scope="row"><span class="ct-person"><span class="ct-avatar" aria-hidden="true">{{ initials(c.displayName) || '?' }}</span><a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a>
                       @if (c.confidential) { <ds-badge status="neutral" size="sm">Confidentiel</ds-badge> }</span></th>
-                    <td class="ct-nowrap">{{ c.phone || '—' }}</td>
-                    <td class="ct-break">{{ c.email || '—' }}</td>
-                    <td class="ct-muted ct-nowrap">{{ c.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
+                    <td data-label="Téléphone" class="ct-nowrap">{{ c.phone || '—' }}</td>
+                    <td data-label="E-mail" class="ct-break">{{ c.email || '—' }}</td>
+                    <td data-label="Ajouté le" class="ct-muted ct-nowrap">{{ c.createdAt | date: 'd MMM y' : '' : 'fr-FR' }}</td>
                   </tr>
                 }
               </tbody>
             </table>
           } @else {
-            <table class="ct-table" aria-label="Clients">
+            <table class="ds-table-stack ct-table" aria-label="Clients">
               <thead><tr><th scope="col">Client</th><th scope="col">Personnes</th><th scope="col">Comptes</th><th scope="col">État</th></tr></thead>
               <tbody>
                 @for (c of customers(); track c.id) {
@@ -130,9 +130,9 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
                     <th scope="row">
                       @if (c.contacts[0]; as main) { <a [routerLink]="['/pro/contacts', main.contactId]">{{ c.displayName || main.displayName || 'Sans nom' }}</a> } @else { {{ c.displayName || 'Sans nom' }} }
                     </th>
-                    <td>{{ people(c) }}</td>
-                    <td>{{ accounts(c) }}</td>
-                    <td><ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Sans compte ouvert' }}</ds-badge></td>
+                    <td data-label="Personnes">{{ people(c) }}</td>
+                    <td data-label="Comptes">{{ accounts(c) }}</td>
+                    <td data-label="État"><ds-badge [status]="c.active ? 'success' : 'neutral'" size="sm">{{ c.active ? 'Actif' : 'Sans compte ouvert' }}</ds-badge></td>
                   </tr>
                 }
               </tbody>

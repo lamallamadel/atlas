@@ -48,6 +48,7 @@ describe('Clients et comptes', () => {
     expect(row.textContent).toContain('Accès actif');
     expect(row.textContent).toContain('Salma Idrissi');
     expect(row.querySelector('a')!.getAttribute('href')).toBe('/pro/contacts/7');
+    expect(Array.from(row.querySelectorAll('td')).map((td) => td.getAttribute('data-label'))).toEqual(['Client depuis', 'Comptes', 'Espace client', 'Agent', 'État']);
     expect(f.componentInstance.since(couple)).toBe('2025-03-12T10:00:00');
     expect(f.componentInstance.stages()).toEqual({ leads: 12, opportunities: 5, customers: 1, contacts: 40 });
     expect(el.querySelector('[aria-label="Du premier message au client"]')!.textContent).toContain('à Gagné ou mandat signé');
