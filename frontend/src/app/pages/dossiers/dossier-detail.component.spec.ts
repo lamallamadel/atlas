@@ -148,6 +148,8 @@ describe('DossierDetailComponent', () => {
       getById: vi.fn().mockName('DossierApiService.getById'),
       patchStatus: vi.fn().mockName('DossierApiService.patchStatus'),
       patchLead: vi.fn().mockName('DossierApiService.patchLead'),
+      // SF-31 : avis « même personne » sur la fiche.
+      checkDuplicates: vi.fn().mockName('DossierApiService.checkDuplicates').mockReturnValue(of([])),
       // Carte « Statut » : transitions servies par le workflow du dossier.
       transitions: vi.fn().mockName('DossierApiService.transitions').mockReturnValue(
         of({ caseType: 'CRM_LEAD', statusCode: 'CRM_NEW', statusLabel: 'Nouveau', stage: 'OPEN', transitions: [] }))};
