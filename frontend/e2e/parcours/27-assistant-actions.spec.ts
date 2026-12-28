@@ -1,5 +1,5 @@
 import { fauxBrainAssistant } from './faux-brain-assistant';
-import { connecter, creneauLibre, expect, sansViolationAxe, test } from './support';
+import { allumerIa, connecter, creneauLibre, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 27 — Agent : Atlas IA prépare, l'agent décide. Sur la page du dossier, l'assistant
@@ -12,6 +12,7 @@ test('agent : visite confirmée depuis une carte, tâche citée avec @ puis annu
   try {
     const agent = await connecter(page, 'demo-detroit-agent1');
     const api = apiPour(agent.sub);
+    await allumerIa(apiPour, agent);
     const jeton = `Carte${Date.now()}`;
     const nom = `Parcours ${jeton}`;
     const lead = await api.nouveauLead(nom);

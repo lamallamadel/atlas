@@ -1,5 +1,5 @@
 import { fauxBrainAssistant } from './faux-brain-assistant';
-import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
+import { allumerIa, agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 28 — Administrateur d'une agence neuve : accueil d'Atlas IA. Le menu mène à l'accueil,
@@ -12,6 +12,7 @@ test('administrateur : accueil d’Atlas IA, tâche en retard, compétence coup�
   try {
     const admin = await connecter(page, agenceNeuve('PARC-IA'));
     const api = apiPour(admin);
+    await allumerIa(apiPour, admin);
     const hier = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19);
     await api.send('POST', '/api/v1/tasks', {
       title: 'Envoyer le mandat signé', dueDate: hier, priority: 'MEDIUM', assignedTo: admin.sub, status: 'TODO',

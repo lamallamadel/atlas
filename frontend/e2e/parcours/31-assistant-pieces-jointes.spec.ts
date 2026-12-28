@@ -1,5 +1,5 @@
 import { fauxBrainAssistant } from './faux-brain-assistant';
-import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
+import { allumerIa, agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 31 — Administrateur d'une agence neuve : pièce jointe à Atlas IA. Il joint un PDF par le
@@ -11,6 +11,7 @@ test('administrateur : un PDF joint à une question, lu puis oublié', async ({ 
   try {
     const admin = await connecter(page, agenceNeuve('PARC-PJ'));
     const api = apiPour(admin);
+    await allumerIa(apiPour, admin, true);
 
     await page.goto('/pro/dashboard');
     await page.getByRole('button', { name: /Demander à Atlas/ }).click();
