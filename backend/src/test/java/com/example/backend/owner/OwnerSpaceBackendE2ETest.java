@@ -17,6 +17,7 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
+import com.example.backend.platform.PlatformJournal;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -50,6 +52,7 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3
     };
 
+    @Autowired private PlatformJournal journal;
     @Autowired private OrganizationRepository organizations;
     @Autowired private PhoneVerificationRepository verifications;
     @Autowired private AnnonceRepository annonces;
@@ -524,6 +527,9 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         Annonce a = annonces.findById(annonceId).orElseThrow();
         assertThat(a.getModerationStatus()).isEqualTo("MOD_REJECTED");
         assertThat(AnnonceStatus.normalize(a.getStatus())).isEqualTo(AnnonceStatus.DRAFT);
+        // Le filtre du journal par organisation doit retrouver la décision.
+        assertThat(journal.search(org, "LISTING_REJECTED", PageRequest.of(0, 5)).getContent())
+                .hasSize(1);
     }
 
     // ---------- PA-3 ----------

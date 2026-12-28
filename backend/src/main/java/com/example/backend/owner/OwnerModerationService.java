@@ -113,6 +113,12 @@ public class OwnerModerationService {
         decide(annonce, OwnerAnnonceService.MOD_REJECTED, note, "REJECTED");
     }
 
+    /** Organisation du particulier qui a déposé l'annonce. */
+    @Transactional(readOnly = true)
+    public String ownerOf(Long annonceId) {
+        return annonces.findById(annonceId).map(Annonce::getOrgId).orElse(null);
+    }
+
     /** Photo d'une annonce en attente (pas encore visible sur le portail). */
     @Transactional(readOnly = true)
     public AnnonceMediaService.MediaContent openPhoto(Long annonceId, Long mediaId) {

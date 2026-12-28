@@ -1,6 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+
+/** L'écran de vérification montre l'erreur lui-même : l'intercepteur ne la répète pas. */
+const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 
 /** Modération des annonces de particuliers (plateforme, rôle SUPER_ADMIN). */
 export interface PendingOwnerAnnonce {
@@ -41,10 +45,10 @@ export class OwnerModerationApiService {
   }
 
   approve(id: number, note?: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/${id}/approve`, { note: note ?? null });
+    return this.http.post<void>(`${this.base}/${id}/approve`, { note: note ?? null }, silent());
   }
 
   reject(id: number, note: string): Observable<void> {
-    return this.http.post<void>(`${this.base}/${id}/reject`, { note });
+    return this.http.post<void>(`${this.base}/${id}/reject`, { note }, silent());
   }
 }

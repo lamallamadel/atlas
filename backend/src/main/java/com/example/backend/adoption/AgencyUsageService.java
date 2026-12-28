@@ -2,12 +2,14 @@ package com.example.backend.adoption;
 
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.repository.OrganizationRepository;
+import com.example.backend.service.TeamDirectoryService;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +28,8 @@ public class AgencyUsageService {
             String orgId,
             String agencyName,
             LocalDateTime agencySince,
-            long members,
+            /** Comptes actifs de l'annuaire ; null quand il ne répond pas. */
+            Long members,
             long dossiers,
             long dossiersLast30Days,
             long publishedListings,
@@ -35,17 +38,28 @@ public class AgencyUsageService {
 
     private final JdbcTemplate jdbc;
     private final OrganizationRepository organizations;
+    private final TeamDirectoryService team;
 
-    public AgencyUsageService(JdbcTemplate jdbc, OrganizationRepository organizations) {
+    public AgencyUsageService(
+            JdbcTemplate jdbc, OrganizationRepository organizations, TeamDirectoryService team) {
         this.jdbc = jdbc;
         this.organizations = organizations;
+        this.team = team;
     }
 
     @Transactional(readOnly = true)
     public List<UsageRow> usage() {
+        return rows(team.activeCounts());
+    }
+
+    /** Sans interroger l'annuaire : la fiche d'une agence montre déjà ses membres. */
+    @Transactional(readOnly = true)
+    public List<UsageRow> withoutMembers() {
+        return rows(Optional.empty());
+    }
+
+    private List<UsageRow> rows(Optional<Map<String, Long>> members) {
         Timestamp since = Timestamp.valueOf(LocalDateTime.now().minusDays(WINDOW_DAYS));
-        Map<String, Long> members =
-                counts("SELECT org_id, COUNT(*) FROM user_profile GROUP BY org_id");
         Map<String, Long> listings =
                 counts(
                         "SELECT org_id, COUNT(*) FROM annonce WHERE status IN ('PUBLISHED', 'ACTIVE')"
@@ -79,7 +93,7 @@ public class AgencyUsageService {
                                     o.getOrgId(),
                                     o.getDisplayName() == null ? o.getOrgId() : o.getDisplayName(),
                                     o.getCreatedAt(),
-                                    members.getOrDefault(o.getOrgId(), 0L),
+                                    members.map(m -> m.getOrDefault(o.getOrgId(), 0L)).orElse(null),
                                     d[0],
                                     d[1],
                                     listings.getOrDefault(o.getOrgId(), 0L),

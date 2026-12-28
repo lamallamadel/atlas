@@ -3,6 +3,7 @@ package com.example.backend.controller;
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entity.*;
 import com.example.backend.platform.PlatformAction;
+import com.example.backend.platform.PlatformAgencyService;
 import com.example.backend.service.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,14 +25,17 @@ public class WhiteLabelAdminController {
     private final WhiteLabelService whiteLabelService;
     private final DynamicThemeService themeService;
     private final EntitlementService entitlementService;
+    private final PlatformAgencyService agencies;
 
     public WhiteLabelAdminController(
             WhiteLabelService whiteLabelService,
             DynamicThemeService themeService,
-            EntitlementService entitlementService) {
+            EntitlementService entitlementService,
+            PlatformAgencyService agencies) {
         this.whiteLabelService = whiteLabelService;
         this.themeService = themeService;
         this.entitlementService = entitlementService;
+        this.agencies = agencies;
     }
 
     @GetMapping("/{orgId}")
@@ -46,6 +50,7 @@ public class WhiteLabelAdminController {
     @PlatformAction(value = "WHITE_LABEL_UPDATED", org = "#orgId")
     public ResponseEntity<WhiteLabelConfigEntity> updateConfig(
             @PathVariable String orgId, @Valid @RequestBody WhiteLabelConfigEntity config) {
+        agencies.agency(orgId);
         WhiteLabelConfigEntity updated = whiteLabelService.createOrUpdate(orgId, config);
         return ResponseEntity.ok(updated);
     }
@@ -83,6 +88,7 @@ public class WhiteLabelAdminController {
             @PathVariable String featureKey,
             @RequestParam boolean enabled) {
 
+        agencies.agency(orgId);
         // Crée la ligne au besoin pour un module du catalogue ; le socle core.* est refusé.
         FeatureFlagEntity updated = entitlementService.setEnabled(orgId, featureKey, enabled);
         return ResponseEntity.ok(updated);
@@ -93,6 +99,7 @@ public class WhiteLabelAdminController {
     @PlatformAction(value = "WHITE_LABEL_SSL", org = "#orgId")
     public ResponseEntity<Void> updateSslStatus(
             @PathVariable String orgId, @RequestBody Map<String, Object> sslInfo) {
+        agencies.agency(orgId);
         // État posé par la plateforme une fois le certificat réellement émis (lot T4) : valeurs
         // connues seulement, dates gardées (elles étaient effacées à chaque appel).
         Object status = sslInfo.get("status");

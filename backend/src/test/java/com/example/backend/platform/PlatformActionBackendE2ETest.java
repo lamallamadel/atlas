@@ -205,4 +205,37 @@ class PlatformActionBackendE2ETest extends BaseBackendE2ETest {
                             assertThat(l.getTarget()).isEqualTo("module.neuf:false");
                         });
     }
+
+    /** Une faute de frappe ne crée ni agence ni réglage, et ne laisse rien au journal. */
+    @Test
+    void unknownAgency_isRefusedAndNothingIsWritten() throws Exception {
+        String typo = "act-faute-de-frappe";
+        String admin = "/api/v1/admin/";
+        platform(put(admin + "agencies/" + typo + "/verification"), "{\"verified\":true}")
+                .andExpect(status().isNotFound());
+        platform(
+                        put(admin + "billing/agencies/" + typo + "/complimentary"),
+                        "{\"complimentary\":true}")
+                .andExpect(status().isNotFound());
+        platform(
+                        put(admin + "white-label/" + typo + "/features/module.neuf")
+                                .param("enabled", "false"),
+                        "")
+                .andExpect(status().isNotFound());
+        platform(post(admin + "message-quota/" + typo + "/packs"), "{\"count\":1}")
+                .andExpect(status().isNotFound());
+
+        assertThat(organizations.findByOrgId(typo)).isEmpty();
+        for (String table :
+                List.of("agency_subscription", "feature_flag", "message_quota_usage")) {
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select count(*) from " + table + " where org_id = ?",
+                                    Long.class,
+                                    typo))
+                    .as(table)
+                    .isZero();
+        }
+        assertThat(journal.search(typo, null, PageRequest.of(0, 5)).getContent()).isEmpty();
+    }
 }

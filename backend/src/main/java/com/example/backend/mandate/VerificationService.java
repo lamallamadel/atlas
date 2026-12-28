@@ -110,9 +110,9 @@ public class VerificationService {
                                 .toList());
     }
 
-    /** Décision de la plateforme sur le titre foncier déclaré. */
+    /** Décision de la plateforme sur le titre foncier déclaré ; rend l'organisation du bien. */
     @Transactional
-    public void decideProperty(Long propertyId, boolean verified) {
+    public String decideProperty(Long propertyId, boolean verified) {
         PropertyEntity p =
                 properties
                         .findById(propertyId)
@@ -139,6 +139,7 @@ public class VerificationService {
                                 "Titre foncier du bien n°"
                                         + p.getId()
                                         + (verified ? " vérifié" : " refusé")));
+        return p.getOrgId();
     }
 
     /** Badge « Propriétaire vérifié » après contrôle de la pièce d'identité (non conservée). */

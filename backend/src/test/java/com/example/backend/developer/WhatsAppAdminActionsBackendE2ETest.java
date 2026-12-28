@@ -176,6 +176,7 @@ class WhatsAppAdminActionsBackendE2ETest extends BaseBackendE2ETest {
                                 "SUPER_ADMIN"))
                 .andExpect(status().isBadRequest());
 
+        agencies.agency(A);
         String ssl = "/api/v1/admin/white-label/" + A + "/ssl";
         send(as(put(ssl), A, "ADMIN"), Map.of("status", "active"))
                 .andExpect(status().isForbidden());

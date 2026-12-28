@@ -180,20 +180,17 @@ public class AgencyDirectoryService {
 
     // ---------------------------------------------------------------- plateforme
 
-    /** Vérification d'une agence par l'équipe Atlas (accès à la bourse). */
+    /** Vérification d'une agence par l'équipe Atlas (accès à la bourse) ; n'en crée jamais une. */
     @Transactional
     public void setVerified(String orgId, boolean verified) {
         OrganizationEntity org =
                 organizations
                         .findByOrgId(orgId)
-                        .orElseGet(
-                                () -> {
-                                    OrganizationEntity o = new OrganizationEntity();
-                                    o.setOrgId(orgId);
-                                    o.setOrgType(OrganizationEntity.TYPE_AGENCY);
-                                    o.setDisplayName(orgId);
-                                    return o;
-                                });
+                        .orElseThrow(
+                                () ->
+                                        new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "AGENCY_NOT_FOUND: agence introuvable."));
         if (org.isOwner()) {
             throw bad("NOT_AN_AGENCY: cette organisation est celle d'un propriétaire.");
         }

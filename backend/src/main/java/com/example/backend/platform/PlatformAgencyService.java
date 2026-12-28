@@ -108,7 +108,7 @@ public class PlatformAgencyService {
                         o.getVerificationRequestedAt(),
                         o.getVerificationNote()),
                 subscriptions.platformRow(orgId),
-                usage.usage().stream()
+                usage.withoutMembers().stream()
                         .filter(u -> u.orgId().equals(orgId))
                         .findFirst()
                         .orElse(null),
@@ -157,8 +157,11 @@ public class PlatformAgencyService {
         }
     }
 
-    /** 404 pour une organisation inconnue ou qui n'est pas une agence. */
-    OrganizationEntity agency(String orgId) {
+    /**
+     * 404 pour une organisation inconnue ou qui n'est pas une agence. À appeler avant toute écriture
+     * de la console qui vise une agence : une faute de frappe ne doit rien créer.
+     */
+    public OrganizationEntity agency(String orgId) {
         return organizations
                 .findByOrgId(orgId)
                 .filter(o -> OrganizationEntity.TYPE_AGENCY.equals(o.getOrgType()))

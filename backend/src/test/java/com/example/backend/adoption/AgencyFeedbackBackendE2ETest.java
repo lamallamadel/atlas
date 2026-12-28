@@ -217,7 +217,11 @@ class AgencyFeedbackBackendE2ETest extends BaseBackendE2ETest {
                                 .with(asUser(PLATFORM, "platform", "SUPER_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.orgId == '" + A + "')].dossiers").value(2))
-                .andExpect(jsonPath("$[?(@.orgId == '" + A + "')].dossiersLast30Days").value(2));
+                .andExpect(jsonPath("$[?(@.orgId == '" + A + "')].dossiersLast30Days").value(2))
+                // Annuaire absent ici : on ne sait pas, ce n'est pas zéro.
+                .andExpect(
+                        jsonPath("$[?(@.orgId == '" + A + "')].members")
+                                .value(org.hamcrest.Matchers.contains((Object) null)));
         mockMvc.perform(
                         get("/api/v1/admin/adoption/reviews")
                                 .header(TENANT_HEADER, PLATFORM)

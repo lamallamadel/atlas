@@ -38,8 +38,17 @@ public class OwnerModerationController {
                 .body(new org.springframework.core.io.InputStreamResource(content.stream()));
     }
 
+    /** Organisation de l'annonce, pour le journal (lue par {@link PlatformAction}). */
+    public String ownerOf(Long annonceId) {
+        return moderation.ownerOf(annonceId);
+    }
+
     @PostMapping("/{id}/approve")
-    @PlatformAction(value = "LISTING_APPROVED", target = "#id", reason = "#body?.get('note')")
+    @PlatformAction(
+            value = "LISTING_APPROVED",
+            org = "ownerOf(#id)",
+            target = "#id",
+            reason = "#body?.get('note')")
     public ResponseEntity<Void> approve(
             @PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         moderation.approve(id, body == null ? null : body.get("note"));
@@ -47,7 +56,11 @@ public class OwnerModerationController {
     }
 
     @PostMapping("/{id}/reject")
-    @PlatformAction(value = "LISTING_REJECTED", target = "#id", reason = "#body?.get('note')")
+    @PlatformAction(
+            value = "LISTING_REJECTED",
+            org = "ownerOf(#id)",
+            target = "#id",
+            reason = "#body?.get('note')")
     public ResponseEntity<Void> reject(
             @PathVariable Long id, @RequestBody Map<String, String> body) {
         moderation.reject(id, body.get("note"));
