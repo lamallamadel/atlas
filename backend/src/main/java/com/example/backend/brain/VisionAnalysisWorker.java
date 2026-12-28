@@ -13,6 +13,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +41,7 @@ public class VisionAnalysisWorker {
     private final AnnonceMediaService mediaService;
     private final BrainVisionClient visionClient;
     private final ReverseMatchingService reverseMatchingService;
+    private final RemotePhotoFetcher photoFetcher;
     private final Set<Long> running = ConcurrentHashMap.newKeySet();
 
     public VisionAnalysisWorker(
@@ -48,13 +50,15 @@ public class VisionAnalysisWorker {
             AnnonceMediaRepository mediaRepository,
             AnnonceMediaService mediaService,
             BrainVisionClient visionClient,
-            @Autowired(required = false) @Nullable ReverseMatchingService reverseMatchingService) {
+            @Autowired(required = false) @Nullable ReverseMatchingService reverseMatchingService,
+            RemotePhotoFetcher photoFetcher) {
         this.annonceRepository = annonceRepository;
         this.analysisResults = analysisResults;
         this.mediaRepository = mediaRepository;
         this.mediaService = mediaService;
         this.visionClient = visionClient;
         this.reverseMatchingService = reverseMatchingService;
+        this.photoFetcher = photoFetcher;
     }
 
     public boolean isRunning(Long annonceId) {
@@ -191,8 +195,20 @@ public class VisionAnalysisWorker {
                         "Fichier illisible dans le stockage");
             }
         }
-        return visionClient.analyzePhoto(
-                media.getExternalUrl(), null, guessContentType(media.getExternalUrl()), context);
+        // Photo importée par lien : téléchargée pour que tous les moteurs la lisent (Cerebras,
+        // Mistral et Ollama ne lisent pas une adresse). Sinon, le lien part tel quel.
+        String url = media.getExternalUrl();
+        try {
+            Optional<RemotePhotoFetcher.Photo> photo = photoFetcher.fetch(url);
+            if (photo.isPresent()) {
+                String b64 = Base64.getEncoder().encodeToString(photo.get().bytes());
+                return visionClient.analyzePhoto(null, b64, photo.get().contentType(), context);
+            }
+        } catch (RemotePhotoFetcher.RefusedLink e) {
+            return new BrainVisionClient.Result(
+                    BrainVisionClient.Outcome.REJECTED, null, e.getMessage());
+        }
+        return visionClient.analyzePhoto(url, null, guessContentType(url), context);
     }
 
     private void markFailed(AnnonceMedia media, String error) {
