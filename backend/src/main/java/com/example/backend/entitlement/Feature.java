@@ -6,11 +6,10 @@ import java.util.Optional;
 /**
  * Catalogue des modules d'une agence (spec {@code 05_feature_flags_plans.md}). Les clés {@code
  * core.*} sont le socle : toujours actives. Les autres sont activées par défaut, sauf celles que
- * liste {@code atlas.features.off-by-default} (Coop habitat ; l'API publique en est sortie avec
- * SF-20, lot 3.5, EX-API-017) ; le
- * super-admin les active ou les désactive agence par agence (table {@code feature_flag}). Celles
- * marquées {@code enforced} sont bloquées côté API ({@link RequiresFeature}) quand elles sont
- * désactivées.
+ * liste {@code atlas.features.off-by-default} (Coop habitat, Atlas Meeting ; l'API publique en est
+ * sortie avec SF-20, lot 3.5, EX-API-017) ; le super-admin les active ou les désactive agence par
+ * agence (table {@code feature_flag}). Celles marquées {@code enforced} sont bloquées côté API
+ * ({@link RequiresFeature}) quand elles sont désactivées.
  */
 public enum Feature {
     CORE_IDENTITY("core.identity", "Identité et rôles", false),
@@ -37,6 +36,7 @@ public enum Feature {
     MODULE_ASSISTANT("module.assistant", "Assistant Atlas IA", true),
     MODULE_CONVERSION_SCORE(
             "module.conversion_score", "Chances de conclure (modèle de conversion)", true),
+    MODULE_MEETING("module.meeting", "Atlas Meeting : réunions d'équipe et absences", true),
 
     ADDON_EXPORT("addon.export", "Export des leads", true),
     ADDON_ESIGN("addon.esign", "Signature électronique", true),

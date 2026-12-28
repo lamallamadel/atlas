@@ -184,7 +184,7 @@ atlas:
   # Décision du 14/12/2026 : Coop habitat et API publique masqués au lancement ; marque blanche
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
   features:
-    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat}
+    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,module.meeting}
   # SF-27 : version publiée de l'annexe IA du contrat. Vide = aucune agence ne peut allumer l'IA
   # (en production tant que le juriste n'a pas remis le texte).
   ai:

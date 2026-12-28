@@ -16,23 +16,24 @@ import org.springframework.core.io.ClassPathResource;
 /**
  * Modules coupés par défaut (décision du 14/12/2026) : Coop habitat reste masqué tant que le
  * super-admin ne l'active pas pour une agence. L'API publique est ouverte à toutes les agences
- * depuis SF-20, lot 3.5 (EX-API-017). Les tests d'intégration tournent avec tous les modules
- * actifs ; celui-ci garde l'état par défaut de la production.
+ * depuis SF-20, lot 3.5 (EX-API-017). Les tests d'intégration tournent avec tous les modules actifs
+ * ; celui-ci garde l'état par défaut de la production.
  */
 class EntitlementDefaultsTest {
 
     private static final String ORG = "org-defaults";
+
     /** Une liste d'exemple, pour vérifier le mécanisme. */
     private static final String LAUNCH_DEFAULT = "module.coop_habitat,addon.public_api";
 
     @Test
-    void productionDefaultTurnsOffCoopOnly_thePublicApiIsOpen() {
+    void productionDefaultTurnsOffCoopAndMeeting_thePublicApiIsOpen() {
         Properties props = new Properties();
         YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
         yaml.setResources(new ClassPathResource("application.yml"));
         props.putAll(yaml.getObject());
         assertThat(props.getProperty("atlas.features.off-by-default"))
-                .contains("module.coop_habitat")
+                .contains("module.coop_habitat", "module.meeting")
                 .doesNotContain("addon.public_api");
     }
 

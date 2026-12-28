@@ -46,6 +46,8 @@ docker compose up -d
 docker compose ps
 ```
 
+**Modules coupés par défaut :** si `ATLAS_FEATURES_OFF_BY_DEFAULT` est défini sur le serveur, il remplace la liste d'`application.yml` au lieu de la compléter. Avant de déployer Atlas Meeting, y ajouter `module.meeting` (valeur : `module.coop_habitat,module.meeting`), sinon le module s'ouvre à toutes les agences.
+
 ### Développement local
 
 ```bash
