@@ -287,7 +287,9 @@ describe('Paramètres — informations de l’agence', () => {
     const { fixture, http } = create();
     fixture.detectChanges();
     http.expectNone('/api/v1/custom-domains');
+    http.expectNone('/api/v1/agency/email-sender');
     expect(text(fixture.nativeElement)).not.toContain('Domaine propre');
+    expect(text(fixture.nativeElement)).not.toContain('Expéditeur des e-mails');
   });
 
   it('regroupe coordonnées, vérification et profil public', () => {
@@ -316,13 +318,21 @@ describe('Paramètres — informations de l’agence', () => {
     expect(el.querySelector('app-agency-verification-panel')).toBeNull();
     // Marque blanche : l'administrateur voit son domaine propre et les enregistrements à créer.
     http.expectOne('/api/v1/custom-domains').flush([{
-      domain: 'immo.port.ma', isPrimary: true, dnsConfigured: false, cnameTarget: 'app.atlas-crm.com',
+      domain: 'immo.port.ma', isPrimary: true, dnsConfigured: false, cnameTarget: 'domaines.atlas.example',
       txtVerificationCode: 'atlas-verify-123', status: 'pending_verification',
     }]);
+    http.expectOne('/api/v1/custom-domains/availability').flush({ available: true, cnameTarget: 'domaines.atlas.example', certificates: true });
+    // Expéditeur des e-mails (EX-MB-006) : carte de l'administrateur.
+    http.expectOne('/api/v1/agency/email-sender').flush({
+      configured: false, fromName: null, fromEmail: null, replyTo: null, smtpHost: null, smtpPort: null,
+      security: 'STARTTLS', username: null, passwordSet: false,
+    });
     fixture.detectChanges();
     expect(text(el)).toContain('Domaine propre');
-    expect(text(el)).toContain('immo.port.ma → app.atlas-crm.com');
+    expect(text(el)).toContain('immo.port.ma → domaines.atlas.example');
     expect(text(el)).toContain('atlas-verify-123');
+    expect(text(el)).toContain('Expéditeur des e-mails');
+    expect(text(el)).toContain('Aucun e-mail client ne part');
     http.verify();
   });
 

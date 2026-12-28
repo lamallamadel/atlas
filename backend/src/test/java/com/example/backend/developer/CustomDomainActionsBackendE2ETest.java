@@ -91,7 +91,7 @@ class CustomDomainActionsBackendE2ETest extends BaseBackendE2ETest {
         organizations.save(agency);
         add(A, DOMAIN);
         mockMvc.perform(as(get(BASE + "/" + DOMAIN), A, "ADMIN"))
-                .andExpect(jsonPath("$.cnameTarget").value("app.atlas-crm.com"));
+                .andExpect(jsonPath("$.cnameTarget").value("domaines.atlas-test.invalid"));
 
         // Avant la vérification : ni page, ni certificat.
         mockMvc.perform(get("/api/v1/portal/domaines/" + DOMAIN)).andExpect(status().isNotFound());

@@ -10,15 +10,26 @@ export interface CustomDomain {
   dnsConfigured: boolean;
   cnameTarget: string;
   txtVerificationCode: string;
-  /** pending_verification, dns_pending (TXT introuvable), ssl_pending (vérifié), active. */
+  /** pending_verification, dns_pending (TXT introuvable), ssl_pending (vérifié), active (ouvert en https). */
   status: string;
+  sslEnabled?: boolean;
+  /** Fin du certificat vu en https (UTC), une fois le domaine actif. */
+  sslExpiresAt?: string | null;
+}
+
+/** Le domaine propre est-il ouvert sur Atlas (cible du CNAME réglée) et les certificats émis ? */
+export interface CustomDomainAvailability {
+  available: boolean;
+  cnameTarget: string | null;
+  certificates: boolean;
 }
 
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 
 /** Libellé de l'état d'un domaine pour l'agence. */
 export function domainStatusLabel(d: CustomDomain): { label: string; tone: 'success' | 'info' | 'warning' } {
-  if (d.dnsConfigured) return { label: 'Vérifié', tone: 'success' };
+  if (d.dnsConfigured && d.status === 'active') return { label: 'Actif en https', tone: 'success' };
+  if (d.dnsConfigured) return { label: 'Vérifié, certificat en attente', tone: 'info' };
   if (d.status === 'dns_pending') return { label: 'Enregistrement TXT introuvable', tone: 'warning' };
   return { label: 'À vérifier', tone: 'info' };
 }
@@ -27,6 +38,10 @@ export function domainStatusLabel(d: CustomDomain): { label: string; tone: 'succ
 export class CustomDomainApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/v1/custom-domains';
+
+  availability(): Observable<CustomDomainAvailability> {
+    return this.http.get<CustomDomainAvailability>(`${this.base}/availability`, silent());
+  }
 
   list(): Observable<CustomDomain[]> {
     return this.http.get<CustomDomain[]>(this.base, silent());

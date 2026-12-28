@@ -252,10 +252,19 @@ atlas:
     signature:
       # Démonstration seulement : autorise la signature en ligne sur un modèle non validé.
       allow-unvalidated-template: ${ATLAS_MANDATE_SIGNATURE_ALLOW_UNVALIDATED:false}
-  # Domaine propre d'une agence (SF-13) : nom que l'agence vise par un CNAME. À régler sur le domaine
-  # d'Atlas une fois choisi.
+  # Domaine propre d'une agence (SF-13) : nom que l'agence vise par un CNAME, sur le domaine d'Atlas.
+  # Vide (défaut) : l'écran dit que le domaine propre n'est pas encore ouvert et refuse l'ajout.
   custom-domains:
-    cname-target: ${ATLAS_CUSTOM_DOMAINS_CNAME_TARGET:app.atlas-crm.com}
+    cname-target: ${ATLAS_CUSTOM_DOMAINS_CNAME_TARGET:}
+    tls:
+      # none (défaut, aucun certificat), cloudflare (Cloudflare for SaaS) ou on-demand (serveur web
+      # devant Atlas qui interroge /api/v1/portal/domaines/tls). Voir 03_architecture/07_deploiement.md.
+      provider: ${ATLAS_CUSTOM_DOMAINS_TLS_PROVIDER:none}
+      check-interval-ms: ${ATLAS_CUSTOM_DOMAINS_TLS_CHECK_MS:900000}
+      cloudflare:
+        zone-id: ${ATLAS_CLOUDFLARE_ZONE_ID:}
+        # Jeton d'API avec la permission « SSL and Certificates : Edit » sur la zone.
+        api-token: ${ATLAS_CLOUDFLARE_API_TOKEN:}
   # Serveur MCP (SF-29) : adresse exacte saisie dans Claude ou ChatGPT, et destinataire (aud) de
   # leurs jetons. La changer oblige à recréer les connexions.
   mcp:

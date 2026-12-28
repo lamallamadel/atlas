@@ -16,4 +16,7 @@ public interface CustomDomainMappingRepository
     Optional<CustomDomainMappingEntity> findByOrgIdAndIsPrimary(String orgId, Boolean isPrimary);
 
     List<CustomDomainMappingEntity> findByStatus(String status);
+
+    /** Domaines dont l'agence a vérifié le TXT, toutes agences (SF-13, certificats). */
+    List<CustomDomainMappingEntity> findByDnsConfiguredTrue();
 }
