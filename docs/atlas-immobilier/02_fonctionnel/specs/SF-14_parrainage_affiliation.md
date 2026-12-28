@@ -1,7 +1,7 @@
 # SF-14 Parrainage et affiliation : des agences et des partenaires qui recommandent Atlas, récompensés quand l'agence recommandée paie
 
 > **Type** : TO-BE, construit  
-> **Statut** : Brouillon. Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 18 sont faites, 2 partielles, 1 manquante. Les onze décisions de la section 14 sont des **propositions à valider** par Adel ; tant qu'elles ne le sont pas, les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont des propositions.  
+> **Statut** : Validé (décisions d'Adel du 2026-12-28). Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 18 sont faites, 2 partielles, 1 manquante. Adel a validé les onze décisions de la section 14 et le seuil de versement le 2026-12-28 : les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont décidées. Restent ouverts Q-PAR-02 et Q-PAR-03.  
 > **Source de vérité** : Oui (règles du programme de parrainage client et du programme partenaires, écrans, données)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
@@ -15,10 +15,10 @@
 
 Atlas se vend par le bouche-à-oreille entre agences et par les personnes qui conseillent les agences (consultants, comptables, formateurs, réseaux). Ce module donne à chacun un lien et un code personnels, enregistre qui a recommandé quelle agence, et récompense le recommandant **seulement quand l'agence recommandée est devenue cliente payante**. Deux programmes, séparés :
 
-- **Parrainage client** : une agence cliente recommande une autre agence. Récompense proposée : un mois d'abonnement offert, en avoir sur sa facture. Pas d'argent versé.
-- **Programme partenaires** (affiliation) : une entreprise ou un auto-entrepreneur recommande des agences. Récompense proposée : une prime unique, versée par virement contre facture.
+- **Parrainage client** : une agence cliente recommande une autre agence. Récompense : un mois d'abonnement offert, en avoir sur sa facture (D-PAR-02). Pas d'argent versé.
+- **Programme partenaires** (affiliation) : une entreprise ou un auto-entrepreneur recommande des agences. Récompense : une prime unique, versée par virement contre facture (D-PAR-04).
 
-Livraison proposée par phases (section 3) : le parrainage client au lancement de mars 2027 ; les partenaires gérés à la main au début, leur espace en ligne ensuite.
+Livraison par phases (section 3, D-PAR-11) : le parrainage client au lancement, qui n'a plus de date ; les partenaires gérés à la main au début, leur espace en ligne ensuite.
 
 ```mermaid
 flowchart LR
@@ -46,14 +46,14 @@ flowchart LR
 
 **Inclus :**
 
-- Phase 0 (janvier à février 2027) : décisions, conditions du programme et contrat d'apporteur d'affaires relus par un avocat, finalité ajoutée à la déclaration CNDP, pages vitrine prêtes derrière un drapeau désactivé. Condition pour passer à la phase 1 : société marocaine créée et déclaration CNDP déposée.
-- Phase 1 (lancement, mars 2027) : parrainage client complet (lien, code, attribution, avoir automatique après validation manuelle) ; partenaires suivis par l'équipe dans le back-office, primes calculées par l'application, versements faits à la main.
+- Phase 0 (avant le lancement) : décisions, conditions du programme et contrat d'apporteur d'affaires relus par un avocat, finalité ajoutée à la déclaration CNDP, pages vitrine prêtes derrière un drapeau désactivé. Condition pour passer à la phase 1 : société marocaine créée et déclaration CNDP déposée.
+- Phase 1 (lancement, sans date à ce jour) : parrainage client complet (lien, code, attribution, avoir automatique après validation manuelle) ; partenaires suivis par l'équipe dans le back-office, primes calculées par l'application, versements faits à la main.
 - Phase 2 (mois 4 à 6 après le lancement) : espace partenaire en ligne, validation automatique des attributions sans signal de fraude, export des versements. Condition proposée : environ 20 agences payantes ou 10 parrainages qualifiés.
 - Phase 3 (après 9 mois) : à rediscuter avec les chiffres (paliers de prime, programme réseau).
 
 **Exclu :**
 
-- Commission récurrente sur la durée de l'abonnement (proposition : prime unique, décision D-PAR-04).
+- Commission récurrente sur la durée de l'abonnement (prime unique, décision D-PAR-04).
 - Particuliers sans statut comme partenaires (décision D-PAR-08).
 - Envoi d'e-mails ou de messages d'invitation par Atlas à une adresse saisie par un parrain : le parrain partage lui-même (règle R-PAR-12).
 - Le parrainage de clients finaux d'une agence (acquéreurs, propriétaires) : c'est la source de dossier `DossierSource.REFERRAL` du CRM de l'agence, sans lien avec ce module.
@@ -133,7 +133,7 @@ flowchart LR
 
 ## 5. Règles métier
 
-| ID | Règle | Où elle est appliquée (proposé) |
+| ID | Règle | Où elle est appliquée |
 |---|---|---|
 | R-PAR-01 | Le premier parrain enregistré pour une agence est retenu ; un clic ou un code plus récent ne le remplace pas. | `ReferralAttributionService` |
 | R-PAR-02 | Le code d'un lien est retenu 90 jours, côté navigateur, sur les pages `/biz` ; il n'est lu qu'à l'envoi d'une demande. | `vitrine.service.ts`, `POST /api/v1/portal/leads` |
@@ -176,7 +176,7 @@ stateDiagram-v2
 
 ## 6. Modèle de données
 
-Proposé ; une migration Flyway, numérotée au moment du développement, dans les deux jeux de migrations (PostgreSQL et H2).
+Migration `V199__Referral_program.sql`, dans les deux jeux de migrations (PostgreSQL et H2), à passer à la main sur le serveur (ADR 0007).
 
 | Table | Champs principaux | Rôle |
 |---|---|---|
@@ -416,21 +416,21 @@ Tous partent d'Atlas, vers un compte existant ; aucun n'est envoyé à une adres
 
 ## 14. Décisions et questions ouvertes
 
-Toutes les décisions ci-dessous sont des **propositions à valider** par Adel.
+Adel a validé les décisions D-PAR-01 à D-PAR-11 et le seuil Q-PAR-01 le 2026-12-28, en retenant chaque fois la proposition de la spec. Q-PAR-02 et Q-PAR-03 restent ouverts.
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
-| D-PAR-01 | Un seul programme ou deux ? | Proposé : deux programmes séparés, parrainage client et partenaires (à valider) | — | — |
-| D-PAR-02 | Récompense du parrain client ? | Proposé : un mois offert en avoir, 12 au plus par période de 12 mois, jamais en argent (à valider) | — | — |
-| D-PAR-03 | Avantage de l'agence filleule ? | Proposé : essai de 30 jours au lieu de 14, prix fondateur conservé s'il est ouvert (à valider) | — | — |
-| D-PAR-04 | Forme de la récompense partenaire ? | Proposé : prime unique par agence devenue cliente, pas de commission récurrente (à valider) | — | — |
-| D-PAR-05 | Montant de la prime partenaire ? | Proposé : un mois du palier choisi par la filleule, au prix public HT (à valider) | — | — |
-| D-PAR-06 | Quand la récompense est-elle acquise ? | Proposé : après deux mois payés, ou un an payé puis 60 jours sans remboursement (à valider) | — | — |
-| D-PAR-07 | Règle d'attribution ? | Proposé : premier parrain enregistré, lien retenu 90 jours, déclaration en démo avec preuve (à valider) | — | — |
-| D-PAR-08 | Qui peut être partenaire ? | Proposé : sociétés et auto-entrepreneurs avec ICE, pas de particuliers (à valider) | — | — |
-| D-PAR-09 | Réseaux d'agences ? | Proposé : conditions négociées au cas par cas, hors des règles standard (à valider) | — | — |
-| D-PAR-10 | Cumul avec une prime commerciale interne ? | Proposé : une seule récompense par agence filleule (à valider) | — | — |
-| D-PAR-11 | Que livrer au lancement ? | Proposé : parrainage client complet ; partenaires suivis à la main dans le back-office ; espace partenaire en phase 2 (à valider) | — | — |
-| Q-PAR-01 | Seuil de versement des primes | Ouvert : proposition dans le plan de module, à fixer avec D-PAR-05 | — | — |
+| D-PAR-01 | Un seul programme ou deux ? | Deux programmes séparés, parrainage client et partenaires | 2026-12-28 | Adel |
+| D-PAR-02 | Récompense du parrain client ? | Un mois offert en avoir, 12 au plus par période de 12 mois, jamais en argent | 2026-12-28 | Adel |
+| D-PAR-03 | Avantage de l'agence filleule ? | Essai de 30 jours au lieu de 14, prix fondateur conservé s'il est ouvert | 2026-12-28 | Adel |
+| D-PAR-04 | Forme de la récompense partenaire ? | Prime unique par agence devenue cliente, pas de commission récurrente | 2026-12-28 | Adel |
+| D-PAR-05 | Montant de la prime partenaire ? | Un mois du palier choisi par la filleule, au prix public HT | 2026-12-28 | Adel |
+| D-PAR-06 | Quand la récompense est-elle acquise ? | Après deux mois payés, ou un an payé puis 60 jours sans remboursement | 2026-12-28 | Adel |
+| D-PAR-07 | Règle d'attribution ? | Premier parrain enregistré, lien retenu 90 jours, déclaration en démo avec preuve | 2026-12-28 | Adel |
+| D-PAR-08 | Qui peut être partenaire ? | Sociétés et auto-entrepreneurs avec ICE, pas de particuliers | 2026-12-28 | Adel |
+| D-PAR-09 | Réseaux d'agences ? | Conditions négociées au cas par cas, hors des règles standard | 2026-12-28 | Adel |
+| D-PAR-10 | Cumul avec une prime commerciale interne ? | Une seule récompense par agence filleule, jamais en plus d'une prime commerciale interne | 2026-12-28 | Adel |
+| D-PAR-11 | Que livrer au lancement ? | Au lancement, qui n'a plus de date : parrainage client complet ; partenaires suivis à la main dans le back-office ; espace partenaire en phase 2 | 2026-12-28 | Adel |
+| Q-PAR-01 | Seuil de versement des primes | 1 000 MAD HT, versement trimestriel (`atlas.referral.payout-threshold-cents` = 100000) | 2026-12-28 | Adel |
 | Q-PAR-02 | Bandeau cookies pour le code retenu | Ouvert : avis de l'avocat en phase 0 | — | — |
 | Q-PAR-03 | Nom du parrain affiché à la filleule par défaut | Ouvert : lié à D-PAR-07 | — | — |
