@@ -3,10 +3,12 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of, throwError } from 'rxjs';
 import { ListingImportDialogComponent } from './listing-import-dialog.component';
 import {
+  errorsCsv,
   ImportReport,
   ListingImportApiService,
   ListingImportPreview,
-  reportCsv
+  reportCsv,
+  templateCsv
 } from '../services/listing-import-api.service';
 import { DsToastService } from '../design-system';
 import { AuthService } from '../services/auth.service';
@@ -118,8 +120,8 @@ describe('ListingImportDialogComponent', () => {
     component.defaultType = 'RENT';
     component.simulate();
     fixture.detectChanges();
-    expect(api.simulate).toHaveBeenCalledWith(file, 'listings',
-      { sheet: 'Annonces', mapping: { TITLE: 0, CITY: 1 }, duplicates: 'COMPLETE', defaultType: 'RENT' });
+    expect(api.simulate).toHaveBeenCalledWith(file, 'listings', expect.objectContaining(
+      { sheet: 'Annonces', mapping: { TITLE: 0, CITY: 1 }, duplicates: 'COMPLETE', defaultType: 'RENT' }));
     expect(component.step).toBe('simulation');
     const body = text(fixture.nativeElement);
     expect(body).toContain('rien n\'est encore écrit');
@@ -202,6 +204,130 @@ describe('ListingImportDialogComponent', () => {
     component.choose(new File(['x'], 'contacts.csv'));
     component.columnField = ['NAME', '', ''];
     expect(component.missingRequired()).toEqual(['Téléphone ou e-mail']);
+  });
+
+  // ── Import guidé (SF-03, EX-CRM-039 à 046) ──────────────────────────────────────────────
+
+  const PEOPLE: ListingImportPreview = {
+    filename: 'clients.csv', totalRows: 2,
+    columns: [
+      { index: 0, header: 'Nom', samples: ['Nadia'], suggestedField: 'NAME' },
+      { index: 1, header: 'Téléphone', samples: ['0661'], suggestedField: 'PHONE' },
+      { index: 2, header: 'Société', samples: ['Riad'], suggestedField: 'COMPANY' }
+    ],
+    fields: [
+      { key: 'NAME', label: 'Nom complet', required: false },
+      { key: 'PHONE', label: 'Téléphone', required: true },
+      { key: 'COMPANY', label: 'Société', required: false }
+    ]
+  };
+
+  it('contacts : « un dossier par ligne » passe à l’import de leads, « avec leur société » garde la colonne (EX-CRM-039)', async () => {
+    api.preview.mockReturnValue(of(PEOPLE));
+    await setup({ kind: 'contacts' });
+    expect(text(fixture.nativeElement)).toContain('Que voulez-vous importer ?');
+    component.withDossier = true;
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Importer des leads');
+    const file = new File(['x'], 'clients.csv');
+    component.choose(file);
+    expect(api.preview).toHaveBeenCalledWith(file, 'leads', null);
+    expect(component.withCompany).toBe(true);
+    component.simulate();
+    expect(api.simulate).toHaveBeenCalledWith(file, 'leads', expect.objectContaining({ mapping: { NAME: 0, PHONE: 1, COMPANY: 2 } }));
+    component.withCompany = false;
+    component.simulate();
+    expect(api.simulate).toHaveBeenLastCalledWith(file, 'leads', expect.objectContaining({ mapping: { NAME: 0, PHONE: 1 } }));
+  });
+
+  it('dossiers : le type choisi part avec l’import ; l’accord est à recueillir par défaut (EX-CRM-040, 042)', async () => {
+    api.preview.mockReturnValue(of(PEOPLE));
+    await setup({ kind: 'dossiers' });
+    expect(text(fixture.nativeElement)).toContain('Type des dossiers créés');
+    component.caseType = 'CRM_LEAD_RENT';
+    const file = new File(['x'], 'clients.csv');
+    component.choose(file);
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Accord des personnes du fichier (loi 09-08)');
+    component.simulate();
+    expect(api.simulate).toHaveBeenCalledWith(file, 'dossiers', expect.objectContaining({ caseType: 'CRM_LEAD_RENT', consent: null }));
+
+    component.backToMapping();
+    component.consentMode = 'DECLARED';
+    fixture.detectChanges();
+    expect(component.canSimulate()).toBe(false);
+    expect(text(fixture.nativeElement)).toContain('Dites d’où vient l’accord');
+    component.consentOrigin = 'Salon 2026';
+    component.toggleChannel('WHATSAPP', true);
+    expect(component.canSimulate()).toBe(true);
+    component.simulate();
+    expect(api.simulate).toHaveBeenLastCalledWith(file, 'dossiers', expect.objectContaining({
+      consent: { origin: 'Salon 2026', channels: ['WHATSAPP'], type: 'TRANSACTIONNEL' }
+    }));
+  });
+
+  it('montre chaque doublon et refait la simulation avec le choix de l’agent (EX-CRM-041)', async () => {
+    api.preview.mockReturnValue(of(PEOPLE));
+    api.simulate.mockReturnValue(of(report(true, {
+      kind: 'CONTACTS',
+      lines: [{ row: 2, outcome: 'COMPLETED', reason: 'Contact déjà connu (Nadia) : e-mail ajouté.', match: 'Contact « Nadia »' }]
+    })));
+    await setup({ kind: 'contacts' });
+    const file = new File(['x'], 'clients.csv');
+    component.choose(file);
+    component.simulate();
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Ligne 2 : Contact « Nadia »');
+    expect(component.rowModeOptions().map(o => o.value)).toEqual(['COMPLETE', 'IGNORE', 'CREATE']);
+    component.chooseRowMode(2, 'IGNORE');
+    expect(api.simulate).toHaveBeenLastCalledWith(file, 'contacts', expect.objectContaining({ rowModes: { 2: 'IGNORE' } }));
+  });
+
+  it('corrige une ligne refusée sur place, puis propose le fichier d’erreurs (EX-CRM-044)', async () => {
+    api.preview.mockReturnValue(of(PEOPLE));
+    api.simulate.mockReturnValue(of(report(true, {
+      kind: 'CONTACTS',
+      lines: [{ row: 3, outcome: 'REFUSED', reason: 'Le téléphone manque.', cells: ['Karim', null, 'Riad'] }]
+    })));
+    await setup({ kind: 'contacts' });
+    const file = new File(['x'], 'clients.csv');
+    component.choose(file);
+    component.simulate();
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Lignes refusées : corrigez-les ici');
+    expect(component.cellValue(component.simulation!.lines[0], 0)).toBe('Karim');
+    component.correct(3, 1, '0661000002');
+    component.simulate();
+    expect(api.simulate).toHaveBeenLastCalledWith(file, 'contacts', expect.objectContaining({ corrections: { 3: { 1: '0661000002' } } }));
+
+    const csv = errorsCsv(['Nom', 'Téléphone', 'Société'], report(false, {
+      lines: [{ row: 3, outcome: 'REFUSED', reason: 'Le téléphone manque.', cells: ['Karim', null, 'Riad'] }]
+    }))!;
+    expect(csv).toContain('Nom;Téléphone;Société;Ligne du fichier;Motif');
+    expect(csv).toContain('Karim;;Riad;3;Le téléphone manque.');
+    expect(errorsCsv(['Nom'], report(false, { lines: [] }))).toBeNull();
+  });
+
+  it('propose un fichier modèle dont les colonnes sont reconnues (EX-CRM-043)', () => {
+    expect(templateCsv('companies')).toContain('Nom de la société;ICE;Registre de commerce');
+    expect(templateCsv('contacts')).toContain('Société;ICE de la société');
+    expect(templateCsv('listings')).toBeNull();
+  });
+
+  it('annule l’import depuis le bilan (EX-CRM-045)', async () => {
+    api.preview.mockReturnValue(of(PEOPLE));
+    (api as unknown as { cancel: ReturnType<typeof vi.fn> }).cancel = vi.fn(() => of({ id: 7, contacts: 2, dossiers: 0, companies: 1, kept: [] }));
+    (toast as unknown as { success: ReturnType<typeof vi.fn> }).success = vi.fn();
+    await setup({ kind: 'contacts' });
+    component.choose(new File(['x'], 'clients.csv'));
+    component.simulate();
+    component.startImport();
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Vous pouvez annuler cet import pendant 14 jours');
+    component.cancelImport();
+    fixture.detectChanges();
+    expect((api as unknown as { cancel: ReturnType<typeof vi.fn> }).cancel).toHaveBeenCalledWith(7);
+    expect(text(fixture.nativeElement)).toContain('Import annulé.');
   });
 
   it('affiche le message du serveur si le fichier est illisible', () => {

@@ -32,8 +32,19 @@ public record ImportReport(
         List<OwnerProposal> ownerProposals,
         Long importJobId) {
 
-    /** Une ligne du fichier : numéro de ligne du tableur, sort et raison. */
-    public record Line(int row, ImportOutcome outcome, String reason) {}
+    /**
+     * Une ligne du fichier : numéro de ligne du tableur, sort et raison. {@code match} nomme la
+     * fiche déjà connue à laquelle elle correspond, pour que l'agent décide de cette ligne (SF-03,
+     * EX-CRM-041) ; {@code cells} garde les cellules d'une ligne refusée, à corriger dans l'aperçu
+     * ou à renvoyer dans le fichier d'erreurs (EX-CRM-044).
+     */
+    public record Line(
+            int row, ImportOutcome outcome, String reason, String match, List<String> cells) {
+
+        public Line(int row, ImportOutcome outcome, String reason) {
+            this(row, outcome, reason, null, null);
+        }
+    }
 
     /** Propriétaire déjà connu trouvé pour une ligne, à rattacher seulement si l'agent le coche. */
     public record OwnerProposal(int row, Long contactId, String name) {}

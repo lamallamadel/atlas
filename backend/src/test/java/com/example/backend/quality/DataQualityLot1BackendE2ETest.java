@@ -134,7 +134,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import/simulate",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "leads.csv",
                         tenLeads(),
                         Map.of("mapping", LEAD_MAPPING))
@@ -172,7 +172,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "clients.csv",
                         csv,
                         Map.of("mapping", LEAD_MAPPING, "duplicates", "COMPLETE"))
@@ -247,9 +247,9 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                 "Nom;Téléphone;E-mail\nNouveau Nom;0600000301;\n".getBytes(StandardCharsets.UTF_8);
         Map<String, String> replace = Map.of("mapping", LEAD_MAPPING, "duplicates", "REPLACE");
 
-        leads("/api/v1/leads/import/simulate", A, "AGENT", "f.csv", csv, replace)
+        leads("/api/v1/leads/import/simulate", A, "MANAGER", "f.csv", csv, replace)
                 .andExpect(status().isForbidden());
-        leads("/api/v1/leads/import", A, "AGENT", "f.csv", csv, replace)
+        leads("/api/v1/leads/import", A, "MANAGER", "f.csv", csv, replace)
                 .andExpect(status().isForbidden());
         assertThat(dossiers.findById(known).orElseThrow().getLeadName()).isEqualTo("Ancien Nom");
 
@@ -268,7 +268,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import/simulate",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "s.csv",
                         csv,
                         Map.of("mapping", "{\"NAME\":0,\"PHONE\":1}"))
@@ -278,7 +278,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "s.csv",
                         csv,
                         Map.of(
@@ -303,7 +303,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                         List.of("Nom", "Téléphone", "E-mail"),
                         List.of("Leila", "0661000601", "l@exemple.ma")));
         byte[] xlsx = workbook(sheets);
-        leads("/api/v1/leads/import/preview", A, "AGENT", "clients.xlsx", xlsx, Map.of())
+        leads("/api/v1/leads/import/preview", A, "MANAGER", "clients.xlsx", xlsx, Map.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sheet").value("Clients"))
                 .andExpect(jsonPath("$.sheets.length()").value(2))
@@ -313,7 +313,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import/preview",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "clients.xlsx",
                         xlsx,
                         Map.of("sheet", "Vide"))
@@ -321,7 +321,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import/preview",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "clients.xlsx",
                         "pas un classeur".getBytes(),
                         Map.of())
@@ -349,7 +349,7 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
         leads(
                         "/api/v1/leads/import/simulate",
                         A,
-                        "AGENT",
+                        "MANAGER",
                         "l.csv",
                         tenLeads(),
                         Map.of("mapping", "{\"NAME\":0}"))

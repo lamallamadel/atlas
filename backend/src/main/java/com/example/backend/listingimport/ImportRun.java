@@ -5,6 +5,7 @@ import com.example.backend.listingimport.ImportReport.Line;
 import com.example.backend.listingimport.ListingImportResult.RowMessage;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +28,12 @@ final class ImportRun {
     final List<RowMessage> warnings = new ArrayList<>();
     private final Map<ImportOutcome, Integer> counts = new EnumMap<>(ImportOutcome.class);
 
+    /** Choix de l'agent pour une ligne en doublon ; à défaut, le choix pour tout le fichier. */
+    Map<Integer, DuplicateMode> rowModes = Map.of();
+
+    /** Fiche déjà connue à laquelle correspond une ligne (EX-CRM-041). */
+    private final Map<Integer, String> matches = new HashMap<>();
+
     ImportRun(
             String kind,
             String filename,
@@ -41,8 +48,29 @@ final class ImportRun {
     }
 
     void line(int row, ImportOutcome outcome, String reason) {
-        lines.add(new Line(row, outcome, reason));
+        lines.add(
+                new Line(
+                        row,
+                        outcome,
+                        reason,
+                        matches.get(row),
+                        outcome == ImportOutcome.REFUSED ? cells(row) : null));
         counts.merge(outcome, 1, Integer::sum);
+    }
+
+    /** Ce que l'agent a choisi pour cette ligne, ou pour tout le fichier. */
+    DuplicateMode modeFor(int row) {
+        return rowModes.getOrDefault(row, duplicates);
+    }
+
+    /** La ligne correspond à une fiche déjà connue : l'écran propose de décider pour elle. */
+    void match(int row, String what) {
+        matches.put(row, what);
+    }
+
+    private List<String> cells(int row) {
+        int i = row - table.firstDataRow();
+        return i < 0 || i >= table.rows().size() ? null : new ArrayList<>(table.rows().get(i));
     }
 
     /** Ligne refusée : ses erreurs, jointes, font la raison. */

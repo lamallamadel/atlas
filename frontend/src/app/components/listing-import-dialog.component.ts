@@ -18,15 +18,19 @@ import {
   DsDialogActionsComponent
 } from '../design-system';
 import {
+  ConsentChannel,
   DuplicateMode,
+  errorsCsv,
   ImportKind,
+  ImportLine,
   ImportOptions,
   ImportOutcome,
   ImportReport,
   ListingImportApiService,
   ListingImportPreview,
   outcomeLabel,
-  reportCsv
+  reportCsv,
+  templateCsv
 } from '../services/listing-import-api.service';
 import { AuthService } from '../services/auth.service';
 
@@ -58,15 +62,48 @@ const TEXTS: Record<ImportKind, { title: string; intro: string; item: string; ru
     intro: 'Reprenez vos clients depuis Excel (.xlsx) ou un fichier CSV : chaque ligne devient un dossier.',
     item: 'lead',
     run: 'Importer les leads'
+  },
+  dossiers: {
+    title: 'Importer des dossiers',
+    intro: 'Reprenez vos dossiers depuis Excel (.xlsx) ou un fichier CSV : chaque ligne devient un dossier du type choisi.',
+    item: 'dossier',
+    run: 'Importer les dossiers'
+  },
+  companies: {
+    title: 'Importer des sociétés',
+    intro: 'Reprenez les sociétés de vos clients depuis Excel (.xlsx) ou un fichier CSV.',
+    item: 'société',
+    run: 'Importer les sociétés'
   }
 };
 
+/** Types qu'un import de dossiers peut créer (SF-03, EX-CRM-040). */
+const CASE_TYPES: DsSelectOption[] = [
+  { value: 'CRM_LEAD_BUY', label: 'Acquéreur' },
+  { value: 'CRM_LEAD_RENT', label: 'Locataire' },
+  { value: 'CRM_MANDATE_SALE', label: 'Mandat de vente' },
+  { value: 'CRM_MANDATE_RENT', label: 'Mandat de location' }
+];
+
+const CHANNELS: { value: ConsentChannel; label: string }[] = [
+  { value: 'WHATSAPP', label: 'WhatsApp' },
+  { value: 'EMAIL', label: 'E-mail' },
+  { value: 'SMS', label: 'SMS' },
+  { value: 'PHONE', label: 'Téléphone' }
+];
+
+/** Champs de société d'un import de personnes, montrés seulement si l'on importe les sociétés. */
+const COMPANY_FIELDS = ['COMPANY', 'COMPANY_ICE'];
+
 /**
- * Import Excel ou CSV d'annonces et propriétaires, de contacts ou de leads (SF-31), en quatre
- * temps : fichier, feuille et correspondance des colonnes, simulation qui n'écrit rien, bilan. La
- * simulation et le bilan donnent les mêmes quatre compteurs et la raison de chaque ligne, et se
- * téléchargent en CSV. Un doublon est complété par défaut ; seul l'administrateur peut remplacer.
- * Aucun consentement n'est déduit du fichier, aucun message n'est envoyé.
+ * Import Excel ou CSV d'annonces et propriétaires, de contacts, de leads, de dossiers ou de
+ * sociétés (SF-31, SF-03), en quatre temps : fichier, feuille et correspondance des colonnes,
+ * simulation qui n'écrit rien, bilan. La simulation et le bilan donnent les mêmes quatre compteurs
+ * et la raison de chaque ligne, et se téléchargent en CSV. Un doublon est complété par défaut, et
+ * l'agent peut décider pour chaque ligne ; seul l'administrateur peut remplacer. Import guidé
+ * (SF-03) : fichier modèle, contacts avec ou sans société et avec ou sans dossier, lignes refusées
+ * corrigées dans la simulation ou renvoyées dans un fichier d'erreurs, accord « à recueillir » ou
+ * déclaré pour tout le fichier. Aucun message n'est envoyé.
  */
 @Component({
   selector: 'app-listing-import-dialog',
@@ -94,11 +131,55 @@ export class ListingImportDialogComponent {
   readonly dialogRef = inject<DialogRef<ImportReport | null>>(DialogRef);
 
   private readonly data = inject<{ kind?: ImportKind; contacts?: boolean } | null>(DIALOG_DATA, { optional: true });
-  /** Annonces par défaut ; { kind: 'contacts' } ou { kind: 'leads' } pour les autres imports. */
-  readonly kind: ImportKind = this.data?.kind ?? (this.data?.contacts ? 'contacts' : 'listings');
-  readonly texts = TEXTS[this.kind];
-  readonly contacts = this.kind === 'contacts';
-  readonly leads = this.kind === 'leads';
+  /** Ce qu'ouvre le bouton : annonces par défaut, contacts, leads, dossiers ou sociétés. */
+  readonly opened: ImportKind = this.data?.kind ?? (this.data?.contacts ? 'contacts' : 'listings');
+  /** Contacts : « un dossier par ligne » passe à l'import de leads (EX-CRM-039). */
+  withDossier = false;
+  /** Contacts, leads et dossiers : colonnes Société et ICE proposées (EX-CRM-039). */
+  withCompany = false;
+  caseType = 'CRM_LEAD_BUY';
+  readonly caseTypes = CASE_TYPES;
+  readonly channels = CHANNELS;
+
+  get kind(): ImportKind {
+    return this.opened === 'contacts' && this.withDossier ? 'leads' : this.opened;
+  }
+  get texts() {
+    return TEXTS[this.kind];
+  }
+  get contacts(): boolean {
+    return this.kind === 'contacts';
+  }
+  get leads(): boolean {
+    return this.kind === 'leads' || this.kind === 'dossiers';
+  }
+  /** Imports de l'import guidé (SF-03) : tout sauf les annonces. */
+  get guided(): boolean {
+    return this.kind !== 'listings';
+  }
+  /** Un accord peut se déclarer pour les personnes, pas pour les sociétés. */
+  get people(): boolean {
+    return this.guided && this.kind !== 'companies';
+  }
+
+  /** Accord : « à recueillir » par défaut, ou déclaré pour tout le fichier (EX-CRM-042). */
+  consentMode: 'COLLECT' | 'DECLARED' = 'COLLECT';
+  consentOrigin = '';
+  consentChannels = new Set<ConsentChannel>();
+  consentType: 'TRANSACTIONNEL' | 'MARKETING' = 'TRANSACTIONNEL';
+  readonly consentOptions: DsRadioOption[] = [
+    { value: 'COLLECT', label: 'À recueillir', description: 'Aucun accord n’est noté : vous le demanderez à chaque personne.' },
+    { value: 'DECLARED', label: 'Je déclare l’accord pour tout le fichier', description: 'Les personnes ont déjà donné leur accord ailleurs ; dites où. Une personne déjà connue garde ses choix.' }
+  ];
+  readonly consentTypeOptions: DsSelectOption[] = [
+    { value: 'TRANSACTIONNEL', label: 'Être contacté au sujet de sa demande' },
+    { value: 'MARKETING', label: 'Recevoir des propositions de biens' }
+  ];
+
+  /** Choix de l'agent pour une ligne en doublon (EX-CRM-041). */
+  rowModes: Record<number, DuplicateMode> = {};
+  /** Cellules corrigées dans la simulation : ligne → colonne → valeur (EX-CRM-044). */
+  corrections: Record<number, Record<number, string>> = {};
 
   file: File | null = null;
   preview: ListingImportPreview | null = null;
@@ -156,7 +237,7 @@ export class ListingImportDialogComponent {
   }
 
   fieldOptions(): DsSelectOption[] {
-    const fields = this.preview?.fields ?? [];
+    const fields = (this.preview?.fields ?? []).filter(f => this.withCompany || !COMPANY_FIELDS.includes(f.key));
     return [
       { value: '', label: 'Ne pas importer' },
       ...fields.map(f => ({ value: f.key, label: f.required ? `${f.label} (obligatoire)` : f.label }))
@@ -209,6 +290,8 @@ export class ListingImportDialogComponent {
         this.preview = preview;
         this.sheet = preview.sheet ?? null;
         this.columnField = preview.columns.map(c => c.suggestedField ?? '');
+        // Une colonne Société reconnue coche « avec leur société » ; décochée, elle est ignorée.
+        if (this.columnField.some(f => COMPANY_FIELDS.includes(f))) this.withCompany = true;
       },
       error: err => {
         this.busy = false;
@@ -244,6 +327,9 @@ export class ListingImportDialogComponent {
         ...(chosen.has('PHONE') || chosen.has('EMAIL') ? [] : ['Téléphone ou e-mail'])
       ];
     }
+    if (this.kind === 'companies') {
+      return chosen.has('NAME') ? [] : ['Nom de la société'];
+    }
     if (this.leads) {
       return [
         ...(chosen.has('NAME') || chosen.has('LAST_NAME') || chosen.has('FIRST_NAME') ? [] : ['Nom']),
@@ -257,18 +343,91 @@ export class ListingImportDialogComponent {
     return this.columnField.includes('TYPE');
   }
 
+  /** Ce qui manque à la déclaration d'accord, ou '' si elle est complète. */
+  consentProblem(): string {
+    if (!this.people || this.consentMode !== 'DECLARED') return '';
+    if (!this.consentOrigin.trim()) return 'Dites d’où vient l’accord des personnes du fichier.';
+    if (!this.consentChannels.size) return 'Choisissez au moins un canal pour l’accord.';
+    return '';
+  }
+
+  toggleChannel(channel: ConsentChannel, checked: boolean): void {
+    if (checked) this.consentChannels.add(channel);
+    else this.consentChannels.delete(channel);
+  }
+
   canSimulate(): boolean {
     return !!this.file && !this.busy && this.missingRequired().length === 0
-      && this.duplicatedFields().length === 0;
+      && this.duplicatedFields().length === 0 && !this.consentProblem();
   }
 
   private options(): ImportOptions {
+    const mapping = this.mapping();
+    if (!this.withCompany) COMPANY_FIELDS.forEach(f => delete mapping[f]);
     return {
       sheet: this.sheet,
-      mapping: this.mapping(),
+      mapping,
       duplicates: this.duplicates,
-      defaultType: this.kind === 'listings' ? this.defaultType : null
+      defaultType: this.kind === 'listings' ? this.defaultType : null,
+      rowModes: this.rowModes,
+      corrections: this.corrections,
+      consent: this.people && this.consentMode === 'DECLARED'
+        ? { origin: this.consentOrigin.trim(), channels: [...this.consentChannels], type: this.consentType }
+        : null,
+      caseType: this.kind === 'dossiers' ? this.caseType : null
     };
+  }
+
+  /** Choix possibles pour une ligne en doublon ; « Remplacer » pour l'administrateur seul. */
+  rowModeOptions(): DsSelectOption[] {
+    return [
+      { value: 'COMPLETE', label: 'Compléter la fiche' },
+      { value: 'IGNORE', label: 'Ignorer la ligne' },
+      ...(this.canReplace ? [{ value: 'REPLACE', label: 'Remplacer les valeurs' }] : []),
+      { value: 'CREATE', label: 'Autre personne : créer une fiche' }
+    ];
+  }
+
+  /** Choix en cours pour la ligne : le sien, sinon celui que la simulation a appliqué. */
+  rowMode(l: ImportLine): DuplicateMode {
+    if (this.rowModes[l.row]) return this.rowModes[l.row];
+    return l.outcome === 'CREATED' ? 'CREATE' : this.duplicates;
+  }
+
+  /** L'agent décide pour cette ligne : la simulation est refaite avec son choix. */
+  chooseRowMode(row: number, mode: DuplicateMode): void {
+    this.rowModes = { ...this.rowModes, [row]: mode };
+    this.simulate();
+  }
+
+  /** Lignes en doublon, à décider une par une (EX-CRM-041). */
+  duplicateLines(report: ImportReport): ImportLine[] {
+    return this.guided ? report.lines.filter(l => !!l.match && l.outcome !== 'REFUSED') : [];
+  }
+
+  /** Lignes refusées et colonnes associées, à corriger sur place (EX-CRM-044). */
+  refusedLines(report: ImportReport): ImportLine[] {
+    return this.guided ? report.lines.filter(l => l.outcome === 'REFUSED' && !!l.cells) : [];
+  }
+
+  /** Colonnes associées à un champ, dans l'ordre du fichier. */
+  mappedColumns(): { index: number; header: string; label: string }[] {
+    const mapping = this.options().mapping;
+    return (this.preview?.columns ?? [])
+      .filter(c => Object.values(mapping).includes(c.index))
+      .map(c => ({ index: c.index, header: c.header, label: this.labelOf(this.columnField[c.index]) }));
+  }
+
+  cellValue(l: ImportLine, column: number): string {
+    return this.corrections[l.row]?.[column] ?? l.cells?.[column] ?? '';
+  }
+
+  correct(row: number, column: number, value: string): void {
+    this.corrections = { ...this.corrections, [row]: { ...(this.corrections[row] ?? {}), [column]: value } };
+  }
+
+  hasCorrections(): boolean {
+    return Object.keys(this.corrections).length > 0;
   }
 
   /** Simulation : mêmes contrôles que l'import, rien n'est écrit (EX-QDD-001). */
@@ -317,6 +476,7 @@ export class ListingImportDialogComponent {
   /** Retour à la correspondance, pour corriger avant de simuler de nouveau. */
   backToMapping(): void {
     this.simulation = null;
+    this.rowModes = {};
   }
 
   back(): void {
@@ -325,7 +485,48 @@ export class ListingImportDialogComponent {
     this.file = null;
     this.sheet = null;
     this.columnField = [];
+    this.rowModes = {};
+    this.corrections = {};
   }
+
+  /** Fichier modèle à remplir (EX-CRM-043). */
+  downloadTemplate(): void {
+    const csv = templateCsv(this.kind);
+    if (csv) this.save(csv, `modele-import-${this.kind}.csv`);
+  }
+
+  /** Lignes restées refusées, avec leurs colonnes et la raison (EX-CRM-044). */
+  downloadErrors(report: ImportReport): void {
+    const csv = errorsCsv((this.preview?.columns ?? []).map(c => c.header), report);
+    if (csv) this.save(csv, `${(report.filename || 'import').replace(/\.[^.]+$/, '')}-erreurs.csv`);
+  }
+
+  /** Annulation de l'import qui vient d'être fait (EX-CRM-045). */
+  cancelImport(): void {
+    const id = this.result?.importJobId;
+    if (!id || this.busy) return;
+    this.busy = true;
+    this.api.cancel(id).subscribe({
+      next: c => {
+        this.busy = false;
+        this.cancelled = true;
+        const parts = [
+          c.contacts ? `${c.contacts} contact(s) archivé(s)` : '',
+          c.dossiers ? `${c.dossiers} dossier(s) archivé(s)` : '',
+          c.companies ? `${c.companies} société(s) effacée(s)` : ''
+        ].filter(Boolean);
+        this.toast.success(`Import annulé${parts.length ? ' : ' + parts.join(', ') : ''}.`);
+        this.cancelNotes = c.kept;
+      },
+      error: err => {
+        this.busy = false;
+        this.toast.error(errorDetail(err, "L'import n'a pas pu être annulé."));
+      }
+    });
+  }
+
+  cancelled = false;
+  cancelNotes: string[] = [];
 
   /** Lignes à montrer : celles qui ne sont pas simplement créées, et toutes au besoin. */
   linesToShow(report: ImportReport): ImportReport['lines'] {
@@ -338,12 +539,16 @@ export class ListingImportDialogComponent {
 
   /** Bilan ou simulation en CSV, avec la raison de chaque ligne (EX-QDD-005). */
   download(report: ImportReport): void {
-    const blob = new Blob([reportCsv(report)], { type: 'text/csv;charset=utf-8' });
+    const base = (report.filename || 'import').replace(/\.[^.]+$/, '');
+    this.save(reportCsv(report), `${base}-${report.simulation ? 'simulation' : 'bilan'}.csv`);
+  }
+
+  private save(csv: string, name: string): void {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const base = (report.filename || 'import').replace(/\.[^.]+$/, '');
     a.href = url;
-    a.download = `${base}-${report.simulation ? 'simulation' : 'bilan'}.csv`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();

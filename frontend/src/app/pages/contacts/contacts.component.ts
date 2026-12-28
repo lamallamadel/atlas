@@ -8,6 +8,8 @@ import { DsBadgeComponent, DsButtonComponent, DsFilterOption, DsRadioGroupCompon
 import { Company, Contact, Customer, DealKind, DealState, Lead, Opportunity, PeopleApiService, PeoplePage, UnreadablePhones } from '../../services/people-api.service';
 import { AuthService } from '../../services/auth.service';
 import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
+import { RecentImportsDialogComponent } from '../../components/recent-imports-dialog.component';
+import { isManagerOrAdmin } from '../../services/agency-role';
 import { WriteActionDirective } from '../../directives/write-action.directive';
 import { ListingImportResult } from '../../services/listing-import-api.service';
 import { dossierOriginLabel } from '../../utils/lead-source';
@@ -36,8 +38,9 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
       <ds-page-header eyebrow="Immobilier" titleBefore="Vos" titleAccent="contacts" [count]="count()"
         description="Les leads à qualifier, les affaires en cours, les personnes de vos dossiers et les clients pour qui l’agence a conclu une affaire.">
         <ng-container slot="actions">
-          @if (tab() === 'contacts') {
-            <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImport()">Importer</ds-button>
+          @if (canImport && importKind()) {
+            <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImport()">{{ importLabel() }}</ds-button>
+            <ds-button variant="ghost" size="md" (dsClick)="openRecentImports()">Imports récents</ds-button>
           }
         </ng-container>
       </ds-page-header>
@@ -277,10 +280,34 @@ export class ContactsComponent {
     else this.api.contacts(this.q(), this.page(), this.archived()).subscribe(done<Contact>((l) => this.contacts.set(l)));
   }
 
-  /** Import de contacts seuls : la liste est relue si des personnes ont été ajoutées ou complétées. */
+  /** Import et annulation d'import : responsable de l'agence seulement (SF-03, EX-CRM-046). */
+  get canImport(): boolean {
+    return !!this.auth && isManagerOrAdmin(this.auth);
+  }
+
+  /** Bouton d'import de l'onglet : contacts, leads ou sociétés (SF-03, EX-CRM-040). */
+  importKind(): 'contacts' | 'leads' | 'companies' | null {
+    const t = this.tab();
+    return t === 'contacts' ? 'contacts' : t === 'leads' ? 'leads' : t === 'societes' ? 'companies' : null;
+  }
+
+  importLabel(): string {
+    const k = this.importKind();
+    return k === 'leads' ? 'Importer des leads' : k === 'companies' ? 'Importer des sociétés' : 'Importer';
+  }
+
+  /** Import guidé de l'onglet : la liste est relue si des fiches ont été ajoutées ou complétées. */
   openImport(): void {
-    this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { kind: 'contacts' } })
+    const kind = this.importKind();
+    if (!kind) return;
+    this.dialog.open<ListingImportResult | null>(ListingImportDialogComponent, { width: '760px', data: { kind } })
       .closed.subscribe((r) => { if (r && (r.created || r.completed)) this.load(); });
+  }
+
+  /** Imports des 14 derniers jours, annulables en un clic (EX-CRM-045). */
+  openRecentImports(): void {
+    this.dialog.open<boolean>(RecentImportsDialogComponent, { width: '680px' })
+      .closed.subscribe((changed) => { if (changed) this.load(); });
   }
 
   people(c: Customer): string {

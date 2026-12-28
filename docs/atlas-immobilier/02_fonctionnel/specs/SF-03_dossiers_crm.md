@@ -4,7 +4,7 @@
 > **Statut** : Brouillon. Décrit le modèle défini par Adel (ADR 0015) et le code ; ne le redessine pas. Décisions d'Adel du 2026-12-27 au § 14 : elles fixent la cible, l'état dit où en est le code.  
 > **Source de vérité** : Oui (objets du CRM et leurs liens, cycle de vie du dossier, conversion, rôles, campagnes, imports de leads et de contacts, droits d'accès, consentement rattaché à la personne, écrans CRM)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-27, sur `master` au commit `760ff8d` (lecture du code et des migrations, sans lancer l'application)  
+> **Dernière vérification** : 2026-12-28, sur `master` au commit `09620a1` et la branche de l'import guidé (lecture du code, tests E2E H2)  
 > **Dépendances** :  
 - `docs/adr/0015-modele-client-compte-opportunite.md` (modèle de données, décisions d'Adel du 2026-12-26 et du 2026-12-27)
 - `docs/adr/0004-modele-unique-statut-dossier.md` (statut du dossier : `case_type` et `status_code`), `docs/adr/0005-proprietaire-organisation-personnelle-et-mandat.md` (objets partagés entre organisations), `docs/adr/0007-flyway-en-production.md` (migrations à la main)
@@ -19,7 +19,7 @@ Le CRM d'Atlas sépare quatre questions que le dossier portait seul avant l'ADR 
 
 Les règles d'Adel du 2026-12-26 sont la base. Quatre écarts, inscrits dans l'ADR 0015 et confirmés par lui le même jour, l'emportent sur la première version de ses réponses : un objet client entre le compte et les contacts ; un compte ouvert à la conclusion et non à Qualifié ; une campagne d'origine facultative sur le lead ; un espace client atteint par le contact.
 
-État avec la PR des décisions D1 à D4 et D8, cible comprise : sur 46 exigences, **36 faites, 6 partielles, 4 manquantes**. Ce qui reste est dans le nouvel import guidé (§ 4.5), l'import CSV de leads et l'import des contacts Google (SF-18).
+État avec l'import guidé (décision D7, codé le 2026-12-28), cible comprise : sur 46 exigences, **45 faites, 0 partielle, 1 manquante**. Il ne reste que l'import des contacts Google et Outlook (EX-CRM-029), spécifié dans SF-18.
 
 ## 2. Acteurs
 
@@ -91,24 +91,24 @@ Chaque exigence porte un état : **Fait** (le code fait ce qui est écrit), **Pa
 
 | ID | Exigence | État | Preuve |
 |---|---|---|---|
-| EX-CRM-027 | L'import CSV de leads actuel crée un lead et un dossier par ligne valide, par la création ordinaire. Pour un téléphone déjà présent sur un dossier ouvert : `SKIP` ignore la ligne, `OVERWRITE` met à jour ce dossier, `CREATE_NEW` crée quand même un dossier. Il sera remplacé par le bouton « Leads » de l'import guidé (EX-CRM-040). | Partiel. Le service fait tout cela (téléphone comparé en 06…, +212… ou 00212…), mais aucun écran ne l'appelle, il n'y a pas d'aperçu et l'e-mail n'est pas comparé. | `service/LeadImportService.java`, `POST /api/v1/leads/import`, `GET /api/v1/leads/import/history` |
+| EX-CRM-027 | L'import CSV de leads actuel crée un lead et un dossier par ligne valide, par la création ordinaire. Pour un téléphone déjà présent sur un dossier ouvert : `SKIP` ignore la ligne, `OVERWRITE` met à jour ce dossier, `CREATE_NEW` crée quand même un dossier. Il sera remplacé par le bouton « Leads » de l'import guidé (EX-CRM-040). | Fait. Remplacé à l'écran par le bouton « Importer des leads » de l'import guidé (aperçu, simulation, e-mail comparé). L'ancienne route sans correspondance des colonnes reste pour les appels existants, sans écran. | `listingimport/LeadFileImportService.java`, `POST /api/v1/leads/import` avec `mapping` ; `service/LeadImportService.java` sans |
 | EX-CRM-028 | L'import de contacts doit créer des contacts sans dossier, après un aperçu : même nom et même téléphone ou e-mail = ligne ignorée ; coordonnées connues sous un autre nom = autre personne, avec avertissement. Aucun consentement n'est déduit, aucun message n'est envoyé. | Fait | `listingimport/ContactImportService.java`, `POST /api/v1/contacts/import[/preview]`, bouton « Importer » de `/pro/contacts` |
 | EX-CRM-029 | Les contacts Google (compte Gmail du membre) et Outlook doivent pouvoir être importés en contacts. | Manquant. Aucun code ; spécifié dans SF-18 (vague B). | — |
 
 #### Import guidé (cible, décision D7 du 2026-12-27)
 
-Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, sociétés, comptes, clients). La cible ci-dessous remplace l'import CSV de leads et étend l'import de contacts. La normalisation des téléphones, la comparaison des e-mails et la corbeille viennent de SF-31.
+Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, sociétés, comptes, clients). La cible ci-dessous remplace l'import CSV de leads et étend l'import de contacts. La normalisation des téléphones, la comparaison des e-mails, la simulation et le bilan viennent de SF-31 (lot 1). Tout est codé le 2026-12-28 ; la corbeille de SF-31 (lot 2) n'existant pas encore, l'annulation archive ce que l'import a créé (EX-CRM-045).
 
 | ID | Exigence | État | Preuve |
 |---|---|---|---|
-| EX-CRM-039 | Atlas doit proposer quoi importer : contacts seuls, contacts avec leur société, et créer ou non un dossier par ligne. | Partiel. L'import de contacts seuls existe, avec aperçu ; ni la société ni le dossier ne se choisissent. | `listingimport/ContactImportService.java`, `components/listing-import-dialog.component.ts` |
-| EX-CRM-040 | Des boutons d'import à part doivent exister pour les sociétés, les leads et les dossiers. | Manquant. Aucun import de sociétés ; l'import de leads n'a pas d'écran ; aucun import de dossiers. | `LeadImportController` (route seule) |
-| EX-CRM-041 | Un doublon (même téléphone ou même e-mail qu'une fiche existante) doit apparaître dans l'aperçu, et l'agent doit décider pour chacun. | Partiel. L'import de contacts ignore une ligne de même nom et même téléphone ou e-mail, et avertit pour des coordonnées connues sous un autre nom ; il ne laisse pas décider ligne par ligne. | `ContactImportService` (`PhoneNumbers.variants`, `warnings`) |
-| EX-CRM-042 | Le consentement (loi 09-08) doit être « à recueillir » par défaut. L'agent peut le déclarer pour tout le fichier, en disant son origine. | Partiel. Aucun consentement n'est enregistré à l'import, ce qui revient à « à recueillir » ; la déclaration pour le fichier n'existe pas. | `ContactImportService` (« aucun consentement n'est déduit ») |
-| EX-CRM-043 | Un fichier modèle doit être proposé, et tout fichier accepté : Atlas reconnaît les colonnes, l'agent corrige leur correspondance. | Partiel. Excel et CSV acceptés, colonnes reconnues et corrigeables ; aucun fichier modèle proposé. | `ContactImportField.suggest`, `listing-import-dialog.component.html` |
-| EX-CRM-044 | Les erreurs doivent se corriger dans l'aperçu quand c'est possible ; les lignes restantes reviennent dans un fichier d'erreurs. | Partiel. Les lignes non importées sont listées avec leur motif dans le bilan ; ni correction dans l'aperçu ni fichier d'erreurs. | `ContactImportResult.errors` |
-| EX-CRM-045 | Un import entier doit pouvoir s'annuler en un clic pendant 14 jours ; ce qu'il a créé part à la corbeille (SF-31). | Manquant. Ni annulation d'import ni corbeille. | SF-31 (lots 2 et 3) |
-| EX-CRM-046 | Seul le responsable de l'agence (`MANAGER` ou `ADMIN`) doit pouvoir importer et annuler un import. | Manquant. Les routes d'import acceptent tout membre (`ADMIN`, `PRO`). | `LeadImportController`, route `/api/v1/contacts/import` |
+| EX-CRM-039 | Atlas doit proposer quoi importer : contacts seuls, contacts avec leur société, et créer ou non un dossier par ligne. | Fait. La fenêtre d'import des contacts propose « Avec leur société » et « Créer un dossier par ligne » (qui passe à l'import de leads). Les colonnes Société et ICE rattachent la personne à sa société, reprise (même ICE, sinon même nom) ou créée une seule fois pour le fichier. Pour un lead, qui n'a pas encore de contact (D2), la société est notée sur le lead et reportée sur le contact à la qualification. | `listingimport/ImportCompanies.java`, `ContactImportService`, `LeadFileImportService`, `DealConversionService.convert`, `GuidedImportBackendE2ETest.ca039_*` |
+| EX-CRM-040 | Des boutons d'import à part doivent exister pour les sociétés, les leads et les dossiers. | Fait. *Contacts* : « Importer » sur l'onglet Contacts, « Importer des leads » sur l'onglet Leads, « Importer des sociétés » sur l'onglet Sociétés ; *Dossiers* : « Importer » crée des dossiers du type choisi (acquéreur, locataire, mandat de vente ou de location). | `CompanyImportService` (`/api/v1/companies/import`), `LeadFileImportService` (`caseType`), `contacts.component.ts`, `dossiers.component.ts`, `GuidedImportBackendE2ETest.ca040_*` |
+| EX-CRM-041 | Un doublon (même téléphone ou même e-mail qu'une fiche existante) doit apparaître dans l'aperçu, et l'agent doit décider pour chacun. | Fait. La simulation nomme la fiche connue de chaque ligne (`match`), y compris des coordonnées connues sous un autre nom ; l'agent choisit pour la ligne Compléter, Ignorer, Remplacer (administrateur seul, Q-QDD-03) ou « Autre personne », et la simulation est refaite. | `ImportRun.modeFor`, `rowModes`, `GuidedImportBackendE2ETest.ca041_*` |
+| EX-CRM-042 | Le consentement (loi 09-08) doit être « à recueillir » par défaut. L'agent peut le déclarer pour tout le fichier, en disant son origine. | Fait. Sans déclaration, aucun accord n'est noté. Avec elle (origine, canaux, usage), chaque personne créée par l'import reçoit un accord par canal, avec le texte de la déclaration comme preuve (`IMPORT_DECLARATION_V1`, auteur, date, fichier). Une personne déjà connue garde ses choix. Aucun message n'est envoyé. | `GuidedImport.declare`, `ConsentProof.importDeclaration`, `GuidedImportBackendE2ETest.ca042_*` |
+| EX-CRM-043 | Un fichier modèle doit être proposé, et tout fichier accepté : Atlas reconnaît les colonnes, l'agent corrige leur correspondance. | Fait. « Télécharger le fichier modèle » donne un CSV dont Atlas reconnaît chaque colonne ; tout autre fichier Excel ou CSV reste accepté. | `templateCsv` (`listing-import-api.service.ts`), `*ImportField.suggest` |
+| EX-CRM-044 | Les erreurs doivent se corriger dans l'aperçu quand c'est possible ; les lignes restantes reviennent dans un fichier d'erreurs. | Fait. Une ligne refusée garde ses cellules ; la simulation les montre à corriger, et l'import relit le fichier avec les corrections. Le bilan propose le fichier d'erreurs : colonnes d'origine, ligne et motif. | `ImportTable.corrected`, `errorsCsv`, `GuidedImportBackendE2ETest.ca044_*` |
+| EX-CRM-045 | Un import entier doit pouvoir s'annuler en un clic pendant 14 jours ; ce qu'il a créé part à la corbeille (SF-31). | Fait autrement, en attendant la corbeille (SF-31, lot 2) : « Annuler l'import », dans le bilan et dans « Imports récents », archive les contacts et les dossiers créés (ce qui se défait) et efface une société créée que plus rien n'utilise. Une fiche modifiée depuis, ou un dossier qui porte une pièce ou un rendez-vous à venir, est gardé et nommé. Ce qui a été complété sur des fiches connues n'est pas défait. | V252 (`import_job_record`, `cancelled_at`), `ImportCancelService`, `POST /api/v1/imports/{id}/cancel`, `GuidedImportBackendE2ETest.ca11_*` |
+| EX-CRM-046 | Seul le responsable de l'agence (`MANAGER` ou `ADMIN`) doit pouvoir importer et annuler un import. | Fait pour les imports de contacts, sociétés, leads et dossiers et leur annulation : un agent reçoit 403 et ne voit pas les boutons. L'import d'annonces (SF-31) reste ouvert aux agents. | `@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")`, `GuidedImportBackendE2ETest.ca12_*` |
 
 ### 4.6 Accès
 
@@ -243,7 +243,7 @@ Le client n'a pas d'état enregistré : il est actif s'il a au moins un compte n
 | Voir un contact confidentiel | Oui | Oui | Son auteur seulement | Non | Non |
 | Créer une campagne, envoyer ses messages | Oui | Oui | Non | Non | Non |
 | Inscrire un contact à une campagne | Oui | Oui | Oui (contacts qu'il voit) | Non | Non |
-| Importer (contacts, sociétés, leads, dossiers) ; annuler un import | Oui | Oui | Non (cible, décision D7 ; aujourd'hui oui) | Non | Non |
+| Importer (contacts, sociétés, leads, dossiers) ; annuler un import | Oui | Oui | Non | Non | Non |
 | Publier un workflow d'agence | Oui | Non | Non | Non | Non |
 
 ## 8. API
@@ -263,8 +263,11 @@ Le client n'a pas d'état enregistré : il est actif s'il a au moins un compte n
 | `GET`, `POST`, `PUT` | `/api/v1/companies[/{id}]` | ADMIN, PRO | 409 ICE déjà utilisé |
 | `GET`, `POST`, `PUT` | `/api/v1/campaigns[/{id}]`, `/contacts/{contactId}`, `/messages[/audience]` | ADMIN, PRO (création et messages : managers) | 403, 409 audience changée |
 | `GET`, `PUT`, `POST`, `DELETE` | `/api/v1/annonces/{id}/entrustment[/owners/{ownerId}]` | ADMIN, PRO | Bien confié, propriétaires et parts |
-| `POST` | `/api/v1/contacts/import/preview`, `/api/v1/contacts/import` | ADMIN, PRO | Aperçu puis bilan |
-| `POST`, `GET` | `/api/v1/leads/import`, `/import/history[/{id}]` | ADMIN, PRO (cible : MANAGER, ADMIN, EX-CRM-046) | Bilan (créés, ignorés, erreurs par ligne) |
+| `POST` | `/api/v1/contacts/import/preview`, `/simulate`, `/api/v1/contacts/import` | ADMIN, MANAGER | Aperçu, simulation, bilan ; `rowModes`, `corrections`, `consentOrigin`, `consentChannels`, `consentType` |
+| `POST` | `/api/v1/companies/import/preview`, `/simulate`, `/api/v1/companies/import` | ADMIN, MANAGER | Idem, sans accord |
+| `POST` | `/api/v1/leads/import/preview`, `/simulate`, `/api/v1/leads/import` | ADMIN, MANAGER | Idem ; `caseType` pour un import de dossiers |
+| `GET` | `/api/v1/leads/import/history[/{id}]` | ADMIN, PRO | Historique des imports |
+| `GET`, `POST` | `/api/v1/imports`, `/api/v1/imports/{id}/cancel` | ADMIN, MANAGER | Imports des 14 derniers jours ; 409 après 14 jours ou déjà annulé, 404 hors agence |
 
 ## 9. Écrans
 
@@ -306,9 +309,9 @@ Données personnelles : nom, téléphone, e-mail, adresse du contact ; ICE et RC
 | CA-CRM-07 | EX-CRM-007 | Étant donné un rôle changé, alors l'ancienne ligne de `partie_prenante` est fermée et apparaît dans les rôles passés de la fiche contact. | `PartyRoleHistoryBackendE2ETest` |
 | CA-CRM-08 | EX-CRM-026 | Étant donné une annonce, quand on la relie à un mandat qui n'existe pas, alors la base refuse ; un lien vide reste admis. | `PersonLinksBackendE2ETest` |
 | CA-CRM-09 | EX-CRM-036 | Étant donné un message écrit avant la qualification, quand le dossier est qualifié, alors le message est relié au contact ; s'il change de personne, il la suit. | `PersonLinksBackendE2ETest` |
-| CA-CRM-10 | EX-CRM-041 | Étant donné un fichier dont une ligne a le téléphone d'un contact existant, quand l'aperçu s'affiche, alors la ligne est marquée comme doublon et l'agent choisit quoi en faire. | Aucun (partiel) |
-| CA-CRM-11 | EX-CRM-045 | Étant donné un import fait il y a moins de 14 jours, quand le responsable l'annule, alors tout ce qu'il a créé part à la corbeille. | Aucun (manquant) |
-| CA-CRM-12 | EX-CRM-046 | Étant donné un agent sans rôle de manager, quand il ouvre l'import, alors il est refusé (403). | Aucun (manquant) |
+| CA-CRM-10 | EX-CRM-041 | Étant donné un fichier dont une ligne a le téléphone d'un contact existant, quand l'aperçu s'affiche, alors la ligne est marquée comme doublon et l'agent choisit quoi en faire. | `GuidedImportBackendE2ETest.ca041_*`, `listing-import-dialog.component.spec.ts` |
+| CA-CRM-11 | EX-CRM-045 | Étant donné un import fait il y a moins de 14 jours, quand le responsable l'annule, alors ce qu'il a créé est archivé (en attendant la corbeille) ; après 14 jours, l'annulation est refusée. | `GuidedImportBackendE2ETest.ca11_*`, `recent-imports-dialog.component.spec.ts` |
+| CA-CRM-12 | EX-CRM-046 | Étant donné un agent sans rôle de manager, quand il ouvre l'import, alors il est refusé (403). | `GuidedImportBackendE2ETest.ca12_*` |
 
 ## 13. Indicateurs
 
@@ -319,7 +322,7 @@ Données personnelles : nom, téléphone, e-mail, adresse du contact ; ICE et RC
 
 ## 14. Décisions et questions ouvertes
 
-Adel a tranché les huit questions de la première version le 2026-12-27. Les exigences concernées décrivent désormais la cible ; leur état dit où en est le code au commit `760ff8d`. Aucune question ouverte.
+Adel a tranché les huit questions de la première version le 2026-12-27. Les exigences concernées décrivent désormais la cible ; leur état dit où en est le code. L'import guidé, codé le 2026-12-28, laisse trois questions ouvertes (Q1 à Q3), codées comme proposé en attendant la réponse d'Adel.
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
@@ -331,5 +334,11 @@ Adel a tranché les huit questions de la première version le 2026-12-27. Les ex
 | D6 | Critères, notes et score | Ils restent sur le dossier ; le lead les atteint par son dossier (EX-CRM-001) | 2026-12-27 | Adel |
 | D7 | Import | Concevoir un import guidé : choix de ce qu'on importe, boutons Sociétés, Leads et Dossiers, doublons décidés par l'agent, consentement « à recueillir » ou déclaré pour le fichier, modèle et correspondance automatique des colonnes, erreurs corrigées ou renvoyées en fichier, annulation en un clic pendant 14 jours, responsable seulement (EX-CRM-039 à 046) | 2026-12-27 | Adel |
 | D8 | Archivage d'un contact | Ajouter le bouton « Archiver » sur la fiche contact, avec « Désarchiver » (EX-CRM-013) | 2026-12-27 | Adel |
+
+| ID | Question | Proposition, codée en attendant | Statut |
+|---|---|---|---|
+| Q1 | Qui annule un import ? D7 dit le responsable (`MANAGER` ou `ADMIN`) ; SF-31 EX-QDD-006 dit l'administrateur seul. | Le responsable, comme D7, plus récente | À décider |
+| Q2 | Sans corbeille (SF-31, lot 2), que devient ce qu'un import annulé a créé ? | Archivé (contacts, dossiers), ce qui se défait ; une société créée que plus rien n'utilise est effacée | À décider |
+| Q3 | Que crée le bouton « Dossiers », à côté de « Leads » ? | Des dossiers d'un type choisi : acquéreur, locataire, mandat de vente ou de location ; « Leads » garde le type par défaut | À décider |
 
 Note de migration, relevée le 2026-12-27 : V236 et V237 ajoutent des clés étrangères sur des lignes existantes sans retirer d'abord les orphelines, et V236 supprime des lignes de `contact_opportunity` sans retour possible. Les clés de D1 auront le même risque. Une répétition sur une copie de la préproduction est conseillée avant de passer ces migrations à la main (ADR 0007).

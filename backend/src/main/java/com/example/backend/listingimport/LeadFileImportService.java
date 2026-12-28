@@ -7,7 +7,9 @@ import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.listingimport.ListingImportResult.RowMessage;
 import com.example.backend.owner.PhoneNumbers;
+import com.example.backend.people.ContactRepository;
 import com.example.backend.people.LeadRepository;
+import com.example.backend.people.SocieteRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.service.DossierService;
 import com.example.backend.util.TenantContext;
@@ -30,13 +32,22 @@ import org.springframework.transaction.annotation.Transactional;
  * qui relit le fichier et refait tous les contrôles. Une ligne devient un dossier ; une personne
  * déjà suivie par un dossier ouvert de l'agence (même téléphone, sous n'importe quelle écriture, ou
  * même e-mail : R-QDD-02 et 03) est complétée, ignorée ou remplacée selon le choix de l'agent. Une
- * cellule vide n'efface jamais une valeur. Aucun consentement n'est créé (R-QDD-08), aucun message
- * n'est envoyé.
+ * cellule vide n'efface jamais une valeur. Import guidé (SF-03, EX-CRM-039 à 044) : le bouton «
+ * Dossiers » choisit le type des dossiers créés, les colonnes Société et ICE rattachent la personne
+ * à sa société, l'agent décide pour chaque doublon, et le responsable peut déclarer l'accord pour
+ * tout le fichier. Sans déclaration, aucun consentement n'est créé (R-QDD-08) ; aucun message n'est
+ * envoyé.
  */
 @Service
 public class LeadFileImportService {
 
     static final String KIND = "LEADS";
+    static final String DOSSIERS = "DOSSIERS";
+
+    /** Types qu'un import de dossiers peut créer (SF-03, EX-CRM-040). */
+    public static final List<String> CASE_TYPES =
+            List.of("CRM_LEAD_BUY", "CRM_LEAD_RENT", "CRM_MANDATE_SALE", "CRM_MANDATE_RENT");
+
     private static final List<DossierStatus> CLOSED =
             List.of(DossierStatus.WON, DossierStatus.LOST);
 
@@ -44,16 +55,25 @@ public class LeadFileImportService {
     private final DossierRepository dossiers;
     private final LeadRepository leads;
     private final ImportJobs jobs;
+    private final ContactRepository contacts;
+    private final SocieteRepository companies;
+    private final GuidedImport guided;
 
     public LeadFileImportService(
             DossierService dossierService,
             DossierRepository dossiers,
             LeadRepository leads,
-            ImportJobs jobs) {
+            ImportJobs jobs,
+            ContactRepository contacts,
+            SocieteRepository companies,
+            GuidedImport guided) {
         this.dossierService = dossierService;
         this.dossiers = dossiers;
         this.leads = leads;
         this.jobs = jobs;
+        this.contacts = contacts;
+        this.companies = companies;
+        this.guided = guided;
     }
 
     public ListingImportPreview preview(String filename, byte[] bytes, String sheet) {
@@ -81,8 +101,9 @@ public class LeadFileImportService {
             byte[] bytes,
             String sheet,
             Map<String, Integer> mapping,
-            DuplicateMode duplicates) {
-        return run(filename, bytes, sheet, mapping, duplicates, false, null);
+            GuidedImport.Choices choices,
+            String caseType) {
+        return run(filename, bytes, sheet, mapping, choices, caseType, false);
     }
 
     @Transactional
@@ -91,29 +112,43 @@ public class LeadFileImportService {
             byte[] bytes,
             String sheet,
             Map<String, Integer> mapping,
-            DuplicateMode duplicates,
-            Map<Integer, ImportOutcome> expected) {
-        return run(filename, bytes, sheet, mapping, duplicates, true, expected);
+            GuidedImport.Choices choices,
+            String caseType) {
+        return run(filename, bytes, sheet, mapping, choices, caseType, true);
     }
 
-    private record Person(String name, String phone, String email, String origin, String notes) {}
+    private record Person(
+            String name,
+            String phone,
+            String email,
+            String origin,
+            String notes,
+            String company,
+            String companyIce) {}
 
     private ImportReport run(
             String filename,
             byte[] bytes,
             String sheet,
             Map<String, Integer> mapping,
-            DuplicateMode duplicates,
-            boolean apply,
-            Map<Integer, ImportOutcome> expected) {
+            GuidedImport.Choices choices,
+            String caseType,
+            boolean apply) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
         }
-        ImportTable table = ImportFileReader.read(filename, bytes, sheet);
+        if (caseType != null && !CASE_TYPES.contains(caseType)) {
+            throw new IllegalArgumentException("Type de dossier inconnu pour un import.");
+        }
+        String kind = caseType == null ? KIND : DOSSIERS;
+        ImportTable table =
+                ImportFileReader.read(filename, bytes, sheet).corrected(choices.corrections());
         Map<LeadImportField, Integer> map = check(mapping, table.headers().size());
-        ImportRun run = new ImportRun(KIND, filename, table, apply, duplicates);
-        ImportJobEntity job = apply ? jobs.start(orgId, KIND, filename, table.sheet()) : null;
+        ImportRun run = new ImportRun(kind, filename, table, apply, choices.duplicates());
+        run.rowModes = choices.rowModes();
+        ImportJobEntity job = apply ? jobs.start(orgId, kind, filename, table.sheet()) : null;
+        ImportCompanies societes = new ImportCompanies(companies, guided, orgId, run, job);
 
         // Même personne plus haut dans le fichier : téléphone (forme internationale) ou e-mail →
         // ligne qui l'a apportée.
@@ -143,22 +178,60 @@ public class LeadFileImportService {
             keys.forEach(k -> seen.put(k, line));
 
             Dossier existing = openDossier(orgId, p);
-            if (existing == null) {
-                if (apply) {
-                    create(p, job);
+            DuplicateMode mode = run.modeFor(line);
+            if (existing != null) {
+                run.match(
+                        line,
+                        "Dossier n° "
+                                + existing.getId()
+                                + (existing.getLeadName() == null
+                                        ? ""
+                                        : " (" + existing.getLeadName() + ")"));
+            }
+            if (existing == null || mode == DuplicateMode.CREATE) {
+                ImportCompanies.Pick company = societes.pick(line, p.company(), p.companyIce());
+                // Une personne déjà connue garde ses propres choix : la déclaration du fichier ne
+                // remplace jamais un accord ou un refus noté.
+                GuidedImport.Declaration consent = choices.consent();
+                boolean knownPerson =
+                        consent != null
+                                && !contacts.findMatching(
+                                                orgId,
+                                                p.phone() == null
+                                                        ? List.of("-")
+                                                        : com.example.backend.people.PhoneNumbers
+                                                                .variants(p.phone()),
+                                                p.email() == null ? "-" : p.email())
+                                        .isEmpty();
+                if (knownPerson) {
+                    consent = null;
                 }
-                run.line(line, ImportOutcome.CREATED, run.notes(line, "Nouveau dossier."));
+                if (apply) {
+                    create(p, job, caseType, company, consent, filename);
+                }
+                String note =
+                        (existing == null
+                                        ? "Nouveau dossier."
+                                        : "Nouveau dossier, à votre demande.")
+                                + ImportCompanies.note(company)
+                                + (consent != null
+                                        ? " Accord déclaré pour le fichier."
+                                        : knownPerson
+                                                ? " Accord non déclaré : la personne est déjà"
+                                                        + " connue et garde ses choix."
+                                                : "");
+                run.line(line, ImportOutcome.CREATED, run.notes(line, note));
                 continue;
             }
             String ref = "Dossier n° " + existing.getId();
-            if (run.duplicates == DuplicateMode.IGNORE) {
+            if (mode == DuplicateMode.IGNORE) {
                 run.line(
                         line,
                         ImportOutcome.IGNORED,
                         run.notes(line, ref + " déjà ouvert pour cette personne : ignorée."));
                 continue;
             }
-            Map<String, String> changes = changes(existing, p, run.duplicates);
+            Map<String, String> changes = changes(existing, p, mode);
             if (changes.isEmpty()) {
                 run.line(line, ImportOutcome.IGNORED, run.notes(line, ref + " : déjà à jour."));
                 continue;
@@ -166,7 +239,7 @@ public class LeadFileImportService {
             if (apply) {
                 update(existing, p, changes);
             }
-            String verb = run.duplicates == DuplicateMode.REPLACE ? "remplacé" : "ajouté";
+            String verb = mode == DuplicateMode.REPLACE ? "remplacé" : "ajouté";
             run.line(
                     line,
                     ImportOutcome.COMPLETED,
@@ -183,7 +256,7 @@ public class LeadFileImportService {
         if (job != null) {
             jobs.finish(job, run);
         }
-        return run.report(expected, null, null, job == null ? null : job.getId());
+        return run.report(choices.expected(), null, null, job == null ? null : job.getId());
     }
 
     private Person parse(
@@ -201,6 +274,8 @@ public class LeadFileImportService {
         String email = ImportTable.cell(row, map.get(LeadImportField.EMAIL));
         String origin = ImportTable.cell(row, map.get(LeadImportField.ORIGIN));
         String notes = ImportTable.cell(row, map.get(LeadImportField.NOTES));
+        String company = ImportTable.cell(row, map.get(LeadImportField.COMPANY));
+        String companyIce = ImportTable.cell(row, map.get(LeadImportField.COMPANY_ICE));
         if (name == null) {
             run.errors.add(new RowMessage(line, LeadImportField.NAME.label(), "Le nom manque."));
         }
@@ -232,7 +307,9 @@ public class LeadFileImportService {
                 phone == null ? null : PhoneNumbers.canonical(phone),
                 email == null ? null : email.strip(),
                 origin,
-                notes);
+                notes,
+                company,
+                companyIce);
     }
 
     private static void fits(String v, int max, LeadImportField f, int line, ImportRun run) {
@@ -285,7 +362,13 @@ public class LeadFileImportService {
         }
     }
 
-    private void create(Person p, ImportJobEntity job) {
+    private void create(
+            Person p,
+            ImportJobEntity job,
+            String caseType,
+            ImportCompanies.Pick company,
+            GuidedImport.Declaration consent,
+            String filename) {
         DossierCreateRequest request = new DossierCreateRequest();
         request.setLeadName(p.name());
         request.setLeadPhone(p.phone());
@@ -293,14 +376,56 @@ public class LeadFileImportService {
         request.setLeadSource(p.origin() == null ? "Import" : p.origin());
         request.setSource(DossierSource.UNKNOWN);
         request.setNotes(p.notes());
+        request.setCaseType(caseType);
         Long id = dossierService.create(request).getId();
-        dossiers.findById(id)
-                .map(Dossier::getLeadId)
-                .flatMap(leads::findById)
+        guided.record(job, ImportJobRecordEntity.Type.DOSSIER, id);
+        Dossier dossier = dossiers.findById(id).orElse(null);
+        if (dossier == null) {
+            return;
+        }
+        if (dossier.getLeadId() != null) {
+            // Un lead n'a pas encore de contact (SF-03, D2) : la société est notée sur le lead et
+            // reportée sur le contact à la qualification ; l'accord déclaré va sur le lead.
+            leads.findById(dossier.getLeadId())
+                    .ifPresent(
+                            lead -> {
+                                lead.setImportJobId(job.getId());
+                                if (company != null && company.id() != null) {
+                                    java.util.Map<String, Object> details =
+                                            lead.getDetails() == null
+                                                    ? new java.util.HashMap<>()
+                                                    : new java.util.HashMap<>(lead.getDetails());
+                                    details.put("societeId", company.id());
+                                    details.put("societe", company.name());
+                                    lead.setDetails(details);
+                                }
+                                leads.save(lead);
+                                if (lead.getContactId() == null) {
+                                    guided.declareOnLead(consent, lead.getId(), filename, job);
+                                }
+                            });
+        }
+        Long contactId = dossier.getContactId();
+        if (contactId == null) {
+            return;
+        }
+        contacts.findById(contactId)
                 .ifPresent(
-                        lead -> {
-                            lead.setImportJobId(job.getId());
-                            leads.save(lead);
+                        c -> {
+                            // Contact né avec ce dossier (mandat) : il part avec l'import s'il est
+                            // annulé, et reçoit l'accord déclaré.
+                            if (c.getImportJobId() == null
+                                    && c.getCreatedAt() != null
+                                    && job.getCreatedAt() != null
+                                    && !c.getCreatedAt().isBefore(job.getCreatedAt())) {
+                                c.setImportJobId(job.getId());
+                                guided.record(job, ImportJobRecordEntity.Type.CONTACT, c.getId());
+                                guided.declare(consent, c.getId(), filename, job);
+                            }
+                            if (company != null && c.getSocieteId() == null) {
+                                c.setSocieteId(company.id());
+                            }
+                            contacts.save(c);
                         });
     }
 

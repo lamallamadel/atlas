@@ -35,6 +35,34 @@ describe('contacts et comptes', () => {
     expect(box.querySelector('a')!.getAttribute('href')).toBe('/pro/contacts/4');
   });
 
+  it('montre un bouton d’import par onglet au responsable, aucun à l’agent (SF-03, EX-CRM-040, 046)', () => {
+    const agentView = TestBed.createComponent(ContactsComponent);
+    agentView.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/contacts').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    agentView.detectChanges();
+    expect((agentView.nativeElement as HTMLElement).textContent).not.toContain('Importer');
+
+    admin = true;
+    const f = TestBed.createComponent(ContactsComponent);
+    f.detectChanges();
+    http.expectOne('/api/v1/contacts/unreadable-phones').flush({ total: 0, items: [] });
+    http.expectOne((r) => r.url === '/api/v1/contacts').flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Importer');
+    expect(el.textContent).toContain('Imports récents');
+    f.componentInstance.tab.set('societes');
+    f.detectChanges();
+    expect(f.componentInstance.importKind()).toBe('companies');
+    expect(el.textContent).toContain('Importer des sociétés');
+    f.componentInstance.tab.set('leads');
+    f.detectChanges();
+    expect(el.textContent).toContain('Importer des leads');
+    f.componentInstance.tab.set('clients');
+    f.detectChanges();
+    expect(el.textContent).not.toContain('Imports récents');
+  });
+
   it('nomme les personnes et les actions en français', () => {
     expect(contactName(contact(1, null))).toBe('0611');
     expect(contactRole('NOTARY')).toBe('Notaire');

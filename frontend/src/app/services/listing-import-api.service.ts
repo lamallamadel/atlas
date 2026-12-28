@@ -41,10 +41,14 @@ export interface ListingImportRowMessage {
 
 export type ImportOutcome = 'CREATED' | 'COMPLETED' | 'IGNORED' | 'REFUSED';
 
-/** Face à une fiche déjà connue : compléter (défaut), ignorer, remplacer (administrateur). */
-export type DuplicateMode = 'COMPLETE' | 'IGNORE' | 'REPLACE';
+/**
+ * Face à une fiche déjà connue : compléter (défaut), ignorer, remplacer (administrateur) ; pour une
+ * ligne, « autre personne » crée une fiche de plus (SF-03, EX-CRM-041).
+ */
+export type DuplicateMode = 'COMPLETE' | 'IGNORE' | 'REPLACE' | 'CREATE';
 
-export type ImportKind = 'listings' | 'contacts' | 'leads';
+/** `dossiers` : leads dont l'agent choisit le type de dossier (SF-03, EX-CRM-040). */
+export type ImportKind = 'listings' | 'contacts' | 'leads' | 'dossiers' | 'companies';
 
 /**
  * Simulation ou bilan d'un import (SF-31) : quatre compteurs, puis le sort de chaque ligne et sa
@@ -60,7 +64,8 @@ export interface ImportReport {
   completed: number;
   ignored: number;
   refused: number;
-  lines: { row: number; outcome: ImportOutcome; reason: string }[];
+  /** `match` : fiche déjà connue de la ligne ; `cells` : cellules d'une ligne refusée (SF-03). */
+  lines: ImportLine[];
   errors: ListingImportRowMessage[];
   warnings: ListingImportRowMessage[];
   changed: { row: number; expected: ImportOutcome; actual: ImportOutcome }[];
@@ -78,6 +83,14 @@ export interface OwnerProposal {
   name: string;
 }
 
+export interface ImportLine {
+  row: number;
+  outcome: ImportOutcome;
+  reason: string;
+  match?: string | null;
+  cells?: (string | null)[] | null;
+}
+
 /** Bilan rendu par la fenêtre d'import à qui l'a ouverte. */
 export type ListingImportResult = ImportReport;
 
@@ -88,6 +101,45 @@ export interface ImportOptions {
   duplicates: DuplicateMode;
   /** Annonces seulement : transaction des lignes sans valeur. */
   defaultType?: 'SALE' | 'RENT' | null;
+  /** Choix de l'agent pour une ligne en doublon (EX-CRM-041). */
+  rowModes?: Record<number, DuplicateMode>;
+  /** Cellules corrigées dans l'aperçu : ligne → colonne → valeur (EX-CRM-044). */
+  corrections?: Record<number, Record<number, string>>;
+  /** Accord déclaré pour tout le fichier (EX-CRM-042) ; absent : « à recueillir ». */
+  consent?: ImportConsent | null;
+  /** Import de dossiers : type des dossiers créés. */
+  caseType?: string | null;
+}
+
+export type ConsentChannel = 'EMAIL' | 'SMS' | 'PHONE' | 'WHATSAPP';
+
+export interface ImportConsent {
+  origin: string;
+  channels: ConsentChannel[];
+  type: 'TRANSACTIONNEL' | 'MARKETING';
+}
+
+/** Un import des 14 derniers jours, annulable en un clic (EX-CRM-045). */
+export interface RecentImport {
+  id: number;
+  kind: string;
+  filename: string | null;
+  importedAt: string;
+  importedByName: string | null;
+  created: number;
+  completed: number;
+  ignored: number;
+  refused: number;
+  cancellableUntil: string;
+  cancelledAt: string | null;
+}
+
+export interface CancelledImport {
+  id: number;
+  contacts: number;
+  dossiers: number;
+  companies: number;
+  kept: string[];
 }
 
 /** Origine d'une personne importée (EX-QDD-032) : fichier, feuille, date et auteur de l'import. */
@@ -102,7 +154,9 @@ export interface ImportOrigin {
 const URLS: Record<ImportKind, string> = {
   listings: '/api/v1/annonces/import',
   contacts: '/api/v1/contacts/import',
-  leads: '/api/v1/leads/import'
+  leads: '/api/v1/leads/import',
+  dossiers: '/api/v1/leads/import',
+  companies: '/api/v1/companies/import'
 };
 
 /**
@@ -142,6 +196,16 @@ export class ListingImportApiService {
     return this.http.post<ImportReport>(URLS[kind], form);
   }
 
+  /** Imports de contacts, sociétés, leads et dossiers des 14 derniers jours. */
+  recent(): Observable<RecentImport[]> {
+    return this.http.get<RecentImport[]>('/api/v1/imports');
+  }
+
+  /** Annule l'import : ce qu'il a créé est archivé ou effacé (EX-CRM-045). */
+  cancel(id: number): Observable<CancelledImport> {
+    return this.http.post<CancelledImport>(`/api/v1/imports/${id}/cancel`, {});
+  }
+
   /** null si la personne du dossier n'a pas été importée (204). */
   originOfDossier(dossierId: number): Observable<ImportOrigin | null> {
     return this.http.get<ImportOrigin | null>(`/api/v1/dossiers/${dossierId}/import-origin`);
@@ -160,6 +224,21 @@ export class ListingImportApiService {
     form.append('duplicates', options.duplicates);
     if (kind === 'listings' && options.defaultType) {
       form.append('defaultType', options.defaultType);
+    }
+    if (kind === 'listings') return form;
+    if (options.rowModes && Object.keys(options.rowModes).length) {
+      form.append('rowModes', JSON.stringify(options.rowModes));
+    }
+    if (options.corrections && Object.keys(options.corrections).length) {
+      form.append('corrections', JSON.stringify(options.corrections));
+    }
+    if (options.consent && kind !== 'companies') {
+      form.append('consentOrigin', options.consent.origin);
+      form.append('consentChannels', options.consent.channels.join(','));
+      form.append('consentType', options.consent.type);
+    }
+    if (kind === 'dossiers' && options.caseType) {
+      form.append('caseType', options.caseType);
     }
     return form;
   }
@@ -187,6 +266,38 @@ export function reportCsv(report: ImportReport): string {
     ...report.lines.map(l => [l.row, outcomeLabel(l.outcome), l.reason])
   ];
   return '\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
+/**
+ * Fichier d'erreurs (EX-CRM-044) : les colonnes du fichier d'origine et la raison, pour les lignes
+ * restées refusées, à corriger puis réimporter.
+ */
+export function errorsCsv(headers: string[], report: ImportReport): string | null {
+  const refused = report.lines.filter(l => l.outcome === 'REFUSED');
+  if (!refused.length) return null;
+  const cell = (v: string | number | null | undefined) => {
+    const s = String(v ?? '');
+    return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = [
+    [...headers, 'Ligne du fichier', 'Motif'],
+    ...refused.map(l => [...headers.map((_, i) => l.cells?.[i] ?? ''), l.row, l.reason])
+  ];
+  return '\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
+/** Colonnes du fichier modèle de chaque import (EX-CRM-043). */
+const TEMPLATES: Partial<Record<ImportKind, string[]>> = {
+  contacts: ['Prénom', 'Nom de famille', 'Téléphone', 'E-mail', 'Adresse', 'Société', 'ICE de la société'],
+  leads: ['Nom complet', 'Téléphone', 'E-mail', 'Origine', 'Notes', 'Société', 'ICE de la société'],
+  dossiers: ['Nom complet', 'Téléphone', 'E-mail', 'Origine', 'Notes', 'Société', 'ICE de la société'],
+  companies: ['Nom de la société', 'ICE', 'Registre de commerce']
+};
+
+/** Fichier modèle à remplir (CSV, point-virgule, BOM pour Excel) ; null si l'import n'en a pas. */
+export function templateCsv(kind: ImportKind): string | null {
+  const headers = TEMPLATES[kind];
+  return headers ? '\uFEFF' + headers.join(';') + '\r\n' : null;
 }
 
 /** « Importé du fichier « clients.xlsx » le 3 janv. 2027 par Sara Alami. » */

@@ -155,4 +155,27 @@ public class ImportJobEntity extends BaseEntity {
     public void setErrorReport(String errorReport) {
         this.errorReport = errorReport;
     }
+
+    /** Annulation de l'import (SF-03, EX-CRM-045) : quand, et par qui. */
+    @Column(name = "cancelled_at")
+    private java.time.LocalDateTime cancelledAt;
+
+    @Column(name = "cancelled_by", length = 255)
+    private String cancelledBy;
+
+    public java.time.LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(java.time.LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
+    }
+
+    public String getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public void setCancelledBy(String cancelledBy) {
+        this.cancelledBy = cancelledBy;
+    }
 }

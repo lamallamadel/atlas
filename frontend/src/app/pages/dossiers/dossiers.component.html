@@ -9,7 +9,10 @@
       @if (canArchive) {
         <ds-button variant="ghost" size="md" prefixIcon="folder" (dsClick)="openArchived()">Archivés</ds-button>
       }
-      <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImportDialog()">Importer</ds-button>
+      @if (canImport) {
+        <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImportDialog()">Importer</ds-button>
+        <ds-button variant="ghost" size="md" (dsClick)="openRecentImports()">Imports récents</ds-button>
+      }
       @if (features.isEnabled('addon.export')) {
         <ds-button variant="ghost" size="md" prefixIcon="download" (dsClick)="openExportDialog()">Exporter</ds-button>
       }

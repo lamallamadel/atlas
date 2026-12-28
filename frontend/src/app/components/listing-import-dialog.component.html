@@ -43,9 +43,41 @@
               <li>Un propriétaire avec téléphone devient un dossier de mandat lié à son annonce ; un propriétaire déjà connu est rattaché à sa fiche. Aucun message ne lui est envoyé.</li>
             }
           }
-          <li>Aucun accord n'est déduit du fichier : les accords des personnes importées restent « Non renseigné ».</li>
+          @if (people) {
+            <li>Aucun accord n'est déduit du fichier : il reste « à recueillir », sauf si vous le déclarez pour tout le fichier à l'étape suivante.</li>
+          } @else if (kind === 'companies') {
+            <li>Une ligne par société, avec une ligne d'en-têtes : un nom, et l'ICE s'il est connu. Une société déjà connue (même ICE, sinon même nom) est complétée.</li>
+          } @else {
+            <li>Aucun accord n'est déduit du fichier : les accords des personnes importées restent « Non renseigné ».</li>
+          }
           <li>Les CSV d'Excel en français (point-virgule) sont acceptés.</li>
         </ul>
+        @if (opened === 'contacts') {
+          <fieldset class="lid-fieldset" data-testid="lid-what">
+            <legend class="lid-strong">Que voulez-vous importer ?</legend>
+            <ds-checkbox label="Avec leur société" description="Une colonne Société, et l'ICE s'il est connu : chaque contact est rattaché à sa société, créée une seule fois."
+              [checked]="withCompany" (checkedChange)="withCompany = $event"></ds-checkbox>
+            <ds-checkbox label="Créer un dossier par ligne" description="Chaque ligne devient un lead et son dossier, au lieu d'un contact seul."
+              [checked]="withDossier" (checkedChange)="withDossier = $event"></ds-checkbox>
+          </fieldset>
+        } @else if (kind === 'leads' || kind === 'dossiers') {
+          <ds-checkbox label="Avec leur société" description="Une colonne Société, et l'ICE s'il est connu : la société est créée une seule fois et reportée sur la personne."
+            [checked]="withCompany" (checkedChange)="withCompany = $event"></ds-checkbox>
+        }
+        @if (kind === 'dossiers') {
+          <div class="lid-sheet" data-testid="lid-case-type">
+            <p class="lid-strong">Type des dossiers créés</p>
+            <ds-select [options]="caseTypes" ariaLabelSelect="Type des dossiers créés" [(ngModel)]="caseType"></ds-select>
+          </div>
+        }
+        @if (guided) {
+          <p>
+            <ds-button variant="ghost" size="sm" prefixIcon="download" (dsClick)="downloadTemplate()" data-testid="lid-template">
+              Télécharger le fichier modèle
+            </ds-button>
+            <span class="lid-faint">Tout autre fichier est accepté : vous associerez ses colonnes.</span>
+          </p>
+        }
         @if (busy) {
           <ds-progress-bar mode="indeterminate" variant="primary"></ds-progress-bar>
         }
@@ -114,7 +146,31 @@
           <fieldset class="lid-fieldset" data-testid="lid-duplicates">
             <legend class="lid-strong">Quand une ligne correspond à une fiche déjà connue</legend>
             <ds-radio-group [options]="duplicateOptions" [(ngModel)]="duplicates"></ds-radio-group>
+            @if (guided) {
+              <p class="lid-faint">La simulation montrera chaque doublon : vous pourrez aussi décider ligne par ligne.</p>
+            }
           </fieldset>
+
+          @if (people) {
+            <fieldset class="lid-fieldset" data-testid="lid-consent">
+              <legend class="lid-strong">Accord des personnes du fichier (loi 09-08)</legend>
+              <ds-radio-group [options]="consentOptions" [(ngModel)]="consentMode"></ds-radio-group>
+              @if (consentMode === 'DECLARED') {
+                <label class="lid-label" for="lid-consent-origin">D'où vient l'accord ?</label>
+                <input id="lid-consent-origin" class="lid-input" type="text" maxlength="255"
+                  placeholder="Par exemple : formulaire du salon de l'immobilier, mars 2026"
+                  [(ngModel)]="consentOrigin">
+                <p class="lid-strong">Pour être contacté par</p>
+                @for (c of channels; track c.value) {
+                  <ds-checkbox [label]="c.label" [checked]="consentChannels.has(c.value)" (checkedChange)="toggleChannel(c.value, $event)"></ds-checkbox>
+                }
+                <ds-select [options]="consentTypeOptions" ariaLabelSelect="Usage de l'accord" [(ngModel)]="consentType"></ds-select>
+                @if (consentProblem()) {
+                  <p class="lid-error" role="alert">{{ consentProblem() }}</p>
+                }
+              }
+            </fieldset>
+          }
 
           @if (busy) {
             <ds-progress-bar mode="indeterminate" variant="primary"></ds-progress-bar>
@@ -135,6 +191,36 @@
                 <ds-checkbox [label]="'Ligne ' + o.row + ' : ' + o.name" [checked]="linkedRows.has(o.row)"
                   (checkedChange)="toggleOwner(o.row, $event)"></ds-checkbox>
               }
+            </fieldset>
+          }
+          @if (duplicateLines(simulation).length) {
+            <fieldset class="lid-fieldset" data-testid="lid-row-modes">
+              <legend class="lid-strong">Fiches déjà connues : que faire de chaque ligne ?</legend>
+              @for (l of duplicateLines(simulation); track l.row) {
+                <div class="lid-row-mode">
+                  <span>Ligne {{ l.row }} : {{ l.match }}</span>
+                  <ds-select [options]="rowModeOptions()" [ariaLabelSelect]="'Choix pour la ligne ' + l.row"
+                    [ngModel]="rowMode(l)" (ngModelChange)="chooseRowMode(l.row, $event)"></ds-select>
+                </div>
+              }
+            </fieldset>
+          }
+          @if (refusedLines(simulation).length) {
+            <fieldset class="lid-fieldset" data-testid="lid-corrections">
+              <legend class="lid-strong">Lignes refusées : corrigez-les ici</legend>
+              @for (l of refusedLines(simulation); track l.row) {
+                <div class="lid-correction">
+                  <p class="lid-error">Ligne {{ l.row }} : {{ l.reason }}</p>
+                  @for (c of mappedColumns(); track c.index) {
+                    <label class="lid-label" [for]="'lid-fix-' + l.row + '-' + c.index">{{ c.label }}</label>
+                    <input class="lid-input" type="text" [id]="'lid-fix-' + l.row + '-' + c.index"
+                      [ngModel]="cellValue(l, c.index)" (ngModelChange)="correct(l.row, c.index, $event)">
+                  }
+                </div>
+              }
+              <ds-button variant="ghost" size="sm" (dsClick)="simulate()" [disabled]="!hasCorrections() || busy" data-testid="lid-resimulate">
+                Simuler de nouveau avec les corrections
+              </ds-button>
             </fieldset>
           }
           <ng-container *ngTemplateOutlet="lines; context: { $implicit: simulation }"></ng-container>
@@ -168,6 +254,28 @@
           <ng-container *ngTemplateOutlet="lines; context: { $implicit: result }"></ng-container>
           @if (result.refused) {
             <p class="lid-faint">Corrigez les lignes refusées dans votre fichier et importez-le de nouveau : les fiches déjà importées seront reconnues.</p>
+            @if (guided) {
+              <p>
+                <ds-button variant="ghost" size="sm" prefixIcon="download" (dsClick)="downloadErrors(result)" data-testid="lid-errors">
+                  Télécharger le fichier d'erreurs (CSV)
+                </ds-button>
+              </p>
+            }
+          }
+          @if (guided && result.importJobId && result.created) {
+            @if (cancelled) {
+              <p class="lid-strong" role="status">Import annulé.</p>
+              @for (n of cancelNotes; track $index) {
+                <p class="lid-faint">Gardé : {{ n }}</p>
+              }
+            } @else {
+              <p class="lid-faint">Vous pouvez annuler cet import pendant 14 jours, ici ou depuis « Imports récents ».</p>
+              <p>
+                <ds-button variant="ghost" size="sm" (dsClick)="cancelImport()" [disabled]="busy" data-testid="lid-cancel">
+                  Annuler cet import
+                </ds-button>
+              </p>
+            }
           }
         </div>
       }

@@ -13,7 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 /** Import de contacts seuls depuis un fichier Excel (.xlsx) ou CSV. */
 @RestController
 @RequestMapping("/api/v1/contacts/import")
-@PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
 @Tag(name = "Import de contacts", description = "Contacts sans dossier, depuis Excel ou CSV")
 public class ContactImportController {
 
@@ -38,13 +38,25 @@ public class ContactImportController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "sheet", required = false) String sheet,
             @RequestParam("mapping") String mapping,
-            @RequestParam(value = "duplicates", required = false) String duplicates) {
+            @RequestParam(value = "duplicates", required = false) String duplicates,
+            @RequestParam(value = "rowModes", required = false) String rowModes,
+            @RequestParam(value = "corrections", required = false) String corrections,
+            @RequestParam(value = "consentOrigin", required = false) String consentOrigin,
+            @RequestParam(value = "consentChannels", required = false) String consentChannels,
+            @RequestParam(value = "consentType", required = false) String consentType) {
         return service.simulate(
                 file.getOriginalFilename(),
                 ListingImportController.bytes(file),
                 sheet,
                 ListingImportController.fieldMap(mapping),
-                ListingImportController.duplicates(duplicates));
+                GuidedImport.choices(
+                        duplicates,
+                        rowModes,
+                        corrections,
+                        consentOrigin,
+                        consentChannels,
+                        consentType,
+                        null));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -54,13 +66,24 @@ public class ContactImportController {
             @RequestParam(value = "sheet", required = false) String sheet,
             @RequestParam("mapping") String mapping,
             @RequestParam(value = "duplicates", required = false) String duplicates,
-            @RequestParam(value = "expected", required = false) String expected) {
+            @RequestParam(value = "expected", required = false) String expected,
+            @RequestParam(value = "rowModes", required = false) String rowModes,
+            @RequestParam(value = "corrections", required = false) String corrections,
+            @RequestParam(value = "consentOrigin", required = false) String consentOrigin,
+            @RequestParam(value = "consentChannels", required = false) String consentChannels,
+            @RequestParam(value = "consentType", required = false) String consentType) {
         return service.importContacts(
                 file.getOriginalFilename(),
                 ListingImportController.bytes(file),
                 sheet,
                 ListingImportController.fieldMap(mapping),
-                ListingImportController.duplicates(duplicates),
-                ImportJobs.expectedOf(expected));
+                GuidedImport.choices(
+                        duplicates,
+                        rowModes,
+                        corrections,
+                        consentOrigin,
+                        consentChannels,
+                        consentType,
+                        expected));
     }
 }
