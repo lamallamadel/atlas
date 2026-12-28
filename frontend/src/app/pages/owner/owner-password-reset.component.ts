@@ -132,6 +132,6 @@ export class OwnerPasswordResetComponent {
   /** La page de connexion commune ; un compte propriétaire est ensuite dirigé vers son espace. */
   login(): void {
     sessionStorage.setItem('returnUrl', '/proprietaire');
-    void this.router.navigate(['/login']);
+    void this.router.navigate(['/login'], { queryParams: { espace: 'proprietaire' } });
   }
 }

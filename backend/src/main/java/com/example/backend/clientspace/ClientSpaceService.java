@@ -734,7 +734,12 @@ public class ClientSpaceService {
         String headline =
                 "CRM_VISIT_PLANNED".equals(d.getStatusCode()) && !visitAhead(d)
                         ? "Votre conseiller organise vos visites"
-                        : headline(d.getStatusCode(), stage, current, mandate);
+                        : headline(
+                                d.getStatusCode(),
+                                stage,
+                                current,
+                                mandate,
+                                caseType != null && caseType.endsWith("_RENT"));
         return new Progress(kind, headline, stage.name(), steps);
     }
 
@@ -761,7 +766,8 @@ public class ClientSpaceService {
         };
     }
 
-    static String headline(String code, Stage stage, FunnelStep step, boolean mandate) {
+    static String headline(
+            String code, Stage stage, FunnelStep step, boolean mandate, boolean rent) {
         if (stage == Stage.WON) {
             return "Affaire conclue";
         }
@@ -775,11 +781,15 @@ public class ClientSpaceService {
             case "CRM_VISIT_PLANNED" -> "Une visite est prévue";
             case "CRM_MANDATE_PENDING" -> "Votre mandat est en préparation";
             case "CRM_MANDATE_SIGNED" -> "Votre mandat est signé";
-            case "CRM_LISTED" -> "Votre bien est proposé aux acquéreurs";
+            case "CRM_LISTED" ->
+                    rent
+                            ? "Votre bien est proposé aux locataires"
+                            : "Votre bien est proposé aux acquéreurs";
             case "CRM_VISIT_DONE" -> "Une visite a eu lieu";
             case "CRM_OFFER_RECEIVED" -> "Une offre a été reçue";
             case "CRM_NEGOTIATION" -> "Négociation en cours";
-            case "CRM_COMPROMISE_SIGNED" -> "Compromis signé : en route vers l'acte";
+            case "CRM_COMPROMISE_SIGNED" ->
+                    rent ? "Bail en cours de signature" : "Compromis signé : en route vers l'acte";
             default ->
                     switch (step) {
                         case NEW ->

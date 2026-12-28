@@ -235,7 +235,7 @@ class MandateSignatureBackendE2ETest extends BaseBackendE2ETest {
                 .contains("Mandat de vente exclusif")
                 .contains("Karim &lt;b&gt;B.&lt;/b&gt;")
                 .doesNotContain("<b>B.</b>")
-                .contains("Agence du Détroit, RC RC 98765 Tanger, ICE 001122334000055")
+                .contains("Agence du Détroit, RC 98765 Tanger, ICE 001122334000055")
                 .contains("TF 55555/06")
                 .contains("4 200 000 MAD")
                 .contains("2,5 % du prix de vente effectif")
@@ -417,6 +417,51 @@ class MandateSignatureBackendE2ETest extends BaseBackendE2ETest {
         } finally {
             entitlements.setEnabled(A, "addon.esign", true);
         }
+    }
+
+    @Test
+    void withoutTheAgencyRcAndIce_nobodySigns_thenTheDocumentIsRebuilt() throws Exception {
+        Long id = mandate().get("id").asLong();
+        OrganizationEntity a = organizations.findByOrgId(A).orElseThrow();
+        a.setVerificationRc(null);
+        a.setVerificationIce(" ");
+        organizations.saveAndFlush(a);
+
+        JsonNode incomplete = ownerDocument(id);
+        assertThat(incomplete.get("html").asText()).contains("RC <mark>").contains("ICE <mark>");
+        String sha = incomplete.get("documentSha256").asText();
+        mockMvc.perform(agent(get("/api/v1/marketplace/mandates/" + id + "/signature"), A))
+                .andExpect(jsonPath("$.canSignOnline").value(false))
+                .andExpect(jsonPath("$.blockedReason").value("AGENCY_IDENTITY_MISSING"));
+        agencySign(id, sha, true).andExpect(status().isConflict());
+        mockMvc.perform(owner(post("/api/v1/owner/mandates/" + id + "/signature/start")))
+                .andExpect(status().isConflict());
+
+        // Un agent ne donne pas l'identité de l'agence ; l'administrateur, une seule fois.
+        String url = "/api/v1/agency/marketplace-profile/verification";
+        Map<String, Object> body = Map.of("rc", "RC 4321 Tanger", "ice", "009988776000011");
+        json(agent(post(url), A), body).andExpect(status().isForbidden());
+        json(as(post(url), A, "admin-" + A, "ADMIN"), Map.of("rc", "RC 4321", "ice", "12"))
+                .andExpect(status().isBadRequest());
+        json(
+                        as(post(url), A, "admin-" + A, "ADMIN"),
+                        Map.of("rc", "RC :", "ice", "009988776000011"))
+                .andExpect(status().isBadRequest());
+        json(as(post(url), A, "admin-" + A, "ADMIN"), body).andExpect(status().isOk());
+        assertThat(organizations.findByOrgId(A).orElseThrow().isVerified()).isTrue();
+        json(as(post(url), A, "admin-" + A, "ADMIN"), body).andExpect(status().isConflict());
+
+        // L'ancien document ne se signe plus ; le nouveau, complet, oui.
+        agencySign(id, sha, true).andExpect(status().isConflict());
+        JsonNode complete = ownerDocument(id);
+        assertThat(complete.get("html").asText())
+                .contains("RC 4321 Tanger, ICE 009988776000011")
+                .doesNotContain("RC <mark>");
+        String newSha = complete.get("documentSha256").asText();
+        assertThat(newSha).isNotEqualTo(sha);
+        agencySign(id, newSha, true).andExpect(status().isOk());
+        // Signé par une partie : figé.
+        assertThat(ownerDocument(id).get("documentSha256").asText()).isEqualTo(newSha);
     }
 
     @Test

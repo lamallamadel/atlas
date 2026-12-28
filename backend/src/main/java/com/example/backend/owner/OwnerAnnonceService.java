@@ -7,12 +7,14 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
+import com.example.backend.mandate.ContactMasker;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.service.AnnonceMediaService;
 import com.example.backend.service.AnnoncePublicationService;
 import com.example.backend.service.AnnonceService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +67,11 @@ public class OwnerAnnonceService {
 
     public record ListingRequest(String title, String description, BigDecimal price) {}
 
+    static final String CONTACT_IN_TEXT = "CONTACT_IN_TEXT";
+    private static final String CONTACT_MESSAGE =
+            "Retirez le téléphone ou l'e-mail du titre et de la description : les visiteurs vous"
+                    + " écrivent par Atlas";
+
     public record OwnerAnnonceView(
             Long id,
             Long propertyId,
@@ -92,6 +99,9 @@ public class OwnerAnnonceService {
     @Transactional
     public OwnerAnnonceView save(Long propertyId, ListingRequest request) {
         PropertyEntity property = propertyService.get(propertyId);
+        if (request.price() != null && request.price().signum() <= 0) {
+            throw bad("PRICE_INVALID: le prix doit être supérieur à 0.");
+        }
         Annonce annonce =
                 annonces.findFirstByOrgIdAndPropertyId(property.getOrgId(), property.getId())
                         .orElse(null);
@@ -113,15 +123,19 @@ public class OwnerAnnonceService {
             if (request.price() != null) {
                 annonce.setPrice(request.price());
             }
-            annonce.setCity(property.getCity());
-            annonce.setAddress(property.getDistrict());
-            annonce.setSurface(property.getSurface());
+            copyProperty(annonce, property);
             // Une annonce refusée repart en brouillon modifiable ; la redemande repasse en
             // modération.
             if (MOD_REJECTED.equals(annonce.getModerationStatus())) {
                 annonce.setModerationStatus(null);
             }
             annonce.setUpdatedAt(LocalDateTime.now());
+            boolean onlineOrPending =
+                    AnnonceStatus.normalize(annonce.getStatus()) == AnnonceStatus.PUBLISHED
+                            || MOD_PENDING.equals(annonce.getModerationStatus());
+            if (onlineOrPending && showsContact(annonce)) {
+                throw bad(CONTACT_IN_TEXT + ": " + CONTACT_MESSAGE);
+            }
         }
         return toView(annonces.save(annonce));
     }
@@ -229,9 +243,30 @@ public class OwnerAnnonceService {
                                         "NO_ANNONCE: rédigez d'abord l'annonce du bien."));
     }
 
+    static AnnonceType typeOf(PropertyEntity property) {
+        return "RENT".equals(property.getTransactionType()) ? AnnonceType.RENT : AnnonceType.SALE;
+    }
+
+    /** Ce que l'annonce reprend du bien (jamais l'adresse précise ni le titre foncier). */
+    static void copyProperty(Annonce annonce, PropertyEntity property) {
+        annonce.setType(typeOf(property));
+        annonce.setCategory(property.getPropertyType());
+        annonce.setCity(property.getCity());
+        annonce.setAddress(property.getDistrict());
+        annonce.setSurface(property.getSurface());
+        annonce.setRooms(property.getRooms());
+    }
+
+    private static boolean showsContact(Annonce a) {
+        return ContactMasker.inListing(a.getTitle()) || ContactMasker.inListing(a.getDescription());
+    }
+
+    private static ResponseStatusException bad(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
     private static void fillFromProperty(AnnonceCreateRequest create, PropertyEntity property) {
-        create.setType(
-                "RENT".equals(property.getTransactionType()) ? AnnonceType.RENT : AnnonceType.SALE);
+        create.setType(typeOf(property));
         create.setCategory(property.getPropertyType());
         create.setCity(property.getCity());
         create.setAddress(property.getDistrict());
@@ -266,9 +301,18 @@ public class OwnerAnnonceService {
 
     /** Le blocage d'Atlas n'empêche pas de redemander : c'est la modération qui le lève. */
     private List<AnnoncePublicationService.Blocker> ownerBlockers(Annonce annonce) {
-        return publicationService.publicationBlockers(annonce).stream()
-                .filter(b -> !AnnoncePublicationService.PLATFORM_HOLD.equals(b.code()))
-                .toList();
+        List<AnnoncePublicationService.Blocker> blockers =
+                new ArrayList<>(
+                        publicationService.publicationBlockers(annonce).stream()
+                                .filter(
+                                        b ->
+                                                !AnnoncePublicationService.PLATFORM_HOLD.equals(
+                                                        b.code()))
+                                .toList());
+        if (showsContact(annonce)) {
+            blockers.add(new AnnoncePublicationService.Blocker(CONTACT_IN_TEXT, CONTACT_MESSAGE));
+        }
+        return blockers;
     }
 
     private static String text(String value, String fallback) {

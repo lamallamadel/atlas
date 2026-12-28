@@ -1,3 +1,4 @@
+import { AuthService } from '../../services/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
@@ -52,7 +53,7 @@ describe('MarketplaceComponent', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     await TestBed.configureTestingModule({
       imports: [MarketplaceComponent],
-      providers: [provideRouter([]), { provide: MarketplaceApiService, useValue: api }, { provide: ActivatedRoute, useValue: { queryParamMap: params } }],
+      providers: [provideRouter([]), { provide: MarketplaceApiService, useValue: api }, { provide: AuthService, useValue: { hasRole: () => false } }, { provide: ActivatedRoute, useValue: { queryParamMap: params } }],
     }).compileComponents();
     // L'adresse est la source de vérité : naviguer change les paramètres.
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation((_, extras) => {

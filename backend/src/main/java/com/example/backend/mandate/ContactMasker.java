@@ -23,7 +23,30 @@ public final class ContactMasker {
     /** Suite de chiffres avec séparateurs usuels ; retenue si elle compte 9 chiffres ou plus. */
     private static final Pattern PHONE = Pattern.compile("\\+?\\d[\\d\\s.\\-()]{7,}\\d");
 
+    /**
+     * Téléphone dans le texte d'une annonce : 06…, +212… ou 0033…. Plus étroit que {@link #PHONE},
+     * qui prendrait « 1 200 000 - 1 300 000 » pour un numéro.
+     */
+    private static final Pattern LISTING_PHONE =
+            Pattern.compile(
+                    "(?<!\\d)(?:0[5-7](?:[\\s.\\-]?\\d){8}"
+                            + "|(?:\\+|00)[1-9](?:[\\s.\\-()]{0,2}\\d){8,13})(?!\\d)");
+
+    /** « appartement.Meublé » n'est pas un lien t.me : le nom entier, suivi d'une barre. */
+    private static final Pattern LISTING_LINK =
+            Pattern.compile(
+                    "(?<![\\w.])(?:(?:www\\.)?(?:wa|t)\\.me/|(?:api|chat)\\.whatsapp\\.com)",
+                    Pattern.CASE_INSENSITIVE);
+
     private ContactMasker() {}
+
+    /** Vrai si le texte d'une annonce donne un téléphone, un e-mail ou un lien de messagerie. */
+    public static boolean inListing(String text) {
+        return text != null
+                && (LISTING_LINK.matcher(text).find()
+                        || EMAIL.matcher(text).find()
+                        || LISTING_PHONE.matcher(text).find());
+    }
 
     public static String mask(String text) {
         if (text == null || text.isEmpty()) {

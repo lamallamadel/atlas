@@ -2,9 +2,13 @@ package com.example.backend.owner;
 
 import com.example.backend.deals.PropertyOwnerEntity;
 import com.example.backend.deals.PropertyOwnerRepository;
+import com.example.backend.entity.Annonce;
 import com.example.backend.entity.PropertyEntity;
+import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.PropertyRepository;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -21,11 +25,14 @@ public class OwnerPropertyService {
     private final OwnerContext ownerContext;
     private final PropertyRepository properties;
     private final PropertyOwnerRepository owners;
+    private final AnnonceRepository annonces;
 
     public OwnerPropertyService(
             OwnerContext ownerContext,
             PropertyRepository properties,
-            PropertyOwnerRepository owners) {
+            PropertyOwnerRepository owners,
+            AnnonceRepository annonces) {
+        this.annonces = annonces;
         this.owners = owners;
         this.ownerContext = ownerContext;
         this.properties = properties;
@@ -77,7 +84,31 @@ public class OwnerPropertyService {
     public PropertyEntity update(Long id, PropertyRequest request) {
         PropertyEntity p = get(id);
         apply(p, request);
+        annonces.findFirstByOrgIdAndPropertyId(p.getOrgId(), p.getId())
+                .ifPresent(a -> updateListing(a, p));
         return properties.save(p);
+    }
+
+    /** L'annonce suit le bien : sinon une surface corrigée continue de bloquer la publication. */
+    private void updateListing(Annonce annonce, PropertyEntity p) {
+        boolean otherTransaction = annonce.getType() != OwnerAnnonceService.typeOf(p);
+        boolean onlineOrPending =
+                AnnonceStatus.normalize(annonce.getStatus()) == AnnonceStatus.PUBLISHED
+                        || OwnerAnnonceService.MOD_PENDING.equals(annonce.getModerationStatus());
+        if (onlineOrPending && otherTransaction) {
+            // Le prix affiché n'a plus de sens : un prix de vente deviendrait un loyer.
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "ANNONCE_ONLINE: retirez d'abord l'annonce pour passer de la vente à la"
+                            + " location, ou l'inverse.");
+        }
+        if (otherTransaction) {
+            // Un prix de vente ne devient pas un loyer : le propriétaire le redonne.
+            annonce.setPrice(null);
+        }
+        OwnerAnnonceService.copyProperty(annonce, p);
+        annonce.setUpdatedAt(LocalDateTime.now());
+        annonces.save(annonce);
     }
 
     private static void apply(PropertyEntity p, PropertyRequest r) {
@@ -90,6 +121,15 @@ public class OwnerPropertyService {
         String tx = r.transactionType() == null ? "" : r.transactionType().trim().toUpperCase();
         if (!TRANSACTIONS.contains(tx)) {
             throw bad("TRANSACTION_REQUIRED: vente (SALE) ou location (RENT).");
+        }
+        if (r.surface() != null && !(r.surface() > 0)) {
+            throw bad("SURFACE_INVALID: la surface doit être supérieure à 0.");
+        }
+        if (r.rooms() != null && r.rooms() <= 0) {
+            throw bad("ROOMS_INVALID: le nombre de pièces doit être supérieur à 0.");
+        }
+        if (r.expectedPrice() != null && r.expectedPrice().signum() <= 0) {
+            throw bad("PRICE_INVALID: le prix doit être supérieur à 0.");
         }
         p.setTitle(r.title().trim());
         p.setPropertyType(trim(r.propertyType()));

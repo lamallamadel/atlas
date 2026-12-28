@@ -337,7 +337,19 @@ public class MandateSignatureService {
         if (!validated && !allowUnvalidatedTemplate) {
             return "TEMPLATE_NOT_VALIDATED";
         }
+        if (!documentService.agencyIdentified(m) || signedWithoutIdentity(m)) {
+            return "AGENCY_IDENTITY_MISSING";
+        }
         return null;
+    }
+
+    /** Déjà signé par une partie sans RC ni ICE : ce document-là ne se complète plus. */
+    private boolean signedWithoutIdentity(MandateEntity m) {
+        return documents
+                .findByMandateId(m.getId())
+                .filter(MandateDocumentService::lacksAgencyIdentity)
+                .filter(d -> !signatures.findByDocumentIdOrderBySignedAtAsc(d.getId()).isEmpty())
+                .isPresent();
     }
 
     private void requireSignable(MandateEntity m) {
@@ -352,6 +364,9 @@ public class MandateSignatureService {
                                     + " agence ; le mandat se signe sur papier.";
                     case "MANDATE_NOT_PENDING" ->
                             "MANDATE_NOT_PENDING: ce mandat n'attend pas de signature.";
+                    case "AGENCY_IDENTITY_MISSING" ->
+                            "AGENCY_IDENTITY_MISSING: le registre de commerce et l'ICE de l'agence"
+                                    + " manquent sur le mandat ; elle doit d'abord les indiquer.";
                     default ->
                             "TEMPLATE_NOT_VALIDATED: le modèle de mandat n'est pas encore validé"
                                     + " par un juriste ; le mandat se signe sur papier.";

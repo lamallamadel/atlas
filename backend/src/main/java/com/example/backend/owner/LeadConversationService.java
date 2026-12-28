@@ -12,6 +12,7 @@ import com.example.backend.entity.LeadConversationLinkEntity;
 import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.VisitProposalEntity;
+import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ConsentementChannel;
 import com.example.backend.entity.enums.ConsentementStatus;
@@ -37,6 +38,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -74,6 +76,8 @@ public class LeadConversationService {
 
     /** Délai sans nouvelle alerte de message tant que le destinataire n'a pas lu la précédente. */
     static final int ALERT_QUIET_MINUTES = 30;
+    private static final LocalTime VISIT_FROM = LocalTime.of(8, 0);
+    private static final LocalTime VISIT_TO = LocalTime.of(21, 0);
 
     private static final Set<String> CLOSED = Set.of("CRM_CLOSED_WON", "CRM_CLOSED_LOST");
     private static final DateTimeFormatter WHEN =
@@ -147,6 +151,8 @@ public class LeadConversationService {
             String statusLabel,
             List<OwnerLeadService.StatusOption> next,
             String annonceTitle,
+            Long propertyId,
+            boolean annonceOnline,
             boolean closed,
             List<ThreadMessage> messages,
             List<Slot> proposals,
@@ -556,6 +562,12 @@ public class LeadConversationService {
             if (s.end().isAfter(s.start().plusHours(4))) {
                 throw bad("SLOTS_INVALID: une visite dure 4 heures au plus.");
             }
+            // Un particulier fait visiter le soir ou le dimanche, mais pas la nuit.
+            if (!s.end().toLocalDate().equals(s.start().toLocalDate())
+                    || s.start().toLocalTime().isBefore(VISIT_FROM)
+                    || s.end().toLocalTime().isAfter(VISIT_TO)) {
+                throw bad("SLOTS_INVALID: une visite se passe entre 8 h et 21 h.");
+            }
         }
     }
 
@@ -612,6 +624,7 @@ public class LeadConversationService {
 
     private OwnerConversation toOwnerView(Dossier dossier) {
         OwnerLeadService.OwnerLead lead = leadService.view(dossier.getId());
+        Optional<Annonce> annonce = annonce(dossier);
         return new OwnerConversation(
                 dossier.getId(),
                 dossier.getLeadName(),
@@ -621,7 +634,13 @@ public class LeadConversationService {
                 lead.statusCode(),
                 lead.statusLabel(),
                 lead.next(),
-                annonce(dossier).map(Annonce::getTitle).orElse(null),
+                annonce.map(Annonce::getTitle).orElse(null),
+                annonce.map(Annonce::getPropertyId).orElse(null),
+                annonce.filter(
+                                a ->
+                                        AnnonceStatus.normalize(a.getStatus())
+                                                == AnnonceStatus.PUBLISHED)
+                        .isPresent(),
                 CLOSED.contains(lead.statusCode()),
                 thread(dossier.getId(), MessageDirection.OUTBOUND),
                 pendingSlots(dossier.getId()),

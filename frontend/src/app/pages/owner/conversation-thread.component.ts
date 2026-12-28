@@ -36,7 +36,7 @@ export interface ThreadItem {
             <p class="ct-bubble">{{ m.body }}</p>
           </li>
         }
-        @if (!messages.length) {
+        @if (!messages.length && emptyText) {
           <li class="ct-empty">{{ emptyText }}</li>
         }
       </ol>

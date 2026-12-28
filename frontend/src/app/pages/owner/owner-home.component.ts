@@ -224,7 +224,10 @@ export class OwnerHomeComponent implements OnInit {
     if (statusCode === lead.statusCode) return;
     this.busyLead.set(lead.id);
     this.api.changeLeadStatus(lead.id, statusCode).subscribe({
-      next: updated => { this.busyLead.set(null); this.leads.update(list => list.map(x => (x.id === updated.id ? row(updated) : x))); },
+      next: updated => { this.busyLead.set(null); this.leads.update(list => list.map(x => (x.id === updated.id ? row(updated) : x)));
+        // Affaire conclue : sa fiche propose de retirer l'annonce restée en ligne.
+        if (updated.statusCode === 'CRM_CLOSED_WON') this.router.navigate(['/proprietaire/contacts', updated.id]);
+      },
       error: err => { this.busyLead.set(null); this.toast.error(serverMessage(err, 'Changement impossible')); this.load(); },
     });
   }

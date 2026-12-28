@@ -111,5 +111,6 @@ export class OwnerPropertyDialogComponent {
 function num(v: number | string | null | undefined): number | null {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  // Une valeur négative part telle quelle : le serveur la refuse au lieu qu'elle disparaisse.
+  return Number.isFinite(n) ? n : null;
 }

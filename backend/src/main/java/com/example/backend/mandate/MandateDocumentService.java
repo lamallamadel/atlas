@@ -8,6 +8,7 @@ import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.repository.MandateDocumentRepository;
 import com.example.backend.repository.MandateProposalRepository;
+import com.example.backend.repository.MandateSignatureRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.PropertyRepository;
 import java.math.BigDecimal;
@@ -64,6 +65,7 @@ public class MandateDocumentService {
                     "RENT_MANAGEMENT", "gestion locative");
 
     private final MandateDocumentRepository documents;
+    private final MandateSignatureRepository signatures;
     private final MandateProposalRepository proposals;
     private final PropertyRepository properties;
     private final OrganizationRepository organizations;
@@ -72,6 +74,7 @@ public class MandateDocumentService {
 
     public MandateDocumentService(
             MandateDocumentRepository documents,
+            MandateSignatureRepository signatures,
             MandateProposalRepository proposals,
             PropertyRepository properties,
             OrganizationRepository organizations,
@@ -79,6 +82,7 @@ public class MandateDocumentService {
             @Value("${atlas.mandate.document.template-validated:false}")
                     boolean templateValidated) {
         this.documents = documents;
+        this.signatures = signatures;
         this.proposals = proposals;
         this.properties = properties;
         this.organizations = organizations;
@@ -92,10 +96,44 @@ public class MandateDocumentService {
 
     /**
      * Document du mandat, généré à la première demande puis figé. L'appelant a déjà vérifié que
-     * l'utilisateur est partie au mandat.
+     * l'utilisateur est partie au mandat. Établi sans le RC ou l'ICE de l'agence, il est refait dès
+     * qu'ils sont connus, tant que personne n'a signé.
      */
     public MandateDocumentEntity documentFor(MandateEntity m) {
-        return documents.findByMandateId(m.getId()).orElseGet(() -> generate(m));
+        MandateDocumentEntity d = documents.findByMandateId(m.getId()).orElse(null);
+        if (d != null
+                && lacksAgencyIdentity(d)
+                && agencyIdentified(m)
+                && signatures.findByDocumentIdOrderBySignedAtAsc(d.getId()).isEmpty()) {
+            documents.delete(d);
+            documents.flush();
+            d = null;
+        }
+        return d != null ? d : generate(m);
+    }
+
+    /** Le RC et l'ICE de l'agence sont connus : sans eux, le mandat n'identifie pas l'agence. */
+    public boolean agencyIdentified(MandateEntity m) {
+        return organizations
+                .findByOrgId(m.getAgencyOrgId())
+                .filter(
+                        a ->
+                                rcNumber(a.getVerificationRc()) != null
+                                        && !MISSING.equals(value(a.getVerificationIce())))
+                .isPresent();
+    }
+
+    /** Le numéro sans son « RC » de tête ; null s'il ne contient aucun chiffre. */
+    static String rcNumber(String rc) {
+        String number = rc == null ? "" : rc.replaceFirst("(?i)^\\s*RC\\b[\\s:.]*", "").trim();
+        return number.chars().anyMatch(Character::isDigit) ? number : null;
+    }
+
+    /** Document établi alors que le RC ou l'ICE manquait. */
+    static boolean lacksAgencyIdentity(MandateDocumentEntity d) {
+        String blank = "<mark>" + esc(MISSING) + "</mark>";
+        return d.getContentHtml().contains(", RC " + blank)
+                || d.getContentHtml().contains(", ICE " + blank);
     }
 
     private MandateDocumentEntity generate(MandateEntity m) {
@@ -312,7 +350,7 @@ public class MandateDocumentService {
             return "L'agence " + MISSING;
         }
         StringBuilder s = new StringBuilder(value(agency.getDisplayName()));
-        s.append(", RC ").append(value(agency.getVerificationRc()));
+        s.append(", RC ").append(value(rcNumber(agency.getVerificationRc())));
         s.append(", ICE ").append(value(agency.getVerificationIce()));
         if (agency.getAddressLine() != null && !agency.getAddressLine().isBlank()) {
             s.append(", ").append(agency.getAddressLine());

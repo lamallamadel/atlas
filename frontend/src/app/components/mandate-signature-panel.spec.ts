@@ -5,6 +5,7 @@ import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { MandateSignaturePanelComponent } from './mandate-signature-panel.component';
+import { AuthService } from '../services/auth.service';
 import { MandateSignatureView } from '../services/mandate-api.service';
 
 const SHA = 'a'.repeat(64);
@@ -19,13 +20,14 @@ function status(over: Partial<MandateSignatureView> = {}): MandateSignatureView 
 
 describe('MandateSignaturePanelComponent', () => {
   let http: HttpTestingController;
+  let role = 'MANAGER';
 
   beforeAll(() => registerLocaleData(localeFr));
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [MandateSignaturePanelComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: LOCALE_ID, useValue: 'fr' }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: LOCALE_ID, useValue: 'fr' }, { provide: AuthService, useValue: { hasRole: (r: string) => r === role } }],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -77,6 +79,29 @@ describe('MandateSignaturePanelComponent', () => {
     // Rechargement après la seconde signature.
     http.expectOne('/api/v1/marketplace/mandates/7/signature').flush(status({ completed: true }));
     http.expectOne('/api/v1/marketplace/mandates/7/document').flush({ html: '<p>Signé</p>', documentSha256: SHA, templateVersion: 'MANDAT-2026-12-v1', signed: true });
+  });
+
+  it('RC et ICE manquants : personne ne signe, le manager les indique et le mandat est relu', () => {
+    const blocked = status({ canSignOnline: false, blockedReason: 'AGENCY_IDENTITY_MISSING' });
+    const owner = create('owner', blocked).nativeElement as HTMLElement;
+    expect(owner.textContent).toContain('dès que l\'agence les aura indiqués');
+    expect(owner.textContent).not.toContain('Recevoir le code');
+
+    role = 'AGENT';
+    expect((create('agency', blocked).nativeElement as HTMLElement).textContent).toContain('Demandez à votre administrateur');
+
+    role = 'MANAGER';
+    const fixture = create('agency', blocked);
+    fixture.componentInstance.rc = ' RC 1 ';
+    fixture.componentInstance.ice = '001122334000055';
+    fixture.componentInstance.saveIdentity();
+    const req = http.expectOne('/api/v1/agency/marketplace-profile/verification');
+    expect(req.request.body).toEqual({ rc: 'RC 1', ice: '001122334000055' });
+    req.flush({});
+    http.expectOne('/api/v1/marketplace/mandates/7/signature').flush(status());
+    http.expectOne('/api/v1/marketplace/mandates/7/document').flush({ html: '<p>Mandat</p>', documentSha256: SHA, templateVersion: 'MANDAT-2026-12-v1', signed: false });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Signer pour l\'agence');
   });
 
   it('paper mode: no online signing, agency is told to declare the paper signature', () => {

@@ -19,6 +19,8 @@ export class LoginComponent implements OnInit {
   errorMessage = '';
   /** Motif d'arrivée sans erreur (déconnecté, inactivité, session expirée), lu dans l'adresse. */
   noticeMessage = '';
+  /** Arrivé depuis l'espace propriétaire (?espace=proprietaire) : on lui parle de son numéro. */
+  owner = false;
   isLoading = false;
   logoPath: string | null = null;
 
@@ -63,6 +65,7 @@ export class LoginComponent implements OnInit {
     // ?erreur= : retour de connexion en échec ; ?state= : motif renvoyé par Keycloak après la
     // déconnexion, ou posé par l'application (inactivité, session expirée).
     const params = this.route.snapshot.queryParamMap;
+    this.owner = params.get('espace') === 'proprietaire';
     const notice = sessionNotice(params.get('erreur')) ?? sessionNotice(params.get('state'));
     if (notice?.kind === 'error') {
       this.errorMessage = notice.text;

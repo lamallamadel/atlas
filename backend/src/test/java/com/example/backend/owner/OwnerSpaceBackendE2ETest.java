@@ -1,6 +1,7 @@
 package com.example.backend.owner;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -598,6 +599,99 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
     }
 
     // ---------- PA-4 ----------
+
+    private ResultActions putProperty(String org, Long id, Map<String, Object> changes)
+            throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("title", "Bien corrigé");
+        body.put("transactionType", "SALE");
+        body.put("propertyType", "Appartement");
+        body.put("city", "Tanger");
+        body.put("district", "Malabata");
+        body.put("surface", 92.0);
+        body.put("rooms", 3);
+        body.put("expectedPrice", 1450000);
+        body.putAll(changes);
+        return mockMvc.perform(
+                as(put("/api/v1/owner/properties/" + id), org, "OWNER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)));
+    }
+
+    @Test
+    void theListingFollowsItsProperty_andImpossibleValuesAreRefused() throws Exception {
+        String org = signup("0661000451");
+        Long id = createProperty(org, "Appartement Malabata");
+        Long annonceId = writeListing(org, id).get("id").asLong();
+
+        for (Map<String, Object> wrong :
+                List.<Map<String, Object>>of(
+                        Map.of("surface", -40),
+                        Map.of("surface", 0),
+                        Map.of("rooms", -5),
+                        Map.of("expectedPrice", -10))) {
+            putProperty(org, id, wrong).andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(
+                        as(put("/api/v1/owner/properties/" + id + "/annonce"), org, "OWNER")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"price\":-5}"))
+                .andExpect(status().isBadRequest());
+        assertThat(annonces.findById(annonceId).orElseThrow().getSurface()).isEqualTo(92.0);
+
+        putProperty(org, id, Map.of("surface", 88.0, "rooms", 4, "district", "Marshan"))
+                .andExpect(status().isOk());
+        Annonce a = annonces.findById(annonceId).orElseThrow();
+        assertThat(a.getSurface()).isEqualTo(88.0);
+        assertThat(a.getRooms()).isEqualTo(4);
+        assertThat(a.getAddress()).isEqualTo("Marshan");
+
+        // En attente de modération : un prix de vente ne devient pas un loyer.
+        addPhotos(org, id, 3);
+        publish(org, id);
+        putProperty(org, id, Map.of("transactionType", "RENT")).andExpect(status().isConflict());
+
+        // Retirée, elle passe en location sans garder le prix de vente ni pouvoir partir sans prix.
+        String url = "/api/v1/owner/properties/" + id + "/annonce";
+        mockMvc.perform(as(post(url + "/withdraw"), org, "OWNER")).andExpect(status().isOk());
+        putProperty(org, id, Map.of("transactionType", "RENT")).andExpect(status().isOk());
+        assertThat(annonces.findById(annonceId).orElseThrow().getPrice()).isNull();
+        mockMvc.perform(as(post(url + "/publish"), org, "OWNER"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aPhoneInTheListingBlocksItsPublication() throws Exception {
+        String org = signup("0661000452");
+        Long id = createProperty(org, "Appartement Malabata");
+        writeListing(org, id);
+        addPhotos(org, id, 3);
+        String url = "/api/v1/owner/properties/" + id + "/annonce";
+        String text =
+                "Trois pièces de 92 m² au troisième étage, vue sur la baie, cuisine équipée et"
+                        + " parking en sous-sol. Appelez le 06 61 22 33 44.";
+        String body = objectMapper.writeValueAsString(Map.of("description", text));
+        mockMvc.perform(
+                        as(put(url), org, "OWNER")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.blockers[0]")
+                                .value(
+                                        containsString("Retirez le téléphone")));
+        mockMvc.perform(as(post(url + "/publish"), org, "OWNER"))
+                .andExpect(status().isBadRequest());
+
+        writeListing(org, id);
+        publish(org, id);
+        // Déjà envoyée : le numéro ne revient pas par une modification.
+        mockMvc.perform(
+                        as(put(url), org, "OWNER")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isBadRequest());
+    }
 
     @Test
     void ownerAndProRoutesAreSealedFromEachOther() throws Exception {

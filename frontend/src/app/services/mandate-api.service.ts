@@ -350,7 +350,7 @@ export interface MandateDocumentView {
 export interface MandateSignatureView {
   mode: 'ONLINE' | 'PAPER';
   canSignOnline: boolean;
-  blockedReason: 'ESIGN_DISABLED' | 'MANDATE_NOT_PENDING' | 'TEMPLATE_NOT_VALIDATED' | null;
+  blockedReason: 'ESIGN_DISABLED' | 'MANDATE_NOT_PENDING' | 'TEMPLATE_NOT_VALIDATED' | 'AGENCY_IDENTITY_MISSING' | null;
   templateVersion: string;
   templateValidated: boolean;
   documentSha256: string | null;
