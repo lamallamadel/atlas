@@ -235,6 +235,21 @@ class MeetingReportBackendE2ETest extends MeetingTestBase {
     }
 
     @Test
+    void nothingIsSentToSomeoneWhoLeft() throws Exception {
+        long id = meeting(OMAR, SALMA);
+        act(OMAR, id, "Relire", SALMA, DUE).andExpect(status().isCreated());
+        long a = json(act(OMAR, id, "Rappeler", SALMA, DUE)).path("id").asLong();
+        jdbc.update("UPDATE meeting_action SET assignee_id = ? WHERE id = ?", PARTI.id(), a);
+        em.clear();
+        refused(send(OMAR, id), 409, "MEETING_ACTION_ASSIGNEE: « Rappeler »");
+        assertThat(view(OMAR, id).path("actions").get(0).path("sent").asBoolean()).isFalse();
+        // Retirée, elle ne bloque plus les autres.
+        call(OMAR, delete("/api/v1/meetings/" + id + "/actions/" + a))
+                .andExpect(status().isNoContent());
+        send(OMAR, id).andExpect(jsonPath("$.created").value(1));
+    }
+
+    @Test
     void readOnlyAgencyWritesNothing() throws Exception {
         states.readOnly(ORG);
         decide(OMAR, 1, "Non").andExpect(status().isPaymentRequired());

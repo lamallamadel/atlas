@@ -57,6 +57,7 @@ describe('MeetingReportComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     f = TestBed.createComponent(MeetingReportComponent);
+    document.body.appendChild(f.nativeElement);
     f.detectChanges();
     if (enabled) http.expectOne(url).flush(body as object);
     f.detectChanges();
@@ -104,6 +105,8 @@ describe('MeetingReportComponent', () => {
     const r = http.expectOne(`${url}/decisions`);
     expect(r.request.body).toEqual({ text: 'On garde le samedi' });
     r.flush({ id: 4, text: 'On garde le samedi' });
+    f.detectChanges();
+    expect(document.activeElement).toBe(input('Nouvelle décision'));
     // Champ dans le champ : deux tours pour que la valeur descende.
     for (let i = 0; i < 2; i++) { f.detectChanges(); await f.whenStable(); }
     f.detectChanges();
@@ -155,10 +158,37 @@ describe('MeetingReportComponent', () => {
     expect(box().checked).toBe(true);
     const r = http.expectOne(`${url}/agenda/3`);
     expect(r.request.body).toEqual({ done: true });
+    // Le clavier garde sa place : la case ne se désactive pas pendant l'envoi.
+    expect(box().disabled).toBe(false);
     r.flush({ detail: 'MEETING_CLOSED: cette réunion est annulée.' }, { status: 409, statusText: 'x' });
+    http.expectOne(url).flush(view({ canNote: true }));
     f.detectChanges();
     expect(box().checked).toBe(false);
     expect(text()).toContain('Cette réunion est annulée.');
+  });
+
+  it('après un refus, relit la réunion en gardant la raison et la saisie', async () => {
+    await open(view({ actions: [action(1)] }));
+    await type('Nouvelle décision', 'En cours');
+    button('Retirer l’action : Action 1')!.click();
+    http.expectOne(`${url}/actions/1`).flush({ detail: 'MEETING_ACTION_SENT: cette action est déjà dans les tâches.' }, { status: 409, statusText: 'x' });
+    http.expectOne(url).flush(view({ actions: [action(1, true)] }));
+    f.detectChanges();
+    expect(text()).toContain('Cette action est déjà dans les tâches.');
+    expect(button('Retirer l’action : Action 1')).toBeUndefined();
+    expect(input('Nouvelle décision').value).toBe('En cours');
+  });
+
+  it('pendant la relecture qui suit l’envoi, rien ne se note', async () => {
+    await open(view({ actions: [action(1)] }));
+    await type('Nouvelle décision', 'Trop tôt');
+    button('Ajouter 1 action aux tâches')!.click();
+    http.expectOne(`${url}/actions/tasks`).flush({ created: 1 });
+    f.detectChanges();
+    expect(button('Noter')!.disabled).toBe(true);
+    http.expectOne(url).flush(view({ actions: [action(1, true)] }));
+    f.detectChanges();
+    expect(button('Noter')!.disabled).toBe(false);
   });
 
   it('pendant la réunion, un présent note mais n’envoie pas', async () => {
@@ -167,17 +197,21 @@ describe('MeetingReportComponent', () => {
     expect(button('Ajouter 1 action aux tâches')).toBeUndefined();
   });
 
-  it('introuvable, puis une autre réunion : la réponse tardive ne la remplace pas', async () => {
+  it('autre réunion : la réponse tardive de la première n’y entre pas', async () => {
     await open(view());
     await type('Nouvelle décision', 'Tardive');
     button('Noter')!.click();
     const late = http.expectOne(`${url}/decisions`);
     params.next(convertToParamMap({ id: '8' }));
-    http.expectOne('/api/v1/meetings/8').flush({ detail: 'x' }, { status: 404, statusText: 'x' });
+    http.expectOne('/api/v1/meetings/8').flush(view({}, { id: 8, title: 'Autre' }));
     late.flush({ id: 9, text: 'Tardive' });
     f.detectChanges();
-    expect(text()).toContain('Compte rendu introuvable');
+    expect(text()).toContain('Autre');
     expect(text()).not.toContain('Tardive');
+    params.next(convertToParamMap({ id: '9' }));
+    http.expectOne('/api/v1/meetings/9').flush({ detail: 'x' }, { status: 404, statusText: 'x' });
+    f.detectChanges();
+    expect(text()).toContain('Compte rendu introuvable');
   });
 
   it('module coupé : un message, aucun appel', async () => {

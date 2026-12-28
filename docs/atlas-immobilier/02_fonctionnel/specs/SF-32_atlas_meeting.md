@@ -154,7 +154,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | R-MTG-08 | L'élément lié est gardé par sa sorte et son numéro. Son titre est relu à chaque affichage avec les droits du lecteur ; sinon « Élément hors de vos droits ». | `MeetingLinks` |
 | R-MTG-09 | Une réunion terminée ou annulée ne change plus d'horaire, de participants ni de statut. | `MeetingService` |
 | R-MTG-10 | Retirer un participant pendant la réunion le fait sortir de la salle. | `MeetingRoomService` |
-| R-MTG-12 | Une action revient à un participant encore actif, à une échéance d'aujourd'hui ou plus tard ; 100 décisions et 100 actions au plus par réunion. Sa tâche est due à 18 h et ne cite pas le titre de la réunion : la liste des tâches se lit par toute l'agence. | `MeetingNotesService` |
+| R-MTG-12 | Une action revient à un participant encore actif, à une échéance d'aujourd'hui ou plus tard ; si cette personne est partie depuis, rien n'est envoyé tant que l'action n'est pas retirée ; 100 décisions et 100 actions au plus par réunion. Sa tâche est due à 18 h et ne cite pas le titre de la réunion : la liste des tâches se lit par toute l'agence. | `MeetingNotesService` |
 | R-MTG-11 | Le nom affiché dans la salle vient d'Atlas, jamais de ce que déclare le navigateur du participant. | `meeting-room.component` |
 
 ## 6. Modèle de données
@@ -211,7 +211,7 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | PUT | `/api/v1/meetings/{id}/agenda/{itemId}` `{done}` | Qui peut noter | 200 ; 403 ; 409 |
 | POST, DELETE | `/api/v1/meetings/{id}/decisions[/{decisionId}]` | Qui peut noter | 201, 204 ; 400 `MEETING_NOTE` ; 403 |
 | POST, DELETE | `/api/v1/meetings/{id}/actions[/{actionId}]` | Qui peut noter | 201, 204 ; 400 ; 403 ; 409 `MEETING_ACTION_SENT` |
-| POST | `/api/v1/meetings/{id}/actions/tasks` | Hôte, direction | 200 `{created}` ; 403 ; 409 `MEETING_CLOSED` |
+| POST | `/api/v1/meetings/{id}/actions/tasks` | Hôte, direction | 200 `{created}` ; 403 ; 409 `MEETING_CLOSED`, `MEETING_ACTION_ASSIGNEE` |
 | POST | `/api/v1/webhooks/livekit` | Serveur de visio, signature obligatoire | 200 ; 401 ; 503 sans clé |
 
 « Qui peut noter » : un participant présent tant que la réunion est `LIVE` ; l'hôte et la direction tant qu'elle n'est pas annulée.

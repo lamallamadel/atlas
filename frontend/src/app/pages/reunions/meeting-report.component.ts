@@ -41,7 +41,7 @@ import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '.
 
         <div class="mr-grid">
           <ds-card>
-            <h2 class="mr-title" tabindex="-1" data-zone="decisions">Décisions</h2>
+            <h2 class="mr-title" tabindex="-1" id="mr-decisions">Décisions</h2>
             @if (v.decisions.length) {
               <ul class="mr-list">
                 @for (d of v.decisions; track d.id) {
@@ -54,14 +54,14 @@ import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '.
             } @else { <p class="pro-muted">Aucune décision notée.</p> }
             @if (v.canNote) {
               <form class="mr-form" (ngSubmit)="addDecision()">
-                <ds-input label="Nouvelle décision" name="mr-decision" [ngModel]="decision()" (ngModelChange)="decision.set($event)"></ds-input>
+                <ds-input label="Nouvelle décision" name="mr-decision" inputId="mr-decision" [ngModel]="decision()" (ngModelChange)="decision.set($event)"></ds-input>
                 <ds-button appWriteAction nativeType="submit" [disabled]="busy() || !decision().trim()">Noter</ds-button>
               </form>
             }
           </ds-card>
 
           <ds-card>
-            <h2 class="mr-title" tabindex="-1" data-zone="actions">Actions</h2>
+            <h2 class="mr-title" tabindex="-1" id="mr-actions">Actions</h2>
             @if (v.actions.length) {
               <ul class="mr-list">
                 @for (a of v.actions; track a.id) {
@@ -76,7 +76,7 @@ import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '.
             } @else { <p class="pro-muted">Aucune action notée.</p> }
             @if (v.canNote) {
               <form class="mr-form" (ngSubmit)="addAction()">
-                <ds-input class="mr-wide" label="Nouvelle action" name="mr-action" [ngModel]="title()" (ngModelChange)="title.set($event)"></ds-input>
+                <ds-input class="mr-wide" label="Nouvelle action" name="mr-action" inputId="mr-action" [ngModel]="title()" (ngModelChange)="title.set($event)"></ds-input>
                 <ds-select label="Responsable" placeholder="Choisir" name="mr-who" [options]="people()" [ngModel]="assignee()" (ngModelChange)="assignee.set($event)"></ds-select>
                 <ds-input label="Échéance" type="date" name="mr-due" [ngModel]="dueDate()" (ngModelChange)="dueDate.set($event)"></ds-input>
                 <ds-button appWriteAction nativeType="submit" [disabled]="busy() || !title().trim()">Ajouter l’action</ds-button>
@@ -90,7 +90,7 @@ import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '.
               <ul class="mr-list">
                 @for (p of v.agenda; track p.id) {
                   <li>
-                    @if (v.canNote) { <ds-checkbox class="mr-text" [label]="p.title" [checked]="p.done" [disabled]="busy() || readOnly()" (checkedChange)="setDone(p.id, $event)"></ds-checkbox> }
+                    @if (v.canNote) { <ds-checkbox class="mr-text" [label]="p.title" [checked]="p.done" [disabled]="readOnly()" (checkedChange)="setDone(p.id, $event)"></ds-checkbox> }
                     @else { <span class="mr-text">{{ p.title }}</span> }
                     <ds-badge size="sm" [status]="p.done ? 'success' : 'neutral'">{{ p.done ? 'Traité' : 'Non traité' }}</ds-badge>
                   </li>
@@ -217,6 +217,8 @@ export class MeetingReportComponent {
     this.run((id) => this.api.addDecision(id, text), (d) => {
       this.change((v) => ({ decisions: [...v.decisions, d] }));
       this.decision.set('');
+      this.toasts.success('Décision notée');
+      this.focus('mr-decision');
     });
   }
 
@@ -224,7 +226,7 @@ export class MeetingReportComponent {
     this.confirm('Retirer cette décision\u00a0?', d.text, () =>
       this.run((id) => this.api.removeDecision(id, d.id), () => {
         this.change((v) => ({ decisions: v.decisions.filter((x) => x.id !== d.id) }));
-        this.focus('decisions');
+        this.focus('mr-decisions');
       }));
   }
 
@@ -237,6 +239,8 @@ export class MeetingReportComponent {
     this.run((id) => this.api.addAction(id, { title, assigneeId, dueDate: this.dueDate() }), (a) => {
       this.change((v) => ({ actions: [...v.actions, a] }));
       this.clearAction();
+      this.toasts.success('Action notée');
+      this.focus('mr-action');
     });
   }
 
@@ -244,15 +248,15 @@ export class MeetingReportComponent {
     this.confirm('Retirer cette action\u00a0?', a.title, () =>
       this.run((id) => this.api.removeAction(id, a.id), () => {
         this.change((v) => ({ actions: v.actions.filter((x) => x.id !== a.id) }));
-        this.focus('actions');
+        this.focus('mr-actions');
       }));
   }
 
-  /** Puis relit la réunion : quelqu'un d'autre a pu ajouter une action entre-temps. */
   send(): void {
     this.run((id) => this.api.sendTasks(id), ({ created }) => {
       this.toasts.success(created ? `${created} action${created > 1 ? 's' : ''} ajoutée${created > 1 ? 's' : ''} aux tâches` : 'Les actions étaient déjà dans les tâches');
-      this.again.next();
+      this.reread();
+      this.focus('mr-actions');
     });
   }
 
@@ -273,9 +277,23 @@ export class MeetingReportComponent {
     this.view.update((v) => (v ? { ...v, ...part(v) } : v));
   }
 
-  /** Le bouton cliqué vient de disparaître. */
-  private focus(zone: string): void {
-    this.host.querySelector<HTMLElement>(`[data-zone="${zone}"]`)?.focus();
+  /** Le bouton cliqué vient de disparaître ou de se désactiver. */
+  private focus(id: string): void {
+    this.host.querySelector<HTMLElement>(`#${id}`)?.focus();
+  }
+
+  /** Quelqu'un d'autre a changé la réunion ; la raison affichée et la saisie restent. */
+  private reread(): void {
+    const id = this.view()!.meeting.id;
+    this.busy.set(true);
+    this.api.get(id).pipe(takeUntilDestroyed(this.destroyed)).subscribe({
+      next: (v) => { if (this.view()?.meeting.id === id) { this.busy.set(false); this.view.set(v); } },
+      error: (e: HttpErrorResponse) => {
+        if (this.view()?.meeting.id !== id) return;
+        this.busy.set(false);
+        if (e.status === 404) { this.view.set(null); this.failed.set(404); }
+      },
+    });
   }
 
   private run<T>(call: (id: number) => Observable<T>, done: (r: T) => void, undo?: () => void): void {
@@ -295,6 +313,7 @@ export class MeetingReportComponent {
         this.busy.set(false);
         undo?.();
         this.refusal.set(meetingMessage(e, 'Le changement n’a pas pu être enregistré. Réessayez dans un instant.'));
+        if ([403, 404, 409].includes(e.status)) this.reread();
       },
     });
   }

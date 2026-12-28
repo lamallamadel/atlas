@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -108,7 +109,7 @@ public class MeetingNotesService {
         if (in.assigneeId() == null
                 || participants.findByMeetingIdAndUserId(m.getId(), in.assigneeId()).isEmpty()
                 || !team.isActiveMember(in.assigneeId())) {
-            throw refused("Choisissez un responsable parmi les participants.");
+            throw refused("Choisissez un responsable parmi les participants encore dans l'équipe.");
         }
         if (in.dueDate() == null || in.dueDate().isBefore(LocalDate.now())) {
             throw refused("Choisissez une échéance à partir d'aujourd'hui.");
@@ -146,8 +147,21 @@ public class MeetingNotesService {
     @Transactional
     public TasksCreated sendTasks(Long id) {
         Meeting m = access.requireReport(id);
-        int created = 0;
-        for (MeetingAction a : actions.findByMeetingIdAndSentAtIsNullOrderById(m.getId())) {
+        List<MeetingAction> waiting = actions.findByMeetingIdAndSentAtIsNullOrderById(m.getId());
+        waiting.stream()
+                .filter(a -> !team.isActiveMember(a.getAssigneeId()))
+                .findFirst()
+                .ifPresent(
+                        a -> {
+                            throw MeetingRules.refused(
+                                    HttpStatus.CONFLICT,
+                                    "MEETING_ACTION_ASSIGNEE: « "
+                                            + a.getTitle()
+                                            + " » revient à une personne qui n'est plus dans"
+                                            + " l'équipe. Retirez cette action, puis notez-la pour"
+                                            + " quelqu'un d'autre.");
+                        });
+        for (MeetingAction a : waiting) {
             TaskCreateRequest task = new TaskCreateRequest();
             task.setTitle(a.getTitle());
             task.setDescription(
@@ -157,9 +171,8 @@ public class MeetingNotesService {
             task.setPriority(TaskPriority.MEDIUM);
             a.setTaskId(tasks.create(task).getId());
             a.setSentAt(LocalDateTime.now());
-            created++;
         }
-        return new TasksCreated(created);
+        return new TasksCreated(waiting.size());
     }
 
     private static String text(String typed, int max, String empty) {
