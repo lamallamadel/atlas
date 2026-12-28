@@ -250,6 +250,17 @@ describe('DossierDetailComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('les messages de l’espace client sont dans les échanges et la chronologie', () => {
+    component.messages = [];
+    component.spaceMessages = [
+      { id: 4, author: 'CLIENT', body: 'Je préfère samedi.', at: '2026-12-28T10:00:00' },
+      { id: 5, author: 'AGENT', body: 'C’est noté.', at: '2026-12-28T11:00:00' },
+    ];
+    expect(component.exchanges.map(m => [m.content, m.inbound])).toEqual([['C’est noté.', false], ['Je préfère samedi.', true]]);
+    expect(component.receivedMessages).toMatchObject([{ content: 'Je préfère samedi.', channelLabel: 'Espace client' }]);
+    expect(component.spaceReceived).toBe(1);
+  });
+
   it('pendant le chargement, le titre ne montre pas « #null »', () => {
     dossierApiService.getById.mockReturnValue(NEVER);
     fixture.detectChanges();

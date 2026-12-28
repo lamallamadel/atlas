@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { agendaCode, agendaMessage, lastDay, localIso, minutesBetween } from './agenda';
+import { agendaCode, agendaMessage, lastDay, localIso, minutesBetween, isOpenSlot } from './agenda';
 
 const err = (detail?: string) => new HttpErrorResponse({ status: 409, error: detail ? { detail } : null });
 
@@ -19,5 +19,15 @@ describe('agenda', () => {
     // Le 30 novembre + 3 mois tombe le dernier jour de février, comme sur le serveur.
     expect(localIso(lastDay(new Date(2026, 10, 30))).slice(0, 10)).toBe('2027-02-28');
     expect(minutesBetween('2026-12-29T10:00', '2026-12-29T11:30:00')).toBe(90);
+  });
+
+  it('isOpenSlot : lundi à samedi, 9 h-19 h, 3 mois au plus', () => {
+    const now = new Date(2026, 11, 28, 9);
+    expect(isOpenSlot('2026-12-30T10:00', 60, now)).toBe(true);
+    expect(isOpenSlot('2026-12-30T18:00', 60, now)).toBe(true);
+    expect(isOpenSlot('2026-12-30T18:30', 60, now)).toBe(false);
+    expect(isOpenSlot('2027-01-03T10:00', 60, now)).toBe(false);
+    expect(isOpenSlot('2027-05-12T10:00', 60, now)).toBe(false);
+    expect(isOpenSlot('2026-12-27T10:00', 60, now)).toBe(false);
   });
 });

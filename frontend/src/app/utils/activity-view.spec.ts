@@ -9,6 +9,8 @@ describe('chronologie du dossier', () => {
     expect(view('STATUS_CHANGE', 'Status changed from null to CRM_NEW: Initial dossier creation')).toMatchObject({ title: 'Dossier créé', text: '' });
     expect(view('MESSAGE_SENT', 'Outbound WHATSAPP message sent to +212600000001')).toMatchObject({ category: 'msg', title: 'Message WhatsApp envoyé', text: 'À +212600000001' });
     expect(view('MESSAGE_FAILED', 'Outbound EMAIL message failed: BOUNCED').title).toBe('Message e-mail non envoyé');
+    expect(view('MESSAGE_FAILED', 'Outbound EMAIL message failed: CONFIG_ERROR').text).toContain('n’a pas encore relié ce canal');
+    expect(view('MESSAGE_FAILED', 'Outbound EMAIL message failed: CODE_INCONNU').text).not.toContain('CODE_INCONNU');
     expect(view('APPOINTMENT_SCHEDULED', 'Appointment scheduled for 2026-12-17T15:00 at Malabata')).toMatchObject({ category: 'visit', title: 'Rendez-vous créé', text: 'jeudi 17 décembre à 15:00, Malabata' });
     expect(view('CONSENT_GRANTED', 'Consent granted for MARKETING via WHATSAPP')).toMatchObject({ title: 'Accord donné', text: 'WhatsApp, prospection' });
     expect(view('CALL_LOGGED', 'Appel sortant\u00a0: joint, 12\u00a0min. Cherche un 3 pièces.')).toMatchObject({ category: 'call', title: 'Appel sortant\u00a0: joint, 12\u00a0min', text: 'Cherche un 3 pièces.' });

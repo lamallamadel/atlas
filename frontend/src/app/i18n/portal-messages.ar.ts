@@ -279,6 +279,8 @@ export const PORTAL_AR: Record<string, string> = {
   'Visite réservée': 'تم حجز الزيارة',
   'Vous recevez une confirmation par WhatsApp ou par e-mail, avec un lien pour annuler si besoin.':
     'ستتوصلون بتأكيد عبر واتساب أو البريد الإلكتروني، مع رابط للإلغاء عند الحاجة.',
+  'Ouvrez votre visite et gardez son adresse : elle permet de la retrouver et de l’annuler.':
+    'افتحوا صفحة زيارتكم واحتفظوا برابطها: يتيح لكم العثور عليها وإلغاءها.',
   'Voir ma visite': 'عرض زيارتي',
   'Aucun créneau libre ces prochains jours.': 'لا توجد مواعيد متاحة خلال الأيام القادمة.',
   "Proposer vos disponibilités à l'agence": 'اقترحوا أوقاتكم المتاحة على الوكالة',

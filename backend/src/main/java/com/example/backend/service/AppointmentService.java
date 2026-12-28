@@ -10,6 +10,7 @@ import com.example.backend.dto.AppointmentUpdateRequest;
 import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.entity.enums.AppointmentStatus;
+import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.enums.ReminderStrategy;
 import com.example.backend.event.AppointmentCancelledEvent;
 import com.example.backend.event.AppointmentCreatedEvent;
@@ -189,9 +190,9 @@ public class AppointmentService {
         return update(id, request, true);
     }
 
-    /** La vente est conclue : ses visites à venir tombent, quel que soit l'agent qui les tenait. */
+    /** Dossier gagné ou perdu : ses visites à venir tombent, quel que soit l'agent. */
     @Transactional
-    public AppointmentResponse updateCancelledBySale(Long id) {
+    public AppointmentResponse updateCancelledByClosing(Long id) {
         AppointmentUpdateRequest cancel = new AppointmentUpdateRequest();
         cancel.setStatus(AppointmentStatus.CANCELLED);
         return update(id, cancel, false);
@@ -308,6 +309,12 @@ public class AppointmentService {
 
     private void requireFree(
             AppointmentEntity a, String owner, LocalDateTime start, LocalDateTime end) {
+        if (a.getDossier().getStatus() == DossierStatus.LOST) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "AGENDA_DOSSIER_LOST: ce dossier est perdu. Si le client revient, créez-lui un"
+                            + " nouveau dossier.");
+        }
         conflicts.lock(a.getOrgId());
         conflicts.requireMemberFree(a.getOrgId(), owner, start, end, a.getId(), null);
         conflicts.requireClientFree(a.getOrgId(), a.getDossier().getId(), start, end, a.getId());

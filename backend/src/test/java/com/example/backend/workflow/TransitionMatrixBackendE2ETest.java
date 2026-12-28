@@ -214,6 +214,12 @@ class TransitionMatrixBackendE2ETest extends BaseBackendE2ETest {
             }
         }
 
+        // « Perdu » choisi par un membre demande sa raison dans tous les types de dossier.
+        if (c.kind() == Kind.ALLOWED
+                && w.state(c.to()).map(s -> s.stage() == DossierWorkflow.Stage.LOST).orElse(false)) {
+            body.putIfAbsent("lossReason", lossReason(c.caseType()));
+        }
+
         long historyBefore = historyCount(dossier.getId());
         if (c.kind() == Kind.ALLOWED && isSale(c, w)) {
             concludeSale(c, dossier, body, historyBefore);

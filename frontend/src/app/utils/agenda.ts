@@ -36,6 +36,16 @@ export function lastDay(now = new Date()): Date {
   return d;
 }
 
+/** Créneau que l'agenda d'une agence accepte : à venir, lundi à samedi, 9 h-19 h, 3 mois au plus. */
+export function isOpenSlot(start: string, minutes: number, now = new Date()): boolean {
+  const from = new Date(start);
+  if (Number.isNaN(from.getTime()) || from <= now) return false;
+  const limit = lastDay(now);
+  limit.setHours(23, 59, 59);
+  const begin = from.getHours() * 60 + from.getMinutes();
+  return from <= limit && from.getDay() !== 0 && begin >= 9 * 60 && begin + minutes <= 19 * 60;
+}
+
 export function minutesBetween(start: string, end: string): number {
   return Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000);
 }

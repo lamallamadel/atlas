@@ -1,5 +1,6 @@
 package com.example.backend.clientspace;
 
+import com.example.backend.agenda.AgendaRules;
 import com.example.backend.account.UserProfileRepository;
 import com.example.backend.branding.AgencyBrand;
 import com.example.backend.branding.AgencyBrandService;
@@ -39,6 +40,7 @@ import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ConsentementChannel;
 import com.example.backend.entity.enums.ConsentementStatus;
 import com.example.backend.entity.enums.ConsentementType;
+import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.enums.TaskPriority;
 import com.example.backend.entity.enums.TaskStatus;
 import com.example.backend.mandate.OrgScope;
@@ -68,7 +70,6 @@ import com.example.backend.workflow.DossierWorkflowResolver;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -268,10 +269,20 @@ public class ClientSpaceService {
                     if (start.isBefore(now.plusHours(1))) {
                         throw bad("Proposez un créneau au moins une heure à l'avance.");
                     }
-                    if (start.isAfter(now.plusDays(180))
-                            || ChronoUnit.MINUTES.between(start, end) > 8 * 60) {
+                    if (d.getStatus() == DossierStatus.LOST) {
+                        throw new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "Votre dossier est clôturé : écrivez à votre conseiller pour"
+                                        + " reprendre votre projet.");
+                    }
+                    // Mêmes limites que l'agenda de l'agence, sinon le conseiller ne pourrait
+                    // pas accepter.
+                    try {
+                        AgendaRules.checkAppointment(start, end, now, false);
+                    } catch (ResponseStatusException e) {
                         throw bad(
-                                "Proposez un créneau de moins de 8 h dans les six prochains mois.");
+                                "Proposez un créneau de 4 h au plus, du lundi au samedi entre 9 h"
+                                        + " et 19 h, dans les 3 prochains mois.");
                     }
                     long pending =
                             requests
@@ -720,8 +731,22 @@ public class ClientSpaceService {
             }
             steps.add(new Step(stepLabel(s, mandate, caseType), st));
         }
-        return new Progress(
-                kind, headline(d.getStatusCode(), stage, current, mandate), stage.name(), steps);
+        String headline =
+                "CRM_VISIT_PLANNED".equals(d.getStatusCode()) && !visitAhead(d)
+                        ? "Votre conseiller organise vos visites"
+                        : headline(d.getStatusCode(), stage, current, mandate);
+        return new Progress(kind, headline, stage.name(), steps);
+    }
+
+    /** Une visite annulée ou passée ne fait pas reculer l'étape, mais n'est plus « prévue ». */
+    private boolean visitAhead(Dossier d) {
+        LocalDateTime now = LocalDateTime.now();
+        return appointments.findByDossier_Id(d.getId()).stream()
+                .anyMatch(
+                        a ->
+                                AppointmentStatus.PLANNED.contains(a.getStatus())
+                                        && a.getEndTime() != null
+                                        && a.getEndTime().isAfter(now));
     }
 
     static String stepLabel(FunnelStep s, boolean mandate, String caseType) {
@@ -773,6 +798,13 @@ public class ClientSpaceService {
         List<Long> uploaded =
                 media.uploadedPhotoIds(List.of(a.getId())).getOrDefault(a.getId(), List.of());
         PublicAnnonceResponse p = PublicAnnonceResponse.from(a, uploaded);
+        boolean published = PublicLeadService.isPubliclyVisible(a);
+        // Le portail ne sert plus les photos importées d'une annonce retirée.
+        String photo =
+                p.photos().stream()
+                        .filter(u -> published || !u.startsWith("/api/"))
+                        .findFirst()
+                        .orElse(null);
         return new Listing(
                 a.getId(),
                 a.getTitle(),
@@ -781,8 +813,8 @@ public class ClientSpaceService {
                 a.getCurrency(),
                 a.getSurface(),
                 a.getType() == null ? null : a.getType().name(),
-                p.photos().isEmpty() ? null : p.photos().get(0),
-                PublicLeadService.isPubliclyVisible(a));
+                photo,
+                published);
     }
 
     private List<Recommendation> recommendations(Dossier d, Annonce own) {

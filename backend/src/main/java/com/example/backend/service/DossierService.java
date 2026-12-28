@@ -58,6 +58,9 @@ public class DossierService {
     private final com.example.backend.brain.BrainClientService brainClientService;
     private final LocaleDetectionService localeDetectionService;
 
+    public static final String LOSS_REASON_REQUIRED =
+            "Indiquez pourquoi le dossier est perdu (lossReason).";
+
     public static final String SALE_DETAILS_REQUIRED =
             "Indiquez le prix final et la date de conclusion : « Gagné » se fait depuis la page du"
                     + " dossier (API : POST /api/v1/dossiers/{id}/sale).";
@@ -421,7 +424,8 @@ public class DossierService {
     /**
      * « Gagné » d'un acheteur ou d'un locataire demande le prix et la date : il passe par {@code
      * POST /dossiers/{id}/sale}. À appeler par toute entrée qui reçoit un statut choisi par un
-     * membre ; un passage impossible garde son refus habituel.
+     * membre ; un passage impossible garde son refus habituel. « Perdu » demande sa raison quand
+     * l'agence en propose, comme à l'écran.
      */
     @Transactional(readOnly = true)
     public void refuseWonWithoutSale(Long id, DossierStatusPatchRequest request) {
@@ -430,6 +434,30 @@ public class DossierService {
                 request.getStatusCode() != null && !request.getStatusCode().isBlank()
                         ? DossierStatusCodes.normalize(request.getStatusCode())
                         : DossierStatusCodes.toCode(request.getStatus()));
+        if (request.getLossReason() == null || request.getLossReason().isBlank()) {
+            refuseLostWithoutReason(
+                    id,
+                    request.getStatusCode() != null && !request.getStatusCode().isBlank()
+                            ? DossierStatusCodes.normalize(request.getStatusCode())
+                            : DossierStatusCodes.toCode(request.getStatus()));
+        }
+    }
+
+    private void refuseLostWithoutReason(Long id, String target) {
+        if (target == null) {
+            return;
+        }
+        boolean reasonExpected =
+                transitions(id).transitions().stream()
+                        .filter(o -> target.equals(o.statusCode()))
+                        .anyMatch(
+                                o ->
+                                        "LOST".equals(String.valueOf(o.stage()))
+                                                && !o.reasons().isEmpty());
+        if (reasonExpected) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, LOSS_REASON_REQUIRED);
+        }
     }
 
     private void refuseWonWithoutSale(Long id, String targetCode) {
@@ -754,6 +782,7 @@ public class DossierService {
 
                 String targetCode = DossierStatusCodes.toCode(request.getStatus());
                 refuseWonWithoutSale(id, targetCode);
+                refuseLostWithoutReason(id, targetCode);
                 refuseWithoutApproval(dossier, targetCode);
                 applyTransition(
                         dossier,

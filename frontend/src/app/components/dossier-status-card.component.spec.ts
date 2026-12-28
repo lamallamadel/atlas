@@ -66,6 +66,15 @@ describe('DossierStatusCardComponent', () => {
     expect(text(el)).toContain('nécessite un rendez-vous planifié');
   });
 
+  it('« Perdue » annonce les rendez-vous qui seront annulés', () => {
+    const fixture = create();
+    fixture.componentRef.setInput('upcoming', 2);
+    const el: HTMLElement = fixture.nativeElement;
+    [...el.querySelectorAll('button')].find(b => b.textContent!.includes('Marquer perdue'))!.click();
+    fixture.detectChanges();
+    expect(text(el)).toContain('Ses 2 rendez-vous à venir seront annulés');
+  });
+
   it('dessine la ligne des étapes : faites, en cours, permises (boutons), à venir ; « Perdue » à part', () => {
     const el: HTMLElement = create().nativeElement;
     expect(el.querySelector('ds-card')).toBeNull();

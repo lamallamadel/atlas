@@ -162,6 +162,8 @@ export interface VisitBooking {
   /** Numéro masqué. */
   phone: string;
   cancellable: boolean;
+  /** L'agence peut envoyer la confirmation (WhatsApp ou e-mail relié). */
+  confirmation: boolean;
 }
 
 export interface VisitBookingRequest {

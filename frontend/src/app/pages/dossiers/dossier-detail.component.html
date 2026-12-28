@@ -22,7 +22,7 @@
       }
     </div>
     @if (dossier) {
-      <app-dossier-status-card [dossier]="dossier" [label]="statusLabel" [open]="closing" (changed)="onStatusChanged($event)"></app-dossier-status-card>
+      <app-dossier-status-card [dossier]="dossier" [label]="statusLabel" [open]="closing" [upcoming]="upcomingAppointments.length" (changed)="onStatusChanged($event)"></app-dossier-status-card>
     }
   </div>
 
@@ -113,6 +113,13 @@
               @switch (exchangeView) {
                 @case ('whatsapp') {
                   <div class="wa">
+                    @if (spaceReceived; as n) {
+                      <p class="dd-notice wa-notice" data-testid="dd-space-messages">
+                        <ds-icon name="inbox" [size]="16"></ds-icon>
+                        <span>{{ n === 1 ? '1 message du client' : n + ' messages du client' }} dans son espace.</span>
+                        <ds-button variant="ghost" size="sm" (dsClick)="selectTab('espace')">Lire et répondre</ds-button>
+                      </p>
+                    }
                     <div class="wa-head">
                       <span class="wa-avatar" aria-hidden="true">{{ initials(dossier.leadName || dossier.leadPhone) }}</span>
                       <div class="wa-who">
@@ -151,18 +158,18 @@
                     </div>
                     @if (loadingMessages) {
                       <ds-skeleton variant="rect" width="100%" height="160px" [animate]="true"></ds-skeleton>
-                    } @else if (messages.length === 0) {
+                    } @else if (exchanges.length === 0) {
                       <ds-empty-state icon="inbox" title="Aucun message"
                         description="Les messages reçus et envoyés sur tous les canaux (WhatsApp, SMS, e-mail) apparaîtront ici."></ds-empty-state>
                     } @else {
                       <ul class="dd-list" data-testid="dd-messages">
-                        @for (m of messages; track m.id) {
-                          <li class="dd-msg" [class.dd-msg--in]="m.direction === 'INBOUND'">
+                        @for (m of exchanges; track m.id) {
+                          <li class="dd-msg" [class.dd-msg--in]="m.inbound">
                             <div class="dd-msg__meta">
-                              <ds-badge [status]="m.direction === 'INBOUND' ? 'info' : 'neutral'" size="sm" [showDot]="false">
-                                {{ m.direction === 'INBOUND' ? 'Reçu' : 'Envoyé' }} · {{ getChannelLabel(m.channel) }}
+                              <ds-badge [status]="m.inbound ? 'info' : 'neutral'" size="sm" [showDot]="false">
+                                {{ m.inbound ? 'Reçu' : 'Envoyé' }} · {{ m.channelLabel }}
                               </ds-badge>
-                              <span class="dd-muted">{{ formatMessageTimestamp(m.timestamp || m.createdAt) }}</span>
+                              <span class="dd-muted">{{ formatMessageTimestamp(m.at) }}</span>
                             </div>
                             <p class="dd-msg__body">{{ m.content }}</p>
                           </li>

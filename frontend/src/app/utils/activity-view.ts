@@ -48,12 +48,28 @@ const dateFr = (iso: string) => {
     : `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${time(iso)}`;
 };
 
+/** Codes d'échec d'envoi (`OutboundJobWorker` et ses fournisseurs), dits à l'agent. */
+const FAILURES: Record<string, string> = {
+  CONFIG_ERROR: 'L’agence n’a pas encore relié ce canal (Paramètres → Intégrations).',
+  NO_PROVIDER: 'L’agence n’a pas encore relié ce canal (Paramètres → Intégrations).',
+  INVALID_PROVIDER: 'L’agence n’a pas encore relié ce canal (Paramètres → Intégrations).',
+  PROVIDER_DISABLED: 'Ce canal est désactivé dans les paramètres de l’agence.',
+  AUTH_FAILED: 'Le fournisseur refuse les identifiants de l’agence.',
+  INVALID_EMAIL: 'L’adresse e-mail du client n’est pas valable.',
+  MESSAGE_QUOTA_EXCEEDED: 'Le quota de messages de l’agence est atteint.',
+  QUOTA_EXCEEDED: 'Le quota de messages de l’agence est atteint.',
+  SESSION_EXPIRED: 'Plus de 24 h depuis le dernier message du client : envoyez un modèle.',
+  MEDIA_UNAVAILABLE: 'La pièce jointe n’est plus disponible.',
+  ORG_SUSPENDED: 'Les envois de l’agence sont suspendus.',
+};
+const failure = (code: string) => FAILURES[code.trim()] ?? 'Le message n’est pas parti : réessayez ou appelez le client.';
+
 /** Textes écrits en anglais par le serveur : [forme reconnue, titre (facultatif), détail]. */
 const RULES: [RegExp, (m: RegExpMatchArray) => { title?: string; text: string }][] = [
   [/^Status changed from null to/, () => ({ title: 'Dossier créé', text: '' })],
   [/^Status changed from (\w+) to (\w+)(?:: ([\s\S]+))?$/, m => ({ title: `Étape : ${status(m[1])} → ${status(m[2])}`, text: m[3] ?? '' })],
   [/^Outbound (\w+) message sent to (.+)$/, m => ({ title: `Message ${channel(m[1])} envoyé`, text: `À ${m[2]}` })],
-  [/^Outbound (\w+) message failed: (.+)$/, m => ({ title: `Message ${channel(m[1])} non envoyé`, text: `Raison : ${m[2]}` })],
+  [/^Outbound (\w+) message failed: (.+)$/, m => ({ title: `Message ${channel(m[1])} non envoyé`, text: failure(m[2]) })],
   [/^Appointment scheduled for (\S+)(?: at ([\s\S]+))?$/, m => ({ text: `${dateFr(m[1])}${m[2] ? `, ${m[2]}` : ''}` })],
   [/^Appointment completed at ([\s\S]+)$/, m => ({ text: m[1] === 'location not specified' ? '' : m[1] })],
   [/^Reminder strategy changed to (\w+)$/, () => ({ title: 'Rappels du rendez-vous modifiés', text: '' })],

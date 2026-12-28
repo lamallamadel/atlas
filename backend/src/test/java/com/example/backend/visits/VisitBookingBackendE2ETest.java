@@ -591,6 +591,27 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void theCityIsWrittenOnce_andNoConfirmationIsPromisedWithoutAChannel() {
+        open();
+        member("agent-a");
+        Annonce a = annonce("agent-a");
+        orgScope.run(
+                ORG,
+                () -> {
+                    Annonce x = annonces.findById(a.getId()).orElseThrow();
+                    x.setAddress("Malabata, Tanger");
+                    annonces.save(x);
+                });
+        var v = visits.book(a.getId(), request(at(1, 10), "0611223399"), null, null, NOW);
+        assertThat(v.address()).isEqualTo("Malabata");
+        assertThat(v.city()).isEqualTo("Tanger");
+        assertThat(v.confirmation()).isFalse();
+
+        whatsApp();
+        assertThat(visits.get(v.token()).confirmation()).isTrue();
+    }
+
+    @Test
     void ownerListingsAreNotBookableOnline() {
         OrganizationEntity owner = new OrganizationEntity();
         owner.setOrgId("OWN-visites");

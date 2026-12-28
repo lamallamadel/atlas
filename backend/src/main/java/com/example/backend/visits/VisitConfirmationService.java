@@ -7,6 +7,7 @@ import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.EmailProviderConfigRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.NotificationService;
@@ -50,6 +51,7 @@ public class VisitConfirmationService {
     private final AnnonceRepository annonces;
     private final OrganizationRepository organizations;
     private final WhatsAppProviderConfigRepository whatsAppConfigs;
+    private final EmailProviderConfigRepository emailConfigs;
     private final OutboundMessageService outbound;
     private final com.example.backend.branding.AgencyEmailLayout emailLayout;
     private final NotificationService notifications;
@@ -63,6 +65,7 @@ public class VisitConfirmationService {
             AnnonceRepository annonces,
             OrganizationRepository organizations,
             WhatsAppProviderConfigRepository whatsAppConfigs,
+            EmailProviderConfigRepository emailConfigs,
             OutboundMessageService outbound,
             NotificationService notifications,
             OrgScope orgScope,
@@ -74,6 +77,7 @@ public class VisitConfirmationService {
         this.annonces = annonces;
         this.organizations = organizations;
         this.whatsAppConfigs = whatsAppConfigs;
+        this.emailConfigs = emailConfigs;
         this.outbound = outbound;
         this.emailLayout = emailLayout;
         this.notifications = notifications;
@@ -225,6 +229,18 @@ public class VisitConfirmationService {
                                             + ". Le créneau est de nouveau libre.",
                                     "/pro/dossiers/" + b.getDossierId());
                         });
+    }
+
+    /** L'agence peut envoyer la confirmation à ce visiteur : sinon, ne rien lui promettre. */
+    boolean canConfirm(VisitBookingEntity b, String email) {
+        if (b.getPhone() != null && whatsAppReady(b.getOrgId())) {
+            return true;
+        }
+        return email != null
+                && emailConfigs
+                        .findByOrgId(b.getOrgId())
+                        .map(c -> Boolean.TRUE.equals(c.getEnabled()))
+                        .orElse(false);
     }
 
     private boolean whatsAppReady(String orgId) {

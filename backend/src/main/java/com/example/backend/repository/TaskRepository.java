@@ -31,4 +31,9 @@ public interface TaskRepository
                     + "ORDER BY t.dueDate ASC")
     List<TaskEntity> findAllOverdueTasksForOrg(
             @Param("orgId") String orgId, @Param("currentDate") LocalDateTime currentDate);
+
+    List<TaskEntity> findByOrgIdAndDossierIdAndStatusIn(
+            String orgId,
+            Long dossierId,
+            java.util.Collection<com.example.backend.entity.enums.TaskStatus> statuses);
 }

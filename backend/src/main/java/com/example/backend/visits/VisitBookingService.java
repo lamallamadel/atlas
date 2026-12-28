@@ -88,7 +88,11 @@ public class VisitBookingService {
     public record BookingRequest(
             String start, String name, String phone, String email, Boolean consent, String lang) {}
 
-    /** Ce que le visiteur voit de sa réservation (lien personnel). */
+    /**
+     * Ce que le visiteur voit de sa réservation (lien personnel).
+     *
+     * @param confirmation l'agence peut lui envoyer une confirmation (WhatsApp ou e-mail relié)
+     */
     public record BookingView(
             String token,
             String status,
@@ -100,7 +104,8 @@ public class VisitBookingService {
             String address,
             String agency,
             String phone,
-            boolean cancellable) {}
+            boolean cancellable,
+            boolean confirmation) {}
 
     /** Visite réservée et validée : la confirmation part après validation. */
     public record VisitBookedEvent(Long bookingId, String orgId) {}
@@ -128,6 +133,7 @@ public class VisitBookingService {
     private final TeamDirectoryService teamDirectory;
     private final EntitlementService entitlements;
     private final OrgScope orgScope;
+    private final VisitConfirmationService confirmations;
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -145,6 +151,7 @@ public class VisitBookingService {
             TeamDirectoryService teamDirectory,
             EntitlementService entitlements,
             OrgScope orgScope,
+            VisitConfirmationService confirmations,
             ApplicationEventPublisher events,
             @Value("${atlas.visits.zone:Africa/Casablanca}") String zone) {
         this.publicLeads = publicLeads;
@@ -159,6 +166,7 @@ public class VisitBookingService {
         this.teamDirectory = teamDirectory;
         this.entitlements = entitlements;
         this.orgScope = orgScope;
+        this.confirmations = confirmations;
         this.events = events;
         this.clock = Clock.system(ZoneId.of(zone));
     }
@@ -547,10 +555,15 @@ public class VisitBookingService {
                 b.getAnnonceId(),
                 annonce == null ? null : annonce.getTitle(),
                 annonce == null ? null : annonce.getCity(),
-                annonce == null || !"BOOKED".equals(status) ? null : annonce.getAddress(),
+                annonce == null || !"BOOKED".equals(status) ? null : street(annonce),
                 org == null ? null : org.getDisplayName(),
                 PhoneNumbers.mask(b.getPhone()),
-                "BOOKED".equals(status));
+                "BOOKED".equals(status),
+                confirmations.canConfirm(
+                        b,
+                        dossiers.findById(b.getDossierId())
+                                .map(Dossier::getLeadEmail)
+                                .orElse(null)));
     }
 
     /** BOOKED, CANCELLED (par le visiteur ou l'agence) ou PAST. */
@@ -569,10 +582,29 @@ public class VisitBookingService {
         return b.getStartTime().isAfter(now) ? VisitBookingEntity.BOOKED : "PAST";
     }
 
+    /** Adresse sans la ville quand elle la répète (« Malabata, Tanger ») ; null si vide. */
+    static String street(Annonce annonce) {
+        if (annonce.getAddress() == null || annonce.getAddress().isBlank()) {
+            return null;
+        }
+        String address = annonce.getAddress().trim();
+        String city = annonce.getCity() == null ? "" : annonce.getCity().trim();
+        if (city.isEmpty()) {
+            return address;
+        }
+        if (address.equalsIgnoreCase(city)) {
+            return null;
+        }
+        int cut = address.lastIndexOf(',');
+        return cut > 0 && address.substring(cut + 1).trim().equalsIgnoreCase(city)
+                ? address.substring(0, cut).trim()
+                : address;
+    }
+
     static String location(Annonce annonce) {
         List<String> parts = new ArrayList<>();
-        if (annonce.getAddress() != null && !annonce.getAddress().isBlank()) {
-            parts.add(annonce.getAddress().trim());
+        if (street(annonce) != null) {
+            parts.add(street(annonce));
         }
         if (annonce.getCity() != null && !annonce.getCity().isBlank()) {
             parts.add(annonce.getCity().trim());

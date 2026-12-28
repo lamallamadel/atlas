@@ -31,6 +31,7 @@ import {
   ClientSpaceAccess,
 } from '../../../services/client-space-api.service';
 import { ACCOUNT_BADGE, ACCOUNT_KIND, ACCOUNT_STATUS } from '../../../utils/people-view';
+import { isOpenSlot } from '../../../utils/agenda';
 import { serverMessage } from '../../../components/annonce-publication-panel.component';
 import { ConversationThreadComponent } from '../../owner/conversation-thread.component';
 import { addMinutes, localInputValue } from '../../owner/owner-visit-dialog.component';
@@ -277,9 +278,13 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
             @case ('rendez-vous') {
               <div class="cs-grid">
                 <ds-card class="cs-col" [pad]="true" elevation="xs">
+                  @if (s.progress.stage === 'LOST') {
+                    <h2 class="cs-card-title">Demander un rendez-vous</h2>
+                    <p class="cs-muted">Votre dossier est clôturé. Pour reprendre votre projet, écrivez à votre conseiller.</p>
+                  } @else {
                   <form class="cs-stack" #rf="ngForm" (ngSubmit)="requestAppointment(rf)">
                     <h2 class="cs-card-title">Demander un rendez-vous</h2>
-                    <p class="cs-muted">Proposez un créneau : votre conseiller le confirme ou vous en propose un autre.</p>
+                    <p class="cs-muted">Proposez un créneau : votre conseiller le confirme ou vous en propose un autre. Du lundi au samedi, de 9 h à 19 h, dans les 3 prochains mois.</p>
                     <div class="cs-row">
                       <ds-input label="Date et heure" type="datetime-local" name="start" [(ngModel)]="draft.start" required></ds-input>
                       <ds-input label="Durée (minutes)" type="number" name="minutes" [(ngModel)]="draft.minutes" required></ds-input>
@@ -290,6 +295,7 @@ const USE_LABELS: Record<string, { label: string; description: string }> = {
                       <ds-button variant="marine" size="md" nativeType="submit" [loading]="busy() === 'request'" [disabled]="!!busy() || !draft.start">Envoyer la demande</ds-button>
                     </div>
                   </form>
+                  }
                 </ds-card>
                 <ds-card class="cs-col cs-col--side" [pad]="true" elevation="xs">
                   <h2 class="cs-card-title">Vos demandes</h2>
@@ -521,6 +527,7 @@ export class ClientSpaceComponent implements OnInit {
     if (tab) this.tab.set(tab);
     const start = new Date();
     start.setDate(start.getDate() + 2);
+    if (start.getDay() === 0) start.setDate(start.getDate() + 1);
     start.setHours(10, 0, 0, 0);
     this.draft.start = localInputValue(start);
     this.api.view(this.access).subscribe({
@@ -563,8 +570,12 @@ export class ClientSpaceComponent implements OnInit {
 
   requestAppointment(form: NgForm): void {
     const minutes = Number(this.draft.minutes);
-    if (!this.draft.start || !(minutes >= 15 && minutes <= 480)) {
-      this.toast.error('Indiquez une date et une durée entre 15 et 480 minutes.');
+    if (!this.draft.start || !(minutes >= 15 && minutes <= 240)) {
+      this.toast.error('Indiquez une date et une durée entre 15 et 240 minutes.');
+      return;
+    }
+    if (!isOpenSlot(this.draft.start, minutes)) {
+      this.toast.error('Choisissez un jour du lundi au samedi, entre 9 h et 19 h, dans les 3 prochains mois.');
       return;
     }
     this.run(

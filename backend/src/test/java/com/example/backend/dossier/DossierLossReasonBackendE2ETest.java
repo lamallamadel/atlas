@@ -75,7 +75,7 @@ class DossierLossReasonBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void reasonStaysOptionalThroughTheApi() throws Exception {
+    void lostWithoutAReasonIsRefused_likeOnScreen() throws Exception {
         long id = lead();
         mockMvc.perform(
                         patch("/api/v1/dossiers/" + id + "/status")
@@ -83,6 +83,18 @@ class DossierLossReasonBackendE2ETest extends BaseBackendE2ETest {
                                 .with(asUser(ORG, "agent-loss", "AGENT"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"statusCode\":\"CRM_CLOSED_LOST\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        post("/api/v1/dossiers/bulk-assign")
+                                .header(TENANT_HEADER, ORG)
+                                .with(asUser(ORG, "agent-loss", "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"ids\":[" + id + "],\"status\":\"LOST\"}"))
+                .andExpect(jsonPath("$.successCount").value(0));
+        mockMvc.perform(
+                        get("/api/v1/dossiers/" + id)
+                                .header(TENANT_HEADER, ORG)
+                                .with(asUser(ORG, "agent-loss", "AGENT")))
+                .andExpect(jsonPath("$.statusCode").value("CRM_NEW"));
     }
 }
