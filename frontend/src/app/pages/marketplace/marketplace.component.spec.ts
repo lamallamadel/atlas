@@ -227,11 +227,16 @@ describe('MarketplaceComponent', () => {
     expect(api.endMandate).not.toHaveBeenCalled();
     const panel = child(MarketplaceMandateComponent);
     panel.endReason.set('DEAL_CLOSED_AGENCY');
-    api.endMandate.mockReturnValue(of(mandate(9, { status: 'MANDATE_COMPLETED', owner: null, endReason: 'DEAL_CLOSED_AGENCY', endedBy: 'AGENCY', endedAt: '2026-12-17T10:00:00' })));
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    panel.end();
+    expect(api.endMandate).not.toHaveBeenCalled();
+    expect(go).toHaveBeenCalledWith(['/pro/dossiers', 40], { queryParams: { conclure: 'gagne' } });
+    panel.endReason.set('WITHDRAWN_AGENCY');
+    api.endMandate.mockReturnValue(of(mandate(9, { status: 'MANDATE_TERMINATED', owner: null, endReason: 'WITHDRAWN_AGENCY', endedBy: 'AGENCY', endedAt: '2026-12-17T10:00:00' })));
     panel.end();
     fixture.detectChanges();
-    expect(api.endMandate).toHaveBeenCalledWith(9, 'DEAL_CLOSED_AGENCY');
-    expect(text()).toContain("Terminé par votre agence : transaction conclue par l'agence");
+    expect(api.endMandate).toHaveBeenCalledWith(9, 'WITHDRAWN_AGENCY');
+    expect(text()).toContain('Terminé par votre agence');
   });
 
   it('a mandate to sign shows the document and the paper option, not the offers', async () => {

@@ -57,6 +57,10 @@ public class AnnoncePublicationService {
     public static final String ATLAS_TEAM = "Équipe Atlas";
 
     /** Blocage posé par l'équipe Atlas : aucune dérogation de l'agence ne le lève. */
+    /** Signaux qu'un manager lève en agence, et la modération pour un particulier. */
+    public static final java.util.Set<String> TRUST_BLOCKERS =
+            java.util.Set.of("DUPLICATE_CERTAIN", "FRAUD_SUSPECTED");
+
     public static final String PLATFORM_HOLD = "PLATFORM_HOLD";
 
     static final String DUPLICATE_CERTAIN = "DOUBLON_CERTAIN";
@@ -267,6 +271,24 @@ public class AnnoncePublicationService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "NOTHING_TO_OVERRIDE: aucun doublon ni fraude signalé.");
         }
+        recordReview(annonce, reason);
+    }
+
+    /** Doublon certain ou fraude, pas encore validé par quelqu'un. */
+    public boolean awaitsTrustReview(Annonce annonce) {
+        return !trustOverridden(annonce)
+                && (DUPLICATE_CERTAIN.equals(annonce.getDuplicateStatut())
+                        || FRAUD_CONFIRMED.equals(annonce.getFraudStatut()));
+    }
+
+    /** L'équipe Atlas a relu l'annonce d'un particulier : sa validation vaut pour ces signaux. */
+    public void reviewedByModeration(Annonce annonce) {
+        if (awaitsTrustReview(annonce)) {
+            recordReview(annonce, "Validée par la modération d'Atlas");
+        }
+    }
+
+    private static void recordReview(Annonce annonce, String reason) {
         Map<String, Object> override = new LinkedHashMap<>();
         override.put("duplicateOfId", annonce.getDuplicateOfId());
         override.put("duplicateStatut", annonce.getDuplicateStatut());

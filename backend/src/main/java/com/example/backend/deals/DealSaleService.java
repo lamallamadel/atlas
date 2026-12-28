@@ -5,12 +5,16 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.AppointmentEntity;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.MandateEntity;
+import com.example.backend.entity.MandateOfferEntity;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.MandateOfferRepository;
+import com.example.backend.repository.MandateRepository;
 import com.example.backend.service.AnnoncePublicationService;
 import com.example.backend.service.AnnonceService;
 import com.example.backend.service.AppointmentService;
@@ -72,9 +76,13 @@ public class DealSaleService {
             boolean rental,
             Long suggestedAnnonceId,
             List<ListingOption> listings,
-            List<UpcomingVisit> upcoming) {}
+            List<UpcomingVisit> upcoming,
+            /** Offre acceptée par le propriétaire (mandat), proposée comme prix final. */
+            BigDecimal suggestedPrice) {}
 
     private final DossierRepository dossiers;
+    private final MandateRepository mandates;
+    private final MandateOfferRepository offers;
     private final OpportunityRepository opportunities;
     private final AnnonceRepository annonces;
     private final AnnonceDossierMatchRepository matches;
@@ -87,6 +95,8 @@ public class DealSaleService {
 
     public DealSaleService(
             DossierRepository dossiers,
+            MandateRepository mandates,
+            MandateOfferRepository offers,
             OpportunityRepository opportunities,
             AnnonceRepository annonces,
             AnnonceDossierMatchRepository matches,
@@ -97,6 +107,8 @@ public class DealSaleService {
             ObjectProvider<StatusChangeApprovalService> approvals,
             EntityManager em) {
         this.dossiers = dossiers;
+        this.mandates = mandates;
+        this.offers = offers;
         this.opportunities = opportunities;
         this.annonces = annonces;
         this.matches = matches;
@@ -110,7 +122,9 @@ public class DealSaleService {
 
     @Transactional(readOnly = true)
     public SaleForm form(Long dossierId) {
-        Dossier d = requireBuyer(dossierId);
+        Dossier d = requireSale(dossierId);
+        boolean mandate = DossierWorkflowCatalog.isMandate(d.getCaseType());
+        List<Long> entrusted = mandate ? entrustedListings(d) : List.of();
         List<AnnonceDossierMatch> proposed =
                 matches.findByOrgIdAndDossierIdOrderByScoreDescIdAsc(org(), dossierId).stream()
                         .filter(m -> !"DISMISSED".equals(m.getStatus()))
@@ -123,6 +137,7 @@ public class DealSaleService {
                         .orElse(null);
         Set<Long> ids = new LinkedHashSet<>();
         ids.add(visited);
+        ids.addAll(entrusted);
         ids.add(d.getAnnonceId());
         proposed.stream().map(AnnonceDossierMatch::getAnnonceId).forEach(ids::add);
         List<ListingOption> listings =
@@ -142,21 +157,65 @@ public class DealSaleService {
                                                 a.getCurrency(),
                                                 status(a) == AnnonceStatus.PUBLISHED))
                         .toList();
-        Long suggested = visited != null ? visited : d.getAnnonceId();
+        Long suggested =
+                mandate && !entrusted.isEmpty()
+                        ? entrusted.get(0)
+                        : visited != null ? visited : d.getAnnonceId();
         return new SaleForm(
-                "CRM_LEAD_RENT".equals(d.getCaseType()),
+                Set.of("CRM_LEAD_RENT", "CRM_MANDATE_RENT").contains(d.getCaseType()),
                 listings.stream().anyMatch(l -> l.id().equals(suggested)) ? suggested : null,
                 listings,
                 upcoming(dossierId).stream()
                         .map(a -> new UpcomingVisit(a.getId(), a.getStartTime(), a.getLocation()))
-                        .toList());
+                        .toList(),
+                mandate ? acceptedOffer(d) : null);
+    }
+
+    private Optional<MandateEntity> mandateOf(Dossier d) {
+        return mandates.findByDossierId(d.getId())
+                .filter(m -> org().equals(m.getAgencyOrgId()));
+    }
+
+    /** Annonces de l'agence pour le bien confié : du mandat Atlas, ou du bien saisi. */
+    private List<Long> entrustedListings(Dossier d) {
+        Long propertyId =
+                mandateOf(d)
+                        .map(MandateEntity::getPropertyId)
+                        .or(
+                                () ->
+                                        Optional.ofNullable(d.getOpportunityId())
+                                                .flatMap(opportunities::findById)
+                                                .map(OpportunityEntity::getPropertyId))
+                        .orElse(null);
+        if (propertyId == null) {
+            return List.of();
+        }
+        return annonces.findByPropertyIdOrderByIdAsc(propertyId).stream()
+                .filter(a -> org().equals(a.getOrgId()) && status(a) != AnnonceStatus.ARCHIVED)
+                .sorted(Comparator.comparing(a -> status(a) != AnnonceStatus.PUBLISHED))
+                .map(Annonce::getId)
+                .toList();
+    }
+
+    private BigDecimal acceptedOffer(Dossier d) {
+        return mandateOf(d)
+                .flatMap(
+                        m ->
+                                offers.findByMandateIdOrderByCreatedAtDesc(m.getId()).stream()
+                                        .filter(
+                                                o ->
+                                                        MandateOfferEntity.OFFER_ACCEPTED.equals(
+                                                                o.getStatus()))
+                                        .map(MandateOfferEntity::getAmount)
+                                        .findFirst())
+                .orElse(null);
     }
 
     /** Vide : l'affaire est conclue ; sinon la demande qui attend un manager. */
     @Transactional
     public Optional<StatusChangeApprovalService.RequestView> conclude(
             Long dossierId, SaleRequest in) {
-        Dossier d = requireBuyer(dossierId);
+        Dossier d = requireSale(dossierId);
         if (in.finalPrice() == null || in.finalPrice().signum() <= 0) {
             throw bad("Indiquez le prix final.");
         }
@@ -240,14 +299,15 @@ public class DealSaleService {
         return AnnonceStatus.normalize(a.getStatus());
     }
 
-    private Dossier requireBuyer(Long id) {
+    private Dossier requireSale(Long id) {
         Dossier d =
                 dossiers.findById(id)
                         .filter(x -> org().equals(x.getOrgId()))
                         .orElseThrow(() -> new EntityNotFoundException("Dossier introuvable"));
-        if (!DossierWorkflowCatalog.isBuyer(d.getCaseType())) {
+        if (!DossierWorkflowCatalog.concludesWithPrice(d.getCaseType())) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ce dossier n'est pas celui d'un acheteur ou locataire.");
+                    HttpStatus.CONFLICT,
+                    "Ce dossier ne se conclut pas par une vente ou une location.");
         }
         return d;
     }

@@ -322,11 +322,11 @@ class TransitionMatrixBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private static boolean isSale(Case c, DossierWorkflow w) {
-        return DossierWorkflowCatalog.isBuyer(c.caseType())
+        return DossierWorkflowCatalog.concludesWithPrice(c.caseType())
                 && w.state(c.to()).orElseThrow().stage() == DossierWorkflow.Stage.WON;
     }
 
-    /** Acheteur ou locataire : le statut seul est refusé, la vente avec prix et date le gagne. */
+    /** Acheteur, locataire ou mandat : le statut seul est refusé, prix et date le gagnent. */
     private void concludeSale(Case c, Dossier dossier, Map<String, Object> body, long historyBefore)
             throws Exception {
         String path = "/api/v1/dossiers/" + dossier.getId();

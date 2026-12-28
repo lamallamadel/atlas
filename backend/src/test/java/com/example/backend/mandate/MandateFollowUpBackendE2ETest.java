@@ -225,6 +225,71 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
                         .andExpect(status().isOk()));
     }
 
+    private Long dossierOf(Long mandateId) throws Exception {
+        return read(mockMvc.perform(agent(get("/api/v1/marketplace/mandates/" + mandateId), A)))
+                .get("dossierId")
+                .asLong();
+    }
+
+    /** L'affaire se conclut sur le dossier : prix et date, et le mandat se termine avec elle. */
+    private void conclude(Long mandateId, int price) throws Exception {
+        String dossier = "/api/v1/dossiers/" + dossierOf(mandateId);
+        for (String code : List.of("CRM_LISTED", "CRM_OFFER_RECEIVED", "CRM_COMPROMISE_SIGNED")) {
+            // Déjà passé pour une offre transmise par la bourse.
+            json(agent(patch(dossier + "/status"), A), Map.of("statusCode", code));
+        }
+        json(
+                        agent(post(dossier + "/sale"), A),
+                        Map.of(
+                                "finalPrice",
+                                price,
+                                "closedOn",
+                                java.time.LocalDate.now().toString()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void anOfferBeforeTheListing_movesTheDossier_andTheDealClosesEverything() throws Exception {
+        Long mandateId = accept(propose(openRequest(), A)).get("id").asLong();
+        mockMvc.perform(agent(post("/api/v1/marketplace/mandates/" + mandateId + "/signed"), A))
+                .andExpect(status().isOk());
+        Long dossierId = dossierOf(mandateId);
+        assertThat(dossiers.findById(dossierId).orElseThrow().getStatusCode())
+                .isEqualTo("CRM_MANDATE_SIGNED");
+
+        long accepted = submitOffer(mandateId, 1390000, "Couple");
+        assertThat(dossiers.findById(dossierId).orElseThrow().getStatusCode())
+                .isEqualTo("CRM_OFFER_RECEIVED");
+        json(owner(post(decisionUrl(mandateId, accepted))), Map.of("decision", "ACCEPT"))
+                .andExpect(status().isOk());
+        submitOffer(mandateId, 1350000, "Investisseur");
+
+        json(
+                        agent(patch("/api/v1/dossiers/" + dossierId + "/status"), A),
+                        Map.of("statusCode", "CRM_COMPROMISE_SIGNED"))
+                .andExpect(status().isOk());
+        json(
+                        agent(patch("/api/v1/dossiers/" + dossierId + "/status"), A),
+                        Map.of("statusCode", "CRM_CLOSED_WON"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(agent(get("/api/v1/dossiers/" + dossierId + "/sale"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestedPrice").value(1390000.0));
+        mockMvc.perform(agent(get("/api/v1/dossiers/" + dossierId + "/sale"), B))
+                .andExpect(status().isNotFound());
+
+        conclude(mandateId, 1390000);
+        mockMvc.perform(owner(get("/api/v1/owner/mandates/" + mandateId)))
+                .andExpect(jsonPath("$.mandate.status").value("MANDATE_COMPLETED"))
+                .andExpect(jsonPath("$.offers[0].status").value("OFFER_WITHDRAWN"))
+                .andExpect(jsonPath("$.offers[1].status").value("OFFER_ACCEPTED"));
+
+        // La facture reprend le prix conclu : 2,5 % de 1 390 000 MAD, sans le ressaisir.
+        json(agent(post("/api/v1/dossiers/" + dossierId + "/fee-requests"), A), Map.of())
+                .andExpect(status().is2xxSuccessful())
+                .andExpect(jsonPath("$[0].totalHtCents").value(3475000));
+    }
+
     // ------------------------------------------------------------------ PC-1
 
     @Test
@@ -414,7 +479,9 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
         json(
                         agent(post("/api/v1/marketplace/mandates/" + mandateId + "/end"), A),
                         Map.of("reason", "DEAL_CLOSED_AGENCY"))
-                .andExpect(status().isOk())
+                .andExpect(status().isConflict());
+        conclude(mandateId, 1400000);
+        mockMvc.perform(agent(get("/api/v1/marketplace/mandates/" + mandateId), A))
                 .andExpect(jsonPath("$.status").value("MANDATE_COMPLETED"))
                 .andExpect(jsonPath("$.endReason").value("DEAL_CLOSED_AGENCY"));
 
@@ -720,10 +787,7 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
         Long mandateId = accept(propose(id, A)).get("id").asLong();
         mockMvc.perform(agent(post("/api/v1/marketplace/mandates/" + mandateId + "/signed"), A))
                 .andExpect(status().isOk());
-        json(
-                        agent(post("/api/v1/marketplace/mandates/" + mandateId + "/end"), A),
-                        Map.of("reason", "DEAL_CLOSED_AGENCY"))
-                .andExpect(status().isOk());
+        conclude(mandateId, 1400000);
         json(
                         owner(post("/api/v1/owner/mandates/" + mandateId + "/review")),
                         Map.of("rating", 4, "comment", "Sérieux."))

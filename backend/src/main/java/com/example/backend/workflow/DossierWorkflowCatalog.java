@@ -168,6 +168,15 @@ public final class DossierWorkflowCatalog {
         return type.startsWith("CRM_LEAD") && !B2B_CASE_TYPE.equals(type);
     }
 
+    public static boolean isMandate(String caseType) {
+        return MANDATE_CASE_TYPES.contains(DossierStatusCodes.effectiveCaseType(caseType));
+    }
+
+    /** « Gagné » demande le prix final et la date : acheteur, locataire, vendeur ou bailleur. */
+    public static boolean concludesWithPrice(String caseType) {
+        return isBuyer(caseType) || isMandate(caseType);
+    }
+
     public static Optional<DossierWorkflow> systemWorkflow(String caseType) {
         if (caseType == null || !SYSTEM_CASE_TYPES.contains(caseType)) {
             return Optional.empty();

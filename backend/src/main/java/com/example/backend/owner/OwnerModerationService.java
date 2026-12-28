@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.hibernate.Session;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,6 +36,8 @@ public class OwnerModerationService {
     private final AnnonceMediaService mediaService;
     private final AuditEventService audit;
     private final AnnoncePublicationService publicationService;
+    private final ApplicationEventPublisher events;
+    private final String publicBaseUrl;
 
     public OwnerModerationService(
             EntityManager entityManager,
@@ -42,7 +46,9 @@ public class OwnerModerationService {
             com.example.backend.service.AnnonceService annonceService,
             AnnonceMediaService mediaService,
             AuditEventService audit,
-            AnnoncePublicationService publicationService) {
+            AnnoncePublicationService publicationService,
+            ApplicationEventPublisher events,
+            @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl) {
         this.entityManager = entityManager;
         this.annonces = annonces;
         this.organizations = organizations;
@@ -50,6 +56,8 @@ public class OwnerModerationService {
         this.mediaService = mediaService;
         this.audit = audit;
         this.publicationService = publicationService;
+        this.events = events;
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     public record PendingAnnonce(
@@ -92,6 +100,7 @@ public class OwnerModerationService {
         Annonce annonce = requirePending(annonceId);
         // Suspendue après un signalement (SF-26) : la validation lève aussi ce blocage.
         publicationService.release(annonce);
+        publicationService.reviewedByModeration(annonce);
         // Mêmes règles que toute publication (qualité, quota, indexation de la recherche).
         withOrg(
                 annonce.getOrgId(),
@@ -100,6 +109,7 @@ public class OwnerModerationService {
                                 annonce.getId(), AnnoncePublicationService.T_PUBLISH, null, null));
         Annonce published = annonces.findById(annonceId).orElseThrow();
         decide(published, OwnerAnnonceService.MOD_APPROVED, note, "APPROVED");
+        tellOwner(published, "votre annonce est en ligne", "est en ligne.");
     }
 
     @Transactional
@@ -111,6 +121,7 @@ public class OwnerModerationService {
         }
         Annonce annonce = requirePending(annonceId);
         decide(annonce, OwnerAnnonceService.MOD_REJECTED, note, "REJECTED");
+        tellOwner(annonce, "votre annonce est à corriger", "est à corriger : " + note.trim());
     }
 
     /** Organisation du particulier qui a déposé l'annonce. */
@@ -134,6 +145,29 @@ public class OwnerModerationService {
                 TenantContext.setOrgId(previous);
             }
         }
+    }
+
+    /** Le propriétaire n'attend pas devant l'écran : la décision lui parvient par message. */
+    private void tellOwner(Annonce annonce, String subject, String decision) {
+        String phone =
+                organizations
+                        .findByOrgId(annonce.getOrgId())
+                        .map(o -> o.getOwnerPhone())
+                        .orElse(null);
+        if (phone == null || annonce.getPropertyId() == null) {
+            return;
+        }
+        events.publishEvent(
+                new PlatformAlert(
+                        PlatformAlert.Audience.OWNER,
+                        phone,
+                        null,
+                        "Votre annonce « " + annonce.getTitle() + " » " + decision,
+                        "Atlas : " + subject,
+                        "b" + annonce.getPropertyId(),
+                        publicBaseUrl + "/proprietaire/biens/" + annonce.getPropertyId(),
+                        true,
+                        false));
     }
 
     private void decide(Annonce annonce, String status, String note, String action) {

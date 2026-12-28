@@ -270,7 +270,8 @@ public class AssistantActions {
                                                 "Ce passage n'est pas permis depuis « "
                                                         + t.statusLabel()
                                                         + " ». Lis passages_possibles avec lire_dossier."));
-        if ("WON".equals(option.stage()) && DossierWorkflowCatalog.isBuyer(t.caseType())) {
+        if ("WON".equals(option.stage())
+                && DossierWorkflowCatalog.concludesWithPrice(t.caseType())) {
             throw new IllegalArgumentException(
                     "« "
                             + option.label()

@@ -81,9 +81,13 @@ interface Step { label: string; detail: string; state: 'done' | 'now' | 'todo' }
           @if (ending()) {
             <form class="mk-form" aria-label="Mettre fin au mandat" (ngSubmit)="end()">
               <ds-radio-group name="endReason" label="Pourquoi le mandat prend-il fin ?" [options]="endOptions" [(ngModel)]="endReason"></ds-radio-group>
-              <p class="mk-note"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>Le propriétaire est prévenu du motif et pourra noter votre agence. Le dossier est clos et vos annonces du bien quittent le portail.</span></p>
+              <p class="mk-note"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>@if (inDossier()) {
+                Avancez le dossier jusqu’à « Gagné » : le prix et la date y sont demandés, puis le mandat se termine et le propriétaire est prévenu.
+              } @else {
+                Le propriétaire est prévenu du motif et pourra noter votre agence. Le dossier est clos et vos annonces du bien quittent le portail.
+              }</span></p>
               <div class="mk-actions">
-                <ds-button appWriteAction variant="marine" nativeType="submit" [loading]="busy()" [disabled]="busy() || !endReason()">Mettre fin au mandat</ds-button>
+                <ds-button appWriteAction variant="marine" nativeType="submit" [loading]="busy()" [disabled]="busy() || !endReason()">{{ inDossier() ? 'Conclure dans le dossier' : 'Mettre fin au mandat' }}</ds-button>
                 <ds-button variant="ghost" [disabled]="busy()" (dsClick)="ending.set(false)">Annuler</ds-button>
               </div>
             </form>
@@ -263,9 +267,16 @@ export class MarketplaceMandateComponent {
     this.run(this.api.withdrawOffer(this.mandate().id, o.id), 'Offre retirée, le propriétaire est prévenu', 'Action impossible', list => this.offers.set(list));
   }
 
+  /** Transaction conclue : elle se note sur le dossier, avec son prix et sa date. */
+  readonly inDossier = computed(() => this.endReason() === 'DEAL_CLOSED_AGENCY' && !!this.mandate().dossierId);
+
   end(): void {
     const reason = this.endReason();
     if (!reason) return;
+    if (this.inDossier()) {
+      this.router.navigate(['/pro/dossiers', this.mandate().dossierId], { queryParams: { conclure: 'gagne' } });
+      return;
+    }
     this.run(this.api.endMandate(this.mandate().id, reason), 'Mandat terminé, le propriétaire est prévenu', 'Action impossible', m => {
       this.ending.set(false);
       this.updated.emit(m);

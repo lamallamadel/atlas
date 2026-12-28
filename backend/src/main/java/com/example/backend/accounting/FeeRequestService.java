@@ -116,13 +116,18 @@ public class FeeRequestService {
         if (req.salePriceCents() != null && req.salePriceCents() <= 0) {
             throw bad("SALE_PRICE_INVALID: prix final positif attendu.");
         }
+        // Laissé vide : le prix enregistré quand l'affaire a été conclue.
+        Long salePrice =
+                req.salePriceCents() != null || deals == null
+                        ? req.salePriceCents()
+                        : deals.salePriceCents(dossier);
         String orgId = TenantContext.getOrgId();
         MandateEntity mandate =
                 mandates.findByDossierId(dossierId)
                         .filter(m -> orgId != null && orgId.equals(m.getAgencyOrgId()))
                         .orElse(null);
         List<Share> shares = shares(req.shares(), dossier, mandate, req.billingPartyId());
-        long commission = commissionHt(mandate, req.salePriceCents());
+        long commission = commissionHt(mandate, salePrice);
 
         Set<String> taken = new HashSet<>();
         for (FeeInvoiceRequest existing : requests.findByDossierIdOrderByIdAsc(dossierId)) {
@@ -148,7 +153,7 @@ public class FeeRequestService {
             }
             boolean split = shares.size() > 1;
             r.setShare(share.payer(), split ? share.percent() : null);
-            r.setSalePriceCents(req.salePriceCents());
+            r.setSalePriceCents(salePrice);
             if (share.billingPartyId() != null) {
                 r.setBillingParty(parties.require(share.billingPartyId()));
             }

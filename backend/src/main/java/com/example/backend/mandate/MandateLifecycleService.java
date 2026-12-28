@@ -12,6 +12,7 @@ import com.example.backend.dto.PartiePrenanteRequest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MandateEntity;
+import com.example.backend.entity.MandateOfferEntity;
 import com.example.backend.entity.MandateProposalEntity;
 import com.example.backend.entity.MandateRequestEntity;
 import com.example.backend.entity.OrganizationEntity;
@@ -38,6 +39,7 @@ import com.example.backend.service.AnnoncePublicationService;
 import com.example.backend.service.AnnonceService;
 import com.example.backend.service.AuditEventService;
 import com.example.backend.service.DossierService;
+import com.example.backend.workflow.DossierWorkflowCatalog;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -563,6 +565,13 @@ public class MandateLifecycleService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "END_REASON_INVALID: motif de fin requis.");
         }
+        if (END_DEAL_CLOSED.equals(reason) && m.getDossierId() != null) {
+            // Le mandat se termine avec son dossier : sinon celui-ci resterait ouvert, sans prix.
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "DEAL_CLOSES_IN_DOSSIER: concluez l'affaire depuis la page du dossier : le prix"
+                            + " et la date y sont demandés, et le mandat se termine avec elle.");
+        }
         m.setEndedBy("AGENCY");
         boolean won = END_DEAL_CLOSED.equals(reason);
         end(m, won ? MandateEntity.MANDATE_COMPLETED : MandateEntity.MANDATE_TERMINATED, reason);
@@ -632,15 +641,26 @@ public class MandateLifecycleService {
         orgScope.run(
                 m.getAgencyOrgId(),
                 () -> {
-                    boolean allowed =
-                            dossierService.transitions(m.getDossierId()).transitions().stream()
-                                    .anyMatch(t -> target.equals(t.statusCode()));
-                    if (allowed) {
-                        DossierStatusPatchRequest patch = new DossierStatusPatchRequest();
-                        patch.setStatusCode(target);
-                        dossierService.patchStatus(m.getDossierId(), patch);
+                    // Une offre arrive avant l'annonce : le bien est déjà en commercialisation.
+                    if (DossierWorkflowCatalog.OFFER_RECEIVED.equals(target)
+                            && !allowed(m.getDossierId(), target)) {
+                        step(m.getDossierId(), LISTED);
                     }
+                    step(m.getDossierId(), target);
                 });
+    }
+
+    private boolean allowed(Long dossierId, String target) {
+        return dossierService.transitions(dossierId).transitions().stream()
+                .anyMatch(t -> target.equals(t.statusCode()));
+    }
+
+    private void step(Long dossierId, String target) {
+        if (allowed(dossierId, target)) {
+            DossierStatusPatchRequest patch = new DossierStatusPatchRequest();
+            patch.setStatusCode(target);
+            dossierService.patchStatus(dossierId, patch);
+        }
     }
 
     /**
@@ -883,6 +903,15 @@ public class MandateLifecycleService {
         m.setEndedAt(now);
         m.setUpdatedAt(now);
         mandates.save(m);
+        // Le propriétaire n'a plus d'offre à examiner.
+        offers.findByMandateIdOrderByCreatedAtDesc(m.getId()).stream()
+                .filter(o -> MandateOfferEntity.OFFER_PENDING.equals(o.getStatus()))
+                .forEach(
+                        o -> {
+                            o.setStatus(MandateOfferEntity.OFFER_WITHDRAWN);
+                            o.setUpdatedAt(now);
+                            offers.save(o);
+                        });
         suspendAgencyAnnonces(m);
         log.info("Mandat {} terminé : {} ({})", m.getId(), status, reason);
     }

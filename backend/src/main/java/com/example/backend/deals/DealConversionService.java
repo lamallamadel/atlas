@@ -572,6 +572,24 @@ public class DealConversionService {
                 : leads.findById(dossier.getLeadId()).map(LeadEntity::getContactId).orElse(null);
     }
 
+    /** Prix de la vente conclue, en centimes ; null pour une location (son prix est un loyer). */
+    @Transactional(readOnly = true)
+    public Long salePriceCents(Dossier dossier) {
+        if (dossier.getOpportunityId() == null
+                || String.valueOf(dossier.getCaseType()).contains("RENT")) {
+            return null;
+        }
+        return opportunities
+                .findById(dossier.getOpportunityId())
+                .map(OpportunityEntity::getFinalPrice)
+                .map(
+                        p ->
+                                p.movePointRight(2)
+                                        .setScale(0, java.math.RoundingMode.HALF_UP)
+                                        .longValueExact())
+                .orElse(null);
+    }
+
     /** Compte de celui qui paie : le vendeur ou bailleur d'un mandat, l'acheteur ou locataire. */
     @Transactional(readOnly = true)
     public Long accountOfPayer(Dossier dossier, String payer) {

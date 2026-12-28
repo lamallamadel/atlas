@@ -46,6 +46,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * routes propriétaire et Pro (PA-4).
  */
 @BackendE2ETest
+@org.springframework.test.context.event.RecordApplicationEvents
 class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String AGENCY = "agence-tanger";
@@ -54,6 +55,7 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
     };
 
     @Autowired private PlatformJournal journal;
+    @Autowired private org.springframework.test.context.event.ApplicationEvents events;
     @Autowired private OrganizationRepository organizations;
     @Autowired private PhoneVerificationRepository verifications;
     @Autowired private AnnonceRepository annonces;
@@ -528,9 +530,45 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         Annonce a = annonces.findById(annonceId).orElseThrow();
         assertThat(a.getModerationStatus()).isEqualTo("MOD_REJECTED");
         assertThat(AnnonceStatus.normalize(a.getStatus())).isEqualTo(AnnonceStatus.DRAFT);
+        assertThat(ownerAlerts())
+                .singleElement()
+                .satisfies(x -> assertThat(x.text()).contains("Photos floues"));
         // Le filtre du journal par organisation doit retrouver la décision.
         assertThat(journal.search(org, "LISTING_REJECTED", PageRequest.of(0, 5)).getContent())
                 .hasSize(1);
+    }
+
+    @Test
+    void aSuspiciousListingGoesToModeration_whoseApprovalPublishesIt_andTheOwnerIsTold()
+            throws Exception {
+        String org = signup("0661223344");
+        // Propriétaire de confiance : sans signal, l'annonce partirait sans modération.
+        Long first = publish(org, readyListing(org, "Appartement A")).get("id").asLong();
+        moderate(first, "moderation/owner-annonces/" + first + "/approve");
+
+        Long propertyId = readyListing(org, "Appartement B");
+        Annonce flagged = annonces.findFirstByOrgIdAndPropertyId(org, propertyId).orElseThrow();
+        flagged.setFraudScore(60);
+        flagged.setFraudStatut("FRAUDULEUX");
+        flagged.setDuplicateOfId(first);
+        flagged.setDuplicateStatut("DOUBLON_CERTAIN");
+        annonces.saveAndFlush(flagged);
+
+        JsonNode pending = publish(org, propertyId);
+        assertThat(pending.get("moderationStatus").asText()).isEqualTo("MOD_PENDING");
+        Long id = pending.get("id").asLong();
+        moderate(id, "moderation/owner-annonces/" + id + "/approve");
+        assertThat(
+                        AnnonceStatus.normalize(annonces.findById(id).orElseThrow().getStatus()))
+                .isEqualTo(AnnonceStatus.PUBLISHED);
+        assertThat(ownerAlerts()).anyMatch(a -> a.text().contains("est en ligne"));
+        assertThat(ownerAlerts().get(0).linkParam()).startsWith("b");
+    }
+
+    private List<PlatformAlert> ownerAlerts() {
+        return events.stream(PlatformAlert.class)
+                .filter(a -> a.audience() == PlatformAlert.Audience.OWNER)
+                .toList();
     }
 
     // ---------- PA-3 ----------
