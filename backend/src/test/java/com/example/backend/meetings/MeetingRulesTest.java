@@ -35,7 +35,7 @@ class MeetingRulesTest {
 
     @Test
     void startsNowOrLaterWithinThreeMonths() {
-        refused("MEETING_PAST", at(NOW.minusMinutes(6), 60));
+        refused("Choisissez une date et une heure à venir.", at(NOW.minusMinutes(6), 60));
         assertThatCode(at(NOW.minusMinutes(4), 60)).doesNotThrowAnyException();
         refused("MEETING_TOO_FAR", at(NOW.plusMonths(3).plusDays(1), 60));
         assertThatCode(at(NOW.plusMonths(3), 60)).doesNotThrowAnyException();
@@ -48,7 +48,7 @@ class MeetingRulesTest {
 
     @Test
     void gathersTwoToThirtyMembers() {
-        refused("MEETING_PARTICIPANTS", () -> MeetingRules.checkCount(1));
+        refused("Invitez au moins un collègue.", () -> MeetingRules.checkCount(1));
         refused("MEETING_PARTICIPANTS", () -> MeetingRules.checkCount(31));
         assertThatCode(() -> MeetingRules.checkCount(2)).doesNotThrowAnyException();
         assertThatCode(() -> MeetingRules.checkCount(30)).doesNotThrowAnyException();
@@ -56,7 +56,7 @@ class MeetingRulesTest {
 
     @Test
     void hasATitle() {
-        refused("MEETING_TITLE", () -> MeetingRules.title("  "));
+        refused("MEETING_TITLE: Donnez un titre à la réunion.", () -> MeetingRules.title("  "));
         refused("MEETING_TITLE", () -> MeetingRules.title(null));
         refused("MEETING_TITLE", () -> MeetingRules.title("x".repeat(121)));
         assertThatCode(() -> MeetingRules.title("x".repeat(120))).doesNotThrowAnyException();

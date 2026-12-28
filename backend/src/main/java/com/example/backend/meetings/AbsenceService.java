@@ -2,7 +2,7 @@ package com.example.backend.meetings;
 
 import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.agenda.AgendaConflicts;
-import com.example.backend.entity.enums.AppointmentStatus;
+import com.example.backend.dto.AppointmentResponse;
 import com.example.backend.service.AppointmentService;
 import com.example.backend.service.NotificationService;
 import com.example.backend.util.CurrentUser;
@@ -13,6 +13,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -120,17 +122,28 @@ public class AbsenceService {
         LocalDateTime to = a.getEndDate().plusDays(1).atStartOfDay();
         return new AbsenceCreated(
                 view(a),
-                appointments.readable(from, to).stream()
-                        .filter(
-                                r ->
-                                        member.equals(r.getOwnerId())
-                                                && AppointmentStatus.PLANNED.contains(
-                                                        r.getStatus()))
-                        .map(r -> new Affected(r.getId(), r.getStartTime(), r.getLeadName()))
-                        .toList(),
+                appointmentsOf(org, member, from, to),
                 participants.expected(org, member, from, to).stream()
                         .map(m -> new Affected(m.getId(), m.getStartTime(), m.getTitle()))
                         .toList());
+    }
+
+    /** Tous, même sur un dossier que le lecteur n'ouvre pas : le nom du client manque alors. */
+    private List<Affected> appointmentsOf(
+            String org, String member, LocalDateTime from, LocalDateTime to) {
+        Map<Long, AppointmentResponse> readable =
+                appointments.readable(from, to).stream()
+                        .collect(Collectors.toMap(AppointmentResponse::getId, r -> r));
+        return conflicts.appointments(org, from, to).stream()
+                .filter(b -> member.equals(b.owner()) && b.end().isAfter(LocalDateTime.now()))
+                .map(b -> new Affected(b.appointmentId(), b.start(), client(readable, b)))
+                .toList();
+    }
+
+    private static String client(
+            Map<Long, AppointmentResponse> readable, AgendaConflicts.Busy appointment) {
+        AppointmentResponse r = readable.get(appointment.appointmentId());
+        return r == null ? null : r.getLeadName();
     }
 
     @Transactional
@@ -142,7 +155,11 @@ public class AbsenceService {
                                         refused(
                                                 HttpStatus.NOT_FOUND,
                                                 "ABSENCE_NOT_FOUND: absence introuvable."));
-        access.requireManage(a.getUserId());
+        if (!access.canManage(a.getUserId())) {
+            throw refused(
+                    HttpStatus.FORBIDDEN,
+                    "AGENDA_NOT_YOURS: seuls ce membre et la direction retirent cette absence.");
+        }
         if (a.getEndDate().isBefore(LocalDate.now())) {
             throw refused(
                     HttpStatus.CONFLICT, "ABSENCE_PAST: une absence passée ne se retire plus.");

@@ -76,7 +76,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 |---|---|---|
 | EX-MTG-010 | Tout membre doit pouvoir créer une réunion avec des membres actifs de son agence ; il en est l'hôte et le premier participant. | 1 |
 | EX-MTG-011 | Un collègue absent ou occupé doit être signalé avant l'envoi, sans dire pourquoi à qui n'a pas le droit de le lire, et sans bloquer. | 1 |
-| EX-MTG-012 | L'hôte et la direction doivent pouvoir modifier et annuler une réunion prévue ; les participants sont prévenus. Un nouvel horaire remet leurs réponses « en attente ». | 1 |
+| EX-MTG-012 | L'hôte et la direction doivent pouvoir modifier et annuler une réunion prévue ; les participants sont prévenus. Un nouvel horaire remet leurs réponses « en attente », sauf pour une réunion commencée dont seule la fin change. | 1 |
 | EX-MTG-013 | Un invité doit pouvoir décliner puis accepter de nouveau, tant que la réunion n'est ni terminée ni annulée. | 1 |
 | EX-MTG-014 | La réunion doit occuper le créneau de chaque participant qui n'a pas décliné : ni visite en ligne, ni nouveau rendez-vous. Décliner ou annuler le libère. | 2 |
 | EX-MTG-015 | Un membre non invité doit lire seulement « Occupé » dans l'agenda d'un collègue ; un participant y lit le titre et ouvre la réunion. | 2 |
@@ -171,7 +171,7 @@ Migration `V257__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V258__
 
 `linked_id` n'est volontairement pas une colonne `dossier_id` : une réunion ne doit pas disparaître pour ses participants quand son dossier est archivé ou hors de leur portée. L'accès au dossier est vérifié à la lecture (R-MTG-08).
 
-**Cycle de vie :** `PLANNED` → `LIVE` (première entrée) → `ENDED` (terminée pour tous, salle vide 10 minutes) ; `PLANNED` → `ENDED` (heure de fin passée, personne n'est entré) ; `PLANNED` → `CANCELLED`. `attendance` est rempli au passage à `ENDED`, seulement si quelqu'un est entré : une absence retirée ensuite ne change pas le compte rendu.
+**Cycle de vie :** `PLANNED` → `LIVE` (première entrée) → `ENDED` (terminée pour tous, salle vide 10 minutes) ; `PLANNED` → `ENDED` (heure de fin passée, personne n'est entré ; ou terminée par l'hôte ou la direction une fois l'heure de début passée) ; `PLANNED` → `CANCELLED`. `attendance` est rempli au passage à `ENDED`, seulement si quelqu'un est entré : une absence retirée ensuite ne change pas le compte rendu.
 
 ## 7. Rôles et droits
 
@@ -199,13 +199,13 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | GET | `/api/v1/meetings/{id}` | Participant, direction | 200, avec les droits du lecteur (`canEdit`, `canEnter`, `canNote`) ; 404 |
 | GET | `/api/v1/meetings/availability?start&end&except` | Membre | 200 `[{userId, state}]`, `state` = `FREE`, `BUSY` ou `ABSENT` |
 | POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_AGENDA` (50 points au plus, 200 caractères), `MEETING_LINK` |
-| POST | `/api/v1/meetings/instant` | Membre | 201, réunion de 30 minutes ouverte tout de suite |
+| POST | `/api/v1/meetings/instant` | Membre | 201, réunion de 30 minutes ouverte tout de suite ; 400 `MEETING_TEAM_TOO_LARGE` au-delà de 30 membres actifs |
 | PUT | `/api/v1/meetings/{id}` | Hôte, direction | 200 ; mêmes 400 ; 403 `MEETING_NOT_HOST` ; 409 `MEETING_CLOSED` |
 | POST | `/api/v1/meetings/{id}/cancel` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED` |
 | PUT | `/api/v1/meetings/{id}/reply` | Invité | 200 ; 400 `MEETING_REPLY` (hôte, réponse inconnue) ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_CLOSED` |
 | POST | `/api/v1/meetings/join` `{code}` | Membre | 200 `{id}` ; 404 `MEETING_CODE_UNKNOWN` ; 429 `MEETING_CODE_TRIES` |
 | POST | `/api/v1/meetings/{id}/room` | Invité | 200 `{url, token, participants}` ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_ROOM_CLOSED` ; 503 `VIDEO_UNAVAILABLE` |
-| POST | `/api/v1/meetings/{id}/end` | Hôte, direction | 200 ; 403 ; 409 |
+| POST | `/api/v1/meetings/{id}/end` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED`, `MEETING_NOT_STARTED` |
 | POST | `/api/v1/meetings/{id}/participants/{participantId}/mute` | Hôte, direction | 204 ; 403 ; 503 |
 | PUT | `/api/v1/meetings/{id}/agenda/{itemId}` `{done}` | Qui peut noter | 200 ; 403 ; 409 |
 | POST, DELETE | `/api/v1/meetings/{id}/decisions[/{decisionId}]` | Qui peut noter | 201, 204 ; 400 `MEETING_NOTE` ; 403 |

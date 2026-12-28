@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -154,9 +155,33 @@ class AbsenceBackendE2ETest extends MeetingTestBase {
     }
 
     @Test
+    void appointmentOnAColleaguesDossierIsListedWithoutItsName() throws Exception {
+        Dossier d = data.dossierBuilder().withOrgId(ORG).withLeadName("Client Repris").persist();
+        d.setAssignedTo(SALMA.id());
+        fresh();
+        Map<String, Object> in =
+                Map.of(
+                        "dossierId", d.getId(),
+                        "startTime", iso(DAY.atTime(10, 0)),
+                        "endTime", iso(DAY.atTime(11, 0)),
+                        "assignedTo", OMAR.id());
+        call(NADIA, post("/api/v1/appointments").content(objectMapper.writeValueAsString(in)))
+                .andExpect(status().isCreated());
+        call(CHEF, put("/api/v1/team/settings").content("{\"restrictAgentsToOwnDossiers\":true}"))
+                .andExpect(status().isOk());
+
+        declare(OMAR, OMAR, DAY, DAY, "LEAVE")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.appointments.length()").value(1))
+                .andExpect(jsonPath("$.appointments[0].title").doesNotExist());
+    }
+
+    @Test
     void ownerAndManagementRemoveIt() throws Exception {
         long id = json(declare(OMAR, OMAR, DAY, DAY, "LEAVE")).path("absence").path("id").asLong();
-        call(SALMA, delete("/api/v1/absences/" + id)).andExpect(status().isForbidden());
+        call(SALMA, delete("/api/v1/absences/" + id))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value(containsString("AGENDA_NOT_YOURS: seuls")));
         call(AILLEURS, delete("/api/v1/absences/" + id)).andExpect(status().isNotFound());
         call(NADIA, delete("/api/v1/absences/" + id)).andExpect(status().isNoContent());
         assertThat(absences.count()).isZero();

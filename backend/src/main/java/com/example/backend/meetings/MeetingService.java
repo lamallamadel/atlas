@@ -240,7 +240,14 @@ public class MeetingService {
     @Transactional
     public MeetingView instant() {
         LocalDateTime now = LocalDateTime.now().withNano(0);
-        Set<String> members = members(me(), team.activeMembers(), Set.of());
+        List<String> active = team.activeMembers();
+        if (active.size() > MeetingRules.MAX_PARTICIPANTS) {
+            throw MeetingRules.refused(
+                    HttpStatus.BAD_REQUEST,
+                    "MEETING_TEAM_TOO_LARGE: votre équipe dépasse 30 personnes. Planifiez une"
+                            + " réunion et choisissez vos invités.");
+        }
+        Set<String> members = members(me(), active, Set.of());
         Meeting m =
                 open(
                         "Réunion instantanée",
@@ -258,8 +265,19 @@ public class MeetingService {
         Meeting m = access.requireEdit(id);
         LocalDateTime now = LocalDateTime.now();
         m.setTitle(MeetingRules.title(in.title()));
+        // Commencée : changer la seule heure de fin prolonge la réunion, sans redemander à chacun.
+        boolean extended =
+                m.getStartTime().equals(in.startTime())
+                        && !m.getEndTime().equals(in.endTime())
+                        && !m.getStartTime().isAfter(now);
         boolean moved =
-                !m.getStartTime().equals(in.startTime()) || !m.getEndTime().equals(in.endTime());
+                !extended
+                        && !(m.getStartTime().equals(in.startTime())
+                                && m.getEndTime().equals(in.endTime()));
+        if (extended) {
+            MeetingRules.checkNewEnd(m.getStartTime(), in.endTime(), now);
+            m.setEndTime(in.endTime());
+        }
         if (moved) {
             MeetingRules.checkTime(in.startTime(), in.endTime(), now);
             m.setStartTime(in.startTime());
@@ -291,6 +309,9 @@ public class MeetingService {
         notices.invited(m, added);
         if (moved) {
             notices.moved(m, userIds(kept));
+        }
+        if (extended) {
+            notices.newEnd(m, userIds(kept));
         }
         return view(m);
     }
@@ -359,6 +380,13 @@ public class MeetingService {
     @Transactional
     public MeetingView end(Long id) {
         Meeting m = access.requireEdit(id);
+        if (m.getStatus() == MeetingStatus.PLANNED
+                && m.getStartTime().isAfter(LocalDateTime.now())) {
+            throw MeetingRules.refused(
+                    HttpStatus.CONFLICT,
+                    "MEETING_NOT_STARTED: cette réunion n'a pas commencé. Pour y renoncer,"
+                            + " annulez-la.");
+        }
         end(m);
         return view(m);
     }
@@ -406,6 +434,8 @@ public class MeetingService {
     public void remind(Long id, String org, LocalDateTime now) {
         meetings.lock(id, org)
                 .filter(m -> m.getStatus() == MeetingStatus.PLANNED && m.getRemindedAt() == null)
+                // Relu sous verrou : elle a pu être reportée entre-temps.
+                .filter(m -> MeetingRules.startsSoon(m.getStartTime(), now))
                 .ifPresent(
                         m -> {
                             m.setRemindedAt(now);

@@ -12,6 +12,10 @@ final class MeetingRules {
     static final int MONTHS_AHEAD = 3;
     static final int INSTANT_MINUTES = 30;
     static final int OPENS_MINUTES_BEFORE = 10;
+
+    /** Au-delà, une réunion commencée ne s'annonce plus. */
+    static final int REMINDER_LATE_MINUTES = 5;
+
     static final int MAX_AGENDA = 50;
 
     private static final Duration SHORTEST = Duration.ofMinutes(15);
@@ -23,18 +27,12 @@ final class MeetingRules {
     private MeetingRules() {}
 
     static void checkTime(LocalDateTime start, LocalDateTime end, LocalDateTime now) {
-        if (start == null
-                || end == null
-                || !start.toLocalDate().equals(end.toLocalDate())
-                || Duration.between(start, end).compareTo(SHORTEST) < 0
-                || Duration.between(start, end).compareTo(LONGEST) > 0) {
-            throw refused(
-                    HttpStatus.BAD_REQUEST,
-                    "MEETING_DURATION: une réunion dure de 15 minutes à 4 heures, dans la même"
-                            + " journée.");
+        if (start == null || end == null || !start.toLocalDate().equals(end.toLocalDate())) {
+            throw refusedDuration();
         }
+        checkDuration(start, end);
         if (start.isBefore(now.minusMinutes(LATE_MINUTES))) {
-            throw refused(HttpStatus.BAD_REQUEST, "MEETING_PAST: cette heure est déjà passée.");
+            throw refusedPast();
         }
         if (start.isAfter(now.plusMonths(MONTHS_AHEAD))) {
             throw refused(
@@ -43,21 +41,63 @@ final class MeetingRules {
         }
     }
 
+    /** Réunion commencée, prolongée ou raccourcie : elle peut passer minuit. */
+    static void checkNewEnd(LocalDateTime start, LocalDateTime end, LocalDateTime now) {
+        if (end == null) {
+            throw refusedDuration();
+        }
+        checkDuration(start, end);
+        if (!end.isAfter(now)) {
+            throw refusedPast();
+        }
+    }
+
+    private static void checkDuration(LocalDateTime start, LocalDateTime end) {
+        Duration d = Duration.between(start, end);
+        if (d.compareTo(SHORTEST) < 0 || d.compareTo(LONGEST) > 0) {
+            throw refusedDuration();
+        }
+    }
+
+    private static ResponseStatusException refusedDuration() {
+        return refused(
+                HttpStatus.BAD_REQUEST,
+                "MEETING_DURATION: une réunion dure de 15 minutes à 4 heures, dans la même"
+                        + " journée.");
+    }
+
+    private static ResponseStatusException refusedPast() {
+        return refused(
+                HttpStatus.BAD_REQUEST, "MEETING_PAST: Choisissez une date et une heure à venir.");
+    }
+
+    static boolean startsSoon(LocalDateTime start, LocalDateTime now) {
+        return !start.isAfter(now.plusMinutes(OPENS_MINUTES_BEFORE))
+                && !start.isBefore(now.minusMinutes(REMINDER_LATE_MINUTES));
+    }
+
     /** Hôte compris. */
     static void checkCount(int participants) {
-        if (participants < 2 || participants > MAX_PARTICIPANTS) {
+        if (participants < 2) {
+            throw refused(
+                    HttpStatus.BAD_REQUEST, "MEETING_PARTICIPANTS: Invitez au moins un collègue.");
+        }
+        if (participants > MAX_PARTICIPANTS) {
             throw refused(
                     HttpStatus.BAD_REQUEST,
-                    "MEETING_PARTICIPANTS: une réunion réunit de 2 à 30 personnes, vous compris.");
+                    "MEETING_PARTICIPANTS: une réunion réunit 30 personnes au plus, hôte"
+                            + " compris.");
         }
     }
 
     static String title(String value) {
         String title = value == null ? "" : value.strip();
-        if (title.isEmpty() || title.length() > TITLE) {
+        if (title.isEmpty()) {
+            throw refused(HttpStatus.BAD_REQUEST, "MEETING_TITLE: Donnez un titre à la réunion.");
+        }
+        if (title.length() > TITLE) {
             throw refused(
-                    HttpStatus.BAD_REQUEST,
-                    "MEETING_TITLE: donnez un titre de 120 caractères au plus.");
+                    HttpStatus.BAD_REQUEST, "MEETING_TITLE: le titre fait 120 caractères au plus.");
         }
         return title;
     }

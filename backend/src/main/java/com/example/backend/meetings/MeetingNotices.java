@@ -4,6 +4,7 @@ import com.example.backend.service.NotificationService;
 import com.example.backend.util.CurrentUser;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
@@ -33,15 +34,26 @@ class MeetingNotices {
         tell(m, who, "Réunion instantanée", quoted(m) + " commence maintenant");
     }
 
+    /** L'hôte n'a pas à répondre à sa propre réunion. */
     void moved(Meeting m, Collection<String> who) {
+        String when = quoted(m) + " a maintenant lieu " + WHEN.format(m.getStartTime());
+        for (String member : who) {
+            tell(
+                    m,
+                    List.of(member),
+                    "Réunion déplacée",
+                    member.equals(m.getHostId())
+                            ? when
+                            : when + ". Répondez de nouveau à l'invitation");
+        }
+    }
+
+    void newEnd(Meeting m, Collection<String> who) {
         tell(
                 m,
                 who,
-                "Réunion déplacée",
-                quoted(m)
-                        + " a maintenant lieu "
-                        + WHEN.format(m.getStartTime())
-                        + ". Répondez de nouveau à l'invitation");
+                "Nouvelle heure de fin",
+                quoted(m) + " se termine maintenant à " + HOUR.format(m.getEndTime()));
     }
 
     void cancelled(Meeting m, Collection<String> who) {
@@ -65,7 +77,7 @@ class MeetingNotices {
     void declined(Meeting m, String name) {
         tell(
                 m,
-                java.util.List.of(m.getHostId()),
+                List.of(m.getHostId()),
                 "Invitation déclinée",
                 name + " ne viendra pas à " + quoted(m));
     }

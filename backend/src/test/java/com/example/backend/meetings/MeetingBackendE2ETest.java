@@ -12,6 +12,7 @@ import com.example.backend.entitlement.Feature;
 import com.example.backend.entity.Dossier;
 import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -99,6 +100,17 @@ class MeetingBackendE2ETest extends MeetingTestBase {
     private void restrictToOwnDossiers() throws Exception {
         call(CHEF, put("/api/v1/team/settings").content("{\"restrictAgentsToOwnDossiers\":true}"))
                 .andExpect(status().isOk());
+    }
+
+    /** Réunion en cours depuis 20 minutes, prévue pour encore 10. */
+    private LocalDateTime started(long id) {
+        LocalDateTime start = LocalDateTime.now().minusMinutes(20).withNano(0);
+        jdbc.update(
+                "UPDATE meeting SET start_time = ?, end_time = ? WHERE id = ?",
+                Timestamp.valueOf(start),
+                Timestamp.valueOf(start.plusMinutes(30)),
+                id);
+        return start;
     }
 
     // ------------------------------------------------------------------ planifier
@@ -290,6 +302,7 @@ class MeetingBackendE2ETest extends MeetingTestBase {
         code(reply(SALMA, id, "PENDING"), 400, "MEETING_REPLY");
         code(reply(OMAR, id, "DECLINED"), 400, "MEETING_REPLY");
         code(reply(CHEF, id, "DECLINED"), 403, "MEETING_NOT_INVITED");
+        started(id);
         act(OMAR, id, "/end").andExpect(status().isOk());
         code(reply(SALMA, id, "DECLINED"), 409, "MEETING_CLOSED");
     }
@@ -319,7 +332,9 @@ class MeetingBackendE2ETest extends MeetingTestBase {
                 live);
         long old = id(created(OMAR, body(TEN, SALMA)));
         long older = id(created(OMAR, body(TEN.minusHours(1), SALMA)));
-        act(OMAR, old, "/end").andExpect(status().isOk());
+        jdbc.update(
+                "UPDATE meeting SET status = 'ENDED', ended_at = CURRENT_TIMESTAMP WHERE id = ?",
+                old);
         act(OMAR, older, "/cancel").andExpect(status().isOk());
 
         assertThat(ids(SALMA, "UPCOMING")).containsExactly(live, sooner, later);
@@ -539,12 +554,85 @@ class MeetingBackendE2ETest extends MeetingTestBase {
                         + " AND user_id = ?",
                 id,
                 OMAR.id());
+        jdbc.update(
+                "UPDATE meeting SET status = 'LIVE', started_at = CURRENT_TIMESTAMP WHERE id = ?",
+                id);
         act(OMAR, id, "/end")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.participants[0].attendance").value("PRESENT"))
                 .andExpect(jsonPath("$.participants[1].attendance").value("EXCUSED"))
                 .andExpect(jsonPath("$.participants[2].attendance").value("EXCUSED"))
                 .andExpect(jsonPath("$.participants[3].attendance").value("ABSENT"));
+    }
+
+    @Test
+    void plannedMeetingEndsOnlyOnceStarted() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        code(act(OMAR, id, "/end"), 409, "MEETING_NOT_STARTED");
+        read(SALMA, id).andExpect(jsonPath("$.meeting.status").value("PLANNED"));
+        started(id);
+        act(OMAR, id, "/end")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meeting.status").value("ENDED"));
+    }
+
+    @Test
+    void meetingUnderWayCanBeExtended() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        reply(SALMA, id, "ACCEPTED").andExpect(status().isOk());
+        LocalDateTime start = started(id);
+        Map<String, Object> in = body(start, SALMA);
+        in.put("endTime", iso(start.plusMinutes(15)));
+        code(update(OMAR, id, in), 400, "MEETING_PAST");
+
+        update(OMAR, id, body(start, SALMA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meeting.endTime").value(iso(start.plusHours(1))));
+        assertThat(replyOf(id, SALMA)).isEqualTo("ACCEPTED");
+        assertThat(lastMessage(SALMA)).contains("se termine maintenant à");
+    }
+
+    @Test
+    void instantMeetingOfALargeTeamSaysWhatToDo() throws Exception {
+        List<Who> large = new ArrayList<>();
+        large.add(new Who("ORG-MEETING-L", "mt-large-0", "ADMIN"));
+        for (int i = 1; i < 31; i++) {
+            large.add(new Who("ORG-MEETING-L", "mt-large-" + i, "AGENT"));
+        }
+        states.agency("ORG-MEETING-L");
+        directory("ORG-MEETING-L", large.toArray(Who[]::new));
+        code(call(large.get(0), post("/api/v1/meetings/instant")), 400, "MEETING_TEAM_TOO_LARGE");
+    }
+
+    @Test
+    void reminderFollowsThePostponedTimeAndIsNeverLate() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        // Reportée pendant que le rappel attendait son tour.
+        service.remind(id, ORG, TEN.minusDays(1));
+        fresh();
+        assertThat(notifications(SALMA)).isEqualTo(1);
+        // Atlas était arrêté au moment du rappel : ne pas annoncer une réunion déjà commencée.
+        job.tick(TEN.plusMinutes(30));
+        fresh();
+        assertThat(notifications(SALMA)).isEqualTo(1);
+    }
+
+    @Test
+    void hostIsNotAskedToAnswerWhenManagementMovesIt() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        update(NADIA, id, body(TEN.plusHours(2), SALMA)).andExpect(status().isOk());
+        assertThat(lastMessage(SALMA)).contains("Répondez de nouveau");
+        assertThat(lastMessage(OMAR)).contains("a maintenant lieu").doesNotContain("Répondez");
+    }
+
+    private String lastMessage(Who who) {
+        return jdbc.queryForList(
+                        "SELECT message FROM notification WHERE org_id = ? AND recipient = ?"
+                                + " ORDER BY id DESC",
+                        String.class,
+                        who.org(),
+                        who.id())
+                .get(0);
     }
 
     // ------------------------------------------------------------------ cloisonnement
