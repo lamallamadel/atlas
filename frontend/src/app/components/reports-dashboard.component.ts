@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ChartData, ChartOptions } from 'chart.js';
-import { NgChartsModule } from 'ng2-charts';
+import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { Subscription, forkJoin } from 'rxjs';
 
 import {
@@ -34,8 +34,9 @@ const PERIODS = [
   templateUrl: './reports-dashboard.component.html',
   styleUrls: ['./reports-dashboard.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideCharts(withDefaultRegisterables())],
   imports: [
-    FormsModule, NgChartsModule, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsFilterChipComponent, DsIconComponent,
+    BaseChartDirective, FormsModule, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsFilterChipComponent, DsIconComponent,
     DsInputComponent, DsSkeletonComponent, DsTableComponent, KpiCardComponent, PageHeaderComponent, ScheduledReportsComponent,
   ],
 })

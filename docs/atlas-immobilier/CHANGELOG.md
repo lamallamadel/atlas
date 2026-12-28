@@ -1,3 +1,10 @@
+# Changelog — dependances-2026-12-28
+
+- **Frontend** : Angular 21.2.28, Storybook 10.6, Vitest 4.1.12 et les outils de développement à jour. `angular-oauth2-oidc` 21 (connexion) et `ng2-charts` 10 (*Rapports*, chargé avec l'écran et non plus au démarrage du site).
+- `@angular/build`, `@angular/cli` et `@angular-devkit/build-angular` restent en 21.2.9 : en 21.2.34, `ng test` ne rend toujours pas la main. Leurs composants sont relevés par `overrides` dans `frontend/package.json`.
+- **Dependabot** : une seule PR de sécurité par partie du projet. Capacitor attend le projet mobile (Node 24) ; la connexion et les graphiques attendent Angular 22.
+- `npm run build-storybook` s'arrête sur Compodoc, comme avant ces mises à jour ; `ng run frontend:build-storybook --compodoc=false` marche.
+
 # Changelog — parrainage-lancement-2026-12-28
 
 **Parrainage client prêt pour le lancement** (SF-14, toujours éteint par `ATLAS_REFERRAL_ENABLED=false`, aucune migration).

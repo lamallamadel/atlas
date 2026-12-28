@@ -307,7 +307,7 @@ Playwright tests live in `frontend/e2e/parcours/` (config `playwright.parcours.c
 - `security-scan.yml`: Trivy (Java, Python, secrets) and `npm audit --omit=dev` fail on a known HIGH/CRITICAL flaw. An accepted one goes in `.trivyignore` with its reason. CodeQL results are refused by GitHub while the repository's default CodeQL setup is on.
 - Backend coverage thresholds are in `backend/pom.xml` (`mvn jacoco:check`); Lighthouse thresholds in `frontend/lighthouserc.json`.
 - The production build puts each language in `dist/frontend/browser/<lang>`; after a change to `infra/nginx.conf` or the output path, run `scripts/tests/nginx_site.sh`.
-- Keep `@angular/build` / `@angular/cli` at 21.2.9 until a newer one lets `ng test --watch=false` exit (21.2.33 hangs).
+- Keep `@angular/build` / `@angular/cli` / `@angular-devkit/build-angular` at exactly 21.2.9 until a newer one lets `ng test --watch=false` exit (21.2.33 and 21.2.34 hang). The parts they pin (`vite`, `undici`, `piscina`, …) are raised through `overrides` in `frontend/package.json`: drop those lines when the tools move.
 - Keep `shepherd.js` at 13.x (MIT): 15.x is AGPL-3.0, refused by `dependency-review`.
 - Routes are lazy (`loadComponent`): never import a page statically in `app.routes.ts`.
 
