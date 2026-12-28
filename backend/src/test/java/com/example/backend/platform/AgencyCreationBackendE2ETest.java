@@ -228,6 +228,7 @@ class AgencyCreationBackendE2ETest extends BaseBackendE2ETest {
                                             "Samira",
                                             "Bennis",
                                             "samira@annulee.ma",
+                                            null,
                                             null));
                             tx.setRollbackOnly();
                         });

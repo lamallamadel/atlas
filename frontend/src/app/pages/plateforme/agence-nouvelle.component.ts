@@ -74,7 +74,11 @@ const REQUIRED: Partial<Record<Field, string>> = {
           @if (error()) { <p class="pf-error" role="alert">{{ error() }}</p> }
           <div class="pf-row">
             <ds-button variant="marine" nativeType="submit" [loading]="busy()" [disabled]="busy()">Créer l’agence</ds-button>
-            <a class="pf-link" [routerLink]="requestId() ? '/plateforme/demandes' : '/plateforme/organisations'">Annuler</a>
+            @if (demoId(); as demo) {
+              <a class="pf-link" [routerLink]="['/pro/dossiers', demo]">Annuler</a>
+            } @else {
+              <a class="pf-link" [routerLink]="requestId() ? '/plateforme/demandes' : '/plateforme/organisations'">Annuler</a>
+            }
           </div>
         </form>
       }
@@ -88,6 +92,8 @@ export class AgenceNouvelleComponent {
     name: '', city: '', phone: '', contactEmail: '', adminFirstName: '', adminLastName: '', adminEmail: '',
   };
   readonly requestId = signal<number | null>(null);
+  /** Démo gagnée d'où vient l'agence (SF-04, EX-DEM-026). */
+  readonly demoId = signal<number | null>(null);
   readonly notice = signal<string | null>(null);
   readonly errors = signal<FieldErrors<Field>>({});
   readonly error = signal<string | null>(null);
@@ -95,8 +101,11 @@ export class AgenceNouvelleComponent {
   readonly created = signal<CreatedAgency | null>(null);
 
   constructor() {
-    const id = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('demande'));
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const id = Number(query.get('demande'));
+    const demo = Number(query.get('demo'));
     if (id > 0) this.prefill(id);
+    else if (demo > 0) this.prefillFromDemo(demo);
   }
 
   save(): void {
@@ -107,7 +116,7 @@ export class AgenceNouvelleComponent {
     this.error.set(null);
     if (Object.keys(errors).length || this.busy()) return;
     this.busy.set(true);
-    this.api.createAgency({ ...this.form, requestId: this.requestId() }).subscribe({
+    this.api.createAgency({ ...this.form, requestId: this.requestId(), demoDossierId: this.demoId() }).subscribe({
       next: (c) => { this.busy.set(false); this.notice.set(null); this.created.set(c); },
       error: (err) => { this.busy.set(false); this.error.set(serverMessage(err, 'L’agence n’a pas pu être créée. Rien n’a été enregistré.')); },
     });
@@ -121,6 +130,29 @@ export class AgenceNouvelleComponent {
     this.api.sendInvitation(c.orgId, c.adminUserId).subscribe({
       next: () => { this.busy.set(false); this.created.set({ ...c, invitationSent: true }); },
       error: (err) => { this.busy.set(false); this.error.set(serverMessage(err, 'L’e-mail n’est pas parti.')); },
+    });
+  }
+
+  /** Démo gagnée : nom de la personne, contact et ville ; le nom de l'agence reste à saisir. */
+  private prefillFromDemo(id: number): void {
+    this.api.agencyFromDemo(id).subscribe({
+      next: (d) => {
+        if (d.agencyOrgId) {
+          this.notice.set(`L’agence de cette démo existe déjà (${d.agencyName ?? d.agencyOrgId}) : le formulaire est vide.`);
+          return;
+        }
+        if (!d.won) {
+          this.notice.set('Cette démo n’est pas gagnée : le formulaire est vide.');
+          return;
+        }
+        this.demoId.set(d.dossierId);
+        Object.assign(this.form, {
+          city: d.city ?? '', phone: d.phone ?? '', contactEmail: d.email ?? '',
+          adminFirstName: d.adminFirstName ?? '', adminLastName: d.adminLastName ?? '', adminEmail: d.email ?? '',
+        });
+        this.notice.set('Formulaire rempli avec la demande de démo. Indiquez le nom de l’agence, que la demande ne donne pas, et vérifiez avant de créer. Le profil saisi sera recopié sur la fiche de l’agence.');
+      },
+      error: (err) => this.notice.set(serverMessage(err, 'La demande de démo n’a pas pu être lue : remplissez le formulaire.')),
     });
   }
 

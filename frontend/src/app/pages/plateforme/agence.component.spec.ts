@@ -64,6 +64,17 @@ describe('AgenceComponent', () => {
     expect(ready({ ...SHEET, membersFromDirectory: false }).text()).toContain('peut être incomplète');
   });
 
+  it('montre le profil de la demande de démo d’une agence créée depuis une démo gagnée (SF-04)', () => {
+    expect(ready().text()).not.toContain('Profil à la demande de démo');
+    TestBed.resetTestingModule();
+    const { text, fixture } = ready({ ...SHEET, demo: { dossierId: 41, profile: { actorType: 'agence', teamSize: '4-10', needs: ['CRM & leads'] } } });
+    for (const part of ['Profil à la demande de démo', 'Agence', '4-10 personnes', 'CRM & leads']) {
+      expect(text()).toContain(part);
+    }
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/pro/dossiers/41"]');
+    expect(link?.textContent).toContain('Ouvrir la demande de démo');
+  });
+
   it('n’ouvre pas d’accès sans motif, puis entre dans l’agence', () => {
     const { fixture, cmp, text } = ready();
     cmp.openSupport();
