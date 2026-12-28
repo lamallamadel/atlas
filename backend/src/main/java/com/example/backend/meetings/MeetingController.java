@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,9 +37,11 @@ public class MeetingController {
     public record Joined(Long id) {}
 
     private final MeetingService meetings;
+    private final MeetingNotesService notes;
 
-    public MeetingController(MeetingService meetings) {
+    public MeetingController(MeetingService meetings, MeetingNotesService notes) {
         this.meetings = meetings;
+        this.notes = notes;
     }
 
     @GetMapping
@@ -98,5 +101,47 @@ public class MeetingController {
     @PostMapping("/{id}/end")
     public MeetingService.MeetingView end(@PathVariable Long id) {
         return meetings.end(id);
+    }
+
+    // ------------------------------------------------------------------ compte rendu
+
+    @PutMapping("/{id}/agenda/{itemId}")
+    public MeetingService.AgendaItemView setDone(
+            @PathVariable Long id,
+            @PathVariable Long itemId,
+            @RequestBody MeetingNotesService.DoneRequest body) {
+        return notes.setDone(id, itemId, body.done());
+    }
+
+    @PostMapping("/{id}/decisions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MeetingService.DecisionView addDecision(
+            @PathVariable Long id, @RequestBody MeetingNotesService.DecisionRequest body) {
+        return notes.addDecision(id, body.text());
+    }
+
+    @DeleteMapping("/{id}/decisions/{decisionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeDecision(@PathVariable Long id, @PathVariable Long decisionId) {
+        notes.removeDecision(id, decisionId);
+    }
+
+    @PostMapping("/{id}/actions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MeetingService.ActionView addAction(
+            @PathVariable Long id, @RequestBody MeetingNotesService.ActionRequest body) {
+        return notes.addAction(id, body);
+    }
+
+    @DeleteMapping("/{id}/actions/{actionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeAction(@PathVariable Long id, @PathVariable Long actionId) {
+        notes.removeAction(id, actionId);
+    }
+
+    /** Une tâche par action pas encore envoyée ; sans effet la deuxième fois. */
+    @PostMapping("/{id}/actions/tasks")
+    public MeetingNotesService.TasksCreated sendTasks(@PathVariable Long id) {
+        return notes.sendTasks(id);
     }
 }

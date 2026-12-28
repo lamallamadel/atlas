@@ -101,6 +101,10 @@ class BillingRulesTest {
         assertThat(SubscriptionGuard.applies("POST", "/api/v1/portal/leads")).isFalse();
         assertThat(SubscriptionGuard.applies("POST", "/api/v1/webhooks/stripe")).isFalse();
         assertThat(SubscriptionGuard.applies("PUT", "/api/v1/me")).isFalse();
+        assertThat(SubscriptionGuard.applies("PUT", "/api/v1/me/photo")).isFalse();
+        // Même début que « /api/v1/me », mais ce sont des écritures de l'agence.
+        assertThat(SubscriptionGuard.applies("POST", "/api/v1/meetings")).isTrue();
+        assertThat(SubscriptionGuard.applies("POST", "/api/v1/messages")).isTrue();
     }
 
     @Test

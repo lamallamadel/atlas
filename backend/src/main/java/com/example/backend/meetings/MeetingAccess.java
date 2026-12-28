@@ -105,6 +105,37 @@ public class MeetingAccess {
         return m;
     }
 
+    /** Qui peut noter ({@link #canNote}) ; réservée à cette transaction. */
+    Meeting requireNote(Long id) {
+        Meeting m = lockReadable(id);
+        requireNotCancelled(m);
+        if (!canNote(m)) {
+            throw MeetingRules.refused(
+                    HttpStatus.FORBIDDEN,
+                    "MEETING_NOTE: seuls l'hôte et la direction complètent ce compte rendu.");
+        }
+        return m;
+    }
+
+    /** L'hôte ou la direction, même après la fin ; réservée à cette transaction. */
+    Meeting requireReport(Long id) {
+        Meeting m = lockReadable(id);
+        requireNotCancelled(m);
+        if (!leads(m)) {
+            throw MeetingRules.refused(
+                    HttpStatus.FORBIDDEN,
+                    "MEETING_NOT_HOST: seuls l'hôte et la direction ajoutent les actions aux"
+                            + " tâches.");
+        }
+        return m;
+    }
+
+    private static void requireNotCancelled(Meeting m) {
+        if (m.getStatus() == MeetingStatus.CANCELLED) {
+            requireOpen(m);
+        }
+    }
+
     static void requireOpen(Meeting m) {
         if (!open(m)) {
             throw MeetingRules.refused(

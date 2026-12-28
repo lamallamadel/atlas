@@ -595,6 +595,17 @@ public class MeetingService {
                 access.canEnter(m, mine != null));
     }
 
+    ActionView view(MeetingAction a) {
+        return new ActionView(
+                a.getId(),
+                a.getTitle(),
+                a.getAssigneeId(),
+                name(a.getAssigneeId()),
+                a.getDueDate(),
+                a.getSentAt() != null,
+                a.getTaskId());
+    }
+
     private MeetingView view(Meeting m) {
         List<MeetingParticipant> guests = participants.findByMeetingIdOrderById(m.getId());
         return new MeetingView(
@@ -618,18 +629,7 @@ public class MeetingService {
                 decisions.findByMeetingIdOrderById(m.getId()).stream()
                         .map(d -> new DecisionView(d.getId(), d.getText()))
                         .toList(),
-                actions.findByMeetingIdOrderById(m.getId()).stream()
-                        .map(
-                                a ->
-                                        new ActionView(
-                                                a.getId(),
-                                                a.getTitle(),
-                                                a.getAssigneeId(),
-                                                name(a.getAssigneeId()),
-                                                a.getDueDate(),
-                                                a.getSentAt() != null,
-                                                a.getTaskId()))
-                        .toList(),
+                actions.findByMeetingIdOrderById(m.getId()).stream().map(this::view).toList(),
                 links.view(m),
                 access.canNote(m),
                 video.ready());

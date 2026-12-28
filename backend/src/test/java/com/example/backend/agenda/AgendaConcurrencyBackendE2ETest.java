@@ -19,7 +19,6 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Propagation;
@@ -37,26 +36,7 @@ class AgendaConcurrencyBackendE2ETest extends BaseBackendE2ETest {
 
     @AfterEach
     void deleteTheTestAgency() {
-        List<String> tables =
-                jdbc.queryForList(
-                        "SELECT LOWER(table_name) FROM information_schema.columns WHERE"
-                                + " LOWER(column_name) = 'org_id' AND LOWER(table_schema) IN"
-                                + " ('public')",
-                        String.class);
-        // Plusieurs passes : l'ordre des clés étrangères n'est pas connu d'avance.
-        for (int pass = 0; pass < 6; pass++) {
-            boolean blocked = false;
-            for (String table : tables) {
-                try {
-                    jdbc.update("DELETE FROM " + table + " WHERE org_id = ?", ORG);
-                } catch (DataAccessException fkStillReferenced) {
-                    blocked = true;
-                }
-            }
-            if (!blocked) {
-                return;
-            }
-        }
+        states.erase(ORG);
     }
 
     private Dossier dossier(String name) {

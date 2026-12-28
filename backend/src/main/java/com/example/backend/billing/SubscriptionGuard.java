@@ -92,6 +92,14 @@ public class SubscriptionGuard implements HandlerInterceptor {
         if (WRITING_EXCEPTIONS.stream().anyMatch(path::startsWith)) {
             return true;
         }
-        return OPEN_PREFIXES.stream().noneMatch(path::startsWith);
+        return OPEN_PREFIXES.stream().noneMatch(open -> under(path, open));
+    }
+
+    /** Segments entiers : « /api/v1/me » n'ouvre pas « /api/v1/meetings ». */
+    private static boolean under(String path, String open) {
+        return path.startsWith(open)
+                && (open.endsWith("/")
+                        || path.length() == open.length()
+                        || path.charAt(open.length()) == '/');
     }
 }
