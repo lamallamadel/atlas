@@ -159,7 +159,7 @@ export class GuidedTourService {
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });
     t.addStep({ id: 'parties', title: '👥 Parties prenantes',
-      text: `<p>Ajoutez acheteurs, vendeurs et notaires via l'onglet <strong>Client et accords</strong> du dossier. Chacun reçoit les notifications adaptées.</p>`,
+      text: `<p>Ajoutez acheteurs, vendeurs et notaires via l'onglet <strong>Personnes et accords</strong> du dossier. Chacun reçoit les notifications adaptées.</p>`,
       buttons: [this.makeBtnBack(t), this.makeBtnFinish(t)],
     });
 

@@ -72,8 +72,8 @@
                 <app-last-call [calls]="calls"></app-last-call>
               </section>
             </ds-card>
-            <app-dossier-deal [dossierId]="dossier.id" [status]="dossier.statusCode" [people]="people" (add)="openPartiePrenanteDialog()"></app-dossier-deal>
-            <!-- Accords du client, en lecture : ils se gèrent dans « Client et accords ». -->
+            <app-dossier-deal [dossierId]="dossier.id" [status]="dossier.statusCode" [people]="people" (add)="openPartiePrenanteDialog()" (pick)="openPersonAccords($event)"></app-dossier-deal>
+            <!-- Accords du client, en lecture : ils se gèrent dans « Personnes et accords ». -->
             <ds-card [pad]="true" elevation="xs">
               <section aria-labelledby="sv-consents">
                 <span class="dd-eyebrow">Accords · loi 09-08</span>

@@ -13,6 +13,14 @@ import { serverMessage } from '../annonce-publication-panel.component';
  * connu a le même téléphone ou le même e-mail, l'agent dit si c'est la même personne ; Atlas ne
  * fusionne jamais seul.
  */
+/** Personne cliquée dans la carte : par sa clé dans la fiche, sinon par sa fiche contact. */
+export interface PersonPick {
+  key: string | null;
+  contactId: number | null;
+  main: boolean;
+  name: string;
+}
+
 /** Une personne du dossier, telle que la fiche la montre. */
 export interface DossierPerson {
   key: string;
@@ -36,13 +44,13 @@ export interface DossierPerson {
         <h2 class="dl-title" id="dl-title">{{ title() }}</h2>
         @if (deal(); as d) {
           @if (!d.converted) {
-            <!-- Avant l'affaire : les mêmes personnes que l'onglet « Client et accords ». -->
+            <!-- Avant l'affaire : les mêmes personnes que l'onglet « Personnes et accords ». -->
             <ul class="dl-people">
               @if (d.contact; as c) {
                 <li class="dl-row">
                   <span class="dl-avatar dl-avatar--main" aria-hidden="true">{{ initials(name(c)) }}</span>
                   <span class="dl-who">
-                    <a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a>
+                    <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: c.id, main: true, name: name(c) })">{{ name(c) }}</button>
                     <span class="dl-role">{{ mainRole(d.kind) }}</span>
                     <span class="dl-main">Personne principale du dossier</span>
                   </span>
@@ -53,7 +61,7 @@ export interface DossierPerson {
                 <li class="dl-row">
                   <span class="dl-avatar" [class.dl-avatar--main]="p.main" aria-hidden="true">{{ initials(p.name) }}</span>
                   <span class="dl-who">
-                    @if (p.contactId) { <a [routerLink]="['/pro/contacts', p.contactId]">{{ p.name }}</a> } @else { <span class="dl-name">{{ p.name }}</span> }
+                    <button type="button" class="dl-pick" (click)="pick.emit({ key: p.key, contactId: p.contactId, main: p.main, name: p.name })">{{ p.name }}</button>
                     <span class="dl-role">{{ p.role }}</span>
                     @if (p.main) { <span class="dl-main">Personne principale du dossier</span> }
                   </span>
@@ -68,7 +76,7 @@ export interface DossierPerson {
               <li class="dl-row">
                 <span class="dl-avatar dl-avatar--main" aria-hidden="true">{{ initials(name(c)) }}</span>
                 <span class="dl-who">
-                  <a [routerLink]="['/pro/contacts', c.id]">{{ name(c) }}</a>
+                  <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: c.id, main: true, name: name(c) })">{{ name(c) }}</button>
                   <span class="dl-role">{{ mainRole(d.kind) }}</span>
                   <span class="dl-main">Personne principale du dossier</span>
                 </span>
@@ -79,7 +87,7 @@ export interface DossierPerson {
               <li class="dl-row">
                 <span class="dl-avatar" aria-hidden="true">{{ initials(name(o.contact)) }}</span>
                 <span class="dl-who">
-                  <a [routerLink]="['/pro/contacts', o.contact.id]">{{ name(o.contact) }}</a>
+                  <button type="button" class="dl-pick" (click)="pick.emit({ key: null, contactId: o.contact.id, main: false, name: name(o.contact) })">{{ name(o.contact) }}</button>
                   <span class="dl-role">{{ role(o.role) }}</span>
                 </span>
                 @if (o.contact.phone) { <a class="dl-icon" [href]="'tel:' + o.contact.phone" [attr.aria-label]="'Appeler ' + name(o.contact)"><ds-icon name="phone" [size]="16"></ds-icon></a> }
@@ -149,6 +157,10 @@ export interface DossierPerson {
     .dl-who a:hover { color: var(--ds-marine); text-decoration: underline; }
     .dl-role { font-size: 12.5px; color: var(--ds-text-muted); }
     .dl-name { font-size: 14px; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+    /* Un clic sur une personne ouvre ses accords, dans l'onglet « Personnes et accords ». */
+    .dl-pick { padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--ds-text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+    .dl-pick:hover { color: var(--ds-marine); text-decoration: underline; }
+    .dl-pick:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; border-radius: var(--ds-radius-sm); }
     .dl-main { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ds-primary); }
     .dl-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--ds-radius-md); color: var(--ds-marine); }
     .dl-icon:hover { background: var(--ds-marine-hl); }
@@ -184,6 +196,8 @@ export class DossierDealComponent {
   readonly accountBadge = ACCOUNT_BADGE;
   /** Personnes du dossier (client du lead et personnes ajoutées), montrées tant que l'affaire n'existe pas. */
   readonly people = input<DossierPerson[]>([]);
+  /** Personne choisie : le dossier montre ses accords. */
+  readonly pick = output<PersonPick>();
   /** « Ajouter une personne » : le dossier ouvre son formulaire. */
   readonly add = output<void>();
   readonly title = computed(() => {
