@@ -25,9 +25,9 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 
 | Acteur | Rôle technique | Ce qu'il fait ici |
 |---|---|---|
-| Agent | `AGENT` (`PRO`) | Simule et lance un import, voit les doublons à la création d'un dossier |
+| Agent | `AGENT` (`PRO`) | Simule et lance un import d'annonces, voit les doublons à la création d'un dossier ; les imports de contacts, sociétés, leads et dossiers sont au responsable (SF-03, EX-CRM-046) |
 | Manager | `MANAGER` | Revoit la liste « Doublons possibles », fusionne deux dossiers |
-| Administrateur d'agence | `ADMIN` | Tout ce qui précède, corbeille, annulation d'un import, effacement 09-08 |
+| Administrateur d'agence | `ADMIN` | Tout ce qui précède, corbeille, effacement 09-08 ; le responsable (`MANAGER`) annule aussi un import (SF-03, Q1) |
 | Visiteur du portail ou de la vitrine | — | Coche la case de consentement dans sa langue |
 | Équipe Atlas | `SUPER_ADMIN` | Tient la liste des domaines de messagerie personnelle, voit les agences en double |
 
@@ -47,7 +47,7 @@ Lot 1 avant le lancement de mars 2027 (doublons de base, import simulé, preuve 
 | EX-QDD-003 | Face à un doublon, le choix par défaut doit être « Compléter » : seuls les champs vides de la fiche existante sont remplis. « Remplacer » reste possible, mais une cellule vide du fichier n'efface jamais une valeur. | 1 |
 | EX-QDD-004 | Un classeur de plusieurs feuilles, une feuille vide ou un fichier illisible doit être signalé avant la simulation ; l'agent choisit la feuille. Rien n'est ignoré sans le dire. | 1 |
 | EX-QDD-005 | Le bilan final doit reprendre les quatre compteurs de la simulation, séparés, et se télécharger en CSV avec la raison de chaque ligne. | 1 |
-| EX-QDD-006 | L'administrateur doit pouvoir annuler un import pendant 14 jours : les fiches créées par cet import et non modifiées depuis passent en corbeille. *Codé autrement par l'import guidé de SF-03 (EX-CRM-045, 2026-12-28) : le responsable annule, ce qui a été créé est archivé en attendant la corbeille ; voir SF-03 § 14, Q1 et Q2.* | 3 |
+| EX-QDD-006 | L'administrateur doit pouvoir annuler un import pendant 14 jours : les fiches créées par cet import et non modifiées depuis passent en corbeille. *Décidé par Adel le 2026-12-28 et codé par l'import guidé de SF-03 (EX-CRM-045) : le responsable ou l'administrateur annule ; ce qui a été créé est archivé en attendant la corbeille, et passera à la corbeille avec le lot 2 (SF-03 § 14, Q1 et Q2).* | 3 |
 
 ### 4.2 Doublons et fusion
 
@@ -160,11 +160,13 @@ Fait au lot 1 (V249 pour H2 et PostgreSQL, V250 pour PostgreSQL) : téléphone n
 
 | Action | ADMIN | MANAGER | AGENT | OWNER | Visiteur |
 |---|---|---|---|---|---|
-| Simuler et lancer un import | Oui | Oui | Oui | Non | Non |
+| Simuler et lancer un import d'annonces | Oui | Oui | Oui | Non | Non |
+| Simuler et lancer un import de contacts, sociétés, leads ou dossiers (SF-03, EX-CRM-046) | Oui | Oui | Non | Non | Non |
 | Choisir « Remplacer » à l'import | Oui | Non | Non | Non | Non |
 | Voir les doublons à la création | Oui | Oui | Oui | Non | Non |
 | Liste « Doublons possibles » et fusion | Oui | Oui | Non | Non | Non |
-| Corbeille, restauration, effacement, annulation d'un import | Oui | Non | Non | Non | Non |
+| Corbeille, restauration, effacement | Oui | Non | Non | Non | Non |
+| Annulation d'un import (SF-03, Q1) | Oui | Oui | Non | Non | Non |
 
 ## 8. API
 

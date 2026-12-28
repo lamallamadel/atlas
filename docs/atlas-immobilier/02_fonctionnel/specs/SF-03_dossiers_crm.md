@@ -107,7 +107,7 @@ Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, 
 | EX-CRM-042 | Le consentement (loi 09-08) doit être « à recueillir » par défaut. L'agent peut le déclarer pour tout le fichier, en disant son origine. | Fait. Sans déclaration, aucun accord n'est noté. Avec elle (origine, canaux, usage), chaque personne créée par l'import reçoit un accord par canal, avec le texte de la déclaration comme preuve (`IMPORT_DECLARATION_V1`, auteur, date, fichier). Une personne déjà connue garde ses choix. Aucun message n'est envoyé. | `GuidedImport.declare`, `ConsentProof.importDeclaration`, `GuidedImportBackendE2ETest.ca042_*` |
 | EX-CRM-043 | Un fichier modèle doit être proposé, et tout fichier accepté : Atlas reconnaît les colonnes, l'agent corrige leur correspondance. | Fait. « Télécharger le fichier modèle » donne un CSV dont Atlas reconnaît chaque colonne ; tout autre fichier Excel ou CSV reste accepté. | `templateCsv` (`listing-import-api.service.ts`), `*ImportField.suggest` |
 | EX-CRM-044 | Les erreurs doivent se corriger dans l'aperçu quand c'est possible ; les lignes restantes reviennent dans un fichier d'erreurs. | Fait. Une ligne refusée garde ses cellules ; la simulation les montre à corriger, et l'import relit le fichier avec les corrections. Le bilan propose le fichier d'erreurs : colonnes d'origine, ligne et motif. | `ImportTable.corrected`, `errorsCsv`, `GuidedImportBackendE2ETest.ca044_*` |
-| EX-CRM-045 | Un import entier doit pouvoir s'annuler en un clic pendant 14 jours ; ce qu'il a créé part à la corbeille (SF-31). | Fait autrement, en attendant la corbeille (SF-31, lot 2) : « Annuler l'import », dans le bilan et dans « Imports récents », archive les contacts et les dossiers créés (ce qui se défait) et efface une société créée que plus rien n'utilise. Une fiche modifiée depuis, ou un dossier qui porte une pièce ou un rendez-vous à venir, est gardé et nommé. Ce qui a été complété sur des fiches connues n'est pas défait. | V252 (`import_job_record`, `cancelled_at`), `ImportCancelService`, `POST /api/v1/imports/{id}/cancel`, `GuidedImportBackendE2ETest.ca11_*` |
+| EX-CRM-045 | Un import entier doit pouvoir s'annuler en un clic pendant 14 jours ; ce qu'il a créé part à la corbeille (SF-31). | Fait autrement, en attendant la corbeille (SF-31, lot 2), comme décidé par Adel (§ 14, Q2) : « Annuler l'import », dans le bilan et dans « Imports récents », archive les contacts et les dossiers créés (ce qui se défait) et efface une société créée que plus rien n'utilise. Une fiche modifiée depuis, ou un dossier qui porte une pièce ou un rendez-vous à venir, est gardé et nommé. Ce qui a été complété sur des fiches connues n'est pas défait. | V252 (`import_job_record`, `cancelled_at`), `ImportCancelService`, `POST /api/v1/imports/{id}/cancel`, `GuidedImportBackendE2ETest.ca11_*` |
 | EX-CRM-046 | Seul le responsable de l'agence (`MANAGER` ou `ADMIN`) doit pouvoir importer et annuler un import. | Fait pour les imports de contacts, sociétés, leads et dossiers et leur annulation : un agent reçoit 403 et ne voit pas les boutons. L'import d'annonces (SF-31) reste ouvert aux agents. | `@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")`, `GuidedImportBackendE2ETest.ca12_*` |
 
 ### 4.6 Accès
@@ -322,7 +322,7 @@ Données personnelles : nom, téléphone, e-mail, adresse du contact ; ICE et RC
 
 ## 14. Décisions et questions ouvertes
 
-Adel a tranché les huit questions de la première version le 2026-12-27. Les exigences concernées décrivent désormais la cible ; leur état dit où en est le code. L'import guidé, codé le 2026-12-28, laisse trois questions ouvertes (Q1 à Q3), codées comme proposé en attendant la réponse d'Adel.
+Adel a tranché les huit questions de la première version le 2026-12-27. Les exigences concernées décrivent désormais la cible ; leur état dit où en est le code. L'import guidé, codé le 2026-12-28, a posé trois questions (Q1 à Q3), tranchées par Adel le même jour. Aucune question ouverte.
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
@@ -335,10 +335,10 @@ Adel a tranché les huit questions de la première version le 2026-12-27. Les ex
 | D7 | Import | Concevoir un import guidé : choix de ce qu'on importe, boutons Sociétés, Leads et Dossiers, doublons décidés par l'agent, consentement « à recueillir » ou déclaré pour le fichier, modèle et correspondance automatique des colonnes, erreurs corrigées ou renvoyées en fichier, annulation en un clic pendant 14 jours, responsable seulement (EX-CRM-039 à 046) | 2026-12-27 | Adel |
 | D8 | Archivage d'un contact | Ajouter le bouton « Archiver » sur la fiche contact, avec « Désarchiver » (EX-CRM-013) | 2026-12-27 | Adel |
 
-| ID | Question | Proposition, codée en attendant | Statut |
-|---|---|---|---|
-| Q1 | Qui annule un import ? D7 dit le responsable (`MANAGER` ou `ADMIN`) ; SF-31 EX-QDD-006 dit l'administrateur seul. | Le responsable, comme D7, plus récente | À décider |
-| Q2 | Sans corbeille (SF-31, lot 2), que devient ce qu'un import annulé a créé ? | Archivé (contacts, dossiers), ce qui se défait ; une société créée que plus rien n'utilise est effacée | À décider |
-| Q3 | Que crée le bouton « Dossiers », à côté de « Leads » ? | Des dossiers d'un type choisi : acquéreur, locataire, mandat de vente ou de location ; « Leads » garde le type par défaut | À décider |
+| ID | Question | Décision | Date | Par |
+|---|---|---|---|---|
+| Q1 | Qui annule un import ? D7 dit le responsable ; SF-31 EX-QDD-006 disait l'administrateur seul. | Le responsable et l'administrateur (`MANAGER`, `ADMIN`), comme pour lancer l'import ; SF-31 est aligné | 2026-12-28 | Adel |
+| Q2 | Sans corbeille (SF-31, lot 2), que devient ce qu'un import annulé a créé ? | Archivé dès maintenant (contacts, dossiers), ce qui se défait ; une société créée que plus rien n'utilise est effacée. L'annulation passera à la corbeille avec le lot 2 de SF-31 | 2026-12-28 | Adel |
+| Q3 | Que crée le bouton « Importer » de la page Dossiers, à côté de « Importer des leads » ? | Des dossiers d'un type choisi : acquéreur, locataire, mandat de vente ou de location ; « Importer des leads » garde le type par défaut | 2026-12-28 | Adel |
 
 Note de migration, relevée le 2026-12-27 : V236 et V237 ajoutent des clés étrangères sur des lignes existantes sans retirer d'abord les orphelines, et V236 supprime des lignes de `contact_opportunity` sans retour possible. Les clés de D1 auront le même risque. Une répétition sur une copie de la préproduction est conseillée avant de passer ces migrations à la main (ADR 0007).
