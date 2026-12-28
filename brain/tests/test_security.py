@@ -14,6 +14,8 @@ ENDPOINTS = [
     ("/api/assistant/turn", {"messages": [{"role": "user", "text": "bonjour"}]}),
     ("/api/document/generate-contract", {"dossier_id": 1}),
     ("/api/dupli/verifier", []),
+    ("/api/v1/predict", {"features": {}}),
+    ("/api/v1/model/train", {"samples": []}),
 ]
 
 

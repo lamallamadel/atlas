@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from document import clauses as clause_drafting
 from pydantic import BaseModel
 
+from llm.gateway import LlmUnavailable
 from security import verify_api_key
 import logging
 import time
@@ -71,5 +72,5 @@ async def capabilities(_: str = Depends(verify_api_key)):
 async def draft_clauses(req: clause_drafting.ClausesRequest, _: str = Depends(verify_api_key)):
     try:
         return await clause_drafting.draft(req)
-    except clause_drafting.LlmUnavailable:
+    except LlmUnavailable:
         raise HTTPException(status_code=503, detail="LLM_UNAVAILABLE")

@@ -4,10 +4,13 @@ import random
 
 import pytest
 
-import app as app_module
-from services.model_registry import ModelRegistry
-from services.prediction_service import FeatureVersionMismatch, PredictionService
-from services.training_service import TrainingService, vectorize
+from fastapi.testclient import TestClient
+
+import conversion.router as app_module
+from conversion.prediction import FeatureVersionMismatch, PredictionService
+from conversion.registry import ModelRegistry
+from conversion.training import TrainingService, vectorize
+from main import app, settings
 
 VERSION = 'v2-h72'
 
@@ -115,13 +118,13 @@ def test_api_train_then_predict(tmp_path, monkeypatch):
     monkeypatch.setattr(app_module, 'model_registry', registry)
     monkeypatch.setattr(app_module, 'training_service', TrainingService(registry))
     monkeypatch.setattr(app_module, 'prediction_service', PredictionService(registry))
-    client = app_module.app.test_client()
+    client = TestClient(app, headers={'X-API-Key': settings.api_key})
 
     assert client.post('/api/v1/model/train', json={'org_id': 'platform'}).status_code == 400
     trained = client.post(
         '/api/v1/model/train',
         json={'org_id': 'platform', 'feature_version': VERSION, 'samples': synthetic_samples()},
-    ).get_json()
+    ).json()
     assert trained['status'] == 'success'
 
     ok = client.post(
@@ -139,6 +142,14 @@ def test_api_train_then_predict(tmp_path, monkeypatch):
         json={'org_id': 'other', 'feature_version': VERSION, 'features': {}},
     )
     assert none.status_code == 404
+
+    # Une seule formation à la fois ; sans la clé du brain, rien ne répond.
+    with app_module._training:
+        busy = client.post('/api/v1/model/train', json={'samples': []})
+        assert busy.status_code == 409
+    assert TestClient(app).get('/api/v1/model/info').status_code in (401, 403)
+    info = client.get('/api/v1/model/info', params={'org_id': 'platform'}).json()
+    assert info['version'] == trained['version']
 
 
 def noise_samples(n=400, seed=3):

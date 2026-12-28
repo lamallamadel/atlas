@@ -12,9 +12,10 @@ import logging
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
-import cerebras_client
-import claude_client
-import llm_override
+from llm import cerebras as cerebras_client
+from llm import claude as claude_client
+from llm import override as llm_override
+from llm import mistral
 from security import verify_api_key
 
 logger = logging.getLogger("llm-check")
@@ -101,9 +102,12 @@ async def probe(ov: llm_override.Override) -> str:
             ),
         )
         return model
-    client = llm_override.openai_client(timeout=CHECK_TIMEOUT, max_retries=0)
-    model = llm_override.openai_model("")
-    common = {"model": model, "max_completion_tokens": PROBE_TOKENS, "messages": messages}
+    if ov.provider == mistral.ENGINE:
+        client, model, limit = mistral.client(CHECK_TIMEOUT, 0), ov.model_or(""), "max_tokens"
+    else:
+        client = llm_override.openai_client(timeout=CHECK_TIMEOUT, max_retries=0)
+        model, limit = llm_override.openai_model(""), "max_completion_tokens"
+    common = {"model": model, limit: PROBE_TOKENS, "messages": messages}
     answer, _ = await asyncio.gather(
         client.chat.completions.create(
             **common,

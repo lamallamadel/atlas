@@ -5,7 +5,6 @@ import com.example.backend.learning.ConversionModelClient;
 import com.example.backend.learning.LearningDataService;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.MLModelVersionRepository;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -16,7 +15,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.reactive.function.client.WebClient;
 
 @Service
 public class ModelTrainingService {
@@ -29,7 +27,6 @@ public class ModelTrainingService {
     public static final String PLATFORM = "platform";
 
     private final MLModelVersionRepository modelVersionRepository;
-    private final WebClient webClient;
     private final LearningDataService learningData;
     private final OrgScope orgScope;
     private final ConversionModelClient conversionModel;
@@ -37,18 +34,15 @@ public class ModelTrainingService {
 
     public ModelTrainingService(
             MLModelVersionRepository modelVersionRepository,
-            WebClient.Builder webClientBuilder,
             LearningDataService learningData,
             OrgScope orgScope,
             ConversionModelClient conversionModel,
-            @Value("${ml.service.url:http://localhost:5000}") String mlServiceUrl,
             @Value("${ml.training.enabled:false}") boolean trainingEnabled) {
         this.modelVersionRepository = modelVersionRepository;
         this.learningData = learningData;
         this.orgScope = orgScope;
         this.conversionModel = conversionModel;
         this.trainingEnabled = trainingEnabled;
-        this.webClient = webClientBuilder.baseUrl(mlServiceUrl).build();
     }
 
     /** Entraînement mensuel, seulement si activé et si le seuil d'exemples est atteint. */
@@ -194,19 +188,7 @@ public class ModelTrainingService {
                                 () -> new RuntimeException("Version " + version + " not found"));
 
         try {
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("org_id", orgId);
-            requestBody.put("version", version);
-
-            Map<String, Object> result =
-                    webClient
-                            .post()
-                            .uri("/api/v1/model/rollback")
-                            .bodyValue(requestBody)
-                            .retrieve()
-                            .bodyToMono(Map.class)
-                            .timeout(Duration.ofSeconds(10))
-                            .block();
+            Map<String, Object> result = conversionModel.rollback(orgId, version);
 
             if (result == null || !"success".equals(result.get("status"))) {
                 throw new RuntimeException("Rollback failed on ML service");
@@ -262,15 +244,7 @@ public class ModelTrainingService {
             requestBody.put("appointment_id", appointmentId);
             requestBody.put("features", features);
 
-            Map<String, Object> predictionResult =
-                    webClient
-                            .post()
-                            .uri("/api/v1/model/predict/no-show")
-                            .bodyValue(requestBody)
-                            .retrieve()
-                            .bodyToMono(Map.class)
-                            .timeout(Duration.ofSeconds(5))
-                            .block();
+            Map<String, Object> predictionResult = conversionModel.predict(requestBody);
 
             if (predictionResult == null) {
                 log.warn(
@@ -279,7 +253,7 @@ public class ModelTrainingService {
                 return 0.3;
             }
 
-            Object probabilityObj = predictionResult.get("probability");
+            Object probabilityObj = predictionResult.get("conversion_probability");
             if (probabilityObj instanceof Number) {
                 double probability = ((Number) probabilityObj).doubleValue();
                 log.debug(

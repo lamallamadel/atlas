@@ -8,7 +8,7 @@ from main import app, settings
 from match.extract import keep_justified, parse_amount, redact, rules_extract
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 
 
 @pytest.fixture(autouse=True)

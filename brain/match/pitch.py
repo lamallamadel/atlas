@@ -15,14 +15,9 @@ import re
 from datetime import datetime
 from typing import Literal
 
-import httpx
 from pydantic import BaseModel, Field
 
-import cerebras_client
-import claude_client
-import llm_override
-from config import settings
-from match.extract import _llm_engines
+from llm import gateway
 
 logger = logging.getLogger("match-service")
 
@@ -358,46 +353,17 @@ def pitch_prompt(req: PitchRequest) -> str:
     )
 
 
-async def _call_json(engine: str, prompt: str, schema: dict, name: str) -> dict | None:
-    """Appel d'un moteur avec sortie JSON contrainte ; None en cas d'échec."""
-    try:
-        if engine == "openai":
-            client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
-            resp = await client.chat.completions.create(
-                model=llm_override.openai_model(settings.openai_model),
-                **llm_override.openai_options(0.4),
-                messages=[{"role": "user", "content": prompt}],
-                response_format={"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}},
-            )
-            return json.loads(resp.choices[0].message.content)
-        if engine == claude_client.ENGINE:
-            return await claude_client.json_completion(prompt, schema)
-        if engine == cerebras_client.ENGINE:
-            return await cerebras_client.json_completion(prompt, schema, name)
-        async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-            r = await client.post(
-                f"{settings.ollama_url}/api/chat",
-                json={
-                    "model": settings.ollama_model,
-                    "stream": False,
-                    "format": schema,
-                    "options": {"temperature": 0.4},
-                    "messages": [{"role": "user", "content": prompt}],
-                },
-            )
-            r.raise_for_status()
-            return json.loads(r.json()["message"]["content"])
-    except Exception as e:
-        logger.warning("Appel %s (%s) échoué : %s", engine, name, llm_override.note_failure(e))
-        return None
+def _message(data: dict) -> str:
+    if not isinstance(data.get("message"), str):
+        raise ValueError("réponse sans message")
+    return data["message"].strip()
 
 
 async def _call_llm(prompt: str) -> tuple[str, str] | None:
-    for engine in _llm_engines():
-        data = await _call_json(engine, prompt, PITCH_SCHEMA, "pitch")
-        if data and isinstance(data.get("message"), str):
-            return data["message"].strip(), engine
-    return None
+    try:
+        return await gateway.json_answer(prompt, PITCH_SCHEMA, "pitch", parse=_message, temperature=0.4)
+    except gateway.LlmUnavailable:
+        return None
 
 
 _CONTACT = re.compile(r"(https?://|www\.|\S+@\S+\.\w+|\+\d{6,}|\b0[5-7](?:[\s.-]?\d{2}){4}\b)")

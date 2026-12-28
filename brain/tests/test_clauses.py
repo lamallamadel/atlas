@@ -2,10 +2,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 import document.clauses as clauses
+from llm import gateway
 from main import app, settings
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 
 
 @pytest.fixture(autouse=True)
@@ -31,11 +32,11 @@ def test_ollama_redige_et_les_regles_sont_dans_la_consigne(monkeypatch):
     monkeypatch.setattr(settings, "ollama_enabled", True)
     seen = {}
 
-    async def fake(req):
-        seen["user"] = clauses._user(req)
-        return clauses._clean({"clauses": [" Le vendeur laisse la cuisine équipée. ", ""]})
+    async def fake(ask):
+        seen["user"] = ask.prompt
+        return {"clauses": [" Le vendeur laisse la cuisine équipée. ", ""]}
 
-    monkeypatch.setattr(clauses, "_ollama", fake)
+    monkeypatch.setitem(gateway.JSON_ENGINES, "ollama", fake)
     assert client.get("/api/document/capabilities", headers=HEADERS).json() == {"clauses": True}
     r = client.post("/api/document/draft-clauses", headers=HEADERS,
                     json={"points": "- cuisine équipée laissée", "context": "Appartement, Tanger"})
@@ -48,10 +49,10 @@ def test_ollama_redige_et_les_regles_sont_dans_la_consigne(monkeypatch):
 def test_reponse_illisible_du_modele_donne_503(monkeypatch):
     monkeypatch.setattr(settings, "ollama_enabled", True)
 
-    async def broken(req):
-        return clauses._clean({"autre": 1})
+    async def broken(ask):
+        return {"autre": 1}
 
-    monkeypatch.setattr(clauses, "_ollama", broken)
+    monkeypatch.setitem(gateway.JSON_ENGINES, "ollama", broken)
     r = client.post("/api/document/draft-clauses", headers=HEADERS, json={"points": "x"})
     assert r.status_code == 503
 

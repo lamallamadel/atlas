@@ -11,7 +11,7 @@ from vision.aggregate import build_profile, find_inconsistencies, template_descr
 from vision.schemas import PHOTO_ANALYSIS_JSON_SCHEMA, PhotoAnalysis
 
 client = TestClient(app)
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 TINY_PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 32).decode()
 
 

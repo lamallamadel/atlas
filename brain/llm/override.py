@@ -14,12 +14,14 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import ipaddress
+import json
 import secrets
 import socket
+import time
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
-PROVIDERS = {"anthropic", "openai", "openai_compatible", "cerebras"}
+PROVIDERS = {"anthropic", "openai", "openai_compatible", "cerebras", "mistral"}
 # Les deux fournisseurs compatibles OpenAI partagent le moteur « openai » : seule l'adresse change.
 ENGINE_BY_PROVIDER = {
     "anthropic": "anthropic",
@@ -27,6 +29,8 @@ ENGINE_BY_PROVIDER = {
     "openai_compatible": "openai",
     # Même protocole, mais ses propres règles (schémas, photos) : voir cerebras_client.
     "cerebras": "cerebras",
+    # Adresse européenne fixe : voir llm/mistral.py.
+    "mistral": "mistral",
 }
 OPENAI_FAMILY = {"openai", "openai_compatible"}
 REDACTED = "***"
@@ -37,6 +41,12 @@ _current: contextvars.ContextVar["Override | None"] = contextvars.ContextVar("ll
 # Échec durable signalé au serveur Atlas ; un dictionnaire par requête, partagé avec ses tâches filles.
 _failure: contextvars.ContextVar["dict | None"] = contextvars.ContextVar("llm_failure", default=None)
 FAILURE_HEADER = b"x-llm-failure"
+
+# Accord du serveur Atlas pour cette requête (agence qui a allumé l'IA) ; refus par défaut.
+_allowed: contextvars.ContextVar[bool] = contextvars.ContextVar("llm_allowed", default=False)
+# Mesure des appels de la requête, renvoyée au serveur Atlas qui tient le journal. Jamais de contenu.
+_usage: contextvars.ContextVar["dict | None"] = contextvars.ContextVar("llm_usage", default=None)
+USAGE_HEADER = b"x-llm-usage"
 
 
 class LlmOverrideError(Exception):
@@ -106,6 +116,40 @@ def openai_model(default: str) -> str:
     if ov is not None and ov.provider in OPENAI_FAMILY:
         return ov.model_or(default)
     return default
+
+
+def allowed() -> bool:
+    """Le serveur Atlas a permis un appel à un modèle pour cette requête."""
+    return _allowed.get()
+
+
+def set_allowed(value: bool):
+    return _allowed.set(value)
+
+
+def note_usage(model: str, resp) -> None:
+    """Ajoute les jetons d'une réponse à la mesure de la requête."""
+    holder = _usage.get()
+    if holder is None:
+        return
+    usage = getattr(resp, "usage", None)
+    holder["model"] = model
+    for key, names in (("in", ("input_tokens", "prompt_tokens")), ("out", ("output_tokens", "completion_tokens"))):
+        count = next((v for v in (getattr(usage, n, None) for n in names) if isinstance(v, int)), 0)
+        holder[key] = holder.get(key, 0) + count
+
+
+def note_call(engine: str, ok: bool, started: float) -> None:
+    holder = _usage.get()
+    if holder is None:
+        return
+    ov = _current.get()
+    holder["provider"] = ov.provider if ov is not None else engine
+    if ov is not None and ov.model:
+        holder["model"] = ov.model
+    holder["ms"] = holder.get("ms", 0) + round((time.perf_counter() - started) * 1000)
+    holder["calls"] = holder.get("calls", 0) + 1
+    holder["ok"] = ok
 
 
 def set_current(value: Override | None):
@@ -255,15 +299,22 @@ class LlmOverrideMiddleware:
         token = set_current(override)
         failure: dict = {}
         failure_token = _failure.set(failure)
+        usage: dict = {}
+        usage_token = _usage.set(usage)
+        allowed_token = _allowed.set(headers.get("x-llm-allowed") == "1")
 
         async def send_with_failure(message):
-            if message["type"] == "http.response.start" and failure.get("code"):
-                extra = (FAILURE_HEADER, failure["code"].encode())
-                message = {**message, "headers": [*message.get("headers", []), extra]}
+            if message["type"] == "http.response.start" and (failure.get("code") or usage):
+                extra = [(FAILURE_HEADER, failure["code"].encode())] if failure.get("code") else []
+                if usage:
+                    extra.append((USAGE_HEADER, json.dumps(usage).encode("ascii")))
+                message = {**message, "headers": [*message.get("headers", []), *extra]}
             await send(message)
 
         try:
             await self.app(scope, receive, send_with_failure)
         finally:
+            _allowed.reset(allowed_token)
+            _usage.reset(usage_token)
             _failure.reset(failure_token)
             reset(token)

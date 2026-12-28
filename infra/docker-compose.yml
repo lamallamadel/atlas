@@ -93,12 +93,20 @@ services:
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
       ANTHROPIC_VISION_MODEL: ${ANTHROPIC_VISION_MODEL:-}
       ANTHROPIC_EFFORT: ${ANTHROPIC_EFFORT:-low}
+      # « development » seulement en local : le moteur Cerebras du serveur est refusé ailleurs (R-IA-11).
+      BRAIN_ENV: ${BRAIN_ENV:-production}
       CEREBRAS_ENABLED: ${CEREBRAS_ENABLED:-false}
       CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
       CEREBRAS_MODEL: ${CEREBRAS_MODEL:-qwen-3.8-27b}
       CEREBRAS_VISION_MODEL: ${CEREBRAS_VISION_MODEL:-}
       CEREBRAS_CLAUSES_MODEL: ${CEREBRAS_CLAUSES_MODEL:-}
       CEREBRAS_REASONING_EFFORT: ${CEREBRAS_REASONING_EFFORT:-}
+      # Modèle gagné / perdu des dossiers (ADR 0014)
+      MODEL_PATH: /app/models
+      ML_MIN_SAMPLES: ${ML_MIN_SAMPLES:-300}
+      ML_MIN_PER_CLASS: ${ML_MIN_PER_CLASS:-30}
+    volumes:
+      - ml_models:/app/models
     healthcheck:
       test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" ]
       interval: 30s
@@ -177,9 +185,9 @@ services:
       BRAIN_VISION_URL: http://brain:8000
       BRAIN_API_KEY: ${BRAIN_API_KEY:?BRAIN_API_KEY manquant dans infra/.env}
 
-      # Modèle de conversion (profil « ml ») : l'entraînement mensuel n'a lieu que si le seuil
+      # Modèle de conversion (dans le brain) : l'entraînement mensuel n'a lieu que si le seuil
       # de dossiers clos exploitables est atteint (GET /api/v1/admin/learning/data-quality).
-      ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:5000}
+      BRAIN_CONVERSION_URL: http://brain:8000
       ML_TRAINING_ENABLED: ${ML_TRAINING_ENABLED:-false}
 
       # Heure du Maroc : créneaux de visite, réception des messages WhatsApp
@@ -328,31 +336,6 @@ services:
       - prometheus
 
   # ========== OPTIONAL ==========
-  # Modèle de conversion gagné / perdu. Sans authentification : jamais exposé hors du réseau
-  # Docker. Démarrage : docker compose --profile ml up -d ml-service
-  ml-service:
-    build:
-      context: ../ml-service
-      dockerfile: Dockerfile
-    container_name: ml_service
-    restart: unless-stopped
-    mem_limit: ${ML_MEM_LIMIT:-1g}
-    expose:
-      - "5000"
-    environment:
-      MODEL_PATH: /app/models
-      ML_MIN_SAMPLES: ${ML_MIN_SAMPLES:-300}
-      ML_MIN_PER_CLASS: ${ML_MIN_PER_CLASS:-30}
-    volumes:
-      - ml_models:/app/models
-    healthcheck:
-      test: [ "CMD", "curl", "-fsS", "http://localhost:5000/health" ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-    profiles: [ "ml" ]
-
   ollama:
     image: ollama/ollama:latest
     container_name: ollama

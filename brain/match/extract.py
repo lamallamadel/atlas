@@ -8,17 +8,12 @@ Garde-fous :
 Le résultat est une SUGGESTION : l'agent la relit et l'applique, rien n'est enregistré ici.
 """
 
-import json
 import logging
 import re
 import unicodedata
 
-import httpx
 
-import cerebras_client
-import claude_client
-import llm_override
-from config import settings
+from llm import gateway
 from match.engine import EQUIPMENT_SYNONYMS
 
 logger = logging.getLogger("match.extract")
@@ -306,57 +301,11 @@ Textes :
 """
 
 
-def _llm_engines() -> list[str]:
-    forced = llm_override.engine_override()
-    if forced is not None:
-        return [forced]
-    engines = []
-    if settings.openai_enabled and settings.openai_api_key:
-        engines.append("openai")
-    if claude_client.enabled():
-        engines.append(claude_client.ENGINE)
-    if cerebras_client.enabled():
-        engines.append(cerebras_client.ENGINE)
-    if settings.ollama_enabled:
-        engines.append("ollama")
-    return engines
-
-
 async def _call_llm(prompt: str) -> tuple[dict, str] | None:
-    for engine in _llm_engines():
-        try:
-            if engine == "openai":
-                client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
-                resp = await client.chat.completions.create(
-                    model=llm_override.openai_model(settings.openai_model),
-                    **llm_override.openai_options(0),
-                    messages=[{"role": "user", "content": prompt}],
-                    response_format={
-                        "type": "json_schema",
-                        "json_schema": {"name": "search_criteria", "strict": True, "schema": EXTRACTION_SCHEMA},
-                    },
-                )
-                return json.loads(resp.choices[0].message.content), engine
-            if engine == claude_client.ENGINE:
-                return await claude_client.json_completion(prompt, EXTRACTION_SCHEMA), engine
-            if engine == cerebras_client.ENGINE:
-                return await cerebras_client.json_completion(prompt, EXTRACTION_SCHEMA, "search_criteria"), engine
-            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-                r = await client.post(
-                    f"{settings.ollama_url}/api/chat",
-                    json={
-                        "model": settings.ollama_model,
-                        "stream": False,
-                        "format": EXTRACTION_SCHEMA,
-                        "options": {"temperature": 0},
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
-                )
-                r.raise_for_status()
-                return json.loads(r.json()["message"]["content"]), engine
-        except Exception as e:
-            logger.warning("Extraction %s échouée : %s", engine, llm_override.note_failure(e))
-    return None
+    try:
+        return await gateway.json_answer(prompt, EXTRACTION_SCHEMA, "search_criteria")
+    except gateway.LlmUnavailable:
+        return None
 
 
 def keep_justified(raw: dict, source_text: str) -> tuple[dict, dict[str, str]]:
@@ -404,7 +353,7 @@ async def extract_criteria(textes: list[dict]) -> tuple[dict, dict[str, str], st
     labelled = "\n".join(
         f"[{t.get('source', 'message')}] {redact(t['texte'])}" for t in textes if (t.get("texte") or "").strip()
     )
-    llm = await _call_llm(EXTRACTION_PROMPT + labelled) if _llm_engines() else None
+    llm = await _call_llm(EXTRACTION_PROMPT + labelled)
     if llm:
         raw, engine = llm
         criteres, preuves = keep_justified(raw, "\n".join(cleaned))

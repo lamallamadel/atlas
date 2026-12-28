@@ -5,41 +5,22 @@ moteur n'est disponible, l'appelant reçoit VisionUnavailable.
 """
 
 import json
-import logging
 
-import httpx
 
-import cerebras_client
-import claude_client
-import llm_override
+from llm import gateway
 from config import settings
 from vision.schemas import ANALYSIS_PROMPT, PHOTO_ANALYSIS_JSON_SCHEMA, PhotoAnalysis
-
-logger = logging.getLogger("vision.providers")
-
 
 class VisionUnavailable(Exception):
     """Aucun moteur de vision n'est activé ou joignable."""
 
 
-class VisionUnsupportedInput(Exception):
-    """Le moteur actif ne sait pas traiter cette entrée (ex. URL avec Ollama)."""
+# Le moteur actif ne sait pas traiter cette entrée (ex. URL avec Ollama).
+VisionUnsupportedInput = gateway.UnsupportedInput
 
 
 def engines_enabled() -> list[str]:
-    forced = llm_override.engine_override()
-    if forced is not None:
-        return [forced]
-    engines = []
-    if settings.openai_enabled and settings.openai_api_key:
-        engines.append("openai")
-    if claude_client.enabled():
-        engines.append(claude_client.ENGINE)
-    if cerebras_client.enabled():
-        engines.append(cerebras_client.ENGINE)
-    if settings.ollama_enabled:
-        engines.append("ollama")
-    return engines
+    return gateway.engines()
 
 
 def _context_text(context: dict | None) -> str:
@@ -49,100 +30,28 @@ def _context_text(context: dict | None) -> str:
     return "\n\nContexte déclaré par l'agent (à ne pas recopier si non visible) :\n" + "\n".join(parts)
 
 
-async def _analyze_openai(image_url: str | None, image_b64: str | None, content_type: str, context: dict | None) -> PhotoAnalysis:
-    client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
-    url = image_url or f"data:{content_type};base64,{image_b64}"
-    resp = await client.chat.completions.create(
-        model=llm_override.openai_model(settings.openai_vision_model or settings.openai_model),
-        **llm_override.openai_options(0),
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": ANALYSIS_PROMPT + _context_text(context)},
-                    {"type": "image_url", "image_url": {"url": url, "detail": "high"}},
-                ],
-            }
-        ],
-        response_format={
-            "type": "json_schema",
-            "json_schema": {"name": "photo_analysis", "strict": True, "schema": PHOTO_ANALYSIS_JSON_SCHEMA},
-        },
-    )
-    return PhotoAnalysis.model_validate_json(resp.choices[0].message.content)
-
-
-async def _analyze_anthropic(image_url: str | None, image_b64: str | None, content_type: str, context: dict | None) -> PhotoAnalysis:
-    data = await claude_client.json_completion(
-        [
-            claude_client.image_block(image_url, image_b64, content_type),
-            {"type": "text", "text": ANALYSIS_PROMPT + _context_text(context)},
-        ],
-        PHOTO_ANALYSIS_JSON_SCHEMA,
-        model=claude_client.model_name()
-        if llm_override.current()
-        else settings.anthropic_vision_model or settings.anthropic_model,
-    )
-    return PhotoAnalysis.model_validate(data)
-
-
-async def _analyze_cerebras(image_url: str | None, image_b64: str | None, content_type: str, context: dict | None) -> PhotoAnalysis:
-    data = await cerebras_client.json_completion(
-        [
-            {"type": "text", "text": ANALYSIS_PROMPT + _context_text(context)},
-            cerebras_client.image_part(image_url, image_b64, content_type),
-        ],
-        PHOTO_ANALYSIS_JSON_SCHEMA,
-        "photo_analysis",
-        model=settings.cerebras_vision_model or settings.cerebras_model,
-    )
-    return PhotoAnalysis.model_validate(data)
-
-
-async def _analyze_ollama(image_url: str | None, image_b64: str | None, context: dict | None) -> PhotoAnalysis:
-    if image_b64 is None:
-        # Le brain ne télécharge pas d'URL lui-même (pas de requête vers des adresses arbitraires).
-        raise VisionUnsupportedInput("Ollama a besoin de l'image elle-même : importez la photo dans Atlas.")
-    async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-        r = await client.post(
-            f"{settings.ollama_url}/api/chat",
-            json={
-                "model": settings.ollama_vision_model,
-                "stream": False,
-                "format": PHOTO_ANALYSIS_JSON_SCHEMA,
-                "options": {"temperature": 0},
-                "messages": [
-                    {"role": "user", "content": ANALYSIS_PROMPT + _context_text(context), "images": [image_b64]}
-                ],
-            },
-        )
-        r.raise_for_status()
-        return PhotoAnalysis.model_validate_json(r.json()["message"]["content"])
-
-
 async def analyze_photo(
     image_url: str | None, image_b64: str | None, content_type: str, context: dict | None
 ) -> tuple[PhotoAnalysis, str]:
     """Analyse une photo. Renvoie (analyse, moteur utilisé)."""
-    engines = engines_enabled()
-    if not engines:
-        raise VisionUnavailable("Aucun moteur de vision activé (OPENAI_ENABLED, ANTHROPIC_ENABLED, CEREBRAS_ENABLED ou OLLAMA_ENABLED).")
-
-    last_error: str | None = None
-    for engine in engines:
-        try:
-            if engine == "openai":
-                return await _analyze_openai(image_url, image_b64, content_type, context), engine
-            if engine == claude_client.ENGINE:
-                return await _analyze_anthropic(image_url, image_b64, content_type, context), engine
-            if engine == cerebras_client.ENGINE:
-                return await _analyze_cerebras(image_url, image_b64, content_type, context), engine
-            return await _analyze_ollama(image_url, image_b64, context), engine
-        except VisionUnsupportedInput:
-            raise
-        except Exception as e:  # on tente le moteur suivant
-            logger.warning("Analyse %s échouée : %s", engine, last_error := llm_override.note_failure(e))
-    raise VisionUnavailable(f"Tous les moteurs de vision ont échoué : {last_error}")
+    if not engines_enabled():
+        raise VisionUnavailable("Aucun moteur de vision permis pour cette demande.")
+    try:
+        return await gateway.json_answer(
+            ANALYSIS_PROMPT + _context_text(context),
+            PHOTO_ANALYSIS_JSON_SCHEMA,
+            "photo_analysis",
+            parse=PhotoAnalysis.model_validate,
+            image=gateway.Image(image_url, image_b64, content_type),
+            models={
+                "openai": settings.openai_vision_model,
+                "anthropic": settings.anthropic_vision_model,
+                "cerebras": settings.cerebras_vision_model,
+                "ollama": settings.ollama_vision_model,
+            },
+        )
+    except gateway.LlmUnavailable as exc:
+        raise VisionUnavailable(f"Tous les moteurs de vision ont échoué : {exc}") from exc
 
 
 DESCRIPTION_SCHEMA = {
@@ -222,38 +131,10 @@ def description_prompt(facts: dict, lang: str, short: bool = False) -> str:
 async def generate_description(facts: dict, lang: str, short: bool = False) -> tuple[str, str] | None:
     """Renvoie (texte, moteur) ou None si aucun moteur n'est disponible."""
     prompt = description_prompt(facts, lang, short)
-    for engine in engines_enabled():
-        try:
-            if engine == "openai":
-                client = llm_override.openai_client(timeout=settings.vision_timeout_seconds)
-                resp = await client.chat.completions.create(
-                    model=llm_override.openai_model(settings.openai_model),
-                    **llm_override.openai_options(0.3),
-                    messages=[{"role": "user", "content": prompt}],
-                    response_format={
-                        "type": "json_schema",
-                        "json_schema": {"name": "listing_description", "strict": True, "schema": DESCRIPTION_SCHEMA},
-                    },
-                )
-                return json.loads(resp.choices[0].message.content)["description"].strip(), engine
-            if engine == claude_client.ENGINE:
-                data = await claude_client.json_completion(prompt, DESCRIPTION_SCHEMA)
-                return data["description"].strip(), engine
-            if engine == cerebras_client.ENGINE:
-                data = await cerebras_client.json_completion(prompt, DESCRIPTION_SCHEMA, "listing_description")
-                return data["description"].strip(), engine
-            async with httpx.AsyncClient(timeout=settings.vision_timeout_seconds) as client:
-                r = await client.post(
-                    f"{settings.ollama_url}/api/chat",
-                    json={
-                        "model": settings.ollama_model,
-                        "stream": False,
-                        "format": DESCRIPTION_SCHEMA,
-                        "messages": [{"role": "user", "content": prompt}],
-                    },
-                )
-                r.raise_for_status()
-                return json.loads(r.json()["message"]["content"])["description"].strip(), engine
-        except Exception as e:
-            logger.warning("Génération de description %s échouée : %s", engine, llm_override.note_failure(e))
-    return None
+    try:
+        return await gateway.json_answer(
+            prompt, DESCRIPTION_SCHEMA, "listing_description",
+            parse=lambda data: data["description"].strip(), temperature=0.3,
+        )
+    except gateway.LlmUnavailable:
+        return None

@@ -92,6 +92,11 @@ brain:
     api-key: ${BRAIN_API_KEY:change-me-in-production}
     timeout-seconds: ${BRAIN_VISION_TIMEOUT:90}
 
+  # Modèle gagné / perdu des dossiers (ancien ml-service, ADR 0014)
+  conversion:
+    base-url: ${BRAIN_CONVERSION_URL:http://localhost:8000}
+    api-key: ${BRAIN_API_KEY:change-me-in-production}
+
 management:
   endpoints:
     web:
@@ -144,8 +149,6 @@ management:
       compression: ${OTLP_COMPRESSION:gzip}
 
 ml:
-  service:
-    url: ${ML_SERVICE_URL:http://localhost:5000}
   training:
     enabled: ${ML_TRAINING_ENABLED:false}
     cron: ${ML_TRAINING_CRON:0 0 2 1 * ?}

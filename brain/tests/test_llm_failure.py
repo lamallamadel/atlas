@@ -7,17 +7,18 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-import claude_client
-import llm_override
+from llm import claude as claude_client
+from llm import override as llm_override
 from assistant import complete
 from config import settings
-from llm_override import Override
+from llm.override import Override
 from main import app
 from vision import providers
 
 SECRET = "sk-SECRET-VALUE-123456"
 HEADERS = {
     "X-API-Key": settings.api_key,
+    "X-LLM-Allowed": "1",
     "X-LLM-Provider": "anthropic",
     "X-LLM-Model": "claude-agence",
     "X-LLM-Api-Key": SECRET,
@@ -80,7 +81,7 @@ def test_server_engine_failure_is_not_an_agency_failure(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_enabled", True)
     monkeypatch.setattr(settings, "anthropic_api_key", "server")
     _failing(monkeypatch, StatusError(401, "bad key"))
-    r = TestClient(app).post("/api/assistant/turn", headers={"X-API-Key": settings.api_key}, json=TURN)
+    r = TestClient(app).post("/api/assistant/turn", headers={"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}, json=TURN)
     assert r.status_code == 503
     assert "x-llm-failure" not in r.headers
 
@@ -112,8 +113,8 @@ def test_photo_analysis_uses_the_agency_model(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_vision_model", "claude-serveur")
     token = llm_override.set_current(Override("anthropic", "claude-agence", None, SECRET))
     try:
-        with pytest.raises(RuntimeError):
-            asyncio.run(providers._analyze_anthropic(None, "aGk=", "image/jpeg", None))
+        with pytest.raises(providers.VisionUnavailable):
+            asyncio.run(providers.analyze_photo(None, "aGk=", "image/jpeg", None))
     finally:
         llm_override.reset(token)
     assert seen["model"] == "claude-agence"

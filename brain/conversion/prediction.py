@@ -10,8 +10,8 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from services.model_registry import ModelRegistry
-from services.training_service import vectorize
+from conversion.registry import ModelRegistry
+from conversion.training import vectorize
 
 logger = logging.getLogger(__name__)
 

@@ -4,18 +4,11 @@ Le modèle met en forme ; il n'invente rien. Ce qui est flou reste « [à préci
 Atlas vérifie ensuite que chaque nombre de la réponse figure dans les points donnés.
 """
 
-import json
-import logging
 
-import httpx
 from pydantic import BaseModel, Field
 
-import cerebras_client
-import claude_client
-import llm_override
+from llm import gateway
 from config import settings
-
-logger = logging.getLogger("document-service")
 
 SYSTEM = (
     "Tu rédiges les « conditions particulières » d'un compromis de vente immobilière au Maroc, "
@@ -46,23 +39,8 @@ class ClausesResponse(BaseModel):
     engine: str
 
 
-class LlmUnavailable(Exception):
-    pass
-
-
 def engine() -> str | None:
-    forced = llm_override.engine_override()
-    if forced is not None:
-        return forced
-    if settings.openai_enabled and settings.openai_api_key:
-        return "openai"
-    if claude_client.enabled():
-        return claude_client.ENGINE
-    if cerebras_client.enabled():
-        return cerebras_client.ENGINE
-    if settings.ollama_enabled:
-        return "ollama"
-    return None
+    return next(iter(gateway.engines()), None)
 
 
 def _user(req: ClausesRequest) -> str:
@@ -79,56 +57,10 @@ def _clean(raw: object) -> list[str]:
     return [c[:1500] for c in out[:20]]
 
 
-async def _openai(req: ClausesRequest) -> list[str]:
-    client = llm_override.openai_client()
-    r = await client.chat.completions.create(
-        model=llm_override.openai_model(settings.openai_model),
-        **llm_override.openai_options(0.1),
-        messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": _user(req)}],
-        response_format={"type": "json_schema", "json_schema": {"name": "clauses", "strict": True, "schema": SCHEMA}},
-    )
-    return _clean(json.loads(r.choices[0].message.content or "{}"))
-
-
-async def _anthropic(req: ClausesRequest) -> list[str]:
-    data = await claude_client.json_completion(_user(req), SCHEMA, system=SYSTEM, max_tokens=8000, timeout=60.0)
-    return _clean(data)
-
-
-async def _cerebras(req: ClausesRequest) -> list[str]:
-    data = await cerebras_client.json_completion(
-        _user(req), SCHEMA, "clauses", system=SYSTEM,
-        model=settings.cerebras_clauses_model or settings.cerebras_model, timeout=60.0,
-    )
-    return _clean(data)
-
-
-async def _ollama(req: ClausesRequest) -> list[str]:
-    async with httpx.AsyncClient(timeout=60.0) as http:
-        r = await http.post(
-            f"{settings.ollama_url}/api/generate",
-            json={
-                "model": settings.ollama_model,
-                "system": SYSTEM,
-                "prompt": _user(req),
-                "stream": False,
-                "format": SCHEMA,
-                "options": {"temperature": 0.1},
-            },
-        )
-        r.raise_for_status()
-        return _clean(json.loads(r.json()["response"]))
-
-
 async def draft(req: ClausesRequest) -> ClausesResponse:
-    e = engine()
-    if e is None:
-        raise LlmUnavailable()
-    try:
-        runner = {"openai": _openai, claude_client.ENGINE: _anthropic, cerebras_client.ENGINE: _cerebras}.get(e, _ollama)
-        clauses = await runner(req)
-    except Exception as exc:  # réseau, quota, JSON invalide
-        llm_override.note_failure(exc)
-        logger.warning("Clauses non rédigées (%s) : %s", e, type(exc).__name__)
-        raise LlmUnavailable() from exc
-    return ClausesResponse(clauses=clauses, engine=e)
+    """Lève :class:`gateway.LlmUnavailable` : jamais de clause sans modèle."""
+    clauses, engine_used = await gateway.json_answer(
+        _user(req), SCHEMA, "clauses", parse=_clean, system=SYSTEM, temperature=0.1, timeout=60.0,
+        max_tokens=8000, models={"cerebras": settings.cerebras_clauses_model},
+    )
+    return ClausesResponse(clauses=clauses, engine=engine_used)

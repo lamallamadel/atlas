@@ -20,6 +20,17 @@ public class BrainProperties {
     /** Rédaction des conditions particulières du compromis (module document du brain, LLM). */
     private ServiceConfig clauses = new ServiceConfig();
 
+    /** Modèle gagné / perdu des dossiers (ADR 0014). */
+    private ServiceConfig conversion = new ServiceConfig();
+
+    public ServiceConfig getConversion() {
+        return conversion;
+    }
+
+    public void setConversion(ServiceConfig conversion) {
+        this.conversion = conversion;
+    }
+
     public ServiceConfig getClauses() {
         return clauses;
     }

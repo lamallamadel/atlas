@@ -24,7 +24,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import train_test_split
 
-from services.model_registry import ModelRegistry
+from conversion.registry import ModelRegistry
 
 logger = logging.getLogger(__name__)
 

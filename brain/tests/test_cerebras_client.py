@@ -10,15 +10,16 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-import cerebras_client
+from llm import cerebras as cerebras_client
 import document.clauses as clauses
 import match.extract as extract
 import match.pitch as pitch
 import vision.providers as providers
+from llm import gateway
 from main import app, settings
 from vision.schemas import PHOTO_ANALYSIS_JSON_SCHEMA
 
-HEADERS = {"X-API-Key": settings.api_key}
+HEADERS = {"X-API-Key": settings.api_key, "X-LLM-Allowed": "1"}
 
 
 class FakeCompletions:
@@ -44,6 +45,7 @@ def only_cerebras(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_enabled", False)
     monkeypatch.setattr(settings, "ollama_enabled", False)
     monkeypatch.setattr(settings, "cerebras_enabled", True)
+    monkeypatch.setattr(settings, "brain_env", "development")
     monkeypatch.setattr(settings, "cerebras_api_key", "test-cerebras-key")
     monkeypatch.setattr(settings, "cerebras_vision_model", "")
     monkeypatch.setattr(settings, "cerebras_clauses_model", "")
@@ -88,7 +90,7 @@ def test_ordre_des_moteurs(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_enabled", True)
     monkeypatch.setattr(settings, "anthropic_api_key", "k")
     assert providers.engines_enabled() == ["anthropic", "cerebras"]
-    assert extract._llm_engines() == ["anthropic", "cerebras"]
+    assert gateway.engines() == ["anthropic", "cerebras"]
 
 
 # ─── Schéma ──────────────────────────────────────────────────────────────────

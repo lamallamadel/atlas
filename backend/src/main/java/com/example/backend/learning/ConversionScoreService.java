@@ -41,7 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Chances de conclure d'un dossier (phase 5, ADR 0006) : le modèle commun de la plateforme, activé
- * seulement s'il a passé la barrière de qualité du {@code ml-service}, note les dossiers ouverts
+ * seulement s'il a passé la barrière de qualité du {@code brain}, note les dossiers ouverts
  * une fois passées les 72 h d'observation.
  *
  * <p>Par agence ({@code organization_settings.learning.conversionScore}) : <b>observation</b> par

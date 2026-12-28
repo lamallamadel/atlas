@@ -22,7 +22,7 @@ import copy
 import json
 import logging
 
-import llm_override
+from llm import override as llm_override
 from config import settings
 
 logger = logging.getLogger("cerebras-client")
@@ -121,6 +121,7 @@ async def json_completion(
         },
         **extra,
     )
+    llm_override.note_usage(model_name(model), resp)
     choice = resp.choices[0]
     if choice.finish_reason == "length":
         raise CerebrasError("réponse coupée (max_completion_tokens)")

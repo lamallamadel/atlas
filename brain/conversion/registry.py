@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 class ModelRegistry:
     def __init__(self, base_path: str = None):
         self.base_path = Path(base_path or os.getenv('MODEL_PATH', './models'))
-        self.base_path.mkdir(parents=True, exist_ok=True)
         self.active_models: Dict[str, dict] = {}
         self._load_active_models()
     
@@ -24,6 +23,7 @@ class ModelRegistry:
             self.active_models = {}
     
     def _save_registry(self):
+        self.base_path.mkdir(parents=True, exist_ok=True)
         registry_file = self.base_path / 'registry.json'
         tmp = registry_file.with_suffix('.json.tmp')
         with open(tmp, 'w') as f:
@@ -91,7 +91,7 @@ class ModelRegistry:
             return json.load(f)
     
     def get_active_model_version(self, org_id: str = 'default') -> Optional[str]:
-        # Relu à chaque appel : gunicorn lance plusieurs processus, un seul a entraîné le modèle.
+        # Relu à chaque appel : plusieurs processus peuvent tourner, un seul a entraîné le modèle.
         self._load_active_models()
         return self.active_models.get(org_id, {}).get('version')
     

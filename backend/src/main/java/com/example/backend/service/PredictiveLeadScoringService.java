@@ -5,17 +5,14 @@ import com.example.backend.entity.MLPrediction;
 import com.example.backend.learning.ConversionFeatures;
 import com.example.backend.learning.ConversionModelClient;
 import com.example.backend.repository.MLPredictionRepository;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.reactive.function.client.WebClient;
 
 @Service
 public class PredictiveLeadScoringService {
@@ -24,19 +21,15 @@ public class PredictiveLeadScoringService {
 
     private final MLPredictionRepository predictionRepository;
     private final ConversionFeatures conversionFeatures;
-    private final WebClient webClient;
     private final ConversionModelClient conversionModel;
 
     public PredictiveLeadScoringService(
             MLPredictionRepository predictionRepository,
             ConversionFeatures conversionFeatures,
-            ConversionModelClient conversionModel,
-            WebClient.Builder webClientBuilder,
-            @Value("${ml.service.url:http://localhost:5000}") String mlServiceUrl) {
+            ConversionModelClient conversionModel) {
         this.predictionRepository = predictionRepository;
         this.conversionFeatures = conversionFeatures;
         this.conversionModel = conversionModel;
-        this.webClient = webClientBuilder.baseUrl(mlServiceUrl).build();
     }
 
     /**
@@ -114,18 +107,7 @@ public class PredictiveLeadScoringService {
 
     public Map<String, Object> getFeatureImportance(String orgId) {
         try {
-            return webClient
-                    .get()
-                    .uri(
-                            uriBuilder ->
-                                    uriBuilder
-                                            .path("/api/v1/model/feature-importance")
-                                            .queryParam("org_id", orgId)
-                                            .build())
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(Duration.ofSeconds(10))
-                    .block();
+            return conversionModel.featureImportance(orgId);
         } catch (Exception e) {
             log.error("Error getting feature importance: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to get feature importance", e);
@@ -134,18 +116,7 @@ public class PredictiveLeadScoringService {
 
     public Map<String, Object> getModelInfo(String orgId) {
         try {
-            return webClient
-                    .get()
-                    .uri(
-                            uriBuilder ->
-                                    uriBuilder
-                                            .path("/api/v1/model/info")
-                                            .queryParam("org_id", orgId)
-                                            .build())
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(Duration.ofSeconds(10))
-                    .block();
+            return conversionModel.info(orgId);
         } catch (Exception e) {
             log.error("Error getting model info: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to get model info", e);

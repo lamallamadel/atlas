@@ -8,18 +8,19 @@ import openai
 import pytest
 from fastapi.testclient import TestClient
 
-import cerebras_client
-import llm_override
+from llm import cerebras as cerebras_client
+from llm import override as llm_override
 from assistant import complete, turn
 from config import settings
 from document import clauses
-from llm_override import Override
+from llm.override import Override
 from main import app
 from match import extract, pitch
 from vision import providers
 
 HEADERS = {
     "X-API-Key": settings.api_key,
+    "X-LLM-Allowed": "1",
     "X-LLM-Provider": "cerebras",
     "X-LLM-Model": "modele-agence",
     "X-LLM-Api-Key": "csk-agence",
@@ -98,7 +99,7 @@ def test_every_text_uses_the_agency_key(cerebras, chosen):
     asyncio.run(clauses.draft(clauses.ClausesRequest(points="Les clés sont remises le 3.")))
     asyncio.run(providers.generate_description({"ville": "Tanger"}, "fr"))
     assert asyncio.run(extract._call_llm("texte"))[1] == "cerebras"
-    asyncio.run(pitch._call_json("cerebras", "texte", {"type": "object"}, "message"))
+    asyncio.run(pitch._call_llm("texte"))
     assert len(cerebras.calls) == 4
     _only_agency(cerebras)
 

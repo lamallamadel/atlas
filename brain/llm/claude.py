@@ -14,7 +14,7 @@ comme une panne du moteur.
 import json
 import logging
 
-import llm_override
+from llm import override as llm_override
 from config import settings
 
 logger = logging.getLogger("claude-client")
@@ -82,6 +82,7 @@ async def json_completion(
         },
         **kwargs,
     )
+    llm_override.note_usage(model or model_name(), resp)
     if resp.stop_reason == "refusal":
         raise ClaudeError("refus du modèle")
     if resp.stop_reason == "max_tokens":
