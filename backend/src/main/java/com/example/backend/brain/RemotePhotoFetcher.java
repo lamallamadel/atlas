@@ -69,7 +69,9 @@ public class RemotePhotoFetcher {
                     if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) {
                         return Optional.of("seul https est permis");
                     }
-                    return WebhookTargets.refusal(url, true);
+                    // Un nom qu'on ne sait pas résoudre n'est pas refusé : le téléchargement
+                    // échoue et le lien part tel quel, comme avant.
+                    return WebhookTargets.refusal(url, false);
                 });
     }
 
