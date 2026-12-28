@@ -99,7 +99,16 @@
           @if (referralOn) {
             <div class="at-form-group" style="margin-top:var(--ds-space-5);">
               <label class="at-form-label" for="d-ref">{{ 'Code de parrainage (facultatif)' | t }}</label>
-              <input id="d-ref" class="at-form-input" [(ngModel)]="form.referralCode" name="referralCode" maxlength="16" autocomplete="off" [placeholder]="'Exemple : ATL7K2' | t"/>
+              <input id="d-ref" class="at-form-input" [(ngModel)]="form.referralCode" name="referralCode" maxlength="16" autocomplete="off" [placeholder]="'Exemple : ATL7K2' | t"
+                (blur)="checkReferralCode()" (ngModelChange)="codeCheck.reset()" aria-describedby="d-ref-status"
+                [attr.aria-invalid]="codeCheck.state() === 'unknown' ? 'true' : null"/>
+              <p id="d-ref-status" class="d-ref-status" aria-live="polite">
+                @if (codeCheck.state() === 'valid') {
+                  <span class="d-ref-ok"><span aria-hidden="true">✓</span> {{ codeValidText | t }}</span>
+                } @else if (codeCheck.state() === 'unknown') {
+                  <span class="d-ref-ko">{{ codeUnknownText | t }}</span>
+                }
+              </p>
             </div>
           }
           <div class="at-form-group" style="margin-top:var(--ds-space-5);">

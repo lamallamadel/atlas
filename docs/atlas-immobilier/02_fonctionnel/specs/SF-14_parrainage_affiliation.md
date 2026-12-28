@@ -1,10 +1,10 @@
 # SF-14 Parrainage et affiliation : des agences et des partenaires qui recommandent Atlas, récompensés quand l'agence recommandée paie
 
 > **Type** : TO-BE, construit  
-> **Statut** : Validé (décisions d'Adel du 2026-12-28). Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 18 sont faites, 2 partielles, 1 manquante. Adel a validé les onze décisions de la section 14 et le seuil de versement le 2026-12-28 : les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont décidées. Restent ouverts Q-PAR-02 et Q-PAR-03.  
+> **Statut** : Validé (décisions d'Adel du 2026-12-28). Le module est construit sur `master` (package `referral/`, migration V199 à passer à la main) mais éteint par défaut (`ATLAS_REFERRAL_ENABLED=false`, `environment.referral`). Sur 21 exigences, 19 sont faites, 1 partielle (la reprise sur remboursement, faite à la main), 1 manquante (l'espace partenaire, phase 2). Adel a validé les onze décisions de la section 14 et le seuil de versement le 2026-12-28 : les valeurs chiffrées de cette spec (durées, plafonds, seuils) sont décidées. Restent ouverts Q-PAR-02 et Q-PAR-03.  
 > **Source de vérité** : Oui (règles du programme de parrainage client et du programme partenaires, écrans, données)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-27, sur `master` au commit `c9013640` (lecture du code, sans lancer l'application)  
+> **Dernière vérification** : 2026-12-28, sur la branche `feat/sf14-parrainage-lancement` partie de `master` au commit `ec085c2` (lecture du code et tests, sans lancer l'application)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (paliers, prix publics, prix fondateur)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-02_vitrine_b2b.md` (pages `/biz`, formulaire de démo)  
@@ -65,7 +65,7 @@ flowchart LR
 |---|---|---|
 | EX-PAR-001 | Chaque agence cliente doit disposer d'un code de parrainage unique et d'un lien `/biz?ref=CODE`, visibles par son administrateur. | Fait (`ReferralController` `/api/v1/referral/me`, `/me/code`, `pages/settings/referral-settings.component.ts`) |
 | EX-PAR-002 | Le code d'un lien `?ref=` doit être retenu 90 jours sur les pages `/biz` du même navigateur et joint à la demande de démo. | Fait (`pages/vitrine/shared/vitrine-referral.ts` : code gardé 90 jours, `atlas.referral.link-days`) |
-| EX-PAR-003 | Le formulaire de démo doit accepter un code saisi à la main et dire tout de suite s'il est reconnu. | Partiel : le formulaire accepte le code (`pages/vitrine/demo/demo.component.ts`) et le serveur sait le vérifier (`GET /api/v1/portal/referral/codes/{code}`), mais aucun écran n'appelle cette vérification (`ReferralApiService.checkCode` n'est utilisé nulle part) |
+| EX-PAR-003 | Le formulaire de démo doit accepter un code saisi à la main et dire tout de suite s'il est reconnu. | Fait (`referralCodeCheck` de `pages/vitrine/shared/vitrine-referral.ts`, à la sortie du champ sur `/biz/demo` et sur le bloc « On vous a donné un code ? » de `/biz/parrainage`, qui ouvre `/biz/demo?code=…`) |
 | EX-PAR-004 | Une demande de démo portant un code valide doit créer une attribution en attente rattachée au parrain ou au partenaire. | Fait (`ReferralAttributionService.onDemoLead`, événement `ReferralLeadSubmitted` de `PublicLeadService`) |
 | EX-PAR-005 | L'équipe Atlas doit pouvoir déclarer un parrain à la main sur une demande de démo, avec une preuve obligatoire. | Fait (`POST /api/v1/admin/referral/attributions`, preuve obligatoire, `ReferralAdminService`) |
 | EX-PAR-006 | Une attribution doit être refusée automatiquement pour une agence déjà cliente ou ancienne cliente, une demande déjà au stade démo planifiée avant le premier clic, ou une agence qui partage ICE, RC, téléphone ou domaine d'e-mail avec le parrain. | Fait (`ReferralAttributionService` : signaux `MEME_ICE`, RC, téléphone, domaine, agence cliente, `DEMO_SCHEDULED_OR_LATER`) |
@@ -74,7 +74,7 @@ flowchart LR
 | EX-PAR-009 | En phase 1, une attribution qualifiée doit être validée par l'équipe Atlas avant de créer la récompense. | Fait (`POST /api/v1/admin/referral/attributions/{id}/validate`) |
 | EX-PAR-010 | Une récompense de parrainage client doit s'appliquer comme une ligne négative « Mois offert, parrainage de <agence> » sur la prochaine facture du parrain, dans la limite de 12 mois offerts par période de 12 mois. | Fait (`ReferralCreditService` : mois offert sur la facture suivante, plafond `credit-cap` = 12) |
 | EX-PAR-011 | Une récompense partenaire doit valoir un mois du palier choisi par l'agence filleule, au prix public, et être versée chaque trimestre dès que le total acquis atteint le seuil de versement. | Fait (`ReferralAdminService` : un mois du palier de la filleule ; versement trimestriel au-delà de `payout-threshold-cents`) |
-| EX-PAR-012 | Une récompense doit être reprise si l'agence filleule est remboursée, impayée ou frauduleuse dans les 90 jours qui suivent la qualification. | Partiel : la reprise se fait à la main par l'équipe dans les 90 jours (`POST /api/v1/admin/referral/rewards/{id}/reclaim`), pas toute seule sur un remboursement ou un impayé |
+| EX-PAR-012 | Une récompense doit être reprise si l'agence filleule est remboursée, impayée ou frauduleuse dans les 90 jours qui suivent la qualification. | Partiel : l'impayé est repris tout seul par la tâche quotidienne (`ReferralAdminService.reclaimUnpaid`, section 5.1) ; le remboursement et la fraude sont repris à la main par l'équipe (`POST /api/v1/admin/referral/rewards/{id}/reclaim`), car la facturation d'Atlas n'enregistre pas de remboursement |
 | EX-PAR-013 | Une agence filleule ne doit ouvrir droit qu'à une seule récompense, au premier parrain enregistré, et jamais en plus d'une prime commerciale interne. | Fait (`ReferralAttributionService.link` : `ALREADY_REFERRED`, premier parrain retenu) |
 | EX-PAR-014 | L'administrateur parrain doit voir la liste de ses filleuls avec leur état, sans aucune donnée de facturation de l'agence filleule. | Fait (`ReferralService.Referee` : nom seulement une fois l'agence créée, aucune donnée de facturation) |
 | EX-PAR-015 | Un partenaire doit pouvoir postuler depuis `/biz/partenaires` avec une case de consentement non cochée par défaut. | Fait (`POST /api/v1/portal/referral/partner-applications`, `pages/vitrine/partenaires/partenaires.component.ts`) |
@@ -143,13 +143,24 @@ flowchart LR
 | R-PAR-06 | Avoir client : un mois du palier du parrain, au prix qu'il paie à ce moment (prix fondateur compris), hors utilisateurs supplémentaires ; 12 au plus par période glissante de 12 mois ; jamais convertible en argent. | `Pricing.quote` |
 | R-PAR-07 | Prime partenaire : un mois du palier choisi par l'agence filleule au prix public HT, au moment de la qualification. | `ReferralRewardService` |
 | R-PAR-08 | Versement partenaire : trimestriel, par virement, dès que le total acquis atteint le seuil de versement ; contre facture du partenaire ; TVA selon le statut du partenaire. | Back-office, `referral_payout` |
-| R-PAR-09 | Reprise : remboursement, impayé ou fraude dans les 90 jours suivant la qualification. Une prime déjà versée est déduite du versement suivant. | `ReferralRewardService` |
+| R-PAR-09 | Reprise : remboursement, impayé ou fraude dans les 90 jours suivant la qualification. Une prime déjà versée est déduite du versement suivant. Un mois offert déjà déduit d'une facture n'est plus repris. | `ReferralAdminService.reclaim` (à la main), `reclaimUnpaid` (impayé, chaque jour) |
 | R-PAR-10 | Une seule récompense par agence filleule ; jamais en plus d'une prime commerciale interne sur la même agence. | `ReferralRewardService` |
 | R-PAR-11 | Agence filleule : essai de 30 jours au lieu de `atlas.billing.trial-days` ; garde le prix fondateur s'il est encore ouvert à sa création. | `TenantProvisioningService` |
 | R-PAR-12 | Atlas n'envoie aucun message à une adresse ou un numéro saisi par un parrain ; le parrain partage lui-même. | Conception (aucun champ « inviter par e-mail ») |
 | R-PAR-13 | Interdits pour les partenaires, au contrat : prospection par e-mail ou WhatsApp sans consentement, achat du mot-clé « Atlas Immobilier » en publicité, faux comptes. Une infraction suspend le partenaire. | Contrat, back-office |
 | R-PAR-14 | Réclamation acceptée pendant 30 jours après la création de l'agence filleule. | Back-office |
 | R-PAR-15 | Partenaires acceptés : sociétés et auto-entrepreneurs, avec ICE. | Back-office |
+
+### 5.1 Reprise automatique sur impayé (EX-PAR-012)
+
+La tâche quotidienne du parrainage (`ReferralScheduler`, `atlas.referral.cron`) appelle `ReferralAdminService.reclaimUnpaid` après le rattachement et la qualification. Elle regarde chaque attribution `QUALIFIEE` dont la qualification date de moins de `clawback-days` jours (90).
+
+- **Impayé** : l'abonnement de l'agence filleule est actif (`ACTIVE`) et son accès est passé en lecture seule, c'est-à-dire que la période payée est finie et que le délai de grâce (`atlas.billing.grace-days`, 7 jours) est passé sans paiement. Une résiliation (`CANCELLED`) n'est pas un impayé.
+- **Avant la validation** de l'équipe : l'attribution passe à `ANNULEE`, motif « Impayé de l'agence recommandée » ; il n'y a plus rien à valider.
+- **Après la validation** : la récompense passe à `REPRISE` avec le même motif et l'attribution à `ANNULEE`. Une prime d'un versement préparé en sort (le versement disparaît s'il passe sous le seuil) ; une prime déjà versée est déduite du versement suivant.
+- **Mois offert déjà déduit d'une facture** : il est gardé, comme pour une reprise à la main (`CREDIT_ALREADY_APPLIED`), parce que la facture ne serait pas corrigée.
+- **Prévenu** : à chaque reprise, à la main ou automatique, l'administrateur parrain reçoit une alerte (in-app et e-mail) et un partenaire un e-mail « Votre récompense de parrainage a été annulée », avec l'agence, le motif et ce qui change (section 9.9).
+- Le parrain voit la ligne « Non retenue ». La tâche rejouée ne reprend rien deux fois.
 
 ### Cycle de vie d'une attribution
 
@@ -320,7 +331,7 @@ Dans le code, le back-office est dans la console plateforme (`pages/plateforme/p
   3. Bloc pour l'agence recommandée : « On vous a donné un code ? » avec un champ et le bouton « Demander ma démo », qui ouvre `/biz/demo` avec le code prérempli.
   4. Questions fréquentes : délai, plafond, cumul avec le prix fondateur, que se passe-t-il si l'agence était déjà en contact avec nous.
   5. Ancre `#conditions` : conditions du programme (texte validé par l'avocat en phase 0, annexé aux CGV).
-- **États :** code saisi inconnu : « Ce code n'existe pas. Vérifiez-le auprès de la personne qui vous l'a donné. »
+- **États :** code saisi inconnu : « Ce code n'existe pas. Vérifiez-le auprès de la personne qui vous l'a donné. » ; code reconnu : « Code reconnu : vous aurez 30 jours d'essai. » Le bouton ouvre `/biz/demo?code=CODE` même si le code est inconnu. Si le serveur ne répond pas, aucun message.
 
 ### 9.6 Page publique `/biz/partenaires`
 
@@ -343,7 +354,7 @@ Dans le code, le back-office est dans la console plateforme (`pages/plateforme/p
 
 ### 9.7 Formulaire de démo (existant, `/biz/demo`)
 
-- **Ajout :** champ facultatif « Code de parrainage », prérempli quand un code a été retenu par un lien. Vérification à la sortie du champ par `GET /api/v1/portal/referral/codes/{code}` : coche verte « Code reconnu : vous aurez 30 jours d'essai. » ou le message d'erreur de 9.5. Le nom du parrain n'est jamais affiché.
+- **Ajout :** champ facultatif « Code de parrainage », prérempli par le code de `/biz/demo?code=…` (bloc de `/biz/parrainage`), sinon par le code retenu par un lien. Vérification à la sortie du champ par `GET /api/v1/portal/referral/codes/{code}` : coche verte « Code reconnu : vous aurez 30 jours d'essai. » ou le message d'erreur de 9.5. Le nom du parrain n'est jamais affiché.
 - **Règles :** R-PAR-01, R-PAR-02. Le texte de consentement existant ne change pas.
 
 ### 9.8 Espace partenaire (phase 2, `/partenaire`)
@@ -394,13 +405,13 @@ Tous partent d'Atlas, vers un compte existant ; aucun n'est envoyé à une adres
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
 | CA-PAR-001 | EX-PAR-002 | Étant donné un visiteur arrivé par `/biz?ref=ABC123`, quand il envoie une demande de démo 10 jours plus tard depuis `/biz/demo`, alors la demande porte le code `ABC123`. | Sans test |
-| CA-PAR-002 | EX-PAR-003 | Étant donné un code inconnu saisi, quand le champ perd le focus, alors le message « Ce code n'existe pas… » s'affiche et la demande peut partir sans code. | Sans test |
+| CA-PAR-002 | EX-PAR-003 | Étant donné un code inconnu saisi, quand le champ perd le focus, alors le message « Ce code n'existe pas… » s'affiche et la demande peut partir sans code. | `referral.spec.ts` (« Vitrine → code tapé ») |
 | CA-PAR-003 | EX-PAR-006 | Étant donné une agence avec le même ICE que le parrain, quand l'attribution est créée, alors elle est `REJETEE` avec le motif « Même entreprise ». | Sans test |
 | CA-PAR-004 | EX-PAR-007 | Étant donné une attribution en attente, quand l'agence filleule est créée, alors sa fin d'essai est à 30 jours. | Sans test |
 | CA-PAR-005 | EX-PAR-008 | Étant donné une filleule mensuelle, quand sa deuxième facture est payée, alors l'attribution passe à `QUALIFIEE`. | Sans test |
 | CA-PAR-006 | EX-PAR-010 | Étant donné un parrain avec une récompense acquise, quand sa facture suivante est calculée, alors elle porte une ligne négative égale à un mois de son palier, TVA recalculée. | Sans test |
 | CA-PAR-007 | EX-PAR-010 | Étant donné un parrain avec 12 mois offerts appliqués sur les 12 derniers mois, quand une 13e récompense est acquise, alors elle n'est pas appliquée avant que le plafond le permette. | Sans test |
-| CA-PAR-008 | EX-PAR-012 | Étant donné une filleule remboursée 40 jours après la qualification, alors la récompense passe à `REPRISE`. | Sans test |
+| CA-PAR-008 | EX-PAR-012 | Étant donné une filleule impayée (lecture seule) 40 jours après la qualification, alors la récompense passe à `REPRISE` et le parrain est prévenu ; une filleule résiliée, ou impayée plus de 90 jours après la qualification, garde la récompense. Le remboursement est repris à la main. | `ReferralBackendE2ETest` (`aMonthOffIsTakenBackWhenTheReferredAgencyStopsPaying`, `anUnpaidReferralNotYetValidatedIsCancelledButAResignationIsNot`) |
 | CA-PAR-009 | EX-PAR-013 | Étant donné une demande déjà rattachée à un parrain, quand l'équipe déclare un autre parrain, alors l'API répond 409. | Sans test |
 | CA-PAR-010 | EX-PAR-014 | Étant donné un MANAGER du parrain, quand il ouvre la page Parrainage, alors il voit les filleuls sans bouton « Changer de code » ni donnée de facturation. | Sans test |
 | CA-PAR-011 | EX-PAR-018 | Étant donné le drapeau du module désactivé, quand un visiteur ouvre `/biz/parrainage`, alors la page n'existe pas. | Sans test |

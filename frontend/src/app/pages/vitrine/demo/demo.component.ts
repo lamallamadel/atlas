@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { VitrineService, DemoFormData, PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FormsModule } from '@angular/forms';
 import { DsSelectComponent } from '../../../design-system';
@@ -8,6 +8,7 @@ import { TranslatePipe } from '../../../i18n/t.pipe';
 import { translatedOptions } from '../../../i18n/translated-options';
 import { REFERRAL_ENABLED } from '../../../services/referral-api.service';
 import { readStoredReferral } from '../../../services/vitrine.service';
+import { REFERRAL_CODE_UNKNOWN, REFERRAL_CODE_VALID, referralCodeCheck } from '../shared/vitrine-referral';
 
 @Component({
     selector: 'app-demo',
@@ -23,12 +24,20 @@ export class DemoComponent {
   private readonly i18n = inject(PortalI18nService);
   /** Champ « code de parrainage » : seulement quand le parrainage est allumé (SF-14). */
   readonly referralOn = inject(REFERRAL_ENABLED);
+  /** Vérification du code tapé, à la sortie du champ (EX-PAR-003). */
+  readonly codeCheck = referralCodeCheck();
+  readonly codeValidText = REFERRAL_CODE_VALID;
+  readonly codeUnknownText = REFERRAL_CODE_UNKNOWN;
+  /** Code donné par la page Parrainage (`/biz/demo?code=…`), sinon celui d'un lien. */
+  private readonly typedCode = this.referralOn
+    ? (inject(ActivatedRoute).snapshot.queryParamMap.get('code') ?? '').trim().toUpperCase().slice(0, 16)
+    : '';
 
   form: DemoFormData = {
     nom: '', email: '', tel: '', ville: '', actorType: '',
     teamSize: '', listingVolume: '', desiredPlan: '',
     needs: [], message: '', consent: false,
-    referralCode: this.referralOn ? (readStoredReferral()?.code ?? '') : ''
+    referralCode: this.referralOn ? (this.typedCode || readStoredReferral()?.code || '') : ''
   };
 
   readonly needOptions = [
@@ -69,7 +78,13 @@ export class DemoComponent {
     { value: 'reseau', label: 'Palier Réseau' }
   ]);
 
-  constructor(private vitrineService: VitrineService, private router: Router) {}
+  constructor(private vitrineService: VitrineService, private router: Router) {
+    if (this.typedCode) this.codeCheck.check(this.typedCode);
+  }
+
+  checkReferralCode(): void {
+    this.codeCheck.check(this.form.referralCode);
+  }
 
   toggleNeed(need: string): void {
     const idx = this.form.needs.indexOf(need);
