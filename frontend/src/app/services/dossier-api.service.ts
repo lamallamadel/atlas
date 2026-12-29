@@ -231,7 +231,8 @@ export class DossierApiService {
 
   constructor(private http: HttpClient) { }
 
-  list(params: DossierListParams = {}): Observable<Page<DossierResponse>> {
+  /** `silent` : l'écran montre lui-même l'échec (pas de notification globale). */
+  list(params: DossierListParams = {}, silent = false): Observable<Page<DossierResponse>> {
     let httpParams = new HttpParams();
 
     if (params.status !== undefined) {
@@ -265,7 +266,10 @@ export class DossierApiService {
       httpParams = httpParams.set('sort', params.sort);
     }
 
-    return this.http.get<Page<DossierResponse>>(this.apiUrl, { params: httpParams });
+    return this.http.get<Page<DossierResponse>>(this.apiUrl, {
+      params: httpParams,
+      ...(silent ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) } : {}),
+    });
   }
 
   /** `silent` : l'écran montre lui-même l'échec. */
@@ -283,9 +287,12 @@ export class DossierApiService {
     return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, request);
   }
 
-  /** Nombre de dossiers d'un type (ex. pour afficher le pipeline B2B s'il y a des démos). */
+  /**
+   * Nombre de dossiers d'un type (ex. pour afficher le pipeline B2B s'il y a des démos). Sans
+   * notification : un refus (403, demandes de démo hors de l'équipe Atlas) veut dire « aucun ».
+   */
   countByCaseType(caseType: string): Observable<number> {
-    return this.list({ caseType, size: 1 }).pipe(map(page => page.totalElements));
+    return this.list({ caseType, size: 1 }, true).pipe(map(page => page.totalElements));
   }
 
   /** Statut courant et transitions permises par le workflow du type de dossier. */

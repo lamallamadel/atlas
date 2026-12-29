@@ -53,4 +53,17 @@ describe('B2bDemoComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Aucune demande de démo');
   });
+
+  it('tells an agency account that the page belongs to the Atlas team, without showing data', () => {
+    const fixture = TestBed.createComponent(B2bDemoComponent);
+    fixture.detectChanges();
+    httpMock.expectOne(LIST).flush(
+      { detail: 'DEMO_REQUESTS_PLATFORM_ONLY: les demandes de démo sont réservées à l\'équipe Atlas.' },
+      { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Page réservée à l’équipe Atlas');
+    expect(text).not.toContain('Aucune demande de démo');
+    expect(fixture.nativeElement.querySelector('.b2b-board')).toBeNull();
+  });
 });

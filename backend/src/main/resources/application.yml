@@ -234,7 +234,8 @@ atlas:
   portal:
     # Organisation de l'équipe Atlas : demandes de démo, alertes et codes envoyés au nom
     # d'Atlas, organisation d'un super-administrateur sans org_id. Sur le serveur : BAYTEO
-    # (SF-04, décision D1, infra/docker-compose.yml) ; ORG-001 en développement et en test.
+    # (SF-04, décision D1, infra/docker-compose.yml) ; DEMO-PLATFORM en profil dev
+    # (super-admin des comptes démo, application-dev.yml) ; ORG-001 en test.
     platform-org-id: ${ATLAS_PLATFORM_ORG_ID:ORG-001}
     alerts:
       whatsapp-template: ${PORTAL_ALERT_WHATSAPP_TEMPLATE:}
