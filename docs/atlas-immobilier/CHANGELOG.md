@@ -1,3 +1,9 @@
+# Changelog — contrats-et-versions-2026-12-29
+
+- **Contrat signé par DocuSign** : le PDF et son certificat sont rangés dans le stockage d'Atlas et téléchargeables. Avant, aucun appel à DocuSign n'aboutissait (le kit était livré sans ses dépendances) et le PDF n'était écrit nulle part. Le kit est remplacé par `esign/DocuSignClient`. Un événement répété ne crée pas de second document.
+- **Modèles de contrat et versions de documents** : rangés dans le même stockage, donc gardés à la recréation du serveur et sauvegardés.
+- Parcours automatiques : plus d'échec entre 23 h et minuit (UTC).
+
 # Changelog — sauvegarde-fichiers-2026-12-29
 
 - **Photos et documents sauvegardés** : `infra/scripts/backup-files.sh` archive le volume `backend_storage`, relit l'archive et signale les fichiers que la base cite et qui manquent. `infra/scripts/restore-files.sh` essaie la restauration ou remet les fichiers en place. Essai automatique : `scripts/tests/sauvegarde_fichiers.sh`.
