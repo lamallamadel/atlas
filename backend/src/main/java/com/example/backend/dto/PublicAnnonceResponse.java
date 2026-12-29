@@ -236,9 +236,9 @@ public record PublicAnnonceResponse(
 
     /**
      * L'adresse d'une annonce d'agence reste dans l'agence, sauf « position exacte » choisie par
-     * l'agent ; sinon le portail reçoit le quartier. Celle d'un particulier est déjà son quartier.
+     * l'agent ; sinon le portail et le flux Mubawab reçoivent le quartier. Celle d'un particulier est déjà son quartier.
      */
-    static String publicAddress(Annonce a) {
+    public static String publicAddress(Annonce a) {
         boolean shown =
                 "OWNER".equals(a.getPublisherKind())
                         || com.example.backend.geo.PublicLocation.EXACT.equals(

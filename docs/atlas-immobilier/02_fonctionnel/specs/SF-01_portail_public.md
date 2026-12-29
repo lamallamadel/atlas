@@ -60,7 +60,7 @@ Le portail montre les annonces publiées de toutes les agences et des particulie
 | R-POR-05 | Alertes : seules les annonces publiées après la création de l'alerte déclenchent un message ; WhatsApp seulement, pas de repli SMS ni e-mail | `PortalAlertService` |
 | R-POR-06 | Badge « Vérifié Atlas » seulement si l'agence qui publie est vérifiée | `ListingVerificationService` |
 | R-POR-07 | Nombre de requêtes limité par adresse IP sur tout `/api/v1/portal/**`, avec des compteurs plus stricts pour les envois (contact, signalement, visite, alerte, inscription propriétaire, réservation de lot) | `RateLimitFilter` |
-| R-POR-08 | L'adresse saisie par une agence ne sort sur le portail que si l'agent a choisi « position exacte » ; sinon le visiteur voit le quartier et la ville, et reçoit l'adresse avec sa visite | `PublicAnnonceResponse.publicAddress` |
+| R-POR-08 | L'adresse saisie par une agence ne sort sur le portail et dans le flux Mubawab que si l'agent a choisi « position exacte » ; sinon le visiteur voit le quartier et la ville, et reçoit l'adresse avec sa visite | `PublicAnnonceResponse.publicAddress` |
 
 Repère et carte des prix, indice de performance : règles détaillées dans SF-06 §§ 18 et 19.
 
