@@ -128,4 +128,39 @@ describe('ReunionComponent', () => {
     open(null, false);
     expect(text()).toContain('Atlas Meeting n’est pas activé');
   });
+
+  it('visio prête et invité : l’entrée est sur la page, avec le code', () => {
+    open(view({ canEnter: true, myReply: 'ACCEPTED' }, { videoReady: true, joinCode: 'K7PM-4XQD' }));
+    expect(names()).toEqual(expect.arrayContaining(['Micro', 'Caméra', 'Entrer dans la réunion']));
+    expect(text()).toContain('K7PM-4XQD');
+  });
+
+  it.each([[{ status: 'ENDED' }, { videoReady: true }], [{ status: 'CANCELLED' }, { videoReady: true }], [{}, { videoReady: false }]])('pas d’entrée : %o %o', (summary, p) => {
+    open(view(summary, p));
+    expect(names()).not.toContain('Entrer dans la réunion');
+  });
+
+  it('direction non invitée : lit et modifie, sans entrée', () => {
+    open(view({ myReply: null, canEdit: true }, { videoReady: true }));
+    expect(names()).not.toContain('Entrer dans la réunion');
+    expect(text()).toContain('Vous n’êtes pas invité à cette réunion');
+  });
+
+  it('page ouverte trop tôt : la salle s’ouvre à l’heure sans recharger', async () => {
+    vi.useFakeTimers({ now: new Date('2030-01-07T09:15:00') });
+    try {
+      open(view({}, { videoReady: true }));
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+      http.expectNone('/api/v1/meetings/7');
+      await vi.advanceTimersByTimeAsync(61_000);
+      http.expectOne('/api/v1/meetings/7').flush(view({ canEnter: true }, { videoReady: true }));
+      f.detectChanges();
+      expect(text()).not.toContain('La salle ouvre 10 minutes avant le début.');
+      await vi.advanceTimersByTimeAsync(120_000);
+      http.expectNone('/api/v1/meetings/7');
+    } finally {
+      f.destroy();
+      vi.useRealTimers();
+    }
+  });
 });

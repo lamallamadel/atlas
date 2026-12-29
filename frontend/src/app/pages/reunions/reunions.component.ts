@@ -14,6 +14,7 @@ import { Absence, MEETING_FEATURE, MeetingPage, MeetingsApiService } from '../..
 import { localIso } from '../../utils/agenda';
 import { ABSENCE_REASONS, MODULE_OFF, NO_VIDEO, absenceDates, meetingBadge, meetingDay, meetingInfo, meetingMessage, meetingReported } from '../../utils/meeting-view';
 import { AbsenceDialogComponent } from './absence-dialog.component';
+import { MeetingCodeDialogComponent } from './meeting-code-dialog.component';
 import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
 
 type Tab = 'a-venir' | 'passees' | 'absences';
@@ -40,7 +41,9 @@ const TABS: { value: Tab; label: string }[] = [
             @if (tab() === 'absences') {
               <ds-button appWriteAction variant="marine" prefixIcon="plus" (dsClick)="declare()">Déclarer une absence</ds-button>
             } @else {
+              @if (list()?.videoReady) { <ds-button variant="ghost" (dsClick)="code()">Rejoindre avec un code</ds-button> }
               <ds-button appWriteAction variant="marine" prefixIcon="plus" (dsClick)="plan()">Planifier</ds-button>
+              @if (list()?.videoReady) { <ds-button appWriteAction variant="copper" prefixIcon="video" [loading]="starting()" [disabled]="starting()" (dsClick)="instant()">Réunion instantanée</ds-button> }
             }
           </ng-container>
         }
@@ -57,6 +60,7 @@ const TABS: { value: Tab; label: string }[] = [
           <p class="pro-muted rn-note">{{ noVideo }}</p>
         }
 
+        @if (refusal(); as why) { <div class="pro-failed" role="alert"><p>{{ why }}</p></div> }
         @if (failed()) {
           <div class="pro-failed" role="alert"><p>{{ tab() === 'absences' ? 'Les absences' : 'Les réunions' }} n’ont pas pu être chargées.</p><ds-button variant="ghost" size="sm" (dsClick)="reload()">Réessayer</ds-button></div>
         } @else if (loading()) {
@@ -90,6 +94,7 @@ const TABS: { value: Tab; label: string }[] = [
                       <div class="rn-head"><h2 class="rn-title"><a [routerLink]="['/pro/reunions', m.id]">{{ m.title }}</a></h2>@if (badge(m); as b) { <ds-badge [status]="b.status">{{ b.label }}</ds-badge> }</div>
                       <p class="pro-muted">{{ info(m, me) }}</p>
                     </div>
+                    @if (m.canEnter && p.videoReady) { <a class="rn-join" [routerLink]="['/pro/reunions', m.id]" [attr.aria-label]="'Rejoindre : ' + m.title">Rejoindre</a> }
                     @if (reported(m)) { <a class="rn-report" [routerLink]="['/pro/reunions', m.id, 'compte-rendu']" [attr.aria-label]="'Compte rendu : ' + m.title">Compte rendu</a> }
                   </li>
                 }
@@ -126,6 +131,7 @@ const TABS: { value: Tab; label: string }[] = [
     .rn-main { flex: 1 1 200px; min-width: 0; }
     .rn-main p { margin: 4px 0 0; }
     .rn-report { padding: 0; color: var(--ds-marine); }
+    .rn-join { padding: 0; color: var(--ds-marine); font-weight: 600; }
     .rn-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
   `],
 })
@@ -148,6 +154,8 @@ export class ReunionsComponent {
   readonly absences = signal<Absence[] | null>(null);
   readonly loading = signal(true);
   readonly failed = signal(false);
+  readonly starting = signal(false);
+  readonly refusal = signal<string | null>(null);
   readonly enabled = computed(() => !this.features.ready() || this.features.isEnabled(MEETING_FEATURE));
   private readonly again = new Subject<void>();
 
@@ -173,6 +181,7 @@ export class ReunionsComponent {
         tap(() => {
           this.loading.set(true);
           this.failed.set(false);
+          this.refusal.set(null);
           this.list.set(null);
           this.absences.set(null);
         }),
@@ -208,6 +217,26 @@ export class ReunionsComponent {
     this.dialogs.open<boolean>(MeetingFormDialogComponent, { width: '600px', data: {} }).closed
       .pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.reload());
   }
+
+  code(): void {
+    this.dialogs.open<number>(MeetingCodeDialogComponent, { width: '440px' }).closed
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe((id) => this.enter(id));
+  }
+
+  instant(): void {
+    if (this.starting()) return;
+    this.starting.set(true);
+    this.refusal.set(null);
+    this.api.instant().pipe(takeUntilDestroyed(this.destroyed)).subscribe({
+      next: (v) => this.enter(v.meeting.id),
+      error: (e) => {
+        this.starting.set(false);
+        this.refusal.set(meetingMessage(e, 'La réunion n’a pas pu être lancée. Réessayez dans un instant.'));
+      },
+    });
+  }
+
+  private enter(id: number): void { void this.router.navigate(['/pro/reunions', id]); }
 
   declare(): void {
     // Échap après l'enregistrement ferme sans rien rendre : on relit toujours.

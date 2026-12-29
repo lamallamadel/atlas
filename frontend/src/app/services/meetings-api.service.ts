@@ -76,6 +76,7 @@ export interface MeetingLink {
 
 export interface MeetingView {
   meeting: MeetingSummary;
+  joinCode: string | null;
   participants: MeetingParticipant[];
   agenda: MeetingAgendaPoint[];
   decisions: MeetingDecision[];
@@ -83,6 +84,13 @@ export interface MeetingView {
   link: MeetingLink | null;
   canNote: boolean;
   videoReady: boolean;
+}
+
+/** Accès personnel à une salle, valable 5 minutes. Dans la salle, une personne s'appelle `p<id>`. */
+export interface RoomAccess {
+  url: string;
+  token: string;
+  participants: { id: number; name: string }[];
 }
 
 export interface MeetingRequest {
@@ -161,6 +169,29 @@ export class MeetingsApiService {
 
   reply(id: number, reply: MeetingReply): Observable<MeetingView> {
     return this.http.put<MeetingView>(`${this.meetings}/${id}/reply`, { reply }, silent());
+  }
+
+  /** Commence maintenant avec toute l'équipe active. */
+  instant(): Observable<MeetingView> {
+    return this.http.post<MeetingView>(`${this.meetings}/instant`, null, silent());
+  }
+
+  join(code: string): Observable<{ id: number }> {
+    return this.http.post<{ id: number }>(`${this.meetings}/join`, { code }, silent());
+  }
+
+  room(id: number): Observable<RoomAccess> {
+    return this.http.post<RoomAccess>(`${this.meetings}/${id}/room`, null, silent());
+  }
+
+  /** Termine pour tout le monde. */
+  end(id: number): Observable<MeetingView> {
+    return this.http.post<MeetingView>(`${this.meetings}/${id}/end`, null, silent());
+  }
+
+  /** Coupe un micro ; seule la personne peut le rouvrir. */
+  mute(id: number, participantId: number): Observable<void> {
+    return this.http.post<void>(`${this.meetings}/${id}/participants/${participantId}/mute`, null, silent());
   }
 
   setDone(id: number, itemId: number, done: boolean): Observable<MeetingAgendaPoint> {

@@ -1,3 +1,13 @@
+# Changelog — atlas-meeting-lot4-2026-12-29
+
+**L'équipe se réunit en visio dans Atlas** (SF-32, lot 4 ; module `module.meeting` coupé par défaut, serveur de visio à commander).
+
+- **Avant d'entrer :** aperçu de sa caméra, micro et caméra coupés à l'arrivée ; un refus du navigateur est expliqué et n'empêche pas d'entrer. « Réunion instantanée » et « Rejoindre avec un code » ouvrent cette page.
+- **Dans la salle :** micro, caméra, main levée, partage d'écran après avertissement, un seul partage ou une seule présentation à la fois. Une annonce ou un dossier présenté se lit avec les droits de chacun.
+- **À côté de l'image :** ordre du jour, décisions et actions vus par tous sans recharger ; participants ; discussion, jamais conservée.
+- **Sortie :** « Quitter » ne fait sortir que soi ; « Terminer pour tous » est réservé à l'hôte et à la direction. Coupure, second onglet, retrait et fin sont dits à l'écran.
+- Aucune migration ; bibliothèque `livekit-client` 2.26.3 (Apache-2.0), chargée seulement en entrant.
+
 # Changelog — atlas-meeting-lot3-2026-12-28
 
 **Atlas sait ouvrir une salle de visio et relever les présences ; l'écran de la salle vient au lot 4** (SF-32, lot 3 ; module `module.meeting` coupé par défaut).

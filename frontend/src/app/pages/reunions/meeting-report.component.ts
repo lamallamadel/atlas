@@ -1,26 +1,23 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, Subject, catchError, combineLatest, filter, map, of, startWith, switchMap, tap } from 'rxjs';
-import { ConfirmDeleteDialogComponent } from '../../components/confirm-delete-dialog.component';
 import {
-  DsAvatarComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsDialogService, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent,
+  DsAvatarComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, DsToastService, PageHeaderComponent,
 } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
-import { AgencyAccessService } from '../../services/agency-access.service';
 import { FeatureService } from '../../services/feature.service';
-import { MEETING_FEATURE, MeetingAction, MeetingDecision, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
-import { localIso } from '../../utils/agenda';
-import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '../../utils/meeting-view';
+import { MEETING_FEATURE, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
+import { ATTENDANCES, MODULE_OFF, meetingDay, meetingMessage } from '../../utils/meeting-view';
+import { MeetingChange, MeetingNotesComponent, withChange } from './meeting-notes.component';
 
 /** Compte rendu d'une réunion : décisions, actions, points traités et présences (UC-MTG5). */
 @Component({
   selector: 'app-meeting-report',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DsAvatarComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent, PageHeaderComponent, WriteActionDirective],
+  imports: [DsAvatarComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, MeetingNotesComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       @if (!enabled()) {
@@ -40,64 +37,7 @@ import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '.
         @if (canSend() && !left()) { <p class="pro-muted mr-why">{{ v.actions.length ? 'Toutes les actions sont déjà dans les tâches.' : 'Aucune action à ajouter.' }}</p> }
 
         <div class="mr-grid">
-          <ds-card>
-            <h2 class="mr-title" tabindex="-1" id="mr-decisions">Décisions</h2>
-            @if (v.decisions.length) {
-              <ul class="mr-list">
-                @for (d of v.decisions; track d.id) {
-                  <li>
-                    <span class="mr-text">{{ d.text }}</span>
-                    @if (v.canNote) { <ds-button appWriteAction variant="ghost" size="sm" [ariaLabel]="'Retirer la décision : ' + d.text" [disabled]="busy()" (dsClick)="removeDecision(d)">Retirer</ds-button> }
-                  </li>
-                }
-              </ul>
-            } @else { <p class="pro-muted">Aucune décision notée.</p> }
-            @if (v.canNote) {
-              <form class="mr-form" (ngSubmit)="addDecision()">
-                <ds-input label="Nouvelle décision" name="mr-decision" inputId="mr-decision" [ngModel]="decision()" (ngModelChange)="decision.set($event)"></ds-input>
-                <ds-button appWriteAction nativeType="submit" [disabled]="busy() || !decision().trim()">Noter</ds-button>
-              </form>
-            }
-          </ds-card>
-
-          <ds-card>
-            <h2 class="mr-title" tabindex="-1" id="mr-actions">Actions</h2>
-            @if (v.actions.length) {
-              <ul class="mr-list">
-                @for (a of v.actions; track a.id) {
-                  <li>
-                    <ds-avatar [name]="a.assigneeName" size="sm" aria-hidden="true"></ds-avatar>
-                    <span class="mr-text">{{ a.title }}<span class="pro-muted mr-sub">{{ a.assigneeName }} · pour le {{ due(a.dueDate) }}</span></span>
-                    @if (a.sent) { <ds-badge size="sm" status="success">Dans les tâches</ds-badge> }
-                    @else if (v.canNote) { <ds-button appWriteAction variant="ghost" size="sm" [ariaLabel]="'Retirer l’action : ' + a.title" [disabled]="busy()" (dsClick)="removeAction(a)">Retirer</ds-button> }
-                  </li>
-                }
-              </ul>
-            } @else { <p class="pro-muted">Aucune action notée.</p> }
-            @if (v.canNote) {
-              <form class="mr-form" (ngSubmit)="addAction()">
-                <ds-input class="mr-wide" label="Nouvelle action" name="mr-action" inputId="mr-action" [ngModel]="title()" (ngModelChange)="title.set($event)"></ds-input>
-                <ds-select label="Responsable" placeholder="Choisir" name="mr-who" [options]="people()" [ngModel]="assignee()" (ngModelChange)="assignee.set($event)"></ds-select>
-                <ds-input label="Échéance" type="date" name="mr-due" [ngModel]="dueDate()" (ngModelChange)="dueDate.set($event)"></ds-input>
-                <ds-button appWriteAction nativeType="submit" [disabled]="busy() || !title().trim()">Ajouter l’action</ds-button>
-              </form>
-            }
-          </ds-card>
-
-          <ds-card>
-            <h2 class="mr-title">Ordre du jour</h2>
-            @if (v.agenda.length) {
-              <ul class="mr-list">
-                @for (p of v.agenda; track p.id) {
-                  <li>
-                    @if (v.canNote) { <ds-checkbox class="mr-text" [label]="p.title" [checked]="p.done" [disabled]="readOnly()" (checkedChange)="setDone(p.id, $event)"></ds-checkbox> }
-                    @else { <span class="mr-text">{{ p.title }}</span> }
-                    <ds-badge size="sm" [status]="p.done ? 'success' : 'neutral'">{{ p.done ? 'Traité' : 'Non traité' }}</ds-badge>
-                  </li>
-                }
-              </ul>
-            } @else { <p class="pro-muted">Aucun point à l’ordre du jour.</p> }
-          </ds-card>
+          <app-meeting-notes [view]="v" [(busy)]="busy" [(refusal)]="refusal" (changed)="change($event)" (stale)="reread()"></app-meeting-notes>
 
           <ds-card>
             <h2 class="mr-title">Présences</h2>
@@ -132,21 +72,15 @@ import { ATTENDANCES, MODULE_OFF, dateText, meetingDay, meetingMessage } from '.
     .mr-list li { display: flex; align-items: center; gap: var(--ds-space-3); padding: 10px 0; }
     .mr-list li + li { border-top: 1px solid var(--ds-divider); }
     .mr-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .mr-sub { display: block; margin-top: 2px; }
-    .mr-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ds-space-3); margin-top: 14px; }
-    .mr-form ds-input, .mr-form ds-select { flex: 1 1 150px; min-width: 0; }
-    .mr-form .mr-wide { flex-basis: 100%; }
   `],
 })
 export class MeetingReportComponent {
   private readonly api = inject(MeetingsApiService);
-  private readonly dialogs = inject(DsDialogService);
   private readonly toasts = inject(DsToastService);
   private readonly features = inject(FeatureService);
   private readonly destroyed = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly host: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
-  readonly readOnly = inject(AgencyAccessService).readOnly;
 
   readonly view = signal<MeetingView | null>(null);
   /** Code HTTP de l'échec ; `null` tant que rien n'a échoué. */
@@ -154,10 +88,6 @@ export class MeetingReportComponent {
   readonly refusal = signal<string | null>(null);
   readonly busy = signal(false);
   readonly again = new Subject<void>();
-  readonly decision = signal('');
-  readonly title = signal('');
-  readonly assignee = signal<string | null>(null);
-  readonly dueDate = signal('');
 
   readonly enabled = computed(() => !this.features.ready() || this.features.isEnabled(MEETING_FEATURE));
   /** L'hôte et la direction ; un présent note pendant la réunion, sans envoyer. */
@@ -170,7 +100,6 @@ export class MeetingReportComponent {
     const n = this.left();
     return n ? `Ajouter ${n} action${n > 1 ? 's' : ''} aux tâches` : 'Actions dans les tâches';
   });
-  readonly people = computed(() => (this.view()?.participants ?? []).map((p) => ({ value: p.userId, label: p.name })));
   readonly presences = computed(() =>
     ATTENDANCES.map(({ value, label }) => ({ label, people: (this.view()?.participants ?? []).filter((p) => p.attendance === value) })).filter((g) => g.people.length));
   readonly when = computed(() => {
@@ -179,7 +108,6 @@ export class MeetingReportComponent {
   });
 
   readonly moduleOff = MODULE_OFF;
-  readonly due = dateText;
 
   constructor() {
     this.features.load();
@@ -189,8 +117,6 @@ export class MeetingReportComponent {
       tap(() => {
         this.view.set(null);
         this.busy.set(false);
-        this.decision.set('');
-        this.clearAction();
       }),
     );
     combineLatest([id, this.again.pipe(startWith(undefined)), ready])
@@ -205,53 +131,6 @@ export class MeetingReportComponent {
       });
   }
 
-  setDone(itemId: number, done: boolean): void {
-    const mark = (value: boolean) => this.change((v) => ({ agenda: v.agenda.map((p) => (p.id === itemId ? { ...p, done: value } : p)) }));
-    mark(done);
-    this.run((id) => this.api.setDone(id, itemId, done), () => undefined, () => mark(!done));
-  }
-
-  addDecision(): void {
-    const text = this.decision().trim();
-    if (!text || this.busy()) return;
-    this.run((id) => this.api.addDecision(id, text), (d) => {
-      this.change((v) => ({ decisions: [...v.decisions, d] }));
-      this.decision.set('');
-      this.toasts.success('Décision notée');
-      this.focus('mr-decision');
-    });
-  }
-
-  removeDecision(d: MeetingDecision): void {
-    this.confirm('Retirer cette décision\u00a0?', d.text, () =>
-      this.run((id) => this.api.removeDecision(id, d.id), () => {
-        this.change((v) => ({ decisions: v.decisions.filter((x) => x.id !== d.id) }));
-        this.focus('mr-decisions');
-      }));
-  }
-
-  addAction(): void {
-    const title = this.title().trim();
-    if (!title || this.busy()) return;
-    const assigneeId = this.assignee();
-    if (!assigneeId || !this.dueDate()) { this.refusal.set('Choisissez un responsable et une échéance.'); return; }
-    if (this.dueDate() < localIso(new Date()).slice(0, 10)) { this.refusal.set('Choisissez une échéance à partir d’aujourd’hui.'); return; }
-    this.run((id) => this.api.addAction(id, { title, assigneeId, dueDate: this.dueDate() }), (a) => {
-      this.change((v) => ({ actions: [...v.actions, a] }));
-      this.clearAction();
-      this.toasts.success('Action notée');
-      this.focus('mr-action');
-    });
-  }
-
-  removeAction(a: MeetingAction): void {
-    this.confirm('Retirer cette action\u00a0?', a.title, () =>
-      this.run((id) => this.api.removeAction(id, a.id), () => {
-        this.change((v) => ({ actions: v.actions.filter((x) => x.id !== a.id) }));
-        this.focus('mr-actions');
-      }));
-  }
-
   send(): void {
     this.run((id) => this.api.sendTasks(id), ({ created }) => {
       this.toasts.success(created ? `${created} action${created > 1 ? 's' : ''} ajoutée${created > 1 ? 's' : ''} aux tâches` : 'Les actions étaient déjà dans les tâches');
@@ -260,22 +139,7 @@ export class MeetingReportComponent {
     });
   }
 
-  private clearAction(): void {
-    this.title.set('');
-    this.assignee.set(null);
-    this.dueDate.set('');
-  }
-
-  private confirm(title: string, message: string, then: () => void): void {
-    this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
-      width: '440px',
-      data: { title, message, confirmLabel: 'Retirer', cancelLabel: 'Garder', icon: 'close' },
-    }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(then);
-  }
-
-  private change(part: (v: MeetingView) => Partial<MeetingView>): void {
-    this.view.update((v) => (v ? { ...v, ...part(v) } : v));
-  }
+  change(c: MeetingChange): void { this.view.update((v) => withChange(v, c)); }
 
   /** Le bouton cliqué vient de disparaître ou de se désactiver. */
   private focus(id: string): void {
@@ -283,7 +147,7 @@ export class MeetingReportComponent {
   }
 
   /** Quelqu'un d'autre a changé la réunion ; la raison affichée et la saisie restent. */
-  private reread(): void {
+  reread(): void {
     const id = this.view()!.meeting.id;
     this.busy.set(true);
     this.api.get(id).pipe(takeUntilDestroyed(this.destroyed)).subscribe({

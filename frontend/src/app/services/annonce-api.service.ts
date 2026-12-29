@@ -420,8 +420,9 @@ export class AnnonceApiService {
     });
   }
 
-  getById(id: number): Observable<AnnonceResponse> {
-    return this.http.get<AnnonceResponse>(`${this.apiUrl}/${id}`);
+  /** `silent` : l'écran montre lui-même l'échec. */
+  getById(id: number, silent = false): Observable<AnnonceResponse> {
+    return this.http.get<AnnonceResponse>(`${this.apiUrl}/${id}`, silent ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) } : {});
   }
   getPublication(id: number): Observable<AnnoncePublication> {
     return this.http.get<AnnoncePublication>(`${this.apiUrl}/${id}/publication`);

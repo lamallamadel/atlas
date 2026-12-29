@@ -25,11 +25,16 @@ export const AVAILABILITY: Record<Availability['state'], string | null> = {
 };
 
 export const NO_VIDEO = 'La visio n’est pas disponible. Réunions, réponses et absences marchent sans elle.';
+/** Micro ou caméra demandés, sans succès. */
+export const DEVICE_PROBLEMS = {
+  denied: 'Micro ou caméra bloqués. Autorisez-les dans la barre d’adresse du navigateur, ou entrez sans eux.',
+  missing: 'Micro ou caméra introuvables, ou déjà utilisés par une autre application.',
+};
 export const MODULE_OFF = 'Atlas Meeting n’est pas activé pour votre agence.';
 
 /** Phrase d'un refus, sans son code ; `fallback` si le serveur n'en donne pas. */
 export function meetingMessage(e: HttpErrorResponse, fallback: string): string {
-  return refusalMessage(e, /^(MEETING|ABSENCE|AGENDA)_[A-Z_]+: /, fallback);
+  return refusalMessage(e, /^(MEETING|ABSENCE|AGENDA|VIDEO)_[A-Z_]+: /, fallback);
 }
 
 function dayText(d: Date, now: Date): string {

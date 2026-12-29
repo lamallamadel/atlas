@@ -73,6 +73,9 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/plateforme/plateforme.routes').then(m => m.PLATEFORME_ROUTES)
   },
 
+  // Salle de visio (SF-32) : plein écran, sans menu. L'entrée est sur la page de la réunion.
+  { path: 'pro/reunions/:id/salle', canActivate: [AuthGuard], loadComponent: () => import('./pages/reunions/meeting-room.component').then(m => m.MeetingRoomComponent), data: { animation: 'SallePage' } },
+
   // ── ESPACE PRO — authenticated layout ─────────────────────────
   {
     path: 'pro',

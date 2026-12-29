@@ -160,4 +160,32 @@ describe('ReunionsComponent', () => {
     expect(text()).toContain('Atlas Meeting n’est pas activé');
     expect(button('Planifier')).toBeUndefined();
   });
+
+  it('visio prête : rejoindre, entrer un code, réunion instantanée sans doublon', () => {
+    open();
+    list().flush(page([meeting(1, { status: 'LIVE', canEnter: true }), meeting(2)], { videoReady: true }));
+    f.detectChanges();
+    const links = [...el().querySelectorAll('a')].filter((a) => a.textContent!.trim() === 'Rejoindre');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/pro/reunions/1']);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    dialog.open.mockReturnValue({ closed: of(7) });
+    button('Rejoindre avec un code').click();
+    expect(navigate).toHaveBeenLastCalledWith(['/pro/reunions', 7]);
+    button('Réunion instantanée').click();
+    f.detectChanges();
+    button('Réunion instantanée').click();
+    http.expectOne({ method: 'POST', url: '/api/v1/meetings/instant' }).flush({ meeting: { id: 9 } });
+    expect(navigate).toHaveBeenLastCalledWith(['/pro/reunions', 9]);
+  });
+
+  it('réunion instantanée refusée : la raison s’affiche et le bouton revient', () => {
+    open();
+    list().flush(page([], { videoReady: true }));
+    f.detectChanges();
+    button('Réunion instantanée').click();
+    http.expectOne('/api/v1/meetings/instant').flush({ detail: 'MEETING_TEAM_TOO_LARGE: votre équipe dépasse 30 personnes.' }, { status: 400, statusText: 'x' });
+    f.detectChanges();
+    expect(el().querySelector('[role="alert"]')!.textContent).toContain('Votre équipe dépasse 30 personnes.');
+    expect(button('Réunion instantanée').disabled).toBe(false);
+  });
 });

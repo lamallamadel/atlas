@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -13,13 +13,19 @@ import { FeatureService } from '../../services/feature.service';
 import { MEETING_FEATURE, MeetingReply, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
 import { MODULE_OFF, NO_VIDEO, REPLIES, meetingBadge, meetingDay, meetingInfo, meetingMessage, meetingReported } from '../../utils/meeting-view';
 import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
+import { MeetingLobbyComponent } from './meeting-lobby.component';
+
+const ROOM_EARLY = 10 * 60_000;
+/** Horloges décalées : la page redemande, sans insister. */
+const ROOM_RETRY = 30_000;
+const ROOM_FAR = 24 * 3_600_000;
 
 /** Une réunion : ordre du jour, réponses, et ce que la personne connectée peut y faire. */
 @Component({
   selector: 'app-reunion',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsAvatarComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, PageHeaderComponent, WriteActionDirective],
+  imports: [RouterLink, DsAvatarComponent, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsSkeletonComponent, MeetingLobbyComponent, PageHeaderComponent, WriteActionDirective],
   template: `
     <div class="pro-page ds-form-stack">
       @if (!enabled()) {
@@ -49,9 +55,15 @@ import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
         } @else {
           <div class="ru-state">
             @if (badge(v.meeting); as b) { <ds-badge [status]="b.status">{{ b.label }}</ds-badge> }
+            @if (v.videoReady && v.joinCode) { <span class="pro-muted">Code de la réunion : <strong class="ru-code">{{ v.joinCode }}</strong></span> }
             @if (!v.videoReady) { <span class="pro-muted">{{ noVideo }}</span> }
             @if (reported(v.meeting)) { <a class="ru-link" [routerLink]="['/pro/reunions', v.meeting.id, 'compte-rendu']">Ouvrir le compte rendu</a> }
           </div>
+        }
+
+        @if (v.videoReady && open()) {
+          @if (v.meeting.myReply) { <app-meeting-lobby [meetingId]="v.meeting.id" [canEnter]="v.meeting.canEnter" [name]="myName()" (refused)="again.next()"></app-meeting-lobby> }
+          @else { <p class="ru-note">Vous n’êtes pas invité à cette réunion : vous la lisez, sans pouvoir entrer dans la salle.</p> }
         }
 
         <div class="ru-grid">
@@ -94,6 +106,7 @@ import { MeetingFormDialogComponent } from './meeting-form-dialog.component';
   styles: [`
     .ru-note { margin: 0; padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); color: var(--ds-text); }
     .ru-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); }
+    .ru-code { color: var(--ds-text); user-select: all; }
     .ru-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; }
     .ru-title { margin: 0 0 10px; font-family: var(--ds-font-display); font-size: 18px; font-weight: 500; }
     .ru-sub { margin: 18px 0 6px; font-size: 13px; font-weight: 600; color: var(--ds-text-muted); }
@@ -126,6 +139,7 @@ export class ReunionComponent {
   readonly open = computed(() => ['PLANNED', 'LIVE'].includes(this.view()?.meeting.status ?? ''));
   /** Invité, et pas hôte : l'hôte annule, il ne décline pas. */
   readonly invited = computed(() => !!this.view()?.meeting.myReply && this.view()!.meeting.hostId !== this.me);
+  readonly myName = computed(() => this.view()?.participants.find((p) => p.userId === this.me)?.name ?? '');
   readonly when = computed(() => {
     const m = this.view()!.meeting;
     return `${meetingDay(m.startTime)} à ${m.startTime.slice(11, 16)} · ${meetingInfo(m, this.me)}`;
@@ -151,6 +165,16 @@ export class ReunionComponent {
         if (typeof r === 'number') { this.view.set(null); this.failed.set(r); }
         else this.view.set(r);
       });
+    // La salle ouvre 10 minutes avant : la page restée ouverte le voit sans recharger.
+    effect((onCleanup) => {
+      const v = this.view();
+      if (!v?.videoReady || !v.meeting.myReply || v.meeting.canEnter || !this.open()) return;
+      const now = Date.now();
+      const wait = Math.max(ROOM_RETRY, new Date(v.meeting.startTime).getTime() - ROOM_EARLY - now);
+      if (now >= new Date(v.meeting.endTime).getTime() || wait > ROOM_FAR) return;
+      const timer = setTimeout(() => this.again.next(), wait);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   reply(value: MeetingReply): void {

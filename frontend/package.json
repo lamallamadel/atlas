@@ -119,6 +119,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "leaflet": "^1.9.4",
+    "livekit-client": "2.26.3",
     "lottie-web": "^5.12.2",
     "ng2-charts": "^5.0.3",
     "papaparse": "^5.7.1",

@@ -268,8 +268,9 @@ export class DossierApiService {
     return this.http.get<Page<DossierResponse>>(this.apiUrl, { params: httpParams });
   }
 
-  getById(id: number): Observable<DossierResponse> {
-    return this.http.get<DossierResponse>(`${this.apiUrl}/${id}`);
+  /** `silent` : l'écran montre lui-même l'échec. */
+  getById(id: number, silent = false): Observable<DossierResponse> {
+    return this.http.get<DossierResponse>(`${this.apiUrl}/${id}`, silent ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) } : {});
   }
 
   create(request: DossierCreateRequest): Observable<DossierResponse> {

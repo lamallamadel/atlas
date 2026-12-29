@@ -1,7 +1,7 @@
 # SF-32 Atlas Meeting : l'équipe planifie ses réunions, se voit en visio et garde les décisions, sans quitter Atlas
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé), 3 (visio côté serveur) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28 ; la salle n'a pas encore d'écran et le serveur de visio reste à commander.  
+> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé), 3 (visio côté serveur) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28, lot 4 (entrée et salle) fait le 2026-12-29 ; le serveur de visio reste à commander.  
 > **Source de vérité** : Oui (réunions d'équipe, absences des membres, salle de visio)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-28, commit `47c49a2`  
@@ -23,7 +23,7 @@ Une agence fait son point d'équipe hors d'Atlas : la réunion n'est dans aucun 
 | 1 | Absences et réunions : données, API, droits, notifications | Fait le 2026-12-28 |
 | 2 | Écrans liste, planification, absences ; agenda et créneaux occupés | Fait le 2026-12-28 |
 | 3 | Serveur de visio, jetons, présences | Fait le 2026-12-28 et essayé avec un vrai LiveKit local ; machine à commander et essai de charge à faire |
-| 4 | Entrée et salle | À faire |
+| 4 | Entrée et salle | Fait le 2026-12-29 et essayé dans Chromium avec un vrai LiveKit local ; Safari, Firefox et téléphone à essayer |
 | 5 | Compte rendu et actions vers Tâches | Fait le 2026-12-28 |
 | 6 | Réunion hebdomadaire, envoi vers Google et Outlook, parcours de bout en bout | À faire |
 

@@ -9,6 +9,7 @@
   height: 100%;
   min-height: 520px;
   background: var(--ds-bg);
+  color-scheme: dark; /* icônes et barres du navigateur */
   color: var(--ds-text);
   font-family: var(--ds-font-body);
 
@@ -95,8 +96,9 @@
 :host ::ng-deep .ds-call-stage :is(h1, h2, h3, h4) { color: var(--ds-text); }
 
 @media (max-width: 1023px) {
-  .ds-call-stage__body--panel { grid-template-columns: minmax(0, 1fr); }
-  .ds-call-stage__body--panel > .ds-call-stage__main { display: none; }
+  /* Le panneau prend la place des vignettes ; les avis (coupure, refus) restent au-dessus. */
+  .ds-call-stage__body--panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .ds-call-stage__body--panel .ds-call-stage__view { display: none; }
 }
 
 @media (max-width: 768px) {
