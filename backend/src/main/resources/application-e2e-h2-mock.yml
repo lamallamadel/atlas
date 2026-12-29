@@ -90,6 +90,11 @@ atlas:
   # webhooks, coupés par défaut en production).
   features:
     off-by-default: ""
+  # Parcours 42 : faux serveur LiveKit local (e2e/parcours/faux-livekit.ts, port 8094).
+  video:
+    url: ${LIVEKIT_URL:ws://localhost:8094}
+    api-key: ${LIVEKIT_API_KEY:cle-parcours}
+    api-secret: ${LIVEKIT_API_SECRET:secret-de-parcours-assez-long-pour-hs256}
   # Parcours 16 : faux Google Agenda local (e2e/parcours/faux-google-agenda.ts, port 8099).
   calendar:
     google:

@@ -1,3 +1,12 @@
+# Changelog — atlas-meeting-lot6-2026-12-29
+
+**Le point d'équipe se planifie pour plusieurs semaines et part dans Google Agenda ou Outlook** (SF-32, lot 6 ; module `module.meeting` coupé par défaut).
+
+- « Répétition » dans *Planifier* : de 2 à 12 semaines, dans la limite de 3 mois. Chacun est prévenu une seule fois ; chaque semaine se modifie et s'annule seule.
+- L'agenda relié de chaque participant reçoit la réunion : titre et lien vers Atlas, rien d'autre. Elle en sort s'il décline, si elle est annulée ou si le module est coupé.
+- Démo : une réunion passée, une à venir et une absence par agence.
+- Migration `V258__Meeting_series_and_calendar.sql`. Parcours 42 de bout en bout, avec un faux serveur de visio.
+
 # Changelog — atlas-meeting-lot4-2026-12-29
 
 **L'équipe se réunit en visio dans Atlas** (SF-32, lot 4 ; module `module.meeting` coupé par défaut, serveur de visio à commander).

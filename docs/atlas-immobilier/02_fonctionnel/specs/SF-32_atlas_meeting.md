@@ -1,10 +1,10 @@
 # SF-32 Atlas Meeting : l'équipe planifie ses réunions, se voit en visio et garde les décisions, sans quitter Atlas
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé), 3 (visio côté serveur) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28, lot 4 (entrée et salle) fait le 2026-12-29 ; le serveur de visio reste à commander.  
+> **Statut** : Brouillon. Maquette, composants visuels, lots 1 (API), 2 (écrans des réunions et des absences, agenda occupé), 3 (visio côté serveur) et 5 (compte rendu, actions vers Tâches) faits le 2026-12-28, lots 4 (entrée et salle) et 6 (réunion hebdomadaire, Google et Outlook, parcours) faits le 2026-12-29 ; le serveur de visio reste à commander.  
 > **Source de vérité** : Oui (réunions d'équipe, absences des membres, salle de visio)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-28, commit `47c49a2`  
+> **Dernière vérification** : 2026-12-29, commit `ea40efb`  
 > **Dépendances** :  
 - `docs/adr/0016-visio-livekit-hebergee.md` (serveur de visio)  
 - `docs/atlas-immobilier/02_fonctionnel/02_regles_metier.md` § 4 (règles d'agenda R-RDV)  
@@ -25,7 +25,7 @@ Une agence fait son point d'équipe hors d'Atlas : la réunion n'est dans aucun 
 | 3 | Serveur de visio, jetons, présences | Fait le 2026-12-28 et essayé avec un vrai LiveKit local ; machine à commander et essai de charge à faire |
 | 4 | Entrée et salle | Fait le 2026-12-29 et essayé dans Chromium avec un vrai LiveKit local ; Safari, Firefox et téléphone à essayer |
 | 5 | Compte rendu et actions vers Tâches | Fait le 2026-12-28 |
-| 6 | Réunion hebdomadaire, envoi vers Google et Outlook, parcours de bout en bout | À faire |
+| 6 | Réunion hebdomadaire, envoi vers Google et Outlook, parcours de bout en bout | Fait le 2026-12-29 ; reste l'ouverture à une agence pilote, après D-MTG-06 et D-MTG-07 |
 
 Les lots 1, 2 et 5 servent sans visio, pour une réunion au bureau.
 
@@ -82,8 +82,8 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | EX-MTG-015 | Un membre non invité doit lire seulement « Occupé » dans l'agenda d'un collègue ; un participant y lit le titre et ouvre la réunion. | 2 |
 | EX-MTG-016 | L'onglet « À venir » doit montrer d'abord la réunion en cours, puis les suivantes par date ; « Passées », les plus récentes d'abord. | 2 |
 | EX-MTG-017 | « Réunion instantanée » doit créer la réunion, prévenir l'équipe active et mener à l'entrée de la salle. | 4 |
-| EX-MTG-018 | Une réunion doit pouvoir se répéter chaque semaine, 12 fois au plus et dans la limite de 3 mois ; chaque occurrence se modifie seule. | 6 |
-| EX-MTG-019 | Une réunion doit partir dans l'agenda Google ou Outlook relié de chaque participant, et en sortir s'il décline ou si elle est annulée. | 6 |
+| EX-MTG-018 | Une réunion doit pouvoir se répéter chaque semaine, 12 fois au plus et dans la limite de 3 mois ; chaque occurrence se modifie et s'annule seule. Chaque invité est prévenu une seule fois pour la série ; une seule date refusée, et rien n'est créé. Les disponibilités affichées sont celles de la première date. | 6 |
+| EX-MTG-019 | Une réunion doit partir dans l'agenda Google ou Outlook relié de chaque participant, et en sortir s'il décline ou si elle est annulée. L'événement porte le titre et le lien vers Atlas, ni ordre du jour ni invités ; il suit dans les 10 minutes. L'abonnement iCal ne contient pas les réunions. | 6 |
 
 ### UC-MTG3 — Entrer dans la salle
 
@@ -163,12 +163,13 @@ Migration `V257__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V258__
 
 | Table | Colonnes propres | Contraintes |
 |---|---|---|
-| `meeting` | `title` (120), `start_time`, `end_time`, `status`, `host_id`, `join_code` (9), `room_key` (64), `linked_kind`, `linked_id`, `reminded_at`, `started_at`, `ended_at` | `status` dans `PLANNED, LIVE, ENDED, CANCELLED` ; `linked_kind` dans `ANNONCE, DOSSIER` ou nul, avec `linked_id` ; `end_time > start_time` ; `join_code` unique par agence ; `room_key` unique |
+| `meeting` | `series_id` (première réunion de la série, V258), `title` (120), `start_time`, `end_time`, `status`, `host_id`, `join_code` (9), `room_key` (64), `linked_kind`, `linked_id`, `reminded_at`, `started_at`, `ended_at` | `status` dans `PLANNED, LIVE, ENDED, CANCELLED` ; `linked_kind` dans `ANNONCE, DOSSIER` ou nul, avec `linked_id` ; `end_time > start_time` ; `join_code` unique par agence ; `room_key` unique |
 | `meeting_participant` | `meeting_id`, `user_id`, `reply`, `joined_at`, `left_at`, `attendance` | `reply` dans `PENDING, ACCEPTED, DECLINED` ; `attendance` dans `PRESENT, EXCUSED, ABSENT` ou nul ; unique `(meeting_id, user_id)` |
 | `meeting_agenda_item` | `meeting_id`, `position`, `title` (200), `done` | — |
 | `meeting_decision` | `meeting_id`, `text` (500) | — |
 | `meeting_action` | `meeting_id`, `title` (200), `assignee_id`, `due_date`, `sent_at`, `task_id` | `task_id` unique, clé étrangère vers `task`, vidée si la tâche est supprimée ; `sent_at` dit que l'action est devenue une tâche |
 | `member_absence` | `user_id`, `start_date`, `end_date`, `reason` | `reason` dans `LEAVE, TRAINING, OTHER` ; `end_date >= start_date` |
+| `calendar_event_link` (existante, V258) | `meeting_id` ; `appointment_id` devient facultatif | un rendez-vous ou une réunion, jamais les deux ; unique `(integration_connection_id, meeting_id)` |
 
 `linked_id` n'est volontairement pas une colonne `dossier_id` : une réunion ne doit pas disparaître pour ses participants quand son dossier est archivé ou hors de leur portée. L'accès au dossier est vérifié à la lecture (R-MTG-08).
 
@@ -199,7 +200,7 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | GET | `/api/v1/meetings?view=UPCOMING\|PAST&page&size` | Membre | 200, page de 50 au plus ; `videoReady` |
 | GET | `/api/v1/meetings/{id}` | Participant, direction | 200, avec les droits du lecteur (`canEdit`, `canEnter`, `canNote`) ; 404 |
 | GET | `/api/v1/meetings/availability?start&end&except` | Membre | 200 `[{userId, state}]`, `state` = `FREE`, `BUSY` ou `ABSENT` |
-| POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_AGENDA` (50 points au plus, 200 caractères), `MEETING_LINK` |
+| POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_AGENDA` (50 points au plus, 200 caractères), `MEETING_LINK`, `MEETING_WEEKS` (`weeks`, 2 à 12, absent = une seule fois ; ignoré en modification) |
 | POST | `/api/v1/meetings/instant` | Membre | 201, réunion de 30 minutes ouverte tout de suite ; 400 `MEETING_TEAM_TOO_LARGE` au-delà de 30 membres actifs |
 | PUT | `/api/v1/meetings/{id}` | Hôte, direction | 200 ; mêmes 400 ; 403 `MEETING_NOT_HOST` ; 409 `MEETING_CLOSED`, `MEETING_STARTED` (en cours, le début ne change plus) |
 | POST | `/api/v1/meetings/{id}/cancel` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED`, `MEETING_STARTED` (en cours, on la termine) |

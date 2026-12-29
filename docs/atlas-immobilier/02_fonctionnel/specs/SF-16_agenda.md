@@ -70,7 +70,7 @@ Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son 
 |---|---|---|
 | R-AGD-01 | Seuls les rendez-vous dont le membre est l'assigné partent dans son agenda. | `CalendarSyncService` |
 | R-AGD-02 | Des événements personnels, seules les plages occupées (début, fin) sont gardées ; un événement marqué « disponible » est ignoré. | `CalendarSyncService` (livré) |
-| R-AGD-03 | Atlas ne modifie dans l'agenda que les événements qu'il a créés (`calendar_event_link`). | `CalendarSyncService` (livré) |
+| R-AGD-03 | Atlas ne modifie dans l'agenda que les événements qu'il a créés (`calendar_event_link`) : rendez-vous, et réunions d'équipe depuis V258 (SF-32). | `CalendarSyncService` (livré) |
 | R-AGD-04 | Un client n'est invité que si l'agent le coche, pour chaque rendez-vous. | À créer |
 | R-AGD-05 | En cas de conflit entre une modification dans Atlas et une dans l'agenda depuis la dernière synchronisation, Atlas garde la sienne et prévient l'agent. | À créer |
 

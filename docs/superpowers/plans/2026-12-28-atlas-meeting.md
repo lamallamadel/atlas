@@ -340,11 +340,11 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 - Modify: `MeetingService`, `MeetingRequest` (`Integer weeks` en dernier champ, nul ou 2 à 12), `calendar/CalendarSyncService`, `calendar/CalendarEventLink`, `meeting-form-dialog.component.ts`
 - Test: `MeetingSeriesBackendE2ETest`, `MeetingCalendarBackendE2ETest` (faux Google de `CalendarSyncBackendE2ETest`)
 
-- [ ] **Step 1: Écrire les tests** : 12 semaines → 12 réunions à la même heure, une seule notification par invité ; une occurrence au-delà de 3 mois → 400 `MEETING_TOO_FAR` et rien n'est créé ; annuler la troisième laisse onze réunions ; événement Google créé avec titre et lien vers Atlas, déplacé avec la réunion, retiré si on décline ou annule ; la réunion envoyée ne revient pas comme plage occupée de son propre participant ; les rendez-vous se synchronisent comme avant.
-- [ ] **Step 2: Lancer** `mvn test -Dtest='MeetingSeries*,MeetingCalendar*,CalendarSync*'`. Attendu : les nouveaux échouent, les anciens passent.
-- [ ] **Step 3: Implémenter.** L'événement ne porte ni ordre du jour ni liste d'invités : il part chez Google ou Microsoft.
-- [ ] **Step 4: Relancer** en H2 puis PostgreSQL. Attendu : tout passe.
-- [ ] **Step 5: Commit** `feat(meetings): réunion hebdomadaire et agendas reliés`
+- [x] **Step 1: Écrire les tests** : 12 semaines → 12 réunions à la même heure, une seule notification par invité ; une occurrence au-delà de 3 mois → 400 `MEETING_TOO_FAR` et rien n'est créé ; annuler la troisième laisse onze réunions ; événement Google créé avec titre et lien vers Atlas, déplacé avec la réunion, retiré si on décline ou annule ; la réunion envoyée ne revient pas comme plage occupée de son propre participant ; les rendez-vous se synchronisent comme avant.
+- [x] **Step 2: Lancer** `mvn test -Dtest='MeetingSeries*,MeetingCalendar*,CalendarSync*'`. Attendu : les nouveaux échouent, les anciens passent.
+- [x] **Step 3: Implémenter.** L'événement ne porte ni ordre du jour ni liste d'invités : il part chez Google ou Microsoft.
+- [x] **Step 4: Relancer** en H2 puis PostgreSQL. Attendu : tout passe.
+- [x] **Step 5: Commit** `feat(meetings): réunion hebdomadaire et agendas reliés`
 
 ---
 
@@ -354,11 +354,13 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 - Create: `frontend/e2e/parcours/42-atlas-meeting.spec.ts`, `frontend/e2e/parcours/faux-livekit.ts` (API Twirp et envoi de webhooks signés)
 - Modify: `.github/workflows/frontend-e2e-tests.yml`, `CLAUDE.md` (paragraphe Atlas Meeting, numéros de migration), SF-32 (AS-IS, tests réels), `19_inventaire_ecrans.md`, `scripts/demo/gen_demo_seed.py` (une réunion passée, une à venir et une absence par agence de démo)
 
-- [ ] **Step 1: Écrire le parcours** : le manager déclare le congé d'un agent, planifie une réunion avec lui et une collègue, voit « Absent » ; la collègue accepte ; son agenda montre la réunion et un non-invité lit « Occupé » ; entrée sans caméra ; le faux LiveKit envoie les entrées et la fin ; compte rendu avec un présent, un excusé et un absent ; deux actions ajoutées aux tâches, relues par l'API. La liste ne télécharge pas `livekit-client`. `sansViolationAxe` sur les quatre écrans.
-- [ ] **Step 2: Lancer** `npm run e2e -- --trace off 42-atlas-meeting`. Attendu : passe deux fois de suite sans nettoyage.
-- [ ] **Step 3: Lancer toute la suite** `./scripts/run-full-test-suite.sh` et `python3 scripts/tests/routes_sans_ecran.py`. Attendu : tout passe, aucune route de réunion sans écran sauf le webhook.
-- [ ] **Step 4: Commit** `test(reunions): parcours Atlas Meeting`
+- [x] **Step 1: Écrire le parcours** : le manager déclare le congé d'un agent, planifie une réunion avec lui et une collègue, voit « Absent » ; la collègue accepte ; son agenda montre la réunion et un non-invité lit « Occupé » ; entrée sans caméra ; le faux LiveKit envoie les entrées et la fin ; compte rendu avec un présent, un excusé et un absent ; deux actions ajoutées aux tâches, relues par l'API. La liste ne télécharge pas `livekit-client`. `sansViolationAxe` sur les quatre écrans.
+- [x] **Step 2: Lancer** `npm run e2e -- --trace off 42-atlas-meeting`. Attendu : passe deux fois de suite sans nettoyage.
+- [x] **Step 3: Lancer toute la suite** `./scripts/run-full-test-suite.sh` et `python3 scripts/tests/routes_sans_ecran.py`. Attendu : tout passe, aucune route de réunion sans écran sauf le webhook.
+- [x] **Step 4: Commit** `test(reunions): parcours Atlas Meeting`
 - [ ] **Step 5: Ouvrir à une agence pilote** depuis sa fiche `/plateforme`, une fois décidés D-MTG-06 (conservation, puis `LogRetention.JOURNALS`) et D-MTG-07 (palier). Accord explicite d'Adel requis.
+
+**Écarts décidés au lot 6 :** une répétition se choisit à la création seulement ; on ne modifie ni n'annule une série entière. Un invité qui n'a pas répondu reçoit l'événement dans son agenda relié. Les réunions partent sur 93 jours, pour couvrir les 3 mois ; les rendez-vous restent à 90. Les réglages du faux LiveKit sont dans `application-e2e-h2-mock.yml`, le workflow de CI ne change pas. Le faux serveur ne transporte ni son ni image : dans le parcours 42, la fin de la réunion passe par l'API, et la salle réelle reste essayée à part avec LiveKit.
 
 ## Couverture
 
