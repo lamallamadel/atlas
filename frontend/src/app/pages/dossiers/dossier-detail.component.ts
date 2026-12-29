@@ -1,3 +1,4 @@
+import { DossierEmailsComponent } from '../../components/dossier-emails.component';
 import { ClientSpaceApiService, ClientSpaceMessage } from '../../services/client-space-api.service';
 import { DossierAiComponent } from '../../components/dossier-ai/dossier-ai.component';
 import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
@@ -109,7 +110,7 @@ export interface WhatsAppTemplate {
     standalone: true,
     templateUrl: './dossier-detail.component.html',
     styleUrls: ['./dossier-detail.component.css'],
-    imports: [DossierAiComponent, WriteActionDirective, DossierBillingComponent, 
+    imports: [DossierAiComponent, WriteActionDirective, DossierBillingComponent, DossierEmailsComponent,
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DemoAgencyCardComponent,
@@ -231,6 +232,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   readonly exchangeOptions: DsSelectOption[] = [
     { value: 'whatsapp', label: 'WhatsApp' },
+    { value: 'emails', label: 'E-mails' },
     { value: 'messages', label: 'Tous les canaux' },
     { value: 'messages-sortants', label: 'Envois et statuts' },
   ];
@@ -394,7 +396,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   /** Vue des échanges (« Suivi ») : conversation WhatsApp, tous les canaux, ou envois et leur statut. */
-  exchangeView: 'whatsapp' | 'messages' | 'messages-sortants' = 'whatsapp';
+  exchangeView: 'whatsapp' | 'emails' | 'messages' | 'messages-sortants' = 'whatsapp';
   /** Vue de l'onglet Activité : chronologie lisible ou journal d'audit filtrable. */
   activityView: 'chronologie' | 'historique' = 'chronologie';
 
@@ -433,6 +435,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   selectTab(tab: string): void {
     switch (tab) {
       case 'whatsapp':
+      case 'emails':
       case 'messages':
       case 'messages-sortants':
         this.exchangeView = tab;
@@ -597,6 +600,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const tab = this.route.snapshot.queryParamMap?.get('onglet');
     if (tab) this.selectTab(tab);
+    // Lien d'un avis « Nouvel e-mail sur un dossier » (SF-17).
+    if (this.route.snapshot.queryParamMap?.get('echanges') === 'emails') this.selectTab('emails');
     this.loadDossier();
     this.loadMockData();
     this.initializeCollaboration();

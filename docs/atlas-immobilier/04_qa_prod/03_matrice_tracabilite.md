@@ -35,7 +35,7 @@ Pour la mettre à jour : `python3 scripts/docs/generer_matrice_tracabilite.py`.
 | Parrainage et affiliation | SF-14 | 0 / 21 | 1 classes, 8 cas | 1 | 0 |
 | Socle des intégrations | SF-15 | 0 / 17 | 0 classes, 0 cas | 1 | 0 |
 | Agenda Google et Outlook | SF-16 | 4 / 11 | 2 classes, 3 cas | 2 | 0 |
-| E-mail Gmail et Outlook | SF-17 | 0 / 16 | 0 classes, 0 cas | 0 | 0 |
+| E-mail Gmail et Outlook | SF-17 | 10 / 16 | 2 classes, 12 cas | 3 | 0 |
 | Import des contacts | SF-18 | 0 / 9 | 0 classes, 0 cas | 0 | 0 |
 | Fichiers Drive et OneDrive | SF-19 | 0 / 9 | 0 classes, 0 cas | 0 | 0 |
 | API publique ouverte, Zapier et Make | SF-20 | 0 / 17 | 0 classes, 0 cas | 0 | 0 |
@@ -366,26 +366,26 @@ Parcours Playwright : aucun.
 
 | Exigence | État |
 |---|---|
-| EX-MEL-001 | À faire |
-| EX-MEL-002 | À faire |
-| EX-MEL-003 | À faire |
-| EX-MEL-004 | À faire |
-| EX-MEL-005 | À faire |
-| EX-MEL-006 | À faire |
-| EX-MEL-007 | À faire |
-| EX-MEL-008 | À faire |
+| EX-MEL-001 | Fait |
+| EX-MEL-002 | Fait |
+| EX-MEL-003 | Fait |
+| EX-MEL-004 | Fait |
+| EX-MEL-005 | Fait |
+| EX-MEL-006 | Fait |
+| EX-MEL-007 | Fait |
+| EX-MEL-008 | Partiel |
 | EX-MEL-009 | À faire |
-| EX-MEL-010 | À faire |
-| EX-MEL-011 | À faire |
+| EX-MEL-010 | Fait |
+| EX-MEL-011 | Fait |
 | EX-MEL-012 | À faire |
 | EX-MEL-013 | À faire |
-| EX-MEL-014 | À faire |
+| EX-MEL-014 | Partiel |
 | EX-MEL-015 | À faire |
-| EX-MEL-016 | À faire |
+| EX-MEL-016 | Fait |
 
-Tests backend : aucun rattaché.
+Tests backend : `MailBackendE2ETest` (7 cas), `MailConnectorsTest` (5 cas).
 
-Specs Vitest : aucune rattachée.
+Specs Vitest : `dossier-emails.component.spec.ts`, `mail-settings.spec.ts`, `integration-apps.spec.ts`.
 
 Parcours Playwright : aucun.
 

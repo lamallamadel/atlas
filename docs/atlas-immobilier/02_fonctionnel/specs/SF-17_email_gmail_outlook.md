@@ -1,10 +1,10 @@
 # SF-17 E-mail Gmail et Outlook : chaque échange avec un client se retrouve dans son dossier
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Lecture complète décidée par Adel le 2026-12-15 ; développement en vague B (février 2027). La lecture n'est ouverte qu'à des testeurs tant que Google n'a pas vérifié l'application et que l'audit de sécurité CASA n'est pas passé.  
+> **Statut** : Brouillon. Lot 1 (lecture et rattachement) codé le 2026-12-29 : 10 exigences faites sur 16, 2 partielles ; coupé tant que `atlas.mail.enabled` n'est pas à `true` et jamais essayé contre les vrais Google et Microsoft (leurs clients OAuth ne sont pas créés). Lot 2 (envoi, pièces jointes vers les documents, mode envoi seul) et lot 3 (boîte de l'agence, e-mails des portails, notifications de l'éditeur) à faire. Lecture complète décidée par Adel le 2026-12-15. La lecture Gmail n'est ouverte qu'à des testeurs tant que Google n'a pas vérifié l'application et que l'audit de sécurité CASA n'est pas passé.  
 > **Source de vérité** : Oui (lecture, envoi et rattachement des e-mails)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
+> **Dernière vérification** : 2026-12-29, sur `master` au commit `a55084a` plus la branche du lot 1  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (connexion, états, R-INT-05)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-09_messagerie_whatsapp.md` (fil des messages du dossier)  
@@ -39,22 +39,22 @@ Tant que la vérification Google et l'audit ne sont pas obtenus, un **mode envoi
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-MEL-001 | Un membre doit pouvoir relier sa boîte Gmail ou Outlook avec les autorisations de lecture et d'envoi. | À faire |
-| EX-MEL-002 | À la connexion, Atlas doit lire les 90 derniers jours puis suivre les nouveaux e-mails en continu (notification de l'éditeur, ou relève toutes les 5 minutes au plus). | À faire |
-| EX-MEL-003 | Un e-mail doit être rattaché au dossier dont un contact (demandeur ou partie prenante) a l'adresse de l'expéditeur ou d'un destinataire. | À faire |
-| EX-MEL-004 | Un e-mail dont le correspondant correspond à plusieurs dossiers ouverts doit être rattaché à tous, sauf si la conversation est déjà rattachée à un seul : il suit alors sa conversation. | À faire |
-| EX-MEL-005 | Un e-mail sans correspondant connu ne doit pas être enregistré, sauf s'il répond à un e-mail envoyé depuis Atlas. | À faire |
-| EX-MEL-006 | Le membre doit pouvoir rattacher à la main une conversation à un dossier depuis une recherche dans sa boîte, et retirer un e-mail d'un dossier. | À faire |
-| EX-MEL-007 | Le membre doit pouvoir déclarer des adresses ou des domaines « privés » (médecin, famille, banque personnelle) dont aucun e-mail n'est jamais rattaché. | À faire |
-| EX-MEL-008 | Les pièces jointes doivent être listées sur l'e-mail ; le membre peut en ajouter une aux documents du dossier en un clic. Elles ne sont pas copiées automatiquement. | À faire |
-| EX-MEL-009 | Depuis un dossier, le membre doit pouvoir écrire un e-mail au client, avec un modèle et des pièces jointes du dossier ; l'e-mail part de sa propre adresse, en réponse à la conversation en cours si elle existe. | À faire |
-| EX-MEL-010 | Le fil du dossier doit montrer les e-mails avec WhatsApp, SMS et notes, dans l'ordre chronologique, avec l'expéditeur, l'objet et un aperçu. | À faire |
-| EX-MEL-011 | Un e-mail rattaché à un dossier doit être visible des membres qui ont accès au dossier ; la boîte elle-même ne doit rester visible que de son propriétaire. | À faire |
-| EX-MEL-012 | L'administrateur doit pouvoir relier la boîte partagée de l'agence ; un e-mail d'un expéditeur inconnu reçu sur cette boîte crée un dossier « Nouveau » avec la source `EMAIL`, si l'administrateur l'a activé. | À faire |
-| EX-MEL-013 | Les e-mails de demande envoyés par les portails (Mubawab, Avito, autres) à la boîte de l'agence doivent créer un dossier avec le nom, le téléphone et l'annonce extraits, sans doublon avec le flux du portail. | À faire (à confirmer, D-MEL-04) |
-| EX-MEL-014 | Tant que l'application n'est pas vérifiée par Google, la lecture Gmail ne doit être proposée qu'aux testeurs ; les autres membres ont le mode envoi seul (EX-MEL-015). | À faire |
-| EX-MEL-015 | En mode envoi seul, l'e-mail part de la boîte du membre (autorisation d'envoi seule) avec en copie cachée l'adresse de capture de l'agence ; les réponses que le client envoie en gardant cette copie sont rattachées au dossier. | À faire |
-| EX-MEL-016 | À la déconnexion, le membre choisit de garder ou d'effacer les e-mails rattachés (SF-15, EX-INT-010). | À faire |
+| EX-MEL-001 | Un membre doit pouvoir relier sa boîte Gmail ou Outlook avec les autorisations de lecture et d'envoi. | Fait (lot 1 : Gmail `gmail.readonly` et `gmail.send`, Outlook `Mail.Read` et `Mail.Send`, par le socle SF-15) |
+| EX-MEL-002 | À la connexion, Atlas doit lire les 90 derniers jours puis suivre les nouveaux e-mails en continu (notification de l'éditeur, ou relève toutes les 5 minutes au plus). | Fait (lot 1 : 90 jours par passages de 100, puis relève toutes les 5 minutes ; notifications de l'éditeur au lot 3) |
+| EX-MEL-003 | Un e-mail doit être rattaché au dossier dont un contact (demandeur ou partie prenante) a l'adresse de l'expéditeur ou d'un destinataire. | Fait (lot 1 : demandeur ou partie prenante d'un dossier ouvert ; un contact confidentiel n'est pas comparé) |
+| EX-MEL-004 | Un e-mail dont le correspondant correspond à plusieurs dossiers ouverts doit être rattaché à tous, sauf si la conversation est déjà rattachée à un seul : il suit alors sa conversation. | Fait (lot 1) |
+| EX-MEL-005 | Un e-mail sans correspondant connu ne doit pas être enregistré, sauf s'il répond à un e-mail envoyé depuis Atlas. | Fait (lot 1 : une réponse dans une conversation déjà rattachée est gardée ; les e-mails envoyés depuis Atlas arrivent au lot 2) |
+| EX-MEL-006 | Le membre doit pouvoir rattacher à la main une conversation à un dossier depuis une recherche dans sa boîte, et retirer un e-mail d'un dossier. | Fait (lot 1 : recherche dans sa boîte, conversation entière rattachée ; un e-mail retiré n'est jamais remis) |
+| EX-MEL-007 | Le membre doit pouvoir déclarer des adresses ou des domaines « privés » (médecin, famille, banque personnelle) dont aucun e-mail n'est jamais rattaché. | Fait (lot 1 : vaut pour les e-mails lus ensuite ; ceux déjà rattachés restent) |
+| EX-MEL-008 | Les pièces jointes doivent être listées sur l'e-mail ; le membre peut en ajouter une aux documents du dossier en un clic. Elles ne sont pas copiées automatiquement. | Partiel (lot 1 : pièces jointes listées sur l'e-mail ; ajout aux documents du dossier au lot 2) |
+| EX-MEL-009 | Depuis un dossier, le membre doit pouvoir écrire un e-mail au client, avec un modèle et des pièces jointes du dossier ; l'e-mail part de sa propre adresse, en réponse à la conversation en cours si elle existe. | À faire (lot 2) |
+| EX-MEL-010 | Le fil du dossier doit montrer les e-mails avec WhatsApp, SMS et notes, dans l'ordre chronologique, avec l'expéditeur, l'objet et un aperçu. | Fait (lot 1 : vue « E-mails » des échanges, « Tous les canaux » et chronologie ; texte seul) |
+| EX-MEL-011 | Un e-mail rattaché à un dossier doit être visible des membres qui ont accès au dossier ; la boîte elle-même ne doit rester visible que de son propriétaire. | Fait (lot 1) |
+| EX-MEL-012 | L'administrateur doit pouvoir relier la boîte partagée de l'agence ; un e-mail d'un expéditeur inconnu reçu sur cette boîte crée un dossier « Nouveau » avec la source `EMAIL`, si l'administrateur l'a activé. | À faire (lot 3) |
+| EX-MEL-013 | Les e-mails de demande envoyés par les portails (Mubawab, Avito, autres) à la boîte de l'agence doivent créer un dossier avec le nom, le téléphone et l'annonce extraits, sans doublon avec le flux du portail. | À faire (lot 3, à confirmer, D-MEL-04) |
+| EX-MEL-014 | Tant que l'application n'est pas vérifiée par Google, la lecture Gmail ne doit être proposée qu'aux testeurs ; les autres membres ont le mode envoi seul (EX-MEL-015). | Partiel (lot 1 : Gmail en accès anticipé par V263, testeurs seulement ; le mode envoi seul pour les autres vient au lot 2) |
+| EX-MEL-015 | En mode envoi seul, l'e-mail part de la boîte du membre (autorisation d'envoi seule) avec en copie cachée l'adresse de capture de l'agence ; les réponses que le client envoie en gardant cette copie sont rattachées au dossier. | À faire (lot 2) |
+| EX-MEL-016 | À la déconnexion, le membre choisit de garder ou d'effacer les e-mails rattachés (SF-15, EX-INT-010). | Fait (lot 1 : « Les garder » par défaut, « Les effacer aussi » retire ce que la boîte a lu) |
 
 ### UC-MEL1 — Un agent relie Gmail et retrouve ses échanges dans les dossiers
 
@@ -95,6 +95,15 @@ Tant que la vérification Google et l'audit ne sont pas obtenus, un **mode envoi
 
 Réutiliser `message` (canal `EMAIL`, champs `subject`, `from_address`, `to_address`, `html_content`, `text_content`, `attachments_json`, `provider_message_id`). À ajouter : `thread_id` de l'éditeur, `connection_id`, `cc`, liste des dossiers rattachés (table `message_dossier` si un e-mail touche plusieurs dossiers), `capture_address` par agence pour le mode envoi seul, `integration_private_sender` (adresses et domaines privés par membre).
 
+**Codé au lot 1 (V263), à confirmer (D-MEL-06) :**
+
+- Une ligne `message` par dossier touché, plutôt qu'une table `message_dossier` : chaque ligne garde les règles déjà en place sur `message` (archivage du dossier, « mes dossiers », personne du dossier, fil « Tous les canaux »). Les lignes d'un même e-mail partagent `mail_key` (Message-ID, sinon l'identifiant de l'éditeur) ; `uk_message_mail_dossier (org_id, dossier_id, mail_key)` empêche qu'un e-mail reçu par deux membres entre deux fois dans le même dossier.
+- Colonnes ajoutées à `message` : `connection_id` (vide une fois la connexion effacée), `thread_id`, `mail_key`, `cc_address`, `attached_by` (rattachement à la main) ; `to_address` passe à 2 000 caractères.
+- `html_content` n'est pas rempli : seul le texte est gardé et affiché (§ 11), le HTML est ramené à du texte à la lecture.
+- `integration_private_sender (org_id, user_id, address)` : adresse complète ou domaine, en minuscules.
+- `mail_dossier_removal (org_id, dossier_id, mail_key)` : e-mail retiré d'un dossier par un membre ; seule la clé est gardée.
+- `capture_address` viendra au lot 2 avec le mode envoi seul.
+
 ## 7. Rôles et droits
 
 | Action | ADMIN | MANAGER | AGENT (`PRO`) | OWNER | Visiteur |
@@ -107,7 +116,9 @@ Réutiliser `message` (canal `EMAIL`, champs `subject`, `from_address`, `to_addr
 
 ## 8. API
 
-Proposition : `GET /api/v1/dossiers/{id}/emails`, `POST /api/v1/dossiers/{id}/emails` (envoi), `POST /api/v1/emails/{id}/attach` et `DELETE /api/v1/emails/{id}/dossiers/{dossierId}`, `POST /api/v1/emails/{id}/attachments/{n}/to-documents`, `GET`/`PUT /api/v1/integrations/mail/private-senders`, `PUT /api/v1/integrations/mail/org-settings` (`ADMIN`). Réception des notifications de l'éditeur : `POST /api/v1/portal/integrations/google/push`, `POST /api/v1/portal/integrations/microsoft/notifications` (signature vérifiée).
+Codé au lot 1 : `GET /api/v1/dossiers/{id}/emails`, `POST /api/v1/dossiers/{id}/emails/attach` (`{connectionId, threadId}`, une conversation de sa boîte), `DELETE /api/v1/emails/{id}/dossiers/{dossierId}`, `GET /api/v1/integrations/mail/search?q=&dossierId=` (sa boîte seulement, rien n'est gardé), `GET /api/v1/integrations/mail/mailboxes` (avancement de la lecture), `GET`/`PUT /api/v1/integrations/mail/private-senders`. Un dossier hors des droits du membre répond 404, comme le reste des dossiers.
+
+Proposition pour la suite : `POST /api/v1/dossiers/{id}/emails` (envoi), `POST /api/v1/emails/{id}/attachments/{n}/to-documents`, `GET`/`PUT /api/v1/integrations/mail/private-senders`, `PUT /api/v1/integrations/mail/org-settings` (`ADMIN`). Réception des notifications de l'éditeur : `POST /api/v1/portal/integrations/google/push`, `POST /api/v1/portal/integrations/microsoft/notifications` (signature vérifiée).
 
 ## 9. Écrans
 
@@ -136,15 +147,15 @@ Proposition : `GET /api/v1/dossiers/{id}/emails`, `POST /api/v1/dossiers/{id}/em
 
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
-| CA-MEL-001 | EX-MEL-003 | Étant donné un dossier dont le demandeur a l'adresse `a@client.ma`, quand l'agent reçoit un e-mail de `a@client.ma`, alors il apparaît dans le fil de ce dossier. | Sans test |
-| CA-MEL-002 | EX-MEL-005 | Étant donné un e-mail d'une adresse inconnue de l'agence, alors aucune ligne n'est enregistrée. | Sans test |
-| CA-MEL-003 | EX-MEL-007 | Étant donné le domaine `clinique.ma` déclaré privé, quand un e-mail en arrive d'un contact aussi présent dans un dossier, alors il n'est pas rattaché. | Sans test |
+| CA-MEL-001 | EX-MEL-003 | Étant donné un dossier dont le demandeur a l'adresse `a@client.ma`, quand l'agent reçoit un e-mail de `a@client.ma`, alors il apparaît dans le fil de ce dossier. | Testé : `MailBackendE2ETest.initialReadKeepsOnlyClientEmailsAndNeverWritesAtGoogle` |
+| CA-MEL-002 | EX-MEL-005 | Étant donné un e-mail d'une adresse inconnue de l'agence, alors aucune ligne n'est enregistrée. | Testé : `MailBackendE2ETest.initialReadKeepsOnlyClientEmailsAndNeverWritesAtGoogle` |
+| CA-MEL-003 | EX-MEL-007 | Étant donné le domaine `clinique.ma` déclaré privé, quand un e-mail en arrive d'un contact aussi présent dans un dossier, alors il n'est pas rattaché. | Testé : `MailBackendE2ETest.aPrivateDomainIsNeverAttached` |
 | CA-MEL-004 | EX-MEL-009 | Étant donné un agent relié à Gmail, quand il envoie depuis le dossier, alors l'appel d'envoi part avec son compte et l'e-mail figure dans le fil. | Sans test |
-| CA-MEL-005 | EX-MEL-011 | Étant donné un agent sans accès à un dossier, quand il lit ses e-mails, alors la réponse est 403. | Sans test |
+| CA-MEL-005 | EX-MEL-011 | Étant donné un agent sans accès à un dossier, quand il lit ses e-mails, alors la réponse est 403. | Testé (404, la règle des dossiers) : `MailBackendE2ETest.aMemberWithoutAccessToTheDossierGets404` |
 | CA-MEL-006 | EX-MEL-012, R-MEL-05 | Étant donné la boîte d'agence reliée, quand une réponse d'absence arrive d'un inconnu, alors aucun dossier n'est créé. | Sans test |
-| CA-MEL-007 | EX-MEL-014 | Étant donné un agent non testeur, quand il ouvre la carte Gmail, alors seule l'option « Envoi seul » est proposée. | Sans test |
+| CA-MEL-007 | EX-MEL-014 | Étant donné un agent non testeur, quand il ouvre la carte Gmail, alors seule l'option « Envoi seul » est proposée. | Partiel (lecture refusée au non-testeur ; l'option « Envoi seul » vient au lot 2) : `MailBackendE2ETest.gmailReadingIsOfferedOnlyToTestersUntilGoogleVerifiesIt` |
 | CA-MEL-008 | EX-MEL-015 | Étant donné une réponse du client qui garde l'adresse de capture en copie, alors elle est rattachée au dossier d'origine. | Sans test |
-| CA-MEL-009 | R-MEL-03 | Après une synchronisation complète, aucun appel de modification ou de suppression n'a été fait vers l'éditeur. | Sans test |
+| CA-MEL-009 | R-MEL-03 | Après une synchronisation complète, aucun appel de modification ou de suppression n'a été fait vers l'éditeur. | Testé (Gmail et Outlook) : `MailBackendE2ETest`, `MailConnectorsTest` |
 
 ## 13. Indicateurs
 
@@ -155,7 +166,20 @@ Part des agents reliés ; e-mails rattachés par dossier actif ; part des e-mail
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
 | D-MEL-01 | Lecture complète de Gmail et Outlook, avec l'audit annuel | Décidé | 2026-12-15 | Adel |
-| D-MEL-02 | Profondeur de la lecture initiale | Proposition : 90 jours | — | À décider |
-| D-MEL-03 | Les e-mails d'un contact présent dans plusieurs dossiers vont-ils dans tous ? | Proposition : oui, sauf conversation déjà rattachée (EX-MEL-004) | — | À décider |
+| D-MEL-02 | Profondeur de la lecture initiale | Proposition : 90 jours (codé ainsi au lot 1) | — | À décider |
+| D-MEL-03 | Les e-mails d'un contact présent dans plusieurs dossiers vont-ils dans tous ? | Proposition : oui, sauf conversation déjà rattachée (EX-MEL-004) ; codé ainsi au lot 1, dossiers ouverts seulement | — | À décider |
 | D-MEL-04 | Créer des dossiers à partir des e-mails des portails reçus sur la boîte de l'agence (EX-MEL-013) ? Il faut connaître les portails et leurs formats d'e-mail. | À confirmer | — | À décider |
 | D-MEL-05 | Auditeur CASA et budget | À choisir | — | Adel |
+| D-MEL-06 | Une ligne `message` par dossier touché, au lieu d'une table `message_dossier` (§ 6) | Proposition : garder la ligne par dossier (codé au lot 1) | — | À décider |
+| D-MEL-07 | Une adresse ajoutée aux adresses privées retire-t-elle les e-mails déjà rattachés ? | Proposition : non, elle vaut pour la suite ; le membre retire à la main ceux qu'il veut (codé ainsi) | — | À décider |
+| D-MEL-08 | Lot 2 : à l'envoi depuis un dossier, l'agent peut-il écrire à une adresse qui n'est pas celle d'un contact du dossier ? | À décider avant le lot 2 | — | À décider |
+
+## 15. Découpage en lots
+
+| Lot | Contenu | État |
+|---|---|---|
+| 1 | Relier Gmail ou Outlook (lecture et envoi), lecture des 90 jours puis relève toutes les 5 minutes, rattachement aux dossiers (adresses, plusieurs dossiers, conversation suivie), adresses privées, recherche et rattachement à la main, retrait, vue « E-mails » du dossier, pièces jointes listées, avis à l'agent qui suit le dossier, garder ou effacer à la déconnexion, Gmail réservé aux testeurs (V263) | Codé le 2026-12-29 (EX-MEL-001 à 007, 010, 011, 016 ; 008 et 014 partiels) |
+| 2 | Écrire depuis le dossier (modèles, pièces jointes du dossier, réponse dans la conversation, erreurs « à reconnecter » et quota), pièce jointe ajoutée aux documents du dossier, mode envoi seul et adresse de capture de l'agence | À faire (EX-MEL-008, 009, 014, 015) |
+| 3 | Boîte partagée de l'agence et création de dossiers, e-mails des portails (D-MEL-04), notifications de l'éditeur (Gmail par Pub/Sub, Microsoft Graph par abonnement) au lieu de la relève | À faire (EX-MEL-012, 013) |
+
+Limites connues du lot 1 : le mode confidentiel de Gmail n'est pas visible par l'API, seuls les e-mails Outlook marqués privés ou confidentiels sont écartés (R-MEL-02) ; une adresse rendue privée après coup ne retire pas les e-mails déjà rattachés (D-MEL-07).

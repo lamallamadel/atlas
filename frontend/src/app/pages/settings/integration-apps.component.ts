@@ -8,6 +8,7 @@ import {
 } from '../../design-system';
 import type { DsRadioOption } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { MailSettingsComponent } from './mail-settings.component';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { sinceLabel } from '../../services/integrations-api.service';
 import { AuthService } from '../../services/auth.service';
@@ -33,7 +34,7 @@ const keyOf = (a: IntegrationApp) => `${a.product}-${a.provider}`;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent,
-    DsRadioGroupComponent, DsSkeletonComponent, WriteActionDirective],
+    DsRadioGroupComponent, DsSkeletonComponent, WriteActionDirective, MailSettingsComponent],
   template: `
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="ia-error" role="alert">{{ error() }}</p></ds-card>
@@ -73,6 +74,9 @@ const keyOf = (a: IntegrationApp) => `${a.product}-${a.provider}`;
                   } @else if (c.status === 'INCOMPLETE') {
                     <p class="ia-alert" role="status">Autorisations manquantes : {{ c.missingScopes.join(', ') }}.</p>
                   }
+                }
+                @if (a.product === 'MAIL' && a.connection && a.connection.status !== 'A_RECONNECTER' && a.connection.status !== 'DECONNECTEE') {
+                  <app-mail-settings [connectionId]="a.connection.id"></app-mail-settings>
                 }
                 @if (a.suspended) {
                   <p class="ia-hint">L’équipe Atlas a suspendu cette application pour un temps : aucune synchronisation ne part.</p>
