@@ -7,11 +7,14 @@ import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entitlement.Feature;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.OrganizationSettings;
-import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.repository.OrganizationRepository;
+import com.example.backend.repository.OrganizationSettingsRepository;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,16 +29,19 @@ public class AgencyStates {
     private final AgencySubscriptionRepository subscriptions;
     private final EntitlementService entitlements;
     private final OrganizationSettingsRepository settings;
+    private final JdbcTemplate jdbc;
 
     public AgencyStates(
             OrganizationRepository organizations,
             AgencySubscriptionRepository subscriptions,
             EntitlementService entitlements,
-            OrganizationSettingsRepository settings) {
+            OrganizationSettingsRepository settings,
+            JdbcTemplate jdbc) {
         this.organizations = organizations;
         this.subscriptions = subscriptions;
         this.entitlements = entitlements;
         this.settings = settings;
+        this.jdbc = jdbc;
     }
 
     /** Agence dont l'essai a pris fin il y a 8 jours : délai de grâce passé, lecture seule. */
@@ -77,10 +83,11 @@ public class AgencyStates {
         ai(orgId, Map.of("files", true));
     }
 
-    /** IA allumée avec d'autres réglages ({@code generative}, {@code region}, {@code fieldsOff}). */
+    /**
+     * IA allumée avec d'autres réglages ({@code generative}, {@code region}, {@code fieldsOff}).
+     */
     public void ai(String orgId, Map<String, Object> changes) {
-        OrganizationSettings row =
-                settings.findByOrgId(orgId).orElseGet(OrganizationSettings::new);
+        OrganizationSettings row = settings.findByOrgId(orgId).orElseGet(OrganizationSettings::new);
         row.setOrgId(orgId);
         Map<String, Object> all =
                 row.getSettings() == null ? new HashMap<>() : new HashMap<>(row.getSettings());
@@ -105,5 +112,29 @@ public class AgencyStates {
         o.setOrgType(OrganizationEntity.TYPE_AGENCY);
         o.setDisplayName("Agence " + orgId);
         organizations.saveAndFlush(o);
+    }
+
+    /** Efface une agence de test validée pour de vrai (tests de simultanéité). */
+    public void erase(String orgId) {
+        List<String> tables =
+                jdbc.queryForList(
+                        "SELECT LOWER(table_name) FROM information_schema.columns WHERE"
+                                + " LOWER(column_name) = 'org_id' AND LOWER(table_schema) IN"
+                                + " ('public')",
+                        String.class);
+        // Plusieurs passes : l'ordre des clés étrangères n'est pas connu d'avance.
+        for (int pass = 0; pass < 6; pass++) {
+            boolean blocked = false;
+            for (String table : tables) {
+                try {
+                    jdbc.update("DELETE FROM " + table + " WHERE org_id = ?", orgId);
+                } catch (DataAccessException fkStillReferenced) {
+                    blocked = true;
+                }
+            }
+            if (!blocked) {
+                return;
+            }
+        }
     }
 }

@@ -1,3 +1,60 @@
+# Changelog — atlas-meeting-lot6-2026-12-29
+
+**Le point d'équipe se planifie pour plusieurs semaines et part dans Google Agenda ou Outlook** (SF-32, lot 6 ; module `module.meeting` coupé par défaut).
+
+- « Répétition » dans *Planifier* : de 2 à 12 semaines, dans la limite de 3 mois. Chacun est prévenu une seule fois ; chaque semaine se modifie et s'annule seule.
+- L'agenda relié de chaque participant reçoit la réunion : titre et lien vers Atlas, rien d'autre. Elle en sort s'il décline, si elle est annulée ou si le module est coupé.
+- Démo : une réunion passée, une à venir et une absence par agence.
+- Migration `V260__Meeting_series_and_calendar.sql`. Parcours 42 de bout en bout, avec un faux serveur de visio.
+
+# Changelog — atlas-meeting-lot4-2026-12-29
+
+**L'équipe se réunit en visio dans Atlas** (SF-32, lot 4 ; module `module.meeting` coupé par défaut, serveur de visio à commander).
+
+- **Avant d'entrer :** aperçu de sa caméra, micro et caméra coupés à l'arrivée ; un refus du navigateur est expliqué et n'empêche pas d'entrer. « Réunion instantanée » et « Rejoindre avec un code » ouvrent cette page.
+- **Dans la salle :** micro, caméra, main levée, partage d'écran après avertissement, un seul partage ou une seule présentation à la fois. Une annonce ou un dossier présenté se lit avec les droits de chacun.
+- **À côté de l'image :** ordre du jour, décisions et actions vus par tous sans recharger ; participants ; discussion, jamais conservée.
+- **Sortie :** « Quitter » ne fait sortir que soi ; « Terminer pour tous » est réservé à l'hôte et à la direction. Coupure, second onglet, retrait et fin sont dits à l'écran.
+- Aucune migration ; bibliothèque `livekit-client` 2.26.3 (Apache-2.0), chargée seulement en entrant.
+
+# Changelog — atlas-meeting-lot3-2026-12-28
+
+**Atlas sait ouvrir une salle de visio et relever les présences ; l'écran de la salle vient au lot 4** (SF-32, lot 3 ; module `module.meeting` coupé par défaut).
+
+- Serveur LiveKit prêt à installer sur sa propre machine (`infra/livekit`, mode d'emploi compris). Trois réglages côté Atlas (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`), suivis dans *Plateforme → Réglages* ; vides, rien ne change.
+- Un invité reçoit un accès personnel de 5 minutes, pour une seule salle, de 10 minutes avant le début jusqu'à la fin.
+- Présents, excusés et absents viennent des entrées dans la salle, annoncées par des messages signés ; un message perdu est rattrapé toutes les 5 minutes. Si le serveur de visio ne répond plus, une réunion en cours finit une heure après l'heure prévue.
+- L'hôte et la direction coupent un micro, retirent quelqu'un ou terminent pour tous ; une panne de visio n'empêche pas de terminer.
+- Une réunion commencée ne se déplace plus et ne s'annule plus : on la prolonge ou on la termine.
+
+# Changelog — atlas-meeting-lot5-2026-12-28
+
+**Une réunion garde ses décisions, et ses actions deviennent des tâches** (SF-32, lot 5 ; module `module.meeting` coupé par défaut).
+
+- *Compte rendu* (`/pro/reunions/:id/compte-rendu`), ouvert depuis « Passées » ou la réunion dès qu'elle a commencé : décisions, actions, points traités, présences (« Présences non relevées » sans visio).
+- L'hôte et la direction notent et corrigent, même après la fin ; un participant présent note pendant la réunion ; les autres invités lisent.
+- « Ajouter aux tâches » crée une tâche par action, une seule fois ; une action envoyée ne se retire plus du compte rendu.
+- **Corrigé :** une agence en lecture seule pouvait encore écrire des réunions et des messages (`/api/v1/me` ouvrait aussi `/api/v1/meetings` et `/api/v1/messages`) ; elle reçoit maintenant 402.
+
+# Changelog — atlas-meeting-lot2-2026-12-28
+
+**L'équipe planifie ses réunions et déclare ses absences dans Atlas, et l'agenda en tient compte** (SF-32, lot 2 ; module `module.meeting` coupé par défaut).
+
+- Menu *Atlas Meeting* (`/pro/reunions`) : réunions à venir et passées, absences ; planifier, modifier, annuler, accepter, décliner.
+- Une réunion non déclinée ou une absence occupe le créneau : ni rendez-vous, ni créneau personnel, ni visite en ligne. Module coupé, rien n'est bloqué.
+- Agenda : la réunion par son titre pour qui peut la lire, « Occupé » pour les autres ; « Absent » en journée entière, sans motif.
+- Un manager non invité à une réunion de l'administrateur ne l'ouvre plus : il lit « Occupé » (D-MTG-09).
+- Sans serveur de visio : ni salle, ni code, ni réunion instantanée à l'écran. Compte rendu au lot 5.
+
+# Changelog — atlas-meeting-conception-2026-12-28
+
+**Atlas Meeting est conçu ; seul son premier lot est construit** (SF-32, ADR 0016).
+
+- Maquette cliquable des six écrans et composants du design system pour la salle (`ds-call-stage`, `ds-participant-tile`, `ds-call-control`), avec leurs stories.
+- Lot 1 : absences des membres et réunions d'équipe côté serveur (tables V259, routes `/api/v1/absences` et `/api/v1/meetings`), sans écran ; module `module.meeting` coupé par défaut.
+- Spécification SF-32, choix d'un serveur LiveKit hébergé par nous, plan d'implémentation en six lots.
+- Couleurs des maquettes de `frontend/design-system-source` réalignées sur celles de l'application.
+
 # Changelog — contrats-et-versions-2026-12-29
 
 - **Contrat signé par DocuSign** : le PDF et son certificat sont rangés dans le stockage d'Atlas et téléchargeables. Avant, aucun appel à DocuSign n'aboutissait (le kit était livré sans ses dépendances) et le PDF n'était écrit nulle part. Le kit est remplacé par `esign/DocuSignClient`. Un événement répété ne crée pas de second document.

@@ -10,6 +10,7 @@ import { QuickActionsService, QuickAction, RecentAction } from '../services/quic
 import { CallsApiService, telLink } from '../services/calls-api.service';
 import { MessageCreateRequest } from '../services/message-api.service';
 import { MessageApiService } from '../services/message-api.service';
+import { AgencyAccessService } from '../services/agency-access.service';
 import { DossierApiService } from '../services/dossier-api.service';
 import { CommonModule } from '@angular/common';
 import { 
@@ -39,6 +40,8 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
   private callsApi = inject(CallsApiService);
   private messageApiService = inject(MessageApiService);
   private dossierApiService = inject(DossierApiService);
+
+  private access = inject(AgencyAccessService);
 
   readonly dossier = input<DossierResponse | null>(null);
   
@@ -127,9 +130,15 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
     window.location.href = tel;
   }
 
+  /** En lecture seule, le serveur refuserait (402) et le texte écrit serait perdu. */
+  private blocked(): boolean {
+    if (this.access.readOnly()) this.toastService.warning(this.access.reason());
+    return this.access.readOnly();
+  }
+
   sendMessage(): void {
     const d = this.dossier();
-    if (!d) return;
+    if (!d || this.blocked()) return;
     const dialogRef = this.dialog.open(MessageFormDialogComponent, { width: '500px', data: { dossierId: d.id } });
     dialogRef.closed.subscribe((result: MessageCreateRequest) => {
       if (result) {
@@ -147,7 +156,7 @@ export class QuickActionsComponent implements OnInit, OnDestroy {
 
   scheduleAppointment(): void {
     const d = this.dossier();
-    if (!d) return;
+    if (!d || this.blocked()) return;
     this.dialog.open<boolean>(AppointmentFormDialogComponent, { width: '600px', data: { dossierId: d.id } }).closed.subscribe(saved => {
       if (saved) this.quickActionsService.addRecentAction({ dossierId: d.id, actionId: 'schedule-appointment', actionLabel: 'Rendez-vous planifié', timestamp: new Date().toISOString() });
     });

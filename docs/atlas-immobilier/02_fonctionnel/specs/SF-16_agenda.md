@@ -8,13 +8,14 @@
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (connexion, jetons, états)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md` (réservation de visites en ligne)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-32_atlas_meeting.md` (réunions d'équipe et salle de visio d'Atlas)  
 - `backend/.../calendar/` (`CalendarSyncService`, `GoogleCalendarProvider`, `MicrosoftCalendarProvider`)
 
 ## 1. En bref
 
 Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son téléphone, et ne pas être réservé en ligne sur un créneau où il a déjà un rendez-vous personnel.
 
-**Livré aujourd'hui** (`CalendarSyncService`) : un membre `ADMIN` ou `PRO` relie son agenda Google ou Outlook ; toutes les 10 minutes, ses rendez-vous Atlas des 90 prochains jours deviennent des événements de son agenda (créés, modifiés, retirés), et ses plages occupées des 30 prochains jours sont relevées pour que la réservation de visites en ligne ne les propose pas. Un flux iCal en lecture seule existe aussi.
+**Livré aujourd'hui** (`CalendarSyncService`) : un membre `ADMIN` ou `PRO` relie son agenda Google ou Outlook ; toutes les 10 minutes, ses rendez-vous Atlas des 90 prochains jours et ses réunions d'équipe non déclinées (SF-32) deviennent des événements de son agenda (créés, modifiés, retirés), et ses plages occupées des 30 prochains jours sont relevées pour que la réservation de visites en ligne ne les propose pas. Un flux iCal en lecture seule existe aussi.
 
 **À faire en vague A** : ouvrir l'agenda à tous les rôles (le `MANAGER` n'y a pas accès), ajouter un lien Google Meet ou Microsoft Teams aux rendez-vous à distance, inviter le client quand l'agent le choisit, et faire revenir dans Atlas un déplacement ou une suppression faits depuis l'agenda. La connexion passe sur le socle commun (SF-15).
 
@@ -30,7 +31,7 @@ Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son 
 
 **Inclus :** envoi des rendez-vous Atlas vers l'agenda du membre assigné ; lecture des plages occupées ; lien Meet ou Teams ; invitation du client ; retour vers Atlas d'un rendez-vous déplacé ou supprimé dans l'agenda ; choix de l'agenda cible quand le compte en a plusieurs.
 
-**Exclu :** import dans Atlas des événements personnels (seules les plages occupées sont lues, sans titre ni invités) ; agenda partagé de l'agence (à rediscuter après la vague C) ; Zoom.
+**Exclu :** import dans Atlas des événements personnels (seules les plages occupées sont lues, sans titre ni invités) ; agenda partagé de l'agence (à rediscuter après la vague C) ; Zoom ; réunions d'équipe, qui ont leur salle dans Atlas (SF-32). Meet et Teams restent la visio des rendez-vous avec un client.
 
 ## 4. Exigences et parcours
 
@@ -67,9 +68,9 @@ Un agent qui planifie ses visites dans Atlas veut les voir dans l'agenda de son 
 
 | ID | Règle | Où elle est appliquée |
 |---|---|---|
-| R-AGD-01 | Seuls les rendez-vous dont le membre est l'assigné partent dans son agenda. | `CalendarSyncService` |
+| R-AGD-01 | Seuls les rendez-vous dont le membre est l'assigné, et les réunions d'équipe où il est invité et qu'il n'a pas déclinées, partent dans son agenda. | `CalendarSyncService` |
 | R-AGD-02 | Des événements personnels, seules les plages occupées (début, fin) sont gardées ; un événement marqué « disponible » est ignoré. | `CalendarSyncService` (livré) |
-| R-AGD-03 | Atlas ne modifie dans l'agenda que les événements qu'il a créés (`calendar_event_link`). | `CalendarSyncService` (livré) |
+| R-AGD-03 | Atlas ne modifie dans l'agenda que les événements qu'il a créés (`calendar_event_link`) : rendez-vous, et réunions d'équipe depuis V260 (SF-32). | `CalendarSyncService` (livré) |
 | R-AGD-04 | Un client n'est invité que si l'agent le coche, pour chaque rendez-vous. | À créer |
 | R-AGD-05 | En cas de conflit entre une modification dans Atlas et une dans l'agenda depuis la dernière synchronisation, Atlas garde la sienne et prévient l'agent. | À créer |
 

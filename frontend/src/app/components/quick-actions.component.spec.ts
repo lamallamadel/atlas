@@ -11,6 +11,8 @@ import {
   DossierResponse,
   DossierStatus} from '../services/dossier-api.service';
 import { of } from 'rxjs';
+import { DsDialogService, DsToastService } from '../design-system';
+import { AgencyAccessService } from '../services/agency-access.service';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
@@ -79,6 +81,16 @@ describe('QuickActionsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('en lecture seule, dit pourquoi au lieu d’ouvrir un message qui serait perdu', () => {
+    TestBed.inject(AgencyAccessService).markReadOnly({ hasRole: () => false });
+    const open = vi.spyOn(TestBed.inject(DsDialogService), 'open');
+    const warn = vi.spyOn(TestBed.inject(DsToastService), 'warning');
+    component.sendMessage();
+    component.scheduleAppointment();
+    expect(open).not.toHaveBeenCalled();
+    expect(warn.mock.calls[0][0]).toContain('lecture seule');
   });
 
   it('should toggle menu', () => {

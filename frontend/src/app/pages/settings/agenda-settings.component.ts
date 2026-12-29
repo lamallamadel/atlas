@@ -48,7 +48,7 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
           @if (s.accountEmail) { <p class="ag-muted">Compte : {{ s.accountEmail }}</p> }
           <dl class="ag-facts">
             <div><dt>Dernière synchronisation</dt><dd>{{ s.lastSyncAt ? (s.lastSyncAt | date: 'd MMM, HH:mm' : '' : 'fr-FR') : 'Pas encore' }}</dd></div>
-            <div><dt>Rendez-vous ajoutés à l’agenda</dt><dd>{{ s.eventsPushed }}</dd></div>
+            <div><dt>Rendez-vous et réunions ajoutés à l’agenda</dt><dd>{{ s.eventsPushed }}</dd></div>
             <div><dt>Plages occupées relevées (30 jours)</dt><dd>{{ s.busyBlocks }}</dd></div>
           </dl>
           @if (s.lastError) { <p class="ag-error" role="alert">{{ s.lastError }}</p> }
@@ -59,7 +59,7 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
               <ds-button variant="marine" size="sm" [loading]="busy()" (dsClick)="sync()">Synchroniser maintenant</ds-button>
             }
             @if (confirmOff()) {
-              <span>Les rendez-vous ajoutés par Atlas seront retirés de votre agenda.</span>
+              <span>Les rendez-vous et réunions ajoutés par Atlas seront retirés de votre agenda.</span>
               <ds-button variant="danger" size="sm" (dsClick)="disconnect()">Oui, déconnecter</ds-button>
               <ds-button variant="ghost" size="sm" (dsClick)="confirmOff.set(false)">Non</ds-button>
             } @else {

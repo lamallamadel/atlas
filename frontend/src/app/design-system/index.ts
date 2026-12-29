@@ -55,7 +55,11 @@ export { TimelineComponent }         from './patterns/timeline/timeline.componen
 export { KanbanColumnComponent }     from './patterns/kanban-column/kanban-column.component';
 export { WeekGridComponent }         from './patterns/week-grid/week-grid.component';
 export { StageStepperComponent }     from './patterns/stage-stepper/stage-stepper.component';
+export { CallControlComponent }      from './patterns/call-control/call-control.component';
+export { ParticipantTileComponent }  from './patterns/participant-tile/participant-tile.component';
+export { CallStageComponent }        from './patterns/call-stage/call-stage.component';
 
+export type { DsCallControlTone } from './patterns/call-control/call-control.component';
 export type { DsFilterOption } from './patterns/filter-bar/filter-bar.component';
 export type { DsKanbanCard, DsKanbanColumn, DsKanbanDropEvent } from './patterns/kanban-column/kanban-column.component';
 export type { WeekGridEvent, WeekGridEventType, WeekGridClickEvent } from './patterns/week-grid/week-grid.component';

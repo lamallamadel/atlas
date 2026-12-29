@@ -1,6 +1,7 @@
 import { inject, Component, OnInit, OnDestroy, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 
 import { FullCalendarModule } from '@fullcalendar/angular';
 import type { DateSelectArg, DatesSetArg, EventApi, EventClickArg, EventInput } from '@fullcalendar/core';
@@ -50,6 +51,10 @@ function thisWeek(): { from: string; to: string } {
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
   return { from: localIso(monday), to: localIso(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7)) };
 }
+
+const LOOKS: Partial<Record<AgendaEntry['kind'], string>> = {
+  BUSY: 'fc-event-busy', PERSONAL: 'fc-event-personal', MEETING: 'fc-event-meeting', ABSENCE: 'fc-event-absence',
+};
 
 /** Classe CSS du statut d'un rendez-vous dans l'agenda (couleur, ✓ ou barré). */
 export function statusClass(status: AppointmentStatus | undefined): string {
@@ -117,6 +122,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
     slotDuration: '00:30:00',
     snapDuration: '00:15:00',
     allDaySlot: false,
+    // « Toute la journée » ne tient pas dans la colonne des heures.
+    allDayText: 'Jour',
     height: 'auto',
     editable: true,
     selectable: true,
@@ -163,6 +170,7 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   filterByAssignedTo: string | null = null;
   /** L'agenda s'ouvre sur les rendez-vous de la personne connectée ; un clic montre ceux de l'agence. */
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   readonly myId = this.auth.getUserId();
   readonly management = isManagerOrAdmin(this.auth);
   mine = !!this.myId;
@@ -344,28 +352,37 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   }
 
   updateCalendarEvents(): void {
-    this.calendarOptions.events = this.entries
+    const shown = this.entries
       .filter(e => !this.mine || !this.myId || e.userId === this.myId)
       .filter(e => !this.filterByAssignedTo || e.userId === this.filterByAssignedTo)
       .filter(e => !this.filterByStatus || e.appointment?.status === this.filterByStatus)
-      .map((e, i) => this.toEvent(e, i));
+      // Une réunion par participant : une seule à l'écran, la mienne si j'y suis.
+      .filter((e, _, all) => e.kind !== 'MEETING' || e === (all.find(o => o.meetingId === e.meetingId && o.userId === this.myId) ?? all.find(o => o.meetingId === e.meetingId)));
+    this.kinds = new Set(shown.map(e => e.kind));
+    // Le bandeau des journées entières n'apparaît que s'il a quelque chose à dire.
+    this.calendarOptions.allDaySlot = this.kinds.has('ABSENCE');
+    this.calendarOptions.events = shown.map((e, i) => this.toEvent(e, i));
   }
+
+  /** Sortes de lignes affichées, pour la légende. */
+  kinds = new Set<AgendaEntry['kind']>();
 
   private toEvent(e: AgendaEntry, index: number): EventInput {
     const a = e.appointment;
     const changeable = e.kind === 'PERSONAL' || (!!a && a.editable !== false);
     const ended = new Date(e.kind === 'PERSONAL' ? e.endTime : e.startTime) < new Date();
     return {
-      id: a ? `a${a.id}` : e.blockId ? `p${e.blockId}` : `b${index}`,
+      id: a ? `a${a.id}` : e.blockId ? `p${e.blockId}` : e.meetingId ? `m${e.meetingId}` : `b${index}`,
       title: this.titleOf(e),
-      start: e.startTime,
-      end: e.endTime,
+      ...(e.kind === 'ABSENCE'
+        ? { allDay: true, start: e.startTime.slice(0, 10), end: e.endTime.slice(0, 10) }
+        : { start: e.startTime, end: e.endTime }),
       // Un rendez-vous passé garde son heure ; l'heure d'un collègue ne se déplace pas.
       editable: changeable && !ended && a?.status !== AppointmentStatus.CANCELLED,
       extendedProps: {
         entry: e,
         userId: e.userId,
-        look: e.kind === 'BUSY' ? 'fc-event-busy' : e.kind === 'PERSONAL' ? 'fc-event-personal' : statusClass(a?.status),
+        look: LOOKS[e.kind] ?? statusClass(a?.status),
       },
     };
   }
@@ -373,6 +390,8 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
   private titleOf(e: AgendaEntry): string {
     const who = !this.mine && e.userId !== this.myId ? e.userName : null;
     if (e.kind === 'BUSY') return who ? `Occupé · ${who}` : 'Occupé';
+    if (e.kind === 'ABSENCE') return who ? `Absent · ${who}` : 'Absent';
+    if (e.kind === 'MEETING') return e.title!;
     if (e.kind === 'PERSONAL') return e.title ?? 'Personnel';
     return [appointmentTitle(e.appointment!), who, e.appointment!.location].filter(Boolean).join(' · ');
   }
@@ -396,7 +415,11 @@ export class CalendarViewComponent implements OnInit, OnDestroy {
 
   handleEventClick(info: EventClickArg): void {
     const e = info.event.extendedProps['entry'] as AgendaEntry;
-    if (e.kind === 'BUSY' || e.appointment?.editable === false) return;
+    if (e.kind === 'MEETING') {
+      void this.router.navigate(['/pro/reunions', e.meetingId]);
+      return;
+    }
+    if (e.kind === 'BUSY' || e.kind === 'ABSENCE' || e.appointment?.editable === false) return;
     this.openForm(e.appointment ? { appointment: e.appointment } : { block: e });
   }
 

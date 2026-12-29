@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { DossierBillingComponent } from './dossier-billing.component';
 import { AuthService } from '../../services/auth.service';
-import { feeRequest } from '../fee-request-card/fee-request-card.component.spec';
+import { feeRequest } from '../fee-request-card/fee-request.fixture';
 
 const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
 

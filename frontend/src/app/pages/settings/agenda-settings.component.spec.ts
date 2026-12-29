@@ -60,11 +60,11 @@ describe('Paramètres — Agenda', () => {
     expect(text(el)).toContain('Google Agenda');
     expect(text(el)).toContain('Connecté');
     expect(text(el)).toContain('agent@gmail.com');
-    expect(facts(el)).toContain('Rendez-vous ajoutés à l’agenda 4');
+    expect(facts(el)).toContain('Rendez-vous et réunions ajoutés à l’agenda 4');
     button(el, 'Synchroniser maintenant').click();
     fixture.detectChanges();
     expect(api.sync).toHaveBeenCalled();
-    expect(facts(el)).toContain('Rendez-vous ajoutés à l’agenda 5');
+    expect(facts(el)).toContain('Rendez-vous et réunions ajoutés à l’agenda 5');
     button(el, 'Déconnecter').click();
     fixture.detectChanges();
     expect(api.disconnect).not.toHaveBeenCalled();

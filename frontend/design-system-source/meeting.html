@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas Meeting, maquette</title>
+<meta name="claude:search" content="Maquette cliquable du module de réunions d'équipe d'un CRM immobilier : liste, absences, planification, entrée, salle de visio et compte rendu. Une barre en haut choisit l'écran, l'état et le rôle. Clair et sombre.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="meeting.css">
+</head>
+<body>
+<!-- Spécification : docs/atlas-immobilier/02_fonctionnel/specs/SF-32_atlas_meeting.md
+     Mesures reprises des composants Angular ds-* ; aucune caméra ni aucun micro n'est ouvert. -->
+<div id="bar"></div>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="meeting.js"></script>
+</body>
+</html>

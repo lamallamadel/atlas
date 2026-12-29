@@ -459,6 +459,31 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.transitions[*].statusCode", hasItem("CRM_NEGOTIATION")));
     }
 
+    /** Une réunion passée avec son compte rendu, une à venir et une absence par agence. */
+    @Test
+    void chaqueAgenceASesReunionsEtUneAbsence() throws Exception {
+        for (String org : new String[] {"DEMO-DETROIT", "DEMO-KECH"}) {
+            String agent = org.toLowerCase() + "-agent1";
+            mockMvc.perform(as(get("/api/v1/meetings"), org, agent, "PRO"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].myReply").value("PENDING"));
+            String past =
+                    mockMvc.perform(as(get("/api/v1/meetings?view=PAST"), org, agent, "PRO"))
+                            .andExpect(jsonPath("$.content.length()").value(1))
+                            .andReturn()
+                            .getResponse()
+                            .getContentAsString();
+            long id = objectMapper.readTree(past).at("/content/0/id").asLong();
+            mockMvc.perform(as(get("/api/v1/meetings/" + id), org, agent, "PRO"))
+                    .andExpect(jsonPath("$.participants.length()").value(4))
+                    .andExpect(jsonPath("$.decisions.length()").value(1))
+                    .andExpect(jsonPath("$.actions[0].sent").value(false));
+        }
+        assertThat(count("SELECT COUNT(*) FROM member_absence WHERE org_id LIKE 'DEMO-%'"))
+                .isEqualTo(10);
+    }
+
     /** Agenda et rapports de l'agence de démonstration : lus à chaque ouverture en local. */
     @Test
     void agendaEtRapportsSOuvrent() throws Exception {

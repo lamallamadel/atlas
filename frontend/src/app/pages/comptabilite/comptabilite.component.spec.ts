@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { ComptabiliteComponent } from './comptabilite.component';
 import { AuthService } from '../../services/auth.service';
 import type { AccountingReview } from '../../services/accounting-api.service';
-import { feeRequest } from '../../components/fee-request-card/fee-request-card.component.spec';
+import { feeRequest } from '../../components/fee-request-card/fee-request.fixture';
 
 const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
 

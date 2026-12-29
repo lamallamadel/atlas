@@ -16,6 +16,7 @@ const LABELS: Readonly<Record<string, { label: string; effect: string }>> = {
   MAIL: { label: 'Serveur d’e-mail', effect: 'Sans serveur ni adresse d’expéditeur, les rapports programmés des agences ne partent pas.' },
   RETENTION: { label: 'Durée de conservation des messages clients et du journal Atlas', effect: 'Sans durée, ils sont gardés sans limite. Au moins 12 mois.' },
   MCP: { label: 'Connexion à Claude et ChatGPT (MCP)', effect: 'Sans adresse https publique, les assistants ne peuvent pas joindre Atlas.' },
+  VIDEO: { label: 'Serveur de visio (Atlas Meeting)', effect: 'Sans ces trois réglages, la salle n’est pas proposée. Réunions et absences marchent.' },
   REFERRAL: { label: 'Parrainage et partenaires', effect: 'Module fermé tant qu’il n’est pas activé.' },
   AI_ANNEX: { label: 'Annexe IA du contrat', effect: 'Sans texte publié, aucune agence ne peut allumer l’IA.' },
   ASSISTANT_QUOTA: { label: 'Messages d’Atlas IA par mois', effect: 'Sans plafond par formule, les agences n’ont pas de limite de messages.' },

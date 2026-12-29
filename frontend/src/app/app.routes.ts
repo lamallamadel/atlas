@@ -73,6 +73,9 @@ export const routes: Routes = [
     loadChildren: () => import('./pages/plateforme/plateforme.routes').then(m => m.PLATEFORME_ROUTES)
   },
 
+  // Salle de visio (SF-32) : plein écran, sans menu. L'entrée est sur la page de la réunion.
+  { path: 'pro/reunions/:id/salle', canActivate: [AuthGuard], loadComponent: () => import('./pages/reunions/meeting-room.component').then(m => m.MeetingRoomComponent), data: { animation: 'SallePage' } },
+
   // ── ESPACE PRO — authenticated layout ─────────────────────────
   {
     path: 'pro',
@@ -109,6 +112,10 @@ export const routes: Routes = [
       { path: 'assistant/competences',  loadComponent: () => import('./pages/assistant/assistant-skills.component').then(m => m.AssistantSkillsComponent), data: { animation: 'AssistantSkillsPage' } },
       { path: 'tasks',         loadComponent: () => import('./components/task-list.component').then(m => m.TaskListComponent),             data: { animation: 'TasksPage' } },
       { path: 'calendar',      loadComponent: () => import('./components/calendar-view.component').then(m => m.CalendarViewComponent),         data: { animation: 'CalendarPage' } },
+      // Réunions d'équipe et absences (SF-32), module `module.meeting`.
+      { path: 'reunions',      loadComponent: () => import('./pages/reunions/reunions.component').then(m => m.ReunionsComponent), data: { animation: 'ReunionsPage' } },
+      { path: 'reunions/:id/compte-rendu', loadComponent: () => import('./pages/reunions/meeting-report.component').then(m => m.MeetingReportComponent), data: { animation: 'CompteRenduPage' } },
+      { path: 'reunions/:id',  loadComponent: () => import('./pages/reunions/reunion.component').then(m => m.ReunionComponent), data: { animation: 'ReunionPage' } },
       // Facturation des honoraires et logiciel comptable (SF-25) : administrateur et comptable.
       {
         path: 'comptabilite',

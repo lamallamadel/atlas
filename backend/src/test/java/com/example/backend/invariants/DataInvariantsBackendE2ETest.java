@@ -82,9 +82,9 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                         () ->
                                 jdbc.update(
                                         "INSERT INTO dossier_status_history (org_id, dossier_id,"
-                                            + " from_status, to_status, from_code, to_code,"
-                                            + " transitioned_at, created_at) VALUES (?, ?, 'NEW',"
-                                            + " 'QUALIFIED', 'CRM_NEW', 'CRM_QUALIFIED', ?, ?)",
+                                                + " from_status, to_status, from_code, to_code,"
+                                                + " transitioned_at, created_at) VALUES (?, ?, 'NEW',"
+                                                + " 'QUALIFIED', 'CRM_NEW', 'CRM_QUALIFIED', ?, ?)",
                                         OTHER,
                                         d.getId(),
                                         now,
@@ -117,8 +117,8 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                         () ->
                                 jdbc.update(
                                         "INSERT INTO client_secure_message (org_id, dossier_id,"
-                                            + " from_client, encrypted_content, created_at) VALUES"
-                                            + " (?, ?, TRUE, 'x', ?)",
+                                                + " from_client, encrypted_content, created_at) VALUES"
+                                                + " (?, ?, TRUE, 'x', ?)",
                                         OTHER,
                                         d.getId(),
                                         now))
@@ -133,7 +133,7 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         Dossier d = dossier(DossierStatus.QUALIFIED);
         jdbc.update(
                 "INSERT INTO client_appointment_request (org_id, dossier_id, proposed_start_time,"
-                    + " proposed_end_time, status, created_at) VALUES (?, ?, ?, ?, 'ACCEPTED', ?)",
+                        + " proposed_end_time, status, created_at) VALUES (?, ?, ?, ?, 'ACCEPTED', ?)",
                 ORG,
                 d.getId(),
                 now,
@@ -166,10 +166,10 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                         () ->
                                 jdbc.update(
                                         "INSERT INTO closing_condition (org_id, dossier_id, code,"
-                                            + " label, party, status, position, remind_client,"
-                                            + " reminder_count, created_at, updated_at) VALUES (?,"
-                                            + " ?, 'CREDIT', 'Crédit', 'BUYER', 'PENDING', 0,"
-                                            + " FALSE, 0, ?, ?)",
+                                                + " label, party, status, position, remind_client,"
+                                                + " reminder_count, created_at, updated_at) VALUES (?,"
+                                                + " ?, 'CREDIT', 'Crédit', 'BUYER', 'PENDING', 0,"
+                                                + " FALSE, 0, ?, ?)",
                                         OTHER,
                                         d.getId(),
                                         now,
@@ -381,6 +381,56 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         jdbc.update("UPDATE oauth_grant SET org_id = ? WHERE app_id = ?", OTHER, app);
         assertThat(violated()).contains("oauth-accord-application-supprimee");
         jdbc.update("UPDATE oauth_grant SET org_id = ? WHERE app_id = ?", ORG, app);
+    }
+
+    @Test
+    void aMeetingKeepsItsHostAndItsEnd() {
+        jdbc.update(
+                "INSERT INTO meeting (org_id, title, start_time, end_time, status, host_id,"
+                        + " join_code, room_key, created_at, updated_at) VALUES (?, 'Point',"
+                        + " TIMESTAMP '2027-04-07 10:00:00', TIMESTAMP '2027-04-07 11:00:00',"
+                        + " 'PLANNED', 'hote', 'ABCD-2345', 'cle', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG);
+        Long id = jdbc.queryForObject("SELECT id FROM meeting WHERE room_key = 'cle'", Long.class);
+        assertThat(violated()).contains("reunion-hote-participant");
+        jdbc.update(
+                "INSERT INTO meeting_participant (org_id, meeting_id, user_id, reply, created_at,"
+                        + " updated_at) VALUES (?, ?, 'hote', 'ACCEPTED', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG,
+                id);
+        assertThat(violated()).doesNotContain("reunion-hote-participant", "reunion-terminee-datee");
+
+        jdbc.update("UPDATE meeting SET status = 'ENDED' WHERE id = ?", id);
+        assertThat(violated()).contains("reunion-terminee-datee");
+        jdbc.update("UPDATE meeting SET ended_at = CURRENT_TIMESTAMP WHERE id = ?", id);
+        assertThat(violated()).doesNotContain("reunion-terminee-datee");
+    }
+
+    @Test
+    void anActionWithItsTaskIsMarkedSent() {
+        jdbc.update(
+                "INSERT INTO meeting (org_id, title, start_time, end_time, status, host_id,"
+                        + " join_code, room_key, created_at, updated_at) VALUES (?, 'Point',"
+                        + " TIMESTAMP '2027-04-07 10:00:00', TIMESTAMP '2027-04-07 11:00:00',"
+                        + " 'PLANNED', 'hote', 'ABCD-2346', 'cle-2', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG);
+        jdbc.update(
+                "INSERT INTO task (org_id, title, priority, status, created_at, updated_at) VALUES"
+                        + " (?, 'Rappeler', 'MEDIUM', 'TODO', CURRENT_TIMESTAMP,"
+                        + " CURRENT_TIMESTAMP)",
+                ORG);
+        jdbc.update(
+                "INSERT INTO meeting_action (org_id, meeting_id, title, assignee_id, due_date,"
+                        + " task_id, created_at, updated_at) SELECT m.org_id, m.id, 'Rappeler',"
+                        + " 'hote', DATE '2027-04-08', (SELECT MAX(id) FROM task WHERE org_id ="
+                        + " m.org_id), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM meeting m WHERE"
+                        + " m.room_key = 'cle-2'");
+        assertThat(violated()).contains("reunion-action-tache");
+        jdbc.update("UPDATE meeting_action SET sent_at = CURRENT_TIMESTAMP WHERE org_id = ?", ORG);
+        assertThat(violated()).doesNotContain("reunion-action-tache");
     }
 
     @Test

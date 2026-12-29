@@ -229,6 +229,7 @@ class PlatformTodoBackendE2ETest extends BaseBackendE2ETest {
                         .andExpect(jsonPath("$[?(@.key == 'PUBLIC_URL')].ready").value(false))
                         .andExpect(jsonPath("$[?(@.key == 'DIRECTORY')].ready").value(false))
                         .andExpect(jsonPath("$[?(@.key == 'CARD')].settings").exists())
+                        .andExpect(jsonPath("$[?(@.key == 'VIDEO')].ready").value(false))
                         .andReturn()
                         .getResponse()
                         .getContentAsString();

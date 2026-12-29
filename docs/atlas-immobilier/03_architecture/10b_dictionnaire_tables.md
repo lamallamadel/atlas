@@ -51,7 +51,7 @@ Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut 
 | `bien_proprietaire` | V228 | — |  | id, property_id, owner_org_id, share_percent, started_on, ended_on, created_at, created_by |
 | `billing_party` | V211 | — | oui | id, org_id, kind, legal_name, address_line, city, country, ice, tax_id, rc_number, rc_court, email, phone, created_at, updated_at, created_by, updated_by |
 | `calendar_busy_block` | V186 | V208, V240 | oui | id, org_id, user_id, start_at, end_at, created_at, updated_at, created_by, updated_by, integration_connection_id |
-| `calendar_event_link` | V186 | V208, V240 | oui | id, org_id, appointment_id, external_id, content_hash, created_at, updated_at, created_by, updated_by, integration_connection_id |
+| `calendar_event_link` | V186 | V208, V240, V260 | oui | id, org_id, appointment_id, meeting_id, external_id, content_hash, created_at, updated_at, created_by, updated_by, integration_connection_id |
 | `campaign` | V225 | — | oui | id, org_id, name, starts_on, ends_on, created_at, updated_at, created_by, updated_by |
 | `campaign_contact` | V225 | — | oui | id, org_id, campaign_id, contact_id, created_at, updated_at, created_by, updated_by |
 | `client_appointment_request` | V115 | V181 | oui | id, org_id, dossier_id, proposed_start_time, proposed_end_time, preferred_location, notes, status, agent_response, appointment_id, responded_at, responded_by, created_at, task_id |

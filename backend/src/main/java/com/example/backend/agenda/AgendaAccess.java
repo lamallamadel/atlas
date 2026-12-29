@@ -99,12 +99,7 @@ public class AgendaAccess {
                     HttpStatus.FORBIDDEN,
                     "AGENDA_NOT_YOURS: vous ne pouvez pas planifier dans l'agenda de ce membre.");
         }
-        Members team = team();
-        TeamMemberResponse m = team.byId().get(member);
-        if (team.authoritative()
-                && (m == null
-                        || !m.enabled()
-                        || AgencyRole.ACCOUNTANT.name().equals(m.role()))) {
+        if (!isActiveMember(member)) {
             throw AgendaRules.refused(
                     HttpStatus.BAD_REQUEST,
                     "AGENDA_MEMBER_UNKNOWN: ce membre ne peut pas recevoir de rendez-vous,"
@@ -127,6 +122,33 @@ public class AgendaAccess {
     public String nameOf(String member) {
         TeamMemberResponse m = member == null ? null : team().byId().get(member);
         return m == null ? null : m.name();
+    }
+
+    /** Membres actifs qui ont un agenda : ni compte désactivé, ni comptable. */
+    public java.util.List<String> activeMembers() {
+        return team().byId().values().stream()
+                .filter(AgendaAccess::hasAgenda)
+                .map(TeamMemberResponse::userId)
+                .sorted()
+                .toList();
+    }
+
+    /** Peut être invité ou recevoir un rendez-vous ; annuaire muet : on ne bloque personne. */
+    public boolean isActiveMember(String member) {
+        Members team = team();
+        TeamMemberResponse m = team.byId().get(member);
+        return m == null ? !team.authoritative() : hasAgenda(m);
+    }
+
+    /** Parti de l'agence : inconnu d'un annuaire qui répond, ou compte désactivé. */
+    public boolean hasLeft(String member) {
+        Members team = team();
+        TeamMemberResponse m = team.byId().get(member);
+        return m == null ? team.authoritative() : !m.enabled();
+    }
+
+    private static boolean hasAgenda(TeamMemberResponse m) {
+        return m.enabled() && !AgencyRole.ACCOUNTANT.name().equals(m.role());
     }
 
     private boolean isBelowAdmin(String member) {

@@ -14,6 +14,7 @@ import com.example.backend.utils.BackendE2ETestDataBuilder;
 import com.example.backend.utils.OpenSlot;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,7 +31,11 @@ class McpReadToolsBackendE2ETest extends McpTestSupport {
     private static final String ORG = "ORG-MCP-LECTURE";
     private static final String OTHER = "ORG-MCP-LECTURE-B";
     private static final String TODAY =
-            "{\"du\":\"" + LocalDate.now() + "\",\"au\":\"" + LocalDate.now().plusDays(2) + "\","
+            "{\"du\":\""
+                    + LocalDate.now()
+                    + "\",\"au\":\""
+                    + LocalDate.now().plusDays(2)
+                    + "\","
                     + "\"mes_rendez_vous\":false}";
 
     @Autowired private BackendE2ETestDataBuilder data;
@@ -152,7 +157,9 @@ class McpReadToolsBackendE2ETest extends McpTestSupport {
                 List.of(
                         new String[] {"chercher_dossiers", "{}"},
                         new String[] {"lire_dossier", "{\"id\":" + theirs.getId() + "}"},
-                        new String[] {"biens_pour_client", "{\"dossier_id\":" + theirs.getId() + "}"},
+                        new String[] {
+                            "biens_pour_client", "{\"dossier_id\":" + theirs.getId() + "}"
+                        },
                         new String[] {"chercher_biens", "{}"},
                         new String[] {"mes_relances", "{}"},
                         new String[] {"agenda", TODAY},
@@ -199,8 +206,7 @@ class McpReadToolsBackendE2ETest extends McpTestSupport {
                 .withDossier(d)
                 .withAssignedTo("membre-1")
                 .withStatus(AppointmentStatus.SCHEDULED)
-                .withTimeRange(
-                        LocalDateTime.now().plusHours(2), LocalDateTime.now().plusHours(3))
+                .withTimeRange(LocalDateTime.now().plusHours(2), LocalDateTime.now().plusHours(3))
                 .persist();
         fresh();
         Jwt admin = token(app, "membre-1", ALL, "ADMIN").build();
@@ -275,7 +281,44 @@ class McpReadToolsBackendE2ETest extends McpTestSupport {
                         "+212 (0)6 61 23 45 67",
                         "+212 - 661 23 45 67",
                         "212 6 61 23 45 67")) {
-            assertThat(AgencyToolset.masked(note)).contains("[téléphone masqué]").doesNotContain("23");
+            assertThat(AgencyToolset.masked(note))
+                    .contains("[téléphone masqué]")
+                    .doesNotContain("23");
+        }
+    }
+
+    /**
+     * Une réunion ou une absence se lit comme un créneau pris ; son titre ne part pas au modèle.
+     */
+    @Test
+    void ownMeetingsAndAbsencesAreTakenWithoutTheirTitle() throws Exception {
+        LocalDateTime at = OpenSlot.in(1, 10);
+        entityManager
+                .createNativeQuery(
+                        "INSERT INTO meeting (org_id, title, start_time, end_time, status, host_id,"
+                                + " join_code, room_key, created_at, updated_at) VALUES (?1,"
+                                + " 'Réorganisation discrète', ?2, ?3, 'PLANNED', 'membre-1',"
+                                + " 'MCPA-0001', 'salle-mcp', ?2, ?2)")
+                .setParameter(1, ORG)
+                .setParameter(2, Timestamp.valueOf(at))
+                .setParameter(3, Timestamp.valueOf(at.plusHours(1)))
+                .executeUpdate();
+        entityManager
+                .createNativeQuery(
+                        "INSERT INTO meeting_participant (org_id, meeting_id, user_id, reply,"
+                                + " created_at, updated_at) SELECT org_id, id, host_id, 'ACCEPTED',"
+                                + " created_at, updated_at FROM meeting WHERE org_id = ?1")
+                .setParameter(1, ORG)
+                .executeUpdate();
+        fresh();
+        String mine = TODAY.replace("\"mes_rendez_vous\":false", "\"mes_rendez_vous\":true");
+        for (String asked : new String[] {TODAY, mine}) {
+            JsonNode seen = result(agent(app), "agenda", asked);
+            assertThat(seen.toString()).doesNotContain("discrète");
+            JsonNode taken = seen.path("structuredContent").path("creneaux_occupes");
+            assertThat(taken).hasSize(1);
+            assertThat(taken.get(0).path("titre").asText()).isEqualTo("Réunion");
+            fresh();
         }
     }
 }

@@ -49,6 +49,7 @@ Les étapes 1 à 10 ci-dessus sont livrées. Ce qui reste avant le lancement de 
 | 27 | Passeport du bien (SF-30) | Preuves datées par annonce, confirmation de disponibilité, cases « vu » après visite, comparateur, liste « À vérifier » ; badges « vérifié » remplacés ; 14 jours réservés aux agences puis mise en service pour toutes | Après J4 (mi-juin à mi-juillet 2027, CH-019) | À faire |
 | 28 | Qualité des données, lot 1 (SF-31) | Téléphone normalisé et e-mail comparés partout, numéros existants normalisés, propriétaire reconnu à l'import ; simulation de chaque import et parcours leads aligné sur celui des annonces ; preuve de consentement dans la langue affichée ; messages de suppression | J1 (janvier 2027, en premier, CH-020) | À faire |
 | 29 | Qualité des données, lots 2 et 3 (SF-31) | Corbeille de 14 jours, liste « Doublons possibles » et fusion, annulation d'un import ; domaines de messagerie personnelle avec SF-21 | Après J4 (avril à mai 2027 ; domaines avec la vague C, CH-020) | À faire |
+| 30 | Atlas Meeting (SF-32, ADR 0016) | Absences et réunions d'équipe, agenda occupé, salle de visio LiveKit, compte rendu et actions vers Tâches ; plan : `docs/superpowers/plans/2026-12-28-atlas-meeting.md` | Après J4 (proposé, CH-021) | Lots 0 à 6 faits ; ouverture à décider (D-MTG-06, D-MTG-07) |
 
 ## Décisions ouvertes (hors chemin critique)
 - WhatsApp : autoriser un pitch dans la fenêtre de 24 h d’un message client.

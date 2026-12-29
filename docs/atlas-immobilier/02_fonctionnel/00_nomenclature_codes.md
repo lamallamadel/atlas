@@ -387,6 +387,15 @@ Exemples:
 - `VAT_RATE` : `0`, `7`, `10`, `14`, `20` (en pourcentage).
 - Rôle proposé : `ACCOUNTANT` (comptable de l'agence, D-CPT-12).
 
+## 11 quater) Atlas Meeting (SF-32 ; codes en base depuis V259)
+
+- Module : `module.meeting`, coupé par défaut.
+- `MEETING_STATUS` : `PLANNED`, `LIVE`, `ENDED`, `CANCELLED`.
+- `MEETING_REPLY` : `PENDING`, `ACCEPTED`, `DECLINED`.
+- `MEETING_ATTENDANCE` : `PRESENT`, `EXCUSED`, `ABSENT` ; vide quand personne n'est entré dans la salle.
+- `MEETING_LINK_KIND` : `ANNONCE`, `DOSSIER`.
+- `ABSENCE_REASON` : `LEAVE` (Congé), `TRAINING` (Formation), `OTHER` (Autre). Aucun motif de santé.
+
 ---
 
 # 12) Règles de validation associées (rappel)

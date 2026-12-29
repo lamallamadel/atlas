@@ -13,9 +13,9 @@ import {
 import { AuthService } from '../services/auth.service';
 import { agencyRoleOf, isManagerOrAdmin } from '../services/agency-role';
 import { DossierApiService } from '../services/dossier-api.service';
-import { TeamApiService, TeamMember, canFollowDossiers } from '../services/team-api.service';
+import { TeamApiService, TeamMember, canPlanFor } from '../services/team-api.service';
 import { WriteActionDirective } from '../directives/write-action.directive';
-import { OUTSIDE_HOURS, agendaCode, agendaMessage, lastDay, localIso, minutesBetween } from '../utils/agenda';
+import { OUTSIDE_HOURS, agendaCode, agendaMessage, durationOptions, lastDay, localIso, minutesBetween } from '../utils/agenda';
 import { addMinutesLocal, defaultStart } from './annonce-visit-planner.component';
 import {
   DsButtonComponent,
@@ -46,7 +46,6 @@ interface Client {
   phone?: string | null;
 }
 
-const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 const DEFAULT_DURATION = 60;
 
 const STATUS_LABELS: Record<string, string> = {
@@ -57,13 +56,6 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Annulé',
   NO_SHOW: 'Client absent',
 };
-
-function durationLabel(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
-}
 
 /**
  * Planifie ou modifie un rendez-vous, ou un créneau personnel. Le formulaire enregistre lui-même et
@@ -183,11 +175,9 @@ export class AppointmentFormDialogComponent implements OnInit {
 
     // Une durée hors de la liste (glissée dans le calendrier, ancien rendez-vous) y est ajoutée.
     const minutes = minutesBetween(start, end);
-    const known = DURATIONS.includes(minutes) || (!a && minutes > 240);
-    this.duration.set(!a && minutes > 240 ? DEFAULT_DURATION : minutes);
-    this.durations.set(
-      (known ? DURATIONS : [...DURATIONS, minutes].sort((x, y) => x - y)).map(m => ({ value: m, label: durationLabel(m) })),
-    );
+    const shown = !a && minutes > 240 ? DEFAULT_DURATION : minutes;
+    this.duration.set(shown);
+    this.durations.set(durationOptions(shown));
     const offered = [...new Set<string>([a?.status ?? AppointmentStatus.SCHEDULED, AppointmentStatus.SCHEDULED, AppointmentStatus.COMPLETED,
       ...(this.past ? [AppointmentStatus.NO_SHOW, AppointmentStatus.CANCELLED] : [])])];
     this.statuses.set(offered.map(s => ({ value: s, label: STATUS_LABELS[s] ?? s })));
@@ -205,7 +195,7 @@ export class AppointmentFormDialogComponent implements OnInit {
     const me = this.auth.getUserId();
     const manager = agencyRoleOf(this.auth) === 'MANAGER';
     const options = members
-      .filter(m => m.userId === me || (canFollowDossiers(m) && !(manager && m.role === 'ADMIN')))
+      .filter(m => m.userId === me || canPlanFor(m, manager))
       .map(m => ({ value: m.userId, label: m.name }));
     const current = this.assignedTo();
     if (current && !options.some(o => o.value === current)) {

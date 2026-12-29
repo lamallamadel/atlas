@@ -1,0 +1,25 @@
+# Serveur de visio d'Atlas Meeting, sur sa propre machine (ADR 0016). Mode d'emploi : README.md.
+name: atlas-visio
+
+services:
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    command: --config /etc/livekit.yaml
+    # 10 000 ports UDP : le réseau de la machine, sans traduction de Docker.
+    network_mode: host
+    environment:
+      LIVEKIT_KEYS: "atlas: ${LIVEKIT_API_SECRET:?LIVEKIT_API_SECRET manquant dans infra/livekit/.env}"
+      NODE_IP: ${NODE_IP:?NODE_IP manquant dans infra/livekit/.env}
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.29.4
+    network_mode: host
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${CERTS_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
+    depends_on:
+      - livekit
+    restart: unless-stopped

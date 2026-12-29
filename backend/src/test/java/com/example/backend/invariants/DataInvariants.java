@@ -98,14 +98,14 @@ public final class DataInvariants {
                             "liens, messages, demandes et avis de l'espace client sont dans"
                                     + " l'agence du dossier",
                             "SELECT 'lien ' || t.id FROM client_auth_token t JOIN dossier d ON d.id"
-                                + " = t.dossier_id WHERE d.org_id <> t.org_id UNION ALL SELECT"
-                                + " 'message ' || m.id FROM client_secure_message m JOIN dossier d"
-                                + " ON d.id = m.dossier_id WHERE d.org_id <> m.org_id UNION ALL"
-                                + " SELECT 'demande ' || r.id FROM client_appointment_request r"
-                                + " JOIN dossier d ON d.id = r.dossier_id WHERE d.org_id <>"
-                                + " r.org_id UNION ALL SELECT 'avis ' || s.id FROM"
-                                + " client_satisfaction_survey s JOIN dossier d ON d.id ="
-                                + " s.dossier_id WHERE d.org_id <> s.org_id"),
+                                    + " = t.dossier_id WHERE d.org_id <> t.org_id UNION ALL SELECT"
+                                    + " 'message ' || m.id FROM client_secure_message m JOIN dossier d"
+                                    + " ON d.id = m.dossier_id WHERE d.org_id <> m.org_id UNION ALL"
+                                    + " SELECT 'demande ' || r.id FROM client_appointment_request r"
+                                    + " JOIN dossier d ON d.id = r.dossier_id WHERE d.org_id <>"
+                                    + " r.org_id UNION ALL SELECT 'avis ' || s.id FROM"
+                                    + " client_satisfaction_survey s JOIN dossier d ON d.id ="
+                                    + " s.dossier_id WHERE d.org_id <> s.org_id"),
                     new Rule(
                             "espace-client-demande-acceptee",
                             "une demande de rendez-vous acceptée pointe un rendez-vous du dossier",
@@ -162,7 +162,25 @@ public final class DataInvariants {
                                     + " de la même agence que son application (SF-28, EX-OAU-004)",
                             "SELECT g.id FROM oauth_grant g JOIN oauth_app a ON a.id = g.app_id"
                                     + " WHERE (a.status = 'DELETED' AND g.revoked_at IS NULL)"
-                                    + " OR g.org_id <> a.org_id"));
+                                    + " OR g.org_id <> a.org_id"),
+                    new Rule(
+                            "reunion-terminee-datee",
+                            "une réunion terminée porte son heure de fin, une autre n'en a pas"
+                                    + " (SF-32)",
+                            "SELECT id FROM meeting WHERE (status = 'ENDED' AND ended_at IS NULL)"
+                                    + " OR (status <> 'ENDED' AND ended_at IS NOT NULL)"),
+                    new Rule(
+                            "reunion-hote-participant",
+                            "l'hôte d'une réunion en est toujours participant (SF-32, R-MTG-01)",
+                            "SELECT m.id FROM meeting m WHERE NOT EXISTS (SELECT 1 FROM"
+                                    + " meeting_participant p WHERE p.meeting_id = m.id AND"
+                                    + " p.user_id = m.host_id)"),
+                    new Rule(
+                            "reunion-action-tache",
+                            "une action liée à une tâche est marquée envoyée, et la tâche est de la"
+                                    + " même agence (SF-32, EX-MTG-043)",
+                            "SELECT a.id FROM meeting_action a JOIN task t ON t.id = a.task_id WHERE"
+                                    + " a.sent_at IS NULL OR a.org_id <> t.org_id"));
 
     private final JdbcTemplate jdbc;
 
