@@ -57,4 +57,42 @@ public interface IntegrationConnectionRepository
                     + " c.scopeLevel = com.example.backend.integrations.connections.ScopeLevel.USER"
                     + " and (c.accessToken is not null or c.refreshToken is not null)")
     List<String> findUserIdsWithPersonalTokens(@Param("orgId") String orgId);
+
+    /**
+     * Contrôle quotidien (EX-INT-006, EX-INT-007) : connexions qui synchronisent, avec des jetons,
+     * hors pause, dont le jeton n'a pas été renouvelé depuis {@code before} (ou, sans échéance, qui
+     * n'ont rien synchronisé depuis). Toutes agences, la plus ancienne d'abord.
+     */
+    @Query(
+            "select c from IntegrationConnection c where c.status in :statuses"
+                    + " and (c.accessToken is not null or c.refreshToken is not null)"
+                    + " and (c.nextAttemptAt is null or c.nextAttemptAt <= :now)"
+                    + " and ((c.tokenExpiresAt is not null and c.tokenExpiresAt < :before)"
+                    + " or (c.tokenExpiresAt is null and (c.lastSyncAt is null or c.lastSyncAt <"
+                    + " :before))) order by c.id")
+    List<IntegrationConnection> findIdleToCheck(
+            @Param("statuses") java.util.Collection<ConnectionStatus> statuses,
+            @Param("before") LocalDateTime before,
+            @Param("now") LocalDateTime now,
+            org.springframework.data.domain.Pageable page);
+
+    /** Agences ayant une connexion d'agence vivante reliée par un membre (R-INT-02). */
+    @Query(
+            "select distinct c.orgId from IntegrationConnection c where c.scopeLevel ="
+                    + " com.example.backend.integrations.connections.ScopeLevel.ORG and c.linkedBy"
+                    + " is not null and c.ownerLeftNotifiedAt is null and (c.accessToken is not"
+                    + " null or c.refreshToken is not null)")
+    List<String> findOrgIdsWithLinkedAgencyTokens();
+
+    /** Membres qui ont relié une connexion d'agence vivante, pas encore signalée (R-INT-02). */
+    @Query(
+            "select distinct c.linkedBy from IntegrationConnection c where c.orgId = :orgId and"
+                    + " c.scopeLevel = com.example.backend.integrations.connections.ScopeLevel.ORG"
+                    + " and c.linkedBy is not null and c.ownerLeftNotifiedAt is null and"
+                    + " (c.accessToken is not null or c.refreshToken is not null)")
+    List<String> findLinkersOfAgencyTokens(@Param("orgId") String orgId);
+
+    /** Connexions d'agence reliées par ce membre (R-INT-02), filtre d'agence actif. */
+    List<IntegrationConnection> findByOrgIdAndScopeLevelAndLinkedByOrderByIdAsc(
+            String orgId, ScopeLevel scope, String linkedBy);
 }

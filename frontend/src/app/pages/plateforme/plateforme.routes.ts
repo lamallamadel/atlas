@@ -63,6 +63,13 @@ export const PLATEFORME_ROUTES: Routes = [
     data: { animation: 'PlatformRequestsPage', roles: ['SUPER_ADMIN'] }
   },
   {
+    // Applications reliées par les membres (SF-15) : suspension, accès anticipé, testeurs, journal.
+    path: 'integrations',
+    loadComponent: () => import('./integrations.component').then(m => m.IntegrationsPlateformeComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformIntegrationsPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
     path: 'journal',
     loadComponent: () => import('./journal.component').then(m => m.JournalComponent),
     canActivate: [RoleGuard],

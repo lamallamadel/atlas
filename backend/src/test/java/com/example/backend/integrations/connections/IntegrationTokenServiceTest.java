@@ -160,4 +160,116 @@ class IntegrationTokenServiceTest {
         assertThat(tokens.call(c, access -> "appel")).isEqualTo(Optional.empty());
         assertThat(editor.refreshCalls).isZero();
     }
+
+    @Test
+    void anAccessTokenRefusedBeforeItExpiresIsRenewedAndTheCallRetriedOnce_EX_INT_006() {
+        int[] calls = {0};
+        assertThat(
+                        tokens.call(
+                                c,
+                                access -> {
+                                    if (calls[0]++ == 0) {
+                                        throw new IntegrationAuthException("401");
+                                    }
+                                    return access;
+                                }))
+                .contains("acces-renouvele-1");
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.CONNECTEE);
+        assertThat(editor.refreshCalls).isEqualTo(1);
+        verify(publisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void anAccessWithdrawnAtTheEditorAsksToReconnectOnlyOnceTheRenewalIsRefused_EX_INT_007() {
+        editor.refreshFailure = new IntegrationAuthException("invalid_grant");
+        assertThat(
+                        tokens.call(
+                                c,
+                                access -> {
+                                    throw new IntegrationAuthException("401");
+                                }))
+                .isEmpty();
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.A_RECONNECTER);
+        verify(publisher).publishEvent(IntegrationNotice.of(IntegrationNotice.Kind.RECONNECT, c));
+    }
+
+    @Test
+    void aFreshTokenRefusedAgainIsNotRenewedTwice() {
+        assertThat(
+                        tokens.call(
+                                c,
+                                access -> {
+                                    throw new IntegrationAuthException("403");
+                                }))
+                .isEmpty();
+        assertThat(editor.refreshCalls).isEqualTo(1);
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.A_RECONNECTER);
+    }
+
+    @Test
+    void withoutARenewalTokenARefusedCallAsksToReconnectAtOnce() {
+        c.clearTokens();
+        c.storeTokens("acces", null, null);
+        assertThat(
+                        tokens.call(
+                                c,
+                                access -> {
+                                    throw new IntegrationAuthException("401");
+                                }))
+                .isEmpty();
+        assertThat(editor.refreshCalls).isZero();
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.A_RECONNECTER);
+    }
+
+    @Test
+    void theCheckOfAnIdleConnectionRenewsItsToken() {
+        at(start.plus(Duration.ofDays(8)));
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.RENEWED);
+        assertThat(c.getAccessToken()).isEqualTo("acces-renouvele-1");
+        assertThat(c.getTokenExpiresAt()).isEqualTo(now().plusHours(1));
+        // Un contrôle n'est pas une synchronisation.
+        assertThat(c.getLastSyncAt()).isNull();
+    }
+
+    @Test
+    void theCheckSeesAnAccessWithdrawnAtTheEditor_EX_INT_007() {
+        editor.refreshFailure = new IntegrationAuthException("invalid_grant");
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.REFUSED);
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.A_RECONNECTER);
+        verify(publisher).publishEvent(IntegrationNotice.of(IntegrationNotice.Kind.RECONNECT, c));
+    }
+
+    @Test
+    void anOutageDuringTheCheckChangesNothing() {
+        editor.refreshFailure = new IntegrationTransientException("HTTP_503", "indisponible");
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.UNAVAILABLE);
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.CONNECTEE);
+        assertThat(c.getFailureCount()).isZero();
+        assertThat(c.getNextAttemptAt()).isNull();
+    }
+
+    @Test
+    void withoutARenewalTokenTheCheckReadsTheAccount() {
+        c.clearTokens();
+        c.storeTokens("acces", null, null);
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.CONFIRMED);
+        assertThat(editor.accountCalls).isEqualTo(1);
+
+        editor.accountFailure = new IntegrationAuthException("401");
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.REFUSED);
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.A_RECONNECTER);
+    }
+
+    @Test
+    void stoppedOrPausedConnectionsAreNotChecked() {
+        c.moveTo(ConnectionStatus.SUSPENDUE, now());
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.SKIPPED);
+        c.resume(now());
+        tokens.failed(c, new IntegrationTransientException("HTTP_503", "x"));
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.SKIPPED);
+        editor.configured = false;
+        at(start.plus(Duration.ofHours(1)));
+        assertThat(tokens.check(c)).isEqualTo(IntegrationTokenService.Check.SKIPPED);
+        assertThat(editor.refreshCalls).isZero();
+    }
 }

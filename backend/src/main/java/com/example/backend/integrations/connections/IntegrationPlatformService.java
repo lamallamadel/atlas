@@ -32,9 +32,22 @@ public class IntegrationPlatformService {
             LocalDateTime suspendedAt,
             boolean earlyAccess,
             long testers,
+            long providerTesters,
+            int maxTesters,
             long activeConnections) {}
 
     public record TesterView(Long id, String email) {}
+
+    /** Ligne du journal technique : ni jeton, ni compte relié, ni contenu (EX-INT-014). */
+    public record EventView(
+            Long id,
+            LocalDateTime at,
+            String orgId,
+            String userId,
+            IntegrationProduct product,
+            IntegrationProvider provider,
+            IntegrationEventType type,
+            String detail) {}
 
     private final IntegrationConnectors connectors;
     private final IntegrationAppStatusRepository statuses;
@@ -86,6 +99,8 @@ public class IntegrationPlatformService {
                             testers.findByProviderAndProductOrderByEmailAsc(
                                             c.provider(), c.product())
                                     .size(),
+                            testers.countDistinctEmails(c.provider()),
+                            MAX_TESTERS,
                             active));
         }
         return result;
@@ -165,14 +180,19 @@ public class IntegrationPlatformService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "TESTER_EXISTS: cette adresse est déjà inscrite.");
         }
-        if (testers.findByProviderAndProductOrderByEmailAsc(provider, product).size()
-                >= MAX_TESTERS) {
+        // La limite vaut pour l'éditeur (un client OAuth pour toutes ses applications) : une
+        // adresse
+        // déjà testeuse d'une autre application de l'éditeur ne compte pas deux fois.
+        if (!testers.existsByProviderAndEmail(provider, normalized)
+                && testers.countDistinctEmails(provider) >= MAX_TESTERS) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "TESTER_LIMIT: "
                             + MAX_TESTERS
-                            + " testeurs au plus tant que l'éditeur n'a pas vérifié"
-                            + " l'application.");
+                            + " testeurs au plus pour "
+                            + IntegrationApps.providerLabel(provider)
+                            + ", toutes applications comprises, tant que l'éditeur n'a pas vérifié"
+                            + " Atlas.");
         }
         IntegrationTester t =
                 testers.save(new IntegrationTester(provider, product, normalized, by()));
@@ -189,6 +209,30 @@ public class IntegrationPlatformService {
                                         new ResponseStatusException(
                                                 HttpStatus.NOT_FOUND, "Testeur introuvable."));
         testers.delete(t);
+    }
+
+    /** Journal technique, toutes agences, le plus récent d'abord ; filtres facultatifs. */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<EventView> events(
+            IntegrationProvider provider,
+            IntegrationProduct product,
+            String orgId,
+            org.springframework.data.domain.Pageable page) {
+        String org = orgId == null || orgId.isBlank() ? null : orgId.trim();
+        return orgScope.unfiltered(
+                () ->
+                        events.search(provider, product, org, page)
+                                .map(
+                                        e ->
+                                                new EventView(
+                                                        e.getId(),
+                                                        e.getCreatedAt(),
+                                                        e.getOrgId(),
+                                                        e.getUserId(),
+                                                        e.getProduct(),
+                                                        e.getProvider(),
+                                                        e.getEventType(),
+                                                        e.getDetail())));
     }
 
     private List<IntegrationConnection> live(

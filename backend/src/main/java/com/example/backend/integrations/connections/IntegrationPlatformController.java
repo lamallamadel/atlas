@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,6 +41,22 @@ public class IntegrationPlatformController {
     @Operation(summary = "Applications, their platform state and number of open connections")
     public List<IntegrationPlatformService.AppStatusView> apps() {
         return service.apps();
+    }
+
+    @GetMapping("/events")
+    @Operation(summary = "Technical journal of connections, newest first (no token, no content)")
+    public org.springframework.data.domain.Page<IntegrationPlatformService.EventView> events(
+            @RequestParam(required = false) String product,
+            @RequestParam(required = false) String provider,
+            @RequestParam(required = false) String orgId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return service.events(
+                provider == null || provider.isBlank() ? null : IntegrationApps.provider(provider),
+                product == null || product.isBlank() ? null : IntegrationApps.product(product),
+                orgId,
+                org.springframework.data.domain.PageRequest.of(
+                        Math.max(0, page), Math.clamp(size, 1, 200)));
     }
 
     @PutMapping("/{product}/{provider}/suspended")

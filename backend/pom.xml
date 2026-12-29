@@ -84,6 +84,12 @@
                 <artifactId>commons-beanutils</artifactId>
                 <version>1.11.0</version>
             </dependency>
+            <!-- Tirée par elasticsearch-java 9.2.9 en 1.1.7 (CVE-2026-9563, déni de service). -->
+            <dependency>
+                <groupId>org.eclipse.parsson</groupId>
+                <artifactId>parsson</artifactId>
+                <version>1.1.8</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
