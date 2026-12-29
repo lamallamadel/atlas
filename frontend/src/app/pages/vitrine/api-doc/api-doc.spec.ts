@@ -54,4 +54,16 @@ describe('Vitrine — documentation de l’API (SF-20, EX-API-016)', () => {
     expect(text).toContain('PKCE');
     expect(text).toContain('client_credentials');
   });
+
+  it('donne le pas à pas d’une application privée (EX-OAU-021) : PKCE, échange, renouvellement, agence', () => {
+    const el = render();
+    const steps = el.querySelectorAll('[data-testid="oauth-step"]');
+    expect(steps.length).toBe(4);
+    const text = el.textContent ?? '';
+    expect(text).toContain('code_challenge_method=S256');
+    expect(text).toContain('grant_type=authorization_code');
+    expect(text).toContain('grant_type=refresh_token');
+    expect(text).toContain('OAUTH_APP_NOT_ALLOWED');
+    expect(text).toContain('24 heures');
+  });
 });

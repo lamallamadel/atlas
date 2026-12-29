@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { vitrinePageMeta } from '../shared/page-meta';
-import { API_ERRORS, API_EVENTS, API_ROUTES, DELIVERY_EXAMPLE, OAUTH_SCOPES } from './api-doc.content';
+import { API_ERRORS, API_EVENTS, API_ROUTES, DELIVERY_EXAMPLE, OAUTH_SCOPES, OAUTH_STEPS } from './api-doc.content';
 import { environment } from '../../../../environments/environment';
 
 /**
@@ -23,6 +23,7 @@ export class ApiDocComponent {
   readonly errors = API_ERRORS;
   readonly delivery = DELIVERY_EXAMPLE;
   readonly oauthScopes = OAUTH_SCOPES;
+  readonly oauthSteps = OAUTH_STEPS;
   /** Serveur de connexion qui délivre les jetons des applications. */
   readonly issuer = environment.oidc.issuer;
   /** Adresse de cet espace Atlas, pour la variable $ATLAS des exemples. */

@@ -30,7 +30,11 @@ import { OAuthAppsApiService, OAuthGrantView, isFeatureDisabled } from '../../se
               <strong>{{ g.appName }}</strong>
               <p class="aa-muted">Peut : {{ labels(g) }}</p>
               <p class="aa-muted">Autorisée le {{ g.grantedAt | date: 'd MMM y' : '' : 'fr-FR' }}
-                · {{ g.lastUsedAt ? 'dernier usage le ' + (g.lastUsedAt | date: 'd MMM y, HH:mm' : '' : 'fr-FR') : 'jamais utilisée' }}</p>
+                · {{ g.lastUsedAt ? 'dernier usage le ' + (g.lastUsedAt | date: 'd MMM y, HH:mm' : '' : 'fr-FR') : 'jamais utilisée' }}
+                · {{ g.requestsLast30Days }} appel{{ g.requestsLast30Days > 1 ? 's' : '' }} sur 30 jours</p>
+              @if (g.paused) {
+                <p class="aa-paused" data-testid="authorized-app-paused" role="status">Votre administrateur ne permet plus cette application aux membres : elle ne peut pas agir en votre nom pour l’instant.</p>
+              }
               <div class="aa-actions">
                 @if (revoking() === g.id) {
                   <p class="aa-confirm">L’application perd l’accès tout de suite ; elle devra vous redemander votre accord.</p>
@@ -51,6 +55,7 @@ import { OAuthAppsApiService, OAuthGrantView, isFeatureDisabled } from '../../se
     .aa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-3); }
     .aa-muted { margin: var(--ds-space-1) 0 0; color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
     .aa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+    .aa-paused { margin: var(--ds-space-2) 0 0; font-size: var(--ds-text-sm); color: var(--ds-warning-text, var(--ds-text)); }
     .aa-confirm { margin: 0; flex-basis: 100%; font-size: var(--ds-text-sm); }
   `],
 })

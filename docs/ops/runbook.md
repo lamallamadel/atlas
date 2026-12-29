@@ -51,7 +51,8 @@ Après chaque incident qui a touché des agences : une fiche avec le gabarit
 | Opération | Quand | Comment |
 |---|---|---|
 | Sauvegarde de la base | Chaque jour (cron) et avant chaque migration | [sauvegardes-postgres.md](sauvegardes-postgres.md) |
-| Test de restauration | Chaque mois | `infra/scripts/restore-test-postgres.sh` |
+| Sauvegarde des photos et documents | Chaque jour (cron), après la base | [sauvegardes-postgres.md](sauvegardes-postgres.md) |
+| Test de restauration | Chaque mois | `infra/scripts/restore-test-postgres.sh` et `infra/scripts/restore-files.sh` |
 | Mise à jour du système et de Docker | [à compléter] | Hors des heures d'usage des agences |
 | Renouvellement des certificats | Géré par Cloudflare | — |
 | Revue des accès (Keycloak, serveur, GitHub) | [à compléter] | — |

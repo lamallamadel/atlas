@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Migration : `V257__Atlas_meeting.sql` dans `db/migration/`, SQL portable H2 et PostgreSQL. Vérifier d'abord le prochain numéro libre, dans le dépôt **et** en production (`flyway_schema_history`).
+- Migration : `V258__Atlas_meeting.sql` dans `db/migration/`, SQL portable H2 et PostgreSQL. Vérifier d'abord le prochain numéro libre, dans le dépôt **et** en production (`flyway_schema_history`).
 - Toute entité étend `BaseEntity` et porte `@Filter(name = "orgIdFilter", …)` ; dates `TIMESTAMP WITH TIME ZONE`, entités en `LocalDateTime` ; chaque colonne d'état a son `CHECK`.
 - Routes sous `@RequiresFeature(Feature.MODULE_MEETING)` et `@PreAuthorize("hasAnyRole('ADMIN', 'PRO')")`. Erreurs : `ResponseStatusException(status, "CODE: phrase en français.")`, avec les codes de SF-32 § 8.
 - Les droits passent par `MeetingAccess` et `AgendaAccess`, jamais par un contrôle de rôle ailleurs.
@@ -47,7 +47,7 @@ Chaque lot se livre seul, module coupé.
 
 | Fichier | Rôle |
 |---|---|
-| `backend/src/main/resources/db/migration/V257__Atlas_meeting.sql` | Six tables de SF-32 § 6 |
+| `backend/src/main/resources/db/migration/V258__Atlas_meeting.sql` | Six tables de SF-32 § 6 |
 | `backend/src/main/java/com/example/backend/meetings/` | |
 | `MemberAbsence`, `AbsenceService`, `AbsenceController` | Absences |
 | `Meeting`, `MeetingParticipant`, `MeetingAgendaItem`, `MeetingDecision`, `MeetingAction` et leurs `…Repository` | Données |
@@ -336,7 +336,7 @@ Tests backend dans `backend/src/test/java/com/example/backend/meetings/`.
 ### Task 9: Réunion hebdomadaire, Google et Outlook (lot 6)
 
 **Files:**
-- Create: `V258__Meeting_series_and_calendar.sql` : `meeting.series_id BIGINT` ; `calendar_event_link.appointment_id` devient facultatif, `meeting_id` ajouté, `CHECK` « un seul des deux »
+- Create: `V259__Meeting_series_and_calendar.sql` : `meeting.series_id BIGINT` ; `calendar_event_link.appointment_id` devient facultatif, `meeting_id` ajouté, `CHECK` « un seul des deux »
 - Modify: `MeetingService`, `MeetingRequest` (`Integer weeks` en dernier champ, nul ou 2 à 12), `calendar/CalendarSyncService`, `calendar/CalendarEventLink`, `meeting-form-dialog.component.ts`
 - Test: `MeetingSeriesBackendE2ETest`, `MeetingCalendarBackendE2ETest` (faux Google de `CalendarSyncBackendE2ETest`)
 

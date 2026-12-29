@@ -32,6 +32,7 @@ class DocumentWorkflowActionsBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private BackendE2ETestDataBuilder testDataBuilder;
     @Autowired private WorkflowTemplateRepository templates;
+    @Autowired private com.example.backend.service.FileStorageStrategy fileStorageStrategy;
 
     private <
                     T extends
@@ -319,6 +320,10 @@ class DocumentWorkflowActionsBackendE2ETest extends BaseBackendE2ETest {
                                         .header("X-User-Id", "agent-a")));
         int first = list.get(list.size() - 1).get("versionNumber").asInt();
         int last = list.get(0).get("versionNumber").asInt();
+        // Le fichier est dans le stockage d'Atlas, celui qui est gardé et sauvegardé.
+        try (var in = fileStorageStrategy.retrieve(list.get(0).get("storagePath").asText())) {
+            assertThat(new String(in.readAllBytes())).isEqualTo("%PDF v2");
+        }
         json(
                         as(post(BASE + "/documents/versions/compare"), A, "agent-a", "AGENT"),
                         Map.of("documentId", doc, "fromVersion", first, "toVersion", last))

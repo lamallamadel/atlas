@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsInputComponent, DsToastService } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
-import { CustomDomain, CustomDomainApiService, domainStatusLabel } from '../../services/custom-domain-api.service';
+import { CustomDomain, CustomDomainApiService, CustomDomainAvailability, domainStatusLabel } from '../../services/custom-domain-api.service';
 
 /** Nom de domaine plausible : étiquettes de lettres, chiffres et tirets, au moins un point. */
 export function domainError(value: string): string | null {
@@ -17,8 +17,10 @@ export function domainError(value: string): string | null {
 /**
  * Paramètres → Informations : domaine propre de l'agence (SF-13, EX-MB-005). L'administrateur
  * ajoute son domaine, crée chez son hébergeur DNS les deux enregistrements affichés, puis vérifie.
- * Une fois vérifié, le domaine ouvre la page de l'agence ; le certificat est émis par la
- * plateforme à la première visite. Réservé à l'administrateur : un manager ne voit pas la carte.
+ * Une fois vérifié, la plateforme fait émettre le certificat ; le domaine passe « Actif en https »
+ * quand Atlas l'a vu s'ouvrir en https. Tant que la cible du CNAME n'est pas réglée sur le serveur,
+ * la carte dit que le domaine propre n'est pas encore ouvert et ne propose pas l'ajout. Réservé à
+ * l'administrateur : un manager ne voit pas la carte.
  */
 @Component({
   selector: 'app-agency-domain-settings',
@@ -45,8 +47,10 @@ export function domainError(value: string): string | null {
                   <div><dt>CNAME</dt><dd><code>{{ d.domain }}</code> → <code>{{ d.cnameTarget }}</code></dd></div>
                   <div><dt>TXT</dt><dd><code>{{ d.domain }}</code> → <code>{{ d.txtVerificationCode }}</code></dd></div>
                 </dl>
+              } @else if (d.status === 'active') {
+                <p class="ad-muted">Votre domaine est ouvert en https : <a [href]="'https://' + d.domain" target="_blank" rel="noopener">https://{{ d.domain }}</a> affiche la page de l'agence.</p>
               } @else {
-                <p class="ad-muted">Domaine vérifié : la page de l'agence s'y ouvre, le certificat est émis à la première visite.</p>
+                <p class="ad-muted">Domaine vérifié. Le certificat https est en cours d'émission : la page de l'agence s'ouvrira à cette adresse dès qu'il sera prêt, en général sous quelques heures.</p>
               }
               <div class="ad-actions">
                 @if (!d.dnsConfigured) {
@@ -56,12 +60,16 @@ export function domainError(value: string): string | null {
               </div>
             </div>
           } @empty {
-            <form class="ad-form" (ngSubmit)="add()" novalidate>
-              <ds-input label="Votre domaine" name="domain" placeholder="immo.mon-agence.ma" [(ngModel)]="draft"
-                [error]="draftError()" (ngModelChange)="edited.set(edited() + 1)"></ds-input>
-              <ds-button variant="marine" size="md" nativeType="submit" [loading]="busy() === 'add'"
-                [disabled]="!!busy() || !draft.trim() || !!draftError()">Ajouter</ds-button>
-            </form>
+            @if (availability()?.available === false) {
+              <p class="ad-muted" data-testid="custom-domain-closed">Le domaine propre n'est pas encore ouvert sur Atlas. Vous pourrez ajouter le vôtre ici dès son ouverture.</p>
+            } @else {
+              <form class="ad-form" (ngSubmit)="add()" novalidate>
+                <ds-input label="Votre domaine" name="domain" placeholder="immo.mon-agence.ma" [(ngModel)]="draft"
+                  [error]="draftError()" (ngModelChange)="edited.set(edited() + 1)"></ds-input>
+                <ds-button variant="marine" size="md" nativeType="submit" [loading]="busy() === 'add'"
+                  [disabled]="!!busy() || !draft.trim() || !!draftError()">Ajouter</ds-button>
+              </form>
+            }
           }
         </div>
       </ds-card>
@@ -91,6 +99,7 @@ export class AgencyDomainSettingsComponent {
   /** Faux pour un manager (403) : la carte n'apparaît pas. */
   readonly allowed = signal(false);
   readonly domains = signal<CustomDomain[]>([]);
+  readonly availability = signal<CustomDomainAvailability | null>(null);
   readonly busy = signal<string | null>(null);
   readonly edited = signal(0);
   draft = '';
@@ -161,6 +170,9 @@ export class AgencyDomainSettingsComponent {
       next: (list) => {
         this.allowed.set(true);
         this.domains.set(list);
+        if (!this.availability()) {
+          this.api.availability().subscribe({ next: (a) => this.availability.set(a), error: () => undefined });
+        }
       },
       error: (err: HttpErrorResponse) => this.allowed.set(err.status !== 403 && err.status !== 401),
     });

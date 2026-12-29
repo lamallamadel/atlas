@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * directement ce qu'ils appellent.
  */
 @BackendE2ETest
+@org.springframework.test.context.event.RecordApplicationEvents
 class ReferralBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String PARRAIN = "par-parrain";
@@ -55,6 +56,8 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private com.example.backend.billing.SubscriptionService subscriptionService;
     @Autowired private ReferralAttributionService attributionService;
     @Autowired private ReferralSettings settings;
+    @Autowired private ReferralAdminService adminService;
+    @Autowired private org.springframework.test.context.event.ApplicationEvents events;
     @Autowired private JdbcTemplate jdbc;
     @PersistenceContext private EntityManager entityManager;
 
@@ -307,6 +310,113 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                                 .value(org.hamcrest.Matchers.startsWith("CREDIT_ALREADY_APPLIED")));
         assertThat(rewards.findById(reward.getId()).orElseThrow().getStatus())
                 .isEqualTo(Referral.RewardStatus.VERSEE);
+    }
+
+    /** Agence filleule : sa période payée a pris fin il y a 10 jours, sans paiement. */
+    private void leftUnpaid(String orgId, String status) {
+        entityManager.flush();
+        jdbc.update(
+                "UPDATE agency_subscription SET status = ?, trial_ends_at = ?, paid_until = ?"
+                        + " WHERE org_id = ?",
+                status,
+                LocalDateTime.now().minusDays(70),
+                LocalDateTime.now().minusDays(10),
+                orgId);
+        entityManager.clear();
+    }
+
+    private ReferralAttributionEntity qualifiedReferee(long dossierId) throws Exception {
+        String code = parrainCode();
+        lead(dossierId, code, "Agence Filleule", "contact@filleule.ma", "0612345678");
+        agency(FILLEULE, "Agence Filleule", "contact@filleule.ma", "0612345678", "002222222000022");
+        attributionService.dailyRun();
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        paid(FILLEULE, BillingPeriod.MONTHLY);
+        ReferralAttributionEntity a = attributions.findByDossierId(dossierId).get(0);
+        assertThat(a.getStatus()).isEqualTo(Referral.AttributionStatus.QUALIFIEE);
+        return a;
+    }
+
+    @Test
+    void aMonthOffIsTakenBackWhenTheReferredAgencyStopsPaying() throws Exception {
+        ReferralAttributionEntity a = qualifiedReferee(5151L);
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isOk());
+        ReferralRewardEntity reward = rewards.findByAttributionId(a.getId()).orElseThrow();
+        assertThat(reward.getStatus()).isEqualTo(Referral.RewardStatus.ACQUISE);
+
+        // Encore couverte ou dans le délai de grâce : rien ne change.
+        assertThat(adminService.reclaimUnpaid()).isZero();
+
+        // Le mois suivant n'est pas payé : lecture seule, le mois offert est repris tout seul.
+        leftUnpaid(FILLEULE, "ACTIVE");
+        assertThat(adminService.reclaimUnpaid()).isEqualTo(1);
+        ReferralRewardEntity taken = rewards.findById(reward.getId()).orElseThrow();
+        assertThat(taken.getStatus()).isEqualTo(Referral.RewardStatus.REPRISE);
+        assertThat(taken.getReason()).isEqualTo(ReferralAdminService.UNPAID_REASON);
+        ReferralAttributionEntity closed = attributions.findById(a.getId()).orElseThrow();
+        assertThat(closed.getStatus()).isEqualTo(Referral.AttributionStatus.ANNULEE);
+        assertThat(closed.getReason()).isEqualTo(ReferralAdminService.UNPAID_REASON);
+        assertThat(
+                        events.stream(com.example.backend.mandate.AgencyAlert.class)
+                                .filter(
+                                        e ->
+                                                e.agencyOrgIds().contains(PARRAIN)
+                                                        && e.subject()
+                                                                .equals(
+                                                                        "Votre récompense de"
+                                                                                + " parrainage a été"
+                                                                                + " annulée")))
+                .singleElement()
+                .satisfies(e -> assertThat(e.message()).contains("Agence Filleule"));
+
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/me"))
+                .andExpect(jsonPath("$.referees[0].state").value("NON_RETENUE"))
+                .andExpect(jsonPath("$.counters.monthsLeftToApply").value(0));
+        as(PARRAIN, "ADMIN", get("/api/v1/referral/subscription-info"))
+                .andExpect(jsonPath("$.pendingCredits").value(0));
+
+        // Rejouée le lendemain, la tâche ne reprend rien de plus.
+        assertThat(adminService.reclaimUnpaid()).isZero();
+        platformJson(
+                        post("/api/v1/admin/referral/rewards/" + reward.getId() + "/reclaim"),
+                        "{\"motif\":\"Fraude\"}")
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void anUnpaidReferralNotYetValidatedIsCancelledButAResignationIsNot() throws Exception {
+        ReferralAttributionEntity a = qualifiedReferee(5252L);
+
+        // Résiliée : ce n'est pas un impayé.
+        leftUnpaid(FILLEULE, "CANCELLED");
+        assertThat(adminService.reclaimUnpaid()).isZero();
+
+        // Impayée, mais qualifiée il y a plus de 90 jours : la récompense reste due.
+        leftUnpaid(FILLEULE, "ACTIVE");
+        jdbc.update(
+                "UPDATE referral_attribution SET qualified_at = ? WHERE id = ?",
+                LocalDateTime.now().minusDays(settings.clawbackDays() + 1),
+                a.getId());
+        entityManager.clear();
+        assertThat(adminService.reclaimUnpaid()).isZero();
+
+        // Impayée sous 90 jours, avant la validation : l'attribution est annulée, rien à valider.
+        jdbc.update(
+                "UPDATE referral_attribution SET qualified_at = ? WHERE id = ?",
+                LocalDateTime.now().minusDays(30),
+                a.getId());
+        entityManager.clear();
+        assertThat(adminService.reclaimUnpaid()).isEqualTo(1);
+        assertThat(attributions.findById(a.getId()).orElseThrow().getStatus())
+                .isEqualTo(Referral.AttributionStatus.ANNULEE);
+        assertThat(rewards.findByAttributionId(a.getId())).isEmpty();
+        platform(post("/api/v1/admin/referral/attributions/" + a.getId() + "/validate"))
+                .andExpect(status().isConflict());
+
+        // Module éteint : la tâche ne touche à rien.
+        settings.setEnabled(false);
+        assertThat(adminService.reclaimUnpaid()).isZero();
     }
 
     @Test

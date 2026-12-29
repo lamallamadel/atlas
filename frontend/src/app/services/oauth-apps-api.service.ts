@@ -21,7 +21,14 @@ export interface OAuthAppView {
   createdAt: string | null;
   createdBy: string | null;
   secretRotatedAt: string | null;
+  /** Fin de validité de l'ancien secret après un renouvellement ; vide : aucun ancien secret. */
+  previousSecretUntil: string | null;
+  /** L'administrateur la permet aux membres (EX-OAU-009). */
+  membersAllowed: boolean;
 }
+
+/** Ce que les membres peuvent autoriser : seulement les applications permises, ou aucune. */
+export type OAuthMemberPolicy = 'ALLOWED_ONLY' | 'NONE';
 
 /** Réponse de création ou de nouveau secret : le secret n'est montré qu'une fois. */
 export interface OAuthAppWithSecret {
@@ -34,6 +41,10 @@ export interface OAuthAppRequest {
   description: string | null;
   redirectUris: string[];
   scopes: string[];
+  /** Vide à la modification : inchangé. */
+  membersAllowed?: boolean;
+  /** À la création : portées de l'accès pour l'agence ; liste vide = pas d'accès pour l'agence. */
+  agencyScopes?: string[];
 }
 
 /** Une autorisation donnée à une application ; `subject` vide = l'agence (serveur à serveur). */
@@ -45,6 +56,10 @@ export interface OAuthGrantView {
   scopes: OAuthScopeView[];
   grantedAt: string | null;
   lastUsedAt: string | null;
+  /** Appels faits avec cette autorisation sur les 30 derniers jours. */
+  requestsLast30Days: number;
+  /** L'application n'est plus permise aux membres : ses appels sont refusés pour l'instant. */
+  paused: boolean;
 }
 
 /** Les écrans affichent eux-mêmes les erreurs de ces appels. */
@@ -76,8 +91,26 @@ export class OAuthAppsApiService {
     return this.http.patch<OAuthAppView>(`${this.base}/oauth-apps/${id}`, request, silent());
   }
 
-  rotateSecret(id: number): Observable<OAuthAppWithSecret> {
-    return this.http.post<OAuthAppWithSecret>(`${this.base}/oauth-apps/${id}/secret`, {}, silent());
+  /** Nouveau secret ; l'ancien vaut encore 24 h sauf `keepPrevious` faux. */
+  rotateSecret(id: number, keepPrevious = true): Observable<OAuthAppWithSecret> {
+    const query = keepPrevious ? '' : '?keepPrevious=false';
+    return this.http.post<OAuthAppWithSecret>(`${this.base}/oauth-apps/${id}/secret${query}`, {}, silent());
+  }
+
+  endPreviousSecret(id: number): Observable<OAuthAppView> {
+    return this.http.delete<OAuthAppView>(`${this.base}/oauth-apps/${id}/secret/previous`, silent());
+  }
+
+  policy(): Observable<{ memberPolicy: OAuthMemberPolicy }> {
+    return this.http.get<{ memberPolicy: OAuthMemberPolicy }>(`${this.base}/oauth-policy`, silent());
+  }
+
+  setPolicy(memberPolicy: OAuthMemberPolicy): Observable<{ memberPolicy: OAuthMemberPolicy }> {
+    return this.http.put<{ memberPolicy: OAuthMemberPolicy }>(`${this.base}/oauth-policy`, { memberPolicy }, silent());
+  }
+
+  allowForMembers(appId: number, allowed: boolean): Observable<OAuthAppView> {
+    return this.http.put<OAuthAppView>(`${this.base}/oauth-policy/apps/${appId}`, { allowed }, silent());
   }
 
   remove(id: number): Observable<void> {
@@ -92,8 +125,9 @@ export class OAuthAppsApiService {
     return this.http.delete<void>(`${this.base}/oauth-grants/${id}`, silent());
   }
 
-  allowAgency(appId: number): Observable<OAuthGrantView> {
-    return this.http.post<OAuthGrantView>(`${this.base}/oauth-apps/${appId}/agency-access`, {}, silent());
+  /** Ouvre l'accès pour l'agence, ou change ses portées ; sans portées : toutes celles de l'application. */
+  allowAgency(appId: number, scopes?: string[]): Observable<OAuthGrantView> {
+    return this.http.post<OAuthGrantView>(`${this.base}/oauth-apps/${appId}/agency-access`, scopes ? { scopes } : {}, silent());
   }
 
   myGrants(): Observable<OAuthGrantView[]> {

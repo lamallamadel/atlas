@@ -4,12 +4,7 @@ import com.example.backend.dto.ContractTemplateRequest;
 import com.example.backend.entity.ContractTemplateEntity;
 import com.example.backend.repository.ContractTemplateRepository;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,10 +13,15 @@ import org.springframework.web.multipart.MultipartFile;
 public class ContractTemplateService {
 
     private final ContractTemplateRepository contractTemplateRepository;
-    private static final String TEMPLATE_STORAGE_DIR = "contract-templates";
+    private static final String TEMPLATE_FOLDER = "contract-templates";
 
-    public ContractTemplateService(ContractTemplateRepository contractTemplateRepository) {
+    private final FileStorageStrategy fileStorageStrategy;
+
+    public ContractTemplateService(
+            ContractTemplateRepository contractTemplateRepository,
+            FileStorageStrategy fileStorageStrategy) {
         this.contractTemplateRepository = contractTemplateRepository;
+        this.fileStorageStrategy = fileStorageStrategy;
     }
 
     @Transactional
@@ -30,16 +30,14 @@ public class ContractTemplateService {
             throws IOException {
 
         String fileName = file.getOriginalFilename();
-        String uniqueFileName = UUID.randomUUID() + "_" + fileName;
-        String storagePath = TEMPLATE_STORAGE_DIR + "/" + orgId + "/" + uniqueFileName;
-
-        Path uploadPath = Paths.get(TEMPLATE_STORAGE_DIR, orgId);
-        if (!Files.exists(uploadPath)) {
-            Files.createDirectories(uploadPath);
-        }
-
-        Path filePath = uploadPath.resolve(uniqueFileName);
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+        String storagePath =
+                fileStorageStrategy.storeInFolder(
+                        orgId,
+                        TEMPLATE_FOLDER,
+                        fileName,
+                        file.getInputStream(),
+                        file.getSize(),
+                        file.getContentType());
 
         ContractTemplateEntity template = new ContractTemplateEntity();
         template.setOrgId(orgId);

@@ -175,6 +175,8 @@ public class CustomDomainMappingEntity {
         this.sslProvider = sslProvider;
     }
 
+    /** Référence du domaine chez le fournisseur du certificat (Cloudflare) : jamais montrée. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getSslCertificateArn() {
         return sslCertificateArn;
     }

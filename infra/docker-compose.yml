@@ -226,10 +226,15 @@ services:
       ATLAS_CALENDAR_MICROSOFT_CLIENT_ID: ${ATLAS_CALENDAR_MICROSOFT_CLIENT_ID:-}
       ATLAS_CALENDAR_MICROSOFT_CLIENT_SECRET: ${ATLAS_CALENDAR_MICROSOFT_CLIENT_SECRET:-}
       # Domaine propre des agences : cible du CNAME, à régler sur le domaine d'Atlas une fois choisi.
-      ATLAS_CUSTOM_DOMAINS_CNAME_TARGET: ${ATLAS_CUSTOM_DOMAINS_CNAME_TARGET:-app.atlas-crm.com}
+      ATLAS_CUSTOM_DOMAINS_CNAME_TARGET: ${ATLAS_CUSTOM_DOMAINS_CNAME_TARGET:-}
+      ATLAS_CUSTOM_DOMAINS_TLS_PROVIDER: ${ATLAS_CUSTOM_DOMAINS_TLS_PROVIDER:-none}
+      ATLAS_CLOUDFLARE_ZONE_ID: ${ATLAS_CLOUDFLARE_ZONE_ID:-}
+      ATLAS_CLOUDFLARE_API_TOKEN: ${ATLAS_CLOUDFLARE_API_TOKEN:-}
       ATLAS_CALENDAR_MICROSOFT_TENANT: ${ATLAS_CALENDAR_MICROSOFT_TENANT:-common}
     volumes:
       - backend_logs:/var/log/atlas
+      # Photos et documents (stockage local) : sans volume, ils partent à chaque recréation du conteneur.
+      - backend_storage:/app/storage
     healthcheck:
       test: [ "CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q UP" ]
       interval: 10s
@@ -382,6 +387,8 @@ volumes:
     name: elasticsearch_data
   backend_logs:
     name: backend_logs
+  backend_storage:
+    name: backend_storage
   prometheus_data:
     name: prometheus_data
   grafana_data:

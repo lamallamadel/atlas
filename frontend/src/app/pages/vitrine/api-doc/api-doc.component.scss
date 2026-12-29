@@ -7,6 +7,9 @@
 .ad-toc ul { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-4); margin: 0 0 var(--ds-space-6); padding: 0; list-style: none; }
 .ad-toc a { color: var(--ds-primary); font-weight: 600; font-size: var(--ds-text-sm); }
 .ad-route { margin-bottom: var(--ds-space-6); }
+.ad-step { margin-bottom: var(--ds-space-4); }
+.ad-step h4 { margin: 0 0 var(--ds-space-1); }
+.ad-step p { margin: 0 0 var(--ds-space-2); }
 .ad-route h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-2); }
 .ad-method { font-size: var(--ds-text-xs); font-weight: 700; padding: 2px var(--ds-space-2); border-radius: var(--ds-radius-sm); background: var(--ds-surface-2); color: var(--ds-text); }
 .ad-summary { margin: var(--ds-space-2) 0 var(--ds-space-3); color: var(--ds-text-muted); font-size: var(--ds-text-sm); }

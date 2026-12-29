@@ -3,6 +3,9 @@ package com.example.backend.referral;
 import com.example.backend.billing.AgencySubscriptionEntity;
 import com.example.backend.billing.AgencySubscriptionRepository;
 import com.example.backend.billing.Plan;
+import com.example.backend.billing.SubscriptionAccess;
+import com.example.backend.billing.SubscriptionService;
+import com.example.backend.billing.SubscriptionStatus;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.mandate.AgencyAlert;
 import com.example.backend.repository.OrganizationRepository;
@@ -155,6 +158,7 @@ public class ReferralAdminService {
     private final AgencySubscriptionRepository subscriptions;
     private final ReferralSettings settings;
     private final ApplicationEventPublisher events;
+    private final SubscriptionService subscriptionService;
 
     public ReferralAdminService(
             ReferralPartnerRepository partners,
@@ -166,7 +170,8 @@ public class ReferralAdminService {
             OrganizationRepository organizations,
             AgencySubscriptionRepository subscriptions,
             ReferralSettings settings,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            SubscriptionService subscriptionService) {
         this.partners = partners;
         this.codes = codes;
         this.attributions = attributions;
@@ -177,6 +182,7 @@ public class ReferralAdminService {
         this.subscriptions = subscriptions;
         this.settings = settings;
         this.events = events;
+        this.subscriptionService = subscriptionService;
     }
 
     // ── Attributions ─────────────────────────────────────────────────────────
@@ -765,6 +771,16 @@ public class ReferralAdminService {
                             + settings.clawbackDays()
                             + " jours.");
         }
+        takeBack(r, motif);
+        return rewardRow(r, attributionService.partnerName(r.getPartnerId()));
+    }
+
+    /**
+     * Reprend une récompense : une prime d'un versement préparé en sort (le versement disparaît
+     * s'il passe sous le seuil), une prime déjà versée sera déduite du versement suivant. Le
+     * recommandant est prévenu (spec 9.9, « Récompense reprise »).
+     */
+    private void takeBack(ReferralRewardEntity r, String motif) {
         if (r.getStatus() == Referral.RewardStatus.ACQUISE && r.getPayoutId() != null) {
             // Prime incluse dans un versement préparé, pas encore payé : elle en sort.
             ReferralPayoutEntity payout = payouts.findById(r.getPayoutId()).orElse(null);
@@ -783,7 +799,112 @@ public class ReferralAdminService {
         r.setStatus(Referral.RewardStatus.REPRISE);
         r.setReason(motif);
         rewards.save(r);
-        return rewardRow(r, attributionService.partnerName(r.getPartnerId()));
+        r.setStatus(Referral.RewardStatus.REPRISE);
+        r.setReason(motif);
+        rewards.save(r);
+        notifyReclaimed(r, motif);
+    }
+
+    private void notifyReclaimed(ReferralRewardEntity r, String motif) {
+        ReferralPartnerEntity partner = partners.findById(r.getPartnerId()).orElse(null);
+        if (partner == null) {
+            return;
+        }
+        String agency =
+                attributions
+                        .findById(r.getAttributionId())
+                        .map(ReferralAttributionEntity::getReferredOrgId)
+                        .flatMap(organizations::findByOrgId)
+                        .map(OrganizationEntity::getDisplayName)
+                        .orElse("l'agence recommandée");
+        String subject = "Votre récompense de parrainage a été annulée";
+        if (partner.getType() == Referral.PartnerType.CLIENT) {
+            if (partner.getOrgId() != null) {
+                events.publishEvent(
+                        AgencyAlert.of(
+                                partner.getOrgId(),
+                                subject,
+                                "Le mois offert pour votre recommandation de "
+                                        + agency
+                                        + " est annulé ("
+                                        + motif
+                                        + "). Il ne sera pas déduit de votre prochaine facture.",
+                                "/pro/parametres/parrainage"));
+            }
+        } else if (partner.getContactEmail() != null) {
+            String effect =
+                    r.getPayoutId() != null
+                            ? " Elle a déjà été versée : son montant sera déduit de votre prochain"
+                                    + " versement."
+                            : " Elle ne sera pas versée.";
+            events.publishEvent(
+                    ReferralService.ReferralMail.of(
+                            partner.getContactEmail(),
+                            subject,
+                            "Votre prime pour la recommandation de "
+                                    + agency
+                                    + " est annulée ("
+                                    + motif
+                                    + ")."
+                                    + effect,
+                            settings.publicBaseUrl() + "/biz/partenaires"));
+        }
+    }
+
+    /** Motif d'une reprise automatique (EX-PAR-012). */
+    static final String UNPAID_REASON = "Impayé de l'agence recommandée";
+
+    /**
+     * Reprise automatique (EX-PAR-012, R-PAR-09) : une agence filleule passée en lecture seule
+     * faute de paiement dans les {@code clawback-days} jours qui suivent sa qualification. Sans
+     * récompense, l'attribution est annulée ; une récompense acquise ou une prime déjà versée est
+     * reprise ; un mois offert déjà déduit d'une facture est gardé. Un remboursement n'existe pas
+     * dans la facturation d'Atlas (il se fait hors de l'application) : l'équipe le reprend à la
+     * main. Renvoie le nombre d'attributions annulées.
+     */
+    @Transactional
+    public int reclaimUnpaid() {
+        if (!settings.enabled()) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int changed = 0;
+        for (ReferralAttributionEntity a :
+                attributions.findByStatusOrderByCreatedAtDesc(
+                        Referral.AttributionStatus.QUALIFIEE)) {
+            if (a.getReferredOrgId() == null
+                    || a.getQualifiedAt() == null
+                    || a.getQualifiedAt().plusDays(settings.clawbackDays()).isBefore(now)
+                    || !unpaid(a.getReferredOrgId())) {
+                continue;
+            }
+            ReferralRewardEntity reward = rewards.findByAttributionId(a.getId()).orElse(null);
+            if (reward != null
+                    && (reward.getStatus() == Referral.RewardStatus.REPRISE
+                            || (reward.getType() == Referral.RewardType.AVOIR
+                                    && reward.getStatus() == Referral.RewardStatus.VERSEE))) {
+                continue;
+            }
+            if (reward != null) {
+                takeBack(reward, UNPAID_REASON);
+            }
+            a.setStatus(Referral.AttributionStatus.ANNULEE);
+            a.setReason(UNPAID_REASON);
+            attributions.save(a);
+            changed++;
+        }
+        return changed;
+    }
+
+    /** Lecture seule faute de paiement ; une résiliation n'est pas un impayé. */
+    private boolean unpaid(String orgId) {
+        SubscriptionStatus status =
+                subscriptions
+                        .findByOrgId(orgId)
+                        .map(AgencySubscriptionEntity::getStatus)
+                        .orElse(null);
+        return status == SubscriptionStatus.ACTIVE
+                && subscriptionService.access(orgId).state() == SubscriptionAccess.State.READ_ONLY;
     }
 
     /**

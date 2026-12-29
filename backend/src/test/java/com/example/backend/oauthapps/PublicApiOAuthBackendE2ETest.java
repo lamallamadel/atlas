@@ -70,7 +70,10 @@ class PublicApiOAuthBackendE2ETest extends BaseBackendE2ETest {
                                                 "dossiers.read",
                                                 "dossiers.write",
                                                 "annonces.read",
-                                                "webhooks.manage")))
+                                                "webhooks.manage"),
+                                        // Les membres de ces tests l'autorisent (EX-OAU-009).
+                                        true,
+                                        null))
                         .app();
     }
 
@@ -128,7 +131,11 @@ class PublicApiOAuthBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void anApplicationTokenNeverOpensTheInternalRoutes() throws Exception {
         for (String path :
-                List.of("/api/v1/dossiers", "/api/v1/me", "/api/v1/team", "/api/v1/oauth-grants/mine")) {
+                List.of(
+                        "/api/v1/dossiers",
+                        "/api/v1/me",
+                        "/api/v1/team",
+                        "/api/v1/oauth-grants/mine")) {
             call(get(path).header(TENANT_HEADER, ORG), member("openid dossiers.read", "ADMIN"))
                     .andExpect(status().isForbidden());
         }

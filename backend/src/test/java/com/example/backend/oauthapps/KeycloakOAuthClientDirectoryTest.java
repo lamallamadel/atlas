@@ -81,4 +81,51 @@ class KeycloakOAuthClientDirectoryTest {
                     .containsExactlyInAnyOrder("roles", "profile");
         }
     }
+
+    /** EX-OAU-006, EX-OAU-009 : ce que login-oauth-grant.ftl du thème Atlas lit sur le client. */
+    @Test
+    void aPrivateAppTellsTheConsentScreenItsAgencyAndWhetherMembersMayUseIt() {
+        ClientRepresentation privateApp =
+                KeycloakOAuthClientDirectory.newClient(
+                        new OAuthClientDirectory.ClientSpec(
+                                "atlas-app-x",
+                                "ORG-1",
+                                "X",
+                                null,
+                                List.of("https://x.example.com/retour"),
+                                Set.of(OAuthScope.DOSSIERS_READ),
+                                OAuthAppKind.SERVER,
+                                "Agence du Port",
+                                false),
+                        MCP);
+        assertThat(privateApp.getAttributes())
+                .containsEntry(KeycloakOAuthClientDirectory.AGENCY_ATTRIBUTE, "Agence du Port")
+                .containsEntry(KeycloakOAuthClientDirectory.MEMBERS_ATTRIBUTE, "false");
+
+        assertThat(client(OAuthAppKind.MCP).getAttributes())
+                .doesNotContainKeys(
+                        KeycloakOAuthClientDirectory.AGENCY_ATTRIBUTE,
+                        KeycloakOAuthClientDirectory.MEMBERS_ATTRIBUTE);
+    }
+
+    /** EX-OAU-003 : Keycloak accepte l'ancien secret jusqu'à la date de fin, en secondes. */
+    @Test
+    void theOldSecretStaysValidUntilItsEnd_orIsClearedAtOnce() {
+        Map<String, String> kept =
+                KeycloakOAuthClientDirectory.rotatedAttributes(
+                        "ancien", 1_000L, java.time.Duration.ofHours(24));
+        assertThat(kept)
+                .containsEntry(KeycloakOAuthClientDirectory.ROTATED_SECRET, "ancien")
+                .containsEntry(KeycloakOAuthClientDirectory.ROTATED_CREATED, "1000")
+                .containsEntry(KeycloakOAuthClientDirectory.ROTATED_EXPIRES, "87400");
+
+        for (Map<String, String> cleared :
+                List.of(
+                        KeycloakOAuthClientDirectory.rotatedAttributes(
+                                "ancien", 1_000L, java.time.Duration.ZERO),
+                        KeycloakOAuthClientDirectory.rotatedAttributes(null, 0, null))) {
+            assertThat(cleared.values()).containsOnly("");
+            assertThat(cleared).containsKey(KeycloakOAuthClientDirectory.ROTATED_SECRET);
+        }
+    }
 }

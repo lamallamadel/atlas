@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import jakarta.persistence.EntityNotFoundException;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,7 +63,8 @@ public class LocalFileStorageStrategy implements FileStorageStrategy {
         try {
             Path fullPath = resolve(storagePath);
             if (!Files.exists(fullPath)) {
-                throw new FileNotFoundException("File not found: " + storagePath);
+                logger.warn("Fichier absent du stockage : {}", storagePath);
+                throw new EntityNotFoundException("Fichier introuvable");
             }
             return Files.newInputStream(fullPath);
         } catch (IOException e) {

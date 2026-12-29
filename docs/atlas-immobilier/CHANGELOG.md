@@ -5,7 +5,7 @@
 - « Répétition » dans *Planifier* : de 2 à 12 semaines, dans la limite de 3 mois. Chacun est prévenu une seule fois ; chaque semaine se modifie et s'annule seule.
 - L'agenda relié de chaque participant reçoit la réunion : titre et lien vers Atlas, rien d'autre. Elle en sort s'il décline, si elle est annulée ou si le module est coupé.
 - Démo : une réunion passée, une à venir et une absence par agence.
-- Migration `V258__Meeting_series_and_calendar.sql`. Parcours 42 de bout en bout, avec un faux serveur de visio.
+- Migration `V259__Meeting_series_and_calendar.sql`. Parcours 42 de bout en bout, avec un faux serveur de visio.
 
 # Changelog — atlas-meeting-lot4-2026-12-29
 
@@ -51,9 +51,43 @@
 **Atlas Meeting est conçu ; seul son premier lot est construit** (SF-32, ADR 0016).
 
 - Maquette cliquable des six écrans et composants du design system pour la salle (`ds-call-stage`, `ds-participant-tile`, `ds-call-control`), avec leurs stories.
-- Lot 1 : absences des membres et réunions d'équipe côté serveur (tables V257, routes `/api/v1/absences` et `/api/v1/meetings`), sans écran ; module `module.meeting` coupé par défaut.
+- Lot 1 : absences des membres et réunions d'équipe côté serveur (tables V258, routes `/api/v1/absences` et `/api/v1/meetings`), sans écran ; module `module.meeting` coupé par défaut.
 - Spécification SF-32, choix d'un serveur LiveKit hébergé par nous, plan d'implémentation en six lots.
 - Couleurs des maquettes de `frontend/design-system-source` réalignées sur celles de l'application.
+
+# Changelog — contrats-et-versions-2026-12-29
+
+- **Contrat signé par DocuSign** : le PDF et son certificat sont rangés dans le stockage d'Atlas et téléchargeables. Avant, aucun appel à DocuSign n'aboutissait (le kit était livré sans ses dépendances) et le PDF n'était écrit nulle part. Le kit est remplacé par `esign/DocuSignClient`. Un événement répété ne crée pas de second document.
+- **Modèles de contrat et versions de documents** : rangés dans le même stockage, donc gardés à la recréation du serveur et sauvegardés.
+- Parcours automatiques : plus d'échec entre 23 h et minuit (UTC).
+
+# Changelog — sauvegarde-fichiers-2026-12-29
+
+- **Photos et documents sauvegardés** : `infra/scripts/backup-files.sh` archive le volume `backend_storage`, relit l'archive et signale les fichiers que la base cite et qui manquent. `infra/scripts/restore-files.sh` essaie la restauration ou remet les fichiers en place. Essai automatique : `scripts/tests/sauvegarde_fichiers.sh`.
+
+# Changelog — six-petits-defauts-2026-12-28
+
+- **Photos et documents** : rangés dans le volume Docker `backend_storage` (local et serveur). Avant, ils partaient avec le conteneur à chaque recréation du backend.
+- Une photo ou un document dont le fichier manque répond 404, sans dire son chemin, au lieu de 500.
+- *Suivi des envois* : graphiques dessinés dès les premiers chiffres (et non 30 s plus tard) et de nouveau après « Actualiser ».
+- Graphiques en thème sombre : couleurs du thème sombre, lues sur `<body>`.
+- `npm run build-storybook` marche de nouveau : Compodoc ne dessine plus le graphe des routes.
+- Pages légales : bordure du brouillon aux couleurs du design system.
+
+# Changelog — dependances-2026-12-28
+
+- **Frontend** : Angular 21.2.28, Storybook 10.6, Vitest 4.1.12 et les outils de développement à jour. `angular-oauth2-oidc` 21 (connexion) et `ng2-charts` 10 (*Rapports*, chargé avec l'écran et non plus au démarrage du site).
+- `@angular/build`, `@angular/cli` et `@angular-devkit/build-angular` restent en 21.2.9 : en 21.2.34, `ng test` ne rend toujours pas la main. Leurs composants sont relevés par `overrides` dans `frontend/package.json`.
+- **Dependabot** : une seule PR de sécurité par partie du projet. Capacitor attend le projet mobile (Node 24) ; la connexion et les graphiques attendent Angular 22.
+
+# Changelog — parrainage-lancement-2026-12-28
+
+**Parrainage client prêt pour le lancement** (SF-14, toujours éteint par `ATLAS_REFERRAL_ENABLED=false`, aucune migration).
+
+- Formulaire de démo : le code de parrainage tapé est vérifié à la sortie du champ, « Code reconnu » ou « Ce code n'existe pas ». Le nom du parrain n'est jamais affiché, et la demande part même avec un code inconnu.
+- Page `/biz/parrainage` : bloc « On vous a donné un code ? » qui vérifie le code et ouvre la démo avec ce code.
+- Une agence recommandée qui ne paie plus dans les 90 jours suivant sa qualification perd la récompense de son parrain toute seule : attribution annulée, mois offert ou prime repris. Un mois déjà déduit d'une facture est gardé ; une résiliation n'est pas un impayé ; un remboursement se reprend toujours à la main (décision D-PAR-12).
+- Toute reprise, à la main ou automatique, prévient le parrain (alerte et e-mail) ou le partenaire (e-mail).
 
 # Changelog — ia-sf27-2026-12-28
 

@@ -21,9 +21,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Entrée des serveurs MCP des agences et de la plateforme (SF-29, R-MCP-02). Agences : seul passe un jeton délivré à un assistant
- * connecté de l'agence et destiné à ce serveur. L'agence est celle de la connexion, jamais un
- * en-tête ; les droits sont ceux du membre, réduits aux portées accordées.
+ * Entrée des serveurs MCP des agences et de la plateforme (SF-29, R-MCP-02). Agences : seul passe
+ * un jeton délivré à un assistant connecté de l'agence et destiné à ce serveur. L'agence est celle
+ * de la connexion, jamais un en-tête ; les droits sont ceux du membre, réduits aux portées
+ * accordées.
  */
 @Component
 public class McpAuthenticationFilter extends OncePerRequestFilter {
@@ -72,9 +73,7 @@ public class McpAuthenticationFilter extends OncePerRequestFilter {
         Optional<String> clientId = OAuthCallerResolver.assistantClientId(jwt);
         if (clientId.isEmpty()
                 || jwt.getToken().getAudience() == null
-                || !jwt.getToken()
-                        .getAudience()
-                        .contains(addresses.getObject().resource(false))) {
+                || !jwt.getToken().getAudience().contains(addresses.getObject().resource(false))) {
             challenge.unauthorized(
                     response, false, "TOKEN_INVALID", "Ce jeton n'est pas destiné à ce serveur.");
             return;
@@ -112,6 +111,7 @@ public class McpAuthenticationFilter extends OncePerRequestFilter {
         usage.getObject()
                 .trackAppUsage(
                         caller.app().getId(),
+                        caller.grant().getSubject(),
                         orgId,
                         "POST " + McpAddresses.PATH,
                         response.getStatus(),
@@ -140,8 +140,7 @@ public class McpAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
         if (!CurrentUser.hasAnyRole("SUPER_ADMIN", "MODERATOR")) {
-            McpChallenge.write(
-                    response, 403, "OAUTH_ROLE_REFUSED", "Réservé à l'équipe Atlas.");
+            McpChallenge.write(response, 403, "OAUTH_ROLE_REFUSED", "Réservé à l'équipe Atlas.");
             return;
         }
         limitPerPerson(request, "platform_" + jwt.getToken().getSubject());

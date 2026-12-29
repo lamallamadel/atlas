@@ -59,6 +59,10 @@ public class OAuthApp extends BaseEntity {
     @Column(name = "secret_rotated_at")
     private LocalDateTime secretRotatedAt;
 
+    /** Fin de validité de l'ancien secret chez Keycloak (EX-OAU-003) ; le secret n'est pas ici. */
+    @Column(name = "previous_secret_until")
+    private LocalDateTime previousSecretUntil;
+
     public Long getId() {
         return id;
     }
@@ -132,5 +136,13 @@ public class OAuthApp extends BaseEntity {
 
     public void setSecretRotatedAt(LocalDateTime secretRotatedAt) {
         this.secretRotatedAt = secretRotatedAt;
+    }
+
+    public LocalDateTime getPreviousSecretUntil() {
+        return previousSecretUntil;
+    }
+
+    public void setPreviousSecretUntil(LocalDateTime previousSecretUntil) {
+        this.previousSecretUntil = previousSecretUntil;
     }
 }

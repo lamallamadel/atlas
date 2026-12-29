@@ -31,6 +31,12 @@ public class CustomDomainController {
         return ResponseEntity.ok(domains);
     }
 
+    @GetMapping("/availability")
+    @Operation(summary = "Domaine propre ouvert sur Atlas ? Cible du CNAME, certificats (SF-13)")
+    public CustomDomainService.Availability availability() {
+        return domainService.availability();
+    }
+
     @PostMapping
     @Operation(summary = "Add custom domain")
     public ResponseEntity<CustomDomainMappingEntity> addDomain(

@@ -10,6 +10,7 @@ import { environment } from '../../../environments/environment';
 import {
   OAuthAppRequest,
   OAuthAppView,
+  OAuthMemberPolicy,
   OAuthAppsApiService,
   OAuthGrantView,
   OAuthScopeView,
@@ -59,6 +60,18 @@ export function parseRedirectUris(text: string): string[] {
         <dt>Adresse d’autorisation</dt><dd><code>{{ issuer }}/protocol/openid-connect/auth</code> (PKCE S256 obligatoire)</dd>
         <dt>Adresse des jetons</dt><dd><code>{{ issuer }}/protocol/openid-connect/token</code></dd>
       </dl>
+      <p class="ap-muted">Le pas à pas pour vos développeurs est dans la <a href="/biz/api#ad-applications" target="_blank" rel="noopener">documentation de l’API</a>.</p>
+    </ds-card>
+
+    <ds-card [pad]="true" class="ap-block">
+      <fieldset class="ap-policy">
+        <legend class="ap-title">Ce que les membres peuvent autoriser</legend>
+        <label><input type="radio" name="memberPolicy" value="ALLOWED_ONLY" [checked]="policy() === 'ALLOWED_ONLY'" [disabled]="busy()" (change)="setPolicy('ALLOWED_ONLY')" />
+          Seulement les applications que je permets (conseillé)</label>
+        <label><input type="radio" name="memberPolicy" value="NONE" [checked]="policy() === 'NONE'" [disabled]="busy()" (change)="setPolicy('NONE')" />
+          Aucune : seul un administrateur autorise une application en son nom</label>
+      </fieldset>
+      <p class="ap-muted">Un membre qui veut une application non permise ne peut pas s’en servir : vous recevez sa demande. Retirer la permission suspend les accès déjà donnés, sans les effacer.</p>
     </ds-card>
 
     <section class="ap-block" aria-labelledby="ap-apps-title">
@@ -93,6 +106,18 @@ export function parseRedirectUris(text: string): string[] {
                   {{ s.label }} <code>{{ s.value }}</code></label>
               }
             </fieldset>
+            <label class="ap-check"><input type="checkbox" name="membersAllowed" [checked]="membersAllowed()" (change)="membersAllowed.set(!membersAllowed())" />
+              Les membres de l’agence peuvent l’autoriser à agir en leur nom</label>
+            @if (!f.id) {
+              <fieldset class="ap-scopes">
+                <legend class="ds-field__label">Accès pour l’agence entière, sans membre (serveur à serveur)</legend>
+                @for (s of dataScopes(); track s.value) {
+                  <label><input type="checkbox" [name]="'agency-' + s.value" [checked]="agencyChosen().has(s.value)" (change)="toggleAgencyScope(s.value)" />
+                    {{ s.label }}</label>
+                }
+                <span class="ap-muted">Rien de coché : l’application n’agit qu’au nom des membres qui l’autorisent.</span>
+              </fieldset>
+            }
             @if (formError()) { <p class="ap-error" role="alert">{{ formError() }}</p> }
             <div class="ap-actions">
               <ds-button appWriteAction nativeType="submit" variant="marine" size="sm" [loading]="busy()">{{ f.id ? 'Enregistrer' : 'Créer l’application' }}</ds-button>
@@ -131,23 +156,46 @@ export function parseRedirectUris(text: string): string[] {
                       @if (a.secretRotatedAt) { · secret renouvelé le {{ a.secretRotatedAt | date: 'd MMM y' : '' : 'fr-FR' }} }</div>
                     <div class="ap-muted">Peut demander : {{ labels(a.scopes) }}</div>
                     <div class="ap-muted">Retour : @for (u of a.redirectUris; track u) { <code class="ap-url">{{ u }}</code> }</div>
+                    <div class="ap-muted" data-testid="agency-access">Pour l’agence : {{ agencyGrantOf(a.id) ? labels(agencyGrantOf(a.id)!.scopes) : 'pas d’accès' }}</div>
+                    @if (a.previousSecretUntil) {
+                      <div class="ap-muted" data-testid="previous-secret">L’ancien secret vaut encore jusqu’au {{ a.previousSecretUntil | date: 'd MMM y, HH:mm' : '' : 'fr-FR' }}.</div>
+                    }
                   </div>
-                  <ds-badge status="neutral" size="sm">{{ a.activeGrants }} autorisation{{ a.activeGrants > 1 ? 's' : '' }}</ds-badge>
+                  <div class="ap-badges">
+                    <ds-badge [status]="a.membersAllowed ? 'success' : 'neutral'" size="sm">{{ a.membersAllowed ? 'Permise aux membres' : 'Réservée aux administrateurs' }}</ds-badge>
+                    <ds-badge status="neutral" size="sm">{{ a.activeGrants }} autorisation{{ a.activeGrants > 1 ? 's' : '' }}</ds-badge>
+                  </div>
                 </div>
                 <div class="ap-actions">
                   <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startEdit(a)">Modifier</ds-button>
+                  <ds-button appWriteAction variant="ghost" size="sm" [loading]="busy()" (dsClick)="allowForMembers(a, !a.membersAllowed)">{{ a.membersAllowed ? 'Ne plus permettre aux membres' : 'Permettre aux membres' }}</ds-button>
                   <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="confirm.set({ kind: 'secret', id: a.id })">Nouveau secret</ds-button>
-                  @if (!agencyGrantOf(a.id)) {
-                    <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="allowAgency(a)">Rouvrir l’accès pour l’agence</ds-button>
+                  @if (a.previousSecretUntil) {
+                    <ds-button appWriteAction variant="ghost" size="sm" [loading]="busy()" (dsClick)="endPrevious(a)">Couper l’ancien secret</ds-button>
                   }
+                  <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startAgency(a)">{{ agencyGrantOf(a.id) ? 'Changer l’accès pour l’agence' : 'Ouvrir l’accès pour l’agence' }}</ds-button>
                   <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="confirm.set({ kind: 'delete', id: a.id })">Supprimer</ds-button>
                 </div>
                 @if (confirm()?.id === a.id && confirm()?.kind === 'secret') {
                   <div class="ap-confirm" role="group" aria-label="Confirmer le nouveau secret">
-                    <p>L’ancien secret cesse de valoir tout de suite : mettez le nouveau dans l’application sans attendre.</p>
-                    <ds-button appWriteAction variant="danger" size="sm" [loading]="busy()" (dsClick)="rotate(a)">Remplacer le secret</ds-button>
+                    <p>L’ancien secret vaut encore 24 heures, le temps de mettre le nouveau dans l’application. S’il a été divulgué, coupez-le tout de suite.</p>
+                    <ds-button appWriteAction variant="marine" size="sm" [loading]="busy()" (dsClick)="rotate(a, true)">Remplacer le secret</ds-button>
+                    <ds-button appWriteAction variant="danger" size="sm" [loading]="busy()" (dsClick)="rotate(a, false)">Remplacer et couper l’ancien</ds-button>
                     <ds-button variant="ghost" size="sm" (dsClick)="confirm.set(null)">Annuler</ds-button>
                   </div>
+                }
+                @if (agencyEdit() === a.id) {
+                  <fieldset class="ap-confirm ap-scopes" aria-label="Accès pour l’agence">
+                    <p>L’application agit pour toute l’agence, sans membre, avec ces accès seulement.</p>
+                    @for (s of withoutOffline(a.scopes); track s.value) {
+                      <label><input type="checkbox" [name]="'agency-edit-' + s.value" [checked]="agencyChosen().has(s.value)" (change)="toggleAgencyScope(s.value)" /> {{ s.label }}</label>
+                    }
+                    @if (agencyError()) { <p class="ap-error" role="alert">{{ agencyError() }}</p> }
+                    <div class="ap-actions">
+                      <ds-button appWriteAction variant="marine" size="sm" [loading]="busy()" (dsClick)="saveAgency(a)">Enregistrer l’accès</ds-button>
+                      <ds-button variant="ghost" size="sm" (dsClick)="agencyEdit.set(null)">Annuler</ds-button>
+                    </div>
+                  </fieldset>
                 }
                 @if (confirm()?.id === a.id && confirm()?.kind === 'delete') {
                   <div class="ap-confirm" role="group" aria-label="Confirmer la suppression">
@@ -170,7 +218,7 @@ export function parseRedirectUris(text: string): string[] {
       } @else {
         <table class="ap-table">
           <caption class="sr-only">Autorisations données aux applications de l’agence</caption>
-          <thead><tr><th scope="col">Application</th><th scope="col">Pour</th><th scope="col">Accès</th><th scope="col">Dernier usage</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+          <thead><tr><th scope="col">Application</th><th scope="col">Pour</th><th scope="col">Accès</th><th scope="col">Dernier usage</th><th scope="col">Appels (30 j)</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
           <tbody>
             @for (g of grants(); track g.id) {
               <tr data-testid="oauth-grant">
@@ -178,6 +226,7 @@ export function parseRedirectUris(text: string): string[] {
                 <td>{{ who(g) }}</td>
                 <td>{{ labels(g.scopes) }}</td>
                 <td>{{ g.lastUsedAt ? (g.lastUsedAt | date: 'd MMM y, HH:mm' : '' : 'fr-FR') : 'jamais' }}</td>
+                <td>{{ g.requestsLast30Days }}</td>
                 <td>
                   @if (revoking() === g.id) {
                     <ds-button appWriteAction variant="danger" size="sm" [loading]="busy()" (dsClick)="revoke(g)">Confirmer le retrait</ds-button>
@@ -207,6 +256,10 @@ export function parseRedirectUris(text: string): string[] {
     .ap-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ds-space-3); }
     .ap-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
     .ap-form { display: grid; gap: var(--ds-space-3); max-width: 640px; }
+    .ap-badges { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ds-space-1); }
+    .ap-policy { border: 0; margin: 0; padding: 0; display: grid; gap: var(--ds-space-2); font-size: var(--ds-text-sm); }
+    .ap-policy legend { margin-bottom: var(--ds-space-2); }
+    .ap-check { font-size: var(--ds-text-sm); }
     .ap-scopes { border: 0; margin: 0; padding: 0; display: grid; gap: var(--ds-space-1); font-size: var(--ds-text-sm); }
     .ap-error { margin: 0; color: var(--ds-error); font-size: var(--ds-text-sm); }
     .ap-confirm { margin-top: var(--ds-space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
@@ -241,12 +294,21 @@ export class ApplicationsSettingsComponent {
   description = '';
   redirects = '';
 
+  readonly membersAllowed = signal(false);
+  readonly agencyChosen = signal<Set<string>>(new Set());
+  readonly agencyEdit = signal<number | null>(null);
+  readonly agencyError = signal<string | null>(null);
+  readonly policy = signal<OAuthMemberPolicy>('ALLOWED_ONLY');
+
+  /** Accès aux données que l'application peut demander, sans « rester connectée ». */
+  readonly dataScopes = computed(() => this.scopes().filter((s) => this.chosen().has(s.value) && s.value !== 'offline_access'));
+
   readonly secret = signal<{ clientId: string; value: string } | null>(null);
   readonly confirm = signal<{ kind: 'secret' | 'delete'; id: number } | null>(null);
   readonly revoking = signal<number | null>(null);
 
   private readonly agencyGrantApps = computed(
-    () => new Set(this.grants().filter((g) => !g.subject).map((g) => g.appId)),
+    () => new Map(this.grants().filter((g) => !g.subject).map((g) => [g.appId, g] as const)),
   );
 
   constructor() {
@@ -255,6 +317,7 @@ export class ApplicationsSettingsComponent {
       next: (m) => this.names.set(Object.fromEntries(m.map((x) => [x.userId, x.name]))),
       error: () => undefined,
     });
+    this.api.policy().subscribe({ next: (p) => this.policy.set(p.memberPolicy), error: () => undefined });
     this.load();
   }
 
@@ -278,8 +341,12 @@ export class ApplicationsSettingsComponent {
     return this.names()[g.subject] ?? 'Un membre';
   }
 
-  agencyGrantOf(appId: number): boolean {
-    return this.agencyGrantApps().has(appId);
+  agencyGrantOf(appId: number): OAuthGrantView | undefined {
+    return this.agencyGrantApps().get(appId);
+  }
+
+  withoutOffline(scopes: OAuthScopeView[]): OAuthScopeView[] {
+    return scopes.filter((s) => s.value !== 'offline_access');
   }
 
   startCreate(): void {
@@ -287,6 +354,8 @@ export class ApplicationsSettingsComponent {
     this.description = '';
     this.redirects = '';
     this.chosen.set(new Set(['dossiers.read']));
+    this.membersAllowed.set(false);
+    this.agencyChosen.set(new Set(['dossiers.read']));
     this.formError.set(null);
     this.secret.set(null);
     this.form.set({ id: null });
@@ -297,14 +366,23 @@ export class ApplicationsSettingsComponent {
     this.description = a.description ?? '';
     this.redirects = a.redirectUris.join('\n');
     this.chosen.set(new Set(a.scopes.map((s) => s.value)));
+    this.membersAllowed.set(a.membersAllowed);
     this.formError.set(null);
     this.form.set({ id: a.id });
   }
 
   toggleScope(value: string): void {
     const next = new Set(this.chosen());
-    if (next.has(value)) next.delete(value); else next.add(value);
+    const agency = new Set(this.agencyChosen());
+    if (next.has(value)) { next.delete(value); agency.delete(value); } else { next.add(value); if (value !== 'offline_access') agency.add(value); }
     this.chosen.set(next);
+    this.agencyChosen.set(agency);
+  }
+
+  toggleAgencyScope(value: string): void {
+    const next = new Set(this.agencyChosen());
+    if (next.has(value)) next.delete(value); else next.add(value);
+    this.agencyChosen.set(next);
   }
 
   save(): void {
@@ -315,6 +393,8 @@ export class ApplicationsSettingsComponent {
       description: this.description.trim() || null,
       redirectUris: parseRedirectUris(this.redirects),
       scopes: [...this.chosen()],
+      membersAllowed: this.membersAllowed(),
+      ...(f.id ? {} : { agencyScopes: [...this.agencyChosen()].filter((s) => this.chosen().has(s)) }),
     };
     const error = !request.name ? 'Donnez un nom à l’application.'
       : !request.redirectUris.length ? 'Ajoutez au moins une adresse de retour.'
@@ -334,9 +414,9 @@ export class ApplicationsSettingsComponent {
     }
   }
 
-  rotate(a: OAuthAppView): void {
+  rotate(a: OAuthAppView, keepPrevious: boolean): void {
     this.busy.set(true);
-    this.api.rotateSecret(a.id).subscribe({
+    this.api.rotateSecret(a.id, keepPrevious).subscribe({
       next: (r) => { this.busy.set(false); this.confirm.set(null); this.secret.set({ clientId: r.app.clientId, value: r.clientSecret }); this.load(); },
       error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'Le secret n’a pas pu être renouvelé.')); },
     });
@@ -350,10 +430,47 @@ export class ApplicationsSettingsComponent {
     });
   }
 
-  allowAgency(a: OAuthAppView): void {
-    this.api.allowAgency(a.id).subscribe({
-      next: () => { this.toasts.success('Accès pour l’agence rouvert'); this.load(); },
-      error: (err) => this.toasts.error(serverMessage(err, 'L’accès n’a pas pu être rouvert.')),
+  endPrevious(a: OAuthAppView): void {
+    this.busy.set(true);
+    this.api.endPreviousSecret(a.id).subscribe({
+      next: () => { this.busy.set(false); this.toasts.success('L’ancien secret ne vaut plus'); this.load(); },
+      error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'L’ancien secret n’a pas pu être coupé.')); },
+    });
+  }
+
+  setPolicy(p: OAuthMemberPolicy): void {
+    const before = this.policy();
+    this.policy.set(p);
+    this.busy.set(true);
+    this.api.setPolicy(p).subscribe({
+      next: () => { this.busy.set(false); this.toasts.success('Choix enregistré'); },
+      error: (err) => { this.busy.set(false); this.policy.set(before); this.toasts.error(serverMessage(err, 'Le choix n’a pas pu être enregistré.')); },
+    });
+  }
+
+  allowForMembers(a: OAuthAppView, allowed: boolean): void {
+    this.busy.set(true);
+    this.api.allowForMembers(a.id, allowed).subscribe({
+      next: () => { this.busy.set(false); this.toasts.success(allowed ? 'Application permise aux membres' : 'Application réservée aux administrateurs'); this.load(); },
+      error: (err) => { this.busy.set(false); this.toasts.error(serverMessage(err, 'Le choix n’a pas pu être enregistré.')); },
+    });
+  }
+
+  startAgency(a: OAuthAppView): void {
+    const current = this.agencyGrantOf(a.id);
+    const scopes = current ? current.scopes : this.withoutOffline(a.scopes);
+    this.agencyChosen.set(new Set(scopes.map((s) => s.value)));
+    this.agencyError.set(null);
+    this.agencyEdit.set(a.id);
+  }
+
+  saveAgency(a: OAuthAppView): void {
+    const scopes = [...this.agencyChosen()];
+    if (!scopes.length) { this.agencyError.set('Choisissez au moins un accès, ou retirez l’autorisation de l’agence dans la liste ci-dessous.'); return; }
+    this.busy.set(true);
+    this.api.allowAgency(a.id, scopes).subscribe({
+      next: () => { this.busy.set(false); this.agencyEdit.set(null); this.toasts.success('Accès pour l’agence enregistré'); this.load(); },
+      error: (err) => { this.busy.set(false); this.agencyError.set(serverMessage(err, 'L’accès n’a pas pu être enregistré.')); },
     });
   }
 

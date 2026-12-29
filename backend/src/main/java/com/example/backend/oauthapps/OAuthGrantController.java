@@ -34,8 +34,20 @@ public class OAuthGrantController {
     @GetMapping("/oauth-grants/mine")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     public List<OAuthGrantService.GrantView> mine() {
-        return service.ofMember(TenantContext.getOrgId(), me());
+        return service.ofMember(TenantContext.getOrgId(), me(), isAdmin());
     }
+
+    private static boolean isAdmin() {
+        var auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication();
+        return auth != null
+                && auth.getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    /** Portées de l'accès pour l'agence ; vide : toutes celles de l'application. */
+    public record AgencyAccessRequest(List<String> scopes) {}
 
     @DeleteMapping("/oauth-grants/mine/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
@@ -59,9 +71,16 @@ public class OAuthGrantController {
 
     @PostMapping("/developer/oauth-apps/{id}/agency-access")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<OAuthGrantService.GrantView> allowAgency(@PathVariable Long id) {
+    public ResponseEntity<OAuthGrantService.GrantView> allowAgency(
+            @PathVariable Long id,
+            @org.springframework.web.bind.annotation.RequestBody(required = false)
+                    AgencyAccessRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.allowAgency(TenantContext.getOrgId(), id));
+                .body(
+                        service.allowAgency(
+                                TenantContext.getOrgId(),
+                                id,
+                                request == null ? null : request.scopes()));
     }
 
     private static String me() {

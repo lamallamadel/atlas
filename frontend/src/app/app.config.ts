@@ -10,7 +10,6 @@ import { CorrelationIdInterceptor } from './interceptors/correlation-id.intercep
 import { HttpAuthInterceptor } from './interceptors/http-auth.interceptor';
 import { OfflineInterceptor } from './interceptors/offline.interceptor';
 import { HttpCacheInterceptor } from './interceptors/http-cache.interceptor';
-import { NgChartsModule } from 'ng2-charts';
 import { FullCalendarModule } from '@fullcalendar/angular';
 
 export function initAuth(authService: AuthService, idle: SessionIdleService): () => Promise<void> {
@@ -33,7 +32,6 @@ export const appConfig: ApplicationConfig = {
     provideAnimations(),
     importProvidersFrom(
       OAuthModule.forRoot(),
-      NgChartsModule,
       FullCalendarModule
     ),
     { provide: LOCALE_ID, useValue: 'fr-FR' },

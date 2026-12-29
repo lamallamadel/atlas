@@ -253,3 +253,17 @@ html[lang^="ar"] #otp {
         text-align: right;
     }
 }
+
+/* Écran d'accord d'une application privée (SF-28, EX-OAU-006, EX-OAU-009). */
+.atlas-private-app {
+    margin: 0 0 12px;
+    font-weight: 600;
+    color: var(--atlas-marine);
+}
+
+.atlas-app-not-allowed {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-left: 4px solid var(--atlas-primary);
+    background: var(--atlas-bg);
+}

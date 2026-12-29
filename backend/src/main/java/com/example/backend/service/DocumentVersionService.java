@@ -8,9 +8,6 @@ import com.example.backend.repository.DocumentAuditRepository;
 import com.example.backend.repository.DocumentRepository;
 import com.example.backend.repository.DocumentVersionRepository;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
@@ -29,14 +26,17 @@ public class DocumentVersionService {
     private final DocumentVersionRepository versionRepository;
     private final DocumentRepository documentRepository;
     private final DocumentAuditRepository auditRepository;
+    private final FileStorageStrategy fileStorageStrategy;
 
     public DocumentVersionService(
             DocumentVersionRepository versionRepository,
             DocumentRepository documentRepository,
-            DocumentAuditRepository auditRepository) {
+            DocumentAuditRepository auditRepository,
+            FileStorageStrategy fileStorageStrategy) {
         this.versionRepository = versionRepository;
         this.documentRepository = documentRepository;
         this.auditRepository = auditRepository;
+        this.fileStorageStrategy = fileStorageStrategy;
     }
 
     @Transactional
@@ -63,7 +63,14 @@ public class DocumentVersionService {
         Integer maxVersion = versionRepository.findMaxVersionNumber(documentId, orgId);
         Integer newVersionNumber = (maxVersion != null ? maxVersion : 0) + 1;
 
-        String storagePath = saveFile(file, orgId, documentId, newVersionNumber);
+        String storagePath =
+                fileStorageStrategy.storeInFolder(
+                        orgId,
+                        "documents/" + documentId + "/versions",
+                        file.getOriginalFilename(),
+                        file.getInputStream(),
+                        file.getSize(),
+                        file.getContentType());
         String checksum = calculateChecksum(file.getBytes());
 
         DocumentVersionEntity version = new DocumentVersionEntity();
@@ -205,26 +212,6 @@ public class DocumentVersionService {
         comparison.put("changes", changes);
 
         return comparison;
-    }
-
-    private String saveFile(
-            MultipartFile file, String orgId, Long documentId, Integer versionNumber)
-            throws IOException {
-        String baseDir = "uploads/documents/" + orgId + "/" + documentId + "/versions/";
-        Path directory = Paths.get(baseDir);
-        Files.createDirectories(directory);
-
-        String fileName =
-                "v"
-                        + versionNumber
-                        + "_"
-                        + System.currentTimeMillis()
-                        + "_"
-                        + file.getOriginalFilename();
-        Path filePath = directory.resolve(fileName);
-        Files.write(filePath, file.getBytes());
-
-        return filePath.toString();
     }
 
     private String calculateChecksum(byte[] data) throws NoSuchAlgorithmException {

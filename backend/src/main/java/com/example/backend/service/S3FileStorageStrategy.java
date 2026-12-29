@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import jakarta.persistence.EntityNotFoundException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -109,6 +110,9 @@ public class S3FileStorageStrategy implements FileStorageStrategy {
 
             byte[] bytes = getS3Client().getObjectAsBytes(getObjectRequest).asByteArray();
             return new ByteArrayInputStream(bytes);
+        } catch (NoSuchKeyException e) {
+            logger.warn("Fichier absent du stockage : {}", storagePath);
+            throw new EntityNotFoundException("Fichier introuvable");
         } catch (S3Exception e) {
             logger.error("Failed to retrieve file from S3: {}", storagePath, e);
             throw new RuntimeException("Failed to retrieve file from S3: " + storagePath, e);

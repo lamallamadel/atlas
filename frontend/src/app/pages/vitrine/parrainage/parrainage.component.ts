@@ -1,7 +1,9 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { vitrinePageMeta } from '../shared/page-meta';
+import { REFERRAL_CODE_UNKNOWN, REFERRAL_CODE_VALID, referralCodeCheck } from '../shared/vitrine-referral';
 
 /**
  * Vitrine → Parrainage (SF-14) : ce qu'une agence cliente gagne à recommander Atlas Immobilier.
@@ -10,7 +12,7 @@ import { vitrinePageMeta } from '../shared/page-meta';
  */
 @Component({
   selector: 'app-parrainage',
-  imports: [RouterLink, TranslatePipe],
+  imports: [FormsModule, RouterLink, TranslatePipe],
   template: `
     <section class="at-page-hero"><div class="at-container at-page-hero-content">
       <p class="at-page-hero-eyebrow">{{ 'Parrainage' | t }}</p>
@@ -28,6 +30,24 @@ import { vitrinePageMeta } from '../shared/page-meta';
           </li>
         }
       </ol>
+
+      <form class="at-card pr-code" (ngSubmit)="askDemo()" aria-labelledby="pr-code-title">
+        <h2 id="pr-code-title" class="at-card-title">{{ 'On vous a donné un code ?' | t }}</h2>
+        <label class="at-form-label" for="pr-code-input">{{ 'Code de parrainage' | t }}</label>
+        <div class="pr-code-row">
+          <input id="pr-code-input" class="at-form-input" [(ngModel)]="code" name="code" maxlength="16" autocomplete="off"
+            [placeholder]="'Exemple : ATL7K2' | t" (blur)="codeCheck.check(code)" (ngModelChange)="codeCheck.reset()"
+            aria-describedby="pr-code-status" [attr.aria-invalid]="codeCheck.state() === 'unknown' ? 'true' : null"/>
+          <button type="submit" class="at-btn at-btn-primary">{{ 'Demander ma démo' | t }}</button>
+        </div>
+        <p id="pr-code-status" class="pr-code-status" aria-live="polite">
+          @if (codeCheck.state() === 'valid') {
+            <span class="pr-code-ok"><span aria-hidden="true">✓</span> {{ codeValidText | t }}</span>
+          } @else if (codeCheck.state() === 'unknown') {
+            <span class="pr-code-ko">{{ codeUnknownText | t }}</span>
+          }
+        </p>
+      </form>
 
       <aside class="pr-rules" aria-labelledby="pr-rules-title">
         <h2 id="pr-rules-title">{{ 'Les règles' | t }}</h2>
@@ -53,6 +73,12 @@ import { vitrinePageMeta } from '../shared/page-meta';
     .pr-rules { margin-top: var(--ds-space-8); padding: var(--ds-space-5); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
     .pr-rules h2 { margin: 0 0 var(--ds-space-3); font-size: var(--ds-text-lg); color: var(--ds-text); }
     .pr-rules ul { margin: 0; padding-inline-start: var(--ds-space-5); display: flex; flex-direction: column; gap: var(--ds-space-2); color: var(--ds-text); }
+    .pr-code { margin-top: var(--ds-space-8); display: flex; flex-direction: column; gap: var(--ds-space-2); max-width: 560px; }
+    .pr-code-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); }
+    .pr-code-row .at-form-input { flex: 1 1 200px; }
+    .pr-code-status { margin: 0; min-height: 1.4em; font-size: var(--ds-text-sm); }
+    .pr-code-ok { color: var(--ds-success); }
+    .pr-code-ko { color: var(--ds-error); }
     .pr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ds-space-3); margin-top: var(--ds-space-5); }
   `],
 })
@@ -67,9 +93,22 @@ export class ParrainageComponent {
     'Jusqu’à 12 mois offerts sur 12 mois.',
     'Une agence ne peut pas se recommander elle-même.',
     'Le premier lien ouvert compte.',
-    'Un mois offert peut être repris si l’agence recommandée est remboursée dans les 90 jours.',
+    'Un mois offert peut être repris si l’agence recommandée est remboursée ou ne paie plus dans les 90 jours.',
     'Le parrainage est vérifié par notre équipe avant d’être accordé.',
   ];
+
+  private readonly router = inject(Router);
+  /** Code tapé par l'agence recommandée, vérifié à la sortie du champ (EX-PAR-003). */
+  code = '';
+  readonly codeCheck = referralCodeCheck();
+  readonly codeValidText = REFERRAL_CODE_VALID;
+  readonly codeUnknownText = REFERRAL_CODE_UNKNOWN;
+
+  /** Ouvre le formulaire de démo avec le code prérempli ; un code inconnu n'empêche rien. */
+  askDemo(): void {
+    const code = this.code.trim().toUpperCase();
+    void this.router.navigate(['/biz/demo'], code ? { queryParams: { code } } : {});
+  }
 
   constructor() {
     vitrinePageMeta(() => ({

@@ -11,7 +11,7 @@
     <li>Chaque requête porte l’en-tête <code>X-API-Key</code>. La clé donne accès à son agence seulement : aucune autre en-tête n’est nécessaire.</li>
     <li>Une clé peut <strong>lire seulement</strong>, ou <strong>lire et créer</strong> des leads et des notes. Une création avec une clé de lecture répond 403.</li>
     <li>Chaque clé a sa limite de requêtes par minute : 60 par défaut, jusqu’à 600 au palier Réseau. Les réponses portent <code>X-RateLimit-Limit</code> et <code>X-RateLimit-Remaining</code>.</li>
-    <li>Adresse de base : <code>{{ origin }}/api/public/v1</code>. Dans les exemples, <code>$ATLAS</code> vaut <code>{{ origin }}</code> et <code>$CLE</code> votre clé.</li>
+    <li>Adresse de base : <code>{{ origin }}/api/public/v1</code>. Dans les exemples, <code>$ATLAS</code> vaut <code>{{ origin }}</code>, <code>$CLE</code> votre clé et <code>$ISSUER</code> <code>{{ issuer }}</code>.</li>
   </ul>
 
   <h2 id="ad-applications">Applications (OAuth 2.0)</h2>
@@ -23,8 +23,18 @@
     <li>Chaque requête porte <code>Authorization: Bearer &lt;jeton&gt;</code>. Le jeton vaut 15 minutes ; avec <code>offline_access</code>, l’application le renouvelle sans redemander l’accord.</li>
     <li>Chaque route ci-dessous indique sa portée. Une route sans portée (flux d’annonces, webhook de test) reste réservée aux clés.</li>
     <li>Le membre retire son accord dans <strong>Paramètres → Applications autorisées</strong>, l’administrateur ceux de toute l’agence. Un accord retiré, un membre désactivé ou 90 jours sans usage font refuser les jetons (401).</li>
-    <li>Limite : 60 requêtes par minute pour chaque application et chaque agence.</li>
+    <li>Les membres n’autorisent que les applications que l’administrateur leur permet ; sinon la réponse est 403 <code>OAUTH_APP_NOT_ALLOWED</code> et l’administrateur reçoit la demande. L’écran d’accord dit qu’il s’agit d’une application privée de l’agence.</li>
+    <li>Après un nouveau secret, l’ancien vaut encore 24 heures, le temps de le remplacer, sauf si l’administrateur le coupe.</li>
+    <li>Limite : celle d’une clé, 60 requêtes par minute pour chaque application et chaque agence, 600 au palier Réseau.</li>
   </ul>
+  <h3 id="ad-applications-etapes">Pas à pas</h3>
+  @for (step of oauthSteps; track step.title) {
+    <div class="ad-step" data-testid="oauth-step">
+      <h4>{{ step.title }}</h4>
+      <p>{{ step.text }}</p>
+      <pre class="ad-code"><code>{{ step.example }}</code></pre>
+    </div>
+  }
   <table class="ad-table">
     <caption>Portées qu’une application peut demander</caption>
     <thead><tr><th scope="col">Portée</th><th scope="col">Permet</th></tr></thead>

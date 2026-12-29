@@ -36,6 +36,13 @@ Brain n'est pas déployé par le pipeline : il se reconstruit à la main sur le
 serveur (`docker compose build brain && docker compose up -d brain`) quand son dossier change.
 Le backend et le brain de SF-27 vont ensemble : jouer les migrations V253 à V256, puis le backend, puis le brain.
 
+## Photos et documents
+
+Le backend les range dans `/app/storage`, volume Docker `backend_storage` depuis le 2026-12-28. Avant, ils
+étaient dans le conteneur : au premier déploiement avec ce volume, les copier d'abord hors de l'ancien
+conteneur (`docker cp backend_app:/app/storage ./storage-avant`), puis dans le nouveau. Il a sa propre
+sauvegarde, `infra/scripts/backup-files.sh` : voir [sauvegardes-postgres.md](sauvegardes-postgres.md).
+
 ## Déployer en production
 
 1. Fusionner dans `master` : la préprod se met à jour toute seule.

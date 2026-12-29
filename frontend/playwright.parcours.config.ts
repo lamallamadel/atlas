@@ -23,7 +23,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:4200',
     locale: 'fr-FR',
-    timezoneId: 'Africa/Casablanca',
+    // Le Maroc est à UTC+0 depuis le 2026-09-20, mais les navigateurs de test le croient encore à
+    // UTC+1 : entre 23 h et minuit, ils seraient déjà au lendemain du serveur. Abidjan est à UTC+0.
+    timezoneId: 'Africa/Abidjan',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     actionTimeout: 10_000,

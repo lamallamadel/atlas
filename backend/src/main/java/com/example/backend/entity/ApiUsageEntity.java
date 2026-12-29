@@ -26,6 +26,10 @@ public class ApiUsageEntity extends BaseEntity {
     @Column(name = "oauth_app_id")
     private Long oauthAppId;
 
+    /** Membre au nom duquel l'application a appelé ; vide pour une clé ou un jeton d'agence. */
+    @Column(name = "subject", length = 255)
+    private String subject;
+
     @NotNull
     @Column(name = "usage_date", nullable = false)
     private LocalDate usageDate;
@@ -128,5 +132,13 @@ public class ApiUsageEntity extends BaseEntity {
 
     public void setOauthAppId(Long oauthAppId) {
         this.oauthAppId = oauthAppId;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public void setSubject(String subject) {
+        this.subject = subject;
     }
 }
