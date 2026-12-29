@@ -7,6 +7,8 @@
 - Les visiteurs qui avaient une visite et les agences dont la proposition attendait une réponse sont prévenus.
 - Routes `POST /api/v1/owner/account/deletion/start` et `POST /api/v1/owner/account/deletion`. Migration V264 (`organization.closed_at`), à jouer avant de démarrer le serveur.
 - SF-15, R-INT-07 : le texte décrit les synchronisations telles qu'elles marchent. Aucun changement de code.
+- Portail (SF-01, R-POR-08) : l'adresse d'une annonce d'agence n'est publiée qu'avec « position exacte » ; sinon le quartier.
+- Proposition de mandat (R-PROP-08) : les coordonnées écrites dans son texte sont masquées au propriétaire jusqu'à l'accord.
 
 # Changelog — regles-des-specifications-2026-12-29
 

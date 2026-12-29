@@ -216,7 +216,7 @@ public record PublicAnnonceResponse(
                 a.getDescription(),
                 a.getCategory(),
                 a.getType(),
-                a.getAddress(),
+                publicAddress(a),
                 a.getSurface(),
                 a.getCity(),
                 a.getPrice(),
@@ -232,6 +232,21 @@ public record PublicAnnonceResponse(
                         ? a.getRooms()
                         : roomsFromMeta(a.getMeta()),
                 null);
+    }
+
+    /**
+     * L'adresse d'une annonce d'agence reste dans l'agence, sauf « position exacte » choisie par
+     * l'agent ; sinon le portail reçoit le quartier. Celle d'un particulier est déjà son quartier.
+     */
+    static String publicAddress(Annonce a) {
+        boolean shown =
+                "OWNER".equals(a.getPublisherKind())
+                        || com.example.backend.geo.PublicLocation.EXACT.equals(
+                                a.getLocationPrecision());
+        if (shown) {
+            return a.getAddress();
+        }
+        return a.getDistrict() == null || a.getDistrict().isBlank() ? null : a.getDistrict();
     }
 
     private static void putIfPresent(Map<String, Object> target, String key, Object value) {

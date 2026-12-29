@@ -271,7 +271,7 @@ Une statistique agrégée inter-agences (« 40 acquéreurs actifs pour ce type d
 | R-PROP-05 | Mandat exclusif : un seul mandat actif sur le bien ; l'annonce du propriétaire est suspendue tant qu'il dure ; aucune nouvelle demande d'accompagnement possible |
 | R-PROP-06 | Mandat simple : plusieurs mandats actifs possibles ; le portail affiche une seule fiche par bien avec la liste des annonceurs ; le contrôle doublon ignore les annonces d'un même `property_id` |
 | R-PROP-07 | Une demande accepte au plus 5 propositions et reste ouverte 14 jours ; une agence ne propose qu'une fois par demande et peut retirer sa proposition tant qu'elle n'est pas acceptée |
-| R-PROP-08 | Avant acceptation, la messagerie masque les numéros de téléphone, e-mails et liens WhatsApp écrits dans les messages |
+| R-PROP-08 | Avant acceptation, la messagerie masque les numéros de téléphone, e-mails et liens WhatsApp écrits dans les messages, comme dans le texte d'une proposition |
 | R-PROP-09 | L'acceptation d'une proposition est confirmée par code à usage unique et tracée (audit + consentement au partage des coordonnées avec cette agence) |
 | R-PROP-10 | La durée d'un mandat est fixée dans la proposition (1 à 12 mois) ; à échéance, il expire sauf renouvellement accepté par les deux parties |
 | R-PROP-11 | Le nombre de propositions par agence et par mois dépend du plan (`quota.mandate_proposals_month`) ; une proposition retirée ne rend pas le crédit |
