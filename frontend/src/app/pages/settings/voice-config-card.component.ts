@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsToastService } from '../../design-system';
@@ -81,6 +81,8 @@ export class VoiceConfigCardComponent {
   private readonly api = inject(VoiceApiService);
   private readonly toasts = inject(DsToastService);
   readonly admin = input(false);
+  /** Téléphonie reliée ou retirée : la page relit ses états. */
+  readonly changed = output<void>();
   readonly config = signal<VoiceConfig | null>(null);
   readonly availability = signal<VoiceAvailability | null>(null);
   readonly editing = signal(false);
@@ -117,7 +119,7 @@ export class VoiceConfigCardComponent {
     this.busy.set(true);
     this.error.set(null);
     this.api.saveConfig({ accountSid: this.form.accountSid.trim(), authToken: this.form.authToken.trim(), callerNumber: this.form.callerNumber.trim() }).subscribe({
-      next: (c) => { this.busy.set(false); this.config.set(c); this.editing.set(false); this.form.authToken = ''; this.toasts.success('Téléphonie reliée : les agents peuvent appeler depuis les dossiers'); },
+      next: (c) => { this.busy.set(false); this.config.set(c); this.editing.set(false); this.form.authToken = ''; this.toasts.success('Téléphonie reliée : les agents peuvent appeler depuis les dossiers'); this.changed.emit(); },
       error: (err) => { this.busy.set(false); this.error.set(serverMessage(err, 'Le compte Twilio n’a pas pu être vérifié.')); },
     });
   }
@@ -125,7 +127,7 @@ export class VoiceConfigCardComponent {
   remove(): void {
     this.confirmOff.set(false);
     this.api.removeConfig().subscribe({
-      next: () => { this.toasts.success('Téléphonie retirée'); this.load(); },
+      next: () => { this.toasts.success('Téléphonie retirée'); this.load(); this.changed.emit(); },
       error: (err) => this.error.set(serverMessage(err, 'Retrait impossible.')),
     });
   }

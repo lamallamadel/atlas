@@ -18,6 +18,7 @@ test('admin relie Twilio, agent appelle depuis le dossier, appel noté', async (
     // Administrateur : Paramètres → Intégrations → Téléphonie.
     await connecter(page, admin);
     await page.goto('/pro/parametres/integrations');
+    await page.getByRole('link', { name: 'Téléphonie (Twilio) : Non configuré' }).click();
     const carte = page.getByRole('region', { name: 'Téléphonie (Twilio)' });
     await expect(carte.getByText('Non configuré')).toBeVisible();
     const form = carte.getByRole('form', { name: 'Compte Twilio de l’agence' });

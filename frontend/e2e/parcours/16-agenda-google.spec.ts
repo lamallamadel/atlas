@@ -40,7 +40,13 @@ test('agent : Google Agenda connecté, rendez-vous ajouté, plages occupées rel
 
     // L'agenda est aussi une application du socle (SF-15) : carte dans Paramètres → Intégrations,
     // déconnexion avec le choix de garder ce qui a été rattaché (gardé par défaut).
+    // Le catalogue range la tuile dans « Reliées » ; la tuile ouvre la fiche de l'application.
     await page.goto('/pro/parametres/integrations');
+    const reliees = page.getByRole('region', { name: /Reliées/ });
+    await expect(reliees.getByRole('link', { name: 'Google Agenda : Connecté' })).toBeVisible();
+    await sansViolationAxe(page, 'main');
+    await reliees.getByRole('link', { name: 'Google Agenda : Connecté' }).click();
+    await expect(page).toHaveURL(/integration=calendar-google/);
     const carte = page.getByRole('article', { name: 'Google Agenda' });
     await expect(carte.getByText('Connecté', { exact: true })).toBeVisible();
     await expect(carte.getByText('Compte agent.parcours@gmail.test')).toBeVisible();

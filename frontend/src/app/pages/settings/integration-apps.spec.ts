@@ -85,6 +85,8 @@ describe('Paramètres — intégrations : applications du membre', () => {
   it('demande s’il faut garder ou effacer ce qui a été rattaché, et garde par défaut', () => {
     const fixture = create([LINKED]);
     const cmp = fixture.componentInstance;
+    let changed = 0;
+    cmp.changed.subscribe(() => changed++);
     cmp.startClosing(LINKED);
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Les garder');
@@ -95,6 +97,7 @@ describe('Paramètres — intégrations : applications du membre', () => {
     expect(kept.request.params.get('purge')).toBe('false');
     kept.flush(null);
     http.expectOne('/api/v1/integrations/catalog').flush([LINKED]);
+    expect(changed).toBe(1);
 
     cmp.startClosing(LINKED);
     cmp.purge = true;
@@ -125,6 +128,24 @@ describe('Paramètres — intégrations : applications du membre', () => {
     http.expectOne('/api/v1/integrations/catalog').flush({ detail: 'FEATURE_DISABLED: module coupé' }, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Les intégrations sont désactivées pour l’agence.');
+  });
+
+  it('n’affiche qu’une application sur sa fiche', () => {
+    const outlook = app({ provider: 'MICROSOFT', label: 'Outlook' });
+    TestBed.configureTestingModule({
+      imports: [IntegrationAppsComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: AuthService, useValue: { hasRole: () => false } }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(IntegrationAppsComponent);
+    fixture.componentRef.setInput('only', 'calendar-microsoft');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/integrations/catalog').flush([LINKED, outlook]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('article h4')].map((h) => h.textContent!.trim())).toEqual(['Outlook']);
+    expect(el.querySelector('.ia-group__title')!.classList).toContain('sr-only');
   });
 
   it('choisit l’action de la carte selon l’état', () => {
