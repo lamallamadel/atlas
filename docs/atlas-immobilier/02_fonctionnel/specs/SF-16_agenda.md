@@ -131,7 +131,7 @@ Part des agents actifs avec un agenda relié ; part des rendez-vous à distance 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
 | D-AGD-01 | Agenda complété avec Meet ou Teams, tous les rôles, en vague A | Décidé (plan des intégrations) | 2026-12-15 | Adel |
-| D-AGD-02 | Une suppression dans l'agenda annule-t-elle le rendez-vous Atlas ? | Proposition : non, il passe « À confirmer » (EX-AGD-009). Codé ainsi le 2026-12-29 | — | À décider |
+| D-AGD-02 | Une suppression dans l'agenda annule-t-elle le rendez-vous Atlas ? | Non : il passe « À confirmer » (EX-AGD-009) | 2026-12-29 | Adel |
 | D-AGD-03 | Zoom en plus de Meet et Teams ? | Proposition : non au lancement ; un lien Zoom se tape à la main | — | À décider |
-| D-AGD-04 | Un déplacement fait dans l'agenda suit-il les règles de l'agenda Atlas (lundi-samedi 9 h-19 h, 3 mois, client libre) en plus du chevauchement ? | Proposition : oui, comme à l'écran ; refusé, l'agent est prévenu et l'événement reprend le créneau Atlas. Codé ainsi | — | À décider |
-| D-AGD-05 | En reliant un autre agenda, ce qu'Atlas a ajouté dans l'ancien est-il effacé ? | Proposition : oui (sinon les rendez-vous seraient en double) ; à la déconnexion, gardé sauf « Les effacer aussi ». Codé ainsi | — | À décider |
+| D-AGD-04 | Un déplacement fait dans l'agenda suit-il les règles de l'agenda Atlas (lundi-samedi 9 h-19 h, 3 mois, client libre) en plus du chevauchement ? | Oui, comme à l'écran ; refusé, l'agent est prévenu et l'événement reprend le créneau Atlas | 2026-12-29 | Adel |
+| D-AGD-05 | En reliant un autre agenda, ce qu'Atlas a ajouté dans l'ancien est-il effacé ? | Oui (sinon les rendez-vous seraient en double) ; à la déconnexion, gardé sauf « Les effacer aussi » | 2026-12-29 | Adel |
