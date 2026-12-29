@@ -663,7 +663,9 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         jdbc.update("UPDATE dossier SET archived_at = NULL WHERE id = ?", buy.getId());
         em.clear();
 
-        // Retiré d'un dossier, il reste dans l'autre ; retiré du dernier, il n'est plus gardé.
+        // Retiré d'un dossier, il reste dans l'autre ; retiré du dernier, il reste gardé sans
+        // dossier
+        // et peut être rattaché de nouveau à la main.
         long id =
                 jdbc.queryForObject(
                         "SELECT id FROM message WHERE mail_key = '<c1@mail.test>'", Long.class);
@@ -674,7 +676,28 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         assertThat(list(rent.getId()).findValuesAsText("subject")).contains("Mes recherches");
         agent(delete("/api/v1/emails/" + id + "/dossiers/" + rent.getId()))
                 .andExpect(status().isNoContent());
-        assertThat(rows("<c1@mail.test>")).isZero();
+        assertThat(rows("<c1@mail.test>")).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM message_dossier WHERE message_id = ?",
+                                Integer.class,
+                                id))
+                .isZero();
+        assertThat(list(rent.getId()).findValuesAsText("subject")).doesNotContain("Mes recherches");
+        agent(
+                        post("/api/v1/dossiers/" + rent.getId() + "/emails/attach")
+                                .content(
+                                        "{\"connectionId\":"
+                                                + connection
+                                                + ",\"threadId\":\"tc\"}"))
+                .andExpect(status().isOk());
+        assertThat(rows("<c1@mail.test>")).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT id FROM message WHERE mail_key = '<c1@mail.test>'",
+                                Long.class))
+                .isEqualTo(id);
+        assertThat(list(rent.getId()).findValuesAsText("subject")).contains("Mes recherches");
     }
 
     @Test

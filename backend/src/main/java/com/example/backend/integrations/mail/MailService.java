@@ -226,18 +226,8 @@ public class MailService {
                 org,
                 messageId,
                 d.getId());
-        Integer left =
-                jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM message_dossier WHERE org_id = ? AND message_id = ?",
-                        Integer.class,
-                        org,
-                        messageId);
-        if (left == null || left == 0) {
-            jdbc.update(
-                    "DELETE FROM message WHERE id = ? AND org_id = ? AND dossier_id IS NULL",
-                    messageId,
-                    org);
-        }
+        // Retiré de son dernier dossier, l'e-mail reste gardé dans Atlas, sans dossier (Adel,
+        // 2026-12-29) : il peut être rattaché de nouveau à la main.
         if (!sync.removed(org, d.getId(), key)) {
             jdbc.update(
                     "INSERT INTO mail_dossier_removal (org_id, dossier_id, mail_key, removed_by)"

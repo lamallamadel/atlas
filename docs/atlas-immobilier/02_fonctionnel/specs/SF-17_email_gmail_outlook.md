@@ -111,7 +111,7 @@ Ce que cela donne :
 - **Archivage** : un dossier archivé ne montre plus ses e-mails ; ils restent lisibles dans les autres dossiers où ils sont rattachés.
 - **« Mes dossiers »** : les droits sont ceux du dossier ouvert.
 - **« Tous les canaux » et chronologie** : la page du dossier y met les e-mails lus par leurs rattachements. La liste générale `GET /api/v1/messages` ne les montre plus, et un e-mail ne se lit ni ne s'efface par son seul identifiant (`/api/v1/messages/{id}` répond 404).
-- **Retirer un e-mail d'un dossier** n'enlève que ce rattachement ; retiré de son dernier dossier, il n'est plus gardé et sa ligne est effacée (R-MEL-01 ; question posée à Adel, D-MEL-09).
+- **Retirer un e-mail d'un dossier** n'enlève que ce rattachement ; retiré de son dernier dossier, il reste gardé dans Atlas, sans dossier, et peut être rattaché de nouveau à la main (Adel, 2026-12-29, D-MEL-09).
 - **« Les effacer aussi » à la déconnexion** efface les e-mails que cette boîte a lus en premier, avec leurs rattachements, même si un collègue les avait reçus aussi (D-MEL-09).
 
 ## 7. Rôles et droits
@@ -182,8 +182,9 @@ Part des agents reliés ; e-mails rattachés par dossier actif ; part des e-mail
 | D-MEL-05 | Auditeur CASA et budget | À choisir | — | Adel |
 | D-MEL-06 | Une ligne `message` par dossier touché, ou une table `message_dossier` (§ 6) ? | Table de liaison `message_dossier` | 2026-12-29 | Adel |
 | D-MEL-07 | Une adresse ajoutée aux adresses privées retire-t-elle les e-mails déjà rattachés ? | Proposition : non, elle vaut pour la suite ; le membre retire à la main ceux qu'il veut (codé ainsi) | — | À décider |
-| D-MEL-09 | Détails de la table de liaison : retrait du dernier dossier, « Les effacer aussi », effacement d'un dossier (§ 6) | Effacement d'un dossier : n'efface aucun e-mail (Adel). Retrait du dernier dossier (ligne effacée) et « Les effacer aussi » (e-mails lus en premier par la boîte) : codés ainsi, à confirmer | 2026-12-29 (effacement) | Adel (effacement) |
+| D-MEL-09 | Détails de la table de liaison : retrait du dernier dossier, « Les effacer aussi », effacement d'un dossier (§ 6) | Effacement d'un dossier : n'efface aucun e-mail. Retrait du dernier dossier : l'e-mail reste dans Atlas, sans dossier. « Les effacer aussi » (e-mails lus en premier par la boîte) : codé ainsi, à confirmer | 2026-12-29 (effacement, retrait) | Adel (effacement, retrait) |
 | D-MEL-10 | `message.dossier_id` obligatoire avec un « premier dossier », ou facultative pour les e-mails ? | Colonne facultative, dossiers des e-mails dans `message_dossier` seulement | 2026-12-29 | Adel |
+| D-MEL-11 | Proposition d'Adel (2026-12-29) : en effaçant un dossier pour de bon, l'utilisateur choisit quels messages garder et lesquels effacer avec lui (e-mails, WhatsApp, SMS) | À décider. Suggestion : avec la corbeille de SF-31 lot 2 ; tout est gardé par défaut, l'effacement se coche ; un message gardé reste sur la fiche du contact ; garder WhatsApp et SMS demande que leur `dossier_id` devienne facultatif aussi. D'ici là, WhatsApp et SMS suivent toujours le dossier effacé (V237) | — | Adel |
 | D-MEL-08 | Lot 2 : à l'envoi depuis un dossier, l'agent peut-il écrire à une adresse qui n'est pas celle d'un contact du dossier ? | À décider avant le lot 2 | — | À décider |
 
 ## 15. Découpage en lots

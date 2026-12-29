@@ -10,7 +10,7 @@
 - À la déconnexion, les e-mails restent dans les dossiers, sauf « Les effacer aussi ».
 - La lecture Gmail est en accès anticipé, réservée aux testeurs inscrits, jusqu'à la vérification Google et l'audit CASA.
 - Un e-mail est gardé une fois ; ses dossiers sont dans la table de liaison `message_dossier` (choix d'Adel).
-- Un e-mail n'a plus de dossier propre (`message.dossier_id` vide) : effacer un dossier n'efface que ses rattachements, l'e-mail reste.
+- Un e-mail n'a plus de dossier propre (`message.dossier_id` vide) : effacer un dossier n'efface que ses rattachements, l'e-mail reste. Retiré de son dernier dossier, il reste aussi, sans dossier.
 - Migration `V263__Mail_from_gmail_and_outlook.sql`.
 
 # Changelog — atlas-meeting-disponibilites-2026-12-29
