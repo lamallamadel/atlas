@@ -15,7 +15,9 @@ public class GoogleCalendarProvider implements CalendarProvider {
 
     static final String SCOPES =
             "openid email https://www.googleapis.com/auth/calendar.events"
-                    + " https://www.googleapis.com/auth/calendar.freebusy";
+                    + " https://www.googleapis.com/auth/calendar.freebusy"
+                    // Liste des agendas du compte, pour choisir où écrire (SF-16, EX-AGD-010).
+                    + " https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 
     private final String clientId;
     private final String clientSecret;
@@ -120,7 +122,7 @@ public class GoogleCalendarProvider implements CalendarProvider {
         return me == null ? null : me.path("email").asText(null);
     }
 
-    private static Map<String, Object> body(Event e) {
+    static Map<String, Object> body(Event e) {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("summary", e.title());
         b.put("description", e.description());
@@ -129,40 +131,141 @@ public class GoogleCalendarProvider implements CalendarProvider {
         }
         b.put("start", Map.of("dateTime", e.start().toString(), "timeZone", "UTC"));
         b.put("end", Map.of("dateTime", e.end().toString(), "timeZone", "UTC"));
+        // Toujours envoyé : une liste vide retire un client qui n'est plus invité (R-AGD-04).
+        b.put("attendees", e.attendees().stream().map(a -> Map.of("email", a)).toList());
+        if (e.wantsConference()) {
+            b.put(
+                    "conferenceData",
+                    Map.of(
+                            "createRequest",
+                            Map.of(
+                                    "requestId",
+                                    java.util.UUID.randomUUID().toString(),
+                                    "conferenceSolutionKey",
+                                    Map.of("type", "hangoutsMeet"))));
+        } else if (!e.remote()) {
+            // Plus à distance : le lien Meet est retiré.
+            b.put("conferenceData", null);
+        }
         return b;
     }
 
-    private String events() {
-        return apiUrl + "/calendar/v3/calendars/primary/events";
+    private String events(String calendarId) {
+        return apiUrl
+                + "/calendar/v3/calendars/"
+                + CalendarHttp.enc(calendarId == null ? "primary" : calendarId)
+                + "/events";
+    }
+
+    /** Lien Meet et invitations par Google (le client invité reçoit l'e-mail de Google). */
+    private static final String WRITE = "?conferenceDataVersion=1&sendUpdates=all";
+
+    private static String meet(JsonNode r) {
+        String link = r.path("hangoutLink").asText("");
+        if (link.isEmpty()) {
+            for (JsonNode p : r.path("conferenceData").path("entryPoints")) {
+                if ("video".equals(p.path("entryPointType").asText())) {
+                    link = p.path("uri").asText("");
+                }
+            }
+        }
+        return link.isEmpty() ? null : link;
+    }
+
+    private static Pushed pushed(JsonNode r) {
+        return new Pushed(r.path("id").asText(), r.path("etag").asText(null), meet(r));
     }
 
     @Override
-    public String createEvent(String accessToken, Event event) {
-        JsonNode r = CalendarHttp.call("POST", events(), accessToken, body(event), Map.of());
+    public Pushed createEvent(String accessToken, String calendarId, Event event) {
+        JsonNode r =
+                CalendarHttp.call(
+                        "POST", events(calendarId) + WRITE, accessToken, body(event), Map.of());
         if (r == null || r.path("id").asText("").isEmpty()) {
             throw new ProviderException("Événement non créé.");
         }
-        return r.path("id").asText();
+        return pushed(r);
     }
 
     @Override
-    public void updateEvent(String accessToken, String eventId, Event event) {
+    public Pushed updateEvent(String accessToken, String calendarId, String eventId, Event event) {
         JsonNode r =
                 CalendarHttp.call(
                         "PATCH",
-                        events() + "/" + CalendarHttp.enc(eventId),
+                        events(calendarId) + "/" + CalendarHttp.enc(eventId) + WRITE,
                         accessToken,
                         body(event),
                         Map.of());
-        if (r == null) {
+        // Supprimé (404, 410) ou annulé dans l'agenda : à recréer.
+        if (r == null || "cancelled".equals(r.path("status").asText())) {
             throw new ProviderException("EVENT_GONE");
         }
+        return new Pushed(eventId, r.path("etag").asText(null), meet(r));
     }
 
     @Override
-    public void deleteEvent(String accessToken, String eventId) {
+    public void deleteEvent(String accessToken, String calendarId, String eventId) {
         CalendarHttp.call(
-                "DELETE", events() + "/" + CalendarHttp.enc(eventId), accessToken, null, Map.of());
+                "DELETE",
+                events(calendarId) + "/" + CalendarHttp.enc(eventId) + "?sendUpdates=all",
+                accessToken,
+                null,
+                Map.of());
+    }
+
+    @Override
+    public java.util.Optional<Remote> event(String accessToken, String calendarId, String eventId) {
+        JsonNode r =
+                CalendarHttp.call(
+                        "GET",
+                        events(calendarId)
+                                + "/"
+                                + CalendarHttp.enc(eventId)
+                                + "?fields=etag,status,start,end,hangoutLink,conferenceData",
+                        accessToken,
+                        null,
+                        Map.of());
+        if (r == null) {
+            return java.util.Optional.empty();
+        }
+        // Événement « journée entière » : pas d'heure à reprendre.
+        String start = r.path("start").path("dateTime").asText("");
+        String end = r.path("end").path("dateTime").asText("");
+        return java.util.Optional.of(
+                new Remote(
+                        r.path("etag").asText(null),
+                        start.isEmpty() ? null : instant(start),
+                        end.isEmpty() ? null : instant(end),
+                        "cancelled".equals(r.path("status").asText()),
+                        meet(r)));
+    }
+
+    @Override
+    public List<Choice> calendars(String accessToken) {
+        JsonNode r =
+                CalendarHttp.call(
+                        "GET",
+                        apiUrl + "/calendar/v3/users/me/calendarList?minAccessRole=writer",
+                        accessToken,
+                        null,
+                        Map.of());
+        List<Choice> out = new ArrayList<>();
+        if (r != null) {
+            for (JsonNode c : r.path("items")) {
+                String name = c.path("summaryOverride").asText("");
+                if (name.isEmpty()) {
+                    name = c.path("summary").asText(c.path("id").asText());
+                }
+                boolean primary = c.path("primary").asBoolean(false);
+                Choice choice = new Choice(c.path("id").asText(), name, primary);
+                if (primary) {
+                    out.add(0, choice);
+                } else {
+                    out.add(choice);
+                }
+            }
+        }
+        return out;
     }
 
     @Override

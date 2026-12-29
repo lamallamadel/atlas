@@ -74,7 +74,36 @@
       @if (editing) {
         <ds-select label="Statut" name="af-status" [options]="statuses()" [ngModel]="status()" (ngModelChange)="status.set($event)"></ds-select>
       }
+      @if (removedFromCalendar) {
+        <div class="af-ask" role="alert" data-testid="af-removed">
+          <p>À confirmer : ce rendez-vous a été supprimé de votre agenda. Gardez-le, ou annulez-le.</p>
+          <ds-button appWriteAction variant="marine" size="sm" [disabled]="saving()" (dsClick)="keep()">Le garder</ds-button>
+        </div>
+      }
       <ds-input label="Lieu" name="af-location" prefixIcon="map-pin" [ngModel]="location()" (ngModelChange)="location.set($event)"></ds-input>
+      @if (!past) {
+        <ds-checkbox name="af-remote" label="À distance" description="Un lien Google Meet ou Microsoft Teams est créé avec votre agenda relié."
+          [ngModel]="remote()" (ngModelChange)="remote.set($event)"></ds-checkbox>
+      }
+      @if (remote()) {
+        @if (savedLink) {
+          <div class="af-link" data-testid="af-meeting-link">
+            <a [href]="savedLink" target="_blank" rel="noopener noreferrer">Rejoindre la visioconférence</a>
+            <ds-button variant="ghost" size="sm" (dsClick)="copyLink(savedLink)">Copier le lien</ds-button>
+          </div>
+        } @else if (data.appointment?.meetingLinkUnavailable) {
+          <p class="af-hint" role="status">Lien Teams indisponible pour un compte personnel. Ajoutez un lien vous-même.</p>
+        }
+        @if (!past) {
+          <ds-input label="Lien de visioconférence" name="af-meeting-url" type="url" placeholder="https://…" [ngModel]="meetingUrl()" (ngModelChange)="meetingUrl.set($event)"></ds-input>
+          <p class="af-hint">Laissez vide : votre agenda relié crée le lien Meet ou Teams.</p>
+        }
+      }
+      @if (!past) {
+        <ds-checkbox name="af-invite" label="Inviter le client" [disabled]="!clientEmail()"
+          [description]="clientEmail() ? 'Google ou Microsoft lui envoie l’invitation, sans vos notes.' : 'Ajoutez l’e-mail du client pour l’inviter'"
+          [ngModel]="inviteClient()" (ngModelChange)="inviteClient.set($event)"></ds-checkbox>
+      }
       <ds-textarea label="Notes" name="af-notes" [rows]="3" [ngModel]="notes()" (ngModelChange)="notes.set($event)"></ds-textarea>
     }
 

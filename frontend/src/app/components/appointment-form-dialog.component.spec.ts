@@ -24,7 +24,7 @@ describe('AppointmentFormDialogComponent', () => {
   const api = {
     create: vi.fn(), update: vi.fn(), createBlock: vi.fn(), updateBlock: vi.fn(), deleteBlock: vi.fn(),
   };
-  const dossiers = { list: vi.fn() };
+  const dossiers = { list: vi.fn(), getById: vi.fn(() => of({ id: 3, leadEmail: 'leila@exemple.ma' })) };
   const team = { members: vi.fn() };
   const visit = (p: Partial<AppointmentResponse> = {}) =>
     ({ id: 7, dossierId: 3, leadName: 'Leïla', ownerId: 'moi', startTime: inDays(2, 10), endTime: inDays(2, 11), status: 'SCHEDULED', editable: true, ...p }) as AppointmentResponse;
@@ -69,7 +69,7 @@ describe('AppointmentFormDialogComponent', () => {
     expect(team.members).not.toHaveBeenCalled();
     c.duration.set(90);
     click('Planifier');
-    expect(api.create).toHaveBeenCalledWith({ dossierId: 3, startTime: inDays(2, 10), endTime: inDays(2, 11).replace(':00:00', ':30:00'), location: '', notes: '' });
+    expect(api.create).toHaveBeenCalledWith({ dossierId: 3, startTime: inDays(2, 10), endTime: inDays(2, 11).replace(':00:00', ':30:00'), location: '', notes: '', remote: false, inviteClient: false });
     expect(close).toHaveBeenCalledWith(true);
   });
 
@@ -156,7 +156,7 @@ describe('AppointmentFormDialogComponent', () => {
     expect(text()).not.toContain('Assigné à');
     c.status.set('COMPLETED');
     click('Enregistrer');
-    expect(api.update).toHaveBeenCalledWith(7, { location: '', notes: '', status: 'COMPLETED' });
+    expect(api.update).toHaveBeenCalledWith(7, { location: '', notes: '', remote: false, inviteClient: false, status: 'COMPLETED' });
   });
 
   it('supprime un créneau personnel', () => {
@@ -165,5 +165,45 @@ describe('AppointmentFormDialogComponent', () => {
     click('Supprimer le créneau');
     click('Oui, supprimer');
     expect(api.deleteBlock).toHaveBeenCalledWith(4);
+  });
+
+  // ── SF-16 : à distance, invitation, supprimé de l'agenda ────────────────────
+
+  it('un rendez-vous à distance laisse l’agenda créer le lien, et n’invite le client que coché', () => {
+    api.create.mockReturnValue(of({}));
+    const c = open({ dossierId: 3, startTime: inDays(2, 10), endTime: inDays(2, 11) });
+    expect(dossiers.getById).toHaveBeenCalledWith(3, true);
+    expect(c.inviteClient()).toBe(false);
+    c.remote.set(true);
+    fixture.detectChanges();
+    expect(text()).toContain('Laissez vide : votre agenda relié crée le lien Meet ou Teams.');
+    c.inviteClient.set(true);
+    click('Planifier');
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ remote: true, meetingUrl: '', inviteClient: true }));
+  });
+
+  it('grise « Inviter le client » sans son e-mail', () => {
+    const c = open({ appointment: visit({ clientEmailKnown: false }) });
+    expect(text()).toContain('Ajoutez l’e-mail du client pour l’inviter');
+    expect(c.clientEmail()).toBe(false);
+  });
+
+  it('montre le lien Meet enregistré, et dit quand Teams manque', () => {
+    open({ appointment: visit({ remote: true, meetingUrl: 'https://meet.google.com/abc-defg-hij' }) });
+    const link = el().querySelector<HTMLAnchorElement>('[data-testid="af-meeting-link"] a')!;
+    expect(link.href).toBe('https://meet.google.com/abc-defg-hij');
+    expect(text()).toContain('Rejoindre la visioconférence');
+    TestBed.resetTestingModule();
+    open({ appointment: visit({ remote: true, meetingUrl: null, meetingLinkUnavailable: true }) });
+    expect(text()).toContain('Lien Teams indisponible pour un compte personnel. Ajoutez un lien vous-même.');
+  });
+
+  it('un rendez-vous supprimé de l’agenda est à confirmer : « Le garder » le remet', () => {
+    api.update.mockReturnValue(of({}));
+    open({ appointment: visit({ calendarRemovedAt: inDays(0, 9) }) });
+    expect(text()).toContain('À confirmer : ce rendez-vous a été supprimé de votre agenda.');
+    click('Le garder');
+    expect(api.update).toHaveBeenCalledWith(7, {});
+    expect(close).toHaveBeenCalledWith(true);
   });
 });

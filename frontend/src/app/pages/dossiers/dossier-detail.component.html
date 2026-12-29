@@ -280,7 +280,10 @@
                         </span>
                         } @else { <span class="dd-push dd-muted">{{ a.assignedToName || "Un collègue" }}</span> }
                       </div>
+                      @if (a.calendarRemovedAt) { <p class="dd-msg__body" data-testid="dd-rdv-removed"><ds-badge status="warning" size="sm">À confirmer</ds-badge> Supprimé de l’agenda de l’agent : à garder ou à annuler.</p> }
                       @if (a.location) { <p class="dd-msg__body"><ds-icon name="map-pin" [size]="16"></ds-icon> {{ a.location }}</p> }
+                      @if (a.remote && a.meetingUrl) { <p class="dd-msg__body"><ds-icon name="video" [size]="16"></ds-icon> <a [href]="a.meetingUrl" target="_blank" rel="noopener noreferrer">Rejoindre la visioconférence</a></p> }
+                      @else if (a.remote) { <p class="dd-muted">À distance : le lien arrive avec l’agenda relié de l’agent.</p> }
                       @if (a.notes) { <p class="dd-muted">{{ a.notes }}</p> }
                     </li>
                   }

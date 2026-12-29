@@ -11,3 +11,5 @@
 .af-found button:hover { background: var(--ds-surface-2); }
 .af-found span { color: var(--ds-text-muted); }
 .af-cancel { margin-inline-end: auto; }
+.af-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.af-link a { color: var(--ds-primary); font-weight: 600; }

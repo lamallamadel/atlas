@@ -22,6 +22,12 @@ export interface AppointmentCreateRequest {
   locale?: string;
   /** La direction confirme un horaire hors du lundi-samedi, 9 h-19 h. */
   confirmOutsideHours?: boolean;
+  /** « À distance » : Meet ou Teams créé avec l'agenda relié (SF-16). */
+  remote?: boolean;
+  /** Lien tapé par l'agent (https), quand l'agenda n'en donne pas. Vide : l'agenda le crée. */
+  meetingUrl?: string;
+  /** « Inviter le client » : son e-mail est ajouté aux invités de l'événement. */
+  inviteClient?: boolean;
 }
 
 /** Un champ absent garde sa valeur. */
@@ -33,6 +39,9 @@ export interface AppointmentUpdateRequest {
   notes?: string;
   status?: AppointmentStatus;
   confirmOutsideHours?: boolean;
+  remote?: boolean;
+  meetingUrl?: string;
+  inviteClient?: boolean;
 }
 
 export interface AppointmentResponse {
@@ -58,6 +67,17 @@ export interface AppointmentResponse {
   /** Faux : la personne connectée le voit sans pouvoir le changer. */
   editable?: boolean;
   warnings?: string[];
+  /** « À distance » (SF-16). */
+  remote?: boolean;
+  /** Lien Meet, Teams ou tapé par l'agent. */
+  meetingUrl?: string | null;
+  /** L'agenda relié n'a pas pu créer de lien (compte Outlook personnel). */
+  meetingLinkUnavailable?: boolean;
+  inviteClient?: boolean;
+  /** Le client a un e-mail : il peut être invité. */
+  clientEmailKnown?: boolean;
+  /** Supprimé dans l'agenda du membre : « À confirmer ». */
+  calendarRemovedAt?: string | null;
 }
 
 /**

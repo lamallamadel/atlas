@@ -19,5 +19,9 @@ public enum ActivityType {
     APPOINTMENT_RESCHEDULED_BY_CLIENT,
     ASSIGNMENT_CHANGED,
     /** Appel noté par l'agent (sortant ou entrant, téléphone ou WhatsApp). */
-    CALL_LOGGED
+    CALL_LOGGED,
+    /** Rendez-vous déplacé par le membre dans son Google Agenda ou son Outlook (SF-16). */
+    APPOINTMENT_MOVED_IN_CALENDAR,
+    /** Événement supprimé dans l'agenda du membre : rendez-vous « À confirmer » (SF-16). */
+    APPOINTMENT_REMOVED_IN_CALENDAR
 }

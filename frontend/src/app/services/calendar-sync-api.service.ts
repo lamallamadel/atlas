@@ -16,6 +16,21 @@ export interface CalendarStatus {
   lastError: string | null;
   eventsPushed: number;
   busyBlocks: number;
+  /** État du socle des intégrations (CONNECTEE, INCOMPLETE, EN_ERREUR, A_RECONNECTER, SUSPENDUE). */
+  state?: string | null;
+  /** Agenda où Atlas écrit ; nul : l'agenda principal. */
+  calendarId?: string | null;
+  calendarName?: string | null;
+  /** Visioconférence des rendez-vous à distance. */
+  onlineMeetings?: 'MEET' | 'TEAMS' | null;
+}
+
+/** Un agenda du compte où Atlas peut écrire. */
+export interface CalendarChoice {
+  id: string;
+  name: string;
+  primary: boolean;
+  selected: boolean;
 }
 
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
@@ -30,5 +45,12 @@ export class CalendarSyncApiService {
     return this.http.post<{ authorizationUrl: string }>(`${this.base}/connect/${provider.toLowerCase()}`, {}, silent());
   }
   sync(): Observable<CalendarStatus> { return this.http.post<CalendarStatus>(`${this.base}/sync`, {}, silent()); }
-  disconnect(): Observable<void> { return this.http.delete<void>(this.base, silent()); }
+  /** `purge` : les événements créés par Atlas sont aussi effacés de l'agenda. */
+  disconnect(purge = false): Observable<void> {
+    return this.http.delete<void>(purge ? `${this.base}?purge=true` : this.base, silent());
+  }
+  calendars(): Observable<CalendarChoice[]> { return this.http.get<CalendarChoice[]>(`${this.base}/calendars`, silent()); }
+  choose(calendarId: string): Observable<CalendarStatus> {
+    return this.http.put<CalendarStatus>(`${this.base}/target`, { calendarId }, silent());
+  }
 }
