@@ -22,7 +22,7 @@ public class MessageMapper {
         MessageResponse response = new MessageResponse();
         response.setId(message.getId());
         response.setOrgId(message.getOrgId());
-        response.setDossierId(message.getDossier().getId());
+        response.setDossierId(message.getDossier() == null ? null : message.getDossier().getId());
         response.setChannel(message.getChannel());
         response.setDirection(message.getDirection());
         response.setContent(message.getContent());

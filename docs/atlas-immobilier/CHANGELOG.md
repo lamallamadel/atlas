@@ -1,3 +1,18 @@
+# Changelog — email-sf17-lot1-2026-12-29
+
+**Les e-mails échangés avec un client rejoignent son dossier** (SF-17 lot 1, 10 exigences sur 16 ; coupé tant que `ATLAS_MAIL_ENABLED` n'est pas à `true`, rien d'essayé contre les vrais Google et Microsoft, leurs clients OAuth ne sont pas créés).
+
+- Paramètres → Intégrations : Gmail et Outlook se relient comme l'agenda. Atlas lit les 90 derniers jours, puis les nouveaux e-mails toutes les 5 minutes ; la carte montre l'avancement.
+- Un e-mail est gardé seulement s'il est échangé avec le client ou une partie prenante d'un dossier ouvert de l'agence, ou s'il répond dans une conversation déjà rattachée. Il va dans chacun de ses dossiers ouverts. Le reste de la boîte n'est pas gardé, et Atlas n'écrit rien chez Google ou Microsoft.
+- Adresses et domaines privés (médecin, famille, banque) : aucun e-mail où ils figurent n'est rattaché.
+- Dossier, échanges, vue « E-mails » : expéditeur, objet, aperçu, texte entier, pièces jointes listées. « Rattacher un e-mail » cherche dans sa propre boîte et rattache toute la conversation ; « Retirer du dossier » l'en sort pour de bon.
+- L'agent qui suit le dossier est prévenu d'un nouvel e-mail du client.
+- À la déconnexion, les e-mails restent dans les dossiers, sauf « Les effacer aussi ».
+- La lecture Gmail est en accès anticipé, réservée aux testeurs inscrits, jusqu'à la vérification Google et l'audit CASA.
+- Un e-mail est gardé une fois ; ses dossiers sont dans la table de liaison `message_dossier` (choix d'Adel).
+- Un e-mail n'a plus de dossier propre (`message.dossier_id` vide) : effacer un dossier n'efface que ses rattachements, l'e-mail reste. Retiré de son dernier dossier, il reste aussi, sans dossier.
+- Migration `V263__Mail_from_gmail_and_outlook.sql`.
+
 # Changelog — atlas-meeting-disponibilites-2026-12-29
 
 **Atlas Meeting prévient mieux des créneaux déjà pris** (SF-32, module `module.meeting`).

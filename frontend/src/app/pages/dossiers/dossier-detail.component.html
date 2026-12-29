@@ -162,6 +162,9 @@
                     }
                   </div>
                 }
+                @case ('emails') {
+                  <app-dossier-emails [dossierId]="dossier.id"></app-dossier-emails>
+                }
                 @case ('messages') {
                   <div class="ds-form-stack">
                     <div class="dd-panel__head">
