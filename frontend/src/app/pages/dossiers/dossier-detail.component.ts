@@ -1,3 +1,5 @@
+import { DossierEmail, MailApiService } from '../../services/mail-api.service';
+import { DossierEmailsComponent } from '../../components/dossier-emails.component';
 import { ClientSpaceApiService, ClientSpaceMessage } from '../../services/client-space-api.service';
 import { DossierAiComponent } from '../../components/dossier-ai/dossier-ai.component';
 import { DossierClientSpaceComponent } from '../../components/client-space/dossier-client-space.component';
@@ -109,7 +111,7 @@ export interface WhatsAppTemplate {
     standalone: true,
     templateUrl: './dossier-detail.component.html',
     styleUrls: ['./dossier-detail.component.css'],
-    imports: [DossierAiComponent, WriteActionDirective, DossierBillingComponent, 
+    imports: [DossierAiComponent, WriteActionDirective, DossierBillingComponent, DossierEmailsComponent,
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DemoAgencyCardComponent,
@@ -153,6 +155,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   private featureService = inject(FeatureService);
   private partiePrenanteApiService = inject(PartiePrenanteApiService);
   private messageApiService = inject(MessageApiService);
+  private mailApi = inject(MailApiService);
   private appointmentApiService = inject(AppointmentApiService);
   private consentementApiService = inject(ConsentementApiService);
   private importApi = inject(ListingImportApiService);
@@ -231,6 +234,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   readonly exchangeOptions: DsSelectOption[] = [
     { value: 'whatsapp', label: 'WhatsApp' },
+    { value: 'emails', label: 'E-mails' },
     { value: 'messages', label: 'Tous les canaux' },
     { value: 'messages-sortants', label: 'Envois et statuts' },
   ];
@@ -358,15 +362,21 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     return this.spaceMessages.filter(m => m.author === 'CLIENT').length;
   }
 
-  private exchangesFrom: [MessageResponse[], ClientSpaceMessage[]] | null = null;
+  private exchangesFrom: [MessageResponse[], ClientSpaceMessage[], DossierEmail[]] | null = null;
   private exchangesCache: (ReceivedMessage & { inbound: boolean })[] = [];
   private receivedCache: ReceivedMessage[] = [];
   /** Tous les messages, tous canaux, du plus récent au plus ancien. */
   get exchanges(): (ReceivedMessage & { inbound: boolean })[] {
-    if (this.exchangesFrom?.[0] !== this.messages || this.exchangesFrom[1] !== this.spaceMessages) {
-      this.exchangesFrom = [this.messages, this.spaceMessages];
+    if (this.exchangesFrom?.[0] !== this.messages || this.exchangesFrom[1] !== this.spaceMessages || this.exchangesFrom[2] !== this.emails) {
+      this.exchangesFrom = [this.messages, this.spaceMessages, this.emails];
+      // Un e-mail se lit par ses rattachements : on le retire des messages pour ne pas le montrer deux fois.
+      const mailIds = new Set(this.emails.map(e => e.id));
       this.exchangesCache = [
-        ...this.messages.map(m => ({
+        ...this.emails.map(e => ({
+          id: e.id, content: [e.subject, e.preview].filter(Boolean).join('\n'), at: e.at, channelLabel: 'E-mail',
+          inbound: e.direction === 'INBOUND',
+        })),
+        ...this.messages.filter(m => !(m.channel === MessageChannel.EMAIL && mailIds.has(m.id))).map(m => ({
           id: m.id, content: m.content, at: m.timestamp || m.createdAt, channelLabel: this.getChannelLabel(m.channel),
           inbound: m.direction === MessageDirection.INBOUND,
         })),
@@ -394,7 +404,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   /** Vue des échanges (« Suivi ») : conversation WhatsApp, tous les canaux, ou envois et leur statut. */
-  exchangeView: 'whatsapp' | 'messages' | 'messages-sortants' = 'whatsapp';
+  exchangeView: 'whatsapp' | 'emails' | 'messages' | 'messages-sortants' = 'whatsapp';
   /** Vue de l'onglet Activité : chronologie lisible ou journal d'audit filtrable. */
   activityView: 'chronologie' | 'historique' = 'chronologie';
 
@@ -433,6 +443,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   selectTab(tab: string): void {
     switch (tab) {
       case 'whatsapp':
+      case 'emails':
       case 'messages':
       case 'messages-sortants':
         this.exchangeView = tab;
@@ -507,6 +518,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   messages: MessageResponse[] = [];
+  /** E-mails rattachés au dossier (SF-17, message_dossier) : un e-mail peut avoir pour premier dossier un autre dossier. */
+  emails: DossierEmail[] = [];
   loadingMessages = false;
   outboundMessages: DossierOutboundMessage[] = [];
   loadingOutbound = false;
@@ -597,6 +610,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const tab = this.route.snapshot.queryParamMap?.get('onglet');
     if (tab) this.selectTab(tab);
+    // Lien d'un avis « Nouvel e-mail sur un dossier » (SF-17).
+    if (this.route.snapshot.queryParamMap?.get('echanges') === 'emails') this.selectTab('emails');
     this.loadDossier();
     this.loadMockData();
     this.initializeCollaboration();
@@ -679,6 +694,10 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     this.messageApiService.list({ dossierId, size: 100, sort: 'timestamp,desc' }).subscribe({
       next: (response) => { this.cdr.markForCheck(); this.messages = response.content; this.loadingMessages = false; },
       error: () => { this.cdr.markForCheck(); this.loadingMessages = false; }
+    });
+    this.mailApi.ofDossier(dossierId).subscribe({
+      next: (emails) => { this.cdr.markForCheck(); this.emails = emails; },
+      error: () => { this.cdr.markForCheck(); this.emails = []; },
     });
   }
 

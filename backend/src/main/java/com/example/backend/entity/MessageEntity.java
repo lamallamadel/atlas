@@ -27,8 +27,12 @@ public class MessageEntity extends BaseEntity {
     @Column(name = "id", updatable = false, nullable = false)
     private Long id;
 
+    /**
+     * Dossier du message. Vide pour un e-mail lu dans une boîte reliée (SF-17) : ses dossiers sont
+     * dans {@code message_dossier} seulement.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "dossier_id", nullable = false)
+    @JoinColumn(name = "dossier_id")
     private Dossier dossier;
 
     /**
@@ -59,8 +63,27 @@ public class MessageEntity extends BaseEntity {
     @Column(name = "from_address", length = 255)
     private String fromAddress;
 
-    @Column(name = "to_address", length = 255)
+    @Column(name = "to_address", length = 2000)
     private String toAddress;
+
+    /** Copie d'un e-mail (SF-17), adresses séparées par des virgules. */
+    @Column(name = "cc_address", length = 2000)
+    private String ccAddress;
+
+    /** Boîte reliée qui a lu cet e-mail (SF-17) ; vide une fois la connexion effacée. */
+    @Column(name = "connection_id")
+    private Long connectionId;
+
+    /** Conversation chez l'éditeur, propre à la boîte (threadId Gmail, conversationId Outlook). */
+    @Column(name = "thread_id", length = 255)
+    private String threadId;
+
+    /**
+     * Clé d'un e-mail (Message-ID, sinon identifiant de l'éditeur) : la même pour chaque dossier où
+     * il est rattaché (EX-MEL-004).
+     */
+    @Column(name = "mail_key", length = 512)
+    private String mailKey;
 
     @Column(name = "subject", length = 500)
     private String subject;
@@ -77,6 +100,38 @@ public class MessageEntity extends BaseEntity {
 
     public Long getId() {
         return id;
+    }
+
+    public String getCcAddress() {
+        return ccAddress;
+    }
+
+    public void setCcAddress(String ccAddress) {
+        this.ccAddress = ccAddress;
+    }
+
+    public Long getConnectionId() {
+        return connectionId;
+    }
+
+    public void setConnectionId(Long connectionId) {
+        this.connectionId = connectionId;
+    }
+
+    public String getThreadId() {
+        return threadId;
+    }
+
+    public void setThreadId(String threadId) {
+        this.threadId = threadId;
+    }
+
+    public String getMailKey() {
+        return mailKey;
+    }
+
+    public void setMailKey(String mailKey) {
+        this.mailKey = mailKey;
     }
 
     public void setId(Long id) {
