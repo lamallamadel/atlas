@@ -178,7 +178,16 @@ export class ReunionComponent {
   }
 
   reply(value: MeetingReply): void {
-    this.run(this.api.reply(this.view()!.meeting.id, value), value === 'ACCEPTED' ? 'Invitation acceptée' : 'Invitation déclinée, votre créneau est libre');
+    const id = this.view()!.meeting.id;
+    const done = value === 'ACCEPTED' ? 'Invitation acceptée' : 'Invitation déclinée, votre créneau est libre';
+    this.run(this.api.reply(id, value), done, (e) => {
+      if (e.status !== 409 || !String(e.error?.detail ?? '').startsWith('MEETING_SLOT_TAKEN')) return false;
+      this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
+        width: '440px',
+        data: { title: 'Accepter quand même\u00a0?', message: `${meetingMessage(e, '')} Atlas ne déplace rien à votre place.`, confirmLabel: 'Accepter quand même', cancelLabel: 'Ne pas accepter', icon: 'calendar' },
+      }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.run(this.api.reply(id, value, true), done));
+      return true;
+    });
   }
 
   edit(meeting: MeetingView): void {
@@ -194,7 +203,8 @@ export class ReunionComponent {
     }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.run(this.api.cancel(id), 'Réunion annulée'));
   }
 
-  private run(call: Observable<MeetingView>, done: string): void {
+  /** `handled` : le refus est traité autrement que par sa phrase à l'écran. */
+  private run(call: Observable<MeetingView>, done: string, handled: (e: HttpErrorResponse) => boolean = () => false): void {
     this.busy.set(true);
     this.refusal.set(null);
     call.pipe(takeUntilDestroyed(this.destroyed)).subscribe({
@@ -206,6 +216,7 @@ export class ReunionComponent {
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
+        if (handled(e)) return;
         this.refusal.set(meetingMessage(e, 'Le changement n’a pas pu être enregistré. Réessayez dans un instant.'));
       },
     });

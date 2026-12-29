@@ -117,7 +117,7 @@ describe('MeetingFormDialogComponent', () => {
     c.weeks.set('12');
     f.detectChanges();
     expect(c.repeats().at(-1)!.label).toBe('Chaque semaine, pendant 12 semaines');
-    expect(text()).toContain('12 réunions, jusqu’au 25 mars. Les disponibilités affichées sont celles de la première.');
+    expect(text()).toContain('12 réunions, jusqu’au 25 mars. Un collègue pris une des semaines est signalé.');
     // Plus loin, les dernières semaines sortiraient des 3 mois : le choix se réduit avec la date.
     c.day.set('2030-03-20'); c.moved();
     expect(options()).toEqual(['', '2']);
@@ -144,6 +144,30 @@ describe('MeetingFormDialogComponent', () => {
     r.flush({});
     expect(toast).toHaveBeenCalledWith('2 réunions planifiées, les participants sont prévenus');
     availability();
+  });
+
+  it('réunion répétée : signale un collègue pris une autre semaine', () => {
+    vi.setSystemTime(new Date('2030-01-02T08:00:00'));
+    const c = open();
+    c.day.set('2030-01-07'); c.moved();
+    c.repeat('2');
+    vi.advanceTimersByTime(300);
+    const [r] = availability();
+    expect(r.request.params.get('weeks')).toBe('2');
+    r.flush([{ userId: 'nadia', state: 'FREE', later: [{ date: '2030-01-14', state: 'ABSENT' }] }, { userId: 'chef', state: 'FREE' }]);
+    c.toggle('nadia', true);
+    f.detectChanges();
+    const boxes = [...el().querySelectorAll('ds-checkbox')].map((b) => b.textContent!.replace(/\s+/g, ' ').trim());
+    expect(boxes).toEqual(['NadiaAbsent le 14 janvier', 'Chef']);
+    expect(c.someTaken()).toBe(true);
+    // Une seule fois : la semaine suivante ne compte plus.
+    c.repeat('');
+    f.detectChanges();
+    expect(text()).not.toContain('Absent le');
+    vi.advanceTimersByTime(300);
+    const [once] = availability();
+    expect(once.request.params.has('weeks')).toBe(false);
+    once.flush([]);
   });
 
   it('une réunion hebdomadaire se modifie seule', () => {

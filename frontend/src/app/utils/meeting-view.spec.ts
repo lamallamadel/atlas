@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { MeetingSummary } from '../services/meetings-api.service';
-import { absenceDates, meetingBadge, meetingDay, meetingInfo, meetingMessage } from './meeting-view';
+import { absenceDates, meetingBadge, meetingDay, meetingInfo, meetingMessage, weeklyAvailability } from './meeting-view';
 
 const NOW = new Date(2026, 11, 28, 9, 0);
 const m = (p: Partial<MeetingSummary> = {}): MeetingSummary => ({
@@ -45,5 +45,12 @@ describe('meeting-view', () => {
     expect(meetingMessage(refusal('SUBSCRIPTION_READ_ONLY: l’abonnement est échu.'), 'x')).toBe('L’abonnement est échu.');
     expect(meetingMessage(refusal('MEETING_TITLE: Donnez un titre à la réunion.'), 'x')).toBe('Donnez un titre à la réunion.');
     expect(meetingMessage(refusal(), 'Réessayez.')).toBe('Réessayez.');
+  });
+
+  it('réunion répétée : nomme les semaines prises, ou les compte', () => {
+    const later = (...days: number[]) => days.map((d) => ({ date: `2027-01-${String(d).padStart(2, '0')}`, state: 'BUSY' as const }));
+    expect(weeklyAvailability({ userId: 'a', state: 'FREE' }, '2026-12-31', 4, NOW)).toBeNull();
+    expect(weeklyAvailability({ userId: 'a', state: 'ABSENT', later: later(7) }, '2026-12-31', 4, NOW)).toBe('Absent le 31 décembre, occupé le 7 janvier 2027');
+    expect(weeklyAvailability({ userId: 'a', state: 'BUSY', later: later(7, 14, 21) }, '2026-12-31', 6, NOW)).toBe('Occupé 4 semaines sur 6');
   });
 });

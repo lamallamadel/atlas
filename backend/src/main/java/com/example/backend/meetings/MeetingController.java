@@ -30,7 +30,8 @@ public class MeetingController {
         PAST
     }
 
-    public record ReplyRequest(String reply) {}
+    /** {@code confirmTaken} : accepter bien que ce créneau soit déjà pris. */
+    public record ReplyRequest(String reply, Boolean confirmTaken) {}
 
     public record JoinRequest(String code) {}
 
@@ -59,8 +60,9 @@ public class MeetingController {
     public List<MeetingService.Availability> availability(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end,
-            @RequestParam(required = false) Long except) {
-        return meetings.availability(start, end, except);
+            @RequestParam(required = false) Long except,
+            @RequestParam(required = false) Integer weeks) {
+        return meetings.availability(start, end, except, weeks);
     }
 
     @GetMapping("/{id}")
@@ -93,7 +95,7 @@ public class MeetingController {
 
     @PutMapping("/{id}/reply")
     public MeetingService.MeetingView reply(@PathVariable Long id, @RequestBody ReplyRequest body) {
-        return meetings.reply(id, body.reply());
+        return meetings.reply(id, body.reply(), Boolean.TRUE.equals(body.confirmTaken()));
     }
 
     @PostMapping("/{id}/cancel")

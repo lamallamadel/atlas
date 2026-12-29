@@ -4,6 +4,7 @@ import com.example.backend.agenda.AgendaAccess;
 import com.example.backend.agenda.AgendaConflicts;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.persistence.EntityManager;
@@ -111,8 +112,16 @@ public class MeetingService {
             boolean canNote,
             boolean videoReady) {}
 
-    /** {@code FREE}, {@code BUSY} ou {@code ABSENT}, sans dire pourquoi. */
-    public record Availability(String userId, String state) {}
+    /**
+     * {@code FREE}, {@code BUSY} ou {@code ABSENT}, sans dire pourquoi. {@code later} : les semaines
+     * suivantes où ce membre est pris, absent du JSON s'il n'y en a pas.
+     */
+    public record Availability(
+            String userId,
+            String state,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<TakenDay> later) {}
+
+    public record TakenDay(LocalDate date, String state) {}
 
     private final MeetingRepository meetings;
     private final MeetingParticipantRepository participants;
@@ -200,25 +209,47 @@ public class MeetingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Availability> availability(LocalDateTime start, LocalDateTime end, Long except) {
+    public List<Availability> availability(
+            LocalDateTime start, LocalDateTime end, Long except, Integer weeks) {
+        int times = MeetingRules.occurrences(weeks);
         if (!end.isAfter(start)) {
             throw MeetingRules.refused(
                     HttpStatus.BAD_REQUEST, "MEETING_DURATION: la fin doit suivre le début.");
         }
         String org = TenantContext.getOrgId();
         List<String> members = team.activeMembers();
-        Set<String> absent =
-                absent(org, members, start.toLocalDate(), end.minusNanos(1).toLocalDate());
-        Set<String> busy = conflicts.busyMembers(org, start, end, except);
+        Map<String, String> first = taken(org, members, start, end, except);
+        Map<String, List<TakenDay>> later = new HashMap<>();
+        for (int week = 1; week < times; week++) {
+            LocalDate day = start.plusWeeks(week).toLocalDate();
+            taken(org, members, start.plusWeeks(week), end.plusWeeks(week), except)
+                    .forEach(
+                            (u, state) ->
+                                    later.computeIfAbsent(u, k -> new ArrayList<>())
+                                            .add(new TakenDay(day, state)));
+        }
         return members.stream()
                 .map(
                         u ->
                                 new Availability(
                                         u,
-                                        absent.contains(u)
-                                                ? "ABSENT"
-                                                : busy.contains(u) ? "BUSY" : "FREE"))
+                                        first.getOrDefault(u, "FREE"),
+                                        later.getOrDefault(u, List.of())))
                 .toList();
+    }
+
+    /** Membres pris sur ce créneau : {@code ABSENT}, sinon {@code BUSY}. */
+    private Map<String, String> taken(
+            String org,
+            Collection<String> members,
+            LocalDateTime start,
+            LocalDateTime end,
+            Long except) {
+        Map<String, String> out = new HashMap<>();
+        conflicts.busyMembers(org, start, end, except).forEach(u -> out.put(u, "BUSY"));
+        absent(org, members, start.toLocalDate(), end.minusNanos(1).toLocalDate())
+                .forEach(u -> out.put(u, "ABSENT"));
+        return out;
     }
 
     // ------------------------------------------------------------------ planifier
@@ -366,7 +397,7 @@ public class MeetingService {
     }
 
     @Transactional
-    public MeetingView reply(Long id, String value) {
+    public MeetingView reply(Long id, String value, boolean confirmTaken) {
         Meeting m = access.lockReadable(id);
         MeetingAccess.requireOpen(m);
         MeetingParticipant mine =
@@ -382,11 +413,36 @@ public class MeetingService {
         if (reply == mine.getReply()) {
             return view(m);
         }
+        if (reply == MeetingReply.ACCEPTED && !confirmTaken) {
+            requireOwnSlotFree(m, mine.getUserId());
+        }
+        boolean back = mine.getReply() == MeetingReply.DECLINED;
         mine.setReply(reply);
         if (reply == MeetingReply.DECLINED) {
             notices.declined(m, name(mine.getUserId()));
+        } else if (back) {
+            notices.back(m, name(mine.getUserId()));
         }
         return view(m);
+    }
+
+    /** Accepter reste possible, mais en le sachant. */
+    private void requireOwnSlotFree(Meeting m, String member) {
+        Map<String, String> taken =
+                taken(
+                        m.getOrgId(),
+                        List.of(member),
+                        m.getStartTime(),
+                        m.getEndTime(),
+                        m.getId());
+        if (taken.containsKey(member)) {
+            throw MeetingRules.refused(
+                    HttpStatus.CONFLICT,
+                    "ABSENT".equals(taken.get(member))
+                            ? "MEETING_SLOT_TAKEN: vous avez une absence déclarée ce jour-là."
+                            : "MEETING_SLOT_TAKEN: vous avez déjà un autre engagement à cette"
+                                    + " heure.");
+        }
     }
 
     /** Numéro de la réunion de ce code ; un non-invité lit la même réponse qu'un code faux. */

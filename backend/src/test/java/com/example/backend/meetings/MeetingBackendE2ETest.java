@@ -290,6 +290,55 @@ class MeetingBackendE2ETest extends MeetingTestBase {
     }
 
     @Test
+    void firstAcceptanceTellsNobody() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        reply(SALMA, id, "ACCEPTED").andExpect(status().isOk());
+        assertThat(notifications(OMAR)).isZero();
+    }
+
+    @Test
+    void acceptingOverAnotherCommitmentAsksFirst() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        reply(SALMA, id, "DECLINED").andExpect(status().isOk());
+        call(
+                        SALMA,
+                        post("/api/v1/agenda/blocks")
+                                .content(
+                                        text(
+                                                Map.of(
+                                                        "title", "Dentiste",
+                                                        "startTime", iso(TEN),
+                                                        "endTime", iso(TEN.plusHours(1))))))
+                .andExpect(status().isCreated());
+        code(reply(SALMA, id, "ACCEPTED"), 409, "MEETING_SLOT_TAKEN");
+        assertThat(replyOf(id, SALMA)).isEqualTo("DECLINED");
+        assertThat(notifications(OMAR)).isEqualTo(1);
+        call(
+                        SALMA,
+                        put("/api/v1/meetings/" + id + "/reply")
+                                .content("{\"reply\":\"ACCEPTED\",\"confirmTaken\":true}"))
+                .andExpect(status().isOk());
+        assertThat(replyOf(id, SALMA)).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void acceptingDuringAnAbsenceAsksFirstAndDecliningNever() throws Exception {
+        long id = id(created(OMAR, body(TEN, SALMA)));
+        call(
+                        SALMA,
+                        post("/api/v1/absences")
+                                .content(
+                                        text(
+                                                Map.of(
+                                                        "startDate", TEN.toLocalDate(),
+                                                        "endDate", TEN.toLocalDate(),
+                                                        "reason", "LEAVE"))))
+                .andExpect(status().isCreated());
+        code(reply(SALMA, id, "ACCEPTED"), 409, "MEETING_SLOT_TAKEN");
+        reply(SALMA, id, "DECLINED").andExpect(status().isOk());
+    }
+
+    @Test
     void guestDeclinesThenAccepts() throws Exception {
         long id = id(created(OMAR, body(TEN, SALMA)));
         reply(SALMA, id, "DECLINED")
@@ -297,8 +346,10 @@ class MeetingBackendE2ETest extends MeetingTestBase {
                 .andExpect(jsonPath("$.meeting.myReply").value("DECLINED"));
         reply(SALMA, id, "DECLINED").andExpect(status().isOk());
         assertThat(notifications(OMAR)).isEqualTo(1);
+        // L'hôte le croyait absent : il apprend son retour, une seule fois.
         reply(SALMA, id, "ACCEPTED").andExpect(status().isOk());
-        assertThat(notifications(OMAR)).isEqualTo(1);
+        reply(SALMA, id, "ACCEPTED").andExpect(status().isOk());
+        assertThat(notifications(OMAR)).isEqualTo(2);
         code(reply(SALMA, id, "PENDING"), 400, "MEETING_REPLY");
         code(reply(OMAR, id, "DECLINED"), 400, "MEETING_REPLY");
         code(reply(CHEF, id, "DECLINED"), 403, "MEETING_NOT_INVITED");

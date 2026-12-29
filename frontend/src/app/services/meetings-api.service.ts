@@ -111,6 +111,8 @@ export interface MeetingRequest {
 export interface Availability {
   userId: string;
   state: 'FREE' | 'BUSY' | 'ABSENT';
+  /** Réunion répétée : les semaines suivantes où il est pris. */
+  later?: { date: string; state: 'BUSY' | 'ABSENT' }[];
 }
 
 export interface Absence {
@@ -171,8 +173,9 @@ export class MeetingsApiService {
     return this.http.post<MeetingView>(`${this.meetings}/${id}/cancel`, null, silent());
   }
 
-  reply(id: number, reply: MeetingReply): Observable<MeetingView> {
-    return this.http.put<MeetingView>(`${this.meetings}/${id}/reply`, { reply }, silent());
+  /** `confirmTaken` : accepter bien que son créneau soit déjà pris (sinon 409 `MEETING_SLOT_TAKEN`). */
+  reply(id: number, reply: MeetingReply, confirmTaken = false): Observable<MeetingView> {
+    return this.http.put<MeetingView>(`${this.meetings}/${id}/reply`, confirmTaken ? { reply, confirmTaken } : { reply }, silent());
   }
 
   /** Commence maintenant avec toute l'équipe active. */
@@ -224,9 +227,10 @@ export class MeetingsApiService {
   }
 
   /** `except` : la réunion qu'on modifie, qui ne se gêne pas elle-même. */
-  availability(start: string, end: string, except?: number): Observable<Availability[]> {
+  availability(start: string, end: string, except?: number, weeks?: number): Observable<Availability[]> {
     let params = new HttpParams().set('start', start).set('end', end);
     if (except) params = params.set('except', except);
+    if (weeks) params = params.set('weeks', weeks);
     return this.http.get<Availability[]>(`${this.meetings}/availability`, { params, ...silent() });
   }
 
