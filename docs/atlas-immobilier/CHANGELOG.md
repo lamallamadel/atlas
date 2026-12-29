@@ -1,3 +1,12 @@
+# Changelog — atlas-meeting-disponibilites-2026-12-29
+
+**Atlas Meeting prévient mieux des créneaux déjà pris** (SF-32, module `module.meeting`).
+
+- *Planifier* une réunion répétée signale un collègue absent ou occupé une seule des semaines, avec la date.
+- L'hôte est prévenu quand un invité accepte après avoir décliné.
+- Accepter une invitation alors qu'on a déjà un engagement ou une absence à cette heure demande une confirmation.
+- Aucune migration.
+
 # Changelog — agenda-sf16-2026-12-29
 
 **Google Agenda et Outlook vont dans les deux sens, avec Meet ou Teams pour les rendez-vous à distance** (SF-16, 11/11 ; rien d'essayé contre les vrais Google et Microsoft, leurs clients OAuth ne sont pas créés).

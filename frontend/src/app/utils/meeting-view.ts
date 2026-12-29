@@ -24,6 +24,21 @@ export const AVAILABILITY: Record<Availability['state'], string | null> = {
   ABSENT: 'Absent ce jour-là',
 };
 
+/** Au-delà, un nombre de semaines se lit mieux qu'une suite de dates. */
+const NAMED_DAYS = 3;
+
+/** Réunion répétée : « Absent le 14 janvier, occupé le 21 janvier » ; `null` si libre chaque semaine. */
+export function weeklyAvailability(a: Availability, day: string, weeks: number, now = new Date()): string | null {
+  const taken = [...(a.state === 'FREE' ? [] : [{ date: day, state: a.state }]), ...(a.later ?? [])];
+  const parts = ([['ABSENT', 'absent'], ['BUSY', 'occupé']] as const).flatMap(([state, word]) => {
+    const days = taken.filter((t) => t.state === state).map((t) => `le ${dateText(t.date, now)}`);
+    if (!days.length) return [];
+    return [days.length > NAMED_DAYS ? `${word} ${days.length} semaines sur ${weeks}` : `${word} ${days.join(' et ')}`];
+  });
+  const text = parts.join(', ');
+  return text ? text[0].toUpperCase() + text.slice(1) : null;
+}
+
 export const NO_VIDEO = 'La visio n’est pas disponible. Réunions, réponses et absences marchent sans elle.';
 /** Micro ou caméra demandés, sans succès. */
 export const DEVICE_PROBLEMS = {

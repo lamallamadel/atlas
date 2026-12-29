@@ -116,6 +116,29 @@ describe('ReunionComponent', () => {
     expect(el().querySelector('[role="alert"]')!.textContent).toContain('Cette réunion est terminée.');
   });
 
+  it('créneau déjà pris : demande avant d’accepter', () => {
+    open(view({ myReply: 'DECLINED' }));
+    click('Accepter');
+    http.expectOne('/api/v1/meetings/7/reply').flush({ detail: 'MEETING_SLOT_TAKEN: vous avez déjà un autre engagement à cette heure.' }, { status: 409, statusText: 'x' });
+    f.detectChanges();
+    expect(dialog.open.mock.calls[0][1].data.message).toContain('Vous avez déjà un autre engagement à cette heure.');
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+    const again = http.expectOne('/api/v1/meetings/7/reply');
+    expect(again.request.body).toEqual({ reply: 'ACCEPTED', confirmTaken: true });
+    again.flush(view({ myReply: 'ACCEPTED' }));
+    f.detectChanges();
+    expect(names()).not.toContain('Accepter');
+  });
+
+  it('créneau déjà pris : renoncer ne change rien', () => {
+    open(view({ myReply: 'DECLINED' }));
+    dialog.open.mockReturnValue({ closed: of(false) });
+    click('Accepter');
+    http.expectOne('/api/v1/meetings/7/reply').flush({ detail: 'MEETING_SLOT_TAKEN: vous avez une absence déclarée ce jour-là.' }, { status: 409, statusText: 'x' });
+    f.detectChanges();
+    expect(names()).toContain('Accepter');
+  });
+
   it('un élément lié hors des droits ne montre ni titre ni lien', () => {
     open(view({}, { link: { kind: 'DOSSIER', id: 12, title: null } }));
     expect(text()).toContain('Élément hors de vos droits');
