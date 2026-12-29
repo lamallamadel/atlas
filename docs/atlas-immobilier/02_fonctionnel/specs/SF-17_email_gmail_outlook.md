@@ -95,29 +95,24 @@ Tant que la vérification Google et l'audit ne sont pas obtenus, un **mode envoi
 
 Réutiliser `message` (canal `EMAIL`, champs `subject`, `from_address`, `to_address`, `html_content`, `text_content`, `attachments_json`, `provider_message_id`). À ajouter : `thread_id` de l'éditeur, `connection_id`, `cc`, liste des dossiers rattachés (table `message_dossier` si un e-mail touche plusieurs dossiers), `capture_address` par agence pour le mode envoi seul, `integration_private_sender` (adresses et domaines privés par membre).
 
-**Codé au lot 1 (V263), avec la table de liaison (D-MEL-06, décidé par Adel le 2026-12-29) :**
+**Codé au lot 1 (V263), avec la table de liaison (D-MEL-06) et la colonne `dossier_id` facultative (D-MEL-10), décidés par Adel le 2026-12-29 :**
 
 - Une seule ligne `message` par e-mail dans l'agence, de clé `mail_key` (Message-ID, sinon l'identifiant de l'éditeur ; `uk_message_mail_key (org_id, mail_key)`). Un e-mail reçu par deux membres n'est donc gardé qu'une fois.
-- `message_dossier (org_id, message_id, dossier_id, attached_by)` : un rang par dossier où l'e-mail est rattaché, le premier compris ; `uk_message_dossier (message_id, dossier_id)` ; suppression en cascade avec la ligne `message` et avec le dossier. `attached_by` : membre qui l'a rattaché à la main (EX-MEL-006), vide pour la synchronisation.
-- `message.dossier_id`, que la colonne exige, garde le premier dossier rattaché ; `message.contact_id` suit la personne de ce premier dossier.
+- Les dossiers d'un e-mail sont seulement dans `message_dossier (org_id, message_id, dossier_id, attached_by)` : un rang par dossier ; `uk_message_dossier (message_id, dossier_id)`. `attached_by` : membre qui l'a rattaché à la main (EX-MEL-006), vide pour la synchronisation.
+- `message.dossier_id` devient facultative et reste vide pour ces e-mails (`ck_message_dossier_or_mail` : un message sans dossier est forcément un e-mail de boîte reliée). WhatsApp, SMS et les autres messages gardent leur dossier, sans changement.
 - Colonnes ajoutées à `message` : `connection_id` (boîte qui l'a lu en premier, vide une fois la connexion effacée), `thread_id`, `mail_key`, `cc_address` ; `to_address` passe à 2 000 caractères.
 - `html_content` n'est pas rempli : seul le texte est gardé et affiché (§ 11), le HTML est ramené à du texte à la lecture.
 - `integration_private_sender (org_id, user_id, address)` : adresse complète ou domaine, en minuscules.
 - `mail_dossier_removal (org_id, dossier_id, mail_key)` : e-mail retiré d'un dossier par un membre ; seule la clé est gardée.
 
-Ce que la table change pour les règles existantes :
+Ce que cela donne :
 
-- **Archivage** : un dossier archivé ne montre plus ses e-mails ; ils restent lisibles dans les autres dossiers où ils sont rattachés, même si le dossier archivé était leur premier.
-- **« Mes dossiers »** : les droits sont vérifiés sur le dossier ouvert, pas sur le premier dossier de l'e-mail.
-- **« Tous les canaux » et chronologie** : la page du dossier y met les e-mails lus par leurs rattachements. La liste générale `GET /api/v1/messages?dossierId=` ne montre un e-mail que dans son premier dossier.
-
-Points que la spec laisse ouverts, codés ainsi en attendant (D-MEL-09) :
-
-1. `message.dossier_id` = premier dossier, et `message_dossier` contient aussi ce premier dossier.
-2. Retirer l'e-mail de son premier dossier : le plus ancien des autres rattachements devient son premier dossier ; retiré du dernier, la ligne `message` est effacée.
-3. « Les effacer aussi » à la déconnexion efface les e-mails que cette boîte a lus en premier, même si un collègue les avait reçus aussi.
-4. Décidé par Adel le 2026-12-29 : « supprission des dossiers ne supprime aucun mail de la boite ni les messages ». Aucun écran n'efface un dossier pour de bon ; dans la base (PostgreSQL, `V264__Dossier_delete_keeps_emails.sql`), avant l'effacement d'un dossier, chaque e-mail dont il est le premier dossier passe au plus ancien de ses autres dossiers, et un e-mail qui n'a pas d'autre dossier empêche l'effacement (`DOSSIER_HAS_EMAILS`), puisque `message.dossier_id` est obligatoire. Rien n'est jamais effacé dans la boîte du membre (R-MEL-03).
-- `capture_address` viendra au lot 2 avec le mode envoi seul.
+- **Effacer un dossier** (aucun écran ne le fait, il est archivé) n'efface que ses rattachements ; l'e-mail reste, dans ses autres dossiers ou sans dossier (règle d'Adel du 2026-12-29 : « supprission des dossiers ne supprime aucun mail de la boite ni les messages »). Rien n'est jamais effacé dans la boîte du membre (R-MEL-03).
+- **Archivage** : un dossier archivé ne montre plus ses e-mails ; ils restent lisibles dans les autres dossiers où ils sont rattachés.
+- **« Mes dossiers »** : les droits sont ceux du dossier ouvert.
+- **« Tous les canaux » et chronologie** : la page du dossier y met les e-mails lus par leurs rattachements. La liste générale `GET /api/v1/messages` ne les montre plus, et un e-mail ne se lit ni ne s'efface par son seul identifiant (`/api/v1/messages/{id}` répond 404).
+- **Retirer un e-mail d'un dossier** n'enlève que ce rattachement ; retiré de son dernier dossier, il n'est plus gardé et sa ligne est effacée (R-MEL-01 ; question posée à Adel, D-MEL-09).
+- **« Les effacer aussi » à la déconnexion** efface les e-mails que cette boîte a lus en premier, avec leurs rattachements, même si un collègue les avait reçus aussi (D-MEL-09).
 
 ## 7. Rôles et droits
 
@@ -187,7 +182,8 @@ Part des agents reliés ; e-mails rattachés par dossier actif ; part des e-mail
 | D-MEL-05 | Auditeur CASA et budget | À choisir | — | Adel |
 | D-MEL-06 | Une ligne `message` par dossier touché, ou une table `message_dossier` (§ 6) ? | Table de liaison `message_dossier` | 2026-12-29 | Adel |
 | D-MEL-07 | Une adresse ajoutée aux adresses privées retire-t-elle les e-mails déjà rattachés ? | Proposition : non, elle vaut pour la suite ; le membre retire à la main ceux qu'il veut (codé ainsi) | — | À décider |
-| D-MEL-09 | Détails de la table de liaison que la spec laisse ouverts (§ 6, points 1 à 4) | Point 4 décidé (effacer un dossier n'efface ni e-mail ni message) ; points 1 à 3 codés comme décrit au § 6, à confirmer | 2026-12-29 (point 4) | Adel (point 4) |
+| D-MEL-09 | Détails de la table de liaison : retrait du dernier dossier, « Les effacer aussi », effacement d'un dossier (§ 6) | Effacement d'un dossier : n'efface aucun e-mail (Adel). Retrait du dernier dossier (ligne effacée) et « Les effacer aussi » (e-mails lus en premier par la boîte) : codés ainsi, à confirmer | 2026-12-29 (effacement) | Adel (effacement) |
+| D-MEL-10 | `message.dossier_id` obligatoire avec un « premier dossier », ou facultative pour les e-mails ? | Colonne facultative, dossiers des e-mails dans `message_dossier` seulement | 2026-12-29 | Adel |
 | D-MEL-08 | Lot 2 : à l'envoi depuis un dossier, l'agent peut-il écrire à une adresse qui n'est pas celle d'un contact du dossier ? | À décider avant le lot 2 | — | À décider |
 
 ## 15. Découpage en lots

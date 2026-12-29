@@ -511,13 +511,23 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         assertThat(reply.get("to").get(0).asText()).isEqualTo(CLIENT);
         assertThat(list.get(2).get("from").asText()).isEqualTo(CLIENT);
         assertThat(list.get(2).get("text").asText()).isEqualTo("Bonjour, samedi 10 h ?");
-        // Le fil « Tous les canaux » montre l'objet puis le début.
+        // Un e-mail n'a pas de dossier propre (message.dossier_id vide) : il se lit par ses
+        // rattachements, jamais par la liste générale des messages ni par son identifiant seul.
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM message WHERE org_id = ? AND mail_key IS NOT NULL"
+                                        + " AND dossier_id IS NOT NULL",
+                                Integer.class,
+                                ORG))
+                .isZero();
         agent(
                         get("/api/v1/messages")
                                 .param("dossierId", d.getId().toString())
                                 .param("channel", "EMAIL"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(3));
+                .andExpect(jsonPath("$.content.length()").value(0));
+        agent(get("/api/v1/messages/" + list.get(0).get("id").asLong()))
+                .andExpect(status().isNotFound());
 
         agent(get("/api/v1/integrations/mail/mailboxes"))
                 .andExpect(jsonPath("$[0].connectionId").value(connection))
@@ -645,32 +655,24 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         assertThat(emails(buy.getId())).isEqualTo(2);
         assertThat(rows("<c2@mail.test>")).isEqualTo(1);
 
-        // Le premier dossier archivé, l'e-mail reste lisible dans l'autre.
-        Long home =
-                jdbc.queryForObject(
-                        "SELECT dossier_id FROM message WHERE mail_key = '<c1@mail.test>'",
-                        Long.class);
-        Long other = home.equals(buy.getId()) ? rent.getId() : buy.getId();
-        jdbc.update("UPDATE dossier SET archived_at = CURRENT_TIMESTAMP WHERE id = ?", home);
+        // Un dossier archivé, l'e-mail reste lisible dans l'autre.
+        jdbc.update("UPDATE dossier SET archived_at = CURRENT_TIMESTAMP WHERE id = ?", buy.getId());
         em.clear();
-        assertThat(list(other).findValuesAsText("subject")).contains("Mes recherches");
-        jdbc.update("UPDATE dossier SET archived_at = NULL WHERE id = ?", home);
+        agent(get("/api/v1/dossiers/" + buy.getId() + "/emails")).andExpect(status().isNotFound());
+        assertThat(list(rent.getId()).findValuesAsText("subject")).contains("Mes recherches");
+        jdbc.update("UPDATE dossier SET archived_at = NULL WHERE id = ?", buy.getId());
         em.clear();
 
-        // Retiré de son premier dossier, il reste dans l'autre, qui devient son premier.
+        // Retiré d'un dossier, il reste dans l'autre ; retiré du dernier, il n'est plus gardé.
         long id =
                 jdbc.queryForObject(
                         "SELECT id FROM message WHERE mail_key = '<c1@mail.test>'", Long.class);
-        agent(delete("/api/v1/emails/" + id + "/dossiers/" + home))
+        agent(delete("/api/v1/emails/" + id + "/dossiers/" + buy.getId()))
                 .andExpect(status().isNoContent());
         assertThat(rows("<c1@mail.test>")).isEqualTo(1);
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT dossier_id FROM message WHERE id = ?", Long.class, id))
-                .isEqualTo(other);
-        assertThat(list(home).findValuesAsText("subject")).doesNotContain("Mes recherches");
-        // Retiré du dernier, la ligne message part.
-        agent(delete("/api/v1/emails/" + id + "/dossiers/" + other))
+        assertThat(list(buy.getId()).findValuesAsText("subject")).doesNotContain("Mes recherches");
+        assertThat(list(rent.getId()).findValuesAsText("subject")).contains("Mes recherches");
+        agent(delete("/api/v1/emails/" + id + "/dossiers/" + rent.getId()))
                 .andExpect(status().isNoContent());
         assertThat(rows("<c1@mail.test>")).isZero();
     }
@@ -844,11 +846,8 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
 
     @Test
     void deletingADossierKeepsItsEmails() throws Exception {
-        // Règle d'Adel du 2026-12-29 (V264, PostgreSQL) : effacer un dossier n'efface aucun e-mail.
-        String product =
-                jdbc.execute((java.sql.Connection c) -> c.getMetaData().getDatabaseProductName());
-        org.junit.jupiter.api.Assumptions.assumeTrue(
-                product != null && product.toLowerCase().contains("postgres"));
+        // Règle d'Adel du 2026-12-29 : effacer un dossier n'efface aucun e-mail, seulement ses
+        // rattachements (la colonne message.dossier_id est vide pour les e-mails).
         Dossier first = dossier("Salma achat", CLIENT, AGENT);
         Dossier second = dossier("Salma location", CLIENT, AGENT);
         mail("x1", "tx", CLIENT, OWN, "Deux dossiers", "Texte", Duration.ofDays(1), "INBOX");
@@ -856,30 +855,25 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         long id =
                 jdbc.queryForObject(
                         "SELECT id FROM message WHERE mail_key = '<x1@mail.test>'", Long.class);
-        Long home =
-                jdbc.queryForObject("SELECT dossier_id FROM message WHERE id = ?", Long.class, id);
-        Long other = home.equals(first.getId()) ? second.getId() : first.getId();
 
         em.flush();
-        jdbc.update("DELETE FROM dossier WHERE id = ?", home);
+        jdbc.update("DELETE FROM dossier WHERE id = ?", first.getId());
         em.clear();
-        // L'e-mail passe à son autre dossier, et y reste lisible.
-        assertThat(
-                        jdbc.queryForObject(
-                                "SELECT dossier_id FROM message WHERE id = ?", Long.class, id))
-                .isEqualTo(other);
-        assertThat(list(other).findValuesAsText("subject")).contains("Deux dossiers");
+        assertThat(rows("<x1@mail.test>")).isEqualTo(1);
+        assertThat(list(second.getId()).findValuesAsText("subject")).contains("Deux dossiers");
 
-        // Son dernier dossier ne peut pas être effacé : l'e-mail resterait sans dossier. Point de
-        // reprise : PostgreSQL abandonne sinon la transaction du test après l'erreur.
-        jdbc.execute("SAVEPOINT before_delete");
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> jdbc.update("DELETE FROM dossier WHERE id = ?", other))
-                .hasMessageContaining("DOSSIER_HAS_EMAILS");
-        jdbc.execute("ROLLBACK TO SAVEPOINT before_delete");
+        // Son dernier dossier effacé, l'e-mail reste aussi, sans rattachement.
+        jdbc.update("DELETE FROM dossier WHERE id = ?", second.getId());
+        em.clear();
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM message WHERE id = ?", Integer.class, id))
                 .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM message_dossier WHERE message_id = ?",
+                                Integer.class,
+                                id))
+                .isZero();
     }
 }

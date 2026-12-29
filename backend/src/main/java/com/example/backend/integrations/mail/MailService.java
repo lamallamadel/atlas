@@ -1,6 +1,5 @@
 package com.example.backend.integrations.mail;
 
-import com.example.backend.deals.DealConversionService;
 import com.example.backend.entity.Dossier;
 import com.example.backend.integrations.connections.ConnectionStatus;
 import com.example.backend.integrations.connections.IntegrationAccess;
@@ -89,7 +88,6 @@ public class MailService {
     private final DossierRepository dossiers;
     private final MessageRepository messages;
     private final JdbcTemplate jdbc;
-    private final DealConversionService deals;
 
     public MailService(
             IntegrationConnectionRepository connections,
@@ -99,8 +97,7 @@ public class MailService {
             MailPrivateSenders privateSenders,
             DossierRepository dossiers,
             MessageRepository messages,
-            JdbcTemplate jdbc,
-            DealConversionService deals) {
+            JdbcTemplate jdbc) {
         this.connections = connections;
         this.tokens = tokens;
         this.access = access;
@@ -109,7 +106,6 @@ public class MailService {
         this.dossiers = dossiers;
         this.messages = messages;
         this.jdbc = jdbc;
-        this.deals = deals;
     }
 
     // ── e-mails d'un dossier ─────────────────────────────────────────────────
@@ -192,9 +188,8 @@ public class MailService {
     }
 
     /**
-     * Retire l'e-mail du dossier ; la synchronisation ne l'y remettra pas. S'il était rattaché
-     * ailleurs, il y reste, et son premier dossier passe au plus ancien de ceux-là ; sinon la ligne
-     * message est effacée.
+     * Retire l'e-mail du dossier ; la synchronisation ne l'y remettra pas. Il reste dans ses autres
+     * dossiers ; retiré du dernier, il n'est plus gardé (R-MEL-01) et sa ligne est effacée.
      */
     @Transactional
     public void remove(Long messageId, Long dossierId) {
@@ -202,10 +197,10 @@ public class MailService {
         String org = d.getOrgId();
         List<Map<String, Object>> rows =
                 jdbc.queryForList(
-                        "SELECT m.mail_key, m.dossier_id, m.connection_id, md.attached_by FROM"
-                                + " message_dossier md JOIN message m ON m.id = md.message_id WHERE"
-                                + " md.org_id = ? AND md.dossier_id = ? AND m.id = ? AND m.org_id ="
-                                + " ? AND m.channel = 'EMAIL'",
+                        "SELECT m.mail_key, m.connection_id, md.attached_by FROM message_dossier md"
+                                + " JOIN message m ON m.id = md.message_id WHERE md.org_id = ? AND"
+                                + " md.dossier_id = ? AND m.id = ? AND m.org_id = ? AND m.channel ="
+                                + " 'EMAIL'",
                         org,
                         d.getId(),
                         messageId,
@@ -231,28 +226,17 @@ public class MailService {
                 org,
                 messageId,
                 d.getId());
-        Long home = ((Number) row.get("dossier_id")).longValue();
-        if (home.equals(d.getId())) {
-            List<Long> others =
-                    jdbc.queryForList(
-                            "SELECT dossier_id FROM message_dossier WHERE org_id = ? AND message_id"
-                                    + " = ? ORDER BY id",
-                            Long.class,
-                            org,
-                            messageId);
-            if (others.isEmpty()) {
-                jdbc.update("DELETE FROM message WHERE id = ? AND org_id = ?", messageId, org);
-            } else {
-                Long next = others.get(0);
-                Long person = dossiers.findById(next).map(deals::personOf).orElse(null);
-                jdbc.update(
-                        "UPDATE message SET dossier_id = ?, contact_id = ? WHERE id = ? AND org_id"
-                                + " = ?",
-                        next,
-                        person,
-                        messageId,
-                        org);
-            }
+        Integer left =
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM message_dossier WHERE org_id = ? AND message_id = ?",
+                        Integer.class,
+                        org,
+                        messageId);
+        if (left == null || left == 0) {
+            jdbc.update(
+                    "DELETE FROM message WHERE id = ? AND org_id = ? AND dossier_id IS NULL",
+                    messageId,
+                    org);
         }
         if (!sync.removed(org, d.getId(), key)) {
             jdbc.update(

@@ -4,7 +4,9 @@
 
 -- Un e-mail est une seule ligne message par agence (clé mail_key : Message-ID de l'e-mail, ou
 -- identifiant de l'éditeur à défaut) ; les dossiers où il est rattaché sont dans message_dossier
--- (EX-MEL-004). message.dossier_id garde le premier dossier rattaché, que la colonne exige.
+-- seulement (EX-MEL-004, choix d'Adel du 2026-12-29). message.dossier_id devient facultative et
+-- reste vide pour ces e-mails ; WhatsApp, SMS et les autres messages gardent leur dossier.
+-- Effacer un dossier n'efface que ses rattachements : l'e-mail reste.
 -- connection_id : boîte qui l'a lu en premier ; vide une fois cette connexion effacée.
 -- thread_id : conversation chez l'éditeur (threadId Gmail, conversationId Outlook), propre à la
 -- boîte : une conversation suit les dossiers où elle a été rattachée (R-MEL-04).
@@ -13,12 +15,15 @@ ALTER TABLE message ADD COLUMN thread_id VARCHAR(255);
 ALTER TABLE message ADD COLUMN mail_key VARCHAR(512);
 ALTER TABLE message ADD COLUMN cc_address VARCHAR(2000);
 ALTER TABLE message ALTER COLUMN to_address TYPE VARCHAR(2000);
+ALTER TABLE message ALTER COLUMN dossier_id DROP NOT NULL;
+ALTER TABLE message ADD CONSTRAINT ck_message_dossier_or_mail
+    CHECK (dossier_id IS NOT NULL OR mail_key IS NOT NULL);
 ALTER TABLE message ADD CONSTRAINT fk_message_mail_connection FOREIGN KEY (connection_id)
     REFERENCES integration_connection (id) ON DELETE SET NULL;
 ALTER TABLE message ADD CONSTRAINT uk_message_mail_key UNIQUE (org_id, mail_key);
 CREATE INDEX idx_message_mail_thread ON message (org_id, connection_id, thread_id);
 
--- Dossiers où un e-mail est rattaché, le premier compris. attached_by : membre qui l'a rattaché à
+-- Dossiers où un e-mail est rattaché. attached_by : membre qui l'a rattaché à
 -- la main (EX-MEL-006) ; vide pour un rattachement fait par la synchronisation.
 CREATE TABLE message_dossier (
     id BIGSERIAL PRIMARY KEY,

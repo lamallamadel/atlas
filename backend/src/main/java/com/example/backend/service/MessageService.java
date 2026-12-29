@@ -86,7 +86,8 @@ public class MessageService {
                                         new EntityNotFoundException(
                                                 "Message not found with id: " + id));
 
-        if (!orgId.equals(message.getOrgId())) {
+        // Un e-mail d'une boîte reliée (SF-17) se lit par ses dossiers, avec leurs droits.
+        if (!orgId.equals(message.getOrgId()) || message.getDossier() == null) {
             throw new EntityNotFoundException("Message not found with id: " + id);
         }
 
@@ -158,7 +159,8 @@ public class MessageService {
                                         new EntityNotFoundException(
                                                 "Message not found with id: " + id));
 
-        if (!orgId.equals(message.getOrgId())) {
+        // Un e-mail d'une boîte reliée (SF-17) se retire de ses dossiers, pas d'ici.
+        if (!orgId.equals(message.getOrgId()) || message.getDossier() == null) {
             throw new EntityNotFoundException("Message not found with id: " + id);
         }
 

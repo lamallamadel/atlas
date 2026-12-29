@@ -27,8 +27,12 @@ public class MessageEntity extends BaseEntity {
     @Column(name = "id", updatable = false, nullable = false)
     private Long id;
 
+    /**
+     * Dossier du message. Vide pour un e-mail lu dans une boîte reliée (SF-17) : ses dossiers sont
+     * dans {@code message_dossier} seulement.
+     */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "dossier_id", nullable = false)
+    @JoinColumn(name = "dossier_id")
     private Dossier dossier;
 
     /**

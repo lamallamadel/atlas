@@ -417,10 +417,10 @@ public class MailSyncService implements IntegrationCloseHook {
     }
 
     /**
-     * Rattache l'e-mail à ces dossiers : une seule ligne message par e-mail dans l'agence (le
-     * premier dossier en est le {@code dossier_id}), une ligne message_dossier par dossier. Le
-     * contenu n'est demandé à l'éditeur que si l'e-mail n'est pas encore gardé. Renvoie les
-     * dossiers où il vient d'être rattaché.
+     * Rattache l'e-mail à ces dossiers : une seule ligne message par e-mail dans l'agence, sans
+     * dossier ({@code dossier_id} vide), et une ligne message_dossier par dossier. Le contenu n'est
+     * demandé à l'éditeur que si l'e-mail n'est pas encore gardé. Renvoie les dossiers où il vient
+     * d'être rattaché.
      */
     List<Long> attach(
             IntegrationConnection c,
@@ -445,7 +445,7 @@ public class MailSyncService implements IntegrationCloseHook {
             if (body.isEmpty()) {
                 return List.of();
             }
-            messageId = save(c, ctx, h, body.get(), targets.get(0)).getId();
+            messageId = save(c, ctx, h, body.get()).getId();
             messages.flush();
         }
         List<Long> done = new ArrayList<>();
@@ -464,15 +464,9 @@ public class MailSyncService implements IntegrationCloseHook {
     }
 
     private MessageEntity save(
-            IntegrationConnection c,
-            Context ctx,
-            MailConnector.Header h,
-            MailConnector.Body body,
-            Long dossierId) {
-        Dossier dossier = dossiers.getReferenceById(dossierId);
+            IntegrationConnection c, Context ctx, MailConnector.Header h, MailConnector.Body body) {
         MessageEntity m = new MessageEntity();
         m.setOrgId(ctx.orgId());
-        m.setDossier(dossier);
         m.setChannel(MessageChannel.EMAIL);
         m.setDirection(outbound(ctx, h) ? MessageDirection.OUTBOUND : MessageDirection.INBOUND);
         m.setTimestamp(LocalDateTime.ofInstant(h.at(), ZoneId.systemDefault()));
