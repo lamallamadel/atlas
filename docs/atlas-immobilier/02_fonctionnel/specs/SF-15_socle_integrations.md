@@ -1,7 +1,7 @@
 # SF-15 Socle des intégrations : chaque membre relie ses propres outils depuis un seul écran
 
 > **Type** : TO-BE (s'appuie sur la connexion d'agenda existante, AS-IS)  
-> **Statut** : Brouillon. Périmètre et calendrier décidés par Adel le 2026-12-15 (CH-016) ; les règles de cette spec sont des propositions à valider (section 14).  
+> **Statut** : Brouillon. Périmètre et calendrier décidés par Adel le 2026-12-15 (CH-016) ; les quatre propositions de la section 14 validées par Adel le 2026-12-29.  
 > **Source de vérité** : Oui (connexions, jetons, états, écran Paramètres → Intégrations, règles communes à toutes les intégrations des utilisateurs)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-29, sur la branche `feat/sf15-socle-integrations` (partie de `master` au commit `57e7025`) : 14 exigences faites sur 17, les 3 partielles se terminent avec les applications (SF-17, SF-19)  
@@ -265,7 +265,7 @@ Chaque carte montre : le logo de l'application, une phrase sur ce qu'elle fait d
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
 | D-INT-01 | Applications des vagues A, B et C, lecture complète de Gmail, Notion et Slack faits d'office | Décidé (plan des intégrations) | 2026-12-15 | Adel |
-| D-INT-02 | Les intégrations sont-elles incluses dans tous les paliers, ou certaines réservées au palier Réseau ? | Proposition : toutes incluses dans tous les paliers, comme les autres fonctions ; `addon.integrations` actif par défaut | — | À décider |
-| D-INT-03 | Délai avant qu'une connexion « À reconnecter » soit effacée | Proposition : 30 jours (R-INT-06) | — | À décider |
-| D-INT-04 | Choix par défaut à la déconnexion | Proposition : garder ce qui est rattaché (EX-INT-010) | — | À décider |
-| D-INT-05 | Le manager peut-il voir l'état des connexions des membres ? | Proposition : oui, sans le contenu | — | À décider |
+| D-INT-02 | Les intégrations sont-elles incluses dans tous les paliers, ou certaines réservées au palier Réseau ? | Toutes incluses dans tous les paliers, comme les autres fonctions ; `addon.integrations` actif par défaut (déjà le cas dans le code) | 2026-12-29 | Adel |
+| D-INT-03 | Délai avant qu'une connexion « À reconnecter » soit effacée | 30 jours (R-INT-06, déjà le cas dans le code) | 2026-12-29 | Adel |
+| D-INT-04 | Choix par défaut à la déconnexion | Garder ce qui est rattaché ; le membre peut cocher « Les effacer aussi » (EX-INT-010, déjà le cas dans le code) | 2026-12-29 | Adel |
+| D-INT-05 | Le manager peut-il voir l'état des connexions des membres ? | Oui, sans le compte relié ni le contenu (EX-INT-013, déjà le cas dans le code) | 2026-12-29 | Adel |
