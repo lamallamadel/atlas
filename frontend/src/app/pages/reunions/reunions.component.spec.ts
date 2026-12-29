@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { DsDialogService } from '../../design-system';
+import { AgencyAccessService } from '../../services/agency-access.service';
 import { AuthService } from '../../services/auth.service';
 import { FeatureService } from '../../services/feature.service';
 import { AbsenceDialogComponent } from './absence-dialog.component';
@@ -159,6 +160,17 @@ describe('ReunionsComponent', () => {
     open('a-venir', 'AGENT', false);
     expect(text()).toContain('Atlas Meeting n’est pas activé');
     expect(button('Planifier')).toBeUndefined();
+  });
+
+  it('agence en lecture seule : le code d’accès est bloqué comme les autres boutons', () => {
+    open();
+    list().flush(page([], { videoReady: true }));
+    TestBed.inject(AgencyAccessService).markReadOnly({ hasRole: () => false });
+    f.detectChanges();
+    const code = [...el().querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Rejoindre avec un code')!;
+    expect(code.getAttribute('aria-disabled')).toBe('true');
+    code.click();
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('visio prête : rejoindre, entrer un code, réunion instantanée sans doublon', () => {

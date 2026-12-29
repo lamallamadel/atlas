@@ -42,6 +42,8 @@ const CLOSED: Partial<Record<CallClosed, { title: string; text: string }>> = {
 /** La présence arrive par la visio quelques secondes après l'entrée ; sans elle on ne peut pas noter. */
 const PRESENCE_EVERY = 2000;
 const PRESENCE_TRIES = 8;
+/** Ensuite plus lentement : Atlas répare une présence perdue toutes les 5 minutes. */
+const PRESENCE_SLOW = 30_000;
 
 /** La salle : hors du menu de l'application, toujours sombre. Partir de l'écran, c'est quitter. */
 @Component({
@@ -54,8 +56,7 @@ const PRESENCE_TRIES = 8;
   template: `
     @if (closed(); as c) {
       <main class="mo-closed" data-theme="dark">
-        <h1>{{ c.title }}</h1>
-        <p>{{ c.text }}</p>
+        <div role="alert" class="mo-why"><h1>{{ c.title }}</h1><p>{{ c.text }}</p></div>
         <ds-button variant="copper" (dsClick)="back()">Revenir à l’entrée</ds-button>
       </main>
     } @else if (entered) {
@@ -94,7 +95,8 @@ const PRESENCE_TRIES = 8;
           }
 
           <aside slot="panel" class="mo-panel" aria-label="Suivi de la réunion">
-            @if (panel()) { <app-meeting-panel [view]="view()" [(tab)]="tab" [unread]="unread()" (changed)="change($event)" (stale)="again.next()"></app-meeting-panel> }
+            <!-- Toujours là, caché par la salle : ce qui est écrit ne se perd pas en fermant le panneau. -->
+            <app-meeting-panel [view]="view()" [failed]="failed()" [(tab)]="tab" [unread]="unread()" (changed)="change($event)" (saved)="again.next()" (stale)="again.next()"></app-meeting-panel>
           </aside>
 
           <ds-call-control slot="controls" [icon]="me()?.micOn ? 'mic' : 'mic-off'" label="Micro" [pressed]="!!me()?.micOn" [tone]="me()?.micOn ? 'default' : 'off'" [disabled]="!ready()" (dsClick)="call.setMic(!me()?.micOn)"></ds-call-control>
@@ -123,6 +125,7 @@ const PRESENCE_TRIES = 8;
     .mo-video--me { transform: scaleX(-1); }
     .mo-panel { min-height: 0; height: 100%; }
     .mo-closed { display: grid; place-content: center; justify-items: center; gap: var(--ds-space-4); min-height: 100vh; padding: var(--ds-space-6); box-sizing: border-box; text-align: center; background: var(--ds-bg); color: var(--ds-text); }
+    .mo-why { display: grid; gap: var(--ds-space-4); }
     .mo-closed h1 { margin: 0; font-family: var(--ds-font-display); font-size: 24px; font-weight: 500; color: var(--ds-text); }
   `],
 })
@@ -138,6 +141,8 @@ export class MeetingRoomComponent {
   readonly view = signal<MeetingView | null>(null);
   readonly panel = signal(window.innerWidth >= 1024);
   readonly tab = signal<MeetingPanelTab>('suivi');
+  /** Suivi jamais lu, et la dernière lecture a échoué. */
+  readonly failed = signal(false);
   readonly refusal = signal<string | null>(null);
   /** « Terminer pour tous » est parti : la page suivante est le compte rendu. */
   readonly ending = signal(false);
@@ -151,7 +156,10 @@ export class MeetingRoomComponent {
   readonly ready = computed(() => this.call.state() === 'connected');
   readonly sharing = computed(() => !!this.myId() && this.call.sharedBy() === this.myId());
   readonly staged = computed(() => this.call.sharedBy() !== null || this.call.presented() !== null);
-  readonly closed = computed(() => CLOSED[this.call.closedReason() ?? 'left'] ?? null);
+  readonly closed = computed(() => {
+    const why = this.call.closedReason();
+    return (why && CLOSED[why]) ?? null;
+  });
   readonly hands = computed(() => {
     const up = this.call.people().filter((p) => p.handRaised);
     const others = up.filter((p) => !p.me).map((p) => p.name);
@@ -193,7 +201,7 @@ export class MeetingRoomComponent {
       },
     }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => {
       // Quelqu'un a pu commencer pendant la question.
-      if (!this.taken()) void this.call.shareScreen(true);
+      if (!this.taken()) void this.call.shareScreen(true).then((shared) => { if (!shared) this.taken(); });
     });
   }
 
@@ -241,23 +249,28 @@ export class MeetingRoomComponent {
     this.destroyed.onDestroy(() => clearTimeout(timer));
     this.again.pipe(
       switchMap(() => this.api.get(this.id).pipe(catchError(() => {
+        this.failed.set(true);
         later();
         return EMPTY;
       }))),
       takeUntilDestroyed(),
     ).subscribe((v) => {
       this.view.set(v);
+      this.failed.set(false);
       this.call.rename(v.participants);
-      if (!v.canNote) later();
+      clearTimeout(timer);
+      if (v.canNote) tries = 0;
+      else later();
     });
     const later = () => {
       clearTimeout(timer);
-      if (tries++ < PRESENCE_TRIES) timer = setTimeout(() => this.again.next(), PRESENCE_EVERY);
+      if (untracked(this.call.closedReason)) return;
+      timer = setTimeout(() => this.again.next(), tries++ < PRESENCE_TRIES ? PRESENCE_EVERY : PRESENCE_SLOW);
     };
   }
 
   private reactions(): void {
-    const from = { notes: this.call.notesChanged(), muted: this.call.mutedByOther() };
+    const from = { notes: this.call.notesChanged(), muted: this.call.mutedByOther(), displaced: this.call.displaced() };
     let connected = false;
     effect(() => {
       const notes = this.call.notesChanged();
@@ -281,6 +294,13 @@ export class MeetingRoomComponent {
       if (muted === from.muted) return;
       from.muted = muted;
       this.toasts.info('Votre micro a été coupé. Vous pouvez le rouvrir.');
+    });
+    // Deux partages au même instant : le mien s'est arrêté, on dit pour qui.
+    effect(() => {
+      const displaced = this.call.displaced();
+      if (displaced === from.displaced) return;
+      from.displaced = displaced;
+      untracked(() => this.taken());
     });
     let announced = 0;
     effect(() => {

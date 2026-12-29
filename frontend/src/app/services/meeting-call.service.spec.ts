@@ -65,7 +65,7 @@ describe('MeetingCallService', () => {
     const room = await connect({ mic: true, camera: false });
     expect(room.connect).toHaveBeenCalledWith('wss://visio.test', 'jeton');
     expect(room.localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(true);
-    expect(room.localParticipant.setCameraEnabled).not.toHaveBeenCalled();
+    expect(room.localParticipant.createTracks).not.toHaveBeenCalled();
     expect(call.state()).toBe('connected');
     Object.assign(room.join('p2'), { name: 'Pirate' });
     room.join('intrus');
@@ -82,7 +82,7 @@ describe('MeetingCallService', () => {
     await connect({ mic: true, camera: true });
     expect(call.state()).toBe('connected');
     expect(call.deviceProblem()).toBe('denied');
-    expect(FakeRoom.last.localParticipant.setCameraEnabled).toHaveBeenCalledWith(true);
+    expect(FakeRoom.last.localParticipant.createTracks).toHaveBeenCalledWith({ video: true });
   });
 
   it('parole, micro, caméra et main suivent la salle', async () => {
@@ -141,7 +141,7 @@ describe('MeetingCallService', () => {
     expect(call.busyWith()).toBe('Omar Bennani');
     expect(await call.shareScreen(true)).toBe(false);
     expect(await call.present('ANNONCE', 12)).toBe(false);
-    expect(room.localParticipant.setScreenShareEnabled).not.toHaveBeenCalled();
+    expect(room.localParticipant.createScreenTracks).not.toHaveBeenCalled();
     omar.isScreenShareEnabled = false;
     room.emit('trackUnpublished');
     expect(await call.shareScreen(true)).toBe(true);
@@ -161,11 +161,59 @@ describe('MeetingCallService', () => {
     expect(room.localParticipant.setScreenShareEnabled).toHaveBeenLastCalledWith(false);
     expect(call.presented()?.by).toBe(2);
     expect(call.sharedBy()).toBeNull();
+    expect(call.displaced()).toBe(1);
+  });
+
+  it('écran choisi après que quelqu’un d’autre a commencé : rendu, et l’autre partage reste', async () => {
+    const room = await connect();
+    let choose!: (t: FakeTrack[]) => void;
+    room.localParticipant.createScreenTracks.mockReturnValueOnce(new Promise((r) => (choose = r)));
+    const asked = call.shareScreen(true);
+    const omar = room.join('p2');
+    omar.isScreenShareEnabled = true;
+    room.emit('trackPublished');
+    const screen = new FakeTrack('video', 'screen_share');
+    choose([screen]);
+    expect(await asked).toBe(false);
+    expect(screen.stop).toHaveBeenCalled();
+    expect(room.localParticipant.publishTrack).not.toHaveBeenCalled();
+    expect(call.sharedBy()).toBe(2);
+  });
+
+  it.each(['camera', 'screen'] as const)('%s accordé après le départ : rendu aussitôt, jamais envoyé', async (what) => {
+    const room = await connect();
+    let grant!: (t: FakeTrack[]) => void;
+    const asks = what === 'camera' ? room.localParticipant.createTracks : room.localParticipant.createScreenTracks;
+    asks.mockReturnValueOnce(new Promise((r) => (grant = r)));
+    const asked = what === 'camera' ? call.setCamera(true) : call.shareScreen(true);
+    await flush();
+    room.emit('disconnected', 5);
+    const track = new FakeTrack('video', what);
+    grant([track]);
+    await asked;
+    expect(track.stop).toHaveBeenCalled();
+    expect(room.localParticipant.publishTrack).not.toHaveBeenCalled();
+  });
+
+  it('quitter arrête tout ce qui était capté, même si la visio l’a perdu de vue', async () => {
+    const room = await connect({ mic: true, camera: true });
+    const mic = new FakeTrack('audio', 'microphone');
+    room.emit('localTrackPublished', { track: mic });
+    await call.shareScreen(true);
+    const { camera, screen_share: screen } = room.localParticipant.tracks;
+    call.leave();
+    [mic, camera.track, screen.track].forEach((t) => expect(t.stop).toHaveBeenCalled());
+  });
+
+  it('deux clics sur Caméra pendant la question du navigateur : une seule demande', async () => {
+    const room = await connect();
+    await Promise.all([call.setCamera(true), call.setCamera(true)]);
+    expect(room.localParticipant.createTracks).toHaveBeenCalledTimes(1);
   });
 
   it('fenêtre du partage fermée sans choisir : rien ne se passe', async () => {
     const room = await connect();
-    room.localParticipant.setScreenShareEnabled.mockRejectedValueOnce(new DOMException('x', 'NotAllowedError'));
+    room.localParticipant.createScreenTracks.mockRejectedValueOnce(new DOMException('x', 'NotAllowedError'));
     expect(await call.shareScreen(true)).toBe(false);
     expect(call.deviceProblem()).toBeNull();
     expect(call.sharedBy()).toBeNull();
@@ -186,6 +234,14 @@ describe('MeetingCallService', () => {
     room.receive('chat', 'inconnu', new FakePerson('x'));
     expect(call.chat().map((l) => [l.name, l.mine, l.text.length])).toEqual([['Moi', true, 7], ['Omar Bennani', false, 1000]]);
     expect(http).not.toHaveBeenCalled();
+  });
+
+  it('message arrivé avant que la salle ait présenté son auteur : gardé, avec son nom', async () => {
+    const room = await connect();
+    room.receiveEarly('notes', '', 'p2');
+    room.receiveEarly('chat', 'Bonjour', 'p2');
+    expect(call.notesChanged()).toBe(1);
+    expect(call.chat()).toMatchObject([{ name: 'Omar Bennani', text: 'Bonjour' }]);
   });
 
   it('message non parti : il n’apparaît pas comme envoyé', async () => {
@@ -214,7 +270,7 @@ describe('MeetingCallService', () => {
     expect(call.notesChanged()).toBe(1);
   });
 
-  it.each([[1, 'left'], [2, 'elsewhere'], [4, 'removed'], [5, 'ended'], [10, 'ended'], [3, 'lost'], [undefined, 'lost']])('fin de connexion %s : %s', async (reason, expected) => {
+  it.each([[1, 'lost'], [2, 'elsewhere'], [4, 'removed'], [5, 'ended'], [10, 'ended'], [3, 'lost'], [undefined, 'lost']])('fin de connexion %s : %s', async (reason, expected) => {
     const room = await connect();
     room.emit('disconnected', reason);
     expect(call.state()).toBe('closed');
@@ -226,7 +282,7 @@ describe('MeetingCallService', () => {
     FakeRoom.refuse = new Error('x');
     const room = await connect({ mic: true, camera: true });
     expect(call.closedReason()).toBe('lost');
-    expect(room.localParticipant.setCameraEnabled).not.toHaveBeenCalled();
+    expect(room.localParticipant.createTracks).not.toHaveBeenCalled();
     expect(room.disconnect).toHaveBeenCalled();
   });
 
@@ -249,7 +305,7 @@ describe('MeetingCallService', () => {
     ok();
     await slow;
     expect(room.disconnect).toHaveBeenCalled();
-    expect(room.localParticipant.setCameraEnabled).not.toHaveBeenCalled();
+    expect(room.localParticipant.createTracks).not.toHaveBeenCalled();
     expect(call.state()).toBe('idle');
   });
 

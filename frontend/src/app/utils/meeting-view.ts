@@ -34,7 +34,7 @@ export const MODULE_OFF = 'Atlas Meeting n’est pas activé pour votre agence.'
 
 /** Phrase d'un refus, sans son code ; `fallback` si le serveur n'en donne pas. */
 export function meetingMessage(e: HttpErrorResponse, fallback: string): string {
-  return refusalMessage(e, /^(MEETING|ABSENCE|AGENDA|VIDEO)_[A-Z_]+: /, fallback);
+  return refusalMessage(e, /^(MEETING|ABSENCE|AGENDA|VIDEO|SUBSCRIPTION)_[A-Z_]+: /, fallback);
 }
 
 function dayText(d: Date, now: Date): string {

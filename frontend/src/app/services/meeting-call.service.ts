@@ -1,5 +1,5 @@
 import { Injectable, InjectionToken, inject, signal } from '@angular/core';
-import type { DisconnectReason, Participant, Room, Track } from 'livekit-client';
+import type { DisconnectReason, LocalTrack, Participant, Room, Track } from 'livekit-client';
 import type { MeetingLinkKind, RoomAccess } from './meetings-api.service';
 
 type LiveKit = typeof import('livekit-client');
@@ -11,7 +11,7 @@ export const LIVEKIT = new InjectionToken<() => Promise<LiveKit>>('livekit-clien
 });
 
 export type CallState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'closed';
-export type CallClosed = 'left' | 'ended' | 'elsewhere' | 'removed' | 'lost';
+export type CallClosed = 'ended' | 'elsewhere' | 'removed' | 'lost';
 export type CallDevice = 'mic' | 'camera';
 export type CallSource = 'camera' | 'screen';
 
@@ -60,6 +60,8 @@ export class MeetingCallService {
   readonly notesChanged = signal(0);
   /** Monte quand l'hôte ou la direction coupe mon micro. */
   readonly mutedByOther = signal(0);
+  /** Monte quand mon partage ou ma présentation s'arrête au profit d'un autre, lancé au même instant. */
+  readonly displaced = signal(0);
   readonly soundBlocked = signal(false);
   readonly deviceProblem = signal<'denied' | 'missing' | null>(null);
 
@@ -75,8 +77,13 @@ export class MeetingCallService {
   private names = new Map<number, string>();
   private micAsked = false;
   private lines = 0;
+  /** Mon partage est en train de céder la place : à ne dire qu'une fois. */
+  private yielding = false;
   private readonly sounds = new Set<HTMLElement>();
   private readonly tracks = signal<Record<string, Track>>({});
+  /** Micro, caméra et écran captés par cette salle : arrêtés au départ, même si LiveKit les a perdus de vue. */
+  private readonly captured = new Set<LocalTrack>();
+  private readonly asking = new Set<'camera' | 'screen'>();
   private entry: { meetingId: number; access: RoomAccess } | null = null;
 
   // ── Entrée ─────────────────────────────────────────────────────
@@ -182,7 +189,11 @@ export class MeetingCallService {
   }
 
   async setCamera(on: boolean): Promise<void> {
-    await this.device((room) => room.localParticipant.setCameraEnabled(on));
+    await this.device((room) => {
+      const me = room.localParticipant;
+      if (!on || me.getTrackPublication(this.lk!.Track.Source.Camera)) return me.setCameraEnabled(on);
+      return this.capture(room, 'camera', () => me.createTracks({ video: true }));
+    });
   }
 
   async raiseHand(up: boolean): Promise<void> {
@@ -197,16 +208,13 @@ export class MeetingCallService {
 
   /** `false` : quelqu'un d'autre partage déjà, ou la fenêtre du navigateur a été fermée. */
   async shareScreen(on: boolean): Promise<boolean> {
-    if (on) {
-      if (this.busyWith()) return false;
-      await this.stopPresenting();
-    }
     const room = this.room;
-    if (!room) return false;
+    if (!room || (on && this.busyWith())) return false;
     try {
-      await room.localParticipant.setScreenShareEnabled(on);
-      this.refresh();
-      return true;
+      if (!on) await room.localParticipant.setScreenShareEnabled(false);
+      else if (!(await this.capture(room, 'screen', () => room.localParticipant.createScreenTracks()))) return false;
+      if (room === this.room) this.refresh();
+      return room === this.room;
     } catch {
       return false;
     }
@@ -248,6 +256,33 @@ export class MeetingCallService {
 
   // ── Interne ────────────────────────────────────────────────────
 
+  /**
+   * Capte puis envoie. Le navigateur peut répondre longtemps après : si l'on est parti, ou si
+   * quelqu'un partage déjà, ce qui vient d'être capté est rendu sans être envoyé.
+   */
+  private async capture(room: Room, what: 'camera' | 'screen', ask: () => Promise<LocalTrack[]>): Promise<boolean> {
+    if (this.asking.has(what)) return false;
+    this.asking.add(what);
+    let tracks: LocalTrack[] = [];
+    try {
+      tracks = await ask();
+      const kept = () => room === this.room && !(what === 'screen' && this.busyWith());
+      if (kept() && what === 'screen') await this.stopPresenting();
+      if (!kept()) {
+        tracks.forEach((t) => t.stop());
+        return false;
+      }
+      tracks.forEach((t) => this.captured.add(t));
+      await Promise.all(tracks.map((t) => room.localParticipant.publishTrack(t)));
+      return true;
+    } catch (e) {
+      tracks.forEach((t) => t.stop());
+      throw e;
+    } finally {
+      if (room === this.room) this.asking.delete(what);
+    }
+  }
+
   private listen(lk: LiveKit, room: Room, run: number): Room {
     const { RoomEvent } = lk;
     const live = <A extends unknown[]>(then: (...args: A) => void) => (...args: A) => { if (run === this.run) then(...args); };
@@ -255,9 +290,13 @@ export class MeetingCallService {
     const cut = live(() => { if (this.state() === 'connected') this.state.set('reconnecting'); });
     for (const event of [
       RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.TrackPublished, RoomEvent.TrackUnpublished, RoomEvent.TrackUnmuted,
-      RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ActiveSpeakersChanged, RoomEvent.ParticipantAttributesChanged,
+      RoomEvent.LocalTrackUnpublished, RoomEvent.ActiveSpeakersChanged, RoomEvent.ParticipantAttributesChanged,
     ] as const) room.on(event, refresh);
     return room
+      .on(RoomEvent.LocalTrackPublished, live((publication) => {
+        if (publication.track) this.captured.add(publication.track);
+        this.refresh();
+      }))
       .on(RoomEvent.TrackMuted, live((publication, person) => {
         if (person.isLocal && publication.source === lk.Track.Source.Microphone && this.micAsked) {
           this.micAsked = false;
@@ -287,8 +326,9 @@ export class MeetingCallService {
         this.notesChanged.update((n) => n + 1);
       }))
       .on(RoomEvent.Disconnected, live((reason) => this.close(closedBy(lk, reason))))
-      .on(RoomEvent.DataReceived, live((bytes, person, _kind, topic) => {
-        const id = person && numberOf(person);
+      .on(RoomEvent.DataReceived, live((bytes, person, _kind, topic, _encryption, identity) => {
+        // `person` manque quand le message arrive avant la présentation de son auteur.
+        const id = numberOf({ identity: person?.identity ?? identity ?? '' });
         if (!id) return;
         if (topic === 'notes') this.notesChanged.update((n) => n + 1);
         if (topic === 'chat') this.addLine(this.nameOf(id), new TextDecoder().decode(bytes).slice(0, CHAT_MAX), false);
@@ -324,9 +364,11 @@ export class MeetingCallService {
     this.presented.set(first && !first.shares ? first.presents : null);
     const mine = stage.find((s) => s.me);
     if (mine && mine !== first) {
+      if (!this.yielding) this.displaced.update((n) => n + 1);
+      this.yielding = true;
       if (mine.shares) void this.shareScreen(false);
       if (mine.presents) void this.stopPresenting();
-    }
+    } else this.yielding = false;
   }
 
   private async device(change: (room: Room) => Promise<unknown>): Promise<boolean> {
@@ -381,6 +423,10 @@ export class MeetingCallService {
 
   private forget(): void {
     this.room = null;
+    this.captured.forEach((t) => t.stop());
+    this.captured.clear();
+    this.asking.clear();
+    this.yielding = false;
     this.micAsked = false;
     this.sounds.forEach((s) => s.remove());
     this.sounds.clear();
@@ -414,10 +460,10 @@ function presentedBy(by: number, value: string | undefined): Presented | null {
 function closedBy(lk: LiveKit, reason: DisconnectReason | undefined): CallClosed {
   const { DisconnectReason: R } = lk;
   switch (reason) {
-    case R.CLIENT_INITIATED: return 'left';
     case R.DUPLICATE_IDENTITY: return 'elsewhere';
     case R.PARTICIPANT_REMOVED: return 'removed';
     case R.ROOM_DELETED: case R.ROOM_CLOSED: return 'ended';
+    // Un départ voulu ne passe pas ici ; LiveKit coupe aussi de lui-même quand le navigateur gèle la page.
     default: return 'lost';
   }
 }

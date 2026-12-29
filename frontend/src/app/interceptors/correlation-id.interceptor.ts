@@ -79,6 +79,9 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
 
         if (!req.context.get(SILENT_HTTP_ERRORS)) {
           this.handleError(error, modifiedReq, correlationId);
+        } else if (error.status === 402) {
+          // L'écran dit la raison ; ses boutons d'écriture se bloquent quand même.
+          this.access.markReadOnly(this.authService);
         }
         this.pendingRequests.delete(correlationId);
         return throwError(() => error);

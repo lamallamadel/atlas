@@ -53,30 +53,36 @@ export type MeetingPanelTab = 'suivi' | 'participants' | 'discussion';
             <ds-button nativeType="submit" [disabled]="!text().trim()">Envoyer</ds-button>
           </form>
         }
-        @default {
-          @if (refusal(); as why) { <p class="mp-alert" role="alert">{{ why }}</p> }
-          @if (view(); as v) {
-            @if (v.link; as l) {
-              <section class="mp-link">
-                <h2 class="mp-title">{{ l.kind === 'DOSSIER' ? 'Dossier lié' : 'Annonce liée' }}</h2>
-                <p>{{ l.title ?? 'Élément hors de vos droits' }}</p>
-                @if (l.title) {
-                  @if (mine(l)) { <ds-button variant="ghost" size="sm" (dsClick)="call.stopPresenting()">Arrêter la présentation</ds-button> }
-                  @else { <ds-button variant="ghost" size="sm" prefixIcon="monitor" [disabled]="!!busyWith()" (dsClick)="call.present(l.kind, l.id)">Présenter à l’équipe</ds-button> }
-                  @if (busyWith(); as who) { <p class="mp-muted">{{ who }} partage déjà. Attendez la fin.</p> }
-                }
-              </section>
-            }
-            <app-meeting-notes [view]="v" [(refusal)]="refusal" [agendaFirst]="true" (changed)="changed.emit($event)" (saved)="call.announceNotes()" (stale)="stale.emit()"></app-meeting-notes>
-            @if (!v.canNote) { <p class="mp-muted">Vous pourrez noter dès que votre présence est enregistrée.</p> }
-          } @else { <p class="mp-muted" aria-busy="true">Chargement…</p> }
-        }
       }
+      <!-- Caché, pas retiré : une note commencée survit à un changement d'onglet. -->
+      <div class="mp-notes" [hidden]="tab() !== 'suivi'">
+        @if (refusal(); as why) { <p class="mp-alert" role="alert">{{ why }}</p> }
+        @if (view(); as v) {
+          @if (v.link; as l) {
+            <section class="mp-link">
+              <h2 class="mp-title">{{ l.kind === 'DOSSIER' ? 'Dossier lié' : 'Annonce liée' }}</h2>
+              <p>{{ l.title ?? 'Élément hors de vos droits' }}</p>
+              @if (l.title) {
+                @if (mine(l)) { <ds-button variant="ghost" size="sm" (dsClick)="call.stopPresenting()">Arrêter la présentation</ds-button> }
+                @else { <ds-button variant="ghost" size="sm" prefixIcon="monitor" [disabled]="!!busyWith()" (dsClick)="call.present(l.kind, l.id)">Présenter à l’équipe</ds-button> }
+                @if (busyWith(); as who) { <p class="mp-muted">{{ who }} partage déjà. Attendez la fin.</p> }
+              }
+            </section>
+          }
+          <app-meeting-notes [view]="v" [(refusal)]="refusal" [agendaFirst]="true" (changed)="changed.emit($event)" (saved)="call.announceNotes(); saved.emit()" (stale)="stale.emit()"></app-meeting-notes>
+          @if (!v.canNote) { <p class="mp-muted">Vous pourrez noter dès que votre présence est enregistrée.</p> }
+        } @else if (failed()) {
+          <p role="alert">Le suivi n’a pas pu être chargé.</p>
+          <ds-button variant="ghost" size="sm" (dsClick)="stale.emit()">Réessayer</ds-button>
+        } @else { <p class="mp-muted" aria-busy="true">Chargement…</p> }
+      </div>
     </div>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; height: 100%; }
     .mp { display: grid; align-content: start; gap: 14px; padding: var(--ds-space-4); overflow: auto; }
+    .mp-notes { display: grid; gap: 14px; justify-items: stretch; }
+    .mp-notes[hidden] { display: none; }
     .mp p { margin: 0; overflow-wrap: anywhere; }
     .mp-title { margin: 0; font-family: var(--ds-font-display); font-size: 18px; font-weight: 500; }
     .mp-list { list-style: none; margin: 0; padding: 0; }
@@ -99,7 +105,11 @@ export class MeetingPanelComponent {
   readonly tab = model<MeetingPanelTab>('suivi');
   /** Messages non lus. */
   readonly unread = input(0);
+  /** La lecture a échoué et rien n'est encore affiché. */
+  readonly failed = input(false);
   readonly changed = output<MeetingChange>();
+  /** Enregistré par Atlas : une lecture partie avant ne doit plus compter. */
+  readonly saved = output<void>();
   readonly stale = output<void>();
 
   readonly refusal = signal<string | null>(null);

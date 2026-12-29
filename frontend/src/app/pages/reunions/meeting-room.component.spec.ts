@@ -106,10 +106,10 @@ describe('MeetingRoomComponent', () => {
     await press('Partager');
     expect(dialog.open.mock.calls[0][0]).toBe(ConfirmDeleteDialogComponent);
     expect(dialog.open.mock.calls[0][1].data.message).toBe('Vos collègues verront tout ce que vous partagez, même ce qu’ils n’ont pas le droit d’ouvrir dans Atlas.');
-    expect(FakeRoom.last.localParticipant.setScreenShareEnabled).not.toHaveBeenCalled();
+    expect(FakeRoom.last.localParticipant.createScreenTracks).not.toHaveBeenCalled();
     closes(true);
     await press('Partager');
-    expect(FakeRoom.last.localParticipant.setScreenShareEnabled).toHaveBeenCalledWith(true);
+    expect(FakeRoom.last.localParticipant.createScreenTracks).toHaveBeenCalled();
     expect(text()).toContain('Vous partagez votre écran');
     await press('Partager');
     expect(FakeRoom.last.localParticipant.setScreenShareEnabled).toHaveBeenLastCalledWith(false);
@@ -201,11 +201,12 @@ describe('MeetingRoomComponent', () => {
     expect(toast.info).toHaveBeenCalledWith('La salle est fermée.');
   });
 
-  it.each([[2, 'Vous avez rejoint la réunion dans un autre onglet.'], [4, 'Vous n’êtes plus dans cette réunion.'], [0, 'La connexion à la salle est perdue.']])('sortie %s : %s', async (reason, sentence) => {
+  it.each([[2, 'Vous avez rejoint la réunion dans un autre onglet.'], [4, 'Vous n’êtes plus dans cette réunion.'], [0, 'La connexion à la salle est perdue.'], [1, 'La connexion à la salle est perdue.']])('sortie %s : %s', async (reason, sentence) => {
     await open();
     FakeRoom.last.emit('disconnected', reason);
     f.detectChanges();
     expect(text()).toContain(sentence);
+    expect(el().querySelector('[role="alert"]')!.textContent).toContain(sentence);
     expect(navigate).not.toHaveBeenCalled();
     await press('Revenir à l’entrée');
     expect(navigate).toHaveBeenCalledWith(['/pro/reunions', 7]);
@@ -218,6 +219,88 @@ describe('MeetingRoomComponent', () => {
     http.expectOne('/api/v1/meetings/7').flush(view({ canNote: true }));
     await vi.advanceTimersByTimeAsync(5000);
     http.expectNone('/api/v1/meetings/7');
+  });
+
+  it('présence enregistrée tard, ou lecture en panne : la salle finit par se relire seule', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await open(view({ canNote: false }));
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(2100);
+      http.expectOne('/api/v1/meetings/7').flush('x', { status: 503, statusText: 'x' });
+    }
+    await vi.advanceTimersByTimeAsync(5000);
+    http.expectNone('/api/v1/meetings/7');
+    await vi.advanceTimersByTimeAsync(26_000);
+    http.expectOne('/api/v1/meetings/7').flush(view());
+    f.detectChanges();
+    expect(text()).not.toContain('Vous pourrez noter');
+  });
+
+  it('première lecture en panne : le dit et propose de réessayer', async () => {
+    await open(view());
+    f.componentInstance.view.set(null);
+    f.componentInstance.again.next();
+    http.expectOne('/api/v1/meetings/7').flush('x', { status: 503, statusText: 'x' });
+    f.detectChanges();
+    expect(text()).toContain('Le suivi n’a pas pu être chargé.');
+    await press('Réessayer');
+    http.expectOne('/api/v1/meetings/7').flush(view());
+    f.detectChanges();
+    expect(text()).toContain('Nouvelle décision');
+  });
+
+  const write = async (id: string, value: string) => {
+    const field = el().querySelector<HTMLInputElement>(`#${id}`)!;
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  it('une relecture partie avant ma décision ne l’efface pas', async () => {
+    await open();
+    await write('mr-decision', 'On garde le samedi');
+    await press('Noter');
+    FakeRoom.last.receive('notes', '', FakeRoom.last.join('p2'));
+    f.detectChanges();
+    const old = http.expectOne('/api/v1/meetings/7');
+    const saved = { id: 5, text: 'On garde le samedi' };
+    http.expectOne('/api/v1/meetings/7/decisions').flush(saved);
+    expect(old.cancelled).toBe(true);
+    f.detectChanges();
+    expect(text()).toContain('On garde le samedi');
+    http.expectOne('/api/v1/meetings/7').flush(view({ decisions: [saved] }));
+  });
+
+  it('changer d’onglet ou fermer le panneau garde ce qui est écrit', async () => {
+    await open();
+    await write('mr-action', 'Rappeler le notaire');
+    el().querySelector<HTMLElement>('[data-tab="discussion"]')!.click();
+    await settle();
+    await write('mp-message', 'Une minute');
+    await press('Suivi');
+    await press('Suivi');
+    expect(el().querySelector<HTMLInputElement>('#mp-message')!.value).toBe('Une minute');
+    el().querySelector<HTMLElement>('[data-tab="suivi"]')!.click();
+    await settle();
+    expect(el().querySelector<HTMLInputElement>('#mr-action')!.value).toBe('Rappeler le notaire');
+    expect(el().querySelector('#mr-action')!.closest('[hidden]')).toBeNull();
+  });
+
+  it('un autre a commencé pendant mon choix d’écran, ou en même temps : la raison s’affiche', async () => {
+    await open();
+    closes(true);
+    FakeRoom.last.localParticipant.createScreenTracks.mockImplementationOnce(async () => {
+      const omar = FakeRoom.last.join('p2');
+      omar.isScreenShareEnabled = true;
+      FakeRoom.last.emit('trackPublished');
+      return [new FakeTrack('video', 'screen_share')];
+    });
+    await press('Partager');
+    expect(text()).toContain('Omar Bennani partage déjà.');
+    f.componentInstance.refusal.set(null);
+    call.displaced.update((n) => n + 1);
+    f.detectChanges();
+    expect(text()).toContain('Omar Bennani partage déjà.');
   });
 
   it('invité ajouté après mon entrée : Atlas donne son nom', async () => {

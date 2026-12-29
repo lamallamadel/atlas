@@ -16,7 +16,8 @@ export class FakePerson {
 
 export class FakeTrack {
   readonly attached: HTMLElement[] = [];
-  constructor(readonly kind: 'audio' | 'video') {}
+  constructor(readonly kind: 'audio' | 'video', readonly source = '') {}
+  stop = vi.fn();
   attach = vi.fn((el?: HTMLElement) => {
     const target = el ?? document.createElement(this.kind);
     this.attached.push(target);
@@ -36,6 +37,13 @@ export class FakeRoom {
   readonly localParticipant = Object.assign(new FakePerson('p1', true), {
     setMicrophoneEnabled: vi.fn(async (on: boolean) => { if (FakeRoom.refuseMic) throw FakeRoom.refuseMic; this.localParticipant.isMicrophoneEnabled = on; }),
     setCameraEnabled: vi.fn(async (on: boolean) => { this.localParticipant.isCameraEnabled = on; }),
+    createTracks: vi.fn(async () => [new FakeTrack('video', 'camera')]),
+    createScreenTracks: vi.fn(async () => [new FakeTrack('video', 'screen_share')]),
+    publishTrack: vi.fn(async (track: FakeTrack) => {
+      this.localParticipant.tracks[track.source] = { track };
+      if (track.source === 'camera') this.localParticipant.isCameraEnabled = true;
+      else this.localParticipant.isScreenShareEnabled = true;
+    }),
     setScreenShareEnabled: vi.fn(async (on: boolean) => { this.localParticipant.isScreenShareEnabled = on; }),
     setAttributes: vi.fn(async (a: Record<string, string>) => { Object.assign(this.localParticipant.attributes, a); }),
     publishData: vi.fn(async () => undefined),
@@ -61,7 +69,11 @@ export class FakeRoom {
     this.emit('participantDisconnected', p);
   }
   receive(topic: string, body: string, from?: FakePerson) {
-    this.emit('dataReceived', new TextEncoder().encode(body), from, 0, topic);
+    this.emit('dataReceived', new TextEncoder().encode(body), from, 0, topic, undefined, from?.identity);
+  }
+  /** Message d'une personne que la salle n'a pas encore présentée. */
+  receiveEarly(topic: string, body: string, identity: string) {
+    this.emit('dataReceived', new TextEncoder().encode(body), undefined, 0, topic, undefined, identity);
   }
 }
 

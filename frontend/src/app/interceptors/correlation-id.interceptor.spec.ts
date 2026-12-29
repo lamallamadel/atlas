@@ -4,12 +4,13 @@ import {
   provideHttpClientTesting} from '@angular/common/http/testing';
 import {
   HttpClient,
+  HttpContext,
   HTTP_INTERCEPTORS,
   provideHttpClient,
   withInterceptorsFromDi} from '@angular/common/http';
 import { Router } from '@angular/router';
 import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
-import { CorrelationIdInterceptor, forbiddenMessage } from './correlation-id.interceptor';
+import { SILENT_HTTP_ERRORS, CorrelationIdInterceptor, forbiddenMessage } from './correlation-id.interceptor';
 import { PAGE_LOADER, activeSupport, startSupport } from '../services/support-access';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
@@ -121,6 +122,15 @@ describe('CorrelationIdInterceptor', () => {
       // Les boutons d'écriture de l'écran passent en lecture seule sans recharger la page.
       const access = TestBed.inject(AgencyAccessService) as unknown as { markReadOnly: ReturnType<typeof vi.fn> };
       expect(access.markReadOnly).toHaveBeenCalledWith(authServiceSpy);
+    });
+
+    it('402 d’une requête silencieuse : pas d’avis, mais les boutons passent en lecture seule', () => {
+      const toasts = TestBed.inject(DsToastService) as unknown as { blocked: ReturnType<typeof vi.fn> };
+      const access = TestBed.inject(AgencyAccessService) as unknown as { markReadOnly: ReturnType<typeof vi.fn> };
+      httpClient.post('/api/v1/meetings', {}, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({ error: () => undefined });
+      httpMock.expectOne('/api/v1/meetings').flush({ code: 'SUBSCRIPTION_READ_ONLY' }, { status: 402, statusText: 'Payment Required' });
+      expect(access.markReadOnly).toHaveBeenCalledWith(authServiceSpy);
+      expect(toasts.blocked).not.toHaveBeenCalled();
     });
 
     it('should handle 403 Forbidden error with toast', () => {

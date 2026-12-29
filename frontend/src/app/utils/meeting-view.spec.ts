@@ -42,6 +42,7 @@ describe('meeting-view', () => {
   it('retire le code d’un refus et garde une phrase', () => {
     const refusal = (detail?: string) => new HttpErrorResponse({ status: 400, error: { detail } });
     expect(meetingMessage(refusal('ABSENCE_OVERLAP: une absence est déjà déclarée sur ces jours.'), 'x')).toBe('Une absence est déjà déclarée sur ces jours.');
+    expect(meetingMessage(refusal('SUBSCRIPTION_READ_ONLY: l’abonnement est échu.'), 'x')).toBe('L’abonnement est échu.');
     expect(meetingMessage(refusal('MEETING_TITLE: Donnez un titre à la réunion.'), 'x')).toBe('Donnez un titre à la réunion.');
     expect(meetingMessage(refusal(), 'Réessayez.')).toBe('Réessayez.');
   });

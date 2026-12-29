@@ -41,7 +41,7 @@ const TABS: { value: Tab; label: string }[] = [
             @if (tab() === 'absences') {
               <ds-button appWriteAction variant="marine" prefixIcon="plus" (dsClick)="declare()">Déclarer une absence</ds-button>
             } @else {
-              @if (list()?.videoReady) { <ds-button variant="ghost" (dsClick)="code()">Rejoindre avec un code</ds-button> }
+              @if (list()?.videoReady) { <ds-button appWriteAction variant="ghost" (dsClick)="code()">Rejoindre avec un code</ds-button> }
               <ds-button appWriteAction variant="marine" prefixIcon="plus" (dsClick)="plan()">Planifier</ds-button>
               @if (list()?.videoReady) { <ds-button appWriteAction variant="copper" prefixIcon="video" [loading]="starting()" [disabled]="starting()" (dsClick)="instant()">Réunion instantanée</ds-button> }
             }
