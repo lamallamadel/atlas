@@ -111,7 +111,7 @@ public class MandateViews {
                                                 AgencyDirectoryService.split(p.getServices()),
                                                 p.getEstimateMin(),
                                                 p.getEstimateMax(),
-                                                p.getMessage(),
+                                                ownerText(p),
                                                 p.getStatus(),
                                                 unread(
                                                         p.getId(),
@@ -152,6 +152,13 @@ public class MandateViews {
                 canOpenToMarket(r),
                 proposalViews,
                 mandateViews);
+    }
+
+    /** Coordonnées de l'agent masquées jusqu'à l'accord, comme dans la messagerie (R-PROP-08). */
+    private static String ownerText(MandateProposalEntity p) {
+        return MandateProposalEntity.MPROP_ACCEPTED.equals(p.getStatus())
+                ? p.getMessage()
+                : ContactMasker.mask(p.getMessage());
     }
 
     /** Demande directe : déclinée, ou sans proposition de l'agence après le délai de réponse. */

@@ -59,6 +59,24 @@ class SyndicationServiceTest {
     }
 
     @Test
+    void theStreetLeavesTheAgencyOnlyWithTheExactPosition() {
+        when(annonceRepository.findByStatusAndOrgId(AnnonceStatus.PUBLISHED, "org1"))
+                .thenReturn(Arrays.asList(activeAnnonce));
+        assertThat(syndicationService.generateMubawabFeed("org1"))
+                .contains("<address></address>")
+                .doesNotContain("Street 1");
+
+        activeAnnonce.setDistrict("Maârif");
+        assertThat(syndicationService.generateMubawabFeed("org1"))
+                .contains("<address>Maârif</address>");
+
+        activeAnnonce.setLocationPrecision("EXACT");
+        assertThat(syndicationService.generateMubawabFeed("org1"))
+                .contains("<address>Street 1</address>");
+        assertThat(syndicationService.generateAvitoFeed("org1")).doesNotContain("Street 1");
+    }
+
+    @Test
     void testGenerateAvitoFeed() {
         when(annonceRepository.findByStatusAndOrgId(AnnonceStatus.PUBLISHED, "org1"))
                 .thenReturn(Arrays.asList(activeAnnonce));

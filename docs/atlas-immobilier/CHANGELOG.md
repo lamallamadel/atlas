@@ -1,3 +1,15 @@
+# Changelog — suppression-compte-proprietaire-2026-12-29
+
+**Un propriétaire peut supprimer son compte** (SF-06, R-PROP-14).
+
+- Espace propriétaire, « Supprimer mon compte » : ce qui part et ce qui reste, puis un code reçu par téléphone. Effacement immédiat et définitif ; le numéro peut resservir à une inscription.
+- Refusé (409 `ACCOUNT_HAS_MANDATE`) tant qu'un mandat est à signer ou en cours. Les mandats terminés, leur document, la fiche du bien et les dossiers des agences restent.
+- Les visiteurs qui avaient une visite et les agences dont la proposition attendait une réponse sont prévenus.
+- Routes `POST /api/v1/owner/account/deletion/start` et `POST /api/v1/owner/account/deletion`. Migration V264 (`organization.closed_at`), à jouer avant de démarrer le serveur.
+- SF-15, R-INT-07 : le texte décrit les synchronisations telles qu'elles marchent. Aucun changement de code.
+- Portail (SF-01, R-POR-08) : l'adresse d'une annonce d'agence n'est publiée qu'avec « position exacte » ; sinon le quartier. Même règle pour le flux Mubawab.
+- Proposition de mandat (R-PROP-08) : les coordonnées écrites dans son texte sont masquées au propriétaire jusqu'à l'accord.
+
 # Changelog — regles-des-specifications-2026-12-29
 
 **Atlas suit mieux les règles écrites dans les spécifications** (SF-01, 03, 06, 14, 20, 28, 31 ; essai règle par règle du 2026-12-29).

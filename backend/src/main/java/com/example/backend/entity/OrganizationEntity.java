@@ -103,6 +103,10 @@ public class OrganizationEntity {
     @Column(name = "suspended_at")
     private LocalDateTime suspendedAt;
 
+    /** Compte supprimé par son propriétaire à cette date (R-PROP-14) ; plus aucun accès. */
+    @Column(name = "closed_at")
+    private LocalDateTime closedAt;
+
     /** Démo gagnée d'où l'agence a été créée (SF-04, EX-DEM-026) ; une agence par démo. */
     @Column(name = "demo_dossier_id", unique = true)
     private Long demoDossierId;
@@ -170,6 +174,14 @@ public class OrganizationEntity {
 
     public void setDemoProfile(Map<String, Object> demoProfile) {
         this.demoProfile = demoProfile;
+    }
+
+    public LocalDateTime getClosedAt() {
+        return closedAt;
+    }
+
+    public void setClosedAt(LocalDateTime closedAt) {
+        this.closedAt = closedAt;
     }
 
     public LocalDateTime getSuspendedAt() {

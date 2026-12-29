@@ -37,6 +37,7 @@ public class OwnerContext {
         return organizations
                 .findByOrgId(orgId)
                 .filter(OrganizationEntity::isOwner)
+                .filter(o -> o.getClosedAt() == null)
                 .orElseThrow(OwnerContext::forbidden);
     }
 

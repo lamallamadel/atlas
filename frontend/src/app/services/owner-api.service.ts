@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 /** Cas d'usage n°1 — espace propriétaire (`/api/v1/owner/**`, rôle OWNER). */
 
@@ -232,6 +233,20 @@ export class OwnerApiService {
   // ── Espace propriétaire ──
   me(): Observable<OwnerProfile> {
     return this.http.get<OwnerProfile>(`${this.base}/me`);
+  }
+
+  /** Suppression du compte (R-PROP-14) : code envoyé au téléphone du compte, renvoyé masqué. */
+  startAccountDeletion(): Observable<{ phone: string }> {
+    return this.http.post<{ phone: string }>(`${this.base}/account/deletion/start`, {}, this.shownOnScreen());
+  }
+
+  deleteAccount(code: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/account/deletion`, { code }, this.shownOnScreen());
+  }
+
+  /** L'écran affiche l'erreur lui-même : pas d'alerte en double. */
+  private shownOnScreen(): { context: HttpContext } {
+    return { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
   }
 
   properties(): Observable<OwnerProperty[]> {

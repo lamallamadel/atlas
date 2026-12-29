@@ -108,7 +108,11 @@ public class SyndicationService {
                     .append(escapeXml(a.getCurrency() != null ? a.getCurrency() : "MAD"))
                     .append("</currency>\n");
             xml.append("    <city>").append(escapeXml(a.getCity())).append("</city>\n");
-            xml.append("    <address>").append(escapeXml(a.getAddress())).append("</address>\n");
+            xml.append("    <address>")
+                    .append(
+                            escapeXml(
+                                    com.example.backend.dto.PublicAnnonceResponse.publicAddress(a)))
+                    .append("</address>\n");
             xml.append("    <category>").append(escapeXml(a.getCategory())).append("</category>\n");
             xml.append("    <type>")
                     .append(a.getType() != null ? escapeXml(a.getType().name()) : "")

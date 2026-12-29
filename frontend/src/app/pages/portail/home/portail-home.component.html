@@ -99,7 +99,7 @@
             <h3 class="ph-title"><a class="ph-listing-link" [routerLink]="['/annonces', listing.id]">{{listing.title}}</a></h3>
             <div class="ph-location">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              {{listing.zone}}, {{ listing.city | t }}
+              {{listing.zone ? listing.zone + (', ' | t) : ''}}{{ listing.city | t }}
             </div>
             <div class="ph-meta">
               <span class="ph-meta-item">

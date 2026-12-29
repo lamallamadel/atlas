@@ -39,6 +39,7 @@ public class OwnerSpaceController {
     private final AnnonceMediaService mediaService;
     private final LeadConversationService conversations;
     private final com.example.backend.owner.PriceReferenceService priceReference;
+    private final com.example.backend.owner.OwnerAccountDeletionService deletion;
 
     public OwnerSpaceController(
             OwnerContext ownerContext,
@@ -47,7 +48,9 @@ public class OwnerSpaceController {
             OwnerLeadService leads,
             AnnonceMediaService mediaService,
             LeadConversationService conversations,
-            com.example.backend.owner.PriceReferenceService priceReference) {
+            com.example.backend.owner.PriceReferenceService priceReference,
+            com.example.backend.owner.OwnerAccountDeletionService deletion) {
+        this.deletion = deletion;
         this.conversations = conversations;
         this.priceReference = priceReference;
         this.ownerContext = ownerContext;
@@ -81,6 +84,22 @@ public class OwnerSpaceController {
     public OwnerProfile me() {
         OrganizationEntity org = ownerContext.requireOwnerOrg();
         return new OwnerProfile(org.getDisplayName(), org.getOwnerPhone(), org.getCreatedAt());
+    }
+
+    public record DeletionCode(String code) {}
+
+    /** Suppression du compte (R-PROP-14), étape 1 : code envoyé au téléphone du compte. */
+    @PostMapping("/account/deletion/start")
+    public java.util.Map<String, String> startDeletion(
+            jakarta.servlet.http.HttpServletRequest http) {
+        return java.util.Map.of("phone", deletion.start(PortalPublicController.clientIp(http)));
+    }
+
+    /** Étape 2 : code juste, tout est effacé aussitôt, sauf les mandats. */
+    @PostMapping("/account/deletion")
+    public ResponseEntity<Void> deleteAccount(@RequestBody DeletionCode body) {
+        deletion.complete(body.code());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/properties")

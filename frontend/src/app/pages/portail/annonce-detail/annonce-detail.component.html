@@ -59,7 +59,7 @@
               <h1 class="ad-title">{{listing.title}}</h1>
               <div class="ad-location">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                {{listing.zone}}{{ ', ' | t }}{{ listing.city | t }}
+                {{listing.zone ? listing.zone + (', ' | t) : ''}}{{ listing.city | t }}
               </div>
             </div>
           </div>
@@ -104,12 +104,12 @@
             <app-listing-map
               [latitude]="listing.location.latitude" [longitude]="listing.location.longitude"
               [precision]="listing.location.precision" [radiusMeters]="listing.location.radiusMeters ?? 300"
-              [label]="listing.zone + ', ' + listing.city"></app-listing-map>
+              [label]="listing.zone ? listing.zone + ', ' + listing.city : listing.city"></app-listing-map>
             @if (listing.location.precision !== 'EXACT') {
               <p class="ad-map-note">{{ 'Zone approximative : l’adresse exacte est communiquée lors de la visite.' | t }}</p>
             }
           } @else {
-            <p class="ad-location-text">{{listing.zone}}{{ ', ' | t }}{{ listing.city | t }}</p>
+            <p class="ad-location-text">{{listing.zone ? listing.zone + (', ' | t) : ''}}{{ listing.city | t }}</p>
           }
           <button class="ad-report-btn" (click)="openReportModal()">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -128,7 +128,7 @@
                   <div class="ad-similar-body">
                     <div class="ph-price" style="font-size:1rem;">{{formatPrice(sl.price, sl.tx)}}</div>
                     <div class="ph-title">{{sl.title}}</div>
-                    <div class="ph-location"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>{{sl.zone}}{{ ', ' | t }}{{ sl.city | t }}</div>
+                    <div class="ph-location"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>{{sl.zone ? sl.zone + (', ' | t) : ''}}{{ sl.city | t }}</div>
                   </div>
                 </article>
               }

@@ -49,7 +49,7 @@ Les équipes qui discutent dans Slack ou Teams ratent les alertes restées dans 
 |---|---|---|
 | R-COL-01 | Les alertes ne contiennent ni téléphone, ni e-mail, ni contenu de message du client. | Envoi Slack et Teams |
 | R-COL-02 | Une alerte personnelle ne part qu'au membre concerné, vers le compte qu'il a lui-même relié. | Envoi Slack et Teams |
-| R-COL-03 | Les alertes passent par la file commune (R-INT-07) et respectent les limites de débit des éditeurs. | Socle |
+| R-COL-03 | Les alertes passent par la file des envois (ADR 0001) et respectent les limites de débit des éditeurs. | Socle |
 
 ## 6. Modèle de données
 

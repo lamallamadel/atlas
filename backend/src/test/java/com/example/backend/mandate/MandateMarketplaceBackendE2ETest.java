@@ -237,7 +237,8 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                                                 "estimateMax",
                                                 1500000,
                                                 "message",
-                                                "Nous vendons à Malabata depuis 10 ans."))
+                                                "Nous vendons à Malabata depuis 10 ans. Tél. 06 98 76 54"
+                                                        + " 32, pro@detroit.ma"))
                                 .andExpect(status().isOk()));
         return r.get("myProposal").get("id").asLong();
     }
@@ -370,8 +371,23 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                         .getContentAsString();
         assertThat(agencyView).doesNotContain("661 000 333").doesNotContain("wa.me");
 
+        // Le texte de la proposition suit la même règle ; l'agence relit le sien en entier.
+        String request =
+                mockMvc.perform(owner(get("/api/v1/owner/mandate-requests/" + id)))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(request)
+                .contains("depuis 10 ans", ContactMasker.MASK)
+                .doesNotContain("06 98 76 54 32")
+                .doesNotContain("pro@detroit.ma");
+
         // Après acceptation, les coordonnées apparaissent.
         accept(proposal);
+        mockMvc.perform(owner(get("/api/v1/owner/mandate-requests/" + id)))
+                .andExpect(
+                        jsonPath("$.proposals[0].message")
+                                .value(org.hamcrest.Matchers.containsString("pro@detroit.ma")));
         mockMvc.perform(agent(get("/api/v1/marketplace/proposals/" + proposal + "/messages"), A))
                 .andExpect(jsonPath("$.masked").value(false))
                 .andExpect(

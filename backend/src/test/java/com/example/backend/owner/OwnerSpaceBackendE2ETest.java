@@ -3,6 +3,8 @@ package com.example.backend.owner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,12 +35,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Cas d'usage n°1, lot A : inscription par code (PA-1), publication par un particulier avec
@@ -817,5 +821,75 @@ class OwnerSpaceBackendE2ETest extends BaseBackendE2ETest {
         mockMvc.perform(as(post(url), org, "OWNER")).andExpect(status().is4xxClientError());
         mockMvc.perform(get("/api/v1/portal/annonces/" + annonceId))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---------- R-PROP-14 ----------
+
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("fileStorageStrategy")
+    private com.example.backend.service.FileStorageStrategy storage;
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void deletingTheAccount_erasesTheFiles_andFreesTheNumber() throws Exception {
+        List<String> orgs = new ArrayList<>();
+        try {
+            String org = signup("0661998877");
+            orgs.add(org);
+            readyListing(org, "Appartement à effacer");
+            List<String> paths =
+                    jdbc.queryForList(
+                            "SELECT storage_path FROM annonce_media WHERE org_id = ?",
+                            String.class,
+                            org);
+            assertThat(paths).hasSize(3).allMatch(storage::exists);
+            String url = "/api/v1/owner/account/deletion";
+            mockMvc.perform(as(post(url + "/start"), org, "OWNER")).andExpect(status().isOk());
+            String body =
+                    objectMapper.writeValueAsString(
+                            Map.of("code", sentCodes.get(sentCodes.size() - 1)));
+
+            // Annuaire en panne : rien n'est effacé.
+            doThrow(
+                            new ResponseStatusException(
+                                    HttpStatus.BAD_GATEWAY, "panne"))
+                    .when(ownerDirectory)
+                    .deleteOwner(any());
+            mockMvc.perform(
+                            as(post(url), org, "OWNER")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(body))
+                    .andExpect(status().isBadGateway());
+            assertThat(paths).allMatch(storage::exists);
+            assertThat(organizations.findByOrgId(org).orElseThrow().getClosedAt()).isNull();
+
+            // Le code a servi : il en faut un nouveau.
+            doNothing().when(ownerDirectory).deleteOwner(any());
+            jdbc.update("DELETE FROM phone_verification WHERE phone = '+212661998877'");
+            mockMvc.perform(as(post(url + "/start"), org, "OWNER")).andExpect(status().isOk());
+            mockMvc.perform(
+                            as(post(url), org, "OWNER")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            objectMapper.writeValueAsString(
+                                                    Map.of(
+                                                            "code",
+                                                            sentCodes.get(sentCodes.size() - 1)))))
+                    .andExpect(status().isNoContent());
+            assertThat(paths).noneMatch(storage::exists);
+
+            orgs.add(signup("0661998877"));
+            assertThat(orgs.get(1)).isNotEqualTo(org);
+        } finally {
+            for (String org : orgs) {
+                for (String table : List.of("audit_event", "organization")) {
+                    jdbc.update("DELETE FROM " + table + " WHERE org_id = ?", org);
+                }
+            }
+            jdbc.update("DELETE FROM phone_verification WHERE phone = '+212661998877'");
+        }
     }
 }

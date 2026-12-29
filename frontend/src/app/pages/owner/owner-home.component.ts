@@ -21,6 +21,7 @@ import { OwnerApiService, OwnerLead, OwnerMandateSummary, OwnerProfile, OwnerPro
 import { OwnerMandateApiService } from '../../services/mandate-api.service';
 import { AuthService } from '../../services/auth.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { OwnerDeleteAccountDialogComponent } from './owner-delete-account-dialog.component';
 import { OwnerPropertyDialogComponent } from './owner-property-dialog.component';
 
 /** Contact avec ses options de statut calculées une fois (le sélecteur ne doit pas recevoir un nouveau tableau à chaque rendu). */
@@ -124,6 +125,10 @@ function row(l: OwnerLead): LeadRow {
           </ds-table>
         </ds-card>
       </section>
+
+      <div class="oh-account">
+        <ds-button variant="ghost" size="sm" (dsClick)="deleteAccount()">Supprimer mon compte</ds-button>
+      </div>
     </div>
   `,
   styles: [`
@@ -148,6 +153,7 @@ function row(l: OwnerLead): LeadRow {
     .oh-muted { font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
     .oh-muted a { display: inline; padding: 0; color: inherit; }
     .oh-message { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--ds-text-sm); }
+    .oh-account { display: flex; justify-content: flex-end; }
     .oh-select { min-width: 150px; max-width: 190px; }
   `],
 })
@@ -229,6 +235,12 @@ export class OwnerHomeComponent implements OnInit {
         if (updated.statusCode === 'CRM_CLOSED_WON') this.router.navigate(['/proprietaire/contacts', updated.id]);
       },
       error: err => { this.busyLead.set(null); this.toast.error(serverMessage(err, 'Changement impossible')); this.load(); },
+    });
+  }
+
+  deleteAccount(): void {
+    this.dialog.open<boolean>(OwnerDeleteAccountDialogComponent, { width: '520px' }).closed.subscribe(done => {
+      if (done) this.auth.logout('supprime');
     });
   }
 
