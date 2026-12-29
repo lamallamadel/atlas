@@ -493,6 +493,10 @@ export class ReferralAdminComponent {
       this.formError.set('Raison sociale, contact et e-mail sont obligatoires.');
       return;
     }
+    if (!/^\d{15}$/.test(p.ice.replace(/\s/g, ''))) {
+      this.formError.set('Indiquez l’ICE du partenaire (15 chiffres).');
+      return;
+    }
     this.run('partner', this.api.createPartner(p), (row: PartnerRow) => {
       this.partners.update((list) => [row, ...list]);
       this.creating.set(false);
