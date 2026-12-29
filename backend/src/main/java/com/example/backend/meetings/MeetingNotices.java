@@ -37,9 +37,9 @@ class MeetingNotices {
                 who,
                 "Invitation à une réunion",
                 quoted(first)
-                        + ", chaque semaine, "
+                        + ", chaque semaine pendant "
                         + times
-                        + " fois à partir du "
+                        + " semaines à partir du "
                         + WHEN.format(first.getStartTime()));
     }
 

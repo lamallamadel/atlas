@@ -116,12 +116,26 @@ describe('MeetingFormDialogComponent', () => {
     expect(options()).toEqual(['', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
     c.weeks.set('12');
     f.detectChanges();
+    expect(c.repeats().at(-1)!.label).toBe('Chaque semaine, pendant 12 semaines');
     expect(text()).toContain('12 réunions, jusqu’au 25 mars. Les disponibilités affichées sont celles de la première.');
     // Plus loin, les dernières semaines sortiraient des 3 mois : le choix se réduit avec la date.
     c.day.set('2030-03-20'); c.moved();
     expect(options()).toEqual(['', '2']);
+    expect(c.weeks()).toBe('2');
+    f.detectChanges();
+    expect(el().querySelector('.mf-repeat')!.textContent).toContain('Répétition ramenée à 2 semaines : une réunion se planifie 3 mois à l’avance au plus.');
+    // Une date effacée le temps de la retaper ne change pas le choix.
+    c.day.set(''); c.moved();
+    expect(c.weeks()).toBe('2');
+    expect(options()).toContain('2');
+    c.day.set('2030-04-01'); c.moved();
     expect(c.weeks()).toBe('');
-    c.weeks.set('2');
+    f.detectChanges();
+    expect(el().querySelector('.mf-repeat')!.textContent).toContain('Répétition retirée');
+    c.day.set('2030-03-20'); c.moved();
+    c.repeat('2');
+    f.detectChanges();
+    expect(text()).not.toContain('Répétition retirée');
     c.title.set('Point'); c.time.set('09:30'); c.toggle('nadia', true);
     const toast = vi.spyOn(TestBed.inject(DsToastService), 'success');
     click('Planifier');

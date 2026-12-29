@@ -71,7 +71,7 @@ class MeetingSeriesBackendE2ETest extends MeetingTestBase {
                                 String.class,
                                 ORG,
                                 SALMA.id()))
-                .contains("chaque semaine", "12 fois");
+                .contains("chaque semaine pendant 12 semaines");
 
         // Chaque occurrence a ses invités, son ordre du jour, son code et sa salle.
         for (JsonNode m : all) {

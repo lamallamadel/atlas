@@ -38,6 +38,9 @@ class MeetingRulesTest {
         refused("Choisissez une date et une heure à venir.", at(NOW.minusMinutes(6), 60));
         assertThatCode(at(NOW.minusMinutes(4), 60)).doesNotThrowAnyException();
         refused("MEETING_TOO_FAR", at(NOW.plusMonths(3).plusDays(1), 60));
+        // La limite est un jour, comme à l'écran : plus tard que maintenant, ce jour-là passe.
+        assertThatCode(at(NOW.plusMonths(3).toLocalDate().atTime(23, 0), 30))
+                .doesNotThrowAnyException();
         assertThatCode(at(NOW.plusMonths(3), 60)).doesNotThrowAnyException();
     }
 

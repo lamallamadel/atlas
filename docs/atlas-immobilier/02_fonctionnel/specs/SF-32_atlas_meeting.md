@@ -145,7 +145,7 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | ID | Règle | Où elle sera appliquée |
 |---|---|---|
 | R-MTG-01 | 2 à 30 participants, hôte compris, membres actifs de la même agence ; jamais le comptable. | `MeetingRules`, `MeetingService` |
-| R-MTG-02 | 15 minutes à 4 heures, dans la même journée ; jamais dans le passé (tolérance de 5 minutes) ; 3 mois à l'avance au plus. Aucune contrainte d'heure : c'est une réunion interne. | `MeetingRules` |
+| R-MTG-02 | 15 minutes à 4 heures, dans la même journée ; jamais dans le passé (tolérance de 5 minutes) ; 3 mois à l'avance au plus, au jour près. Aucune contrainte d'heure : c'est une réunion interne. | `MeetingRules` |
 | R-MTG-03 | Inviter quelqu'un d'occupé avertit ; prendre un rendez-vous pendant une réunion acceptée ou en attente est refusé (`AGENDA_CONFLICT`). | `MeetingService`, `AgendaConflicts` |
 | R-MTG-04 | Une absence couvre des jours entiers, 60 jours au plus, 12 mois à l'avance au plus ; deux absences d'une même personne ne se chevauchent pas. | `AbsenceService`, sous le verrou de l'agence |
 | R-MTG-05 | Une absence passée ne se retire plus. | `AbsenceService` |

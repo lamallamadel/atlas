@@ -37,7 +37,8 @@ public final class MeetingRules {
         if (start.isBefore(now.minusMinutes(LATE_MINUTES))) {
             throw refusedPast();
         }
-        if (start.isAfter(now.plusMonths(MONTHS_AHEAD))) {
+        // Au jour près, comme l'agenda et le calendrier de l'écran.
+        if (start.toLocalDate().isAfter(now.toLocalDate().plusMonths(MONTHS_AHEAD))) {
             throw refused(
                     HttpStatus.BAD_REQUEST,
                     "MEETING_TOO_FAR: une réunion se planifie 3 mois à l'avance au plus.");

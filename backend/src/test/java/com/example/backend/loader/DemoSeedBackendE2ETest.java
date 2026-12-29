@@ -459,7 +459,6 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.transitions[*].statusCode", hasItem("CRM_NEGOTIATION")));
     }
 
-    /** Agenda et rapports de l'agence de démonstration : lus à chaque ouverture en local. */
     /** Une réunion passée avec son compte rendu, une à venir et une absence par agence. */
     @Test
     void chaqueAgenceASesReunionsEtUneAbsence() throws Exception {
@@ -485,6 +484,7 @@ class DemoSeedBackendE2ETest extends BaseBackendE2ETest {
                 .isEqualTo(10);
     }
 
+    /** Agenda et rapports de l'agence de démonstration : lus à chaque ouverture en local. */
     @Test
     void agendaEtRapportsSOuvrent() throws Exception {
         mockMvc.perform(

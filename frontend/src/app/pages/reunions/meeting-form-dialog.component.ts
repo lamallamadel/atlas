@@ -53,8 +53,9 @@ function plusWeeks(day: string, weeks: number): string {
         @if (live) { <p class="mf-hint">La réunion a commencé : seule sa durée change.</p> }
         @if (weekly) { <p class="mf-hint">Seule cette réunion change, les autres semaines restent comme prévu.</p> }
         @if (!editing) {
-          <ds-select label="Répétition" name="mf-weeks" [options]="repeats()" [ngModel]="weeks()" (ngModelChange)="weeks.set($event)"></ds-select>
-          @if (until(); as last) { <p class="mf-hint" role="status">{{ weeks() }} réunions, jusqu’au {{ last }}. Les disponibilités affichées sont celles de la première.</p> }
+          <ds-select label="Répétition" name="mf-weeks" [options]="repeats()" [ngModel]="weeks()" (ngModelChange)="repeat($event)"></ds-select>
+          <!-- Toujours là : un changement fait par Atlas est annoncé. -->
+          <p class="mf-hint mf-repeat" role="status">{{ shortened() }} @if (until(); as last) { {{ weeks() }} réunions, jusqu’au {{ last }}. Les disponibilités affichées sont celles de la première. }</p>
         }
 
         <fieldset class="mf-people">
@@ -147,9 +148,11 @@ export class MeetingFormDialogComponent {
   readonly weeks = signal('');
   readonly repeats = computed(() => {
     const day = this.day();
-    const possible = day ? Array.from({ length: 11 }, (_, i) => i + 2).filter((n) => plusWeeks(day, n - 1) <= this.maxDay) : [];
-    return [{ value: '', label: 'Une seule fois' }, ...possible.map((n) => ({ value: `${n}`, label: `Chaque semaine, ${n} fois` }))];
+    const possible = Array.from({ length: 11 }, (_, i) => i + 2).filter((n) => !day || plusWeeks(day, n - 1) <= this.maxDay);
+    return [{ value: '', label: 'Une seule fois' }, ...possible.map((n) => ({ value: `${n}`, label: `Chaque semaine, pendant ${n} semaines` }))];
   });
+  /** Dit que la date choisie a réduit la répétition. */
+  readonly shortened = signal('');
   readonly until = computed(() => (this.weeks() && this.day() ? dateText(plusWeeks(this.day(), +this.weeks() - 1)) : null));
   readonly kinds = [{ value: '', label: 'Aucun' }, { value: 'ANNONCE', label: 'Une annonce' }, { value: 'DOSSIER', label: 'Un dossier' }];
   readonly kind = signal<MeetingLinkKind | ''>('');
@@ -194,9 +197,18 @@ export class MeetingFormDialogComponent {
 
   /** L'horaire a changé : les disponibilités affichées ne valent plus. */
   moved(): void {
-    if (!this.repeats().some((r) => r.value === this.weeks())) this.weeks.set('');
+    this.shortened.set('');
+    if (!this.repeats().some((r) => r.value === this.weeks())) {
+      this.weeks.set(this.repeats().at(-1)!.value);
+      this.shortened.set(`Répétition ${this.weeks() ? `ramenée à ${this.weeks()} semaines` : 'retirée'} : une réunion se planifie 3 mois à l’avance au plus.`);
+    }
     this.states.set({});
     this.moves.next();
+  }
+
+  repeat(weeks: string): void {
+    this.weeks.set(weeks);
+    this.shortened.set('');
   }
 
   private slot(): { startTime: string; endTime: string } | null {

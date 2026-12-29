@@ -56,7 +56,7 @@ test('équipe : congé, réunion hebdomadaire, agenda, visio, compte rendu et t�
     await form.getByLabel('Titre').fill(titre);
     await form.getByLabel('Date', { exact: true }).fill(jour);
     await form.getByLabel('Heure', { exact: true }).fill(heure);
-    await form.getByLabel('Répétition').selectOption({ label: 'Chaque semaine, 2 fois' });
+    await form.getByLabel('Répétition').selectOption({ label: 'Chaque semaine, pendant 2 semaines' });
     for (const qui of [karim, leila]) await form.locator('label').filter({ hasText: qui.name }).click({ position: { x: 10, y: 12 } });
     await expect(form.getByRole('checkbox', { name: karim.name })).toBeChecked();
     await expect(form.getByText('Absent ce jour-là')).toBeVisible();
