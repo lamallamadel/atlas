@@ -16,7 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
  * Jetons et santé d'une connexion pendant les synchronisations (SF-15 § 5).
  *
  * <ul>
- *   <li>Le jeton d'accès est renouvelé deux minutes avant son échéance (EX-INT-006).
+ *   <li>Le jeton d'accès est renouvelé deux minutes avant son échéance (EX-INT-006). Un jeton
+ *       d'accès que l'éditeur refuse avant son échéance est renouvelé tout de suite, et l'appel
+ *       refait une fois : seul un renouvellement refusé fait passer la connexion à reconnecter.
+ *   <li>{@link #check} renouvelle le jeton d'une connexion restée sans appel (entretien quotidien)
+ *       : le jeton reste vivant et une autorisation retirée chez l'éditeur se voit sans attendre la
+ *       prochaine synchronisation.
  *   <li>Un refus définitif de l'éditeur fait passer la connexion à {@code A_RECONNECTER}, avec une
  *       seule notification (EX-INT-007).
  *   <li>Une erreur passagère met la connexion en pause pour un délai croissant (1, 5, 15, 60 puis
@@ -66,7 +71,20 @@ public class IntegrationTokenService {
     @Transactional
     public <T> Optional<T> call(IntegrationConnection c, Function<String, T> work) {
         try {
-            T result = work.apply(validAccessToken(c));
+            String before = c.getAccessToken();
+            String token = validAccessToken(c);
+            T result;
+            try {
+                result = work.apply(token);
+            } catch (IntegrationAuthException rejected) {
+                if (c.getRefreshToken() == null || !token.equals(before)) {
+                    // Rien à renouveler, ou jeton tout neuf déjà refusé : accès retiré.
+                    throw rejected;
+                }
+                // Jeton d'accès refusé avant son échéance (révoqué, horloge de l'éditeur) : un
+                // renouvellement dit si l'autorisation tient toujours (EX-INT-007).
+                result = work.apply(renew(c));
+            }
             succeeded(c);
             return Optional.ofNullable(result);
         } catch (IntegrationPausedException e) {
@@ -102,6 +120,14 @@ public class IntegrationTokenService {
         if (c.getRefreshToken() == null) {
             throw new IntegrationAuthException("Pas de jeton de renouvellement.");
         }
+        return renew(c);
+    }
+
+    /** Renouvelle le jeton d'accès auprès de l'éditeur, quelle que soit son échéance. */
+    private String renew(IntegrationConnection c) {
+        if (c.getRefreshToken() == null) {
+            throw new IntegrationAuthException("Pas de jeton de renouvellement.");
+        }
         IntegrationConnector connector =
                 connectors
                         .find(c.getProvider(), c.getProduct())
@@ -110,9 +136,65 @@ public class IntegrationTokenService {
                                         new IntegrationTransientException(
                                                 "NO_CONNECTOR", "Connecteur absent."));
         IntegrationConnector.Tokens t = connector.refresh(c.getRefreshToken());
-        c.storeTokens(t.accessToken(), t.refreshToken(), expiry(now, t.expiresInSeconds()));
+        c.storeTokens(t.accessToken(), t.refreshToken(), expiry(now(), t.expiresInSeconds()));
         connections.save(c);
         return c.getAccessToken();
+    }
+
+    /** Ce que le contrôle d'une connexion inactive a donné. */
+    public enum Check {
+        /** Jeton renouvelé chez l'éditeur. */
+        RENEWED,
+        /** Pas de jeton de renouvellement : l'éditeur a confirmé l'accès en lisant le compte. */
+        CONFIRMED,
+        /** L'éditeur refuse : la connexion est à reconnecter (une notification). */
+        REFUSED,
+        /**
+         * Panne passagère : rien ne change, le contrôle suivant ou la synchronisation réessaiera.
+         */
+        UNAVAILABLE,
+        /** Rien à contrôler : connexion arrêtée, en pause, ou application sans connecteur. */
+        SKIPPED
+    }
+
+    /**
+     * Contrôle d'une connexion restée sans appel (EX-INT-006, EX-INT-007) : renouvelle son jeton,
+     * ou lit le compte relié quand l'éditeur ne donne pas de jeton de renouvellement. Une panne
+     * passagère ne compte pas comme un échec de synchronisation : elle ne retarde rien.
+     */
+    @Transactional
+    public Check check(IntegrationConnection c) {
+        if (!c.getStatus().syncs() || !c.hasTokens()) {
+            return Check.SKIPPED;
+        }
+        if (c.getNextAttemptAt() != null && c.getNextAttemptAt().isAfter(now())) {
+            return Check.SKIPPED;
+        }
+        Optional<IntegrationConnector> connector =
+                connectors
+                        .find(c.getProvider(), c.getProduct())
+                        .filter(IntegrationConnector::configured);
+        if (connector.isEmpty()) {
+            return Check.SKIPPED;
+        }
+        try {
+            if (c.getRefreshToken() != null) {
+                renew(c);
+                return Check.RENEWED;
+            }
+            connector.get().account(c.getAccessToken());
+            return Check.CONFIRMED;
+        } catch (IntegrationAuthException e) {
+            refused(c, "Contrôle : " + e.getMessage());
+            return Check.REFUSED;
+        } catch (IntegrationTransientException e) {
+            log.info(
+                    "Contrôle de l'intégration {} {} remis : {}",
+                    c.getProvider(),
+                    c.getProduct(),
+                    e.code());
+            return Check.UNAVAILABLE;
+        }
     }
 
     /** Appel réussi : date de synchronisation, et sortie d'une période d'erreurs. */
@@ -147,8 +229,7 @@ public class IntegrationTokenService {
         }
         connections.save(c);
         if (notify) {
-            events.save(
-                    IntegrationEvent.of(c, IntegrationEventType.RECONNECT_REQUIRED, reason));
+            events.save(IntegrationEvent.of(c, IntegrationEventType.RECONNECT_REQUIRED, reason));
             publisher.publishEvent(IntegrationNotice.of(IntegrationNotice.Kind.RECONNECT, c));
             log.info(
                     "Intégration {} {} de l'agence {} à reconnecter",

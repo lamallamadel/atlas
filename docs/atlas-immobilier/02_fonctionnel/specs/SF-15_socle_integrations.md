@@ -4,7 +4,7 @@
 > **Statut** : Brouillon. Périmètre et calendrier décidés par Adel le 2026-12-15 (CH-016) ; les règles de cette spec sont des propositions à valider (section 14).  
 > **Source de vérité** : Oui (connexions, jetons, états, écran Paramètres → Intégrations, règles communes à toutes les intégrations des utilisateurs)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
+> **Dernière vérification** : 2026-12-29, sur la branche `feat/sf15-socle-integrations` (partie de `master` au commit `57e7025`) : 14 exigences faites sur 17, les 3 partielles se terminent avec les applications (SF-17, SF-19)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (option `addon.integrations`)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-16_agenda.md` à `SF-24_notion.md` (une spec par application)  
@@ -66,18 +66,18 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 | EX-INT-003 | Avant la redirection, Atlas doit dire en une phrase ce que l'application va lire et écrire, et ce qui sera rattaché aux dossiers. | Fait (phrase « ce qui sera lu et écrit » avant le départ, `PRODUCT_ACCESS`) |
 | EX-INT-004 | Le retour de l'éditeur doit être refusé si l'état signé est absent, expiré (plus de 10 minutes) ou émis pour un autre membre, ou s'il n'arrive pas dans le navigateur qui a lancé la connexion (lien de consentement transmis à un tiers) ; le membre voit « La connexion a expiré. Recommencez depuis Paramètres → Intégrations. » | Fait (état haché 10 min ; navigateur prouvé par un cookie `HttpOnly`, `SameSite=Lax` posé au départ, empreinte en base, V209 → `?connexion=autre-navigateur` ; retour `?connexion=` dit à l'écran) |
 | EX-INT-005 | Les jetons doivent être chiffrés au repos et ne jamais apparaître dans une réponse d'API, un journal ou un export. | Fait (jetons chiffrés, jamais dans une réponse, CA-INT-003) |
-| EX-INT-006 | Un jeton d'accès doit être renouvelé automatiquement avant son expiration, sans action du membre. | Partiel (socle : `IntegrationTokenService` ; agenda branché, lot 1.4) |
-| EX-INT-007 | Une connexion dont l'autorisation a été retirée chez l'éditeur ou dont le renouvellement échoue doit passer à « À reconnecter », suspendre ses synchronisations et le signaler au membre dans l'application et par e-mail, une seule fois. | Partiel (socle : état, journal, notification et e-mail une fois) |
-| EX-INT-008 | Une erreur passagère de l'éditeur (indisponibilité, limite de débit) doit être retentée avec un délai croissant et ne doit pas faire passer la connexion à « À reconnecter ». | Partiel (socle : délai croissant, pause 429, en retard après 24 h) |
+| EX-INT-006 | Un jeton d'accès doit être renouvelé automatiquement avant son expiration, sans action du membre. | Fait (deux minutes avant l'échéance ; un jeton refusé avant son échéance est renouvelé et l'appel refait une fois ; chaque nuit, une connexion sans renouvellement ni synchronisation depuis 7 jours est renouvelée, `IntegrationTokenService.check`, pour que l'éditeur ne laisse pas expirer son jeton) |
+| EX-INT-007 | Une connexion dont l'autorisation a été retirée chez l'éditeur ou dont le renouvellement échoue doit passer à « À reconnecter », suspendre ses synchronisations et le signaler au membre dans l'application et par e-mail, une seule fois. | Fait (état, journal, notification et e-mail une fois ; seul un renouvellement refusé fait passer à reconnecter, pas un jeton d'accès refusé ; le contrôle de nuit voit un retrait chez l'éditeur sans attendre une synchronisation) |
+| EX-INT-008 | Une erreur passagère de l'éditeur (indisponibilité, limite de débit) doit être retentée avec un délai croissant et ne doit pas faire passer la connexion à « À reconnecter ». | Fait (délai croissant, pause `Retry-After`, en retard après 24 h ; l'agenda lit 429 et le 403 « rateLimitExceeded » de Google comme une limite de débit, plus comme un accès retiré ; une panne pendant le contrôle de nuit ne retarde rien) |
 | EX-INT-009 | Un membre doit pouvoir déconnecter une application à tout moment ; Atlas doit révoquer l'autorisation chez l'éditeur et effacer les jetons. | Fait (révocation au mieux, jetons effacés même en échec ; bouton « Déconnecter ») |
-| EX-INT-010 | À la déconnexion, le membre doit choisir entre garder ce qui a déjà été rattaché aux dossiers ou l'effacer ; le choix par défaut est de garder. | Partiel (choix garder/effacer à l'écran, garder par défaut ; l'agenda retire ses événements ; effacement propre à chaque application à venir) |
-| EX-INT-011 | Quand un membre quitte l'agence (compte désactivé), toutes ses connexions personnelles doivent être révoquées et effacées dans l'heure ; ce qu'il avait rattaché aux dossiers reste à l'agence. | Partiel (socle : à la désactivation par l'écran Équipe, rattrapage horaire) |
+| EX-INT-010 | À la déconnexion, le membre doit choisir entre garder ce qui a déjà été rattaché aux dossiers ou l'effacer ; le choix par défaut est de garder. | Partiel (socle fait : choix garder/effacer à l'écran, garder par défaut, `IntegrationCloseHook` reçoit le choix, `PURGED` au journal ; l'agenda retire ses événements ; l'effacement des e-mails et fichiers rattachés vient avec SF-17 et SF-19) |
+| EX-INT-011 | Quand un membre quitte l'agence (compte désactivé), toutes ses connexions personnelles doivent être révoquées et effacées dans l'heure ; ce qu'il avait rattaché aux dossiers reste à l'agence. | Partiel (socle fait : à la désactivation par l'écran Équipe, rattrapage horaire, jamais d'effacement ; les connexions d'agence qu'il avait reliées restent, R-INT-02 ; « ses e-mails restent dans les dossiers » se vérifie avec SF-17) |
 | EX-INT-012 | L'administrateur doit pouvoir autoriser ou interdire chaque application pour son agence ; une application interdite n'apparaît plus aux membres et leurs connexions existantes sont déconnectées après confirmation. | Fait (onglet « Agence » : interrupteurs, confirmation avec le nombre de connexions fermées) |
 | EX-INT-013 | Le manager et l'administrateur doivent voir, pour chaque membre, quelles applications sont reliées et leur état, sans voir le contenu (e-mails, fichiers, événements). | Fait (onglet « Agence » : connexions des membres, sans compte ni contenu) |
-| EX-INT-014 | Chaque connexion, renouvellement en échec, déconnexion et effacement doit être inscrit au journal d'audit avec le membre, l'application et la date. | Partiel (socle : journal `integration_event`) |
-| EX-INT-015 | Une application dont la vérification par l'éditeur n'est pas encore obtenue doit être proposée seulement aux comptes inscrits comme testeurs, avec la mention « Accès anticipé ». | Partiel (mention « Accès anticipé » et refus pour les non-testeurs ; gestion des testeurs par route, sans écran de la plateforme) |
-| EX-INT-016 | L'équipe Atlas doit pouvoir suspendre une application pour toutes les agences ; ses cartes affichent alors « Momentanément indisponible » et aucune synchronisation ne part. | Partiel (mention « Momentanément indisponible », aucun appel en `SUSPENDUE` ; suspension par route, sans écran de la plateforme) |
-| EX-INT-017 | Une connexion personnelle ne doit jamais donner à un autre membre accès au compte relié ; seules les données rattachées à un dossier sont visibles des autres membres, selon les droits du dossier. | Partiel (socle : connexion d'un autre membre introuvable) |
+| EX-INT-014 | Chaque connexion, renouvellement en échec, déconnexion et effacement doit être inscrit au journal d'audit avec le membre, l'application et la date. | Fait (journal `integration_event`, 12 mois ; lu par l'équipe Atlas dans *Plateforme → Applications reliées*, `GET /api/v1/admin/integrations/events`, sans jeton ni compte relié) |
+| EX-INT-015 | Une application dont la vérification par l'éditeur n'est pas encore obtenue doit être proposée seulement aux comptes inscrits comme testeurs, avec la mention « Accès anticipé ». | Fait (mention « Accès anticipé », carte sans « Relier » et refus pour les non-testeurs ; testeurs inscrits depuis *Plateforme → Applications reliées*, 100 adresses au plus par éditeur, toutes applications comprises) |
+| EX-INT-016 | L'équipe Atlas doit pouvoir suspendre une application pour toutes les agences ; ses cartes affichent alors « Momentanément indisponible » et aucune synchronisation ne part. | Fait (mention « Momentanément indisponible », aucun appel ni contrôle en `SUSPENDUE` ; suspendre et rouvrir depuis *Plateforme → Applications reliées*, qui dit d'abord combien de connexions seront mises en pause) |
+| EX-INT-017 | Une connexion personnelle ne doit jamais donner à un autre membre accès au compte relié ; seules les données rattachées à un dossier sont visibles des autres membres, selon les droits du dossier. | Partiel (socle fait : connexion d'un autre membre introuvable, compte relié jamais montré à autrui ; les données rattachées viennent avec SF-17 et SF-19) |
 
 ### UC-INT1 — Un agent relie une application personnelle
 
@@ -127,7 +127,7 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 | ID | Règle | Où elle est appliquée |
 |---|---|---|
 | R-INT-01 | Une connexion personnelle appartient à un membre et à une agence. Elle n'est jamais partagée ni transférée à un autre membre. | Socle des connexions (à créer) |
-| R-INT-02 | Une connexion d'agence est créée et retirée par un `ADMIN`. Elle reste valide si l'administrateur qui l'a créée quitte l'agence, mais l'agence est prévenue et invitée à la relier avec un autre compte. | Socle des connexions |
+| R-INT-02 | Une connexion d'agence est créée et retirée par un `ADMIN`. Elle reste valide si l'administrateur qui l'a créée quitte l'agence, mais l'agence est prévenue et invitée à la relier avec un autre compte. | Socle des connexions : `linked_by` (V258) ; au départ du membre (écran Équipe ou rattrapage horaire), les administrateurs reçoivent une notification et un e-mail, une fois, `LINKER_LEFT` au journal |
 | R-INT-03 | Un même compte externe (même éditeur, même identifiant de compte) ne peut être relié qu'une fois par agence. | Socle des connexions |
 | R-INT-04 | Atlas ne demande à l'éditeur que les autorisations nécessaires aux fonctions décrites dans la spec de l'application ; toute autorisation en plus passe par une mise à jour de la spec. | Configuration des fournisseurs |
 | R-INT-05 | Seules les données rattachées à un dossier, un contact ou un rendez-vous de l'agence sont enregistrées dans Atlas. Le reste du compte relié est lu pour trouver ces éléments et n'est pas conservé. | Chaque synchronisation (SF-16 à SF-19) |
@@ -135,7 +135,7 @@ Calendrier décidé le 2026-12-15 : socle et écran en **vague A (janvier 2027)*
 | R-INT-07 | Les tâches de synchronisation passent par la file de tâches commune (outbox, ADR 0001), avec au plus 5 essais à délai croissant pour une erreur passagère. | Socle |
 | R-INT-08 | Une limite de débit de l'éditeur (réponse 429) met en pause les synchronisations de cette connexion jusqu'au délai indiqué par l'éditeur. | Socle |
 | R-INT-09 | Toute synchronisation vérifie, avant d'écrire, que l'agence de la connexion est celle des objets touchés (isolation, ADR 0005). | Socle |
-| R-INT-10 | Une application réservée aux testeurs (EX-INT-015) n'est proposée qu'aux adresses inscrites par l'équipe Atlas, dans la limite fixée par l'éditeur (100 utilisateurs pour Google). | Socle, réglage `SUPER_ADMIN` |
+| R-INT-10 | Une application réservée aux testeurs (EX-INT-015) n'est proposée qu'aux adresses inscrites par l'équipe Atlas, dans la limite fixée par l'éditeur (100 utilisateurs pour Google). | Socle, réglage `SUPER_ADMIN` : la limite compte les adresses distinctes de l'éditeur, toutes applications comprises (Agenda, Gmail, Contacts et Drive partagent le client OAuth Google) |
 
 ### Cycle de vie d'une connexion
 
@@ -157,6 +157,7 @@ Tables créées par `V207__Integration_connections.sql` (lot 1.1, 2026-12-18 ; A
 - `integration_event` est une table propre, sans jeton ni contenu, gardée 12 mois.
 - Côté plateforme, `integration_app_status` (application suspendue ou en accès anticipé) et `integration_tester` (testeurs inscrits par l'équipe Atlas), sans filtre d'agence (`UnfilteredEntities`, `PLATFORM`).
 - La reprise de `calendar_connection` est faite par `V208__Calendar_on_integrations.sql` (lot 1.4), qui branche l'agenda sur le socle.
+- `V258__Integration_linked_by.sql` (2026-12-29, à lancer à la main) ajoute `linked_by` (membre qui a relié le compte, remis à chaque liaison ; reprise : `created_by` quand il n'est pas `system`) et `owner_left_notified_at` (avis R-INT-02 envoyé une fois).
 
 Proposition d'origine :
 
@@ -196,7 +197,8 @@ Construite au lot 1.3 (`integrations/connections/`). Aucune réponse ne contient
 | `GET` | `/api/v1/admin/integrations` | `SUPER_ADMIN` | 200 : état plateforme de chaque application, testeurs, connexions ouvertes |
 | `PUT` | `/api/v1/admin/integrations/{product}/{provider}/suspended` | `SUPER_ADMIN` | 200 `{suspended, connections}` : connexions passées à `SUSPENDUE` puis rendues à leur état d'avant |
 | `PUT` | `/api/v1/admin/integrations/{product}/{provider}/early-access` | `SUPER_ADMIN` | 200 |
-| `GET`, `POST`, `DELETE` | `/api/v1/admin/integrations/{product}/{provider}/testers[/{id}]` | `SUPER_ADMIN` | inscription d'un testeur (adresse normalisée, 409 si déjà inscrit ou au-delà de 100) |
+| `GET`, `POST`, `DELETE` | `/api/v1/admin/integrations/{product}/{provider}/testers[/{id}]` | `SUPER_ADMIN` | inscription d'un testeur (adresse normalisée, 409 `TESTER_EXISTS` si déjà inscrit, `TESTER_LIMIT` au-delà de 100 adresses pour l'éditeur) |
+| `GET` | `/api/v1/admin/integrations/events?product=&provider=&orgId=&page=&size=` | `SUPER_ADMIN` | 200 : journal technique paginé, le plus récent d'abord (agence, membre, application, événement, détail court) ; 400 pour une application inconnue |
 
 Les écritures de l'équipe Atlas sont notées au journal de la plateforme (`INTEGRATION_SUSPENDED`, `INTEGRATION_EARLY_ACCESS`, `INTEGRATION_TESTER_ADDED`, `INTEGRATION_TESTER_REMOVED`). Les routes actuelles `/api/v1/calendar/**` restent servies pendant la reprise, puis sont retirées.
 
@@ -207,6 +209,7 @@ Les écritures de l'équipe Atlas sont notées au journal de la plateforme (`INT
 | `/pro/parametres/integrations` (existant, refait) | Onglet « Mes connexions » | Cartes par groupe ; Relier, Reconnecter, Déconnecter ; date de dernière synchronisation |
 | idem | Onglet « Agence » (`ADMIN`, `MANAGER` en lecture) | Applications autorisées, comptes d'agence, état des membres |
 | idem | Cartes conservées | Mubawab, Avito (flux), WhatsApp (renvoi vers sa page) |
+| `/plateforme/integrations` (`SUPER_ADMIN`) | Applications reliées | Pour toutes les agences : identifiants présents ou non, connexions ouvertes, Suspendre / Rouvrir (avec le nombre de connexions touchées), Réserver aux testeurs / Ouvrir à tous, testeurs, journal des connexions |
 
 Chaque carte montre : le logo de l'application, une phrase sur ce qu'elle fait dans Atlas, l'état, le compte relié, et le cas échéant la mention « Accès anticipé » ou « Momentanément indisponible ». L'ancienne carte « Mon agenda » disparaît au profit des cartes Google Agenda et Outlook (SF-16).
 
@@ -218,12 +221,14 @@ Chaque carte montre : le logo de l'application, une phrase sur ce qu'elle fait d
 | Synchronisation en retard depuis 24 h | Le membre | In-app | Non |
 | Application interdite par l'administrateur | Les membres connectés | In-app | Non |
 | Connexion d'agence à reconnecter | Les `ADMIN` de l'agence | In-app et e-mail | Non |
+| Connexion d'agence reliée par un membre parti (R-INT-02) | Les `ADMIN` de l'agence | In-app et e-mail, une fois | Non |
 
 ## 11. Conformité et sécurité
 
 - **Données personnelles** : un compte relié contient des données de tiers (correspondants, invités, fichiers). Atlas ne garde que ce qui est rattaché à un dossier, un contact ou un rendez-vous de l'agence (R-INT-05). Finalité « synchronisation des outils de travail des membres » à ajouter à la déclaration CNDP (loi 09-08) avant l'ouverture de la vague B.
 - **Information des personnes** : la politique de confidentialité et les CGV doivent décrire chaque application, les données lues et leur durée de conservation ; textes à faire relire par le juriste (J2).
 - **Exigences des éditeurs** : politique d'utilisation des données des API Google (« Limited Use ») et conditions de Microsoft, HubSpot, Slack et Notion ; vérifications à mener selon la liste des démarches du plan (hors dépôt).
+- **Accès anticipé chez Google** (hors dépôt) : tant que Google n'a pas vérifié Atlas, garder l'application Google « en production, non vérifiée » (100 utilisateurs au plus, R-INT-10) et non « en test » : en test, Google fait expirer les jetons de renouvellement au bout de 7 jours et chaque testeur devrait reconnecter chaque semaine.
 - **Jetons** : chiffrés au repos avec la clé existante (`EncryptedStringConverter`), jamais renvoyés au navigateur, effacés à la déconnexion ou au départ du membre.
 - **Isolation** : R-INT-09 ; une connexion d'une agence ne peut écrire que dans les objets de cette agence.
 - **Journal** : EX-INT-014 ; conservé 12 mois.
@@ -234,14 +239,18 @@ Chaque carte montre : le logo de l'application, une phrase sur ce qu'elle fait d
 |---|---|---|---|
 | CA-INT-001 | EX-INT-001 | Étant donné un agent d'une agence où Gmail et Slack sont autorisés, quand il ouvre Paramètres → Intégrations, alors il voit Gmail dans « E-mail » avec son état, et Slack dans « Messagerie d'équipe » avec l'état de l'agence. | Sans test |
 | CA-INT-002 | EX-INT-004 | Étant donné un état émis il y a 11 minutes, quand l'éditeur renvoie vers Atlas, alors la connexion n'est pas créée et le message d'expiration s'affiche. | Testé (service) : `IntegrationConnectionServiceBackendE2ETest` |
-| CA-INT-003 | EX-INT-005 | Étant donné une connexion enregistrée, quand on lit `GET /api/v1/integrations/catalog`, alors aucun champ ne contient de jeton. | `IntegrationControllerBackendE2ETest` |
+| CA-INT-003 | EX-INT-005 | Étant donné une connexion enregistrée, quand on lit `GET /api/v1/integrations/catalog`, alors aucun champ ne contient de jeton. | Testé : `IntegrationControllerBackendE2ETest` |
 | CA-INT-004 | EX-INT-007 | Étant donné un jeton de renouvellement refusé par l'éditeur (`invalid_grant`), quand le renouvellement est tenté, alors la connexion passe à `A_RECONNECTER` et une seule notification part. | Testé : `IntegrationTokenServiceTest` |
 | CA-INT-005 | EX-INT-008 | Étant donné trois réponses 503 de l'éditeur, quand la synchronisation est retentée, alors la connexion reste `CONNECTEE`. | Testé : `IntegrationTokenServiceTest` |
 | CA-INT-006 | EX-INT-010 | Étant donné un agent qui déconnecte Gmail en choisissant « Les effacer aussi », alors les e-mails importés par cette connexion disparaissent des dossiers et l'audit l'indique. | Sans test |
-| CA-INT-007 | EX-INT-011 | Étant donné un agent désactivé, alors une heure plus tard il ne reste aucun jeton à son nom et ses e-mails rattachés sont toujours dans les dossiers. | Partiel (jetons effacés) : `IntegrationConnectionServiceBackendE2ETest` |
+| CA-INT-007 | EX-INT-011 | Étant donné un agent désactivé, alors une heure plus tard il ne reste aucun jeton à son nom et ses e-mails rattachés sont toujours dans les dossiers. | Partiel (jetons effacés, rattrapage horaire) : `IntegrationConnectionServiceBackendE2ETest`, `IntegrationLeftMembersTest` ; e-mails avec SF-17 |
 | CA-INT-008 | EX-INT-012 | Étant donné Drive interdit par l'administrateur, quand un agent demande `POST /connect` pour Drive, alors la réponse est 403. | Testé (service, 403) : `IntegrationConnectionServiceBackendE2ETest` |
-| CA-INT-009 | EX-INT-013 | Étant donné un manager, quand il lit `/api/v1/integrations/members`, alors il voit l'état des connexions sans aucun objet de contenu. | `IntegrationControllerBackendE2ETest` |
+| CA-INT-009 | EX-INT-013 | Étant donné un manager, quand il lit `/api/v1/integrations/members`, alors il voit l'état des connexions sans aucun objet de contenu. | Testé : `IntegrationControllerBackendE2ETest` |
 | CA-INT-010 | EX-INT-015 | Étant donné Gmail en accès anticipé, quand un agent non inscrit comme testeur ouvre l'écran, alors la carte Gmail propose « Envoi seul » et pas la lecture. | Sans test |
+| CA-INT-012 | EX-INT-006, EX-INT-007 | Étant donné une connexion sans renouvellement depuis 8 jours, quand le contrôle de nuit passe, alors son jeton est renouvelé ; si l'éditeur refuse ensuite le renouvellement, elle passe à `A_RECONNECTER` avec une seule notification. | Testé : `IntegrationMaintenanceBackendE2ETest`, `IntegrationTokenServiceTest` |
+| CA-INT-013 | EX-INT-007 | Étant donné un jeton d'accès refusé par l'éditeur avant son échéance, quand le renouvellement réussit, alors l'appel est refait et la connexion reste `CONNECTEE`. | Testé : `IntegrationTokenServiceTest` |
+| CA-INT-014 | R-INT-02 | Étant donné une connexion d'agence reliée par un administrateur qui quitte l'agence, alors elle reste `CONNECTEE` et les administrateurs sont prévenus une seule fois. | Testé : `IntegrationConnectionServiceBackendE2ETest` |
+| CA-INT-015 | R-INT-10 | Étant donné 100 testeurs Google répartis entre l'agenda et Gmail, quand l'équipe Atlas en inscrit un 101e, alors la réponse est 409 `TESTER_LIMIT`. | Testé : `IntegrationControllerBackendE2ETest` |
 | CA-INT-011 | EX-INT-017 | Étant donné deux agents de la même agence, quand l'un lit les connexions, alors il ne voit pas le compte relié de l'autre. | Testé (service) : `IntegrationConnectionServiceBackendE2ETest` |
 
 ## 13. Indicateurs

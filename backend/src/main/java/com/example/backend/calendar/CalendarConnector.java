@@ -83,6 +83,10 @@ public class CalendarConnector implements IntegrationConnector {
         } catch (CalendarProvider.AuthException e) {
             throw new IntegrationAuthException(e.getMessage());
         } catch (CalendarProvider.ProviderException e) {
+            if ("RATE_LIMITED".equals(e.getMessage())) {
+                throw new IntegrationTransientException(
+                        "HTTP_429", "Limite de débit du fournisseur.", e.retryAfter());
+            }
             throw new IntegrationTransientException("PROVIDER_ERROR", e.getMessage());
         } catch (java.time.DateTimeException e) {
             throw new IntegrationTransientException(

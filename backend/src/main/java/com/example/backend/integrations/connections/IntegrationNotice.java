@@ -18,7 +18,12 @@ public record IntegrationNotice(
         /** Synchronisation en retard depuis 24 h : in-app. */
         DELAYED,
         /** Application interdite par l'administrateur, connexion fermée : in-app. */
-        FORBIDDEN
+        FORBIDDEN,
+        /**
+         * Connexion d'agence reliée par un membre qui a quitté l'agence, toujours valide :
+         * administrateurs, in-app et e-mail, une fois (R-INT-02).
+         */
+        LINKER_LEFT
     }
 
     public static IntegrationNotice of(Kind kind, IntegrationConnection c) {

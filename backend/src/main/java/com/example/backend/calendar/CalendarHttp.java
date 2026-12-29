@@ -68,6 +68,27 @@ final class CalendarHttp {
         return send(b.build(), false);
     }
 
+    /** Raisons Google d'un 403 qui est une limite de débit, pas un refus d'accès. */
+    static boolean rateLimited(String body) {
+        return body != null
+                && (body.contains("rateLimitExceeded")
+                        || body.contains("userRateLimitExceeded")
+                        || body.contains("RATE_LIMIT_EXCEEDED"));
+    }
+
+    /** En-tête {@code Retry-After} en secondes ; une date ou une valeur illisible est ignorée. */
+    static Duration retryAfter(String header) {
+        if (header == null || header.isBlank()) {
+            return null;
+        }
+        try {
+            long seconds = Long.parseLong(header.trim());
+            return seconds > 0 ? Duration.ofSeconds(Math.min(seconds, 86_400)) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private static JsonNode send(HttpRequest req, boolean tokenEndpoint) {
         HttpResponse<String> r;
         try {
@@ -79,6 +100,12 @@ final class CalendarHttp {
             throw new CalendarProvider.ProviderException("Appel interrompu.");
         }
         int s = r.statusCode();
+        // Limite de débit : 429, ou 403 « rateLimitExceeded » chez Google. Panne passagère, jamais
+        // un accès retiré (EX-INT-008, R-INT-08).
+        if (s == 429 || (s == 403 && rateLimited(r.body()))) {
+            throw new CalendarProvider.ProviderException(
+                    "RATE_LIMITED", retryAfter(r.headers().firstValue("Retry-After").orElse(null)));
+        }
         // Jeton refusé, ou « invalid_grant » au renouvellement : accès retiré.
         if (s == 401
                 || s == 403

@@ -46,6 +46,7 @@ class IntegrationLeftMembersTest {
                         mock(IntegrationOAuthStateRepository.class),
                         mock(IntegrationEventRepository.class),
                         service,
+                        mock(IntegrationTokenService.class),
                         team,
                         orgScope);
     }
@@ -88,5 +89,19 @@ class IntegrationLeftMembersTest {
         assertThat(maintenance.closeLeftMembers()).isZero();
 
         verify(service, never()).closeMemberConnections(any(), any());
+    }
+
+    @Test
+    void theMemberWhoLinkedAnAgencyAccountIsCaughtWhenHeLeaves_R_INT_02() {
+        when(connections.findOrgIdsWithPersonalTokens()).thenReturn(List.of());
+        when(connections.findOrgIdsWithLinkedAgencyTokens()).thenReturn(List.of(ORG));
+        when(connections.findUserIdsWithPersonalTokens(ORG)).thenReturn(List.of());
+        when(connections.findLinkersOfAgencyTokens(ORG)).thenReturn(List.of("ancien-admin"));
+        when(team.team(ORG, true))
+                .thenReturn(new TeamDirectoryService.Team(List.of(member("actif", true)), true));
+
+        maintenance.closeLeftMembers();
+
+        verify(service).closeMemberConnections(ORG, "ancien-admin");
     }
 }

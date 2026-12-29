@@ -9,9 +9,9 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * Éditeur factice pour les tests du socle des intégrations (SF-15) : Notion, produit {@code
- * NOTES}. Aucun appel réseau ; chaque test règle ce que l'éditeur répond ({@link #reset} avant
- * chaque test).
+ * Éditeur factice pour les tests du socle des intégrations (SF-15) : Notion, produit {@code NOTES}.
+ * Aucun appel réseau ; chaque test règle ce que l'éditeur répond ({@link #reset} avant chaque
+ * test).
  */
 @Component
 public class FakeIntegrationConnector implements IntegrationConnector {
@@ -25,6 +25,8 @@ public class FakeIntegrationConnector implements IntegrationConnector {
     public boolean refuseExchange;
     public RuntimeException refreshFailure;
     public RuntimeException revokeFailure;
+    public RuntimeException accountFailure;
+    public int accountCalls;
     public final List<String> revoked = new ArrayList<>();
     public int refreshCalls;
 
@@ -39,6 +41,8 @@ public class FakeIntegrationConnector implements IntegrationConnector {
         refuseExchange = false;
         refreshFailure = null;
         revokeFailure = null;
+        accountFailure = null;
+        accountCalls = 0;
         revoked.clear();
         refreshCalls = 0;
     }
@@ -87,6 +91,10 @@ public class FakeIntegrationConnector implements IntegrationConnector {
 
     @Override
     public Account account(String accessToken) {
+        accountCalls++;
+        if (accountFailure != null) {
+            throw accountFailure;
+        }
         return new Account(accountId, "Espace " + accountId);
     }
 

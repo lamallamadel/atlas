@@ -23,10 +23,24 @@ public interface CalendarProvider {
         }
     }
 
-    /** Autre échec du fournisseur (réseau, quota, réponse illisible). */
+    /**
+     * Autre échec du fournisseur (réseau, quota, réponse illisible). {@code retryAfter} : délai
+     * demandé par le fournisseur après une limite de débit, ou {@code null}.
+     */
     class ProviderException extends RuntimeException {
+        private final java.time.Duration retryAfter;
+
         public ProviderException(String message) {
+            this(message, null);
+        }
+
+        public ProviderException(String message, java.time.Duration retryAfter) {
             super(message);
+            this.retryAfter = retryAfter;
+        }
+
+        public java.time.Duration retryAfter() {
+            return retryAfter;
         }
     }
 

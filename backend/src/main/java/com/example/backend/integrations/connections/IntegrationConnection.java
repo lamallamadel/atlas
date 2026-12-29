@@ -97,6 +97,17 @@ public class IntegrationConnection extends BaseEntity {
     @Column(name = "reconnect_notified_at")
     private LocalDateTime reconnectNotifiedAt;
 
+    /**
+     * Membre qui a relié le compte (V258). Pour une connexion d'agence, ses administrateurs sont
+     * prévenus une fois quand ce membre quitte l'agence (R-INT-02).
+     */
+    @Column(name = "linked_by")
+    private String linkedBy;
+
+    /** Avis « relié par un membre parti » envoyé : une seule fois, jusqu'à une nouvelle liaison. */
+    @Column(name = "owner_left_notified_at")
+    private LocalDateTime ownerLeftNotifiedAt;
+
     protected IntegrationConnection() {}
 
     /** Connexion d'un membre. */
@@ -228,6 +239,24 @@ public class IntegrationConnection extends BaseEntity {
         failureCount++;
         lastErrorCode = errorCode;
         nextAttemptAt = retryAt;
+    }
+
+    /** Un membre (re)relie le compte : il en devient l'auteur, l'avis de départ repart à zéro. */
+    public void markLinkedBy(String userId) {
+        this.linkedBy = userId;
+        this.ownerLeftNotifiedAt = null;
+    }
+
+    public String getLinkedBy() {
+        return linkedBy;
+    }
+
+    public LocalDateTime getOwnerLeftNotifiedAt() {
+        return ownerLeftNotifiedAt;
+    }
+
+    public void markOwnerLeftNotified(LocalDateTime now) {
+        this.ownerLeftNotifiedAt = now;
     }
 
     public boolean hasTokens() {
