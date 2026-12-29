@@ -159,17 +159,17 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 
 ## 6. Modèle de données
 
-Migration `V258__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V259__Meeting_series_and_calendar.sql` au lot 6. Toutes les tables ont `org_id`, les colonnes de `BaseEntity`, `@Filter(orgIdFilter)`, des dates `TIMESTAMP WITH TIME ZONE` et des clés étrangères `(org_id, meeting_id)`.
+Migration `V259__Atlas_meeting.sql` (ou le prochain numéro libre), puis `V260__Meeting_series_and_calendar.sql` au lot 6. Toutes les tables ont `org_id`, les colonnes de `BaseEntity`, `@Filter(orgIdFilter)`, des dates `TIMESTAMP WITH TIME ZONE` et des clés étrangères `(org_id, meeting_id)`.
 
 | Table | Colonnes propres | Contraintes |
 |---|---|---|
-| `meeting` | `series_id` (première réunion de la série, V259), `title` (120), `start_time`, `end_time`, `status`, `host_id`, `join_code` (9), `room_key` (64), `linked_kind`, `linked_id`, `reminded_at`, `started_at`, `ended_at` | `status` dans `PLANNED, LIVE, ENDED, CANCELLED` ; `linked_kind` dans `ANNONCE, DOSSIER` ou nul, avec `linked_id` ; `end_time > start_time` ; `join_code` unique par agence ; `room_key` unique |
+| `meeting` | `series_id` (première réunion de la série, V260), `title` (120), `start_time`, `end_time`, `status`, `host_id`, `join_code` (9), `room_key` (64), `linked_kind`, `linked_id`, `reminded_at`, `started_at`, `ended_at` | `status` dans `PLANNED, LIVE, ENDED, CANCELLED` ; `linked_kind` dans `ANNONCE, DOSSIER` ou nul, avec `linked_id` ; `end_time > start_time` ; `join_code` unique par agence ; `room_key` unique |
 | `meeting_participant` | `meeting_id`, `user_id`, `reply`, `joined_at`, `left_at`, `attendance` | `reply` dans `PENDING, ACCEPTED, DECLINED` ; `attendance` dans `PRESENT, EXCUSED, ABSENT` ou nul ; unique `(meeting_id, user_id)` |
 | `meeting_agenda_item` | `meeting_id`, `position`, `title` (200), `done` | — |
 | `meeting_decision` | `meeting_id`, `text` (500) | — |
 | `meeting_action` | `meeting_id`, `title` (200), `assignee_id`, `due_date`, `sent_at`, `task_id` | `task_id` unique, clé étrangère vers `task`, vidée si la tâche est supprimée ; `sent_at` dit que l'action est devenue une tâche |
 | `member_absence` | `user_id`, `start_date`, `end_date`, `reason` | `reason` dans `LEAVE, TRAINING, OTHER` ; `end_date >= start_date` |
-| `calendar_event_link` (existante, V259) | `meeting_id` ; `appointment_id` devient facultatif | un rendez-vous ou une réunion, jamais les deux ; unique `(integration_connection_id, meeting_id)` |
+| `calendar_event_link` (existante, V260) | `meeting_id` ; `appointment_id` devient facultatif | un rendez-vous ou une réunion, jamais les deux ; unique `(integration_connection_id, meeting_id)` |
 
 `linked_id` n'est volontairement pas une colonne `dossier_id` : une réunion ne doit pas disparaître pour ses participants quand son dossier est archivé ou hors de leur portée. L'accès au dossier est vérifié à la lecture (R-MTG-08).
 

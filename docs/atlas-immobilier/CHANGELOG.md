@@ -5,7 +5,7 @@
 - « Répétition » dans *Planifier* : de 2 à 12 semaines, dans la limite de 3 mois. Chacun est prévenu une seule fois ; chaque semaine se modifie et s'annule seule.
 - L'agenda relié de chaque participant reçoit la réunion : titre et lien vers Atlas, rien d'autre. Elle en sort s'il décline, si elle est annulée ou si le module est coupé.
 - Démo : une réunion passée, une à venir et une absence par agence.
-- Migration `V259__Meeting_series_and_calendar.sql`. Parcours 42 de bout en bout, avec un faux serveur de visio.
+- Migration `V260__Meeting_series_and_calendar.sql`. Parcours 42 de bout en bout, avec un faux serveur de visio.
 
 # Changelog — atlas-meeting-lot4-2026-12-29
 
@@ -51,7 +51,7 @@
 **Atlas Meeting est conçu ; seul son premier lot est construit** (SF-32, ADR 0016).
 
 - Maquette cliquable des six écrans et composants du design system pour la salle (`ds-call-stage`, `ds-participant-tile`, `ds-call-control`), avec leurs stories.
-- Lot 1 : absences des membres et réunions d'équipe côté serveur (tables V258, routes `/api/v1/absences` et `/api/v1/meetings`), sans écran ; module `module.meeting` coupé par défaut.
+- Lot 1 : absences des membres et réunions d'équipe côté serveur (tables V259, routes `/api/v1/absences` et `/api/v1/meetings`), sans écran ; module `module.meeting` coupé par défaut.
 - Spécification SF-32, choix d'un serveur LiveKit hébergé par nous, plan d'implémentation en six lots.
 - Couleurs des maquettes de `frontend/design-system-source` réalignées sur celles de l'application.
 
