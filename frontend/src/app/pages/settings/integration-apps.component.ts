@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,6 +20,7 @@ import {
   ACTION_LABELS, PRODUCT_ACCESS, PRODUCT_ICONS, PRODUCT_PURPOSE, PROVIDER_NAMES, appBadge, groupApps,
   primaryAction,
 } from '../../utils/integration-view';
+import { appKey } from '../../utils/integration-catalog';
 
 const keyOf = (a: IntegrationApp) => `${a.product}-${a.provider}`;
 
@@ -37,7 +38,7 @@ const keyOf = (a: IntegrationApp) => `${a.product}-${a.provider}`;
   template: `
     @if (error()) {
       <ds-card [pad]="true" elevation="xs"><p class="ia-error" role="alert">{{ error() }}</p></ds-card>
-    } @else if (groups(); as gs) {
+    } @else if (visible(); as gs) {
       @if (gs.length === 0) {
         <ds-card [pad]="true" elevation="xs">
           <p class="ia-hint">Aucune application à relier pour l’instant : elles apparaîtront ici dès qu’Atlas les proposera.</p>
@@ -45,7 +46,7 @@ const keyOf = (a: IntegrationApp) => `${a.product}-${a.provider}`;
       }
       @for (g of gs; track g.group.key) {
         <section class="ia-group" [attr.aria-labelledby]="'ia-g-' + g.group.key">
-          <h3 class="ia-group__title" [id]="'ia-g-' + g.group.key">{{ g.group.label }}</h3>
+          <h3 class="ia-group__title" [class.sr-only]="only()" [id]="'ia-g-' + g.group.key">{{ g.group.label }}</h3>
           @for (a of g.apps; track key(a)) {
             <ds-card [pad]="true" elevation="xs">
               <article class="ia-item" [attr.aria-labelledby]="'ia-' + key(a)">
@@ -177,6 +178,14 @@ export class IntegrationAppsComponent {
   ];
 
   readonly groups = signal<ReturnType<typeof groupApps<IntegrationApp>> | null>(null);
+  /** Clé d'une seule application (`calendar-google`) : sa fiche n'affiche qu'elle. */
+  readonly only = input<string | null>(null);
+  readonly visible = computed(() => {
+    const gs = this.groups();
+    const k = this.only();
+    if (!gs || !k) return gs;
+    return gs.map((g) => ({ ...g, apps: g.apps.filter((a) => appKey(a) === k) })).filter((g) => g.apps.length > 0);
+  });
   readonly error = signal<string | null>(null);
   readonly opening = signal<string | null>(null);
   readonly closing = signal<string | null>(null);

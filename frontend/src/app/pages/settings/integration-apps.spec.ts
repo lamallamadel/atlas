@@ -127,6 +127,24 @@ describe('Paramètres — intégrations : applications du membre', () => {
     expect(text(fixture.nativeElement)).toContain('Les intégrations sont désactivées pour l’agence.');
   });
 
+  it('n’affiche qu’une application sur sa fiche', () => {
+    const outlook = app({ provider: 'MICROSOFT', label: 'Outlook' });
+    TestBed.configureTestingModule({
+      imports: [IntegrationAppsComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: AuthService, useValue: { hasRole: () => false } }],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(IntegrationAppsComponent);
+    fixture.componentRef.setInput('only', 'calendar-microsoft');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/integrations/catalog').flush([LINKED, outlook]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('article h4')].map((h) => h.textContent!.trim())).toEqual(['Outlook']);
+    expect(el.querySelector('.ia-group__title')!.classList).toContain('sr-only');
+  });
+
   it('choisit l’action de la carte selon l’état', () => {
     expect(primaryAction(app())).toBe('connect');
     expect(primaryAction(LINKED)).toBeNull();
