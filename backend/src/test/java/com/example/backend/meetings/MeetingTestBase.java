@@ -4,6 +4,8 @@ import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
@@ -51,12 +53,19 @@ abstract class MeetingTestBase extends BaseBackendE2ETest {
     @Autowired JdbcTemplate jdbc;
     @MockitoSpyBean TeamDirectoryService team;
 
+    /**
+     * Le réglage « mes dossiers » reste quelques secondes en mémoire, même quand le test qui l'a
+     * allumé est annulé : chaque test repart de « tout visible ».
+     */
     @BeforeEach
-    void members() {
+    void members() throws Exception {
         states.agency(ORG);
         states.agency(OTHER_ORG);
         directory(ORG, OMAR, SALMA, NADIA, CHEF, COMPTA, PARTI);
         directory(OTHER_ORG, AILLEURS);
+        call(CHEF, put("/api/v1/team/settings").content("{\"restrictAgentsToOwnDossiers\":false}"))
+                .andExpect(status().isOk());
+        fresh();
     }
 
     /** PARTI est le seul compte désactivé. */
