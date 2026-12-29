@@ -120,9 +120,9 @@ Contacts importés par membre la première semaine ; part des contacts importés
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
-| D-CTC-01 | Import choisi ou synchronisation de tout le carnet ? | Proposition, codée : import choisi, groupes suivis (EX-CTC-003, 006) | — | À décider |
-| D-CTC-02 | Écrire les contacts Atlas dans le carnet du membre ? | Proposition, codée : non au lancement (lecture seule) | — | À décider |
-| D-CTC-03 | Qui importe ses contacts ? L'import de fichier est réservé au responsable (SF-03, D7). | Proposition, codée : tout membre importe son propre carnet (§ 7) ; l'annulation dans « Imports récents » reste au responsable et à l'administrateur | — | À décider |
-| D-CTC-04 | Déclarer l'accord pour tout le lot, comme l'import guidé ? | Proposition, codée : non, l'accord reste « Non renseigné » (EX-CTC-009, R-CTC-04) | — | À décider |
-| D-CTC-05 | Une personne connue sous un autre nom : compléter par défaut, ou créer comme l'import de fichier ? | Proposition, codée : compléter par défaut, l'agent choisit (EX-CTC-004) | — | À décider |
-| D-CTC-06 | Déconnecter avec « Les effacer aussi » : que devient ce que le compte a importé ? | Proposition, codée : archiver les fiches qu'il a créées et qui n'ont aucun dossier actif ; les fiches complétées restent | — | À décider |
+| D-CTC-01 | Import choisi ou synchronisation de tout le carnet ? | Import choisi, groupes suivis (EX-CTC-003, 006) | 2026-12-29 | Adel |
+| D-CTC-02 | Écrire les contacts Atlas dans le carnet du membre ? | Non au lancement (lecture seule) | 2026-12-29 | Adel |
+| D-CTC-03 | Qui importe ses contacts ? L'import de fichier est réservé au responsable (SF-03, D7). | Tout membre importe son propre carnet (§ 7) ; l'annulation dans « Imports récents » reste au responsable et à l'administrateur | 2026-12-29 | Adel |
+| D-CTC-04 | Déclarer l'accord pour tout le lot, comme l'import guidé ? | Non, l'accord reste « Non renseigné » (EX-CTC-009, R-CTC-04) | 2026-12-29 | Adel |
+| D-CTC-05 | Une personne connue sous un autre nom : compléter par défaut, ou créer comme l'import de fichier ? | Compléter par défaut, l'agent choisit (EX-CTC-004) | 2026-12-29 | Adel |
+| D-CTC-06 | Déconnecter avec « Les effacer aussi » : que devient ce que le compte a importé ? | Archiver les fiches qu'il a créées et qui n'ont aucun dossier actif ; les fiches complétées restent | 2026-12-29 | Adel |
