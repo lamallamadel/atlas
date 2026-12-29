@@ -1,9 +1,5 @@
 package com.example.backend.service;
 
-import com.docusign.esign.api.EnvelopesApi;
-import com.docusign.esign.client.ApiClient;
-import com.docusign.esign.client.ApiException;
-import com.docusign.esign.model.*;
 import com.example.backend.dto.SignatureRequestRequest;
 import com.example.backend.entity.ContractTemplateEntity;
 import com.example.backend.entity.DocumentEntity;
@@ -11,24 +7,24 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.SignatureRequestEntity;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.entity.enums.SignatureStatus;
+import com.example.backend.esign.DocuSignClient;
 import com.example.backend.repository.ContractTemplateRepository;
 import com.example.backend.repository.DocumentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.SignatureRequestRepository;
 import com.example.backend.workflow.DossierStatusCodes;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ESignatureService {
 
     private static final Logger logger = LoggerFactory.getLogger(ESignatureService.class);
+    private static final String PDF = "application/pdf";
 
     private final SignatureRequestRepository signatureRequestRepository;
     private final ContractTemplateRepository contractTemplateRepository;
@@ -44,24 +41,8 @@ public class ESignatureService {
     private final DocumentService documentService;
     private final DossierStatusTransitionService dossierStatusTransitionService;
     private final ObjectMapper objectMapper;
-
-    @Value("${docusign.integration-key:}")
-    private String docusignIntegrationKey;
-
-    @Value("${docusign.user-id:}")
-    private String docusignUserId;
-
-    @Value("${docusign.account-id:}")
-    private String docusignAccountId;
-
-    @Value("${docusign.base-path:https://demo.docusign.net/restapi}")
-    private String docusignBasePath;
-
-    @Value("${docusign.private-key-path:}")
-    private String docusignPrivateKeyPath;
-
-    @Value("${docusign.oauth-base-path:account-d.docusign.com}")
-    private String docusignOAuthBasePath;
+    private final DocuSignClient docuSign;
+    private final FileStorageStrategy fileStorageStrategy;
 
     public ESignatureService(
             SignatureRequestRepository signatureRequestRepository,
@@ -70,7 +51,9 @@ public class ESignatureService {
             DocumentRepository documentRepository,
             DocumentService documentService,
             DossierStatusTransitionService dossierStatusTransitionService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            DocuSignClient docuSign,
+            FileStorageStrategy fileStorageStrategy) {
         this.signatureRequestRepository = signatureRequestRepository;
         this.contractTemplateRepository = contractTemplateRepository;
         this.dossierRepository = dossierRepository;
@@ -78,6 +61,8 @@ public class ESignatureService {
         this.documentService = documentService;
         this.dossierStatusTransitionService = dossierStatusTransitionService;
         this.objectMapper = objectMapper;
+        this.docuSign = docuSign;
+        this.fileStorageStrategy = fileStorageStrategy;
     }
 
     @Transactional
@@ -140,43 +125,29 @@ public class ESignatureService {
                     "ALREADY_SENT: cette demande a déjà été envoyée.");
         }
 
-        if (docusignIntegrationKey == null || docusignIntegrationKey.isBlank()) {
+        if (!docuSign.configured()) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
                     "ESIGN_NOT_CONFIGURED: la signature électronique (DocuSign) n'est pas"
                             + " configurée sur cette plateforme.");
         }
-        ApiClient apiClient = getDocuSignApiClient();
-        EnvelopesApi envelopesApi = new EnvelopesApi(apiClient);
-
-        EnvelopeDefinition envelope = createEnvelope(signatureRequest);
-
-        try {
-            EnvelopeSummary result = envelopesApi.createEnvelope(docusignAccountId, envelope);
-
-            signatureRequest.setEnvelopeId(result.getEnvelopeId());
-            signatureRequest.setStatus(SignatureStatus.SENT);
-            signatureRequest.setSentAt(LocalDateTime.now());
-
-            signatureRequest = signatureRequestRepository.save(signatureRequest);
-
-            logger.info("Envelope sent successfully: {}", result.getEnvelopeId());
-
-        } catch (ApiException e) {
-            logger.error("Error sending envelope to DocuSign", e);
-            throw new RuntimeException(
-                    "Failed to send envelope for signature: " + e.getMessage(), e);
-        }
+        signatureRequest.setEnvelopeId(docuSign.send(createEnvelope(signatureRequest)));
+        signatureRequest.setStatus(SignatureStatus.SENT);
+        signatureRequest.setSentAt(LocalDateTime.now());
+        signatureRequest = signatureRequestRepository.save(signatureRequest);
+        logger.info("Envelope sent successfully: {}", signatureRequest.getEnvelopeId());
 
         return signatureRequest;
     }
 
-    private EnvelopeDefinition createEnvelope(SignatureRequestEntity signatureRequest)
-            throws Exception {
-        EnvelopeDefinition envelope = new EnvelopeDefinition();
-        envelope.setEmailSubject(signatureRequest.getSubject());
-        envelope.setEmailBlurb(signatureRequest.getEmailMessage());
-        envelope.setStatus("sent");
+    private Map<String, Object> createEnvelope(SignatureRequestEntity signatureRequest)
+            throws IOException {
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("emailSubject", signatureRequest.getSubject());
+        if (signatureRequest.getEmailMessage() != null) {
+            envelope.put("emailBlurb", signatureRequest.getEmailMessage());
+        }
+        envelope.put("status", "sent");
 
         if (signatureRequest.getTemplateId() != null) {
             ContractTemplateEntity template =
@@ -184,14 +155,18 @@ public class ESignatureService {
                             .findByIdAndOrgId(
                                     signatureRequest.getTemplateId(), signatureRequest.getOrgId())
                             .orElseThrow(() -> new IllegalArgumentException("Template not found"));
-
-            Document doc = new Document();
-            doc.setDocumentBase64(getTemplateAsBase64(template));
-            doc.setName(template.getFileName());
-            doc.setFileExtension("pdf");
-            doc.setDocumentId("1");
-
-            envelope.setDocuments(List.of(doc));
+            envelope.put(
+                    "documents",
+                    List.of(
+                            Map.of(
+                                    "documentBase64",
+                                    getTemplateAsBase64(template),
+                                    "name",
+                                    template.getFileName(),
+                                    "fileExtension",
+                                    "pdf",
+                                    "documentId",
+                                    "1")));
         }
 
         List<SignatureRequestRequest.SignerInfo> signers =
@@ -202,35 +177,40 @@ public class ESignatureService {
                                 .constructCollectionType(
                                         List.class, SignatureRequestRequest.SignerInfo.class));
 
-        List<Signer> docusignSigners = new ArrayList<>();
+        List<Map<String, Object>> recipients = new ArrayList<>();
         for (int i = 0; i < signers.size(); i++) {
-            SignatureRequestRequest.SignerInfo signerInfo = signers.get(i);
-
-            Signer signer = new Signer();
-            signer.setEmail(signerInfo.getEmail());
-            signer.setName(signerInfo.getName());
-            signer.setRecipientId(String.valueOf(i + 1));
-            signer.setRoutingOrder(String.valueOf(signerInfo.getRoutingOrder()));
-
-            SignHere signHere = new SignHere();
-            signHere.setDocumentId("1");
-            signHere.setPageNumber("1");
-            signHere.setRecipientId(String.valueOf(i + 1));
-            signHere.setTabLabel("SignHereTab");
-            signHere.setXPosition("100");
-            signHere.setYPosition("100");
-
-            Tabs tabs = new Tabs();
-            tabs.setSignHereTabs(List.of(signHere));
-            signer.setTabs(tabs);
-
-            docusignSigners.add(signer);
+            SignatureRequestRequest.SignerInfo signer = signers.get(i);
+            String recipientId = String.valueOf(i + 1);
+            Integer order = signer.getRoutingOrder();
+            recipients.add(
+                    Map.of(
+                            "email",
+                            signer.getEmail(),
+                            "name",
+                            signer.getName(),
+                            "recipientId",
+                            recipientId,
+                            "routingOrder",
+                            order == null ? recipientId : order.toString(),
+                            "tabs",
+                            Map.of(
+                                    "signHereTabs",
+                                    List.of(
+                                            Map.of(
+                                                    "documentId",
+                                                    "1",
+                                                    "pageNumber",
+                                                    "1",
+                                                    "recipientId",
+                                                    recipientId,
+                                                    "tabLabel",
+                                                    "SignHereTab",
+                                                    "xPosition",
+                                                    "100",
+                                                    "yPosition",
+                                                    "100")))));
         }
-
-        Recipients recipients = new Recipients();
-        recipients.setSigners(docusignSigners);
-        envelope.setRecipients(recipients);
-
+        envelope.put("recipients", Map.of("signers", recipients));
         return envelope;
     }
 
@@ -287,58 +267,47 @@ public class ESignatureService {
         signatureRequestRepository.save(signatureRequest);
     }
 
-    private void downloadAndStoreSignedDocument(SignatureRequestEntity signatureRequest)
-            throws Exception {
-        try {
-            ApiClient apiClient = getDocuSignApiClient();
-            EnvelopesApi envelopesApi = new EnvelopesApi(apiClient);
-
-            byte[] documentBytes =
-                    envelopesApi.getDocument(
-                            docusignAccountId, signatureRequest.getEnvelopeId(), "combined");
-
-            String fileName =
-                    "signed_contract_"
-                            + signatureRequest.getId()
-                            + "_"
-                            + UUID.randomUUID()
-                            + ".pdf";
-            String storagePath = "signatures/" + signatureRequest.getOrgId() + "/" + fileName;
-
-            DocumentEntity document = new DocumentEntity();
-            document.setOrgId(signatureRequest.getOrgId());
-            document.setDossierId(signatureRequest.getDossierId());
-            document.setFileName(fileName);
-            document.setFileType("pdf");
-            document.setContentType("application/pdf");
-            document.setFileSize((long) documentBytes.length);
-            document.setStoragePath(storagePath);
-            document.setUploadedBy(signatureRequest.getCreatedBy());
-            document.setCategory("SIGNED_CONTRACT");
-            document.setCreatedBy(signatureRequest.getCreatedBy());
-
-            document = documentRepository.save(document);
-
-            signatureRequest.setSignedDocumentId(document.getId());
-
-            byte[] certificateBytes =
-                    envelopesApi.getDocument(
-                            docusignAccountId, signatureRequest.getEnvelopeId(), "certificate");
-
-            String certificatePath =
-                    "signatures/"
-                            + signatureRequest.getOrgId()
-                            + "/cert_"
-                            + signatureRequest.getId()
-                            + ".pdf";
-            signatureRequest.setCertificatePath(certificatePath);
-
-            logger.info("Signed document stored: {}", document.getId());
-
-        } catch (ApiException e) {
-            logger.error("Error downloading signed document from DocuSign", e);
-            throw new RuntimeException("Failed to download signed document: " + e.getMessage(), e);
+    /** Contrat signé et certificat : lus tous les deux chez DocuSign, puis rangés, puis référencés. */
+    private void downloadAndStoreSignedDocument(SignatureRequestEntity signatureRequest) {
+        if (signatureRequest.getSignedDocumentId() != null) {
+            return; // DocuSign répète parfois le même événement
         }
+        String orgId = signatureRequest.getOrgId();
+        Long dossierId = signatureRequest.getDossierId();
+        byte[] contract = docuSign.signedDocument(signatureRequest.getEnvelopeId());
+        byte[] certificate = docuSign.certificate(signatureRequest.getEnvelopeId());
+
+        String fileName = "signed_contract_" + signatureRequest.getId() + ".pdf";
+        DocumentEntity document = new DocumentEntity();
+        document.setOrgId(orgId);
+        document.setDossierId(dossierId);
+        document.setFileName(fileName);
+        document.setFileType("pdf");
+        document.setContentType(PDF);
+        document.setFileSize((long) contract.length);
+        document.setStoragePath(
+                fileStorageStrategy.store(
+                        orgId,
+                        dossierId,
+                        fileName,
+                        new ByteArrayInputStream(contract),
+                        contract.length,
+                        PDF));
+        document.setUploadedBy(signatureRequest.getCreatedBy());
+        document.setCategory("SIGNED_CONTRACT");
+        document.setCreatedBy(signatureRequest.getCreatedBy());
+        document = documentRepository.save(document);
+
+        signatureRequest.setSignedDocumentId(document.getId());
+        signatureRequest.setCertificatePath(
+                fileStorageStrategy.storeInFolder(
+                        orgId,
+                        "signatures",
+                        "certificat_" + signatureRequest.getId() + ".pdf",
+                        new ByteArrayInputStream(certificate),
+                        certificate.length,
+                        PDF));
+        logger.info("Signed document stored: {}", document.getId());
     }
 
     private void triggerWorkflowIfNeeded(SignatureRequestEntity signatureRequest) {
@@ -402,28 +371,9 @@ public class ESignatureService {
                 .orElseThrow(() -> new IllegalArgumentException("Signature request not found"));
     }
 
-    private ApiClient getDocuSignApiClient() throws Exception {
-        ApiClient apiClient = new ApiClient(docusignBasePath);
-
-        if (docusignPrivateKeyPath != null && !docusignPrivateKeyPath.isEmpty()) {
-            byte[] privateKeyBytes = Files.readAllBytes(Paths.get(docusignPrivateKeyPath));
-
-            apiClient.setOAuthBasePath(docusignOAuthBasePath);
-
-            List<String> scopes = new ArrayList<>();
-            scopes.add("signature");
-            scopes.add("impersonation");
-
-            apiClient.requestJWTUserToken(
-                    docusignIntegrationKey, docusignUserId, scopes, privateKeyBytes, 3600);
-        }
-
-        return apiClient;
-    }
-
     private String getTemplateAsBase64(ContractTemplateEntity template) throws IOException {
-        Path templatePath = Paths.get(template.getStoragePath());
-        byte[] fileContent = Files.readAllBytes(templatePath);
-        return Base64.getEncoder().encodeToString(fileContent);
+        try (InputStream in = fileStorageStrategy.retrieve(template.getStoragePath())) {
+            return Base64.getEncoder().encodeToString(in.readAllBytes());
+        }
     }
 }

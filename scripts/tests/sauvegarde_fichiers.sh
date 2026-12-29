@@ -20,6 +20,8 @@ sql() { docker exec "$pg" psql -h 127.0.0.1 -U essai -d essai -v ON_ERROR_STOP=1
 for _ in $(seq 1 30); do sql 'SELECT 1' > /dev/null 2>&1 && break; sleep 1; done
 sql "CREATE TABLE annonce_media(storage_path text); CREATE TABLE document(storage_path text);
      CREATE TABLE organization(logo_path text); CREATE TABLE user_profile(photo_path text);
+     CREATE TABLE document_version(storage_path text); CREATE TABLE contract_template(storage_path text);
+     CREATE TABLE signature_request(certificate_path text);
      INSERT INTO annonce_media VALUES ('ORG-1/a/x_Plan été.jpg'), (NULL); INSERT INTO document VALUES ('ORG-1/doc.pdf')"
 
 out="$(backup)" || fail "sauvegarde : $out"

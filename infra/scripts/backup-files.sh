@@ -44,6 +44,9 @@ trap 'rm -f "$tmp" "$listed" "$known"' EXIT
 # Fichiers cités par la base, lus avant l'archive (même raison que l'ordre des deux sauvegardes).
 sql="SELECT storage_path FROM annonce_media WHERE storage_path IS NOT NULL
 UNION SELECT storage_path FROM document WHERE storage_path IS NOT NULL
+UNION SELECT storage_path FROM document_version WHERE storage_path IS NOT NULL
+UNION SELECT storage_path FROM contract_template WHERE storage_path IS NOT NULL
+UNION SELECT certificate_path FROM signature_request WHERE certificate_path IS NOT NULL
 UNION SELECT logo_path FROM organization WHERE logo_path IS NOT NULL
 UNION SELECT photo_path FROM user_profile WHERE photo_path IS NOT NULL"
 db_read=1

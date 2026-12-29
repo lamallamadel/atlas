@@ -15,7 +15,7 @@ serveur depuis la racine du dépôt :
 |---|---|
 | `infra/scripts/backup-postgres.sh [motif]` | `pg_dump -Fc` de la base, vérifié par `pg_restore --list`, gardé 14 jours en local, copié hors du serveur si `BACKUP_RCLONE_REMOTE` est défini |
 | `infra/scripts/restore-test-postgres.sh [fichier]` | restaure une sauvegarde (la plus récente par défaut) dans un PostgreSQL jetable sans réseau, affiche la dernière migration Flyway et quelques comptes, puis supprime tout |
-| `infra/scripts/backup-files.sh [motif]` | archive le volume `backend_storage` (photos, logos, documents), relue en entier, gardée 7 jours en local, copiée hors du serveur comme la base ; signale les fichiers que la base cite et qui manquent |
+| `infra/scripts/backup-files.sh [motif]` | archive le volume `backend_storage` (photos, logos, documents et leurs versions, modèles de contrat, contrats signés), relue en entier, gardée 7 jours en local, copiée hors du serveur comme la base ; signale les fichiers que la base cite et qui manquent |
 | `infra/scripts/restore-files.sh [fichier]` | essai : restaure l'archive (la plus récente par défaut) dans un conteneur jetable sans réseau et compte les fichiers |
 | `infra/scripts/restore-files.sh --vers <conteneur> <fichier>` | remise en place : ajoute et remplace, ne supprime rien |
 
@@ -68,6 +68,4 @@ Pour une seule table, `pg_restore --table=<nom>` sur une base jetable, puis copi
 
 ## Ce que ces sauvegardes ne couvrent pas
 
-- Modèles de contrat (`/app/contract-templates`) et versions de documents (`/app/uploads`) : ils sont
-  encore écrits hors du volume, donc ni gardés à la recréation du conteneur ni sauvegardés.
 - Stockage S3 (`storage.strategy`) : à protéger chez l'hébergeur (versions du bucket).
