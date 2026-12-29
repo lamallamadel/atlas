@@ -142,7 +142,7 @@ export class PartenairesComponent {
 
   isValid(): boolean {
     const f = this.form;
-    const iceOk = f.legalStatus === 'PARTICULIER' || !!f.ice.trim();
+    const iceOk = f.legalStatus === 'PARTICULIER' || /^\d{15}$/.test(f.ice.replace(/\s/g, ''));
     return !!f.companyName.trim() && !!f.legalStatus && iceOk && !!f.contactName.trim()
       && !!f.email.trim() && !!f.phone.trim() && f.consent;
   }

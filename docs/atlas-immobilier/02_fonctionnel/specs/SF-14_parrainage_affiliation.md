@@ -149,7 +149,7 @@ flowchart LR
 | R-PAR-12 | Atlas n'envoie aucun message à une adresse ou un numéro saisi par un parrain ; le parrain partage lui-même. | Conception (aucun champ « inviter par e-mail ») |
 | R-PAR-13 | Interdits pour les partenaires, au contrat : prospection par e-mail ou WhatsApp sans consentement, achat du mot-clé « Atlas Immobilier » en publicité, faux comptes. Une infraction suspend le partenaire. | Contrat, back-office |
 | R-PAR-14 | Réclamation acceptée pendant 30 jours après la création de l'agence filleule. | Back-office |
-| R-PAR-15 | Partenaires acceptés : sociétés et auto-entrepreneurs, avec ICE. | Back-office |
+| R-PAR-15 | Partenaires acceptés : sociétés et auto-entrepreneurs, avec un ICE de 15 chiffres, exigé à la candidature et à la saisie par l'équipe. | `ReferralService.partnerIce` |
 
 ### 5.1 Reprise automatique sur impayé (EX-PAR-012)
 

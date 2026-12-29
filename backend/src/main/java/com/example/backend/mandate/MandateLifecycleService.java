@@ -540,7 +540,7 @@ public class MandateLifecycleService {
     public MarketplaceViews.MandateFollowUp endByOwner(Long id, String reason) {
         MandateEntity m = ownerMandateEntity(id);
         requireLive(m);
-        if (!OWNER_END_REASONS.contains(reason)) {
+        if (reason == null || !OWNER_END_REASONS.contains(reason)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "END_REASON_INVALID: motif de fin requis.");
         }
@@ -561,7 +561,7 @@ public class MandateLifecycleService {
     public MarketplaceViews.Mandate endByAgency(Long id, String reason) {
         MandateEntity m = agencyMandateEntity(id);
         requireLive(m);
-        if (!AGENCY_END_REASONS.contains(reason)) {
+        if (reason == null || !AGENCY_END_REASONS.contains(reason)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "END_REASON_INVALID: motif de fin requis.");
         }

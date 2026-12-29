@@ -155,7 +155,7 @@ sequenceDiagram
 | R-OAU-05 | Une autorisation non utilisée pendant 90 jours expire ; l'application doit redemander l'accord. | Tâche planifiée |
 | R-OAU-06 | Une application publique non validée n'est autorisable que par ses agences testeuses ; une application suspendue ne reçoit plus de jeton et ses jetons en cours sont refusés. | Serveur d'autorisation, serveur de ressources |
 | R-OAU-07 | Une agence en lecture seule faute d'abonnement refuse les écritures des jetons (402), comme pour les clés. Une agence suspendue par Atlas refuse tout (403 `ORG_SUSPENDED`). | Serveur de ressources |
-| R-OAU-08 | Les événements reçus par une application ne contiennent que ce que ses portées lui permettent de lire (R-API-06 s'applique en plus). | Livraison des événements |
+| R-OAU-08 | Les événements reçus par une application ne contiennent que ce que ses portées lui permettent de lire (R-API-06 s'applique en plus) : `dossiers.read` pour `dossier.*` et `message.received`, `appointments.read` pour `appointment.*`, `annonces.read` pour `annonce.published`, à l'abonnement et à chaque livraison. | `ApiEvent.scopeOf`, `WebhookService.enqueue` |
 | R-OAU-09 | Les portées `*.write` exigent que l'agence ne soit pas en lecture seule au moment de l'accord ; l'écran le dit au lieu de laisser échouer les appels. | Écran de consentement |
 
 ## 6. Modèle de données

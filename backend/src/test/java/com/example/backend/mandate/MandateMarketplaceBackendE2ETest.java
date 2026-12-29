@@ -182,7 +182,11 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                                         "services",
                                         List.of("PHOTOS", "VISITS"),
                                         "message",
-                                        "Vente sous 3 mois. Joignable au 0661000333."))
+                                        "Vente sous 3 mois. Joignable au 0661000333.",
+                                        "commissionNote",
+                                        "À discuter au 0661000444",
+                                        "availability",
+                                        "Le soir, nadia.essai@example.com"))
                         .andExpect(status().isOk()))
                 .get("id")
                 .asLong();
@@ -293,6 +297,9 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
         assertThat(body)
                 .doesNotContain("Oliviers")
                 .doesNotContain("0661000333")
+                .doesNotContain("0661000444")
+                .doesNotContain("nadia.essai@example.com")
+                .contains("Le soir")
                 .doesNotContain(OWNER_PHONE);
 
         mockMvc.perform(agent(get("/api/v1/marketplace/requests"), R))

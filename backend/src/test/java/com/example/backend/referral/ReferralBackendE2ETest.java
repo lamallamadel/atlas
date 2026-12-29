@@ -703,6 +703,22 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                                 + "\"email\":\"samir@cabinet.ma\",\"consent\":true}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("CANDIDAT"));
+        // R-PAR-15 : sans ICE lisible, ni la vitrine ni l'équipe n'enregistrent de partenaire.
+        for (String ice : new String[] {"", "123"}) {
+            platformJson(
+                            post("/api/v1/admin/referral/partners"),
+                            "{\"companyName\":\"Sans ICE\",\"legalStatus\":\"SOCIETE\",\"ice\":\""
+                                    + ice
+                                    + "\"}")
+                    .andExpect(status().isBadRequest());
+            publicJson(
+                            post("/api/v1/portal/referral/partner-applications"),
+                            "{\"companyName\":\"Sans ICE\",\"legalStatus\":\"SOCIETE\",\"ice\":\""
+                                    + ice
+                                    + "\",\"contactName\":\"Samir\",\"email\":\"s@cabinet.ma\","
+                                    + "\"consent\":true}")
+                    .andExpect(status().isBadRequest());
+        }
         JsonNode created =
                 read(
                         platformJson(

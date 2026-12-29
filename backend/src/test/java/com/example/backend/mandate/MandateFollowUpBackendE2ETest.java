@@ -476,6 +476,11 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
                         agent(post("/api/v1/marketplace/mandates/" + mandateId + "/end"), A),
                         Map.of("reason", "NOPE"))
                 .andExpect(status().isBadRequest());
+        // Sans motif : refusé aussi, des deux côtés (R-PROP-10).
+        json(agent(post("/api/v1/marketplace/mandates/" + mandateId + "/end"), A), Map.of())
+                .andExpect(status().isBadRequest());
+        json(owner(post("/api/v1/owner/mandates/" + mandateId + "/end")), Map.of())
+                .andExpect(status().isBadRequest());
         json(
                         agent(post("/api/v1/marketplace/mandates/" + mandateId + "/end"), A),
                         Map.of("reason", "DEAL_CLOSED_AGENCY"))

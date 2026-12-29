@@ -592,7 +592,7 @@ public class ReferralAdminService {
         p.setType(Referral.PartnerType.PARTENAIRE);
         p.setCompanyName(company);
         p.setLegalStatus(c.legalStatus());
-        p.setIce(ReferralService.trim(c.ice(), 32));
+        p.setIce(ReferralService.partnerIce(c.ice()));
         p.setRc(ReferralService.trim(c.rc(), 64));
         p.setContactName(ReferralService.trim(c.contactName(), 255));
         p.setContactEmail(ReferralService.trim(c.email(), 255));
@@ -650,6 +650,9 @@ public class ReferralAdminService {
                 && from == Referral.PartnerStatus.CANDIDAT
                 && p.getContractDate() == null) {
             throw bad("CONTRACT_REQUIRED: indiquez la date du contrat signé.");
+        }
+        if (to == Referral.PartnerStatus.ACTIF && from == Referral.PartnerStatus.CANDIDAT) {
+            ReferralService.partnerIce(p.getIce());
         }
         if (to == Referral.PartnerStatus.SUSPENDU && reason == null) {
             throw bad("REASON_REQUIRED: indiquez le motif de la suspension.");

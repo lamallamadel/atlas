@@ -62,7 +62,7 @@ Deux ouvertures distinctes :
 |---|---|
 | R-API-01 | Une clé d'API appartient à une agence ; elle ne voit jamais les données d'une autre (isolation multi-agence, ADR 0003). |
 | R-API-02 | Le flux de diffusion ne contient que les annonces publiées et diffusables. |
-| R-ECL-01 | Le lien de l'espace client vaut accès au seul dossier qui l'a émis ; un lien expiré ou révoqué ne montre rien. |
+| R-ECL-01 | Le lien de l'espace client ouvre le dossier qui l'a émis et, quand la personne est connue de l'agence, ses autres dossiers dans cette agence (ADR 0015), jamais ceux d'une autre personne ; un lien expiré ou révoqué ne montre rien. |
 | R-ECL-02 | L'espace client est sous `/api/v1/portal/**`, donc soumis aux limites par adresse IP du portail (SF-01, R-POR-07). |
 
 ## 5. API

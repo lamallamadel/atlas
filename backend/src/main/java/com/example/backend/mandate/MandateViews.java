@@ -216,10 +216,10 @@ public class MandateViews {
                 r.getDeadline(),
                 AgencyDirectoryService.split(r.getMandateTypes()),
                 AgencyDirectoryService.split(r.getServices()),
-                r.getCommissionNote(),
-                r.getAvailability(),
+                // Textes libres : coordonnées masquées comme dans la messagerie (R-PROP-02 et 08).
+                ContactMasker.mask(r.getCommissionNote()),
+                ContactMasker.mask(r.getAvailability()),
                 r.getLanguages(),
-                // Message libre : coordonnées masquées comme dans la messagerie (R-PROP-08).
                 ContactMasker.mask(r.getMessage()),
                 ownerName,
                 r.getStatus(),

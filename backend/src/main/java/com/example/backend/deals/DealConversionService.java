@@ -11,6 +11,7 @@ import com.example.backend.entity.MandateEntity;
 import com.example.backend.entity.PartiePrenanteEntity;
 import com.example.backend.entity.enums.PartiePrenanteRole;
 import com.example.backend.event.DossierStatusChangedEvent;
+import com.example.backend.owner.PhoneNumbers;
 import com.example.backend.people.CampaignContactRepository;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
@@ -531,8 +532,9 @@ public class DealConversionService {
     }
 
     /**
-     * L'identité corrigée sur le dossier suit sur le lead, et sur le contact tant qu'il porte
-     * encore l'ancienne valeur (un contact choisi par l'agent garde la sienne).
+     * L'identité corrigée sur le dossier suit sur le lead, et sur le contact pour chaque champ
+     * changé (R-CRM-06) : un champ laissé tel quel ne remplace pas celui d'un contact choisi par
+     * l'agent. Un contact confidentiel n'est jamais touché d'ici.
      */
     @Transactional
     public void identityChanged(Dossier dossier, String oldName, String oldPhone) {
@@ -541,6 +543,12 @@ public class DealConversionService {
                         ? null
                         : leads.findById(dossier.getLeadId()).orElse(null);
         String oldEmail = lead == null ? null : lead.getEmail();
+        if (lead != null) {
+            oldName = lead.getName();
+            oldPhone = lead.getPhone();
+        }
+        String nameBefore = oldName;
+        String phoneBefore = oldPhone;
         if (lead != null) {
             copyIdentity(dossier, lead);
             leads.save(lead);
@@ -552,19 +560,29 @@ public class DealConversionService {
             return;
         }
         contacts.findById(lead != null ? lead.getContactId() : dossier.getContactId())
+                .filter(c -> !c.isConfidential())
                 .ifPresent(
                         c -> {
-                            if (Objects.equals(c.getDisplayName(), oldName)) {
+                            if (!PartyIdentity.blank(dossier.getLeadName())
+                                    && !Objects.equals(dossier.getLeadName(), nameBefore)) {
                                 c.setDisplayName(dossier.getLeadName());
                             }
-                            if (Objects.equals(c.getPhone(), oldPhone)) {
+                            if (changed(
+                                    phoneBefore,
+                                    PhoneNumbers.canonical(dossier.getLeadPhone()))) {
                                 c.setPhone(dossier.getLeadPhone());
                             }
-                            if (Objects.equals(c.getEmail(), oldEmail)) {
+                            if (changed(oldEmail, dossier.getLeadEmail())) {
                                 c.setEmail(dossier.getLeadEmail());
                             }
                             contacts.save(c);
                         });
+    }
+
+    private static boolean changed(String before, String now) {
+        return !Objects.equals(
+                PartyIdentity.blank(before) ? null : before,
+                PartyIdentity.blank(now) ? null : now);
     }
 
     /** Nouveau consentement : il garde le lead, et la personne si elle est connue. */

@@ -51,6 +51,12 @@ class ProgramPublicPageBackendE2ETest extends BaseBackendE2ETest {
                         .content(objectMapper.writeValueAsString(body)));
     }
 
+    /** Comme {@code send}, derrière le serveur intermédiaire qui donne l'adresse du visiteur. */
+    private ResultActions send(MockHttpServletRequestBuilder b, Object body, String visitorIp)
+            throws Exception {
+        return send(b.header("X-Forwarded-For", visitorIp), body);
+    }
+
     private long id(ResultActions r) throws Exception {
         return objectMapper
                 .readTree(r.andReturn().getResponse().getContentAsString())
@@ -142,7 +148,8 @@ class ProgramPublicPageBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isBadRequest());
         send(
                         post("/api/v1/portal/programmes/" + p + "/lots/" + l2 + "/reservations"),
-                        visitor("Karim T."))
+                        visitor("Karim T."),
+                        "203.0.113.9")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.lotNumber").value("A2"))
                 .andExpect(jsonPath("$.expiryDate").exists());
@@ -157,6 +164,16 @@ class ProgramPublicPageBackendE2ETest extends BaseBackendE2ETest {
         assertThat(lead.getLeadName()).isEqualTo("Karim T.");
         assertThat(lead.getLeadSource()).isEqualTo("PORTAIL");
         assertThat(lead.getCaseType()).isEqualTo("CRM_LEAD_BUY");
+        // R-POR-03 : la preuve de l'accord garde l'adresse du visiteur.
+        assertThat(
+                        em.createQuery(
+                                        "SELECT c FROM ConsentementEntity c WHERE"
+                                                + " c.dossier.id = :id",
+                                        com.example.backend.entity.ConsentementEntity.class)
+                                .setParameter("id", lead.getId())
+                                .getResultList())
+                .isNotEmpty()
+                .allSatisfy(c -> assertThat(c.getMeta()).containsEntry("ipAddress", "203.0.113.9"));
 
         // Lot déjà pris : 409 ; lot d'un autre programme : 404.
         send(

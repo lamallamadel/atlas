@@ -704,4 +704,69 @@ class DataQualityLot1BackendE2ETest extends BaseBackendE2ETest {
                         jsonPath("$.meta.consentText")
                                 .value(org.hamcrest.Matchers.startsWith("Déclaration de l'agent")));
     }
+
+    /** R-QDD-09 : seul le client apporte la preuve de son accord, jamais un membre. */
+    @Test
+    void aMemberCannotSupplyTheClientsProof_norStretchIt() throws Exception {
+        Long dossierId = openDossier(A, "Preuve Client", "+212600001002", null);
+        for (String source : new String[] {"CLIENT_LINK", "PORTAIL", "CLIENT_SPACE", ""}) {
+            String meta =
+                    (source.isEmpty() ? "" : "\"source\":\"" + source + "\",")
+                            + "\"doubleOptInConfirmed\":true,\"optInTimestamp\":"
+                            + "\"2026-01-01T10:00:00\",\"ipAddress\":\"203.0.113.9\"";
+            consent(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                                    .post("/api/v1/consentements"),
+                            "{\"dossierId\":"
+                                    + dossierId
+                                    + ",\"channel\":\"WHATSAPP\",\"consentType\":\"MARKETING\","
+                                    + "\"status\":\"GRANTED\",\"meta\":{"
+                                    + meta
+                                    + "}}")
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.meta.source").value("AGENT"))
+                    .andExpect(jsonPath("$.meta.doubleOptInConfirmed").doesNotExist())
+                    .andExpect(jsonPath("$.meta.optInTimestamp").doesNotExist())
+                    .andExpect(jsonPath("$.meta.ipAddress").doesNotExist())
+                    .andExpect(jsonPath("$.meta.changedBy").value("agent-" + A));
+        }
+
+        // Accord vraiment donné par le client : l'agent ne l'étend pas à un autre canal.
+        com.example.backend.entity.ConsentementEntity given =
+                testDataBuilder
+                        .consentementBuilder()
+                        .withDossier(
+                                testDataBuilder
+                                        .dossierBuilder()
+                                        .withOrgId(A)
+                                        .withLeadName("Preuve Vraie")
+                                        .withLeadPhone("+212600001003")
+                                        .persist())
+                        .withChannel(com.example.backend.entity.enums.ConsentementChannel.EMAIL)
+                        .withStatus(com.example.backend.entity.enums.ConsentementStatus.GRANTED)
+                        .withMeta(
+                                new java.util.HashMap<>(
+                                        java.util.Map.of(
+                                                "source", "CLIENT_LINK",
+                                                "doubleOptInConfirmed", true)))
+                        .persist();
+        consent(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/api/v1/consentements/" + given.getId()),
+                        "{\"channel\":\"WHATSAPP\",\"status\":\"GRANTED\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.source").value("AGENT"))
+                .andExpect(jsonPath("$.meta.doubleOptInConfirmed").doesNotExist());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions consent(
+            org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+            String body)
+            throws Exception {
+        return mockMvc.perform(
+                request.contentType(MediaType.APPLICATION_JSON)
+                        .content(body)
+                        .header(TENANT_HEADER, A)
+                        .with(asUser(A, "agent-" + A, "AGENT")));
+    }
 }

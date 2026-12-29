@@ -175,7 +175,7 @@ Branches : `CRM_ON_HOLD`, `CRM_CLOSED_LOST`
 # Politiques transverses (obligatoires)
 
 1) `CRM_CLOSED_LOST` exige `LOSS_REASON`  
-2) `CRM_CLOSED_WON` exige `WON_REASON`  
+2) `CRM_CLOSED_WON` demande le bien, le prix final et la date  
 3) Outbound (`DIRECTION=OUTBOUND`) via `WHATSAPP/SMS/EMAIL` exige consentement `GRANTED`  
 4) Toute transition statut crée automatiquement :
 - status history

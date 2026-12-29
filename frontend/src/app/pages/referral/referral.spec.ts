@@ -124,6 +124,10 @@ describe('Parrainage (SF-14)', () => {
         companyName: 'Cabinet Nour', legalStatus: 'SOCIETE', contactName: 'Nour Idrissi', email: 'nour@cabinet.ma', phone: '0661000000',
       });
       expect(cmp.isValid()).toBe(false);
+      cmp.form.ice = '123';
+      cmp.form.consent = true;
+      expect(cmp.isValid()).toBe(false);
+      cmp.form.consent = false;
       cmp.form.ice = '001234567000089';
       expect(cmp.isValid()).toBe(false);
       cmp.form.consent = true;

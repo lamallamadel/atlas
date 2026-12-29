@@ -46,6 +46,7 @@ class PublicApiOAuthBackendE2ETest extends BaseBackendE2ETest {
     private static final String HOOK =
             "{\"event\":\"dossier.created\",\"url\":\"https://crm.example.com/hook\"}";
 
+    @Autowired private com.example.backend.service.WebhookService webhooks;
     @Autowired private OAuthAppService appService;
     @Autowired private OAuthGrantRepository grants;
     @Autowired private DossierRepository dossiers;
@@ -268,7 +269,11 @@ class PublicApiOAuthBackendE2ETest extends BaseBackendE2ETest {
                                 post(API + "/webhooks")
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content(HOOK),
-                                token(null, null, "webhooks.manage", Instant.now()))
+                                token(
+                                        null,
+                                        null,
+                                        "webhooks.manage dossiers.read",
+                                        Instant.now()))
                         .andExpect(status().isCreated())
                         .andReturn()
                         .getResponse()
@@ -283,6 +288,28 @@ class PublicApiOAuthBackendE2ETest extends BaseBackendE2ETest {
                                 .orElseThrow()
                                 .getId());
         assertThat(created.getDescription()).isEqualTo("Créé par l'application « Mon CRM »");
+    }
+
+    /** R-OAU-08 : une application ne reçoit que les événements de ce qu'elle peut lire. */
+    @Test
+    void anAppOnlyReceivesTheEventsItsScopesAllow() throws Exception {
+        var ask =
+                post(API + "/webhooks").contentType(MediaType.APPLICATION_JSON).content(HOOK);
+        assertThat(refusal(call(ask, token(null, null, "webhooks.manage", Instant.now())), 403))
+                .contains("OAUTH_SCOPE_REQUIRED");
+        call(
+                        post(API + "/webhooks")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(HOOK),
+                        member("webhooks.manage dossiers.read"))
+                .andExpect(status().isCreated());
+        assertThat(webhooks.enqueue(ORG, "dossier.created", Map.of())).isEqualTo(1);
+
+        // Accès réduits, puis autorisation retirée : plus rien ne part.
+        OAuthGrant grant = memberGrant();
+        grant.setScopeSet(java.util.Set.of(OAuthScope.WEBHOOKS_MANAGE));
+        grants.saveAndFlush(grant);
+        assertThat(webhooks.enqueue(ORG, "dossier.created", Map.of())).isZero();
     }
 
     @Test

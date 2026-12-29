@@ -367,13 +367,8 @@ public class ReferralService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "EMAIL_INVALID: adresse e-mail invalide.");
         }
-        String ice = trim(a.ice(), 32);
         boolean individual = a.legalStatus() == Referral.LegalStatus.PARTICULIER;
-        if (!individual && ice == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "ICE_REQUIRED: indiquez l'ICE de votre société ou de votre auto-entreprise.");
-        }
+        String ice = individual ? null : partnerIce(a.ice());
         ReferralPartnerEntity p = new ReferralPartnerEntity();
         p.setType(Referral.PartnerType.PARTENAIRE);
         p.setCompanyName(company);
@@ -414,6 +409,18 @@ public class ReferralService {
                                         + " répond sous 5 jours ouvrés.",
                                 settings.publicBaseUrl() + "/biz/partenaires"));
         return new ApplicationResult(p.getStatus());
+    }
+
+    /** Une société ou un auto-entrepreneur n'est partenaire qu'avec son ICE (R-PAR-15). */
+    static String partnerIce(String raw) {
+        String ice = raw == null ? "" : raw.replaceAll("\\s", "");
+        if (!ice.matches("\\d{15}")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "ICE_REQUIRED: indiquez l'ICE de la société ou de l'auto-entreprise (15"
+                            + " chiffres).");
+        }
+        return ice;
     }
 
     static String trim(String v, int max) {

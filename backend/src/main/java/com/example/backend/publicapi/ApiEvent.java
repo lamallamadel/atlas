@@ -1,5 +1,7 @@
 package com.example.backend.publicapi;
 
+import com.example.backend.oauthapps.OAuthScope;
+
 import java.util.Map;
 import java.util.Set;
 
@@ -28,4 +30,12 @@ public record ApiEvent(String orgId, String type, Map<String, Object> data) {
                     APPOINTMENT_CANCELLED,
                     MESSAGE_RECEIVED,
                     ANNONCE_PUBLISHED);
+
+    /** Accès de lecture qu'une application doit avoir reçu pour cet événement (R-OAU-08). */
+    public static OAuthScope scopeOf(String type) {
+        if (type.startsWith("appointment.")) {
+            return OAuthScope.APPOINTMENTS_READ;
+        }
+        return type.startsWith("annonce.") ? OAuthScope.ANNONCES_READ : OAuthScope.DOSSIERS_READ;
+    }
 }
