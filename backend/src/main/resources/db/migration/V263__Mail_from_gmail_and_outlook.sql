@@ -1,25 +1,39 @@
 -- SF-17 lot 1 E-mail Gmail et Outlook : les e-mails échangés avec les clients de l'agence, lus
--- dans la boîte du membre, sont rattachés à leurs dossiers (canal EMAIL de la table message).
+-- dans la boîte du membre, sont rattachés à leurs dossiers (canal EMAIL de la table message,
+-- dossiers dans message_dossier).
 
--- Un e-mail touche parfois plusieurs dossiers (EX-MEL-004) : une ligne message par dossier, avec
--- la même clé mail_key (Message-ID de l'e-mail, ou identifiant de l'éditeur à défaut). Deux
--- membres qui ont reçu le même e-mail ne le rattachent qu'une fois au même dossier.
--- connection_id : boîte qui l'a lu ; vide une fois cette connexion effacée, l'e-mail reste.
+-- Un e-mail est une seule ligne message par agence (clé mail_key : Message-ID de l'e-mail, ou
+-- identifiant de l'éditeur à défaut) ; les dossiers où il est rattaché sont dans message_dossier
+-- (EX-MEL-004). message.dossier_id garde le premier dossier rattaché, que la colonne exige.
+-- connection_id : boîte qui l'a lu en premier ; vide une fois cette connexion effacée.
 -- thread_id : conversation chez l'éditeur (threadId Gmail, conversationId Outlook), propre à la
--- boîte : une conversation suit le dossier où elle a été rattachée (R-MEL-04).
--- attached_by : membre qui l'a rattaché à la main (EX-MEL-006) ; vide pour un rattachement fait
--- par la synchronisation.
+-- boîte : une conversation suit les dossiers où elle a été rattachée (R-MEL-04).
 ALTER TABLE message ADD COLUMN connection_id BIGINT;
 ALTER TABLE message ADD COLUMN thread_id VARCHAR(255);
 ALTER TABLE message ADD COLUMN mail_key VARCHAR(512);
 ALTER TABLE message ADD COLUMN cc_address VARCHAR(2000);
-ALTER TABLE message ADD COLUMN attached_by VARCHAR(255);
 ALTER TABLE message ALTER COLUMN to_address TYPE VARCHAR(2000);
 ALTER TABLE message ADD CONSTRAINT fk_message_mail_connection FOREIGN KEY (connection_id)
     REFERENCES integration_connection (id) ON DELETE SET NULL;
-ALTER TABLE message ADD CONSTRAINT uk_message_mail_dossier UNIQUE (org_id, dossier_id, mail_key);
+ALTER TABLE message ADD CONSTRAINT uk_message_mail_key UNIQUE (org_id, mail_key);
 CREATE INDEX idx_message_mail_thread ON message (org_id, connection_id, thread_id);
-CREATE INDEX idx_message_mail_key ON message (org_id, mail_key);
+
+-- Dossiers où un e-mail est rattaché, le premier compris. attached_by : membre qui l'a rattaché à
+-- la main (EX-MEL-006) ; vide pour un rattachement fait par la synchronisation.
+CREATE TABLE message_dossier (
+    id BIGSERIAL PRIMARY KEY,
+    org_id VARCHAR(255) NOT NULL,
+    message_id BIGINT NOT NULL,
+    dossier_id BIGINT NOT NULL,
+    attached_by VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT uk_message_dossier UNIQUE (message_id, dossier_id),
+    CONSTRAINT fk_message_dossier_message FOREIGN KEY (message_id)
+        REFERENCES message (id) ON DELETE CASCADE,
+    CONSTRAINT fk_message_dossier_dossier FOREIGN KEY (org_id, dossier_id)
+        REFERENCES dossier (org_id, id) ON DELETE CASCADE
+);
+CREATE INDEX idx_message_dossier_dossier ON message_dossier (org_id, dossier_id);
 
 -- Adresses et domaines « privés » d'un membre (EX-MEL-007, R-MEL-02) : un e-mail où l'un d'eux
 -- figure n'est jamais rattaché. address : adresse complète ou domaine (sans @), en minuscules.

@@ -81,10 +81,6 @@ public class MessageEntity extends BaseEntity {
     @Column(name = "mail_key", length = 512)
     private String mailKey;
 
-    /** Membre qui a rattaché l'e-mail à la main (EX-MEL-006) ; vide pour la synchronisation. */
-    @Column(name = "attached_by", length = 255)
-    private String attachedBy;
-
     @Column(name = "subject", length = 500)
     private String subject;
 
@@ -132,14 +128,6 @@ public class MessageEntity extends BaseEntity {
 
     public void setMailKey(String mailKey) {
         this.mailKey = mailKey;
-    }
-
-    public String getAttachedBy() {
-        return attachedBy;
-    }
-
-    public void setAttachedBy(String attachedBy) {
-        this.attachedBy = attachedBy;
     }
 
     public void setId(Long id) {

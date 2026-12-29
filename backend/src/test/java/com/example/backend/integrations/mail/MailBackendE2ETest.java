@@ -413,11 +413,20 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         return d;
     }
 
+    /** E-mails rattachés au dossier (message_dossier). */
     private int emails(Long dossierId) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM message WHERE dossier_id = ? AND channel = 'EMAIL'",
+                "SELECT COUNT(*) FROM message_dossier WHERE dossier_id = ?",
                 Integer.class,
                 dossierId);
+    }
+
+    private int rows(String key) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM message WHERE org_id = ? AND mail_key = ?",
+                Integer.class,
+                ORG,
+                key);
     }
 
     private JsonNode list(Long dossierId) throws Exception {
@@ -589,10 +598,12 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
                 "INBOX");
 
         long connection = connect(AGENT);
-        // EX-MEL-004 : dans les deux dossiers ouverts, pas dans le dossier perdu.
+        // EX-MEL-004 : dans les deux dossiers ouverts, pas dans le dossier perdu ; un seul e-mail,
+        // deux rattachements (message_dossier).
         assertThat(emails(buy.getId())).isEqualTo(1);
         assertThat(emails(rent.getId())).isEqualTo(1);
         assertThat(emails(closed.getId())).isZero();
+        assertThat(rows("<c1@mail.test>")).isEqualTo(1);
 
         // Une réponse d'une adresse inconnue dans la même conversation suit ses dossiers
         // (R-MEL-04).
@@ -632,6 +643,36 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
         // Une deuxième relève ne rattache rien deux fois.
         syncNow(connection);
         assertThat(emails(buy.getId())).isEqualTo(2);
+        assertThat(rows("<c2@mail.test>")).isEqualTo(1);
+
+        // Le premier dossier archivé, l'e-mail reste lisible dans l'autre.
+        Long home =
+                jdbc.queryForObject(
+                        "SELECT dossier_id FROM message WHERE mail_key = '<c1@mail.test>'",
+                        Long.class);
+        Long other = home.equals(buy.getId()) ? rent.getId() : buy.getId();
+        jdbc.update("UPDATE dossier SET archived_at = CURRENT_TIMESTAMP WHERE id = ?", home);
+        em.clear();
+        assertThat(list(other).findValuesAsText("subject")).contains("Mes recherches");
+        jdbc.update("UPDATE dossier SET archived_at = NULL WHERE id = ?", home);
+        em.clear();
+
+        // Retiré de son premier dossier, il reste dans l'autre, qui devient son premier.
+        long id =
+                jdbc.queryForObject(
+                        "SELECT id FROM message WHERE mail_key = '<c1@mail.test>'", Long.class);
+        agent(delete("/api/v1/emails/" + id + "/dossiers/" + home))
+                .andExpect(status().isNoContent());
+        assertThat(rows("<c1@mail.test>")).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT dossier_id FROM message WHERE id = ?", Long.class, id))
+                .isEqualTo(other);
+        assertThat(list(home).findValuesAsText("subject")).doesNotContain("Mes recherches");
+        // Retiré du dernier, la ligne message part.
+        agent(delete("/api/v1/emails/" + id + "/dossiers/" + other))
+                .andExpect(status().isNoContent());
+        assertThat(rows("<c1@mail.test>")).isZero();
     }
 
     @Test
@@ -775,12 +816,13 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isNoContent());
         assertThat(
                         jdbc.queryForObject(
-                                "SELECT COUNT(*) FROM message WHERE dossier_id = ? AND channel = 'EMAIL'"
+                                "SELECT COUNT(*) FROM message WHERE org_id = ? AND channel = 'EMAIL'"
                                         + " AND connection_id = ?",
                                 Integer.class,
-                                d.getId(),
+                                ORG,
                                 second))
                 .isZero();
+        assertThat(emails(d.getId())).isZero();
     }
 
     @Test

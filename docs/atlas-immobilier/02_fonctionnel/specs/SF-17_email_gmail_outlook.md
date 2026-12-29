@@ -95,13 +95,28 @@ Tant que la vérification Google et l'audit ne sont pas obtenus, un **mode envoi
 
 Réutiliser `message` (canal `EMAIL`, champs `subject`, `from_address`, `to_address`, `html_content`, `text_content`, `attachments_json`, `provider_message_id`). À ajouter : `thread_id` de l'éditeur, `connection_id`, `cc`, liste des dossiers rattachés (table `message_dossier` si un e-mail touche plusieurs dossiers), `capture_address` par agence pour le mode envoi seul, `integration_private_sender` (adresses et domaines privés par membre).
 
-**Codé au lot 1 (V263), à confirmer (D-MEL-06) :**
+**Codé au lot 1 (V263), avec la table de liaison (D-MEL-06, décidé par Adel le 2026-12-29) :**
 
-- Une ligne `message` par dossier touché, plutôt qu'une table `message_dossier` : chaque ligne garde les règles déjà en place sur `message` (archivage du dossier, « mes dossiers », personne du dossier, fil « Tous les canaux »). Les lignes d'un même e-mail partagent `mail_key` (Message-ID, sinon l'identifiant de l'éditeur) ; `uk_message_mail_dossier (org_id, dossier_id, mail_key)` empêche qu'un e-mail reçu par deux membres entre deux fois dans le même dossier.
-- Colonnes ajoutées à `message` : `connection_id` (vide une fois la connexion effacée), `thread_id`, `mail_key`, `cc_address`, `attached_by` (rattachement à la main) ; `to_address` passe à 2 000 caractères.
+- Une seule ligne `message` par e-mail dans l'agence, de clé `mail_key` (Message-ID, sinon l'identifiant de l'éditeur ; `uk_message_mail_key (org_id, mail_key)`). Un e-mail reçu par deux membres n'est donc gardé qu'une fois.
+- `message_dossier (org_id, message_id, dossier_id, attached_by)` : un rang par dossier où l'e-mail est rattaché, le premier compris ; `uk_message_dossier (message_id, dossier_id)` ; suppression en cascade avec la ligne `message` et avec le dossier. `attached_by` : membre qui l'a rattaché à la main (EX-MEL-006), vide pour la synchronisation.
+- `message.dossier_id`, que la colonne exige, garde le premier dossier rattaché ; `message.contact_id` suit la personne de ce premier dossier.
+- Colonnes ajoutées à `message` : `connection_id` (boîte qui l'a lu en premier, vide une fois la connexion effacée), `thread_id`, `mail_key`, `cc_address` ; `to_address` passe à 2 000 caractères.
 - `html_content` n'est pas rempli : seul le texte est gardé et affiché (§ 11), le HTML est ramené à du texte à la lecture.
 - `integration_private_sender (org_id, user_id, address)` : adresse complète ou domaine, en minuscules.
 - `mail_dossier_removal (org_id, dossier_id, mail_key)` : e-mail retiré d'un dossier par un membre ; seule la clé est gardée.
+
+Ce que la table change pour les règles existantes :
+
+- **Archivage** : un dossier archivé ne montre plus ses e-mails ; ils restent lisibles dans les autres dossiers où ils sont rattachés, même si le dossier archivé était leur premier.
+- **« Mes dossiers »** : les droits sont vérifiés sur le dossier ouvert, pas sur le premier dossier de l'e-mail.
+- **« Tous les canaux » et chronologie** : la page du dossier y met les e-mails lus par leurs rattachements. La liste générale `GET /api/v1/messages?dossierId=` ne montre un e-mail que dans son premier dossier.
+
+Points que la spec laisse ouverts, codés ainsi en attendant (D-MEL-09) :
+
+1. `message.dossier_id` = premier dossier, et `message_dossier` contient aussi ce premier dossier.
+2. Retirer l'e-mail de son premier dossier : le plus ancien des autres rattachements devient son premier dossier ; retiré du dernier, la ligne `message` est effacée.
+3. « Les effacer aussi » à la déconnexion efface les e-mails que cette boîte a lus en premier, même si un collègue les avait reçus aussi.
+4. Un dossier effacé pour de bon (aucun écran ne le fait) emporte les e-mails dont il est le premier dossier.
 - `capture_address` viendra au lot 2 avec le mode envoi seul.
 
 ## 7. Rôles et droits
@@ -170,8 +185,9 @@ Part des agents reliés ; e-mails rattachés par dossier actif ; part des e-mail
 | D-MEL-03 | Les e-mails d'un contact présent dans plusieurs dossiers vont-ils dans tous ? | Proposition : oui, sauf conversation déjà rattachée (EX-MEL-004) ; codé ainsi au lot 1, dossiers ouverts seulement | — | À décider |
 | D-MEL-04 | Créer des dossiers à partir des e-mails des portails reçus sur la boîte de l'agence (EX-MEL-013) ? Il faut connaître les portails et leurs formats d'e-mail. | À confirmer | — | À décider |
 | D-MEL-05 | Auditeur CASA et budget | À choisir | — | Adel |
-| D-MEL-06 | Une ligne `message` par dossier touché, au lieu d'une table `message_dossier` (§ 6) | Proposition : garder la ligne par dossier (codé au lot 1) | — | À décider |
+| D-MEL-06 | Une ligne `message` par dossier touché, ou une table `message_dossier` (§ 6) ? | Table de liaison `message_dossier` | 2026-12-29 | Adel |
 | D-MEL-07 | Une adresse ajoutée aux adresses privées retire-t-elle les e-mails déjà rattachés ? | Proposition : non, elle vaut pour la suite ; le membre retire à la main ceux qu'il veut (codé ainsi) | — | À décider |
+| D-MEL-09 | Détails de la table de liaison que la spec laisse ouverts (§ 6, points 1 à 4) | Codés comme décrit au § 6, à confirmer | — | À décider |
 | D-MEL-08 | Lot 2 : à l'envoi depuis un dossier, l'agent peut-il écrire à une adresse qui n'est pas celle d'un contact du dossier ? | À décider avant le lot 2 | — | À décider |
 
 ## 15. Découpage en lots

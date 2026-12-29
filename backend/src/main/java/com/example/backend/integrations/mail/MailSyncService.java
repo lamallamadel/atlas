@@ -279,15 +279,10 @@ public class MailSyncService implements IntegrationCloseHook {
             Decision d = decide(c, ctx, h);
             if (d.privateSender) privateSkipped++;
             if (d.dossiers.isEmpty()) continue;
-            Optional<MailConnector.Body> body = body(c, connector, h);
-            if (body.isEmpty()) continue;
-            for (Long dossierId : d.dossiers) {
-                MessageEntity m = save(c, ctx, h, body.get(), dossierId, null);
-                if (m != null) {
-                    kept++;
-                    if (notify && m.getDirection() == MessageDirection.INBOUND) {
-                        notifyAssigned(c, dossierId, h);
-                    }
+            for (Long dossierId : attach(c, connector, ctx, h, d.dossiers, null)) {
+                kept++;
+                if (notify && !outbound(ctx, h)) {
+                    notifyAssigned(c, dossierId, h);
                 }
             }
         }
@@ -358,9 +353,10 @@ public class MailSyncService implements IntegrationCloseHook {
         if (h.threadId() != null) {
             out.addAll(
                     jdbc.queryForList(
-                            "SELECT DISTINCT m.dossier_id FROM message m JOIN dossier d ON d.id ="
-                                    + " m.dossier_id WHERE m.org_id = ? AND m.connection_id = ? AND"
-                                    + " m.thread_id = ? AND d.archived_at IS NULL",
+                            "SELECT DISTINCT md.dossier_id FROM message_dossier md JOIN message m ON"
+                                    + " m.id = md.message_id JOIN dossier d ON d.id = md.dossier_id"
+                                    + " WHERE md.org_id = ? AND m.connection_id = ? AND m.thread_id"
+                                    + " = ? AND d.archived_at IS NULL",
                             Long.class,
                             c.getOrgId(),
                             c.getId(),
@@ -369,10 +365,12 @@ public class MailSyncService implements IntegrationCloseHook {
         for (String ref : h.references()) {
             out.addAll(
                     jdbc.queryForList(
-                            "SELECT DISTINCT m.dossier_id FROM message m JOIN dossier d ON d.id ="
-                                    + " m.dossier_id WHERE m.org_id = ? AND m.mail_key = ? AND"
+                            "SELECT DISTINCT md.dossier_id FROM message_dossier md JOIN message m ON"
+                                    + " m.id = md.message_id JOIN dossier d ON d.id = md.dossier_id"
+                                    + " WHERE md.org_id = ? AND m.org_id = ? AND m.mail_key = ? AND"
                                     + " d.archived_at IS NULL",
                             Long.class,
+                            c.getOrgId(),
                             c.getOrgId(),
                             ref));
         }
@@ -391,39 +389,92 @@ public class MailSyncService implements IntegrationCloseHook {
         return n != null && n > 0;
     }
 
+    /** L'e-mail de cette clé est-il déjà rattaché à ce dossier ? */
     boolean present(String orgId, Long dossierId, String key) {
         Integer n =
                 jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM message WHERE org_id = ? AND dossier_id = ? AND"
-                                + " mail_key = ?",
+                        "SELECT COUNT(*) FROM message_dossier md JOIN message m ON m.id ="
+                                + " md.message_id WHERE md.org_id = ? AND md.dossier_id = ? AND"
+                                + " m.org_id = ? AND m.mail_key = ?",
                         Integer.class,
                         orgId,
                         dossierId,
+                        orgId,
                         key);
         return n != null && n > 0;
     }
 
-    /** Écrit l'e-mail dans un dossier ; nul s'il y est déjà. */
-    MessageEntity save(
+    /** Ligne message de l'e-mail dans l'agence, s'il est déjà gardé. */
+    Optional<Long> stored(String orgId, String key) {
+        return jdbc
+                .queryForList(
+                        "SELECT id FROM message WHERE org_id = ? AND mail_key = ?",
+                        Long.class,
+                        orgId,
+                        key)
+                .stream()
+                .findFirst();
+    }
+
+    /**
+     * Rattache l'e-mail à ces dossiers : une seule ligne message par e-mail dans l'agence (le
+     * premier dossier en est le {@code dossier_id}), une ligne message_dossier par dossier. Le
+     * contenu n'est demandé à l'éditeur que si l'e-mail n'est pas encore gardé. Renvoie les
+     * dossiers où il vient d'être rattaché.
+     */
+    List<Long> attach(
+            IntegrationConnection c,
+            MailConnector connector,
+            Context ctx,
+            MailConnector.Header h,
+            Set<Long> dossierIds,
+            String attachedBy) {
+        List<Long> targets = new ArrayList<>();
+        for (Long id : dossierIds) {
+            Dossier dossier = dossiers.findById(id).orElse(null);
+            // R-INT-09 : jamais hors de l'agence de la connexion.
+            if (dossier != null && ctx.orgId().equals(dossier.getOrgId())) targets.add(id);
+        }
+        if (targets.isEmpty()) {
+            return List.of();
+        }
+        String key = MailText.cut(h.key(), 512);
+        Long messageId = stored(ctx.orgId(), key).orElse(null);
+        if (messageId == null) {
+            Optional<MailConnector.Body> body = body(c, connector, h);
+            if (body.isEmpty()) {
+                return List.of();
+            }
+            messageId = save(c, ctx, h, body.get(), targets.get(0)).getId();
+            messages.flush();
+        }
+        List<Long> done = new ArrayList<>();
+        for (Long id : targets) {
+            if (present(ctx.orgId(), id, key)) continue;
+            jdbc.update(
+                    "INSERT INTO message_dossier (org_id, message_id, dossier_id, attached_by)"
+                            + " VALUES (?, ?, ?, ?)",
+                    ctx.orgId(),
+                    messageId,
+                    id,
+                    attachedBy);
+            done.add(id);
+        }
+        return done;
+    }
+
+    private MessageEntity save(
             IntegrationConnection c,
             Context ctx,
             MailConnector.Header h,
             MailConnector.Body body,
-            Long dossierId,
-            String attachedBy) {
-        if (present(ctx.orgId(), dossierId, h.key())) {
-            return null;
-        }
-        Dossier dossier = dossiers.findById(dossierId).orElse(null);
-        if (dossier == null || !ctx.orgId().equals(dossier.getOrgId())) {
-            return null; // R-INT-09 : jamais hors de l'agence de la connexion
-        }
+            Long dossierId) {
+        Dossier dossier = dossiers.getReferenceById(dossierId);
         MessageEntity m = new MessageEntity();
         m.setOrgId(ctx.orgId());
         m.setDossier(dossier);
         m.setChannel(MessageChannel.EMAIL);
-        boolean outbound = h.sent() || (h.from() != null && h.from().equals(ctx.own()));
-        m.setDirection(outbound ? MessageDirection.OUTBOUND : MessageDirection.INBOUND);
+        m.setDirection(outbound(ctx, h) ? MessageDirection.OUTBOUND : MessageDirection.INBOUND);
         m.setTimestamp(LocalDateTime.ofInstant(h.at(), ZoneId.systemDefault()));
         m.setSubject(MailText.cut(h.subject(), 500));
         m.setFromAddress(MailText.cut(h.from(), 255));
@@ -434,7 +485,6 @@ public class MailSyncService implements IntegrationCloseHook {
         m.setConnectionId(c.getId());
         m.setThreadId(MailText.cut(h.threadId(), 255));
         m.setMailKey(MailText.cut(h.key(), 512));
-        m.setAttachedBy(attachedBy);
         if (!body.attachments().isEmpty()) {
             List<Map<String, Object>> items = new ArrayList<>();
             for (MailConnector.Attachment a : body.attachments()) {
@@ -448,6 +498,10 @@ public class MailSyncService implements IntegrationCloseHook {
             m.setAttachmentsJson(Map.of("items", items));
         }
         return messages.save(m);
+    }
+
+    static boolean outbound(Context ctx, MailConnector.Header h) {
+        return h.sent() || (h.from() != null && h.from().equals(ctx.own()));
     }
 
     /** Ce que montrent la liste « Tous les canaux » et la chronologie : l'objet puis le début. */
@@ -476,8 +530,9 @@ public class MailSyncService implements IntegrationCloseHook {
 
     /**
      * Avant la fermeture d'une boîte. Par défaut, les e-mails rattachés restent dans les dossiers
-     * (EX-INT-010, 011) ; avec {@code purge}, ceux que cette boîte a lus en sont retirés. La
-     * lecture reprendra du début si le membre relie de nouveau la boîte.
+     * (EX-INT-010, 011) ; avec {@code purge}, ceux que cette boîte a lus en premier sont effacés,
+     * avec leurs rattachements (message_dossier part avec la ligne message). La lecture reprendra
+     * du début si le membre relie de nouveau la boîte.
      */
     @Override
     public void beforeClose(IntegrationConnection connection, boolean purge) {

@@ -103,8 +103,4 @@ public interface MessageRepository
 
     long countByDossier_IdAndChannelAndDirection(
             Long dossierId, MessageChannel channel, MessageDirection direction);
-
-    /** E-mails rattachés à un dossier (SF-17), du plus récent au plus ancien. */
-    List<MessageEntity> findByDossier_IdAndChannelAndMailKeyIsNotNullOrderByTimestampDescIdDesc(
-            Long dossierId, com.example.backend.entity.enums.MessageChannel channel);
 }

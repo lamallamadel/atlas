@@ -1,9 +1,7 @@
 package com.example.backend.integrations.mail;
 
+import com.example.backend.deals.DealConversionService;
 import com.example.backend.entity.Dossier;
-import com.example.backend.entity.MessageEntity;
-import com.example.backend.entity.enums.MessageChannel;
-import com.example.backend.entity.enums.MessageDirection;
 import com.example.backend.integrations.connections.ConnectionStatus;
 import com.example.backend.integrations.connections.IntegrationAccess;
 import com.example.backend.integrations.connections.IntegrationApps;
@@ -91,6 +89,7 @@ public class MailService {
     private final DossierRepository dossiers;
     private final MessageRepository messages;
     private final JdbcTemplate jdbc;
+    private final DealConversionService deals;
 
     public MailService(
             IntegrationConnectionRepository connections,
@@ -100,7 +99,8 @@ public class MailService {
             MailPrivateSenders privateSenders,
             DossierRepository dossiers,
             MessageRepository messages,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc,
+            DealConversionService deals) {
         this.connections = connections;
         this.tokens = tokens;
         this.access = access;
@@ -109,105 +109,156 @@ public class MailService {
         this.dossiers = dossiers;
         this.messages = messages;
         this.jdbc = jdbc;
+        this.deals = deals;
     }
 
     // ── e-mails d'un dossier ─────────────────────────────────────────────────
 
-    /** E-mails rattachés au dossier ; 404 pour un dossier que le membre ne peut pas ouvrir. */
+    /**
+     * E-mails rattachés au dossier, lus par message_dossier ; 404 pour un dossier que le membre ne
+     * peut pas ouvrir. Lecture directe : un e-mail dont le premier dossier est archivé ou hors de «
+     * mes dossiers » reste visible dans les autres dossiers où il est rattaché.
+     */
     @Transactional(readOnly = true)
     public List<EmailView> ofDossier(Long dossierId) {
         Dossier d = dossier(dossierId);
         String me = me();
-        List<EmailView> out = new ArrayList<>();
-        for (MessageEntity m :
-                messages.findByDossier_IdAndChannelAndMailKeyIsNotNullOrderByTimestampDescIdDesc(
-                        d.getId(), MessageChannel.EMAIL)) {
-            out.add(view(m, me));
-        }
-        return out;
+        return jdbc.query(
+                "SELECT m.id, m.direction, m.from_address, m.to_address, m.cc_address, m.subject,"
+                        + " m.text_content, m.timestamp, m.attachments_json, m.connection_id,"
+                        + " md.attached_by FROM message_dossier md JOIN message m ON m.id ="
+                        + " md.message_id WHERE md.org_id = ? AND md.dossier_id = ? AND m.org_id = ?"
+                        + " AND m.channel = 'EMAIL' ORDER BY m.timestamp DESC, m.id DESC",
+                (rs, i) -> {
+                    String text = rs.getString("text_content");
+                    String attachedBy = rs.getString("attached_by");
+                    long connection = rs.getLong("connection_id");
+                    Long connectionId = rs.wasNull() ? null : connection;
+                    java.sql.Timestamp at = rs.getTimestamp("timestamp");
+                    return new EmailView(
+                            rs.getLong("id"),
+                            d.getId(),
+                            "OUTBOUND".equals(rs.getString("direction")) ? "OUTBOUND" : "INBOUND",
+                            rs.getString("from_address"),
+                            split(rs.getString("to_address")),
+                            split(rs.getString("cc_address")),
+                            rs.getString("subject"),
+                            MailText.cut(text == null ? null : text.replaceAll("\\s+", " "), 280),
+                            text,
+                            at == null ? null : at.toLocalDateTime(),
+                            attachments(rs.getString("attachments_json")),
+                            attachedBy != null,
+                            canRemove(attachedBy, connectionId, me));
+                },
+                d.getOrgId(),
+                d.getId(),
+                d.getOrgId());
     }
 
-    private EmailView view(MessageEntity m, String me) {
-        return new EmailView(
-                m.getId(),
-                m.getDossier().getId(),
-                m.getDirection() == MessageDirection.OUTBOUND ? "OUTBOUND" : "INBOUND",
-                m.getFromAddress(),
-                split(m.getToAddress()),
-                split(m.getCcAddress()),
-                m.getSubject(),
-                MailText.cut(
-                        m.getTextContent() == null
-                                ? null
-                                : m.getTextContent().replaceAll("\\s+", " "),
-                        280),
-                m.getTextContent(),
-                m.getTimestamp(),
-                attachments(m),
-                m.getAttachedBy() != null,
-                canRemove(m, me));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<AttachmentView> attachments(MessageEntity m) {
-        Map<String, Object> json = m.getAttachmentsJson();
-        if (json == null || !(json.get("items") instanceof List<?> items)) return List.of();
-        List<AttachmentView> out = new ArrayList<>();
-        for (Object o : items) {
-            if (o instanceof Map<?, ?> a) {
-                Object size = a.get("size");
+    /** Pièces jointes listées (colonne JSON, parfois rendue entre guillemets par H2). */
+    static List<AttachmentView> attachments(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            com.fasterxml.jackson.databind.JsonNode n = MailHttp.JSON.readTree(json);
+            if (n.isTextual()) n = MailHttp.JSON.readTree(n.asText());
+            List<AttachmentView> out = new ArrayList<>();
+            for (com.fasterxml.jackson.databind.JsonNode a : n.path("items")) {
                 out.add(
                         new AttachmentView(
-                                String.valueOf(a.get("name")),
-                                a.get("type") == null ? null : String.valueOf(a.get("type")),
-                                size instanceof Number n ? n.longValue() : 0L));
+                                a.path("name").asText(""),
+                                a.path("type").isNull() ? null : a.path("type").asText(null),
+                                a.path("size").asLong(0)));
             }
+            return out;
+        } catch (Exception e) {
+            return List.of();
         }
-        return out;
     }
 
     /**
      * Retirer un e-mail d'un dossier (§ 7) : administrateur et manager ; un agent, celui qu'il a
-     * rattaché, ou que sa propre boîte a rattaché.
+     * rattaché à la main, ou que sa propre boîte a rattaché.
      */
-    private boolean canRemove(MessageEntity m, String me) {
+    private boolean canRemove(String attachedBy, Long connectionId, String me) {
         if (CurrentUser.hasAnyRole("ADMIN", "MANAGER")) return true;
-        if (me.equals(m.getAttachedBy())) return true;
-        if (m.getAttachedBy() == null && m.getConnectionId() != null) {
+        if (me.equals(attachedBy)) return true;
+        if (attachedBy == null && connectionId != null) {
             return connections
-                    .findById(m.getConnectionId())
+                    .findById(connectionId)
                     .map(c -> me.equals(c.getUserId()))
                     .orElse(false);
         }
         return false;
     }
 
-    /** Retire l'e-mail du dossier ; la synchronisation ne l'y remettra pas. */
+    /**
+     * Retire l'e-mail du dossier ; la synchronisation ne l'y remettra pas. S'il était rattaché
+     * ailleurs, il y reste, et son premier dossier passe au plus ancien de ceux-là ; sinon la ligne
+     * message est effacée.
+     */
     @Transactional
     public void remove(Long messageId, Long dossierId) {
         Dossier d = dossier(dossierId);
-        MessageEntity m =
-                messages.findById(messageId)
-                        .filter(
-                                x ->
-                                        x.getChannel() == MessageChannel.EMAIL
-                                                && x.getMailKey() != null)
-                        .filter(x -> x.getDossier().getId().equals(d.getId()))
-                        .orElseThrow(() -> notFound("E-mail introuvable dans ce dossier."));
-        if (!canRemove(m, me())) {
+        String org = d.getOrgId();
+        List<Map<String, Object>> rows =
+                jdbc.queryForList(
+                        "SELECT m.mail_key, m.dossier_id, m.connection_id, md.attached_by FROM"
+                                + " message_dossier md JOIN message m ON m.id = md.message_id WHERE"
+                                + " md.org_id = ? AND md.dossier_id = ? AND m.id = ? AND m.org_id ="
+                                + " ? AND m.channel = 'EMAIL'",
+                        org,
+                        d.getId(),
+                        messageId,
+                        org);
+        if (rows.isEmpty()) {
+            throw notFound("E-mail introuvable dans ce dossier.");
+        }
+        Map<String, Object> row = rows.get(0);
+        Object conn = row.get("connection_id");
+        if (!canRemove(
+                (String) row.get("attached_by"),
+                conn instanceof Number n ? n.longValue() : null,
+                me())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "MAIL_REMOVE_FORBIDDEN: seul le membre qui l'a rattaché, un manager ou"
                             + " l'administrateur retire cet e-mail du dossier.");
         }
-        String key = m.getMailKey();
-        messages.delete(m);
+        String key = (String) row.get("mail_key");
         messages.flush();
-        if (!sync.removed(d.getOrgId(), d.getId(), key)) {
+        jdbc.update(
+                "DELETE FROM message_dossier WHERE org_id = ? AND message_id = ? AND dossier_id = ?",
+                org,
+                messageId,
+                d.getId());
+        Long home = ((Number) row.get("dossier_id")).longValue();
+        if (home.equals(d.getId())) {
+            List<Long> others =
+                    jdbc.queryForList(
+                            "SELECT dossier_id FROM message_dossier WHERE org_id = ? AND message_id"
+                                    + " = ? ORDER BY id",
+                            Long.class,
+                            org,
+                            messageId);
+            if (others.isEmpty()) {
+                jdbc.update("DELETE FROM message WHERE id = ? AND org_id = ?", messageId, org);
+            } else {
+                Long next = others.get(0);
+                Long person = dossiers.findById(next).map(deals::personOf).orElse(null);
+                jdbc.update(
+                        "UPDATE message SET dossier_id = ?, contact_id = ? WHERE id = ? AND org_id"
+                                + " = ?",
+                        next,
+                        person,
+                        messageId,
+                        org);
+            }
+        }
+        if (!sync.removed(org, d.getId(), key)) {
             jdbc.update(
                     "INSERT INTO mail_dossier_removal (org_id, dossier_id, mail_key, removed_by)"
                             + " VALUES (?, ?, ?, ?)",
-                    d.getOrgId(),
+                    org,
                     d.getId(),
                     key,
                     me());
@@ -312,15 +363,15 @@ public class MailService {
                 there++;
                 continue;
             }
-            Optional<MailConnector.Body> body = sync.body(c, connector, h);
-            if (body.isEmpty()) continue;
             jdbc.update(
                     "DELETE FROM mail_dossier_removal WHERE org_id = ? AND dossier_id = ? AND"
                             + " mail_key = ?",
                     d.getOrgId(),
                     d.getId(),
                     h.key());
-            if (sync.save(c, ctx, h, body.get(), d.getId(), me) != null) attached++;
+            if (!sync.attach(c, connector, ctx, h, java.util.Set.of(d.getId()), me).isEmpty()) {
+                attached++;
+            }
         }
         return new AttachResult(attached, there, priv);
     }
