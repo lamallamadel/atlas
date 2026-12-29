@@ -22,12 +22,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -196,8 +196,7 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         SecurityContextHolder.clearContext();
         TenantContext.clear();
 
-        target().clock =
-                Clock.offset(Clock.system(ZoneId.systemDefault()), Duration.ofMinutes(11));
+        target().clock = Clock.offset(Clock.system(ZoneId.systemDefault()), Duration.ofMinutes(11));
         assertThat(service.callback("code-1", state, null, browser()))
                 .contains("connexion=expiree&app=notes-notion");
         assertThat(connections.findByOrgIdOrderByIdAsc(ORG)).isEmpty();
@@ -384,11 +383,9 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         Long id = only().getId();
 
         signIn(ORG, "agent-2", "PRO");
-        assertThatThrownBy(() -> service.disconnect(id, false))
-                .hasMessageContaining("404");
+        assertThatThrownBy(() -> service.disconnect(id, false)).hasMessageContaining("404");
         signIn("ORG-INT-B", "agent-9", "ADMIN");
-        assertThatThrownBy(() -> service.disconnect(id, false))
-                .hasMessageContaining("404");
+        assertThatThrownBy(() -> service.disconnect(id, false)).hasMessageContaining("404");
         assertThat(only().hasTokens()).isTrue();
     }
 
@@ -411,5 +408,37 @@ class IntegrationConnectionServiceBackendE2ETest extends BaseBackendE2ETest {
         assertThat(service.closeForbiddenApp(ORG, NOTION, NOTES)).isEqualTo(1);
         assertThat(only().getStatus()).isEqualTo(ConnectionStatus.DECONNECTEE);
         assertThat(journal(only())).contains(IntegrationEventType.APP_FORBIDDEN);
+    }
+
+    @Test
+    void anAgencyAccountStaysLinkedWhenItsAdminLeavesAndTheAgencyIsToldOnce_R_INT_02() {
+        signIn(ORG, "admin-1", "ADMIN");
+        String state = stateOf(service.start(NOTES, NOTION, ScopeLevel.ORG));
+        SecurityContextHolder.clearContext();
+        TenantContext.clear();
+        service.callback("code-1", state, null, browser());
+        assertThat(only().getLinkedBy()).isEqualTo("admin-1");
+
+        assertThat(service.closeMemberConnections(ORG, "admin-1")).isZero();
+
+        IntegrationConnection c = only();
+        assertThat(c.getStatus()).isEqualTo(ConnectionStatus.CONNECTEE);
+        assertThat(c.hasTokens()).isTrue();
+        assertThat(c.getOwnerLeftNotifiedAt()).isNotNull();
+        assertThat(journal(c))
+                .containsExactly(IntegrationEventType.CONNECTED, IntegrationEventType.LINKER_LEFT);
+
+        // L'heure suivante ne prévient pas une deuxième fois.
+        service.closeMemberConnections(ORG, "admin-1");
+        assertThat(journal(only())).containsOnlyOnce(IntegrationEventType.LINKER_LEFT);
+
+        // Un autre administrateur relie le compte : il en devient l'auteur.
+        signIn(ORG, "admin-2", "ADMIN");
+        state = stateOf(service.start(NOTES, NOTION, ScopeLevel.ORG));
+        SecurityContextHolder.clearContext();
+        TenantContext.clear();
+        service.callback("code-2", state, null, browser());
+        assertThat(only().getLinkedBy()).isEqualTo("admin-2");
+        assertThat(only().getOwnerLeftNotifiedAt()).isNull();
     }
 }

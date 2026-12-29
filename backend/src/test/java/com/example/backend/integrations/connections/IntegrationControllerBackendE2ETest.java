@@ -42,6 +42,7 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private IntegrationConnectionRepository connections;
     @Autowired private AgencyStates agencyStates;
     @Autowired private ObjectMapper json;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void setUp() {
@@ -98,8 +99,11 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
                                                 "connexion=autre-navigateur")));
         MockHttpServletResponse started =
                 as(post(BASE + APP + "/connect"), sub, "AGENT").andReturn().getResponse();
-        m = STATE.matcher(json.readTree(started.getContentAsString()).get("authorizationUrl")
-                .asText());
+        m =
+                STATE.matcher(
+                        json.readTree(started.getContentAsString())
+                                .get("authorizationUrl")
+                                .asText());
         assertThat(m.find()).isTrue();
         mockMvc.perform(
                         get(IntegrationConnectionService.CALLBACK_PATH)
@@ -228,11 +232,7 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.affected").value(1));
         assertThat(connections.findById(id).orElseThrow().hasTokens()).isTrue();
 
-        as(
-                        put(SETTING)
-                                .content("{\"allowed\":false,\"confirm\":true}"),
-                        "admin-1",
-                        "ADMIN")
+        as(put(SETTING).content("{\"allowed\":false,\"confirm\":true}"), "admin-1", "ADMIN")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.closed").value(1));
         assertThat(connections.findById(id).orElseThrow().hasTokens()).isFalse();
@@ -246,10 +246,7 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
     void atlasSuspendsAnAppEverywhereThenGivesBackTheStates() throws Exception {
         Long id = link("agent-1", "code-1");
 
-        as(
-                        put(ADMIN_BASE + APP + "/suspended").content("{\"suspended\":true}"),
-                        "admin-1",
-                        "ADMIN")
+        as(put(ADMIN_BASE + APP + "/suspended").content("{\"suspended\":true}"), "admin-1", "ADMIN")
                 .andExpect(status().isForbidden());
         platform(put(ADMIN_BASE + APP + "/suspended").content("{\"suspended\":true}"))
                 .andExpect(status().isOk())
@@ -296,5 +293,62 @@ class IntegrationControllerBackendE2ETest extends BaseBackendE2ETest {
         platform(delete(ADMIN_BASE + APP + "/testers/" + testerId))
                 .andExpect(status().isNoContent());
         platform(get(ADMIN_BASE + APP + "/testers")).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void theTesterLimitCountsEveryApplicationOfTheEditor_R_INT_10() throws Exception {
+        // 99 testeurs de Google Agenda et un de Gmail : même client OAuth Google, 100 adresses.
+        for (int i = 0; i < 99; i++) {
+            jdbc.update(
+                    "INSERT INTO integration_tester (provider, product, email, created_at)"
+                            + " VALUES ('GOOGLE', 'CALENDAR', ?, CURRENT_TIMESTAMP)",
+                    "testeur-" + i + "@agence.ma");
+        }
+        jdbc.update(
+                "INSERT INTO integration_tester (provider, product, email, created_at)"
+                        + " VALUES ('GOOGLE', 'MAIL', 'gmail@agence.ma', CURRENT_TIMESTAMP)");
+
+        platform(
+                        post(ADMIN_BASE + "/calendar/google/testers")
+                                .content("{\"email\":\"nouveau@agence.ma\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                                .string(org.hamcrest.Matchers.containsString("TESTER_LIMIT")));
+        // Déjà compté pour Gmail : l'inscrire aussi à l'agenda ne dépasse rien.
+        platform(
+                        post(ADMIN_BASE + "/calendar/google/testers")
+                                .content("{\"email\":\"gmail@agence.ma\"}"))
+                .andExpect(status().isCreated());
+        platform(get(ADMIN_BASE))
+                .andExpect(
+                        jsonPath(
+                                        "$[?(@.product == 'CALENDAR' && @.provider == 'GOOGLE')]"
+                                                + ".providerTesters")
+                                .value(org.hamcrest.Matchers.contains(100)));
+    }
+
+    @Test
+    void atlasReadsTheTechnicalJournalWithoutTokens_EX_INT_014() throws Exception {
+        link("agent-1", "code-1");
+        platform(put(ADMIN_BASE + APP + "/suspended").content("{\"suspended\":true}"))
+                .andExpect(status().isOk());
+
+        String body =
+                platform(get(ADMIN_BASE + "/events?product=notes&provider=notion&orgId=" + ORG))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.content[0].type").value("SUSPENDED"))
+                        .andExpect(jsonPath("$.content[1].type").value("CONNECTED"))
+                        .andExpect(jsonPath("$.content[1].userId").value("agent-1"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        assertThat(body)
+                .doesNotContain("acces-code-1", "renouvellement-code-1", "compte@exemple.ma");
+
+        as(get(ADMIN_BASE + "/events"), "admin-1", "ADMIN").andExpect(status().isForbidden());
+        platform(get(ADMIN_BASE + "/events?provider=inconnu")).andExpect(status().isBadRequest());
+        platform(put(ADMIN_BASE + APP + "/suspended").content("{\"suspended\":false}"))
+                .andExpect(status().isOk());
     }
 }

@@ -1,7 +1,5 @@
 package com.example.backend.integrations.connections;
 
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Propagation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.backend.annotation.BackendE2ETest;
@@ -11,6 +9,8 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Entretien horaire du socle (SF-15) : 30 jours « à reconnecter », nettoyage. */
 @BackendE2ETest
@@ -22,6 +22,7 @@ class IntegrationMaintenanceBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private IntegrationConnectionRepository connections;
     @Autowired private IntegrationEventRepository events;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.example.backend.support.FakeIntegrationConnector editor;
 
     private IntegrationConnection reconnectingSince(LocalDateTime since, String account) {
         IntegrationConnection c =
@@ -111,5 +112,54 @@ class IntegrationMaintenanceBackendE2ETest extends BaseBackendE2ETest {
         } finally {
             jdbc.update("DELETE FROM integration_oauth_state WHERE org_id = ?", ORG);
         }
+    }
+
+    private IntegrationConnection connected(
+            String account, java.time.LocalDateTime expiresAt, ConnectionStatus status) {
+        IntegrationConnection c =
+                IntegrationConnection.forUser(
+                        ORG,
+                        "agent-1",
+                        IntegrationProvider.NOTION,
+                        IntegrationProduct.NOTES,
+                        account);
+        c.storeTokens("acces", "renouvellement", expiresAt);
+        c.moveTo(ConnectionStatus.CONNECTEE, LocalDateTime.now().minusDays(30));
+        c.moveTo(status, LocalDateTime.now().minusDays(30));
+        return connections.saveAndFlush(c);
+    }
+
+    @Test
+    void idleConnectionsAreRenewedAndAWithdrawnAccessIsSeen_EX_INT_006_007() {
+        editor.reset();
+        LocalDateTime now = LocalDateTime.now();
+        Long idle = connected("inactif", now.minusDays(8), ConnectionStatus.CONNECTEE).getId();
+        Long busy = connected("actif", now.plusMinutes(50), ConnectionStatus.CONNECTEE).getId();
+        Long suspended =
+                connected("suspendu", now.minusDays(8), ConnectionStatus.SUSPENDUE).getId();
+
+        maintenance.checkIdle();
+
+        IntegrationConnection renewed = connections.findById(idle).orElseThrow();
+        assertThat(renewed.getAccessToken()).startsWith("acces-renouvele-");
+        assertThat(renewed.getTokenExpiresAt()).isAfter(now);
+        assertThat(connections.findById(busy).orElseThrow().getAccessToken()).isEqualTo("acces");
+        assertThat(connections.findById(suspended).orElseThrow().getAccessToken())
+                .isEqualTo("acces");
+
+        // Autorisation retirée chez l'éditeur depuis : vue au contrôle suivant.
+        editor.refreshFailure = new IntegrationAuthException("invalid_grant");
+        connections.flush();
+        jdbc.update(
+                "UPDATE integration_connection SET token_expires_at = ? WHERE id = ?",
+                Timestamp.valueOf(now.minusDays(8)),
+                idle);
+        maintenance.checkIdle();
+        IntegrationConnection withdrawn = connections.findById(idle).orElseThrow();
+        assertThat(withdrawn.getStatus()).isEqualTo(ConnectionStatus.A_RECONNECTER);
+        assertThat(events.findByConnectionIdOrderByIdAsc(idle))
+                .extracting(IntegrationEvent::getEventType)
+                .contains(IntegrationEventType.RECONNECT_REQUIRED);
+        editor.reset();
     }
 }

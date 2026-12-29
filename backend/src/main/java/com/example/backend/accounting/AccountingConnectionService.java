@@ -206,6 +206,7 @@ public class AccountingConnectionService {
                 null,
                 in.keyExpiresOn() == null ? null : in.keyExpiresOn().atStartOfDay());
         c.setAccountLabel(probe.companyName() != null ? probe.companyName() : accountId);
+        c.markLinkedBy(CurrentUser.id().orElse(null));
         c.moveTo(ConnectionStatus.CONNECTEE, now);
         c.clearFailures();
         c.setLastSyncAt(now);

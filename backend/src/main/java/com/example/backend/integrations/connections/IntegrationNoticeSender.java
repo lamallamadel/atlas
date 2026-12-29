@@ -66,9 +66,7 @@ public class IntegrationNoticeSender {
         for (TeamMemberResponse m : recipients) {
             notifications.createInAppNotification(
                     notice.orgId(), null, m.userId(), subject, message, path);
-            if (notice.kind() == IntegrationNotice.Kind.RECONNECT
-                    && m.email() != null
-                    && !m.email().isBlank()) {
+            if (byMail(notice.kind()) && m.email() != null && !m.email().isBlank()) {
                 mail.send(
                         new PlatformAlert(
                                 PlatformAlert.Audience.AGENCY,
@@ -83,6 +81,12 @@ public class IntegrationNoticeSender {
             }
         }
         return recipients.size();
+    }
+
+    /** Les avis qui partent aussi par e-mail (SF-15 § 10, R-INT-02). */
+    static boolean byMail(IntegrationNotice.Kind kind) {
+        return kind == IntegrationNotice.Kind.RECONNECT
+                || kind == IntegrationNotice.Kind.LINKER_LEFT;
     }
 
     private List<TeamMemberResponse> recipients(IntegrationNotice notice) {
@@ -106,6 +110,7 @@ public class IntegrationNoticeSender {
             case RECONNECT -> app + " est à reconnecter";
             case DELAYED -> "Synchronisation de " + app + " en retard";
             case FORBIDDEN -> app + " a été déconnecté";
+            case LINKER_LEFT -> app + " de l'agence est à relier avec un autre compte";
         };
     }
 
@@ -125,6 +130,13 @@ public class IntegrationNoticeSender {
                             + app
                             + " : votre connexion a été fermée. Ce qui était déjà rattaché aux"
                             + " dossiers reste en place.";
+            case LINKER_LEFT ->
+                    "Le compte "
+                            + app
+                            + " de l'agence avait été relié par un membre qui a quitté l'agence. Il"
+                            + " fonctionne toujours. Pour ne plus dépendre de ce compte, reliez "
+                            + app
+                            + " avec le compte d'un membre actuel depuis Paramètres → Intégrations.";
         };
     }
 }

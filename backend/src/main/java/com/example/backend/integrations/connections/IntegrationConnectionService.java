@@ -257,6 +257,7 @@ public class IntegrationConnectionService {
                                                 account.id()));
         LocalDateTime now = now();
         c.setAccountLabel(account.label());
+        c.markLinkedBy(s.getUserId());
         c.storeTokens(
                 t.accessToken(),
                 t.refreshToken(),
@@ -371,7 +372,9 @@ public class IntegrationConnectionService {
 
     /**
      * Membre désactivé : ses connexions personnelles sont révoquées et leurs jetons effacés ; ce
-     * qu'il a rattaché reste à l'agence (EX-INT-011). Renvoie le nombre de connexions fermées.
+     * qu'il a rattaché reste à l'agence (EX-INT-011). Les connexions d'agence qu'il avait reliées
+     * restent valides, et les administrateurs sont prévenus une fois (R-INT-02). Renvoie le nombre
+     * de connexions fermées.
      */
     @Transactional
     public int closeMemberConnections(String orgId, String userId) {
@@ -386,8 +389,25 @@ public class IntegrationConnectionService {
                             closed++;
                         }
                     }
+                    warnAgencyConnectionsOf(orgId, userId);
                     return closed;
                 });
+    }
+
+    /** R-INT-02 : connexions d'agence reliées par un membre parti, signalées une seule fois. */
+    private void warnAgencyConnectionsOf(String orgId, String userId) {
+        LocalDateTime now = now();
+        for (IntegrationConnection c :
+                connections.findByOrgIdAndScopeLevelAndLinkedByOrderByIdAsc(
+                        orgId, ScopeLevel.ORG, userId)) {
+            if (!c.hasTokens() || c.getOwnerLeftNotifiedAt() != null) {
+                continue;
+            }
+            c.markOwnerLeftNotified(now);
+            connections.save(c);
+            events.save(IntegrationEvent.of(c, IntegrationEventType.LINKER_LEFT, null));
+            publisher.publishEvent(IntegrationNotice.of(IntegrationNotice.Kind.LINKER_LEFT, c));
+        }
     }
 
     /**
@@ -428,7 +448,8 @@ public class IntegrationConnectionService {
 
     /** Révoque au mieux, efface les jetons même si la révocation échoue, inscrit au journal. */
     void close(IntegrationConnection c, IntegrationEventType reason, boolean purge) {
-        closeHooks.orderedStream()
+        closeHooks
+                .orderedStream()
                 .filter(h -> h.product() == c.getProduct())
                 .forEach(
                         h -> {

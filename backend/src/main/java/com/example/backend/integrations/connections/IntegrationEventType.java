@@ -12,6 +12,8 @@ public enum IntegrationEventType {
     PURGED,
     EXPIRED,
     MEMBER_LEFT,
+    /** Connexion d'agence reliée par un membre qui a quitté l'agence (R-INT-02). */
+    LINKER_LEFT,
     APP_FORBIDDEN,
     SUSPENDED,
     RESUMED
