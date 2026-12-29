@@ -85,6 +85,8 @@ describe('Paramètres — intégrations : applications du membre', () => {
   it('demande s’il faut garder ou effacer ce qui a été rattaché, et garde par défaut', () => {
     const fixture = create([LINKED]);
     const cmp = fixture.componentInstance;
+    let changed = 0;
+    cmp.changed.subscribe(() => changed++);
     cmp.startClosing(LINKED);
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Les garder');
@@ -95,6 +97,7 @@ describe('Paramètres — intégrations : applications du membre', () => {
     expect(kept.request.params.get('purge')).toBe('false');
     kept.flush(null);
     http.expectOne('/api/v1/integrations/catalog').flush([LINKED]);
+    expect(changed).toBe(1);
 
     cmp.startClosing(LINKED);
     cmp.purge = true;

@@ -70,12 +70,18 @@ describe('Paramètres — intégrations : catalogue', () => {
   it('affiche les filtres sur une ligne au-dessus des tuiles et filtre à la volée', () => {
     const fixture = render(items);
     const el = fixture.nativeElement as HTMLElement;
-    expect([...el.querySelectorAll('.ic-pill')].map(text)).toEqual(['Toutes 7', 'Agenda 3', 'Messages aux clients 2', 'Annonces 2']);
+    expect([...el.querySelectorAll('ds-filter-chip button')].map(text)).toEqual(['Toutes7', 'Agenda3', 'Messages aux clients2', 'Annonces2']);
+    expect(el.querySelector('ds-filter-chip button')!.getAttribute('aria-pressed')).toBe('true');
     expect(el.querySelectorAll('section[aria-labelledby="ic-reliees"] .ic-tile')).toHaveLength(4);
     expect(el.querySelectorAll('section[aria-labelledby="ic-disponibles"] .ic-tile')).toHaveLength(3);
 
-    (el.querySelectorAll('.ic-pill')[3] as HTMLButtonElement).click();
+    (el.querySelectorAll('ds-filter-chip button')[3] as HTMLButtonElement).click();
     fixture.detectChanges();
+    expect([...el.querySelectorAll('.ic-tile__name')].map(text)).toEqual(['Mubawab', 'Avito Immobilier']);
+    // Recliquer la pastille active la garde active.
+    (el.querySelectorAll('ds-filter-chip button')[3] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('ds-filter-chip button')[3].getAttribute('aria-pressed')).toBe('true');
     expect([...el.querySelectorAll('.ic-tile__name')].map(text)).toEqual(['Mubawab', 'Avito Immobilier']);
 
     fixture.componentInstance.category.set(null);

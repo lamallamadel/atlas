@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal, viewChildren } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DsIconComponent } from '../../design-system';
+import { DsFilterChipComponent, DsIconComponent } from '../../design-system';
 import {
   AUDIENCE_LABELS, CatalogAudience, CatalogItem, categoriesOf, filterItems,
 } from '../../utils/integration-catalog';
@@ -14,7 +14,7 @@ import {
   selector: 'app-integration-catalog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, DsIconComponent],
+  imports: [RouterLink, DsFilterChipComponent, DsIconComponent],
   template: `
     <div class="ic-tools">
       <div class="ic-row">
@@ -35,13 +35,8 @@ import {
         </select>
       </div>
       <div class="ic-pills" role="group" aria-label="Catégories">
-        <button type="button" class="ic-pill" [class.ic-pill--on]="!category()" [attr.aria-pressed]="!category()" (click)="category.set(null)">
-          Toutes <span class="ic-pill__n">{{ items().length }}</span>
-        </button>
-        @for (c of categories(); track c.label) {
-          <button type="button" class="ic-pill" [class.ic-pill--on]="category() === c.label" [attr.aria-pressed]="category() === c.label" (click)="category.set(c.label)">
-            {{ c.label }} <span class="ic-pill__n">{{ c.count }}</span>
-          </button>
+        @for (c of chips(); track c.label) {
+          <ds-filter-chip [active]="c.active" [count]="c.count" (toggled)="pick(c.value, $index)">{{ c.label }}</ds-filter-chip>
         }
       </div>
     </div>
@@ -89,11 +84,6 @@ import {
       background: var(--ds-surface); color: var(--ds-text); font: inherit; font-size: var(--ds-text-sm); }
     .ic-select:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
     .ic-pills { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
-    .ic-pill { padding: var(--ds-space-1) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: 999px; background: var(--ds-surface);
-      font: inherit; font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); cursor: pointer; }
-    .ic-pill--on { border-color: var(--ds-marine); background: var(--ds-marine-hl); color: var(--ds-marine); }
-    .ic-pill:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
-    .ic-pill__n { font-weight: 500; color: var(--ds-text-muted); }
     .ic-section { display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .ic-section__head h3 { margin: 0; font-family: var(--ds-font-display); font-size: var(--ds-text-lg); font-weight: 600; color: var(--ds-text); }
     .ic-section__n { font-family: var(--ds-font-body); font-size: var(--ds-text-sm); font-weight: 500; color: var(--ds-text-muted); }
@@ -120,8 +110,7 @@ import {
     .ic-dot[data-tone='ok'] { color: var(--ds-success); }
     .ic-dot[data-tone='warn'] { color: var(--ds-warning); }
     .ic-dot[data-tone='err'] { color: var(--ds-error); }
-    :host-context([data-theme='dark']) .ic-mono:not([data-tone='Annonces']):not([data-tone='Messages aux clients']):not([data-tone='Comptabilité']), :host-context(.dark-theme) .ic-mono:not([data-tone='Annonces']):not([data-tone='Messages aux clients']):not([data-tone='Comptabilité']),
-    :host-context([data-theme='dark']) .ic-pill--on, :host-context(.dark-theme) .ic-pill--on { color: var(--ds-marine-light); }
+    :host-context([data-theme='dark']) .ic-mono:not([data-tone='Annonces']):not([data-tone='Messages aux clients']):not([data-tone='Comptabilité']), :host-context(.dark-theme) .ic-mono:not([data-tone='Annonces']):not([data-tone='Messages aux clients']):not([data-tone='Comptabilité']) { color: var(--ds-marine-light); }
     @media (max-width: 600px) { .ic-search { max-width: none; } .ic-select { flex: 1 1 45%; } }
   `],
 })
@@ -135,6 +124,11 @@ export class IntegrationCatalogComponent {
   readonly state = signal<'reliees' | 'disponibles' | null>(null);
 
   readonly categories = computed(() => categoriesOf(this.items()));
+  private readonly chipRefs = viewChildren(DsFilterChipComponent);
+  readonly chips = computed(() => [
+    { label: 'Toutes', value: null as string | null, count: this.items().length, active: !this.category() },
+    ...this.categories().map((c) => ({ label: c.label, value: c.label as string | null, count: c.count, active: this.category() === c.label })),
+  ]);
   readonly shown = computed(() => filterItems(this.items(), {
     query: this.query(), category: this.category(), audience: this.audience(), state: this.state(),
   }));
@@ -142,6 +136,16 @@ export class IntegrationCatalogComponent {
     { id: 'reliees', title: 'Reliées', hint: 'Ce qui fonctionne déjà pour vous ou pour l’agence.', items: this.shown().filter((i) => i.linked) },
     { id: 'disponibles', title: 'Disponibles', hint: 'Ce que vous pouvez relier à Atlas.', items: this.shown().filter((i) => !i.linked) },
   ]);
+
+  /** Un seul filtre de catégorie à la fois : la pastille active recliquée reste active. */
+  pick(value: string | null, index: number): void {
+    if (this.category() === value) {
+      const chip = this.chipRefs()[index];
+      if (chip) chip.active = true;
+      return;
+    }
+    this.category.set(value);
+  }
 
   setAudience(v: string): void {
     this.audience.set(v === 'moi' || v === 'agence' ? v : null);

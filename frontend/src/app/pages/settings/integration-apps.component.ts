@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -180,6 +180,8 @@ export class IntegrationAppsComponent {
   readonly groups = signal<ReturnType<typeof groupApps<IntegrationApp>> | null>(null);
   /** Clé d'une seule application (`calendar-google`) : sa fiche n'affiche qu'elle. */
   readonly only = input<string | null>(null);
+  /** Une connexion a changé (déconnectée, synchronisée) : la page relit ses états. */
+  readonly changed = output<void>();
   readonly visible = computed(() => {
     const gs = this.groups();
     const k = this.only();
@@ -241,6 +243,7 @@ export class IntegrationAppsComponent {
         this.closing.set(null);
         this.toast.success(`${a.label} est déconnecté.`);
         this.load();
+        this.changed.emit();
       },
       error: (err) => {
         this.busy.set(null);
@@ -258,6 +261,7 @@ export class IntegrationAppsComponent {
         this.busy.set(null);
         this.toast.success('Synchronisation demandée.');
         this.load();
+        this.changed.emit();
       },
       error: (err) => {
         this.busy.set(null);

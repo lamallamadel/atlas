@@ -203,6 +203,19 @@ describe('Paramètres — intégrations', () => {
     expect(fixture.componentInstance.focusKey()).toBe('calendar-google');
   });
 
+  it('relit les états en revenant d’une fiche au catalogue', async () => {
+    const fixture = await create(MANAGER, 'MANAGER', '/?integration=mubawab');
+    http.expectNone('/api/v1/integrations/catalog');
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/integrations/catalog').flush([]);
+    http.expectOne('/api/v1/integrations').flush({ ...MANAGER, mubawab: feed('MUBAWAB') });
+    http.match('/api/v1/integrations/accounting/connection').forEach((r) => r.flush(null, { status: 404, statusText: 'Not Found' }));
+    fixture.detectChanges();
+    const tile = (fixture.nativeElement as HTMLElement).querySelector('a.ic-tile[aria-label^="Mubawab"]')!;
+    expect(tile.getAttribute('aria-label')).toBe('Mubawab : Non diffusé');
+  });
+
   it('dit qu’une fiche inconnue n’existe pas', async () => {
     const el = (await create(MANAGER, 'MANAGER', '/?integration=inconnue')).nativeElement as HTMLElement;
     expect(text(el)).toContain('Cette intégration n’existe pas ou ne vous est pas proposée.');

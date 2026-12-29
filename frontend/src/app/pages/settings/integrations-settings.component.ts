@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -159,9 +159,9 @@ const FEEDS: FeedCopy[] = [
           </ds-card>
         }
         @if (it.oauth) {
-          <app-integration-apps [only]="k"></app-integration-apps>
+          <app-integration-apps [only]="k" (changed)="load()"></app-integration-apps>
         } @else if (k === 'telephonie') {
-          <app-voice-config-card [admin]="admin"></app-voice-config-card>
+          <app-voice-config-card [admin]="admin" (changed)="load()"></app-voice-config-card>
         } @else if (k === 'comptabilite') {
           <app-accounting-settings></app-accounting-settings>
         } @else if (error()) {
@@ -420,6 +420,18 @@ export class IntegrationsSettingsComponent {
   readonly confirming = signal<{ kind: FeedKind; action: 'renew' | 'disable' } | null>(null);
 
   constructor() {
+    this.load();
+    // Retour au catalogue : les tuiles reprennent l'état changé dans une fiche.
+    let previous: string | null = this.focusKey();
+    effect(() => {
+      const key = this.focusKey();
+      if (previous && !key) untracked(() => this.load());
+      previous = key;
+    });
+  }
+
+  /** Relit tous les états du catalogue ; appelé aussi quand une fiche change une connexion. */
+  load(): void {
     this.api.status().subscribe({
       next: (d) => this.data.set(d),
       error: () => this.error.set('Impossible de charger les intégrations. Réessayez dans un instant.'),
