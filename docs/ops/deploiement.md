@@ -40,8 +40,8 @@ Le backend et le brain de SF-27 vont ensemble : jouer les migrations V253 à V25
 
 Le backend les range dans `/app/storage`, volume Docker `backend_storage` depuis le 2026-12-28. Avant, ils
 étaient dans le conteneur : au premier déploiement avec ce volume, les copier d'abord hors de l'ancien
-conteneur (`docker cp backend_app:/app/storage ./storage-avant`), puis dans le nouveau. Ce volume n'est pas dans la
-sauvegarde de la base (`backup-postgres.sh`).
+conteneur (`docker cp backend_app:/app/storage ./storage-avant`), puis dans le nouveau. Il a sa propre
+sauvegarde, `infra/scripts/backup-files.sh` : voir [sauvegardes-postgres.md](sauvegardes-postgres.md).
 
 ## Déployer en production
 
