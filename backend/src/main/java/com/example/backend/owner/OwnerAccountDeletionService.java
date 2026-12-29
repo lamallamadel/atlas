@@ -221,13 +221,16 @@ public class OwnerAccountDeletionService {
         }
     }
 
-    /** Les agences dont la proposition attendait une réponse savent que la demande est close. */
+    /**
+     * Les agences dont la proposition attendait une réponse savent que la demande est close, aussi
+     * quand un mandat simple a déjà été confié à une autre.
+     */
     private void warnAgencies(String orgId) {
         for (Map<String, Object> p :
                 jdbc.queryForList(
                         "SELECT p.agency_org_id, p.agent_user_id, r.city FROM mandate_proposal p"
                                 + " JOIN mandate_request r ON r.id = p.request_id WHERE"
-                                + " r.owner_org_id = ? AND r.status = 'MREQ_OPEN' AND p.status IN"
+                                + " r.owner_org_id = ? AND p.status IN"
                                 + " ('MPROP_SENT', 'MPROP_SHORTLISTED')",
                         orgId)) {
             marketplace.notifyAgency(

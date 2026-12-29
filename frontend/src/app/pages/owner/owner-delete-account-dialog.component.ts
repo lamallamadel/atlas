@@ -32,6 +32,7 @@ import { OwnerApiService } from '../../services/owner-api.service';
         @if (phone(); as p) {
           <p class="da-text" role="status">Un code vient d'être envoyé au {{ p }}.</p>
           <ds-input label="Code reçu" name="code" autocomplete="one-time-code" [(ngModel)]="code"></ds-input>
+          <div><ds-button variant="ghost" size="sm" [disabled]="busy()" (dsClick)="sendCode()">Recevoir un nouveau code</ds-button></div>
         }
         @if (error(); as e) { <p class="da-error" role="alert">{{ e }}</p> }
       </div>
@@ -64,7 +65,7 @@ export class OwnerDeleteAccountDialogComponent {
     if (this.busy()) return;
     this.start();
     this.api.startAccountDeletion().subscribe({
-      next: r => { this.busy.set(false); this.phone.set(r.phone); },
+      next: r => { this.busy.set(false); this.code.set(''); this.phone.set(r.phone); },
       error: err => this.fail(err, 'Envoi du code impossible, réessayez.'),
     });
   }

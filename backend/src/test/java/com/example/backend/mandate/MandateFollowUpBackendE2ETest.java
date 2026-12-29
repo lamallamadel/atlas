@@ -870,6 +870,38 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void deletingTheAccount_afterASimpleMandate_tellsTheOtherWaitingAgency() throws Exception {
+        Long requestId = openRequest();
+        Map<String, Object> simple =
+                Map.of(
+                        "mandateType", "SIMPLE",
+                        "durationMonths", 3,
+                        "commissionKind", "PERCENT",
+                        "commissionValue", 2.5,
+                        "commissionPayer", "SELLER");
+        String url = "/api/v1/marketplace/requests/" + requestId + "/proposals";
+        json(agent(post(url), B), simple).andExpect(status().isOk());
+        long chosen =
+                read(json(agent(post(url), A), simple).andExpect(status().isOk()))
+                        .get("myProposal")
+                        .get("id")
+                        .asLong();
+        Long mandateId = accept(chosen).get("id").asLong();
+        json(
+                        owner(post("/api/v1/owner/mandates/" + mandateId + "/end")),
+                        Map.of("reason", "WITHDRAWN_OWNER"))
+                .andExpect(status().isOk());
+        deleteAccount();
+
+        assertThat(
+                        count(
+                                "SELECT COUNT(*) FROM notification WHERE org_id = ? AND subject ="
+                                        + " 'Demande close'",
+                                B))
+                .isEqualTo(1);
+    }
+
+    @Test
     void deletingTheAccount_closesTheOpenRequest_andTellsTheAgencies() throws Exception {
         Long requestId = openRequest();
         Long proposalId = propose(requestId, A);
