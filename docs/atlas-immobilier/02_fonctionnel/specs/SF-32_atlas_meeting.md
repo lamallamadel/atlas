@@ -77,12 +77,12 @@ Le comptable, le propriétaire particulier, le visiteur du portail et l'accès s
 | EX-MTG-010 | Tout membre doit pouvoir créer une réunion avec des membres actifs de son agence ; il en est l'hôte et le premier participant. | 1 |
 | EX-MTG-011 | Un collègue absent ou occupé doit être signalé avant l'envoi, sans dire pourquoi à qui n'a pas le droit de le lire, et sans bloquer. | 1 |
 | EX-MTG-012 | L'hôte et la direction doivent pouvoir modifier et annuler une réunion prévue ; les participants sont prévenus. Un nouvel horaire remet leurs réponses « en attente », sauf pour une réunion commencée dont seule la fin change. | 1 |
-| EX-MTG-013 | Un invité doit pouvoir décliner puis accepter de nouveau, tant que la réunion n'est ni terminée ni annulée. | 1 |
+| EX-MTG-013 | Un invité doit pouvoir décliner puis accepter de nouveau, tant que la réunion n'est ni terminée ni annulée. L'hôte apprend les deux. Accepter alors que son créneau est déjà pris demande une confirmation. | 1 |
 | EX-MTG-014 | La réunion doit occuper le créneau de chaque participant qui n'a pas décliné : ni visite en ligne, ni nouveau rendez-vous. Décliner ou annuler le libère. | 2 |
 | EX-MTG-015 | Un membre non invité doit lire seulement « Occupé » dans l'agenda d'un collègue ; un participant y lit le titre et ouvre la réunion. | 2 |
 | EX-MTG-016 | L'onglet « À venir » doit montrer d'abord la réunion en cours, puis les suivantes par date ; « Passées », les plus récentes d'abord. | 2 |
 | EX-MTG-017 | « Réunion instantanée » doit créer la réunion, prévenir l'équipe active et mener à l'entrée de la salle. | 4 |
-| EX-MTG-018 | Une réunion doit pouvoir se répéter chaque semaine, 12 fois au plus et dans la limite de 3 mois ; chaque occurrence se modifie et s'annule seule. Chaque invité est prévenu une seule fois pour la série ; une seule date refusée, et rien n'est créé. Les disponibilités affichées sont celles de la première date. | 6 |
+| EX-MTG-018 | Une réunion doit pouvoir se répéter chaque semaine, 12 fois au plus et dans la limite de 3 mois ; chaque occurrence se modifie et s'annule seule. Chaque invité est prévenu une seule fois pour la série ; une seule date refusée, et rien n'est créé. Les disponibilités portent sur toutes les semaines : un collègue pris une seule fois est signalé, avec la date. | 6 |
 | EX-MTG-019 | Une réunion doit partir dans l'agenda Google ou Outlook relié de chaque participant, et en sortir s'il décline ou si elle est annulée. L'événement porte le titre et le lien vers Atlas, ni ordre du jour ni invités ; il suit dans les 10 minutes. L'abonnement iCal ne contient pas les réunions. | 6 |
 
 ### UC-MTG3 — Entrer dans la salle
@@ -199,12 +199,12 @@ Toutes les routes sont sous `@RequiresFeature(MODULE_MEETING)` et `hasAnyRole('A
 | DELETE | `/api/v1/absences/{id}` | Membre, direction | 204 ; 403 ; 404 ; 409 `ABSENCE_PAST` |
 | GET | `/api/v1/meetings?view=UPCOMING\|PAST&page&size` | Membre | 200, page de 50 au plus ; `videoReady` |
 | GET | `/api/v1/meetings/{id}` | Participant, direction | 200, avec les droits du lecteur (`canEdit`, `canEnter`, `canNote`) ; 404 |
-| GET | `/api/v1/meetings/availability?start&end&except` | Membre | 200 `[{userId, state}]`, `state` = `FREE`, `BUSY` ou `ABSENT` |
+| GET | `/api/v1/meetings/availability?start&end&except&weeks` | Membre | 200 `[{userId, state, later}]`, `state` = `FREE`, `BUSY` ou `ABSENT` ; `later` (`[{date, state}]`) : semaines suivantes où il est pris, absent s'il n'y en a pas ; 400 `MEETING_WEEKS` |
 | POST | `/api/v1/meetings` | Membre | 201 ; 400 `MEETING_TITLE`, `MEETING_PAST`, `MEETING_TOO_FAR`, `MEETING_DURATION`, `MEETING_PARTICIPANTS`, `MEETING_AGENDA` (50 points au plus, 200 caractères), `MEETING_LINK`, `MEETING_WEEKS` (`weeks`, 2 à 12, absent = une seule fois ; ignoré en modification) |
 | POST | `/api/v1/meetings/instant` | Membre | 201, réunion de 30 minutes ouverte tout de suite ; 400 `MEETING_TEAM_TOO_LARGE` au-delà de 30 membres actifs |
 | PUT | `/api/v1/meetings/{id}` | Hôte, direction | 200 ; mêmes 400 ; 403 `MEETING_NOT_HOST` ; 409 `MEETING_CLOSED`, `MEETING_STARTED` (en cours, le début ne change plus) |
 | POST | `/api/v1/meetings/{id}/cancel` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED`, `MEETING_STARTED` (en cours, on la termine) |
-| PUT | `/api/v1/meetings/{id}/reply` | Invité | 200 ; 400 `MEETING_REPLY` (hôte, réponse inconnue) ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_CLOSED` |
+| PUT | `/api/v1/meetings/{id}/reply` | Invité | 200 ; 400 `MEETING_REPLY` (hôte, réponse inconnue) ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_CLOSED` ; 409 `MEETING_SLOT_TAKEN`, à répéter avec `confirmTaken: true` |
 | POST | `/api/v1/meetings/join` `{code}` | Membre | 200 `{id}` ; 404 `MEETING_CODE_UNKNOWN` ; 429 `MEETING_CODE_TRIES` |
 | POST | `/api/v1/meetings/{id}/room` | Invité | 200 `{url, token, participants}` (`participants` = `[{id, name}]`, dans la salle `p<id>`) ; 402 en lecture seule ; 403 `MEETING_NOT_INVITED` ; 409 `MEETING_ROOM_CLOSED` ; 503 `VIDEO_UNAVAILABLE` |
 | POST | `/api/v1/meetings/{id}/end` | Hôte, direction | 200 ; 403 ; 409 `MEETING_CLOSED`, `MEETING_NOT_STARTED` |
@@ -246,7 +246,7 @@ Dans l'application seulement. L'auteur d'une action n'est jamais prévenu de sa 
 | Invitation, changement d'horaire, annulation, retrait | Participants concernés | In-app | Non (membre de l'agence) |
 | Réunion instantanée | Participants | In-app | Non |
 | La salle ouvre (10 minutes avant) | Participants qui n'ont pas décliné | In-app | Non |
-| Invitation déclinée | Hôte | In-app | Non |
+| Invitation déclinée, ou acceptée après avoir été déclinée | Hôte | In-app | Non |
 | Absence déclarée par la direction | Intéressé | In-app | Non |
 
 ## 11. Conformité et sécurité

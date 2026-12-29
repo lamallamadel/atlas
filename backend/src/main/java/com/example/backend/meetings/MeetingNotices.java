@@ -95,6 +95,15 @@ class MeetingNotices {
                 name + " ne viendra pas à " + quoted(m));
     }
 
+    /** Après avoir décliné : l'hôte le croyait absent. */
+    void back(Meeting m, String name) {
+        tell(
+                m,
+                List.of(m.getHostId()),
+                "Invitation finalement acceptée",
+                name + " viendra à " + quoted(m));
+    }
+
     void soon(Meeting m, Collection<String> who) {
         tell(m, who, "Réunion à " + HOUR.format(m.getStartTime()), quoted(m) + " va commencer");
     }

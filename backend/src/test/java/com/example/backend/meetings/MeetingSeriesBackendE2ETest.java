@@ -89,6 +89,49 @@ class MeetingSeriesBackendE2ETest extends MeetingTestBase {
     }
 
     @Test
+    void availabilityCoversEveryWeek() throws Exception {
+        call(
+                        SALMA,
+                        post("/api/v1/absences")
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "startDate",
+                                                        TEN.plusWeeks(1).toLocalDate(),
+                                                        "endDate",
+                                                        TEN.plusWeeks(1).toLocalDate(),
+                                                        "reason",
+                                                        "LEAVE"))))
+                .andExpect(status().isCreated());
+        JsonNode salma = null;
+        for (JsonNode line : json(availability(3).andExpect(status().isOk()))) {
+            if (SALMA.id().equals(line.path("userId").asText())) {
+                salma = line;
+            } else {
+                assertThat(line.has("later")).isFalse();
+            }
+        }
+        assertThat(salma.path("state").asText()).isEqualTo("FREE");
+        assertThat(salma.path("later").toString())
+                .isEqualTo(
+                        "[{\"date\":\""
+                                + TEN.plusWeeks(1).toLocalDate()
+                                + "\",\"state\":\"ABSENT\"}]");
+        availability(13)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("MEETING_WEEKS")));
+    }
+
+    private ResultActions availability(int weeks) throws Exception {
+        return call(
+                OMAR,
+                get("/api/v1/meetings/availability")
+                        .param("start", iso(TEN))
+                        .param("end", iso(TEN.plusHours(1)))
+                        .param("weeks", String.valueOf(weeks)));
+    }
+
+    @Test
     void anOccurrenceBeyondThreeMonthsCreatesNothing() throws Exception {
         plan(OpenSlot.in(40, 10), 12)
                 .andExpect(status().isBadRequest())

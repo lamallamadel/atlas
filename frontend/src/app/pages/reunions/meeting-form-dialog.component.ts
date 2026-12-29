@@ -15,7 +15,7 @@ import { DossierApiService } from '../../services/dossier-api.service';
 import { Availability, MeetingLink, MeetingLinkKind, MeetingRequest, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
 import { TeamApiService, canFollowDossiers } from '../../services/team-api.service';
 import { durationOptions, lastDay, localIso, minutesBetween } from '../../utils/agenda';
-import { AVAILABILITY, dateText, meetingMessage, meetingStarted } from '../../utils/meeting-view';
+import { AVAILABILITY, dateText, meetingMessage, meetingStarted, weeklyAvailability } from '../../utils/meeting-view';
 
 function plusWeeks(day: string, weeks: number): string {
   const d = new Date(`${day}T12:00:00`);
@@ -55,7 +55,7 @@ function plusWeeks(day: string, weeks: number): string {
         @if (!editing) {
           <ds-select label="Répétition" name="mf-weeks" [options]="repeats()" [ngModel]="weeks()" (ngModelChange)="repeat($event)"></ds-select>
           <!-- Toujours là : un changement fait par Atlas est annoncé. -->
-          <p class="mf-hint mf-repeat" role="status">{{ shortened() }} @if (until(); as last) { {{ weeks() }} réunions, jusqu’au {{ last }}. Les disponibilités affichées sont celles de la première. }</p>
+          <p class="mf-hint mf-repeat" role="status">{{ shortened() }} @if (until(); as last) { {{ weeks() }} réunions, jusqu’au {{ last }}. Un collègue pris une des semaines est signalé. }</p>
         }
 
         <fieldset class="mf-people">
@@ -177,10 +177,12 @@ export class MeetingFormDialogComponent {
       debounceTime(300),
       switchMap(() => {
         const at = this.slot();
-        return at ? this.api.availability(at.startTime, at.endTime, this.before?.meeting.id).pipe(catchError(() => of([] as Availability[]))) : of([] as Availability[]);
+        const [day, weeks] = [this.day(), +this.weeks()];
+        const list = at ? this.api.availability(at.startTime, at.endTime, this.before?.meeting.id, weeks || undefined).pipe(catchError(() => of([] as Availability[]))) : of([] as Availability[]);
+        return list.pipe(map((all) => all.map((a) => [a.userId, weeks ? weeklyAvailability(a, day, weeks) : AVAILABILITY[a.state]])));
       }),
       takeUntilDestroyed(),
-    ).subscribe((list) => this.states.set(Object.fromEntries(list.map((a) => [a.userId, AVAILABILITY[a.state]]))));
+    ).subscribe((states) => this.states.set(Object.fromEntries(states)));
     this.searches.pipe(
       debounceTime(250),
       switchMap((q) => (q.length < 2 ? of(null) : this.find(q).pipe(catchError(() => of([] as MeetingLink[]))))),
@@ -209,6 +211,8 @@ export class MeetingFormDialogComponent {
   repeat(weeks: string): void {
     this.weeks.set(weeks);
     this.shortened.set('');
+    this.states.set({});
+    this.moves.next();
   }
 
   private slot(): { startTime: string; endTime: string } | null {
