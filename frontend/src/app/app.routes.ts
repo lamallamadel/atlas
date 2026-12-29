@@ -125,6 +125,8 @@ export const routes: Routes = [
       },
       // Contacts, clients et comptes (ADR 0015).
       { path: 'contacts',      loadComponent: () => import('./pages/contacts/contacts.component').then(m => m.ContactsComponent), data: { animation: 'ContactsPage' } },
+      // Import des contacts Google et Outlook (SF-18), avant « contacts/:id ».
+      { path: 'contacts/import', loadComponent: () => import('./pages/contacts/contacts-app-import.component').then(m => m.ContactsAppImportComponent), data: { animation: 'ContactsImportPage' } },
       { path: 'contacts/:id',  loadComponent: () => import('./pages/contacts/contact-detail.component').then(m => m.ContactDetailComponent), data: { animation: 'ContactPage' } },
       { path: 'societes/:id',  loadComponent: () => import('./pages/contacts/company-detail.component').then(m => m.CompanyDetailComponent), data: { animation: 'CompanyPage' } },
       { path: 'clients',       loadComponent: () => import('./pages/clients/clients.component').then(m => m.ClientsComponent), data: { animation: 'ClientsPage' } },

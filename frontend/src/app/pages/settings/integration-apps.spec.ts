@@ -58,6 +58,13 @@ describe('Paramètres — intégrations : applications du membre', () => {
     expect(text(el)).toContain('réservé aux comptes testeurs');
   });
 
+  it('ouvre l’import d’un carnet de contacts relié (SF-18)', () => {
+    const contacts = app({ product: 'CONTACTS', label: 'Contacts Google', connection: { ...LINKED.connection!, id: 11 } });
+    const el = create([contacts]).nativeElement as HTMLElement;
+    const link = [...el.querySelectorAll('a')].find((a) => a.textContent!.includes('Importer des contacts'))!;
+    expect(link.getAttribute('href')).toBe('/pro/contacts/import?connexion=11');
+  });
+
   it('dit ce qui sera lu et écrit avant de partir chez l’éditeur', () => {
     const fixture = create([app()]);
     const cmp = fixture.componentInstance;

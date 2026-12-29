@@ -113,6 +113,9 @@ const keyOf = (a: IntegrationApp) => `${a.product}-${a.provider}`;
                     @if (a.connection && (a.scope === 'USER' || admin)) {
                       <ds-button appWriteAction variant="ghost" size="sm" (dsClick)="startClosing(a)">Déconnecter</ds-button>
                     }
+                    @if (a.product === 'CONTACTS' && a.connection && a.connection.status !== 'A_RECONNECTER') {
+                      <a class="ia-link" routerLink="/pro/contacts/import" [queryParams]="{ connexion: a.connection.id }">Importer des contacts</a>
+                    }
                     @if (a.product === 'CALENDAR' && a.connection) {
                       <a class="ia-link" routerLink="../agenda">Détails de l’agenda</a>
                     }
