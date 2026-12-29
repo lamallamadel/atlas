@@ -232,6 +232,8 @@
       <section class="card pad"><h2>Présences</h2>${group('Présents', m.came)}${group('Excusés', rest.filter((n) => absent(n, m.date) || m.no.includes(n)), (n) => (absent(n, m.date) ? badge(reason(absent(n, m.date)), 'warning') : badge('A décliné')))}${group('Absents', rest.filter((n) => !absent(n, m.date) && !m.no.includes(n)))}</section></div>`);
   }
 
+  const VIEWS = new Map([['a-venir', list], ['passees', list], ['absences', list], ['entree', lobby], ['salle', room], ['compte-rendu', report]]);
+
   /* ── Rendu : le focus revient sur la commande utilisée ── */
   function render() {
     const f = document.activeElement?.closest?.('[data-a]');
@@ -245,7 +247,8 @@
       <label>État <select id="mk-state">${opt(states, S.state)}</select></label>
       <label>Vu par <select id="mk-role">${opt({ hote: 'Manager, hôte', agent: 'Agent, invité' }, S.role)}</select></label>
       <button type="button" data-a="theme">${document.documentElement.dataset.theme === 'dark' ? 'Thème clair' : 'Thème sombre'}</button></div>`;
-    $('#app').innerHTML = { 'a-venir': list, passees: list, absences: list, entree: lobby, salle: room, 'compte-rendu': report }[S.screen]();
+    const view = VIEWS.get(S.screen);
+    if (typeof view === 'function') $('#app').innerHTML = view();
     if (key) [...document.querySelectorAll(key)].find((e) => e.dataset.v === f.dataset.v || e.classList.contains('call-control'))?.focus();
     if (scroll && $('.panel__body')) $('.panel__body').scrollTop = scroll;
   }
@@ -389,5 +392,5 @@
     $(`[data-f="${k}"] input`)?.focus();
   });
   const start = location.hash.slice(1);
-  if (SCREENS[start]) go(start); else render();
+  if (VIEWS.has(start)) go(start); else render();
 }
