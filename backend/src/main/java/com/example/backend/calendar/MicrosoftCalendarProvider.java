@@ -100,7 +100,7 @@ public class MicrosoftCalendarProvider implements CalendarProvider {
         return mail.isEmpty() ? me.path("userPrincipalName").asText(null) : mail;
     }
 
-    private static Map<String, Object> body(Event e) {
+    static Map<String, Object> body(Event e, boolean teams) {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("subject", e.title());
         b.put("body", Map.of("contentType", "text", "content", e.description()));
@@ -109,6 +109,18 @@ public class MicrosoftCalendarProvider implements CalendarProvider {
         }
         b.put("start", Map.of("dateTime", utc(e.start()), "timeZone", "UTC"));
         b.put("end", Map.of("dateTime", utc(e.end()), "timeZone", "UTC"));
+        // Toujours envoyé : une liste vide retire un client qui n'est plus invité (R-AGD-04).
+        b.put(
+                "attendees",
+                e.attendees().stream()
+                        .map(a -> Map.of("emailAddress", Map.of("address", a), "type", "required"))
+                        .toList());
+        if (teams) {
+            b.put("isOnlineMeeting", true);
+            b.put("onlineMeetingProvider", "teamsForBusiness");
+        } else if (!e.remote()) {
+            b.put("isOnlineMeeting", false);
+        }
         return b;
     }
 
@@ -116,39 +128,116 @@ public class MicrosoftCalendarProvider implements CalendarProvider {
         return LocalDateTime.ofInstant(i, ZoneOffset.UTC).toString();
     }
 
+    private static Pushed pushed(JsonNode r, String id) {
+        String join = r.path("onlineMeeting").path("joinUrl").asText("");
+        return new Pushed(id, r.path("changeKey").asText(null), join.isEmpty() ? null : join);
+    }
+
+    /**
+     * Teams n'existe que pour un compte professionnel : un compte personnel refuse la demande (400)
+     * ou l'ignore. L'événement est alors écrit sans Teams, et le lien reste à ajouter.
+     */
+    private JsonNode write(String method, String url, String accessToken, Event event) {
+        if (event.wantsConference()) {
+            try {
+                return CalendarHttp.call(method, url, accessToken, body(event, true), Map.of());
+            } catch (ProviderException refused) {
+                if (refused.status() != 400) {
+                    throw refused;
+                }
+            }
+        }
+        return CalendarHttp.call(method, url, accessToken, body(event, false), Map.of());
+    }
+
     @Override
-    public String createEvent(String accessToken, Event event) {
-        JsonNode r =
-                CalendarHttp.call(
-                        "POST", graphUrl + "/me/events", accessToken, body(event), Map.of());
+    public Pushed createEvent(String accessToken, String calendarId, Event event) {
+        String url =
+                graphUrl
+                        + (calendarId == null
+                                ? "/me/events"
+                                : "/me/calendars/" + CalendarHttp.enc(calendarId) + "/events");
+        JsonNode r = write("POST", url, accessToken, event);
         if (r == null || r.path("id").asText("").isEmpty()) {
             throw new ProviderException("Événement non créé.");
         }
-        return r.path("id").asText();
+        return pushed(r, r.path("id").asText());
     }
 
     @Override
-    public void updateEvent(String accessToken, String eventId, Event event) {
+    public Pushed updateEvent(String accessToken, String calendarId, String eventId, Event event) {
         JsonNode r =
-                CalendarHttp.call(
+                write(
                         "PATCH",
                         graphUrl + "/me/events/" + CalendarHttp.enc(eventId),
                         accessToken,
-                        body(event),
-                        Map.of());
+                        event);
         if (r == null) {
             throw new ProviderException("EVENT_GONE");
         }
+        return pushed(r, eventId);
     }
 
     @Override
-    public void deleteEvent(String accessToken, String eventId) {
+    public void deleteEvent(String accessToken, String calendarId, String eventId) {
         CalendarHttp.call(
                 "DELETE",
                 graphUrl + "/me/events/" + CalendarHttp.enc(eventId),
                 accessToken,
                 null,
                 Map.of());
+    }
+
+    @Override
+    public java.util.Optional<Remote> event(String accessToken, String calendarId, String eventId) {
+        JsonNode r =
+                CalendarHttp.call(
+                        "GET",
+                        graphUrl
+                                + "/me/events/"
+                                + CalendarHttp.enc(eventId)
+                                + "?$select=changeKey,start,end,isCancelled,onlineMeeting",
+                        accessToken,
+                        null,
+                        Map.of("Prefer", "outlook.timezone=\"UTC\""));
+        if (r == null) {
+            return java.util.Optional.empty();
+        }
+        String join = r.path("onlineMeeting").path("joinUrl").asText("");
+        return java.util.Optional.of(
+                new Remote(
+                        r.path("changeKey").asText(null),
+                        when(r.path("start")),
+                        when(r.path("end")),
+                        r.path("isCancelled").asBoolean(false),
+                        join.isEmpty() ? null : join));
+    }
+
+    @Override
+    public List<Choice> calendars(String accessToken) {
+        JsonNode r =
+                CalendarHttp.call(
+                        "GET",
+                        graphUrl + "/me/calendars?$select=id,name,canEdit,isDefaultCalendar",
+                        accessToken,
+                        null,
+                        Map.of());
+        List<Choice> out = new ArrayList<>();
+        if (r != null) {
+            for (JsonNode c : r.path("value")) {
+                if (!c.path("canEdit").asBoolean(true)) {
+                    continue;
+                }
+                boolean primary = c.path("isDefaultCalendar").asBoolean(false);
+                Choice choice = new Choice(c.path("id").asText(), c.path("name").asText(), primary);
+                if (primary) {
+                    out.add(0, choice);
+                } else {
+                    out.add(choice);
+                }
+            }
+        }
+        return out;
     }
 
     @Override
@@ -183,6 +272,12 @@ public class MicrosoftCalendarProvider implements CalendarProvider {
             }
         }
         return out;
+    }
+
+    /** Heure UTC d'un début ou d'une fin relus ; absente : {@code null}. */
+    private static Instant when(JsonNode n) {
+        String dt = n.path("dateTime").asText("");
+        return dt.isEmpty() ? null : LocalDateTime.parse(trim(dt)).toInstant(ZoneOffset.UTC);
     }
 
     /** Graph renvoie « 2026-12-10T09:00:00.0000000 » : on garde les secondes. */

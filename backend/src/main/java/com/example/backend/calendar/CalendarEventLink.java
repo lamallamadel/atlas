@@ -35,6 +35,13 @@ public class CalendarEventLink extends BaseEntity {
     @Column(name = "content_hash", nullable = false, length = 64)
     private String contentHash;
 
+    /**
+     * Version de l'événement chez l'éditeur après le dernier envoi ou la dernière relecture (etag
+     * Google, changeKey Microsoft) ; une autre valeur veut dire « modifié dans l'agenda » (V261).
+     */
+    @Column(name = "external_etag", length = 255)
+    private String externalEtag;
+
     public Long getId() {
         return id;
     }
@@ -77,5 +84,13 @@ public class CalendarEventLink extends BaseEntity {
 
     public void setContentHash(String v) {
         this.contentHash = v;
+    }
+
+    public String getExternalEtag() {
+        return externalEtag;
+    }
+
+    public void setExternalEtag(String v) {
+        this.externalEtag = v;
     }
 }

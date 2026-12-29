@@ -38,6 +38,24 @@ public class AppointmentResponse {
     /** Le membre connecté peut le modifier ou l'annuler. */
     private Boolean editable;
 
+    /** « À distance » (SF-16). */
+    private boolean remote;
+
+    /** Lien Meet, Teams ou tapé par l'agent. */
+    private String meetingUrl;
+
+    /** L'agenda relié n'a pas pu créer de lien : l'agent en ajoute un lui-même. */
+    private boolean meetingLinkUnavailable;
+
+    /** Le client est invité à l'événement de l'agenda. */
+    private boolean inviteClient;
+
+    /** Le client a une adresse e-mail : « Inviter le client » est possible. */
+    private boolean clientEmailKnown;
+
+    /** Supprimé dans l'agenda du membre : « À confirmer » (EX-AGD-009). */
+    private LocalDateTime calendarRemovedAt;
+
     public AppointmentResponse() {}
 
     public String getOwnerId() {
@@ -206,5 +224,53 @@ public class AppointmentResponse {
 
     public void setLeadName(String leadName) {
         this.leadName = leadName;
+    }
+
+    public boolean isRemote() {
+        return remote;
+    }
+
+    public void setRemote(boolean remote) {
+        this.remote = remote;
+    }
+
+    public String getMeetingUrl() {
+        return meetingUrl;
+    }
+
+    public void setMeetingUrl(String meetingUrl) {
+        this.meetingUrl = meetingUrl;
+    }
+
+    public boolean isMeetingLinkUnavailable() {
+        return meetingLinkUnavailable;
+    }
+
+    public void setMeetingLinkUnavailable(boolean meetingLinkUnavailable) {
+        this.meetingLinkUnavailable = meetingLinkUnavailable;
+    }
+
+    public boolean isInviteClient() {
+        return inviteClient;
+    }
+
+    public void setInviteClient(boolean inviteClient) {
+        this.inviteClient = inviteClient;
+    }
+
+    public boolean isClientEmailKnown() {
+        return clientEmailKnown;
+    }
+
+    public void setClientEmailKnown(boolean clientEmailKnown) {
+        this.clientEmailKnown = clientEmailKnown;
+    }
+
+    public LocalDateTime getCalendarRemovedAt() {
+        return calendarRemovedAt;
+    }
+
+    public void setCalendarRemovedAt(LocalDateTime calendarRemovedAt) {
+        this.calendarRemovedAt = calendarRemovedAt;
     }
 }

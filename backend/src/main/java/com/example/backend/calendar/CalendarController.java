@@ -6,13 +6,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-/** Agenda Google ou Outlook du membre connecté. */
+/**
+ * Agenda Google ou Outlook du membre connecté. {@code PRO} couvre agents et managers ({@code
+ * SecurityConfig.toAuthorities}) : tout membre de l'agence relie son agenda (EX-AGD-005).
+ */
 @RestController
 @Tag(name = "Calendar sync")
 public class CalendarController {
@@ -50,9 +55,30 @@ public class CalendarController {
     @DeleteMapping("/api/v1/calendar")
     @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Disconnect: events pushed by Atlas are removed from the calendar")
-    public void disconnect() {
-        service.disconnect();
+    @Operation(
+            summary = "Disconnect: events created by Atlas stay in the calendar, unless purge=true")
+    public void disconnect(@RequestParam(defaultValue = "false") boolean purge) {
+        service.disconnect(purge);
+    }
+
+    @GetMapping("/api/v1/calendar/calendars")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Calendars of the linked account where Atlas can write")
+    public List<CalendarSyncService.CalendarChoice> calendars() {
+        return service.calendars();
+    }
+
+    public record TargetRequest(String calendarId) {}
+
+    @PutMapping("/api/v1/calendar/target")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Choose the calendar where Atlas writes; events move to it")
+    public CalendarSyncService.Status target(@RequestBody TargetRequest body) {
+        if (body == null || body.calendarId() == null || body.calendarId().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "CALENDAR_REQUIRED: choisissez un agenda.");
+        }
+        return service.chooseCalendar(body.calendarId());
     }
 
     /** Ancienne adresse de retour du fournisseur, traitée par le socle ; retirée au lot 1.6. */

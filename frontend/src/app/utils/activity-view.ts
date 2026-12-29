@@ -26,6 +26,7 @@ const TITLE: Record<string, string> = {
   APPOINTMENT_CREATED: 'Rendez-vous créé', APPOINTMENT_SCHEDULED: 'Rendez-vous créé', APPOINTMENT_COMPLETED: 'Rendez-vous terminé', APPOINTMENT_NO_SHOW: 'Client absent au rendez-vous',
   APPOINTMENT_CONFIRMED: 'Rendez-vous confirmé par le client', APPOINTMENT_CANCELLED_BY_CLIENT: 'Rendez-vous annulé par le client',
   APPOINTMENT_RESCHEDULED_BY_CLIENT: 'Report demandé par le client', ASSIGNMENT_CHANGED: 'Agent du dossier',
+  APPOINTMENT_MOVED_IN_CALENDAR: 'Rendez-vous déplacé depuis l’agenda', APPOINTMENT_REMOVED_IN_CALENDAR: 'Rendez-vous retiré de l’agenda : à confirmer',
   CONSENT_GRANTED: 'Accord donné', CONSENT_REVOKED: 'Accord retiré', CONSENT_RENEWED: 'Accord renouvelé',
 };
 const STATUS: Record<string, string> = {

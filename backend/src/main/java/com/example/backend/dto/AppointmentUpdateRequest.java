@@ -34,7 +34,41 @@ public class AppointmentUpdateRequest {
     /** La direction confirme un rendez-vous hors horaires. */
     private Boolean confirmOutsideHours;
 
+    /** « À distance » : un lien Meet ou Teams est créé avec l'événement de l'agenda relié. */
+    private Boolean remote;
+
+    /** Lien de visioconférence tapé par l'agent (https), quand l'agenda n'en donne pas. */
+    @Size(max = 1024, message = "Meeting URL must not exceed 1024 characters")
+    private String meetingUrl;
+
+    /** « Inviter le client » : son e-mail est ajouté aux invités de l'événement (R-AGD-04). */
+    private Boolean inviteClient;
+
     public AppointmentUpdateRequest() {}
+
+    public Boolean getRemote() {
+        return remote;
+    }
+
+    public void setRemote(Boolean remote) {
+        this.remote = remote;
+    }
+
+    public String getMeetingUrl() {
+        return meetingUrl;
+    }
+
+    public void setMeetingUrl(String meetingUrl) {
+        this.meetingUrl = meetingUrl;
+    }
+
+    public Boolean getInviteClient() {
+        return inviteClient;
+    }
+
+    public void setInviteClient(Boolean inviteClient) {
+        this.inviteClient = inviteClient;
+    }
 
     public Boolean getConfirmOutsideHours() {
         return confirmOutsideHours;

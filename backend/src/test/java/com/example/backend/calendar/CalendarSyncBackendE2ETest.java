@@ -34,8 +34,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
@@ -76,8 +76,10 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private IntegrationConnectionRepository connections;
 
     private HttpServer fake;
+
     /** Secret du cookie posé au dernier départ, que le navigateur renvoie au retour. */
     private String browser;
+
     private final List<String> calls = new CopyOnWriteArrayList<>();
     private volatile boolean revoked;
 
@@ -236,9 +238,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                                 + "%2Foauth%2Fcallback");
 
         // Retour du navigateur, sans session Atlas.
-        mockMvc.perform(
-                        fromBrowser(CALLBACK + "?code=code-1&state="
-                                        + started[0]))
+        mockMvc.perform(fromBrowser(CALLBACK + "?code=code-1&state=" + started[0]))
                 .andExpect(status().isFound())
                 .andExpect(
                         header().string(
@@ -392,9 +392,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                 .contains("offline_access");
 
         // Refus de l'utilisateur chez Microsoft : rien n'est connecté.
-        mockMvc.perform(
-                        fromBrowser(CALLBACK + "?error=access_denied&state="
-                                        + started[0]))
+        mockMvc.perform(fromBrowser(CALLBACK + "?error=access_denied&state=" + started[0]))
                 .andExpect(
                         header().string(
                                         "Location",
@@ -405,9 +403,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.provider").doesNotExist());
 
         started = connect("microsoft").split("\\|", 2);
-        mockMvc.perform(
-                        fromBrowser(CALLBACK + "?code=code-2&state="
-                                        + started[0]))
+        mockMvc.perform(fromBrowser(CALLBACK + "?code=code-2&state=" + started[0]))
                 .andExpect(
                         header().string(
                                         "Location",
@@ -456,9 +452,11 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
 
         calls.clear();
         long id = outlook.get("connection").get("id").asLong();
-        mockMvc.perform(as(delete("/api/v1/integrations/connections/" + id)))
+        mockMvc.perform(as(delete("/api/v1/integrations/connections/" + id).param("purge", "true")))
                 .andExpect(status().isNoContent());
-        // Les rendez-vous poussés sont retirés de l'agenda, et rien ne reste de la connexion.
+        // « Les effacer aussi » : les rendez-vous poussés sont retirés de l'agenda, et rien ne
+        // reste
+        // de la connexion.
         assertThat(calls).anySatisfy(c -> assertThat(c).startsWith("DELETE /graph/me/events/"));
         assertThat(links.countByConnectionId(id)).isZero();
         assertThat(
@@ -504,12 +502,7 @@ class CalendarSyncBackendE2ETest extends BaseBackendE2ETest {
                                         .startsWith(
                                                 "DELETE /calendar/v3/calendars/primary/events/"));
         // Lu par le dépôt : la fermeture de Google est encore dans la session, pas en base.
-        assertThat(
-                        orgScope.as(
-                                ORG,
-                                () ->
-                                        connections.findByOrgIdAndUserIdOrderByIdAsc(
-                                                ORG, AGENT)))
+        assertThat(orgScope.as(ORG, () -> connections.findByOrgIdAndUserIdOrderByIdAsc(ORG, AGENT)))
                 .extracting(c -> c.getProvider() + " " + c.getStatus())
                 .containsExactly("GOOGLE DECONNECTEE", "MICROSOFT CONNECTEE");
         mockMvc.perform(as(post("/api/v1/calendar/sync")))

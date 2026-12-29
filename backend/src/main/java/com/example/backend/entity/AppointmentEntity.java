@@ -76,6 +76,28 @@ public class AppointmentEntity extends BaseEntity {
     @Column(name = "updated_by", length = 255)
     private String updatedBy;
 
+    /** « À distance » : Google Meet ou Microsoft Teams avec l'événement (SF-16, EX-AGD-006). */
+    @Column(name = "remote", nullable = false)
+    private boolean remote;
+
+    /** Lien de visioconférence : donné par l'agenda relié, ou tapé par l'agent. */
+    @Column(name = "meeting_url", length = 1024)
+    private String meetingUrl;
+
+    /** L'agenda relié n'a pas pu créer de lien (compte Outlook personnel). */
+    @Column(name = "meeting_link_unavailable", nullable = false)
+    private boolean meetingLinkUnavailable;
+
+    /** Le client est invité à l'événement de l'agenda (R-AGD-04 : choix de l'agent). */
+    @Column(name = "invite_client", nullable = false)
+    private boolean inviteClient;
+
+    /**
+     * Événement supprimé dans l'agenda : « À confirmer » (EX-AGD-009) jusqu'au choix de l'agent.
+     */
+    @Column(name = "calendar_removed_at")
+    private LocalDateTime calendarRemovedAt;
+
     public Long getId() {
         return id;
     }
@@ -186,5 +208,45 @@ public class AppointmentEntity extends BaseEntity {
 
     public void setReminderStrategy(ReminderStrategy reminderStrategy) {
         this.reminderStrategy = reminderStrategy;
+    }
+
+    public boolean isRemote() {
+        return remote;
+    }
+
+    public void setRemote(boolean remote) {
+        this.remote = remote;
+    }
+
+    public String getMeetingUrl() {
+        return meetingUrl;
+    }
+
+    public void setMeetingUrl(String meetingUrl) {
+        this.meetingUrl = meetingUrl;
+    }
+
+    public boolean isMeetingLinkUnavailable() {
+        return meetingLinkUnavailable;
+    }
+
+    public void setMeetingLinkUnavailable(boolean meetingLinkUnavailable) {
+        this.meetingLinkUnavailable = meetingLinkUnavailable;
+    }
+
+    public boolean isInviteClient() {
+        return inviteClient;
+    }
+
+    public void setInviteClient(boolean inviteClient) {
+        this.inviteClient = inviteClient;
+    }
+
+    public LocalDateTime getCalendarRemovedAt() {
+        return calendarRemovedAt;
+    }
+
+    public void setCalendarRemovedAt(LocalDateTime calendarRemovedAt) {
+        this.calendarRemovedAt = calendarRemovedAt;
     }
 }

@@ -108,6 +108,16 @@ public class IntegrationConnection extends BaseEntity {
     @Column(name = "owner_left_notified_at")
     private LocalDateTime ownerLeftNotifiedAt;
 
+    /**
+     * Où l'application écrit pour ce compte (V261) : l'agenda choisi par le membre (SF-16,
+     * EX-AGD-010). Nul : l'emplacement par défaut (l'agenda principal).
+     */
+    @Column(name = "target_id", length = 1024)
+    private String targetId;
+
+    @Column(name = "target_label", length = 255)
+    private String targetLabel;
+
     protected IntegrationConnection() {}
 
     /** Connexion d'un membre. */
@@ -253,6 +263,20 @@ public class IntegrationConnection extends BaseEntity {
 
     public LocalDateTime getOwnerLeftNotifiedAt() {
         return ownerLeftNotifiedAt;
+    }
+
+    public String getTargetId() {
+        return targetId;
+    }
+
+    public String getTargetLabel() {
+        return targetLabel;
+    }
+
+    /** Emplacement choisi par le membre ; {@code null} revient à l'emplacement par défaut. */
+    public void setTarget(String id, String label) {
+        this.targetId = id;
+        this.targetLabel = id == null ? null : label;
     }
 
     public void markOwnerLeftNotified(LocalDateTime now) {

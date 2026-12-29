@@ -78,7 +78,7 @@ Les douze critères CA-PAR-001 à CA-PAR-012 sont dans `02_fonctionnel/specs/SF-
 
 ## 5 ter. Intégrations des utilisateurs et API publique ouverte (SF-15 à SF-24, brouillons)
 
-Les critères propres à chaque intégration sont au § 12 de sa spec : CA-INT-001 à 011 (SF-15), CA-AGD-001 à 008 (SF-16), CA-MEL-001 à 009 (SF-17), CA-CTC-001 à 004 (SF-18), CA-FIC-001 à 004 (SF-19), CA-API-001 à 006 et CA-ZAP-001 (SF-20), CA-HUB-001 à 005 (SF-21), CA-SHT-001 à 003 (SF-22), CA-COL-001 à 003 (SF-23), CA-NTN-001 à 003 (SF-24). Seuls CA-AGD-001 à 003 ont un test (`CalendarSyncBackendE2ETest`, `CalendarNotConfiguredBackendE2ETest`) : le reste n'est pas développé.
+Les critères propres à chaque intégration sont au § 12 de sa spec : CA-INT-001 à 011 (SF-15), CA-AGD-001 à 008 (SF-16), CA-MEL-001 à 009 (SF-17), CA-CTC-001 à 004 (SF-18), CA-FIC-001 à 004 (SF-19), CA-API-001 à 006 et CA-ZAP-001 (SF-20), CA-HUB-001 à 005 (SF-21), CA-SHT-001 à 003 (SF-22), CA-COL-001 à 003 (SF-23), CA-NTN-001 à 003 (SF-24). CA-AGD-001 à 008 ont un test (`CalendarSyncBackendE2ETest`, `CalendarNotConfiguredBackendE2ETest`, `CalendarRoundTripBackendE2ETest`) ; les autres domaines de cette liste suivent leur spec.
 
 ## 5 quater. Comptabilité de l'agence (SF-25, brouillon)
 

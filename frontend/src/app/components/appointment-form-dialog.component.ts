@@ -19,6 +19,7 @@ import { OUTSIDE_HOURS, agendaCode, agendaMessage, durationOptions, lastDay, loc
 import { addMinutesLocal, defaultStart } from './annonce-visit-planner.component';
 import {
   DsButtonComponent,
+  DsCheckboxComponent,
   DsDialogActionsComponent,
   DsDialogContentComponent,
   DsDialogHeaderComponent,
@@ -44,6 +45,7 @@ interface Client {
   id: number;
   name: string;
   phone?: string | null;
+  email?: string | null;
 }
 
 const DEFAULT_DURATION = 60;
@@ -72,6 +74,7 @@ const STATUS_LABELS: Record<string, string> = {
     FormsModule,
     WriteActionDirective,
     DsButtonComponent,
+    DsCheckboxComponent,
     DsDialogActionsComponent,
     DsDialogContentComponent,
     DsDialogHeaderComponent,
@@ -118,6 +121,17 @@ export class AppointmentFormDialogComponent implements OnInit {
   readonly assignedTo = signal('');
   readonly notes = signal('');
   readonly status = signal<string>(AppointmentStatus.SCHEDULED);
+  /** À distance : Meet ou Teams créé par l'agenda relié, ou lien tapé (SF-16). */
+  readonly remote = signal(false);
+  readonly meetingUrl = signal('');
+  /** Inviter le client : décoché par défaut, à chaque rendez-vous (R-AGD-04). */
+  readonly inviteClient = signal(false);
+  /** Le client a un e-mail : sans lui, la case est grisée. */
+  readonly clientEmail = signal(false);
+  /** Lien donné par l'agenda (ou tapé) déjà enregistré. */
+  readonly savedLink = this.data.appointment?.remote ? this.data.appointment?.meetingUrl ?? null : null;
+  /** Supprimé dans l'agenda du membre : « À confirmer ». */
+  readonly removedFromCalendar = !!this.data.appointment?.calendarRemovedAt;
 
   readonly minDay = localIso(new Date()).slice(0, 10);
   readonly maxDay = localIso(lastDay()).slice(0, 10);
@@ -172,6 +186,17 @@ export class AppointmentFormDialogComponent implements OnInit {
     this.notes.set(a?.notes ?? '');
     this.status.set(a?.status ?? AppointmentStatus.SCHEDULED);
     this.assignedTo.set(a?.ownerId ?? a?.assignedTo ?? this.auth.getUserId() ?? '');
+    this.remote.set(!!a?.remote);
+    this.meetingUrl.set(a?.remote && a.meetingUrl ? a.meetingUrl : '');
+    this.inviteClient.set(!!a?.inviteClient);
+    if (a) {
+      this.clientEmail.set(!!a.clientEmailKnown);
+    } else if (this.data.dossierId) {
+      this.dossiers.getById(this.data.dossierId, true).subscribe({
+        next: d => this.clientEmail.set(!!d.leadEmail?.trim()),
+        error: () => this.clientEmail.set(false),
+      });
+    }
 
     // Une durée hors de la liste (glissée dans le calendrier, ancien rendez-vous) y est ajoutée.
     const minutes = minutesBetween(start, end);
@@ -211,6 +236,8 @@ export class AppointmentFormDialogComponent implements OnInit {
 
   choose(c: Client | null): void {
     this.client.set(c);
+    this.clientEmail.set(!!c?.email?.trim());
+    if (!c?.email?.trim()) this.inviteClient.set(false);
     this.query.set('');
     this.found.set(null);
   }
@@ -238,6 +265,7 @@ export class AppointmentFormDialogComponent implements OnInit {
       location: this.location().trim(),
       notes: this.notes().trim(),
       ...(confirmOutsideHours ? { confirmOutsideHours } : {}),
+      ...this.remoteFields(),
     };
     const a = this.data.appointment;
     // Seule la direction choisit l'agent ; sinon le serveur garde ou prend la personne connectée.
@@ -252,6 +280,26 @@ export class AppointmentFormDialogComponent implements OnInit {
       const dossierId = this.data.dossierId ?? this.client()!.id;
       this.run(this.api.create({ dossierId, ...when, ...owner, ...common }), 'Rendez-vous planifié');
     }
+  }
+
+  /** À distance et invitation ; un lien vide laisse l'agenda relié en créer un. */
+  private remoteFields(): { remote: boolean; meetingUrl?: string; inviteClient: boolean } {
+    const invite = this.inviteClient() && this.clientEmail();
+    if (!this.remote()) return { remote: false, inviteClient: invite };
+    return { remote: true, meetingUrl: this.meetingUrl().trim(), inviteClient: invite };
+  }
+
+  /** Supprimé dans l'agenda : l'agent le garde tel quel, il revient dans son agenda. */
+  keep(): void {
+    this.run(this.api.update(this.data.appointment!.id, {}), 'Rendez-vous gardé : il revient dans votre agenda');
+  }
+
+  /** Copie le lien de visioconférence. */
+  copyLink(url: string): void {
+    navigator.clipboard?.writeText(url).then(
+      () => this.toast.success('Lien copié'),
+      () => this.toast.error('Copie impossible : sélectionnez le lien à la main.'),
+    );
   }
 
   /** Après confirmation : le rendez-vous est annulé, ou le créneau personnel supprimé. */
