@@ -841,4 +841,45 @@ class MailBackendE2ETest extends BaseBackendE2ETest {
                                                         + result.getResponse().getErrorMessage())
                                         .contains("INTEGRATION_EARLY_ACCESS"));
     }
+
+    @Test
+    void deletingADossierKeepsItsEmails() throws Exception {
+        // Règle d'Adel du 2026-12-29 (V264, PostgreSQL) : effacer un dossier n'efface aucun e-mail.
+        String product =
+                jdbc.execute((java.sql.Connection c) -> c.getMetaData().getDatabaseProductName());
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                product != null && product.toLowerCase().contains("postgres"));
+        Dossier first = dossier("Salma achat", CLIENT, AGENT);
+        Dossier second = dossier("Salma location", CLIENT, AGENT);
+        mail("x1", "tx", CLIENT, OWN, "Deux dossiers", "Texte", Duration.ofDays(1), "INBOX");
+        connect(AGENT);
+        long id =
+                jdbc.queryForObject(
+                        "SELECT id FROM message WHERE mail_key = '<x1@mail.test>'", Long.class);
+        Long home =
+                jdbc.queryForObject("SELECT dossier_id FROM message WHERE id = ?", Long.class, id);
+        Long other = home.equals(first.getId()) ? second.getId() : first.getId();
+
+        em.flush();
+        jdbc.update("DELETE FROM dossier WHERE id = ?", home);
+        em.clear();
+        // L'e-mail passe à son autre dossier, et y reste lisible.
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT dossier_id FROM message WHERE id = ?", Long.class, id))
+                .isEqualTo(other);
+        assertThat(list(other).findValuesAsText("subject")).contains("Deux dossiers");
+
+        // Son dernier dossier ne peut pas être effacé : l'e-mail resterait sans dossier. Point de
+        // reprise : PostgreSQL abandonne sinon la transaction du test après l'erreur.
+        jdbc.execute("SAVEPOINT before_delete");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> jdbc.update("DELETE FROM dossier WHERE id = ?", other))
+                .hasMessageContaining("DOSSIER_HAS_EMAILS");
+        jdbc.execute("ROLLBACK TO SAVEPOINT before_delete");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM message WHERE id = ?", Integer.class, id))
+                .isEqualTo(1);
+    }
 }

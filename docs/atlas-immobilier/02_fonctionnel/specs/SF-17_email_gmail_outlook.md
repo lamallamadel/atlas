@@ -116,7 +116,7 @@ Points que la spec laisse ouverts, codés ainsi en attendant (D-MEL-09) :
 1. `message.dossier_id` = premier dossier, et `message_dossier` contient aussi ce premier dossier.
 2. Retirer l'e-mail de son premier dossier : le plus ancien des autres rattachements devient son premier dossier ; retiré du dernier, la ligne `message` est effacée.
 3. « Les effacer aussi » à la déconnexion efface les e-mails que cette boîte a lus en premier, même si un collègue les avait reçus aussi.
-4. Un dossier effacé pour de bon (aucun écran ne le fait) emporte les e-mails dont il est le premier dossier.
+4. Décidé par Adel le 2026-12-29 : « supprission des dossiers ne supprime aucun mail de la boite ni les messages ». Aucun écran n'efface un dossier pour de bon ; dans la base (PostgreSQL, `V264__Dossier_delete_keeps_emails.sql`), avant l'effacement d'un dossier, chaque e-mail dont il est le premier dossier passe au plus ancien de ses autres dossiers, et un e-mail qui n'a pas d'autre dossier empêche l'effacement (`DOSSIER_HAS_EMAILS`), puisque `message.dossier_id` est obligatoire. Rien n'est jamais effacé dans la boîte du membre (R-MEL-03).
 - `capture_address` viendra au lot 2 avec le mode envoi seul.
 
 ## 7. Rôles et droits
@@ -187,7 +187,7 @@ Part des agents reliés ; e-mails rattachés par dossier actif ; part des e-mail
 | D-MEL-05 | Auditeur CASA et budget | À choisir | — | Adel |
 | D-MEL-06 | Une ligne `message` par dossier touché, ou une table `message_dossier` (§ 6) ? | Table de liaison `message_dossier` | 2026-12-29 | Adel |
 | D-MEL-07 | Une adresse ajoutée aux adresses privées retire-t-elle les e-mails déjà rattachés ? | Proposition : non, elle vaut pour la suite ; le membre retire à la main ceux qu'il veut (codé ainsi) | — | À décider |
-| D-MEL-09 | Détails de la table de liaison que la spec laisse ouverts (§ 6, points 1 à 4) | Codés comme décrit au § 6, à confirmer | — | À décider |
+| D-MEL-09 | Détails de la table de liaison que la spec laisse ouverts (§ 6, points 1 à 4) | Point 4 décidé (effacer un dossier n'efface ni e-mail ni message) ; points 1 à 3 codés comme décrit au § 6, à confirmer | 2026-12-29 (point 4) | Adel (point 4) |
 | D-MEL-08 | Lot 2 : à l'envoi depuis un dossier, l'agent peut-il écrire à une adresse qui n'est pas celle d'un contact du dossier ? | À décider avant le lot 2 | — | À décider |
 
 ## 15. Découpage en lots
