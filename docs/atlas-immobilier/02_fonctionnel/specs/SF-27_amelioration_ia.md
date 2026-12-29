@@ -104,7 +104,7 @@ Aujourd'hui aucun modèle de langage n'est allumé en production : le rapprochem
 | R-IA-07 | Chaque appel à un modèle externe est journalisé, sans son contenu. | `brain/llm/`, `ai_call_log` |
 | R-IA-08 | Seuls les champs de la liste blanche de la fonction partent chez le fournisseur ; les noms de personnes sont remplacés avant envoi. | `brain/llm/`, backend avant appel |
 | R-IA-09 | L'IA générative et l'envoi des photos sont coupés par défaut pour chaque agence. | réglages agence |
-| R-IA-10 | L'assistant lit avec les droits de l'utilisateur et du rôle Assistant IA, et n'écrit rien. | outils de l'assistant côté backend |
+| R-IA-10 | L'assistant lit avec les droits de l'utilisateur et du rôle Assistant IA, et n'écrit rien de lui-même : il propose des actions, l'agent confirme chacune. | outils de l'assistant côté backend |
 | R-IA-11 | Le fournisseur de développement (Cerebras) n'est jamais appelé en production. | `brain/llm/` |
 | R-IA-12 | Un modèle d'apprentissage (conversion, absences) n'est activé que s'il bat le taux moyen (contrôle de qualité de l'ADR 0006). | `brain/conversion/` |
 

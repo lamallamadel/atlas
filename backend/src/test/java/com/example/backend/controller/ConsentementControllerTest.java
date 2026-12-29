@@ -103,10 +103,12 @@ class ConsentementControllerTest {
                 .andExpect(jsonPath("$.dossierId").value(dossier.getId()))
                 .andExpect(jsonPath("$.channel").value("EMAIL"))
                 .andExpect(jsonPath("$.status").value("GRANTED"))
-                .andExpect(jsonPath("$.meta.ipAddress").value("192.168.1.1"))
-                .andExpect(jsonPath("$.meta.userAgent").value("Mozilla/5.0"))
+                // Un membre ne fournit pas la preuve du client (R-QDD-09).
+                .andExpect(jsonPath("$.meta.source").value("AGENT"))
+                .andExpect(jsonPath("$.meta.ipAddress").doesNotExist())
+                .andExpect(jsonPath("$.meta.userAgent").doesNotExist())
                 .andExpect(jsonPath("$.meta.previousStatus").value(nullValue()))
-                .andExpect(jsonPath("$.meta.changedBy").value(ORG_ID))
+                .andExpect(jsonPath("$.meta.changedBy").value("test-user"))
                 .andExpect(jsonPath("$.meta.changedAt").exists())
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.updatedAt").exists());
@@ -118,7 +120,7 @@ class ConsentementControllerTest {
         assertEquals(ConsentementChannel.EMAIL, saved.getChannel());
         assertEquals(ConsentementStatus.GRANTED, saved.getStatus());
         assertNotNull(saved.getMeta());
-        assertEquals("192.168.1.1", saved.getMeta().get("ipAddress"));
+        assertNull(saved.getMeta().get("ipAddress"));
         assertNull(saved.getMeta().get("previousStatus"));
         assertNotNull(saved.getMeta().get("changedBy"));
         assertNotNull(saved.getMeta().get("changedAt"));

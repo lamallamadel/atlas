@@ -1,6 +1,7 @@
 package com.example.backend.publicapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -256,5 +257,34 @@ class PublicApiEventsBackendE2ETest extends BaseBackendE2ETest {
                 sub.getId(), ORG, WebhookSubscriptionEntity.WebhookStatus.ACTIVE);
         assertThat(subscriptions.findById(sub.getId()).orElseThrow().getConsecutiveFailures())
                 .isZero();
+    }
+
+    /** R-API-06 : l'historique se lit même quand un envoi attend encore son tour. */
+    @Test
+    void theHistoryShowsADeliveryStillWaiting() throws Exception {
+        WebhookSubscriptionEntity sub = new WebhookSubscriptionEntity();
+        sub.setOrgId(ORG);
+        sub.setName("Écran");
+        sub.setUrl(TARGET);
+        sub.setEventType("dossier.created");
+        sub.setSecret("secret");
+        sub.setStatus(WebhookSubscriptionEntity.WebhookStatus.ACTIVE);
+        sub = subscriptions.save(sub);
+        WebhookDeliveryEntity waiting = new WebhookDeliveryEntity();
+        waiting.setOrgId(ORG);
+        waiting.setSubscriptionId(sub.getId());
+        waiting.setEventType("dossier.created");
+        waiting.setPayload(java.util.Map.of("dossierId", 1));
+        waiting.setStatus(WebhookDeliveryEntity.DeliveryStatus.PENDING);
+        waiting.setAttemptCount(0);
+        deliveries.save(waiting);
+
+        mockMvc.perform(
+                        get("/api/v1/developer/webhooks/" + sub.getId() + "/deliveries")
+                                .header(TENANT_HEADER, ORG)
+                                .with(asUser(ORG, "admin-api", "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.content[0].lastAttemptAt").value(nullValue()));
     }
 }

@@ -60,7 +60,7 @@ public class ConsentementController {
             })
     public ResponseEntity<ConsentementResponse> create(
             @Valid @RequestBody ConsentementCreateRequest request) {
-        ConsentementResponse response = consentementService.create(request);
+        ConsentementResponse response = consentementService.createByMember(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -127,14 +127,8 @@ public class ConsentementController {
             @Parameter(description = "ID of the consent to update", required = true) @PathVariable
                     Long id,
             @Valid @RequestBody ConsentementUpdateRequest request) {
-        // La preuve d'un consentement ne se réécrit pas (SF-31, R-QDD-09).
-        if (request.getMeta() != null) {
-            java.util.Map<String, Object> meta = new java.util.HashMap<>(request.getMeta());
-            com.example.backend.service.ConsentProof.FROZEN_KEYS.forEach(meta::remove);
-            request.setMeta(meta);
-        }
         try {
-            ConsentementResponse response = consentementService.update(id, request);
+            ConsentementResponse response = consentementService.updateByMember(id, request);
             return ResponseEntity.ok(response);
         } catch (EntityNotFoundException e) {
             return ResponseEntity.notFound().build();

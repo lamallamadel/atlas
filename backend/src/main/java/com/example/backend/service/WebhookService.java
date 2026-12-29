@@ -49,6 +49,33 @@ public class WebhookService {
         this.objectMapper = objectMapper;
     }
 
+    private com.example.backend.oauthapps.OAuthGrantRepository oauthGrants;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setOauthGrants(com.example.backend.oauthapps.OAuthGrantRepository oauthGrants) {
+        this.oauthGrants = oauthGrants;
+    }
+
+    /**
+     * Un abonnement fait par une application ne livre que ce que son autorisation permet encore de
+     * lire (R-OAU-08) : ses accès ont pu être réduits, ou retirés, depuis l'abonnement.
+     */
+    private boolean mayReceive(WebhookSubscriptionEntity subscription, String eventType) {
+        if (subscription.getOauthGrantId() == null || oauthGrants == null) {
+            return true;
+        }
+        return oauthGrants
+                .findById(subscription.getOauthGrantId())
+                .filter(com.example.backend.oauthapps.OAuthGrant::isActive)
+                .filter(
+                        g ->
+                                g.scopeSet()
+                                        .contains(
+                                                com.example.backend.publicapi.ApiEvent.scopeOf(
+                                                        eventType)))
+                .isPresent();
+    }
+
     /** Échecs de livraison à la suite qui mettent un abonnement en pause (SF-20, R-API-07). */
     public static final int PAUSE_AFTER_FAILURES = 50;
 
@@ -69,8 +96,12 @@ public class WebhookService {
             return 0;
         }
         List<WebhookSubscriptionEntity> subscriptions =
-                subscriptionRepository.findByOrgIdAndEventTypeAndStatus(
-                        orgId, eventType, WebhookSubscriptionEntity.WebhookStatus.ACTIVE);
+                subscriptionRepository
+                        .findByOrgIdAndEventTypeAndStatus(
+                                orgId, eventType, WebhookSubscriptionEntity.WebhookStatus.ACTIVE)
+                        .stream()
+                        .filter(s -> mayReceive(s, eventType))
+                        .toList();
         for (WebhookSubscriptionEntity subscription : subscriptions) {
             WebhookDeliveryEntity delivery = new WebhookDeliveryEntity();
             delivery.setOrgId(orgId);

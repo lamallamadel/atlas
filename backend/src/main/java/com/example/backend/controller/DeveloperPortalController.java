@@ -291,21 +291,26 @@ public class DeveloperPortalController {
                 webhookService
                         .getDeliveries(id, orgId, pageable)
                         .map(
-                                d ->
-                                        Map.<String, Object>of(
-                                                "id", d.getId(),
-                                                "eventType", d.getEventType(),
-                                                "status", d.getStatus(),
-                                                "attemptCount", d.getAttemptCount(),
-                                                "lastAttemptAt", d.getLastAttemptAt(),
-                                                "responseStatusCode",
-                                                        d.getResponseStatusCode() != null
-                                                                ? d.getResponseStatusCode()
-                                                                : 0,
-                                                "errorMessage",
-                                                        d.getErrorMessage() != null
-                                                                ? d.getErrorMessage()
-                                                                : ""));
+                                d -> {
+                                    Map<String, Object> line = new java.util.LinkedHashMap<>();
+                                    line.put("id", d.getId());
+                                    line.put("eventType", d.getEventType());
+                                    line.put("status", d.getStatus());
+                                    line.put("attemptCount", d.getAttemptCount());
+                                    // Vide tant que l'envoi attend son tour.
+                                    line.put("lastAttemptAt", d.getLastAttemptAt());
+                                    line.put(
+                                            "responseStatusCode",
+                                            d.getResponseStatusCode() != null
+                                                    ? d.getResponseStatusCode()
+                                                    : 0);
+                                    line.put(
+                                            "errorMessage",
+                                            d.getErrorMessage() != null
+                                                    ? d.getErrorMessage()
+                                                    : "");
+                                    return line;
+                                });
         return ResponseEntity.ok(deliveries);
     }
 

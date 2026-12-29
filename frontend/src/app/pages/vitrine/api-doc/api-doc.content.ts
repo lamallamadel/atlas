@@ -143,6 +143,7 @@ export const API_ROUTES: ApiRoute[] = [
     details: [
       'Atlas appellera l’adresse (url) à chaque événement choisi (event, voir plus bas). Une adresse du réseau interne est refusée.',
       'Le secret (secret) qui signe chaque envoi n’est donné que dans cette réponse : gardez-le.',
+      'Une application ne s’abonne qu’aux événements de ce qu’elle peut lire : dossiers.read pour dossier.* et message.received, appointments.read pour appointment.*, annonces.read pour annonce.published (sinon 403 OAUTH_SCOPE_REQUIRED).',
       'Une clé en lecture seule suffit : un événement ne donne rien de plus que ce que la clé peut déjà lire. 100 abonnements par l’API au plus pour l’agence.',
     ],
     request: `curl -X POST "$ATLAS/api/public/v1/webhooks" \\

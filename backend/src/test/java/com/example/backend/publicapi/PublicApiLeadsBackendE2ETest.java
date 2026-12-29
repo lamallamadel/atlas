@@ -133,6 +133,17 @@ class PublicApiLeadsBackendE2ETest extends BaseBackendE2ETest {
                             assertThat(a.getContent()).contains("Lead reçu par l'API");
                             assertThat(a.getCreatedBy()).isEqualTo("Clé d'API « Zapier »");
                         });
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                                        "/api/v1/activities")
+                                .param("dossierId", String.valueOf(id))
+                                .header(TENANT_HEADER, ORG)
+                                .with(asUser(ORG, "admin-api", "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                "$.content[*].createdByName",
+                                org.hamcrest.Matchers.hasItem("Clé d'API « Zapier »")));
         // R-API-05 : sans consentement envoyé, aucun n'est enregistré.
         assertThat(consents.findByDossierId(id)).isEmpty();
 

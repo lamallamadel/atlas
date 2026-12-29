@@ -59,6 +59,9 @@ public class ConsentementService {
         this.consentEventService = consentEventService;
     }
 
+    /** Auteur gardé quand personne n'est connecté : le visiteur du portail, ou un lien. */
+    static final String VISITOR = "VISITEUR";
+
     /** Accord recueilli par l'agent (oral, en agence, écrit...). */
     public static final String SOURCE_AGENT = "AGENT";
 
@@ -75,13 +78,7 @@ public class ConsentementService {
      */
     public static void stampAgentProof(Map<String, Object> meta, LocalDateTime now) {
         CLIENT_PROOF_KEYS.forEach(meta::remove);
-        String user = TenantContext.getUserId();
-        if (user == null) {
-            org.springframework.security.core.Authentication auth =
-                    org.springframework.security.core.context.SecurityContextHolder.getContext()
-                            .getAuthentication();
-            user = auth != null ? auth.getName() : null;
-        }
+        String user = currentUser();
         meta.put("recordedBy", user != null ? user : "inconnu");
         // Nom lisible de l'auteur, pour la preuve affichée sur la fiche (SF-31, EX-QDD-033).
         org.springframework.security.core.Authentication current =
@@ -105,12 +102,92 @@ public class ConsentementService {
         }
     }
 
+    private static String currentUser() {
+        String user = TenantContext.getUserId();
+        if (user != null) {
+            return user;
+        }
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext()
+                        .getAuthentication();
+        return auth != null ? auth.getName() : null;
+    }
+
+    /** Qui a changé cet accord : le membre, la clé ou l'application d'API, sinon le visiteur. */
+    private static String changedBy() {
+        if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes r) {
+            Object key = r.getRequest().getAttribute("apiKeyName");
+            if (key != null) {
+                return com.example.backend.publicapi.PublicApiLeadService.author(key.toString());
+            }
+        }
+        String user = currentUser();
+        return user == null || user.isBlank() || "anonymousUser".equals(user) ? VISITOR : user;
+    }
+
     private com.example.backend.deals.DealConversionService deals;
 
     /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setDeals(com.example.backend.deals.DealConversionService deals) {
         this.deals = deals;
+    }
+
+    /**
+     * Accord noté par un membre de l'agence : toujours recueilli par lui (R-QDD-09). La preuve d'un
+     * accord donné par le client ne vient que de sa page de confirmation, de son espace ou du
+     * portail, jamais de ce que le membre envoie.
+     */
+    @Transactional
+    public ConsentementResponse createByMember(ConsentementCreateRequest request) {
+        Map<String, Object> meta =
+                request.getMeta() == null ? new HashMap<>() : new HashMap<>(request.getMeta());
+        ConsentProof.FROZEN_KEYS.forEach(meta::remove);
+        meta.put("source", SOURCE_AGENT);
+        request.setMeta(meta);
+        return create(request);
+    }
+
+    /**
+     * Correction par un membre : la preuve ne se réécrit pas, et celle du client ne couvre ni un
+     * autre canal ni un accord redonné par l'agent.
+     */
+    @Transactional
+    public ConsentementResponse updateByMember(Long id, ConsentementUpdateRequest request) {
+        if (request.getMeta() != null) {
+            Map<String, Object> meta = new HashMap<>(request.getMeta());
+            ConsentProof.FROZEN_KEYS.forEach(meta::remove);
+            request.setMeta(meta);
+        }
+        consentementRepository
+                .findById(id)
+                .filter(c -> c.getOrgId().equals(TenantContext.getOrgId()))
+                .filter(
+                        c ->
+                                c.getChannel() != request.getChannel()
+                                        || (request.getStatus() == ConsentementStatus.GRANTED
+                                                && c.getStatus() != ConsentementStatus.GRANTED))
+                .ifPresent(
+                        c -> {
+                            Map<String, Object> proof =
+                                    c.getMeta() == null
+                                            ? new HashMap<>()
+                                            : new HashMap<>(c.getMeta());
+                            proof.put("source", SOURCE_AGENT);
+                            stampAgentProof(proof, LocalDateTime.now());
+                            ConsentProof.put(
+                                    proof,
+                                    ConsentProof.agentNote(
+                                            request.getChannel(),
+                                            c.getConsentType(),
+                                            request.getStatus(),
+                                            proof.get("method")),
+                                    ConsentProof.AGENT_NOTE_VERSION,
+                                    ConsentProof.FR);
+                            c.setMeta(proof);
+                        });
+        return update(id, request);
     }
 
     @Transactional
@@ -157,7 +234,7 @@ public class ConsentementService {
                         ? new HashMap<>(consentement.getMeta())
                         : new HashMap<>();
         meta.put("previousStatus", null);
-        meta.put("changedBy", orgId);
+        meta.put("changedBy", changedBy());
         meta.put("changedAt", now.toString());
         if (SOURCE_AGENT.equals(meta.get("source"))) {
             stampAgentProof(meta, now);
@@ -223,7 +300,7 @@ public class ConsentementService {
             meta.putAll(request.getMeta());
         }
         meta.put("previousStatus", previousStatus.toString());
-        meta.put("changedBy", orgId);
+        meta.put("changedBy", changedBy());
         meta.put("changedAt", LocalDateTime.now().toString());
         consentement.setMeta(meta);
 

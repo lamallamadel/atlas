@@ -24,7 +24,7 @@ Ce document centralise les règles applicables **à tous les métiers** (vente, 
 ### Politiques obligatoires
 - `CRM_CLOSED_WON` et `CRM_CLOSED_LOST` sont terminaux (override admin possible)
 - Passage vers `CRM_CLOSED_LOST` impose `LOSS_REASON`
-- Passage vers `CRM_CLOSED_WON` impose `WON_REASON`
+- Passage vers `CRM_CLOSED_WON` demande le bien, le prix final et la date (vente, location, mandat ; `DealSaleService`)
 
 ## 2) Consentement & communications (AS-IS, 2026-11)
 

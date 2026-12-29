@@ -1,11 +1,13 @@
 package com.example.backend.publicapi;
 
 import com.example.backend.entity.WebhookSubscriptionEntity;
+import com.example.backend.oauthapps.OAuthScope;
 import com.example.backend.repository.WebhookSubscriptionRepository;
 import com.example.backend.service.WebhookService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,18 +39,35 @@ public class PublicApiWebhookService {
     /** Crée l'abonnement ; le secret de signature n'est donné qu'ici. */
     @Transactional
     public Map<String, Object> subscribe(String orgId, String keyName, SubscribeRequest request) {
-        return subscribe(orgId, keyName, null, request);
+        return subscribe(orgId, keyName, null, null, request);
     }
 
-    /** {@code grantId} : autorisation d'application qui s'abonne (SF-28), sinon nul. */
+    /**
+     * {@code grantId} et {@code scopes} : autorisation d'application qui s'abonne (SF-28) et ses
+     * accès, sinon nuls. Une application ne reçoit que les événements de ce qu'elle peut lire.
+     */
+    @Transactional
     public Map<String, Object> subscribe(
-            String orgId, String keyName, Long grantId, SubscribeRequest request) {
+            String orgId,
+            String keyName,
+            Long grantId,
+            Set<OAuthScope> scopes,
+            SubscribeRequest request) {
         if (request == null || request.url() == null || request.url().isBlank()) {
             throw bad("URL_REQUIRED: indiquez l'adresse à appeler (url).");
         }
         String event = request.event() == null ? "" : request.event().trim();
         if (!ApiEvent.TYPES.contains(event)) {
             throw bad("EVENT_UNKNOWN: événements possibles : " + String.join(", ", sorted()));
+        }
+        if (scopes != null && !scopes.contains(ApiEvent.scopeOf(event))) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "OAUTH_SCOPE_REQUIRED: l'événement « "
+                            + event
+                            + " » demande l'accès « "
+                            + ApiEvent.scopeOf(event).value()
+                            + " ».");
         }
         if (subscriptions.countByOrgIdAndCreatedVia(orgId, VIA_API) >= MAX_PER_AGENCY) {
             throw new ResponseStatusException(

@@ -1,5 +1,6 @@
 package com.example.backend.neuf;
 
+import com.example.backend.controller.PortalPublicController;
 import com.example.backend.dto.PortalLeadRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -43,7 +44,7 @@ public class PortalProgramController {
                                 id,
                                 lotId,
                                 visitor,
-                                http.getRemoteAddr(),
+                                PortalPublicController.clientIp(http),
                                 http.getHeader("User-Agent")));
     }
 }

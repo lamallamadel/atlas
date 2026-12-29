@@ -164,7 +164,7 @@ Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, 
 | R-CRM-03 | Le compte s'ouvre à la conclusion (gagné, ou mandat signé), jamais avant ; une perte clôt les comptes ouverts. | `DealConversionService.accountKind`, `closeAccounts` |
 | R-CRM-04 | Atlas ne fusionne jamais deux personnes seul : il propose, l'agent choisit. | `PUT /dossiers/{id}/deal/contact` |
 | R-CRM-05 | Le rôle d'une personne dans une affaire est écrit une fois, dans `partie_prenante`, avec ses dates ; changer ou retirer un rôle ferme l'ancienne ligne. | V232, V236, `DealConversionService.roleChanged` |
-| R-CRM-06 | Le nom, le téléphone et l'e-mail ne sont jamais copiés à côté d'un `dossier_id` ; ils sont lus sur le contact. | V231, V236, `DossierIdentity` |
+| R-CRM-06 | Le nom, le téléphone et l'e-mail ne sont jamais copiés à côté d'un `dossier_id` ; ils sont lus sur le contact. Corrigés sur la fiche du contact ou sur le dossier, ils changent des deux côtés. | V231, V236, `DossierIdentity`, `ContactIdentityListener` |
 | R-CRM-07 | Un contact confidentiel n'est vu que par son auteur, les managers et l'administrateur, et n'est jamais inscrit à une campagne. | `AccessPolicy.canSeeContact`, `CampaignService` |
 | R-CRM-08 | Le bien n'appartient à aucune agence ; une agence ne le lit que par son mandat ou parce qu'elle l'a saisi. | `EntrustedPropertyService`, ADR 0005 |
 | R-CRM-09 | « Supprimer » un dossier l'archive ; c'est refusé s'il porte une demande d'honoraires, un mandat, un parrainage, une réservation de lot (`DOSSIER_HAS_PROOFS`) ou un rendez-vous à venir (`DOSSIER_HAS_APPOINTMENTS`). | `security/DossierArchive`, V237 |

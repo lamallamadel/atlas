@@ -251,6 +251,49 @@ class DealConversionBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isBadRequest());
     }
 
+    /** R-CRM-06 : une seule identité, corrigée depuis la fiche du contact ou depuis le dossier. */
+    @Test
+    void anIdentityCorrectedOnOneSide_isReadOnTheOther() throws Exception {
+        long id = won("0611000061");
+        long contact = json(deal(admin, id)).at("/contact/id").asLong();
+        call(
+                        json(
+                                patch("/api/v1/contacts/" + contact),
+                                Map.of(
+                                        "displayName", "Samira Corrigée",
+                                        "phone", "0611000062",
+                                        "email", "samira@example.com")),
+                        admin)
+                .andExpect(status().isOk());
+        call(get("/api/v1/dossiers/" + id), admin)
+                .andExpect(jsonPath("$.leadName").value("Samira Corrigée"))
+                .andExpect(jsonPath("$.leadPhone").value("+212611000062"));
+        assertThat(dossier(id).getLeadEmail()).isEqualTo("samira@example.com");
+
+        call(
+                        json(
+                                patch("/api/v1/dossiers/" + id + "/lead"),
+                                Map.of("leadName", "Samira Dossier", "leadPhone", "0611000063")),
+                        admin)
+                .andExpect(status().isOk());
+        call(get("/api/v1/contacts/" + contact), admin)
+                .andExpect(jsonPath("$.contact.displayName").value("Samira Dossier"))
+                .andExpect(jsonPath("$.contact.phone").value("+212611000063"));
+
+        // Même après un écart ancien entre les deux fiches.
+        jdbc.update("UPDATE contact SET phone = '+212611000069' WHERE id = ?", contact);
+        em.clear();
+        call(
+                        json(
+                                patch("/api/v1/dossiers/" + id + "/lead"),
+                                Map.of("leadName", "Samira Dossier", "leadPhone", "0611000064")),
+                        admin)
+                .andExpect(status().isOk());
+        fresh();
+        assertThat(contacts.findById(contact).orElseThrow().getPhone())
+                .isEqualTo("+212611000064");
+    }
+
     @Test
     void account_followsItsLifeCycle() throws Exception {
         long account = json(deal(admin, won("0611000007"))).at("/accounts/0/id").asLong();

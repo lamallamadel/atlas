@@ -62,12 +62,18 @@ public class PublicApiLeadController {
             @RequestAttribute("orgId") String orgId,
             @RequestAttribute(value = "apiKeyName", required = false) String keyName,
             @RequestAttribute(value = OAuthCaller.GRANT_ATTRIBUTE, required = false) Long grantId,
+            @RequestAttribute(value = OAuthCaller.SCOPES_ATTRIBUTE, required = false)
+                    java.util.Set<OAuthScope> scopes,
             @RequestBody PublicApiWebhookService.SubscribeRequest request) {
         entitlements.require(orgId, Feature.ADDON_PUBLIC_API);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         webhooks.subscribe(
-                                orgId, keyName == null ? "API" : keyName, grantId, request));
+                                orgId,
+                                keyName == null ? "API" : keyName,
+                                grantId,
+                                scopes,
+                                request));
     }
 
     @GetMapping("/webhooks")

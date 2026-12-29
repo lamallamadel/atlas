@@ -375,7 +375,11 @@ public class PeopleService {
                 rolesOf(id));
     }
 
-    /** Champ absent : inchangé ; vide : effacé. Le nom affiché ne peut pas être effacé. */
+    /**
+     * Champ absent : inchangé ; vide : effacé. Le nom affiché ne peut pas être effacé. Les dossiers
+     * de la personne suivent ({@link ContactIdentityListener}) : leur cache est vidé.
+     */
+    @org.springframework.cache.annotation.CacheEvict(value = "dossier", allEntries = true)
     @Transactional
     public ContactView update(Long id, ContactPatch patch) {
         ContactEntity c = requireContact(id);

@@ -141,7 +141,7 @@ Pas fait dans ce lot : la notification « Import terminé avec des lignes refus�
 | R-QDD-06 | L'effacement demandé au titre de la loi 09-08 ne passe pas par la corbeille et ne peut pas être annulé. | Effacement |
 | R-QDD-07 | Restaurer un dossier dont le téléphone ou l'e-mail appartient entre-temps à un autre dossier ouvert : la restauration se fait, puis la paire est proposée à la fusion. | Corbeille |
 | R-QDD-08 | Un import ne donne jamais de consentement, quel que soit le contenu du fichier (étend R-CTC-04 de SF-18 aux imports Excel et CSV). | Services d'import |
-| R-QDD-09 | Une preuve de consentement ne se modifie pas : un nouvel accord, un refus ou un retrait s'ajoute à l'historique (`consentement_event`). | `ConsentementService` |
+| R-QDD-09 | Une preuve de consentement ne se modifie pas : un nouvel accord, un refus ou un retrait s'ajoute à l'historique (`consentement_event`). Un accord noté par un membre est toujours signé de l'agent : la preuve du client ne vient que de sa page de confirmation, de son espace ou du portail. | `ConsentementService.createByMember`, `updateByMember` |
 | R-QDD-10 | Droits : voir § 7. | `AccessPolicy` |
 | R-QDD-11 | Une annonce publiée mise en corbeille sort du portail et des flux au plus tard au prochain passage de diffusion ; restaurée, elle revient en brouillon, jamais directement en ligne. | Publication, flux de diffusion |
 

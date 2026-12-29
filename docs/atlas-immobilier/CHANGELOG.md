@@ -1,3 +1,16 @@
+# Changelog — regles-des-specifications-2026-12-29
+
+**Atlas suit mieux les règles écrites dans les spécifications** (SF-01, 03, 06, 20, 28, 31 ; essai règle par règle du 2026-12-29).
+
+- Un nom, un téléphone ou un e-mail corrigé sur la fiche du contact se lit sur ses dossiers, et inversement.
+- Un accord noté par un membre est toujours signé de l'agent ; l'historique d'un accord garde qui l'a changé.
+- Demande de mandat : « commission » et « disponibilités » masquent les coordonnées, comme le message.
+- Une application reçoit les événements de ce qu'elle peut lire : `/api/public/v1/webhooks` répond 403 `OAUTH_SCOPE_REQUIRED` sinon.
+- L'historique des envois d'un webhook s'affiche même quand un envoi attend ; un lead reçu par l'API porte le nom de la clé.
+- Terminer un mandat sans motif répond 400. La réservation d'un lot en ligne garde l'adresse du visiteur.
+- Écran d'accord d'une application : le refus annoncé ne vise plus l'administrateur.
+- Textes remis à jour : « Gagné », lien de l'espace client, actions d'Atlas IA. Aucune migration.
+
 # Changelog — atlas-meeting-disponibilites-2026-12-29
 
 **Atlas Meeting prévient mieux des créneaux déjà pris** (SF-32, module `module.meeting`).

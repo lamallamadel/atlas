@@ -181,6 +181,10 @@ public class UserService {
         if (userId == null || userId.isBlank()) {
             return "Système";
         }
+        // Écriture signée par l'API publique ou l'équipe Atlas : c'est déjà un nom à lire.
+        if (userId.contains("«") || AnnoncePublicationService.ATLAS_TEAM.equals(userId)) {
+            return userId;
+        }
 
         return displayNameCache.computeIfAbsent(userId, this::fetchUserDisplayName);
     }
