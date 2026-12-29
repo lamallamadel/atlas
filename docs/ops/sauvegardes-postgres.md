@@ -30,12 +30,11 @@ Aucun mot de passe n'est lu ni écrit : `pg_dump` se connecte par le socket loca
    qui déploie :
 
    ```cron
-   0 3 * * * cd /chemin/vers/atlas && BACKUP_RCLONE_REMOTE=stockage:atlas-backups/postgres infra/scripts/backup-postgres.sh >> /var/log/atlas-backup.log 2>&1
-   30 3 * * * cd /chemin/vers/atlas && BACKUP_RCLONE_REMOTE=stockage:atlas-backups/fichiers infra/scripts/backup-files.sh >> /var/log/atlas-backup.log 2>&1
+   0 3 * * * cd /chemin/vers/atlas && { BACKUP_RCLONE_REMOTE=stockage:atlas-backups/postgres infra/scripts/backup-postgres.sh; BACKUP_RCLONE_REMOTE=stockage:atlas-backups/fichiers infra/scripts/backup-files.sh; } >> /var/log/atlas-backup.log 2>&1
    ```
 
-   La base d'abord, les fichiers ensuite : un fichier ajouté entre les deux est alors en trop, jamais
-   manquant. Chaque archive contient tous les fichiers : prévoir sur le serveur la place de
+   La base d'abord, les fichiers juste après : un fichier ajouté entre les deux est en trop, sans
+   conséquence ; un fichier supprimé ou remplacé entre les deux n'est que dans l'archive de la veille. Chaque archive contient tous les fichiers : prévoir sur le serveur la place de
    7 archives (`BACKUP_FILES_RETENTION_DAYS`) et, sur le stockage distant, une règle qui efface les
    anciennes, car le script n'y supprime rien.
 
@@ -62,7 +61,8 @@ Photos et documents, l'application peut rester en marche :
 infra/scripts/restore-files.sh --vers backend_app /var/backups/atlas/atlas-fichiers-AAAAMMJJTHHMMSSZ-quotidienne.tar.gz
 ```
 
-Si la base est restaurée aussi, prendre l'archive de fichiers du même jour.
+Si la base est restaurée aussi, remettre l'archive de la veille, puis celle du même jour : la première
+rend les fichiers supprimés entre les deux sauvegardes de la nuit.
 
 Pour une seule table, `pg_restore --table=<nom>` sur une base jetable, puis copie des lignes voulues.
 

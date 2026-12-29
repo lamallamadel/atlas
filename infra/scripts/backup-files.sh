@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sauvegarde des photos et documents d'Atlas (stockage local du backend, volume backend_storage).
-# La base a sa propre sauvegarde (backup-postgres.sh), à lancer avant celle-ci : un fichier ajouté
-# entre les deux est alors en trop, jamais manquant.
+# La base a sa propre sauvegarde (backup-postgres.sh), à lancer juste avant celle-ci : un fichier
+# ajouté entre les deux est en trop ; un fichier supprimé entre les deux est dans l'archive de la veille.
 #
 # Usage : infra/scripts/backup-files.sh [motif]
 #
@@ -51,8 +51,16 @@ docker exec "$PG_CONTAINER" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v
     > "$known" 2> /dev/null || db_read=0
 
 echo "Sauvegarde des photos et documents dans $file"
-docker run --rm --network none --volumes-from "$APP_CONTAINER:ro" --entrypoint sh "$TOOL_IMAGE" \
-    -c 'cd /app/storage && tar -cf - . | gzip -1' > "$tmp"
+archive() {
+    # pipefail dans le conteneur aussi : sinon l'échec de tar serait caché par la réussite de gzip.
+    docker run --rm --network none --volumes-from "$APP_CONTAINER:ro" --entrypoint sh "$TOOL_IMAGE" \
+        -c 'set -o pipefail; cd /app/storage && tar -cf - . | gzip -1' > "$tmp"
+}
+# Un fichier supprimé pendant la lecture fait échouer tar : un second essai suffit alors.
+if ! archive && ! archive; then
+    echo "ERREUR : lecture du stockage incomplète, rien n'a été gardé." >&2
+    exit 1
+fi
 
 # Lecture complète : gzip contrôle chaque bloc, une archive tronquée ou abîmée est refusée.
 if ! tar -tzf - < "$tmp" > "$listed"; then

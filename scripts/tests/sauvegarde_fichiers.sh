@@ -36,6 +36,20 @@ infra/scripts/restore-files.sh --vers "$app" "$file" > /dev/null
 after="$(docker exec "$app" sh -c 'cd /app/storage && find . -type f -exec sha256sum {} + | sort')"
 [ "$before" = "$after" ] || fail "contenu différent après la remise en place"
 
+# Une lecture qui échoue dans le conteneur ne doit pas passer pour une sauvegarde.
+mkdir "$dir/bin"
+cat > "$dir/bin/docker" <<'F'
+#!/usr/bin/env bash
+args=("$@")
+for i in "${!args[@]}"; do args[i]="${args[i]/tar -cf - ./tar -cf - . absent}"; done
+exec "$VRAI_DOCKER" "${args[@]}"
+F
+chmod +x "$dir/bin/docker"
+avant="$(ls "$dir" | grep -c 'tar.gz')"
+if out="$(VRAI_DOCKER="$(command -v docker)" PATH="$dir/bin:$PATH" backup)"; then fail "lecture incomplète acceptée"; fi
+grep -q 'lecture du stockage incomplète' <<< "$out" || fail "mauvaise raison : $out"
+[ "$(ls "$dir" | grep -c 'tar.gz')" = "$avant" ] || fail "archive incomplète gardée"
+
 head -c 100000 "$file" > "$dir/atlas-fichiers-tronquee.tar.gz"
 infra/scripts/restore-files.sh "$dir/atlas-fichiers-tronquee.tar.gz" > /dev/null 2>&1 && fail "archive tronquée acceptée"
 APP_CONTAINER="$pg" PG_CONTAINER="$pg" BACKUP_DIR="$dir" infra/scripts/backup-files.sh > /dev/null 2>&1 && fail "conteneur sans volume accepté"
