@@ -59,6 +59,21 @@ public class ContactEntity extends BaseEntity {
         this.importJobId = importJobId;
     }
 
+    /**
+     * Carnet d'où vient la personne : {@code GOOGLE_CONTACTS} ou {@code MICROSOFT_CONTACTS} (SF-18)
+     * ; nul pour une saisie ou un fichier.
+     */
+    @Column(name = "source", length = 30)
+    private String source;
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
+    }
+
     @Column(name = "address", length = 500)
     private String address;
 

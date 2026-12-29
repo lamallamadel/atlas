@@ -1,10 +1,10 @@
 # SF-18 Import des contacts Google et Microsoft : retrouver ses clients dans Atlas sans les ressaisir
 
 > **Type** : TO-BE  
-> **Statut** : Brouillon. Rien n'est livré. Vague B (février 2027), décision du 2026-12-15.  
+> **Statut** : Livré (9/9), le 2026-12-29 (lot 3 du plan d'implémentation), coupé par défaut (`atlas.contacts.enabled=false`). Rien n'est essayé contre les vrais Google et Microsoft : leurs clients OAuth ne sont pas encore créés.  
 > **Source de vérité** : Oui (import des contacts d'un membre)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-15, sur `master` au commit `cfae93f`  
+> **Dernière vérification** : 2026-12-29, sur la branche `feat/sf18-import-contacts` (base `master` `bd64560`)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md`  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-31_qualite_des_donnees.md` (contrôle des doublons et simulation, lot 1, janvier 2027)
@@ -30,15 +30,15 @@ Un agent qui arrive sur Atlas a déjà des centaines de contacts dans son télé
 
 | ID | Exigence | État |
 |---|---|---|
-| EX-CTC-001 | Un membre doit pouvoir relier ses contacts Google ou Microsoft, en lecture seule. | À faire |
-| EX-CTC-002 | Atlas doit afficher la liste des contacts du membre, avec recherche et filtre par groupe, sans rien enregistrer avant le choix du membre. | À faire |
-| EX-CTC-003 | Le membre doit pouvoir importer des contacts choisis un par un, ou tout un groupe. | À faire |
-| EX-CTC-004 | Un contact dont le téléphone (au format international) ou l'e-mail existe déjà dans l'agence ne doit pas être créé une deuxième fois ; Atlas propose de compléter la fiche existante. | À faire |
-| EX-CTC-005 | Pour chaque contact importé, le membre doit pouvoir créer un dossier (acquéreur, locataire ou propriétaire) dans le même écran. | À faire |
-| EX-CTC-006 | Un groupe importé doit rester suivi : un nouveau contact ajouté au groupe chez l'éditeur est proposé à l'import, pas importé d'office. | À faire |
-| EX-CTC-007 | Un changement de téléphone ou d'e-mail chez l'éditeur doit mettre à jour le contact Atlas, sauf si ce champ a été modifié dans Atlas depuis l'import. | À faire |
-| EX-CTC-008 | Un contact supprimé chez l'éditeur ne doit pas être supprimé dans Atlas ; il n'est plus mis à jour. | À faire |
-| EX-CTC-009 | Le consentement du contact à la prospection doit être « Non renseigné » après import, jamais « Donné ». | À faire |
+| EX-CTC-001 | Un membre doit pouvoir relier ses contacts Google ou Microsoft, en lecture seule. | Fait |
+| EX-CTC-002 | Atlas doit afficher la liste des contacts du membre, avec recherche et filtre par groupe, sans rien enregistrer avant le choix du membre. | Fait |
+| EX-CTC-003 | Le membre doit pouvoir importer des contacts choisis un par un, ou tout un groupe. | Fait |
+| EX-CTC-004 | Un contact dont le téléphone (au format international) ou l'e-mail existe déjà dans l'agence ne doit pas être créé une deuxième fois ; Atlas propose de compléter la fiche existante. | Fait |
+| EX-CTC-005 | Pour chaque contact importé, le membre doit pouvoir créer un dossier (acquéreur, locataire ou propriétaire) dans le même écran. | Fait |
+| EX-CTC-006 | Un groupe importé doit rester suivi : un nouveau contact ajouté au groupe chez l'éditeur est proposé à l'import, pas importé d'office. | Fait |
+| EX-CTC-007 | Un changement de téléphone ou d'e-mail chez l'éditeur doit mettre à jour le contact Atlas, sauf si ce champ a été modifié dans Atlas depuis l'import. | Fait |
+| EX-CTC-008 | Un contact supprimé chez l'éditeur ne doit pas être supprimé dans Atlas ; il n'est plus mis à jour. | Fait |
+| EX-CTC-009 | Le consentement du contact à la prospection doit être « Non renseigné » après import, jamais « Donné ». | Fait |
 
 ### UC-CTC1 — Un agent importe ses clients
 
@@ -52,13 +52,18 @@ Un agent qui arrive sur Atlas a déjà des centaines de contacts dans son télé
 | ID | Règle | Où elle est appliquée |
 |---|---|---|
 | R-CTC-01 | Rien n'est enregistré dans Atlas sans le choix du membre (application de R-INT-05). | Import des contacts |
-| R-CTC-02 | Le contrôle des doublons est celui de SF-31 (R-QDD-01 à 03) : téléphone normalisé, puis e-mail. Au 2026-12-25, l'import CSV ne compare que le téléphone tel qu'il est saisi ; SF-31 lot 1 doit être livré avant cette spec. | Recherche de doublons commune (SF-31) |
+| R-CTC-02 | Le contrôle des doublons est celui de SF-31 (R-QDD-01 à 03) : téléphone au format international, puis e-mail. Une personne connue sous un autre nom n'est pas créée une deuxième fois : par défaut la fiche est complétée, l'agent peut l'ignorer ou créer quand même. Pour un agent limité à ses dossiers, une fiche d'un collègue qu'il ne voit pas bloque la création sans être nommée. | `listingimport/AppContactImportService` |
 | R-CTC-03 | Un contact importé appartient à l'agence ; il reste si le membre quitte l'agence ou déconnecte l'application (sauf effacement choisi, EX-INT-010). | Import des contacts |
 | R-CTC-04 | L'import ne donne aucun consentement à la prospection ; il faut le recueillir comme pour un contact saisi à la main. | Consentements |
 
 ## 6. Modèle de données
 
-Sur la fiche contact (`partie_prenante` ou équivalent du CRM) : `source` = `GOOGLE_CONTACTS` ou `MICROSOFT_CONTACTS`, `external_id`, `connection_id`, `external_updated_at`, et la liste des champs modifiés dans Atlas depuis l'import. Table `integration_contact_group` pour les groupes suivis.
+Migration `V262__Contacts_from_google_and_outlook.sql` :
+
+- `contact.source` = `GOOGLE_CONTACTS` ou `MICROSOFT_CONTACTS` pour une fiche créée par cet import ; `contact.import_job_id` comme les imports de fichier (origine « importé de Contacts Google · compte », annulation 14 jours).
+- `integration_contact_link` : une ligne par contact suivi et par compte relié (`connection_id`, `external_id`, `contact_id`, `created_contact`, `external_updated_at`, `removed_at`). `synced_phone` et `synced_email` gardent les dernières valeurs lues chez l'éditeur : un champ de la fiche qui n'est plus égal à cette valeur a été modifié dans Atlas et n'est plus mis à jour (EX-CTC-007), sans liste de champs à tenir à chaque écriture.
+- `integration_contact_group` : groupe suivi (`last_notified_at` pour un avis au plus par jour).
+- `integration_contact_member` : identifiants chez l'éditeur des membres d'un groupe suivi, `SEEN`, `PROPOSED` ou `DISMISSED` ; ni nom ni coordonnées tant que le membre ne l'a pas importé (R-CTC-01).
 
 ## 7. Rôles et droits
 
@@ -69,20 +74,30 @@ Sur la fiche contact (`partie_prenante` ou équivalent du CRM) : `source` = `GOO
 
 ## 8. API
 
-Proposition : `GET /api/v1/integrations/contacts/candidates?group=&q=`, `POST /api/v1/integrations/contacts/import` (liste d'identifiants ou groupe, réponse : créés, complétés, ignorés), `GET`/`DELETE /api/v1/integrations/contacts/groups`.
+Connexion par le socle : `POST /api/v1/integrations/contacts/google|microsoft/connect` (lecture seule : `contacts.readonly` chez Google, `Contacts.Read` chez Microsoft). Puis, `ADMIN` et membres (`PRO`), sur les seules connexions du membre (404 pour celle d'un autre) :
+
+- `GET /api/v1/integrations/contacts/connections` : carnets reliés.
+- `GET /api/v1/integrations/contacts/{connectionId}/candidates?q=&group=` : le carnet lu chez l'éditeur (10 000 contacts au plus), avec l'état de chaque contact ; rien n'est enregistré.
+- `POST /api/v1/integrations/contacts/{connectionId}/import` `{ids, follow, modes, simulate}` : simulation ou import (2 000 contacts au plus par appel, l'écran envoie par lots) ; `modes` = `COMPLETE` (défaut), `IGNORE` ou `CREATE` pour une personne déjà connue ; `follow` = groupes à suivre. Réponse : créés, complétés, ignorés, déjà importés, sans coordonnées, une ligne par contact.
+- `POST /api/v1/integrations/contacts/{connectionId}/proposals/dismiss` `{ids}` : écarter des contacts proposés.
+- `GET /api/v1/integrations/contacts/groups`, `DELETE /api/v1/integrations/contacts/groups/{id}` : groupes suivis.
+- `POST /api/v1/integrations/contacts/dossiers` `{contactId, kind}` : dossier `BUYER` (acquéreur), `TENANT` (locataire), `SELLER` ou `LANDLORD` (mandat de vente ou de location), le contact en personne principale.
+
+Le carnet est relu toutes les 6 heures (`atlas.contacts.sync-cron`), juste après la connexion et sur « Synchroniser ».
 
 ## 9. Écrans
 
 | Route Angular | Écran | Ce qu'on y fait |
 |---|---|---|
-| `/pro/parametres/integrations` | Cartes Google Contacts et Contacts Outlook | Relier, ouvrir l'import |
-| `/pro/contacts/import` (à créer, à côté de l'import CSV) | Choix des contacts | Rechercher, cocher, voir les doublons, importer, créer des dossiers |
+| `/pro/parametres/integrations` | Cartes Contacts Google et Contacts Outlook | Relier, « Importer des contacts » |
+| `/pro/contacts/import?connexion=` | `pages/contacts/contacts-app-import.component.ts` ; lien « Depuis Google ou Outlook » de l'onglet Contacts | Rechercher, filtrer par groupe, cocher des contacts ou un groupe (suivi ensuite), vérifier, choisir pour chaque personne connue, importer par lots, créer un dossier ; voir et écarter les nouveaux venus des groupes suivis, ne plus suivre un groupe |
 
 ## 10. Notifications
 
 | Événement | Destinataire | Canal | Consentement requis |
 |---|---|---|---|
-| Nouveaux contacts dans un groupe suivi | Le membre | In-app, au plus une fois par jour | Non |
+| Nouveaux contacts dans un groupe suivi | Le membre | In-app, au plus une fois par jour, lien vers `/pro/contacts/import` | Non |
+| Déconnexion « Les effacer aussi » (EX-INT-010) | — | — | Archive les fiches créées par ce compte sans dossier actif ; rien n'est effacé |
 
 ## 11. Conformité et sécurité
 
@@ -92,10 +107,10 @@ Les contacts du membre sont des données de tiers : seuls ceux qu'il choisit son
 
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
-| CA-CTC-001 | EX-CTC-002 | Étant donné un agent qui ouvre la liste de ses contacts puis la ferme, alors aucun contact n'a été créé. | Sans test |
-| CA-CTC-002 | EX-CTC-004 | Étant donné un contact Atlas avec `+212600000000`, quand l'agent importe un contact Google avec `0600000000`, alors aucun doublon n'est créé et l'écran propose de compléter la fiche. | Sans test |
-| CA-CTC-003 | EX-CTC-007 | Étant donné un téléphone modifié dans Atlas après l'import, quand il change chez Google, alors la valeur d'Atlas est gardée. | Sans test |
-| CA-CTC-004 | EX-CTC-009 | Étant donné un contact importé, alors son consentement à la prospection est « Non renseigné ». | Sans test |
+| CA-CTC-001 | EX-CTC-002 | Étant donné un agent qui ouvre la liste de ses contacts puis la ferme, alors aucun contact n'a été créé. | `AppContactsBackendE2ETest.readingTheBookSavesNothing` |
+| CA-CTC-002 | EX-CTC-004 | Étant donné un contact Atlas avec `+212600000000`, quand l'agent importe un contact Google avec `0600000000`, alors aucun doublon n'est créé et l'écran propose de compléter la fiche. | `AppContactsBackendE2ETest.importCreatesCompletesAndNeverDuplicates` |
+| CA-CTC-003 | EX-CTC-007 | Étant donné un téléphone modifié dans Atlas après l'import, quand il change chez Google, alors la valeur d'Atlas est gardée. | `AppContactsBackendE2ETest.phoneAndEmailFollowGoogleUnlessChangedInAtlas` |
+| CA-CTC-004 | EX-CTC-009 | Étant donné un contact importé, alors son consentement à la prospection est « Non renseigné ». | `AppContactsBackendE2ETest.importCreatesCompletesAndNeverDuplicates` |
 
 ## 13. Indicateurs
 
@@ -105,5 +120,9 @@ Contacts importés par membre la première semaine ; part des contacts importés
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
-| D-CTC-01 | Import choisi ou synchronisation de tout le carnet ? | Proposition : import choisi, groupes suivis (EX-CTC-003, 006) | — | À décider |
-| D-CTC-02 | Écrire les contacts Atlas dans le carnet du membre ? | Proposition : non au lancement | — | À décider |
+| D-CTC-01 | Import choisi ou synchronisation de tout le carnet ? | Import choisi, groupes suivis (EX-CTC-003, 006) | 2026-12-29 | Adel |
+| D-CTC-02 | Écrire les contacts Atlas dans le carnet du membre ? | Non au lancement (lecture seule) | 2026-12-29 | Adel |
+| D-CTC-03 | Qui importe ses contacts ? L'import de fichier est réservé au responsable (SF-03, D7). | Tout membre importe son propre carnet (§ 7) ; l'annulation dans « Imports récents » reste au responsable et à l'administrateur | 2026-12-29 | Adel |
+| D-CTC-04 | Déclarer l'accord pour tout le lot, comme l'import guidé ? | Non, l'accord reste « Non renseigné » (EX-CTC-009, R-CTC-04) | 2026-12-29 | Adel |
+| D-CTC-05 | Une personne connue sous un autre nom : compléter par défaut, ou créer comme l'import de fichier ? | Compléter par défaut, l'agent choisit (EX-CTC-004) | 2026-12-29 | Adel |
+| D-CTC-06 | Déconnecter avec « Les effacer aussi » : que devient ce que le compte a importé ? | Archiver les fiches qu'il a créées et qui n'ont aucun dossier actif ; les fiches complétées restent | 2026-12-29 | Adel |

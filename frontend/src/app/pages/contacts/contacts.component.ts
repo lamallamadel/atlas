@@ -42,6 +42,9 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
             <ds-button appWriteAction variant="ghost" size="md" prefixIcon="upload" (dsClick)="openImport()">{{ importLabel() }}</ds-button>
             <ds-button variant="ghost" size="md" (dsClick)="openRecentImports()">Imports récents</ds-button>
           }
+          @if (tab() === 'contacts') {
+            <a class="ct-app-import" routerLink="/pro/contacts/import">Depuis Google ou Outlook</a>
+          }
         </ng-container>
       </ds-page-header>
       <ds-filter-bar label="des contacts" [filters]="tabs" [activeFilter]="tab()" [searchValue]="q()"
@@ -172,6 +175,9 @@ const KINDS: Record<string, DealKind> = { achat: 'PURCHASE', location: 'RENTAL',
     </div>
   `,
   styles: [`
+    .ct-app-import { align-self: center; font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-marine); }
+    .ct-app-import:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    :host-context([data-theme='dark']) .ct-app-import, :host-context(.dark-theme) .ct-app-import { color: var(--ds-marine-light); }
     .ct-filters { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-6); }
     .ct-table-wrap { overflow-x: auto; background: var(--ds-surface); border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-xs); }
     .ct-table-wrap:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
