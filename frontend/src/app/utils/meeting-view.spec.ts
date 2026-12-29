@@ -5,7 +5,7 @@ import { absenceDates, meetingBadge, meetingDay, meetingInfo, meetingMessage } f
 const NOW = new Date(2026, 11, 28, 9, 0);
 const m = (p: Partial<MeetingSummary> = {}): MeetingSummary => ({
   id: 1, title: 'Point', startTime: '2026-12-28T09:30:00', endTime: '2026-12-28T10:00:00', status: 'PLANNED',
-  hostId: 'moi', hostName: 'Yasmine Alaoui', participantCount: 6, myReply: 'ACCEPTED', canEdit: true, canEnter: false, ...p,
+  hostId: 'moi', hostName: 'Yasmine Alaoui', participantCount: 6, myReply: 'ACCEPTED', canEdit: true, canEnter: false, weekly: false, ...p,
 });
 
 describe('meeting-view', () => {

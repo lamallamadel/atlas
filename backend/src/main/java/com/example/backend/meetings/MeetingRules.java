@@ -18,6 +18,9 @@ public final class MeetingRules {
 
     static final int MAX_AGENDA = 50;
 
+    private static final int MIN_WEEKS = 2;
+    private static final int MAX_WEEKS = 12;
+
     private static final Duration SHORTEST = Duration.ofMinutes(15);
     private static final Duration LONGEST = Duration.ofHours(4);
     private static final int LATE_MINUTES = 5;
@@ -69,6 +72,19 @@ public final class MeetingRules {
     private static ResponseStatusException refusedPast() {
         return refused(
                 HttpStatus.BAD_REQUEST, "MEETING_PAST: Choisissez une date et une heure à venir.");
+    }
+
+    /** Nombre de réunions à créer : une seule sans répétition. */
+    static int occurrences(Integer weeks) {
+        if (weeks == null) {
+            return 1;
+        }
+        if (weeks < MIN_WEEKS || weeks > MAX_WEEKS) {
+            throw refused(
+                    HttpStatus.BAD_REQUEST,
+                    "MEETING_WEEKS: une réunion se répète de 2 à 12 semaines.");
+        }
+        return weeks;
     }
 
     /** Heure où la salle ouvre. */

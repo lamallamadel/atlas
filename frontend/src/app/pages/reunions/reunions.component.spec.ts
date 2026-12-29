@@ -14,7 +14,7 @@ import { ReunionsComponent } from './reunions.component';
 
 const meeting = (id: number, p = {}) => ({
   id, title: `Réunion ${id}`, startTime: '2030-01-07T09:30:00', endTime: '2030-01-07T10:00:00', status: 'PLANNED',
-  hostId: 'moi', hostName: 'Moi', participantCount: 3, myReply: 'ACCEPTED', canEdit: true, canEnter: false, ...p,
+  hostId: 'moi', hostName: 'Moi', participantCount: 3, myReply: 'ACCEPTED', canEdit: true, canEnter: false, weekly: false, ...p,
 });
 const page = (content: unknown[], p = {}) => ({ content, page: 0, totalPages: 1, totalElements: content.length, videoReady: false, ...p });
 

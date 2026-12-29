@@ -42,7 +42,11 @@ public class MeetingService {
     private static final Set<MeetingStatus> CLOSED =
             Set.of(MeetingStatus.ENDED, MeetingStatus.CANCELLED);
 
-    /** {@code participants} : identifiants des membres ; l'hôte est ajouté d'office. */
+    /**
+     * {@code participants} : identifiants des membres ; l'hôte est ajouté d'office. {@code weeks} :
+     * nombre de semaines, nul pour une seule réunion ; sans effet quand on modifie, chaque
+     * occurrence se modifie seule.
+     */
     public record MeetingRequest(
             String title,
             LocalDateTime startTime,
@@ -50,7 +54,8 @@ public class MeetingService {
             List<String> participants,
             List<AgendaLine> agenda,
             String linkedKind,
-            Long linkedId) {}
+            Long linkedId,
+            Integer weeks) {}
 
     /** Un point sans numéro est nouveau ; un point gardé reste traité ou non. */
     public record AgendaLine(Long id, String title) {}
@@ -66,7 +71,8 @@ public class MeetingService {
             int participantCount,
             String myReply,
             boolean canEdit,
-            boolean canEnter) {}
+            boolean canEnter,
+            boolean weekly) {}
 
     public record MeetingPage(
             List<MeetingSummary> content,
@@ -221,16 +227,41 @@ public class MeetingService {
     public MeetingView create(MeetingRequest in) {
         LocalDateTime now = LocalDateTime.now();
         String title = MeetingRules.title(in.title());
+        int times = MeetingRules.occurrences(in.weeks());
         MeetingRules.checkTime(in.startTime(), in.endTime(), now);
+        for (int week = 1; week < times; week++) {
+            MeetingRules.checkTime(
+                    in.startTime().plusWeeks(week), in.endTime().plusWeeks(week), now);
+        }
         Set<String> members = members(me(), in.participants(), Set.of());
 
-        Meeting m = open(title, in.startTime(), in.endTime(), now);
+        Meeting first = plan(in, title, 0, null, members, now);
+        if (times == 1) {
+            notices.invited(first, members);
+            return view(first);
+        }
+        first.setSeriesId(first.getId());
+        for (int week = 1; week < times; week++) {
+            plan(in, title, week, first.getId(), members, now);
+        }
+        notices.invitedWeekly(first, members, times);
+        return view(first);
+    }
+
+    private Meeting plan(
+            MeetingRequest in,
+            String title,
+            int week,
+            Long series,
+            Set<String> members,
+            LocalDateTime now) {
+        Meeting m = open(title, in.startTime().plusWeeks(week), in.endTime().plusWeeks(week), now);
+        m.setSeriesId(series);
         links.apply(m, in.linkedKind(), in.linkedId());
         meetings.saveAndFlush(m);
         invite(m, members);
         saveAgenda(m, in.agenda());
-        notices.invited(m, members);
-        return view(m);
+        return m;
     }
 
     /** Commence maintenant, avec toute l'équipe active. */
@@ -617,7 +648,8 @@ public class MeetingService {
                 guests.size(),
                 mine == null ? null : mine.getReply().name(),
                 access.canEdit(m),
-                access.canEnter(m, mine != null));
+                access.canEnter(m, mine != null),
+                m.getSeriesId() != null);
     }
 
     ActionView view(MeetingAction a) {

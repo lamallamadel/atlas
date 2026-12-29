@@ -51,6 +51,10 @@ public class Meeting extends BaseEntity {
     @Column(name = "linked_id")
     private Long linkedId;
 
+    /** Première réunion de la série, elle comprise ; nul pour une réunion seule. */
+    @Column(name = "series_id")
+    private Long seriesId;
+
     @Column(name = "reminded_at")
     private LocalDateTime remindedAt;
 
@@ -134,6 +138,14 @@ public class Meeting extends BaseEntity {
 
     public void setLinkedId(Long linkedId) {
         this.linkedId = linkedId;
+    }
+
+    public Long getSeriesId() {
+        return seriesId;
+    }
+
+    public void setSeriesId(Long seriesId) {
+        this.seriesId = seriesId;
     }
 
     public LocalDateTime getRemindedAt() {

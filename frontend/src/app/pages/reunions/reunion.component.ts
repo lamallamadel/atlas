@@ -187,10 +187,10 @@ export class ReunionComponent {
   }
 
   cancel(): void {
-    const id = this.view()!.meeting.id;
+    const { id, weekly } = this.view()!.meeting;
     this.dialogs.open<boolean>(ConfirmDeleteDialogComponent, {
       width: '440px',
-      data: { title: 'Annuler cette réunion\u00a0?', message: 'Les participants seront prévenus et leur créneau libéré.', confirmLabel: 'Annuler la réunion', cancelLabel: 'Garder la réunion', icon: 'close' },
+      data: { title: 'Annuler cette réunion\u00a0?', message: `Les participants seront prévenus et leur créneau libéré.${weekly ? ' Les autres semaines restent comme prévu.' : ''}`, confirmLabel: 'Annuler la réunion', cancelLabel: 'Garder la réunion', icon: 'close' },
     }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyed)).subscribe(() => this.run(this.api.cancel(id), 'Réunion annulée'));
   }
 

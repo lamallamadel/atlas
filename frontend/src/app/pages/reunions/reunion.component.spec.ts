@@ -101,6 +101,13 @@ describe('ReunionComponent', () => {
     expect(names()).not.toContain('Annuler la réunion');
   });
 
+  it('annuler une semaine dit que les autres restent', () => {
+    open(view({ hostId: 'moi', canEdit: true, myReply: 'ACCEPTED', weekly: true }));
+    click('Annuler la réunion');
+    expect(dialog.open.mock.calls[0][1].data.message).toContain('Les autres semaines restent comme prévu.');
+    http.expectOne('/api/v1/meetings/7/cancel').flush(view({ status: 'CANCELLED', myReply: 'ACCEPTED', weekly: true }));
+  });
+
   it('un refus reste lisible à l’écran', () => {
     open(view());
     click('Accepter');

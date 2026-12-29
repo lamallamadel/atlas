@@ -24,6 +24,8 @@ export interface MeetingSummary {
   myReply: MeetingReply | null;
   canEdit: boolean;
   canEnter: boolean;
+  /** Fait partie d'une série : chaque semaine se modifie seule. */
+  weekly: boolean;
 }
 
 export interface MeetingPage {
@@ -102,6 +104,8 @@ export interface MeetingRequest {
   agenda: { id: number | null; title: string }[];
   linkedKind: MeetingLinkKind | null;
   linkedId: number | null;
+  /** Nombre de semaines, 2 à 12 ; `null` : une seule réunion. Sans effet quand on modifie. */
+  weeks: number | null;
 }
 
 export interface Availability {

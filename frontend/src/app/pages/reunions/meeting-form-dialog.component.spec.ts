@@ -96,7 +96,7 @@ describe('MeetingFormDialogComponent', () => {
     const r = http.expectOne('/api/v1/meetings');
     expect(r.request.body).toEqual({
       title: 'Point', startTime: '2030-01-07T09:30:00', endTime: '2030-01-07T10:15:00', participants: ['nadia'],
-      agenda: [{ id: null, title: 'Mandats' }, { id: null, title: 'Visites' }], linkedKind: null, linkedId: null,
+      agenda: [{ id: null, title: 'Mandats' }, { id: null, title: 'Visites' }], linkedKind: null, linkedId: null, weeks: null,
     });
     r.flush({ detail: 'MEETING_TOO_FAR: une réunion se planifie 3 mois à l’avance au plus.' }, { status: 400, statusText: 'x' });
     f.detectChanges();
@@ -106,6 +106,37 @@ describe('MeetingFormDialogComponent', () => {
     click('Planifier');
     http.expectOne('/api/v1/meetings').flush({});
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('répète chaque semaine, sans dépasser 3 mois', () => {
+    vi.setSystemTime(new Date('2030-01-02T08:00:00'));
+    const c = open();
+    const options = () => c.repeats().map((o) => o.value);
+    c.day.set('2030-01-07'); c.moved();
+    expect(options()).toEqual(['', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
+    c.weeks.set('12');
+    f.detectChanges();
+    expect(text()).toContain('12 réunions, jusqu’au 25 mars. Les disponibilités affichées sont celles de la première.');
+    // Plus loin, les dernières semaines sortiraient des 3 mois : le choix se réduit avec la date.
+    c.day.set('2030-03-20'); c.moved();
+    expect(options()).toEqual(['', '2']);
+    expect(c.weeks()).toBe('');
+    c.weeks.set('2');
+    c.title.set('Point'); c.time.set('09:30'); c.toggle('nadia', true);
+    const toast = vi.spyOn(TestBed.inject(DsToastService), 'success');
+    click('Planifier');
+    const r = http.expectOne('/api/v1/meetings');
+    expect(r.request.body.weeks).toBe(2);
+    r.flush({});
+    expect(toast).toHaveBeenCalledWith('2 réunions planifiées, les participants sont prévenus');
+    availability();
+  });
+
+  it('une réunion hebdomadaire se modifie seule', () => {
+    open({ ...EXISTING, meeting: { ...EXISTING.meeting, weekly: true } } as MeetingView);
+    expect(text()).toContain('Seule cette réunion change, les autres semaines restent comme prévu.');
+    expect(text()).not.toContain('Répétition');
+    availability();
   });
 
   it('modifie sans perdre les points, les invités ni le lien hors de ses droits', () => {

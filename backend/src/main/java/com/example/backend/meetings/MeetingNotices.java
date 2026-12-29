@@ -30,6 +30,19 @@ class MeetingNotices {
         tell(m, who, "Invitation à une réunion", quoted(m) + ", " + WHEN.format(m.getStartTime()));
     }
 
+    /** Une seule annonce pour toute la série. */
+    void invitedWeekly(Meeting first, Collection<String> who, int times) {
+        tell(
+                first,
+                who,
+                "Invitation à une réunion",
+                quoted(first)
+                        + ", chaque semaine, "
+                        + times
+                        + " fois à partir du "
+                        + WHEN.format(first.getStartTime()));
+    }
+
     void startedNow(Meeting m, Collection<String> who) {
         tell(m, who, "Réunion instantanée", quoted(m) + " commence maintenant");
     }

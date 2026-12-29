@@ -4,7 +4,10 @@ import com.example.backend.entity.BaseEntity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Filter;
 
-/** Rendez-vous Atlas poussé dans l'agenda externe (identifiant de l'événement, contenu envoyé). */
+/**
+ * Rendez-vous ou réunion Atlas poussé dans l'agenda externe (identifiant de l'événement, contenu
+ * envoyé).
+ */
 @Entity
 @Table(name = "calendar_event_link")
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
@@ -18,8 +21,13 @@ public class CalendarEventLink extends BaseEntity {
     @Column(name = "integration_connection_id", nullable = false)
     private Long connectionId;
 
-    @Column(name = "appointment_id", nullable = false)
+    /** Nul quand l'événement vient d'une réunion. */
+    @Column(name = "appointment_id")
     private Long appointmentId;
+
+    /** Nul quand l'événement vient d'un rendez-vous. */
+    @Column(name = "meeting_id")
+    private Long meetingId;
 
     @Column(name = "external_id", nullable = false, length = 1024)
     private String externalId;
@@ -45,6 +53,14 @@ public class CalendarEventLink extends BaseEntity {
 
     public void setAppointmentId(Long v) {
         this.appointmentId = v;
+    }
+
+    public Long getMeetingId() {
+        return meetingId;
+    }
+
+    public void setMeetingId(Long v) {
+        this.meetingId = v;
     }
 
     public String getExternalId() {

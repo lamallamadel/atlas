@@ -953,6 +953,41 @@ for ag, slug, lead, title, prio, status, due in TASKS:
                      created_by=q(usr["sub"]), updated_by=q(usr["sub"])))
 insert("task", rows)
 
+# ------------------------------------------------------------------ Atlas Meeting (SF-32)
+# Visible quand le module « Atlas Meeting » est ouvert à l'agence. À 18 h et l'absence dans trois
+# semaines : aucun créneau de visite proposé par la démonstration n'est pris.
+
+def meeting_ref(ag, which): return f"(SELECT id FROM meeting WHERE room_key = {q(f'demo-{ag}-{which}')})"
+
+def stamped(by, days, **cols):
+    return dict(cols, created_at=ago(days), updated_at=ago(days), created_by=q(by), updated_by=q(by))
+
+w("-- Réunions d'équipe et absences")
+meetings, guests, points, decisions, actions, away = [], [], [], [], [], []
+for a in AGENCIES:
+    ag, org = a["key"], q(a["org"])
+    boss, agent1, agent2 = (u(ag, s)["sub"] for s in ("manager", "agent1", "agent2"))
+    for n, (which, title, day, status) in enumerate([("passee", "Point d'équipe", -6, "ENDED"), ("a-venir", "Revue des mandats", 8, "PLANNED")]):
+        ref = meeting_ref(ag, which); past = status == "ENDED"
+        meetings.append(stamped(boss, 10, org_id=org, title=q(title), start_time=at_day(day, 18), end_time=at_day(day, 19), status=q(status), host_id=q(boss),
+                                join_code=q(f"DEM{n + 2}-MEET"), room_key=q(f"demo-{ag}-{which}"), reminded_at=at_day(day, 18) if past else "NULL",
+                                ended_at=at_day(day, 19) if past else "NULL"))
+        for usr in a["u"].values():
+            accepted = past or usr["sub"] == boss
+            guests.append(stamped(boss, 10, org_id=org, meeting_id=ref, user_id=q(usr["sub"]), reply=q("ACCEPTED" if accepted else "PENDING")))
+        for i, point in enumerate(["Mandats à renouveler", "Visites de la semaine"]):
+            points.append(stamped(boss, 10, org_id=org, meeting_id=ref, position=str(i), title=q(point), done=q(past)))
+    done = meeting_ref(ag, "passee")
+    decisions.append(stamped(boss, 6, org_id=org, meeting_id=done, text=q("Chaque mandat qui finit dans le mois est rappelé cette semaine.")))
+    actions.append(stamped(boss, 6, org_id=org, meeting_id=done, title=q("Appeler les propriétaires des mandats à renouveler"), assignee_id=q(agent1), due_date=date_in(2)))
+    away.append(stamped(agent2, 3, org_id=org, user_id=q(agent2), start_date=date_in(21), end_date=date_in(25), reason=q("LEAVE")))
+insert("meeting", meetings)
+insert("meeting_participant", guests)
+insert("meeting_agenda_item", points)
+insert("meeting_decision", decisions)
+insert("meeting_action", actions)
+insert("member_absence", away)
+
 # ------------------------------------------------------------------ offres et avis
 
 w("-- Offres transmises par les agences mandatées et réponses des propriétaires")

@@ -15,7 +15,13 @@ import { DossierApiService } from '../../services/dossier-api.service';
 import { Availability, MeetingLink, MeetingLinkKind, MeetingRequest, MeetingView, MeetingsApiService } from '../../services/meetings-api.service';
 import { TeamApiService, canFollowDossiers } from '../../services/team-api.service';
 import { durationOptions, lastDay, localIso, minutesBetween } from '../../utils/agenda';
-import { AVAILABILITY, meetingMessage, meetingStarted } from '../../utils/meeting-view';
+import { AVAILABILITY, dateText, meetingMessage, meetingStarted } from '../../utils/meeting-view';
+
+function plusWeeks(day: string, weeks: number): string {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() + 7 * weeks);
+  return localIso(d).slice(0, 10);
+}
 
 /**
  * Planifie ou modifie une réunion. Le formulaire enregistre lui-même et se ferme sur `true` ; un
@@ -45,6 +51,11 @@ import { AVAILABILITY, meetingMessage, meetingStarted } from '../../utils/meetin
           <ds-select label="Durée" name="mf-duration" [options]="durations" [ngModel]="duration()" (ngModelChange)="duration.set(+$event); moved()"></ds-select>
         </div>
         @if (live) { <p class="mf-hint">La réunion a commencé : seule sa durée change.</p> }
+        @if (weekly) { <p class="mf-hint">Seule cette réunion change, les autres semaines restent comme prévu.</p> }
+        @if (!editing) {
+          <ds-select label="Répétition" name="mf-weeks" [options]="repeats()" [ngModel]="weeks()" (ngModelChange)="weeks.set($event)"></ds-select>
+          @if (until(); as last) { <p class="mf-hint" role="status">{{ weeks() }} réunions, jusqu’au {{ last }}. Les disponibilités affichées sont celles de la première.</p> }
+        }
 
         <fieldset class="mf-people">
           <legend class="ds-field__label">Participants</legend>
@@ -112,6 +123,7 @@ export class MeetingFormDialogComponent {
   readonly editing = !!this.before;
   /** Commencée : son début ne bouge plus. */
   readonly live = !!this.before && meetingStarted(this.before.meeting);
+  readonly weekly = !!this.before?.meeting.weekly;
   private readonly host = this.before?.meeting.hostId ?? this.me;
   private readonly start = (this.before?.meeting.startTime ?? defaultStart()).slice(0, 16);
 
@@ -131,6 +143,14 @@ export class MeetingFormDialogComponent {
   readonly durations = durationOptions(this.duration());
   readonly minDay = localIso(new Date()).slice(0, 10);
   readonly maxDay = localIso(lastDay()).slice(0, 10);
+  /** Nombre de semaines, vide pour une seule réunion ; borné par les 3 mois. */
+  readonly weeks = signal('');
+  readonly repeats = computed(() => {
+    const day = this.day();
+    const possible = day ? Array.from({ length: 11 }, (_, i) => i + 2).filter((n) => plusWeeks(day, n - 1) <= this.maxDay) : [];
+    return [{ value: '', label: 'Une seule fois' }, ...possible.map((n) => ({ value: `${n}`, label: `Chaque semaine, ${n} fois` }))];
+  });
+  readonly until = computed(() => (this.weeks() && this.day() ? dateText(plusWeeks(this.day(), +this.weeks() - 1)) : null));
   readonly kinds = [{ value: '', label: 'Aucun' }, { value: 'ANNONCE', label: 'Une annonce' }, { value: 'DOSSIER', label: 'Un dossier' }];
   readonly kind = signal<MeetingLinkKind | ''>('');
   readonly query = signal('');
@@ -174,6 +194,7 @@ export class MeetingFormDialogComponent {
 
   /** L'horaire a changé : les disponibilités affichées ne valent plus. */
   moved(): void {
+    if (!this.repeats().some((r) => r.value === this.weeks())) this.weeks.set('');
     this.states.set({});
     this.moves.next();
   }
@@ -226,12 +247,13 @@ export class MeetingFormDialogComponent {
       }),
       linkedKind: this.link()?.kind ?? null,
       linkedId: this.link()?.id ?? null,
+      weeks: this.weeks() ? +this.weeks() : null,
     };
     this.saving.set(true);
     this.dialogRef.disableClose = true;
     (this.before ? this.api.update(this.before.meeting.id, request) : this.api.create(request)).subscribe({
       next: () => {
-        this.toasts.success(this.before ? 'Réunion enregistrée' : 'Réunion planifiée, les participants sont prévenus');
+        this.toasts.success(this.before ? 'Réunion enregistrée' : `${request.weeks ? `${request.weeks} réunions planifiées` : 'Réunion planifiée'}, les participants sont prévenus`);
         this.dialogRef.close(true);
       },
       error: (e: HttpErrorResponse) => {

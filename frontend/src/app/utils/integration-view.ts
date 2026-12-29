@@ -53,7 +53,7 @@ export const PRODUCT_PURPOSE: Record<IntegrationProduct, string> = {
 
 /** Ce qui sera lu et écrit, dit avant le départ chez l'éditeur (EX-INT-003). */
 export const PRODUCT_ACCESS: Record<IntegrationProduct, string> = {
-  CALENDAR: 'Atlas lira vos créneaux occupés des 30 prochains jours (sans leur contenu) et écrira vos rendez-vous Atlas des 90 prochains jours dans votre agenda.',
+  CALENDAR: 'Atlas lira vos créneaux occupés des 30 prochains jours (sans leur contenu) et écrira dans votre agenda vos rendez-vous Atlas des 90 prochains jours et vos réunions d’équipe (titre et heure).',
   MAIL: 'Atlas lira les e-mails échangés avec les clients de vos dossiers et pourra en envoyer de votre part.',
   CONTACTS: 'Atlas lira vos contacts pour vous proposer de les importer ; rien n’est écrit chez l’éditeur.',
   FILES: 'Atlas lira seulement les fichiers que vous choisirez de joindre à un dossier.',
