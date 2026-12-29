@@ -348,13 +348,13 @@ Parcours Playwright : aucun.
 | EX-AGD-002 | Livré |
 | EX-AGD-003 | Livré |
 | EX-AGD-004 | Livré |
-| EX-AGD-005 | À faire |
-| EX-AGD-006 | À faire |
-| EX-AGD-007 | À faire |
-| EX-AGD-008 | À faire |
-| EX-AGD-009 | À faire |
-| EX-AGD-010 | À faire |
-| EX-AGD-011 | À faire |
+| EX-AGD-005 | Livré |
+| EX-AGD-006 | Livré |
+| EX-AGD-007 | Livré |
+| EX-AGD-008 | Livré |
+| EX-AGD-009 | Livré |
+| EX-AGD-010 | Livré |
+| EX-AGD-011 | Livré |
 
 Tests backend : `CalendarNotConfiguredBackendE2ETest` (1), `CalendarSyncBackendE2ETest` (2).
 

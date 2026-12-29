@@ -1,3 +1,14 @@
+# Changelog — agenda-sf16-2026-12-29
+
+**Google Agenda et Outlook vont dans les deux sens, avec Meet ou Teams pour les rendez-vous à distance** (SF-16, 11/11 ; rien d'essayé contre les vrais Google et Microsoft, leurs clients OAuth ne sont pas créés).
+
+- Le manager relie son agenda comme les autres membres.
+- « À distance » dans le formulaire de rendez-vous : lien Google Meet ou Microsoft Teams créé avec l'événement, affiché sur le rendez-vous et dans le dossier, donné pour lieu dans le rappel. Un compte Outlook personnel n'a pas Teams : l'agent tape son lien.
+- « Inviter le client », décoché par défaut et grisé sans e-mail : Google ou Microsoft envoie l'invitation, sans les notes de l'agent.
+- Un événement déplacé dans l'agenda déplace le rendez-vous si les règles de l'agenda l'acceptent ; sinon l'agent est prévenu et l'événement reprend le créneau Atlas. Supprimé dans l'agenda, le rendez-vous reste « À confirmer ». Changé des deux côtés, Atlas garde sa version.
+- Paramètres → Agenda : choix de l'agenda où écrire, état de la connexion, déconnexion qui garde ce qu'Atlas a ajouté sauf « Les effacer aussi ».
+- Migration `V261__Agenda_remote_and_calendar_return.sql`.
+
 # Changelog — atlas-meeting-lot6-2026-12-29
 
 **Le point d'équipe se planifie pour plusieurs semaines et part dans Google Agenda ou Outlook** (SF-32, lot 6 ; module `module.meeting` coupé par défaut).

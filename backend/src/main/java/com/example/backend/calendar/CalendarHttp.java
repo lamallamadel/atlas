@@ -117,7 +117,7 @@ final class CalendarHttp {
         }
         if (s >= 300) {
             throw new CalendarProvider.ProviderException(
-                    "Le fournisseur d'agenda a répondu " + s + ".");
+                    "Le fournisseur d'agenda a répondu " + s + ".", null, s);
         }
         if (r.body() == null || r.body().isBlank()) {
             return JSON.createObjectNode();

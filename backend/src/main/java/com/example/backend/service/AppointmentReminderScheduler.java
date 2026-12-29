@@ -382,10 +382,13 @@ public class AppointmentReminderScheduler {
                 appointment.getAssignedTo() != null
                         ? appointment.getAssignedTo()
                         : getLocalizedAgentName(dossierLocale);
+        // Rendez-vous à distance (SF-16) : le rappel donne le lien Meet ou Teams pour lieu.
         String location =
-                appointment.getLocation() != null
-                        ? appointment.getLocation()
-                        : getLocalizedLocation(dossierLocale);
+                appointment.isRemote() && appointment.getMeetingUrl() != null
+                        ? appointment.getMeetingUrl()
+                        : appointment.getLocation() != null
+                                ? appointment.getLocation()
+                                : getLocalizedLocation(dossierLocale);
 
         String dateStr = formatDateForLocale(appointment.getStartTime(), locale);
         String timeStr = formatTimeForLocale(appointment.getStartTime(), locale);

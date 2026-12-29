@@ -51,6 +51,11 @@ public class AppointmentMapper {
         appointment.setReminderChannels(request.getReminderChannels());
         appointment.setTemplateCode(request.getTemplateCode());
         appointment.setReminderStrategy(request.getReminderStrategy());
+        applyRemote(
+                appointment,
+                request.getRemote(),
+                request.getMeetingUrl(),
+                request.getInviteClient());
 
         if (request.getLocale() != null && !request.getLocale().trim().isEmpty()) {
             dossier.setLocale(request.getLocale());
@@ -89,6 +94,31 @@ public class AppointmentMapper {
         if (request.getReminderStrategy() != null) {
             appointment.setReminderStrategy(request.getReminderStrategy());
         }
+        applyRemote(
+                appointment,
+                request.getRemote(),
+                request.getMeetingUrl(),
+                request.getInviteClient());
+    }
+
+    /**
+     * À distance, lien et invitation (SF-16). {@code null} = inchangé. Ne plus être à distance
+     * retire le lien ; un lien tapé remplace celui de l'agenda ; vide, l'agenda en recrée un.
+     */
+    static void applyRemote(
+            AppointmentEntity a, Boolean remote, String meetingUrl, Boolean inviteClient) {
+        if (remote != null && remote != a.isRemote()) {
+            a.setRemote(remote);
+            a.setMeetingUrl(null);
+            a.setMeetingLinkUnavailable(false);
+        }
+        if (meetingUrl != null && a.isRemote()) {
+            a.setMeetingUrl(blankToNull(meetingUrl.trim()));
+            a.setMeetingLinkUnavailable(false);
+        }
+        if (inviteClient != null) {
+            a.setInviteClient(inviteClient);
+        }
     }
 
     public AppointmentResponse toResponse(AppointmentEntity appointment) {
@@ -118,6 +148,15 @@ public class AppointmentMapper {
         response.setReminderChannels(appointment.getReminderChannels());
         response.setTemplateCode(appointment.getTemplateCode());
         response.setReminderStrategy(appointment.getReminderStrategy());
+        response.setRemote(appointment.isRemote());
+        response.setMeetingUrl(appointment.getMeetingUrl());
+        response.setMeetingLinkUnavailable(appointment.isMeetingLinkUnavailable());
+        response.setInviteClient(appointment.isInviteClient());
+        response.setClientEmailKnown(
+                dossier != null
+                        && dossier.getLeadEmail() != null
+                        && !dossier.getLeadEmail().isBlank());
+        response.setCalendarRemovedAt(appointment.getCalendarRemovedAt());
         return response;
     }
 

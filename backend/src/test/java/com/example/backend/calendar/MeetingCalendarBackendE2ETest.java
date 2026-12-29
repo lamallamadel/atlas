@@ -278,7 +278,7 @@ class MeetingCalendarBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void aFinishedMeetingStaysAndDisconnectingRemovesEverything() throws Exception {
+    void aFinishedMeetingStaysAndDisconnectingWithPurgeRemovesEverything() throws Exception {
         link();
         long id = plan();
         sync();
@@ -294,7 +294,8 @@ class MeetingCalendarBackendE2ETest extends BaseBackendE2ETest {
         sync();
         assertThat(events).hasSize(1);
 
-        call(GUEST, delete("/api/v1/calendar"));
+        // « Les effacer aussi » (SF-16, EX-AGD-011) : ce qu'Atlas a ajouté quitte l'agenda.
+        call(GUEST, delete("/api/v1/calendar").param("purge", "true"));
         assertThat(events).isEmpty();
     }
 

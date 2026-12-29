@@ -288,7 +288,8 @@ public class IntegrationConnectionService {
 
     /**
      * Un seul compte par membre pour cette application : les autres connexions vivantes du membre
-     * sont fermées, comme une déconnexion (l'ancien agenda perd les rendez-vous Atlas poussés).
+     * sont fermées, ce qu'elles avaient écrit avec (l'ancien agenda perd les rendez-vous Atlas
+     * poussés, qui partent dans le nouveau).
      */
     private void replaceOthers(IntegrationConnection kept) {
         for (IntegrationConnection other :
@@ -296,7 +297,7 @@ public class IntegrationConnectionService {
                         kept.getOrgId(), kept.getUserId(), kept.getProduct())) {
             if (!other.getId().equals(kept.getId())
                     && (other.hasTokens() || other.getStatus() != ConnectionStatus.DECONNECTEE)) {
-                close(other, IntegrationEventType.DISCONNECTED, false);
+                close(other, IntegrationEventType.DISCONNECTED, true);
             }
         }
     }

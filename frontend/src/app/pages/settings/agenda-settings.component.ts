@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, InjectionToken, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, InjectionToken, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
-import { CalendarProviderId, CalendarStatus, CalendarSyncApiService } from '../../services/calendar-sync-api.service';
+import { FormsModule } from '@angular/forms';
+import {
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsSelectComponent, DsSelectOption, DsSkeletonComponent, DsToastService,
+} from '../../design-system';
+import { CalendarChoice, CalendarProviderId, CalendarStatus, CalendarSyncApiService } from '../../services/calendar-sync-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 
 export const PROVIDER_LABEL: Record<CalendarProviderId, string> = { GOOGLE: 'Google Agenda', MICROSOFT: 'Outlook (Microsoft 365)' };
@@ -20,6 +23,15 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
   erreur: { text: 'La connexion a échoué ou le lien a expiré. Réessayez.', ok: false },
 };
 
+/** État du socle des intégrations (SF-15), tel que l'écran le montre. */
+export const STATE_BADGE: Record<string, { text: string; status: 'success' | 'warning' | 'error' | 'neutral' }> = {
+  CONNECTEE: { text: 'Connecté', status: 'success' },
+  INCOMPLETE: { text: 'Autorisations incomplètes', status: 'warning' },
+  EN_ERREUR: { text: 'Synchronisation en retard', status: 'warning' },
+  A_RECONNECTER: { text: 'À reconnecter', status: 'warning' },
+  SUSPENDUE: { text: 'Momentanément suspendu', status: 'neutral' },
+};
+
 /**
  * Paramètres → Agenda : relier son Google Agenda ou son Outlook. Les rendez-vous Atlas des 90
  * prochains jours y deviennent des événements (modifiés et retirés avec eux) ; les plages occupées
@@ -29,7 +41,7 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
   selector: 'app-agenda-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent],
+  imports: [DatePipe, FormsModule, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsSelectComponent, DsSkeletonComponent],
   template: `
     @if (outcome(); as o) {
       <p class="ag-outcome" [class.ag-outcome--ko]="!o.ok" role="status">{{ o.text }}</p>
@@ -39,13 +51,20 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
         <ds-card [pad]="true" class="ag-block">
           <div class="ag-head">
             <h2 class="ag-h2">{{ label(s.provider) }}</h2>
-            @if (s.status === 'CONNECTED') {
-              <ds-badge status="success" size="sm">Connecté</ds-badge>
-            } @else {
-              <ds-badge status="warning" size="sm">À reconnecter</ds-badge>
+            @if (badge(s); as b) {
+              <ds-badge [status]="b.status" size="sm">{{ b.text }}</ds-badge>
             }
           </div>
           @if (s.accountEmail) { <p class="ag-muted">Compte : {{ s.accountEmail }}</p> }
+          @if (choices().length > 1) {
+            <div class="ag-choice">
+              <ds-select label="Agenda où ajouter les rendez-vous" name="ag-target" [options]="choiceOptions()" [disabled]="busy()"
+                [ngModel]="selected()" (ngModelChange)="choose($event)"></ds-select>
+            </div>
+          } @else {
+            <p class="ag-muted">Les rendez-vous sont ajoutés à {{ s.calendarName || 'votre agenda principal' }}.</p>
+          }
+          <p class="ag-muted">Un rendez-vous « À distance » reçoit un lien {{ s.onlineMeetings === 'MEET' ? 'Google Meet' : 'Microsoft Teams (compte professionnel)' }}. Déplacé ou supprimé dans votre agenda, il change aussi dans Atlas.</p>
           <dl class="ag-facts">
             <div><dt>Dernière synchronisation</dt><dd>{{ s.lastSyncAt ? (s.lastSyncAt | date: 'd MMM, HH:mm' : '' : 'fr-FR') : 'Pas encore' }}</dd></div>
             <div><dt>Rendez-vous et réunions ajoutés à l’agenda</dt><dd>{{ s.eventsPushed }}</dd></div>
@@ -59,9 +78,15 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
               <ds-button variant="marine" size="sm" [loading]="busy()" (dsClick)="sync()">Synchroniser maintenant</ds-button>
             }
             @if (confirmOff()) {
-              <span>Les rendez-vous et réunions ajoutés par Atlas seront retirés de votre agenda.</span>
-              <ds-button variant="danger" size="sm" (dsClick)="disconnect()">Oui, déconnecter</ds-button>
-              <ds-button variant="ghost" size="sm" (dsClick)="confirmOff.set(false)">Non</ds-button>
+              <div class="ag-off" role="group" aria-label="Déconnecter l’agenda">
+                <p>Atlas n’ajoutera plus rien à votre agenda. Ce qu’il y a déjà ajouté reste, sans suivre les changements.</p>
+                <ds-checkbox label="Les effacer aussi" description="Retire de votre agenda les rendez-vous et réunions ajoutés par Atlas."
+                  [ngModel]="purge()" (ngModelChange)="purge.set($event)"></ds-checkbox>
+                <div class="ag-row">
+                  <ds-button variant="danger" size="sm" (dsClick)="disconnect()">Oui, déconnecter</ds-button>
+                  <ds-button variant="ghost" size="sm" (dsClick)="confirmOff.set(false)">Non</ds-button>
+                </div>
+              </div>
             } @else {
               <ds-button variant="ghost" size="sm" (dsClick)="confirmOff.set(true)">Déconnecter</ds-button>
             }
@@ -99,6 +124,8 @@ export const CONNECTION_OUTCOME: Record<string, { text: string; ok: boolean }> =
     .ag-error { margin: 0; color: var(--ds-error); }
     .ag-outcome { margin: 0; padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-success-hl); color: var(--ds-text); }
     .ag-outcome--ko { background: var(--ds-warning-hl); }
+    .ag-choice { max-width: 360px; margin-bottom: var(--ds-space-3); }
+    .ag-off { display: grid; gap: var(--ds-space-2); flex: 1 1 100%; }
   `],
 })
 export class AgendaSettingsComponent {
@@ -109,14 +136,43 @@ export class AgendaSettingsComponent {
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly confirmOff = signal(false);
+  /** « Les effacer aussi » : décoché, ce qu'Atlas a ajouté reste dans l'agenda. */
+  readonly purge = signal(false);
+  readonly choices = signal<CalendarChoice[]>([]);
+  readonly choiceOptions = computed<DsSelectOption[]>(() =>
+    this.choices().map((c) => ({ value: c.id, label: c.primary ? `${c.name} (principal)` : c.name })));
+  readonly selected = computed(() => this.choices().find((c) => c.selected)?.id ?? null);
   readonly outcome = signal<{ text: string; ok: boolean } | null>(CONNECTION_OUTCOME[inject(ActivatedRoute).snapshot.queryParamMap.get('agenda') ?? ''] ?? null);
 
   constructor() { this.load(); }
 
   label(p: CalendarProviderId): string { return PROVIDER_LABEL[p] ?? p; }
 
+  badge(s: CalendarStatus): { text: string; status: 'success' | 'warning' | 'error' | 'neutral' } {
+    if (s.state && STATE_BADGE[s.state]) return STATE_BADGE[s.state];
+    return s.status === 'RECONNECT' ? STATE_BADGE['A_RECONNECTER'] : STATE_BADGE['CONNECTEE'];
+  }
+
   private load(): void {
-    this.api.status().subscribe({ next: (s) => this.state.set(s), error: () => this.error.set('État de l’agenda indisponible.') });
+    this.api.status().subscribe({
+      next: (s) => { this.state.set(s); if (s.provider && s.status === 'CONNECTED') this.loadChoices(); },
+      error: () => this.error.set('État de l’agenda indisponible.'),
+    });
+  }
+
+  /** Agendas du compte : la liste ne s'affiche que s'il y en a plusieurs. */
+  private loadChoices(): void {
+    this.api.calendars().subscribe({ next: (list) => this.choices.set(list), error: () => this.choices.set([]) });
+  }
+
+  choose(id: string): void {
+    if (!id || id === this.selected()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.choose(id).subscribe({
+      next: (s) => { this.busy.set(false); this.state.set(s); this.loadChoices(); this.toasts.success('Agenda choisi : vos rendez-vous y sont ajoutés'); },
+      error: (err) => { this.busy.set(false); this.loadChoices(); this.error.set(serverMessage(err, 'Cet agenda n’a pas pu être choisi.')); },
+    });
   }
 
   connect(p: CalendarProviderId): void {
@@ -140,8 +196,12 @@ export class AgendaSettingsComponent {
 
   disconnect(): void {
     this.confirmOff.set(false);
-    this.api.disconnect().subscribe({
-      next: () => { this.toasts.success('Agenda déconnecté'); this.outcome.set(null); this.load(); },
+    const purge = this.purge();
+    this.api.disconnect(purge).subscribe({
+      next: () => {
+        this.toasts.success(purge ? 'Agenda déconnecté, rendez-vous Atlas effacés' : 'Agenda déconnecté');
+        this.purge.set(false); this.choices.set([]); this.outcome.set(null); this.load();
+      },
       error: (err) => this.error.set(serverMessage(err, 'Déconnexion impossible.')),
     });
   }

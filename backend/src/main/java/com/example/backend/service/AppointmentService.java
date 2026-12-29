@@ -85,7 +85,9 @@ public class AppointmentService {
     private enum Rules {
         /** Un membre planifie : droits, dates, horaires et créneau libre. */
         MEMBER,
-        /** Visite réservée en ligne : créneau libre seulement, les horaires sont ceux du portail. */
+        /**
+         * Visite réservée en ligne : créneau libre seulement, les horaires sont ceux du portail.
+         */
         PORTAL,
         /** Propriétaire particulier : il n'a pas d'équipe. */
         OWNER
@@ -122,6 +124,7 @@ public class AppointmentService {
         appointment.setCreatedAt(now);
         appointment.setUpdatedAt(now);
 
+        requireRemoteDetails(appointment, true);
         if (rules == Rules.MEMBER) {
             if (appointment.getAssignedTo() == null) {
                 appointment.setAssignedTo(CurrentUser.id().orElse(null));
@@ -225,6 +228,11 @@ public class AppointmentService {
         }
         requirePastIfAbsent(request.getStatus(), appointment.getEndTime());
         appointmentMapper.updateEntity(appointment, request);
+        if (member) {
+            requireRemoteDetails(appointment, Boolean.TRUE.equals(request.getInviteClient()));
+            // Gardé ou modifié dans Atlas : il n'est plus « À confirmer » et revient dans l'agenda.
+            appointment.setCalendarRemovedAt(null);
+        }
 
         appointment.setUpdatedAt(LocalDateTime.now());
         AppointmentEntity updated = appointmentRepository.save(appointment);
@@ -275,7 +283,8 @@ public class AppointmentService {
      */
     private void checkMove(AppointmentEntity a, AppointmentUpdateRequest request) {
         // L'écran ne connaît que les minutes : la même minute garde l'heure enregistrée.
-        if (request.getStartTime() != null && sameMinute(request.getStartTime(), a.getStartTime())) {
+        if (request.getStartTime() != null
+                && sameMinute(request.getStartTime(), a.getStartTime())) {
             request.setStartTime(a.getStartTime());
         }
         if (request.getEndTime() != null && sameMinute(request.getEndTime(), a.getEndTime())) {
@@ -328,6 +337,78 @@ public class AppointmentService {
         conflicts.lock(a.getOrgId());
         conflicts.requireMemberFree(a.getOrgId(), owner, start, end, a.getId(), null);
         conflicts.requireClientFree(a.getOrgId(), a.getDossier().getId(), start, end, a.getId());
+    }
+
+    /** Lien tapé en https seulement ; client invité seulement avec son e-mail (SF-16). */
+    private static void requireRemoteDetails(AppointmentEntity a, boolean inviteAsked) {
+        if (a.getMeetingUrl() != null && !a.getMeetingUrl().startsWith("https://")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "AGENDA_MEETING_URL: le lien de visioconférence doit commencer par https://.");
+        }
+        String email = a.getDossier() == null ? null : a.getDossier().getLeadEmail();
+        if (inviteAsked && a.isInviteClient() && (email == null || email.isBlank())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "AGENDA_CLIENT_EMAIL: ajoutez l'e-mail du client pour l'inviter.");
+        }
+    }
+
+    /**
+     * SF-16, EX-AGD-008 : le membre a déplacé l'événement dans son agenda. Les règles de l'agenda
+     * valent comme à l'écran (heures, 3 mois, chevauchement du membre ou du client), sans
+     * utilisateur connecté : renvoie le code du refus ({@code AGENDA_CONFLICT}…), ou {@code null}
+     * quand le rendez-vous a pris le nouveau créneau. Un horaire inhabituel demande la direction :
+     * il est refusé ici.
+     */
+    @Transactional
+    public String moveFromCalendar(AppointmentEntity a, LocalDateTime start, LocalDateTime end) {
+        if (start.equals(a.getStartTime()) && end.equals(a.getEndTime())) {
+            return null;
+        }
+        try {
+            AgendaRules.checkAppointment(start, end, LocalDateTime.now(), false);
+            requireFree(a, AgendaAccess.ownerOf(a), start, end);
+        } catch (ResponseStatusException refused) {
+            String reason = refused.getReason() == null ? "" : refused.getReason();
+            int colon = reason.indexOf(':');
+            return colon > 0 ? reason.substring(0, colon) : "AGENDA_REFUSED";
+        }
+        LocalDateTime before = a.getStartTime();
+        a.setStartTime(start);
+        a.setEndTime(end);
+        a.setUpdatedAt(LocalDateTime.now());
+        AppointmentEntity saved = appointmentRepository.save(a);
+        if (activityService != null && saved.getDossier() != null) {
+            activityService.logActivity(
+                    saved.getDossier().getId(),
+                    ActivityType.APPOINTMENT_MOVED_IN_CALENDAR,
+                    "Rendez-vous déplacé depuis l’agenda de l’agent",
+                    Map.of(
+                            "appointmentId", saved.getId(),
+                            "previousStartTime", before.toString(),
+                            "startTime", start.toString(),
+                            "endTime", end.toString()));
+        }
+        com.example.backend.publicapi.ApiEvents.emit(
+                saved.getOrgId(),
+                com.example.backend.publicapi.ApiEvent.APPOINTMENT_UPDATED,
+                com.example.backend.publicapi.ApiEvents.appointment(saved));
+        return null;
+    }
+
+    /** SF-16, EX-AGD-009 : supprimé dans l'agenda, le rendez-vous reste mais « À confirmer ». */
+    @Transactional
+    public void removedFromCalendar(AppointmentEntity a, LocalDateTime at) {
+        a.setCalendarRemovedAt(at);
+        appointmentRepository.save(a);
+        if (activityService != null && a.getDossier() != null) {
+            activityService.logActivity(
+                    a.getDossier().getId(),
+                    ActivityType.APPOINTMENT_REMOVED_IN_CALENDAR,
+                    "Rendez-vous retiré de l’agenda de l’agent : à confirmer",
+                    Map.of("appointmentId", a.getId()));
+        }
     }
 
     /** « Absent » se constate : jamais avant la fin du rendez-vous. */

@@ -32,7 +32,7 @@ Remplace `01_user_stories_advanced_crm.md` (archivé dans `docs/archive/02_fonct
 | Assistants IA | IA | SF-10 | Should (visible) | EX-IA-001 à 012 | Mode actif à décider ; EX-IA-012 en échec en CI |
 | Marque blanche | MB | SF-13 | Should (visible, complète : logo, couleurs, domaine) | EX-MB-001 à 007 | EX-MB-005 (certificat à la demande), EX-MB-006 (envoi depuis l'adresse de l'agence) |
 | Socle des intégrations et écran Paramètres → Intégrations | INT | SF-15 | Should (vague A, décidé le 2026-12-15) | EX-INT-001 à 017 | Tout ; décisions D-INT-02 à 05 |
-| Agenda Google et Outlook | AGD | SF-16 | Should (vague A) | EX-AGD-001 à 011 | EX-AGD-005 à 011 (tous les rôles, Meet et Teams, retour des modifications) |
+| Agenda Google et Outlook | AGD | SF-16 | Should (vague A) | EX-AGD-001 à 011 | Aucune (livré le 2026-12-29) |
 | E-mail Gmail et Outlook (lecture complète, envoi) | MEL | SF-17 | Should (vague B) | EX-MEL-001 à 016 | Tout ; lecture Gmail réservée aux testeurs jusqu'à la vérification Google et l'audit CASA |
 | Import des contacts Google et Microsoft | CTC | SF-18 | Should (vague B) | EX-CTC-001 à 009 | Tout |
 | Fichiers Google Drive et OneDrive | FIC | SF-19 | Should (vague B) | EX-FIC-001 à 009 | Tout |
