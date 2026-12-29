@@ -1,10 +1,10 @@
 # SF-28 Applications tierces et OAuth : une application agit pour un membre ou pour l'agence, sans clé partagée
 
 > **Type** : TO-BE, en partie construit (prolonge SF-20, qui livre l'API publique à clé)  
-> **Statut** : Brouillon. Rédigé le 2026-12-22 à la demande d'Adel ; les lots 4.1 à 4.4 sont sur `master` (package `oauthapps/`, migrations V219 et V223), et le lot 4.5 « applications privées » (D-OAU-07, migration V257) sur la branche `feat/sf28-applications-privees`. Sur 21 exigences : 15 faites, 1 partielle (EX-OAU-021, la page des éditeurs attend les applications publiques), 2 à faire (applications publiques : EX-OAU-002, 004), 3 à décider (extensions d'écran).  
+> **Statut** : Brouillon. Rédigé le 2026-12-22 à la demande d'Adel ; les lots 4.1 à 4.5 sont sur `master` (package `oauthapps/`, migrations V219, V223 et V257), le lot 4.5 « applications privées » (D-OAU-07) depuis le commit `521b98e` (PR #272). Sur 21 exigences : 15 faites, 1 partielle (EX-OAU-021, la page des éditeurs attend les applications publiques), 2 à faire (applications publiques : EX-OAU-002, 004), 3 à décider (extensions d'écran).  
 > **Source de vérité** : Oui (applications tierces, autorisation OAuth 2.0 de l'API publique, extensions d'écran)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-28, sur la branche `feat/sf28-applications-privees` partie de `master` au commit `92d32c2` (tests backend et frontend ; sans Keycloak lancé)  
+> **Dernière vérification** : 2026-12-28, sur `master` au commit `521b98e` (tests backend et frontend ; sans Keycloak lancé)  
 > **Dépendances** :  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-20_api_publique_zapier_make.md` (routes, portées `READ` / `WRITE`, limites, événements)  
 - `docs/atlas-immobilier/02_fonctionnel/specs/SF-15_socle_integrations.md` (Atlas client OAuth de Google, Microsoft, Odoo : le sens inverse)  
