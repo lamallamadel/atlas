@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -8,6 +8,13 @@ import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, 
 import type { DsBadgeStatus, DsIconName, DsTab } from '../../design-system';
 import { IntegrationAppsComponent } from './integration-apps.component';
 import { IntegrationAgencyComponent } from './integration-agency.component';
+import { IntegrationCatalogComponent } from './integration-catalog.component';
+import { AccountingSettingsComponent } from './accounting-settings.component';
+import { IntegrationApp, IntegrationConnectionsApiService } from '../../services/integration-connections-api.service';
+import { AccountingApiService, AccountingConnection } from '../../services/accounting-api.service';
+import { VoiceApiService } from '../../services/voice-api.service';
+import { FeatureService } from '../../services/feature.service';
+import { AUDIENCE_LABELS, catalogItems } from '../../utils/integration-catalog';
 import { CONNECTION_OUTCOMES } from '../../utils/integration-view';
 import {
   FeedKind,
@@ -111,23 +118,56 @@ const FEEDS: FeedCopy[] = [
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, WriteActionDirective, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsTabsComponent, VoiceConfigCardComponent,
-    IntegrationAppsComponent, IntegrationAgencyComponent],
+    IntegrationAppsComponent, IntegrationAgencyComponent, IntegrationCatalogComponent, AccountingSettingsComponent],
   template: `
     @if (outcome(); as o) {
       <p class="in-outcome" [class.in-outcome--ok]="o.ok" role="status">{{ o.text }}</p>
     }
-    @if (showTabs) {
+    @if (showTabs && !focusKey()) {
       <ds-tabs [tabs]="tabs" [activeTab]="tab()" label="Sections des intégrations" (tabChange)="selectTab($event)"></ds-tabs>
     }
-    @if (tab() === 'agence') {
-      <app-integration-agency></app-integration-agency>
-    } @else {
-    <app-integration-apps></app-integration-apps>
-    <h3 class="in-group">Messages et diffusion des annonces</h3>
-    @if (error()) {
-      <ds-card [pad]="true" elevation="xs"><p class="in-error" role="alert">{{ error() }}</p></ds-card>
-    } @else if (data(); as d) {
-      @if (d.whatsapp; as w) {
+    @if (focusKey(); as k) {
+      <a class="in-back" [routerLink]="[]" [queryParams]="{ integration: null, connexion: null, app: null }">← Toutes les intégrations</a>
+      @if (focusItem(); as it) {
+        <ds-card [pad]="true" elevation="xs">
+          <header class="in-fiche">
+            <span class="in-mono" [attr.data-tone]="it.category" aria-hidden="true">{{ it.monogram }}</span>
+            <div class="in-fiche__title">
+              <p class="in-eyebrow">{{ it.category }} · {{ audienceLabels[it.audience] }}</p>
+              <h2>{{ it.name }}</h2>
+              <p class="in-muted">{{ it.description }}</p>
+            </div>
+            <span class="in-dot" [attr.data-tone]="it.status.tone">{{ it.status.label }}</span>
+          </header>
+        </ds-card>
+        <section class="in-brief" aria-label="En bref">
+          <div><p class="in-eyebrow">Éditeur</p><p class="in-brief__v">{{ it.editor }}</p></div>
+          <div><p class="in-eyebrow">Pour qui</p><p class="in-brief__v">{{ it.audience === 'moi' ? 'Chaque membre, pour lui-même' : 'Toute l’agence' }}</p></div>
+          <div><p class="in-eyebrow">État</p><p class="in-brief__v">{{ it.status.label }}</p></div>
+          @if (it.meta) { <div><p class="in-eyebrow">Activité</p><p class="in-brief__v">{{ it.meta }}</p></div> }
+        </section>
+        @if (it.oauth && !it.linked) {
+          <ds-card [pad]="true" elevation="xs">
+            <section class="in-item" aria-labelledby="in-steps">
+              <h3 class="in-subtitle" id="in-steps">Comment la relier</h3>
+              <ol class="in-steps">
+                <li><strong>Appuyez sur « Relier »</strong> : Atlas vous dit ce qu’il lira et écrira avant de partir chez {{ it.editor }}.</li>
+                <li><strong>Acceptez chez {{ it.editor }}</strong> : connectez-vous avec votre compte, puis autorisez Atlas.</li>
+                <li><strong>Revenez dans Atlas</strong> : la fiche passe à « Connecté » et la première synchronisation démarre.</li>
+              </ol>
+            </section>
+          </ds-card>
+        }
+        @if (it.oauth) {
+          <app-integration-apps [only]="k" (changed)="load()"></app-integration-apps>
+        } @else if (k === 'telephonie') {
+          <app-voice-config-card [admin]="admin" (changed)="load()"></app-voice-config-card>
+        } @else if (k === 'comptabilite') {
+          <app-accounting-settings></app-accounting-settings>
+        } @else if (error()) {
+          <ds-card [pad]="true" elevation="xs"><p class="in-error" role="alert">{{ error() }}</p></ds-card>
+        } @else if (data(); as d) {
+      @if (k === 'whatsapp' && d.whatsapp; as w) {
         <ds-card [pad]="true" elevation="xs">
           <section class="in-item" aria-labelledby="in-whatsapp">
             <div class="in-head">
@@ -182,10 +222,8 @@ const FEEDS: FeedCopy[] = [
           </section>
         </ds-card>
       }
-
-      <app-voice-config-card [admin]="admin"></app-voice-config-card>
-
       @for (f of feeds; track f.kind) {
+        @if (f.kind === k) {
         @let feed = d[f.key];
         <ds-card [pad]="true" elevation="xs">
           <section class="in-item" [attr.aria-labelledby]="'in-' + f.kind">
@@ -246,16 +284,50 @@ const FEEDS: FeedCopy[] = [
           </section>
         </ds-card>
       }
+      }
+        }
+      } @else if (loaded()) {
+        <ds-card [pad]="true" elevation="xs"><p class="in-hint" role="status">Cette intégration n’existe pas ou ne vous est pas proposée.</p></ds-card>
+      } @else {
+        <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="heading" width="200px"></ds-skeleton><ds-skeleton [lines]="2"></ds-skeleton></ds-card>
+      }
+    } @else if (tab() === 'agence') {
+      <app-integration-agency></app-integration-agency>
+    } @else if (error()) {
+      <ds-card [pad]="true" elevation="xs"><p class="in-error" role="alert">{{ error() }}</p></ds-card>
+    } @else if (loaded()) {
+      <app-integration-catalog [items]="items()"></app-integration-catalog>
     } @else {
       @for (i of [1, 2, 3]; track i) {
         <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="heading" width="200px"></ds-skeleton><ds-skeleton [lines]="2"></ds-skeleton></ds-card>
       }
     }
-    }
   `,
   styles: [`
     :host { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-    .in-group { margin: var(--ds-space-2) 0 0; font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ds-text-muted); }
+    .in-back { align-self: flex-start; font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ds-text-muted); text-decoration: none; }
+    .in-back:hover { color: var(--ds-marine); }
+    .in-back:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+    .in-fiche { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-4); }
+    .in-mono { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: var(--ds-radius-lg);
+      background: var(--ds-marine-hl); color: var(--ds-marine); font-family: var(--ds-font-display); font-weight: 700; font-size: var(--ds-text-xl); }
+    .in-mono[data-tone='Annonces'] { background: var(--ds-primary-subtle); color: var(--ds-primary); }
+    .in-mono[data-tone='Messages aux clients'] { background: var(--ds-success-hl); color: var(--ds-success); }
+    .in-mono[data-tone='Comptabilité'] { background: var(--ds-surface-offset); color: var(--ds-text-muted); }
+    .in-fiche__title { flex: 1 1 280px; min-width: 0; }
+    .in-fiche__title h2 { margin: var(--ds-space-1) 0; font-family: var(--ds-font-display); font-size: var(--ds-text-2xl); font-weight: 600; color: var(--ds-text); }
+    .in-eyebrow { margin: 0; font-size: var(--ds-text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ds-text-muted); }
+    .in-dot { display: inline-flex; align-items: center; gap: var(--ds-space-1); font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text-muted); }
+    .in-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .in-dot[data-tone='ok'] { color: var(--ds-success); }
+    .in-dot[data-tone='warn'] { color: var(--ds-warning); }
+    .in-dot[data-tone='err'] { color: var(--ds-error); }
+    .in-brief { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) 0; padding: var(--ds-space-4) var(--ds-space-2); border: 1px solid var(--ds-border);
+      border-radius: var(--ds-radius-lg); background: var(--ds-surface); }
+    .in-brief > div { flex: 1 1 160px; min-width: 0; padding: 0 var(--ds-space-4); border-left: 1px solid var(--ds-divider); }
+    .in-brief > div:first-child { border-left: 0; }
+    .in-brief__v { margin: var(--ds-space-1) 0 0; font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
+    .in-steps { margin: 0; padding-left: var(--ds-space-5); display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text); }
     .in-outcome { margin: 0; padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); color: var(--ds-text); font-size: var(--ds-text-sm); }
     .in-outcome--ok { background: var(--ds-success-hl); }
     .in-item { display: flex; flex-direction: column; gap: var(--ds-space-3); }
@@ -287,6 +359,7 @@ const FEEDS: FeedCopy[] = [
     .in-confirm { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); }
     .in-error { margin: 0; color: var(--ds-error); }
     :host-context([data-theme='dark']) .in-icon, :host-context(.dark-theme) .in-icon,
+    :host-context([data-theme='dark']) .in-mono:not([data-tone='Annonces']):not([data-tone='Messages aux clients']):not([data-tone='Comptabilité']), :host-context(.dark-theme) .in-mono:not([data-tone='Annonces']):not([data-tone='Messages aux clients']):not([data-tone='Comptabilité']),
     :host-context([data-theme='dark']) .in-title h3, :host-context(.dark-theme) .in-title h3 { color: var(--ds-marine-light); }
     @media (max-width: 600px) { .in-url__row { flex-direction: column; align-items: stretch; } }
   `],
@@ -297,6 +370,10 @@ export class IntegrationsSettingsComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly role = agencyRoleOf(inject(AuthService));
+  private readonly connections = inject(IntegrationConnectionsApiService);
+  private readonly voiceApi = inject(VoiceApiService);
+  private readonly accountingApi = inject(AccountingApiService);
+  private readonly features = inject(FeatureService);
   /** Seul l'administrateur saisit les clés WhatsApp. */
   readonly admin = this.role === 'ADMIN';
   /** L'onglet « Agence » : administrateur, et manager en lecture. */
@@ -310,6 +387,14 @@ export class IntegrationsSettingsComponent {
   readonly tab = computed(() => (this.showTabs && this.query().get('onglet') === 'agence' ? 'agence' : 'moi'));
   /** Retour de l'éditeur après le consentement (`?connexion=`). */
   readonly outcome = computed(() => CONNECTION_OUTCOMES[this.query().get('connexion') ?? ''] ?? null);
+  /**
+   * Fiche ouverte (`?integration=`) ; au retour de l'éditeur (`?connexion=…&app=…`), celle de
+   * l'application concernée, où l'on complète ou reconnecte.
+   */
+  readonly focusKey = computed(() => {
+    const q = this.query();
+    return q.get('integration') ?? (q.get('connexion') ? q.get('app') : null);
+  });
 
   readonly feeds = FEEDS;
   readonly whatsappBadges = WHATSAPP_BADGES;
@@ -319,6 +404,15 @@ export class IntegrationsSettingsComponent {
   readonly since = (iso: string | null) => sinceLabel(iso);
 
   readonly data = signal<Integrations | null>(null);
+  readonly apps = signal<IntegrationApp[] | null>(null);
+  readonly voice = signal<{ on: boolean; number: string | null } | null>(null);
+  readonly accounting = signal<AccountingConnection | null>(null);
+  readonly audienceLabels = AUDIENCE_LABELS;
+  /** Tuiles du catalogue, toutes tirées d'un état lu sur le serveur. */
+  readonly items = computed(() => catalogItems({ apps: this.apps(), status: this.data(), voice: this.voice(), accounting: this.accounting() }));
+  readonly focusItem = computed(() => this.items().find((i) => i.key === this.focusKey()) ?? null);
+  /** Les états principaux sont lus (ou en échec) : le catalogue peut s'afficher. */
+  readonly loaded = computed(() => this.data() !== null && this.apps() !== null);
   readonly error = signal<string | null>(null);
   readonly busy = signal<FeedKind | null>(null);
   /** Modèle WhatsApp en cours de préparation. */
@@ -326,10 +420,32 @@ export class IntegrationsSettingsComponent {
   readonly confirming = signal<{ kind: FeedKind; action: 'renew' | 'disable' } | null>(null);
 
   constructor() {
+    this.load();
+    // Retour au catalogue : les tuiles reprennent l'état changé dans une fiche.
+    let previous: string | null = this.focusKey();
+    effect(() => {
+      const key = this.focusKey();
+      if (previous && !key) untracked(() => this.load());
+      previous = key;
+    });
+  }
+
+  /** Relit tous les états du catalogue ; appelé aussi quand une fiche change une connexion. */
+  load(): void {
     this.api.status().subscribe({
       next: (d) => this.data.set(d),
       error: () => this.error.set('Impossible de charger les intégrations. Réessayez dans un instant.'),
     });
+    this.connections.catalog().subscribe({ next: (a) => this.apps.set(a), error: () => this.apps.set([]) });
+    if (this.admin) {
+      this.voiceApi.config().subscribe({ next: (c) => this.voice.set({ on: c.configured && c.enabled, number: c.callerNumber }), error: () => undefined });
+    } else {
+      this.voiceApi.availability().subscribe({ next: (a) => this.voice.set({ on: !!a.enabled, number: a.callerNumber }), error: () => undefined });
+    }
+    // Logiciel comptable : lu par l'administrateur et les managers, quand le module est allumé.
+    if (this.showTabs && this.features.isEnabled('addon.integrations')) {
+      this.accountingApi.connection().subscribe({ next: (c) => this.accounting.set(c), error: () => undefined });
+    }
   }
 
   prepare(name: string): void {
