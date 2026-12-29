@@ -234,6 +234,15 @@ export class OwnerApiService {
     return this.http.get<OwnerProfile>(`${this.base}/me`);
   }
 
+  /** Suppression du compte (R-PROP-14) : code envoyé au téléphone du compte, renvoyé masqué. */
+  startAccountDeletion(): Observable<{ phone: string }> {
+    return this.http.post<{ phone: string }>(`${this.base}/account/deletion/start`, {});
+  }
+
+  deleteAccount(code: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/account/deletion`, { code });
+  }
+
   properties(): Observable<OwnerProperty[]> {
     return this.http.get<OwnerProperty[]>(`${this.base}/properties`);
   }

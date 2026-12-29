@@ -16,6 +16,12 @@ public interface OwnerDirectory {
      */
     void resetPassword(String userId, String password);
 
+    /**
+     * Supprime le compte et ses sessions (R-PROP-14) ; un compte déjà absent n'est pas une erreur.
+     * Lève 502 ou 503 si l'annuaire ne le supprime pas.
+     */
+    void deleteOwner(String userId);
+
     record OwnerAccount(
             String username,
             String phone,

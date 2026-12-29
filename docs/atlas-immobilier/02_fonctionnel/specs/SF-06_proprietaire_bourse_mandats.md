@@ -277,7 +277,7 @@ Une statistique agrégée inter-agences (« 40 acquéreurs actifs pour ce type d
 | R-PROP-11 | Le nombre de propositions par agence et par mois dépend du plan (`quota.mandate_proposals_month`) ; une proposition retirée ne rend pas le crédit |
 | R-PROP-12 | Seuls les événements du dossier marqués « visible propriétaire » apparaissent dans l'espace propriétaire ; notes internes et autres prospects restent privés |
 | R-PROP-13 | Un avis sur une agence n'est possible qu'à la fin d'un mandat réel, une fois par mandat |
-| R-PROP-14 | Le propriétaire peut supprimer son compte : annonces retirées, demandes annulées ; les mandats actifs doivent d'abord être terminés ; les dossiers des agences conservent ce qui a été transmis sous mandat |
+| R-PROP-14 | Le propriétaire peut supprimer son compte : annonces retirées, demandes annulées ; les mandats actifs doivent d'abord être terminés ; les dossiers des agences conservent ce qui a été transmis sous mandat. Suppression immédiate et définitive après un code reçu par téléphone (livré le 2026-12-29) : nom, numéro, annonces, photos, visiteurs et messages sont effacés, les visites à venir annulées et les agences en attente prévenues ; restent les mandats terminés, leur document et la fiche du bien |
 | R-PROP-15 | Un bien sans annonce reste privé : ni le portail ni la bourse ne montrent son adresse ; seule l'annonce publiée par une agence mandatée le rend public |
 | R-PROP-16 | Une demande directe n'est visible que par l'agence choisie ; sans réponse sous 72 h ou en cas de refus, le propriétaire peut l'ouvrir à la bourse |
 

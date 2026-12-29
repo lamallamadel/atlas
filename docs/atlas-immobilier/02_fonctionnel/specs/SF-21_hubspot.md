@@ -41,7 +41,7 @@ Certaines agences, souvent les réseaux et les promoteurs, suivent déjà leurs 
 | EX-HUB-007 | Après l'import, chaque nouveau dossier Atlas doit créer ou compléter un contact HubSpot et, si l'administrateur l'a choisi, une affaire. | À faire |
 | EX-HUB-008 | Un changement de statut du dossier doit faire avancer l'affaire HubSpot selon la correspondance de EX-HUB-003 ; un rendez-vous doit s'ajouter en activité. | À faire |
 | EX-HUB-009 | Seuls les contacts dont le consentement est donné, ou dont la finalité le permet selon le réglage de l'administrateur, doivent être envoyés à HubSpot. | À faire |
-| EX-HUB-010 | Un envoi en échec doit être retenté (R-INT-07) puis listé dans l'état de l'envoi, avec « Renvoyer ». | À faire |
+| EX-HUB-010 | Un envoi en échec doit être retenté par la file des envois (ADR 0001) puis listé dans l'état de l'envoi, avec « Renvoyer ». | À faire |
 
 ### UC-HUB1 — Une agence migre de HubSpot
 

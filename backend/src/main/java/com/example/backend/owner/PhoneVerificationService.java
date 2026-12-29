@@ -20,6 +20,7 @@ public class PhoneVerificationService {
 
     public static final String PURPOSE_OWNER_SIGNUP = "OWNER_SIGNUP";
     public static final String PURPOSE_OWNER_PASSWORD_RESET = "OWNER_PASSWORD_RESET";
+    public static final String PURPOSE_OWNER_ACCOUNT_DELETION = "OWNER_ACCOUNT_DELETION";
 
     private static final SecureRandom RANDOM = new SecureRandom();
 

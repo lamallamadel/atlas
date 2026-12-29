@@ -135,6 +135,26 @@ public class KeycloakOwnerDirectory implements OwnerDirectory {
         }
     }
 
+    @Override
+    public void deleteOwner(String userId) {
+        Keycloak client = keycloak.getIfAvailable();
+        if (client == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "DIRECTORY_UNAVAILABLE: annuaire indisponible.");
+        }
+        try {
+            client.realm(realm).users().get(userId).remove();
+        } catch (NotFoundException e) {
+            log.info("Compte {} déjà absent de l'annuaire", userId);
+        } catch (RuntimeException e) {
+            log.warn("Compte {} non supprimé de l'annuaire", userId, e);
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "DIRECTORY_ERROR: la suppression n'a pas abouti, réessayez.");
+        }
+    }
+
     private static RoleRepresentation ownerRole(RealmResource realm) {
         try {
             return realm.roles().get(OWNER_ROLE).toRepresentation();

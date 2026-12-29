@@ -75,7 +75,7 @@ public class MandateMarketplaceService {
                     "TENANT_SELECTION",
                     "RENT_MANAGEMENT");
     static final Set<String> ACTIVE_PROPOSAL = Set.of(MPROP_SENT, MPROP_SHORTLISTED);
-    static final Set<String> LIVE_MANDATE =
+    public static final Set<String> LIVE_MANDATE =
             Set.of(MandateEntity.MANDATE_PENDING_SIGNATURE, MandateEntity.MANDATE_ACTIVE);
     static final int MAX_MESSAGE = 2000;
 
@@ -833,7 +833,7 @@ public class MandateMarketplaceService {
                         false));
     }
 
-    void notifyAgency(
+    public void notifyAgency(
             String agencyOrgId, String userId, String subject, String message, String url) {
         if (userId == null) {
             // Pas de destinataire désigné (demande directe) : administrateurs et managers.

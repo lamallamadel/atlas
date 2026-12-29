@@ -372,4 +372,141 @@ class OwnerConversationBackendE2ETest extends BaseBackendE2ETest {
     private static org.hamcrest.Matcher<String> startsWith(LocalDateTime value) {
         return org.hamcrest.Matchers.startsWith(value.toString().substring(0, 16));
     }
+
+    // ---------- R-PROP-14 : suppression du compte ----------
+
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private jakarta.persistence.EntityManager em;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private OtpSender otpSender;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private OwnerDirectory ownerDirectory;
+
+    private static final String DELETION = "/api/v1/owner/account/deletion";
+
+    private String deletionCode() throws Exception {
+        List<String> codes = new java.util.ArrayList<>();
+        org.mockito.Mockito.when(
+                        otpSender.send(
+                                org.mockito.ArgumentMatchers.any(),
+                                org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(
+                        inv -> {
+                            codes.add(inv.getArgument(1));
+                            return "SMS";
+                        });
+        String shown =
+                read(mockMvc.perform(owner(post(DELETION + "/start"))).andExpect(status().isOk()))
+                        .get("phone")
+                        .asText();
+        assertThat(shown).isNotEqualTo(OWNER_PHONE).endsWith(OWNER_PHONE.substring(11));
+        return codes.get(0);
+    }
+
+    /** Toute ligne qui porte encore l'organisation du propriétaire, table par table. */
+    private Map<String, Long> rowsLeft() {
+        Map<String, Long> left = new java.util.TreeMap<>();
+        jdbc.queryForList(
+                        "SELECT c.table_name AS t, c.column_name AS c FROM"
+                                + " information_schema.columns c JOIN information_schema.tables t"
+                                + " ON t.table_name = c.table_name AND t.table_schema ="
+                                + " c.table_schema WHERE LOWER(c.table_schema) = 'public' AND"
+                                + " t.table_type = 'BASE TABLE' AND LOWER(c.column_name) IN"
+                                + " ('org_id', 'owner_org_id')")
+                .forEach(
+                        r -> {
+                            Long n =
+                                    jdbc.queryForObject(
+                                            "SELECT COUNT(*) FROM "
+                                                    + r.get("t")
+                                                    + " WHERE "
+                                                    + r.get("c")
+                                                    + " = ?",
+                                            Long.class,
+                                            OWNER_ORG);
+                            if (n > 0) {
+                                left.merge(((String) r.get("t")).toLowerCase(), n, Long::sum);
+                            }
+                        });
+        return left;
+    }
+
+    @Test
+    void anOwnerDeletesTheirAccount_nothingOfTheirsStays() throws Exception {
+        Long leadId = submitLead();
+        json(owner(post("/api/v1/owner/leads/" + leadId + "/messages")), Map.of("body", "Bonjour"))
+                .andExpect(status().isOk());
+        LocalDateTime visit =
+                LocalDateTime.now().plusDays(3).truncatedTo(ChronoUnit.DAYS).withHour(10);
+        long slot =
+                read(json(
+                                owner(post("/api/v1/owner/leads/" + leadId + "/visit-proposals")),
+                                Map.of(
+                                        "slots",
+                                        List.of(
+                                                Map.of(
+                                                        "start",
+                                                        visit.toString(),
+                                                        "end",
+                                                        visit.plusHours(1).toString())))))
+                        .get("proposals")
+                        .get(0)
+                        .get("id")
+                        .asLong();
+        mockMvc.perform(
+                        post("/api/v1/portal/conversation/visit-proposals/" + slot + "/accept")
+                                .header(TOKEN, lastProspectToken()))
+                .andExpect(status().isOk());
+        json(
+                        owner(post("/api/v1/owner/properties")),
+                        Map.of(
+                                "title", "Villa Achakar",
+                                "transactionType", "SALE",
+                                "city", "Tanger"))
+                .andExpect(status().isCreated());
+
+        String code = deletionCode();
+        json(owner(post(DELETION)), Map.of("code", "000000".equals(code) ? "111111" : "000000"))
+                .andExpect(status().isBadRequest());
+        assertThat(dossiers.findById(leadId)).isPresent();
+
+        json(owner(post(DELETION)), Map.of("code", code)).andExpect(status().isNoContent());
+
+        org.mockito.Mockito.verify(ownerDirectory).deleteOwner("kc-owner-conv");
+        List<PlatformAlert> toProspect = alerts(PlatformAlert.Audience.PROSPECT);
+        assertThat(toProspect.get(toProspect.size() - 1).text()).contains("a annulé la visite du");
+        // Reste la ligne de l'organisation, sans identité, et la trace de la suppression.
+        assertThat(rowsLeft()).isEqualTo(Map.of("organization", 1L, "audit_event", 1L));
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM phone_verification WHERE phone = ?",
+                                Long.class,
+                                OWNER_PHONE))
+                .isZero();
+        em.clear();
+        OrganizationEntity org = organizations.findByOrgId(OWNER_ORG).orElseThrow();
+        assertThat(org.getClosedAt()).isNotNull();
+        assertThat(org.getOwnerPhone()).isNull();
+        assertThat(org.getOwnerUserId()).isNull();
+        assertThat(org.getDisplayName()).isEqualTo("Compte supprimé");
+        // Un jeton encore valable n'ouvre plus rien, même rejoué.
+        mockMvc.perform(owner(get("/api/v1/owner/me"))).andExpect(status().isForbidden());
+        mockMvc.perform(owner(post(DELETION + "/start"))).andExpect(status().isForbidden());
+        json(owner(post(DELETION)), Map.of("code", code)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyTheOwnerDeletesTheirAccount() throws Exception {
+        mockMvc.perform(
+                        post(DELETION + "/start")
+                                .header(TENANT_HEADER, "ORG-X")
+                                .with(jwtAs("ORG-X", "admin-x", "ADMIN")))
+                .andExpect(status().isForbidden());
+        json(owner(post(DELETION)), Map.of("code", "123456")).andExpect(status().isBadRequest());
+        org.mockito.Mockito.verify(ownerDirectory, org.mockito.Mockito.never())
+                .deleteOwner(org.mockito.ArgumentMatchers.any());
+        assertThat(organizations.findByOrgId(OWNER_ORG).orElseThrow().getClosedAt()).isNull();
+    }
 }

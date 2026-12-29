@@ -154,6 +154,7 @@ final class MarkedRows {
             } else if (name.equals("id")) {
                 value = id;
             } else if (name.equals("suspended_at")
+                    || name.equals("closed_at") && table.equals("organization")
                     || name.equals("platform_held_at")
                     || name.equals("replaced_at")) {
                 continue; // date remplie = suspendue par Atlas, tout serait refusé (SF-26)

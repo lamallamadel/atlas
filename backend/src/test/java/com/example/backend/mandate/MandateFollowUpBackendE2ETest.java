@@ -822,4 +822,69 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
         Long remaining = tx.execute(status -> matching.remainingQuota("ORG-WITHOUT-SETTINGS"));
         assertThat(remaining).isEqualTo(30L);
     }
+
+    // ------------------------------------------------------------------ R-PROP-14
+
+    @MockitoBean private com.example.backend.owner.OwnerDirectory ownerDirectory;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private long count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Long.class, args);
+    }
+
+    private void deleteAccount() throws Exception {
+        String url = "/api/v1/owner/account/deletion";
+        mockMvc.perform(owner(post(url + "/start"))).andExpect(status().isOk());
+        json(owner(post(url)), Map.of("code", sentCodes.get(sentCodes.size() - 1)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deletingTheAccount_waitsForLiveMandates_thenKeepsThemAndTheAgencysDossier()
+            throws Exception {
+        Long requestId = openRequest();
+        Long declined = propose(requestId, B);
+        Long mandateId = accept(propose(requestId, A)).get("id").asLong();
+        Long dossierId = dossierOf(mandateId);
+
+        mockMvc.perform(owner(post("/api/v1/owner/account/deletion/start")))
+                .andExpect(status().isConflict())
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(org.hamcrest.Matchers.startsWith("ACCOUNT_HAS_MANDATE")));
+        json(
+                        owner(post("/api/v1/owner/mandates/" + mandateId + "/end")),
+                        Map.of("reason", "WITHDRAWN_OWNER"))
+                .andExpect(status().isOk());
+        deleteAccount();
+
+        assertThat(count("SELECT COUNT(*) FROM mandate WHERE id = ?", mandateId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM property WHERE id = ?", propertyId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM mandate_proposal WHERE id = ?", declined)).isZero();
+        // L'agence garde son dossier et relit son mandat.
+        mockMvc.perform(agent(get("/api/v1/dossiers/" + dossierId), A)).andExpect(status().isOk());
+        mockMvc.perform(agent(get("/api/v1/marketplace/mandates/" + mandateId), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("MANDATE_TERMINATED"));
+        mockMvc.perform(agent(get("/api/v1/marketplace/mandates"), A)).andExpect(status().isOk());
+    }
+
+    @Test
+    void deletingTheAccount_closesTheOpenRequest_andTellsTheAgencies() throws Exception {
+        Long requestId = openRequest();
+        Long proposalId = propose(requestId, A);
+        deleteAccount();
+
+        assertThat(count("SELECT COUNT(*) FROM mandate_request WHERE id = ?", requestId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM property WHERE id = ?", propertyId)).isZero();
+        assertThat(
+                        count(
+                                "SELECT COUNT(*) FROM notification WHERE org_id = ? AND subject ="
+                                        + " 'Demande close'",
+                                A))
+                .isEqualTo(1);
+        mockMvc.perform(agent(get("/api/v1/marketplace/proposals/" + proposalId), A))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(agent(get("/api/v1/marketplace/requests"), A)).andExpect(status().isOk());
+    }
 }

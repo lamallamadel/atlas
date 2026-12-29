@@ -27,6 +27,7 @@ export function safeReturnUrl(raw: string | null | undefined): string | null {
  */
 export type SessionNotice =
   | 'deconnecte'
+  | 'supprime'
   | 'inactivite'
   | 'expiree'
   | 'annulee'
@@ -36,6 +37,7 @@ export type SessionNotice =
 
 const NOTICES: Record<SessionNotice, { text: string; kind: 'info' | 'error' }> = {
   deconnecte: { text: 'Vous êtes déconnecté.', kind: 'info' },
+  supprime: { text: 'Votre compte est supprimé.', kind: 'info' },
   inactivite: {
     text: 'Session fermée après 30 minutes sans activité. Reconnectez-vous pour continuer.',
     kind: 'info',
