@@ -66,3 +66,8 @@ atlas.billing.complimentary-org-prefixes: DEMO-,ORG-
 
 # Texte provisoire de l'annexe IA (SF-27) : permet d'allumer l'IA hors production.
 atlas.ai.annex-version: provisoire-2026-12
+
+# Organisation de l'équipe Atlas en local : celle du super-admin des comptes démo (db/demo,
+# DEMO-PLATFORM). Les demandes de démo de la vitrine lui arrivent ; ORG-001 reste l'agence
+# d'exemple du SeedDataLoader. Sur le serveur, ATLAS_PLATFORM_ORG_ID (BAYTEO) l'emporte.
+atlas.portal.platform-org-id: ${ATLAS_PLATFORM_ORG_ID:DEMO-PLATFORM}

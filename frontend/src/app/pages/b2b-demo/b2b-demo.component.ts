@@ -46,6 +46,13 @@ export const B2B_COLUMNS: readonly { code: string; label: string }[] = [
       @if (loading()) {
         <ds-skeleton variant="text"></ds-skeleton>
         <ds-skeleton variant="text"></ds-skeleton>
+      } @else if (reserved()) {
+        <ds-card [pad]="true" elevation="xs">
+          <ds-empty-state
+            title="Page réservée à l’équipe Atlas"
+            description="Les demandes de démo de la vitrine sont suivies par l’équipe Atlas Immobilier, pas par les agences.">
+          </ds-empty-state>
+        </ds-card>
       } @else if (total() === 0) {
         <ds-card [pad]="true" elevation="xs">
           <ds-empty-state
@@ -106,6 +113,8 @@ export class B2bDemoComponent implements OnInit {
   readonly columns = B2B_COLUMNS;
   readonly dossiers = signal<DossierResponse[]>([]);
   readonly loading = signal(true);
+  /** Compte d'une agence cliente : le serveur refuse (403), la page le dit sans rien montrer. */
+  readonly reserved = signal(false);
   readonly total = computed(() => this.dossiers().length);
   readonly byStatus = computed(() => {
     const groups: Record<string, DossierResponse[]> = {};
@@ -117,10 +126,14 @@ export class B2bDemoComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.api.list({ caseType: B2B_CASE_TYPE, size: 500, sort: 'updatedAt,desc' }).subscribe({
+    this.api.list({ caseType: B2B_CASE_TYPE, size: 500, sort: 'updatedAt,desc' }, true).subscribe({
       next: page => { this.dossiers.set(page.content); this.loading.set(false); },
       error: err => {
         this.loading.set(false);
+        if (err?.status === 403) {
+          this.reserved.set(true);
+          return;
+        }
         this.toast.error(serverMessage(err, 'Impossible de charger les démos'));
       },
     });

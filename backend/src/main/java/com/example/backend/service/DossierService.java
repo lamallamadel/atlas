@@ -95,6 +95,29 @@ public class DossierService {
         this.localeDetectionService = localeDetectionService;
     }
 
+    /** Demandes de démo de la vitrine (SF-04) : prospects de l'équipe Atlas. */
+    static final String B2B_DEMO_CASE_TYPE = "CRM_LEAD_B2B_DEMO";
+
+    /** Organisation de l'équipe Atlas, seule à créer et lire des demandes de démo. */
+    @org.springframework.beans.factory.annotation.Value("${atlas.portal.platform-org-id:ORG-001}")
+    private String platformOrgId = "ORG-001";
+
+    /**
+     * Une agence cliente ne crée ni ne lit de demande de démo, quel que soit le rôle : 403. Le menu
+     * « Demandes de démo » de l'espace pro reste donc caché hors de l'organisation de l'équipe
+     * Atlas.
+     */
+    private void requirePlatformForDemoRequests(String caseType, String orgId) {
+        if (caseType != null
+                && B2B_DEMO_CASE_TYPE.equals(caseType.trim())
+                && !platformOrgId.equals(orgId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "DEMO_REQUESTS_PLATFORM_ONLY: les demandes de démo sont réservées à l'équipe"
+                            + " Atlas.");
+        }
+    }
+
     private com.example.backend.deals.DealConversionService deals;
 
     /** Personnes et affaires de l'ADR 0015 ; absent des tests unitaires. */
@@ -135,6 +158,7 @@ public class DossierService {
 
         Dossier dossier = dossierMapper.toEntityWithoutParties(request);
         dossier.setOrgId(orgId);
+        requirePlatformForDemoRequests(dossier.getCaseType(), orgId);
         // Créé par un utilisateur : le dossier lui revient. Créé par le système (portail, vitrine)
         // :
         // il reste à attribuer.
@@ -303,6 +327,7 @@ public class DossierService {
                 (root, query, criteriaBuilder) -> criteriaBuilder.conjunction();
 
         if (caseType != null && !caseType.isBlank()) {
+            requirePlatformForDemoRequests(caseType, TenantContext.getOrgId());
             String type = caseType.trim();
             spec = spec.and((root, query, cb) -> cb.equal(root.get("caseType"), type));
         }
