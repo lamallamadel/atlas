@@ -1,3 +1,7 @@
+# Changelog — kanban-cartes-2026-12-30
+
+- Tableau des dossiers : dans une colonne pleine, les cartes gardent leur taille et la colonne défile. Elles se tassaient jusqu'à n'être plus qu'un trait. Parcours 46.
+
 # Changelog — modeles-whatsapp-2026-12-30
 
 **Le module des modèles WhatsApp est refait, de la base à l'écran.**
