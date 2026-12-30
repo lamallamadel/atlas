@@ -386,3 +386,6 @@
     }
   </div>
 </div>
+
+<!-- Assistant du portail (lot 1, sans IA) : coupé tant que le serveur ne l'ouvre pas. -->
+<app-portal-assistant [listing]="listing" [canBookOnline]="canBookOnline" (visitRequested)="openLeadModal('visite')"></app-portal-assistant>

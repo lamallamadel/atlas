@@ -234,6 +234,10 @@ class RateLimitFilterTest {
     @Test
     void formsListCoversThePublicWriteEndpoints() {
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/leads")).isTrue();
+        assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/assistant/handoff"))
+                .isTrue();
+        assertThat(RateLimitFilter.isPortalForm("GET", "/api/v1/portal/assistant/config"))
+                .isFalse();
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/annonces/5/reports"))
                 .isTrue();
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/annonces/5/visits"))

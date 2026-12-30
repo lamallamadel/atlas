@@ -12,6 +12,8 @@ export interface Listing {
   price: number;
   city: string;
   zone: string;
+  /** Quartier publié ; jamais l'adresse (l'assistant du portail n'en donne pas d'autre). */
+  district?: string | null;
   surface: number;
   /** Nombre de pièces connu ; null si l'annonce ne le dit pas (jamais « 0 pièces »). */
   pieces: number | null;
@@ -113,6 +115,8 @@ export interface FilterState {
   quartier?: string;
   /** Équipements exigés (codes) : l'annonce doit tous les déclarer. */
   equipements?: string[];
+  /** Clé publique d'une agence : ses seules annonces (assistant sur le domaine de l'agence). */
+  agence?: string;
 }
 
 /** Critères d'une alerte WhatsApp du portail (côté serveur). */
@@ -338,6 +342,7 @@ export class PortailService {
       price: annonce.price || 0,
       city: annonce.city || '',
       zone: annonce.address || '',
+      district: typeof annonce.meta?.district === 'string' && annonce.meta.district.trim() ? annonce.meta.district.trim() : null,
       surface: annonce.surface || 0,
       category: annonce.category || '',
       desc: annonce.description || '',
@@ -390,6 +395,7 @@ export class PortailService {
     if (state.surfMax != null) params = params.set('surfaceMax', String(state.surfMax));
     if (state.pieces) params = params.set('rooms', String(state.pieces));
     if (state.equipements?.length) params = params.set('features', state.equipements.join(','));
+    if (state.agence) params = params.set('agency', state.agence);
     params = params.set('sort', PortailService.SORTS[state.sort] ?? 'id,desc');
 
     return this.http.get<any>('/api/v1/portal/annonces', { params }).pipe(

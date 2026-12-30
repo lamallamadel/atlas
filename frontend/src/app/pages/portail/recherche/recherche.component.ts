@@ -5,6 +5,7 @@ import { TranslatePipe } from '../../../i18n/t.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PortailService, Listing, FilterState, PortalFacets, AlertCriteria, alertCriteriaFrom } from '../../../services/portail.service';
 import { PortalAlertPanelComponent } from '../alertes/portal-alert-panel.component';
+import { PortalAssistantComponent } from '../assistant/portal-assistant.component';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { 
@@ -29,6 +30,7 @@ import {
       DsSelectComponent,
       DsBadgeComponent,
       PortalAlertPanelComponent,
+      PortalAssistantComponent,
       TranslatePipe
     ]
 })
