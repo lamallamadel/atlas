@@ -13,7 +13,9 @@ ALTER TABLE whatsapp_template ADD COLUMN draft ${json_type};
 ALTER TABLE whatsapp_template ADD COLUMN submitted_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE whatsapp_template ADD COLUMN checked_at TIMESTAMP WITH TIME ZONE;
 
-UPDATE whatsapp_template SET title = SUBSTRING(COALESCE(NULLIF(TRIM(description), ''), name), 1, 120);
+-- « (arabe) » : la langue a sa colonne, les deux versions d'un modèle portent le même titre.
+UPDATE whatsapp_template SET title =
+    SUBSTRING(REPLACE(COALESCE(NULLIF(TRIM(description), ''), name), ' (arabe)', ''), 1, 120);
 ALTER TABLE whatsapp_template ALTER COLUMN title SET NOT NULL;
 UPDATE whatsapp_template SET source = 'ATLAS' WHERE name IN
     ('lead_acknowledgement', 'visit_booking_confirmation', 'closing_condition_reminder', 'atlas_ia_page',

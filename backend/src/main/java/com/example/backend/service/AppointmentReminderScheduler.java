@@ -235,7 +235,6 @@ public class AppointmentReminderScheduler {
 
             Long dossierId = appointment.getDossier().getId();
             List<String> channels = getReminderChannels(appointment);
-            String templateCode = getTemplateCode(appointment);
 
             Map<String, String> templateVariables = buildTemplateVariables(appointment);
 
@@ -277,6 +276,7 @@ public class AppointmentReminderScheduler {
                         dossierLocale = "fr_FR";
                     }
 
+                    String templateCode = templateCode(appointment, channel);
                     Map<String, Object> payload =
                             reminderPayload(appointment, channel, templateVariables);
                     if (payload == null) {
@@ -374,6 +374,13 @@ public class AppointmentReminderScheduler {
             return new ArrayList<>(DEFAULT_CHANNELS);
         }
         return new ArrayList<>(channels);
+    }
+
+    /** Par WhatsApp, un seul modèle de rappel : celui dont l'approbation est vérifiée. */
+    private String templateCode(AppointmentEntity appointment, MessageChannel channel) {
+        return channel == MessageChannel.WHATSAPP
+                ? DEFAULT_TEMPLATE_CODE
+                : getTemplateCode(appointment);
     }
 
     private String getTemplateCode(AppointmentEntity appointment) {
@@ -671,8 +678,7 @@ public class AppointmentReminderScheduler {
 
         Long dossierId = appointment.getDossier().getId();
         List<String> channels = getReminderChannels(appointment);
-        String templateCode = getTemplateCode(appointment);
-        
+
         Map<String, String> templateVariables = buildTemplateVariables(appointment);
         templateVariables.put("urgency", "urgent");
 
@@ -703,6 +709,7 @@ public class AppointmentReminderScheduler {
             }
 
             try {
+                String templateCode = templateCode(appointment, channel);
                 Map<String, Object> payload =
                         reminderPayload(appointment, channel, templateVariables);
                 if (payload == null) {

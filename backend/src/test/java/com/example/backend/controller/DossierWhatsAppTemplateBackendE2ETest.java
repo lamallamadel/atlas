@@ -280,6 +280,24 @@ class DossierWhatsAppTemplateBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void avis_dont_le_texte_ne_cite_plus_la_visite_en_exige_toujours_une() throws Exception {
+        WhatsAppTemplate t = approved(FEEDBACK, "fr");
+        t.setComponents(List.of(Map.of("type", "BODY", "text", "Votre avis nous intéresse.")));
+        t.setVariables(List.of());
+        templates.save(t);
+        consent(ConsentementType.TRANSACTIONNEL, false);
+        send(FEEDBACK, "fr", null).andExpect(status().isConflict());
+
+        AnnonceDossierMatch m = match();
+        Long visit = visit(AppointmentStatus.COMPLETED, 3).getId();
+        m.setVisitAppointmentId(visit);
+        matches.save(m);
+        send(FEEDBACK, "fr", null).andExpect(status().isAccepted());
+        assertThat(sent().get(0).getIdempotencyKey()).isEqualTo("tpl-visit-feedback-" + visit);
+        send(FEEDBACK, "fr", null).andExpect(status().isConflict());
+    }
+
+    @Test
     void relance_refusee_tant_que_le_client_n_a_pas_confirme_lui_meme() throws Exception {
         approved(FOLLOW_UP, "fr");
         send(FOLLOW_UP, "fr", null).andExpect(status().isConflict());

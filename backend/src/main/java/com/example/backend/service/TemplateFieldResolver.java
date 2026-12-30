@@ -75,13 +75,20 @@ public class TemplateFieldResolver {
 
     /**
      * @param annonceId bien choisi pour ce client ; sans lui, c'est l'annonce du dossier
+     * @param aboutLastVisit le message demande un avis : une visite faite est exigée, même si le
+     *     texte de l'agence n'en cite plus rien
      */
     public Resolved resolve(
-            Dossier d, List<TemplateField> fields, String language, Long annonceId) {
+            Dossier d,
+            List<TemplateField> fields,
+            String language,
+            Long annonceId,
+            boolean aboutLastVisit) {
         Context c = new Context(d, "ar".equals(language), annonceId);
         List<String> values = new ArrayList<>();
-        String missing = null;
-        for (TemplateField f : fields) {
+        String missing =
+                aboutLastVisit ? c.value(TemplateField.LAST_VISIT_PROPERTY).missing() : null;
+        for (TemplateField f : missing == null ? fields : List.<TemplateField>of()) {
             Found v = c.value(f);
             if (v.value() == null) {
                 missing = v.missing();

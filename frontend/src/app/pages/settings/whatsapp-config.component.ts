@@ -108,7 +108,7 @@ export function tokenError(value: string, required: boolean): string | null {
             <div class="wa-field">
               <ds-input label="Identifiant du compte WhatsApp Business" name="businessAccountId" [(ngModel)]="form.businessAccountId"
                 (ngModelChange)="touch()" [error]="errors().businessAccountId" [spellcheck]="false" autocomplete="off"></ds-input>
-              <p class="wa-hint">Même page ; facultatif.</p>
+              <p class="wa-hint">Même page. Nécessaire pour envoyer vos modèles à Meta.</p>
             </div>
             <div class="wa-field">
               <ds-input label="Jeton d’accès permanent" name="accessToken" type="password" [(ngModel)]="form.accessToken"

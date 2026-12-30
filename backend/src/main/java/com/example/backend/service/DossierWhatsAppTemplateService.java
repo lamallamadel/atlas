@@ -268,7 +268,12 @@ public class DossierWhatsAppTemplateService {
     private Prepared prepare(Dossier dossier, Candidate c, Long annonceId) {
         boolean proposal = WhatsAppTemplateCatalog.PROPERTY.equals(c.name());
         TemplateFieldResolver.Resolved found =
-                resolver.resolve(dossier, c.text().fields(), c.language(), annonceId);
+                resolver.resolve(
+                        dossier,
+                        c.text().fields(),
+                        c.language(),
+                        annonceId,
+                        WhatsAppTemplateCatalog.VISIT_FEEDBACK.equals(c.name()));
         String missing =
                 proposal && found.match() == null
                         ? "Choisissez d'abord un bien pour ce client."

@@ -89,6 +89,8 @@ class AppointmentReminderIntegrationTest {
         appointment.setLocation("Appartement Paris 15e");
         appointment.setAssignedTo("Agent Test");
         appointment.setReminderSent(false);
+        // Un autre code sur le rendez-vous ne change pas le modèle WhatsApp, seul vérifié.
+        appointment.setTemplateCode("un_autre_rappel");
         appointmentRepository.save(appointment);
 
         // Act

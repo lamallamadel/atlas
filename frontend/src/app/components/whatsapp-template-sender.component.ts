@@ -32,7 +32,8 @@ interface Choice { name: string; title: string; versions: WhatsAppTemplateOption
     } @else {
       @if (!anyReady()) {
         <p class="ts-empty" data-testid="wa-template-none">
-          {{ choices().length ? 'Aucun modèle ne peut partir pour l’instant : choisissez-en un pour voir ce qui manque.' : 'L’agence n’a pas encore de modèle.' }}
+          {{ choices().length > 1 ? 'Aucun modèle ne peut partir pour l’instant : choisissez-en un pour voir ce qui manque.'
+            : choices().length ? 'Ce modèle ne peut pas partir pour l’instant.' : 'L’agence n’a pas encore de modèle.' }}
           @if (manager()) {
             <a routerLink="/pro/parametres/modeles-whatsapp" (click)="leave.emit()">Ouvrir les modèles WhatsApp</a>
           } @else if (!choices().length) {
@@ -40,7 +41,7 @@ interface Choice { name: string; title: string; versions: WhatsAppTemplateOption
           }
         </p>
       }
-      @if (choices().length > 1) {
+      @if (choices().length > 1 || (choices().length && !names().length)) {
         @for (g of groups(); track g.label) {
           <fieldset class="ts-group">
             <legend>{{ g.label }}</legend>
@@ -89,7 +90,7 @@ interface Choice { name: string; title: string; versions: WhatsAppTemplateOption
     .ts-choice--on, .ts-choice--on:hover { background: var(--ds-marine-hl); }
     .ts-choice--on .ts-muted { color: var(--ds-text); }
     .ts-choice:focus-within { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
-    .ts-choice input { margin: 3px 0 0; accent-color: var(--ds-marine); }
+    .ts-choice input { flex: 0 0 auto; width: 16px; height: 16px; min-width: 0; min-height: 0; margin: 3px 0 0; accent-color: var(--ds-marine); }
     .ts-choice__main { display: flex; flex-direction: column; min-width: 0; }
     .ts-choice--off strong { font-weight: 500; }
     .ts-blockers {
