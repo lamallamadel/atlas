@@ -423,21 +423,6 @@ export class WhatsappMessagingUiComponent implements OnInit, OnDestroy, AfterVie
     this.swipedMessageId = null;
   }
 
-  retryMessage(message: MessageResponse, event?: Event): void {
-    if (event) event.stopPropagation();
-    this.messageApiService.retry(message.id).subscribe({
-      next: (updatedMessage) => {
-        const index = this.messages.findIndex(m => m.id === message.id);
-        if (index !== -1) this.messages[index] = updatedMessage;
-        this.toastService.info('Message en cours de renvoi...');
-      },
-      error: (err) => {
-        this.toastService.error(err.error?.message || 'Échec du renvoi');
-        console.error('Error retrying message:', err);
-      }
-    });
-  }
-
   copyMessage(message: MessageResponse, event?: Event): void {
     if (event) event.stopPropagation();
     navigator.clipboard.writeText(message.content);

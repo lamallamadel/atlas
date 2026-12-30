@@ -24,6 +24,7 @@ export interface ActivityResponse {
   createdAt: string;
   createdBy: string;
   createdByName?: string;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface ActivityCreateRequest {

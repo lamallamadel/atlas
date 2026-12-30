@@ -24,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ActivityService {
 
+    /** {@code metadata.kind} d'une demande écrite par le client lui-même. */
+    public static final String CLIENT_REQUEST = "CLIENT_REQUEST";
+
     private final ActivityRepository activityRepository;
     private final DossierRepository dossierRepository;
     private final ActivityMapper activityMapper;
@@ -230,6 +233,8 @@ public class ActivityService {
                             + " activité.");
         }
 
+        refuseClientWords(activity);
+
         if (request.getContent() != null) {
             activity.setContent(request.getContent());
         }
@@ -248,6 +253,16 @@ public class ActivityService {
         response.setCreatedByName(
                 authorName(updated, userService.getUserDisplayName(updated.getCreatedBy())));
         return response;
+    }
+
+    /** Écrit du client (demande reçue du portail) : personne ne le réécrit ni ne l'efface. */
+    private static void refuseClientWords(ActivityEntity activity) {
+        if (activity.getMetadata() != null
+                && CLIENT_REQUEST.equals(activity.getMetadata().get("kind"))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "CLIENT_WORDS: la demande du client ne se modifie pas et ne s'efface pas.");
+        }
     }
 
     @Transactional
@@ -281,6 +296,7 @@ public class ActivityService {
                             + " activité.");
         }
 
+        refuseClientWords(activity);
         activityRepository.delete(activity);
     }
 

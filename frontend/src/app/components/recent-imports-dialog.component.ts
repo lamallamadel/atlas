@@ -116,7 +116,8 @@ export class RecentImportsDialogComponent {
         this.busy.set(null);
         this.changed = true;
         this.notes.update(n => ({ ...n, [i.id]: c.kept }));
-        this.imports.update(list => list.map(x => x.id === i.id ? { ...x, cancelledAt: new Date().toISOString() } : x));
+        // Relue : l'heure d'annulation est celle du serveur, pas celle de l'ordinateur.
+        this.load();
         const parts = [
           c.contacts ? `${c.contacts} contact(s) archivé(s)` : '',
           c.dossiers ? `${c.dossiers} dossier(s) archivé(s)` : '',

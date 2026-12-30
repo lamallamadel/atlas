@@ -685,11 +685,17 @@ public class MandateMarketplaceService {
         return r;
     }
 
-    String requireVerifiedAgency() {
+    /** Agence de l'appel, vérifiée ou non. */
+    String requireAgency() {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Organisation inconnue");
         }
+        return orgId;
+    }
+
+    String requireVerifiedAgency() {
+        String orgId = requireAgency();
         if (!agencies.isVerified(orgId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,

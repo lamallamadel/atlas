@@ -5,14 +5,17 @@
 
   @if (verification(); as v) {
     <app-agency-verification-panel [verification]="v" (changed)="verification.set($event)"></app-agency-verification-panel>
-  } @else if (blocked(); as reason) {
+  }
+  @if (mandatesOnly() ? null : blocked(); as reason) {
     <ds-card [pad]="true" elevation="xs"><ds-empty-state icon="lock" [title]="reason.title" [description]="reason.text"></ds-empty-state></ds-card>
   } @else if (failed()) {
     <div class="mp-failed" role="alert"><p>La bourse n’a pas pu être chargée.</p><ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button></div>
   } @else if (loading()) {
     <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
-  } @else {
-    @if (incomplete()) {
+  } @else if (!verification() || mandatesOnly()) {
+    @if (mandatesOnly()) {
+      <p class="mp-hint" role="status"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>Vos mandats en cours restent ouverts. La bourse et les nouvelles propositions reviennent dès que votre agence est vérifiée.</span></p>
+    } @else if (incomplete()) {
       <p class="mp-hint" role="status"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>Complétez le profil et les zones de votre agence : c’est ce qui vous fait apparaître aux propriétaires.</span></p>
     }
     <div class="mp-tabs"><ds-tabs [tabs]="tabs()" [activeTab]="tab()" label="Parties de la bourse" (tabChange)="selectTab($any($event))"></ds-tabs></div>

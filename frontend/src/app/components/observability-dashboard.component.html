@@ -128,7 +128,7 @@
           @for (channel of channelNames; track channel) {
             <div class="obs-summary">
               <div class="obs-summary__value">{{ getQueueDepth(channel) }}</div>
-              <div class="obs-summary__label">{{ channel }}</div>
+              <div class="obs-summary__label">{{ channelName(channel) }}</div>
             </div>
           }
         </div>
@@ -186,11 +186,11 @@
             <canvas id="errorCodeChart"></canvas>
           </div>
           <div class="obs-error-codes">
-            <h3 class="obs-error-codes__title">Codes d'erreur</h3>
+            <h3 class="obs-error-codes__title">Causes d’échec</h3>
             <ul class="obs-error-codes__list">
               @for (code of metrics.failureMetrics.failuresByErrorCode | keyvalue; track code) {
                 <li class="obs-error-codes__item">
-                  <span class="obs-error-codes__code">{{ code.key }}</span>
+                  <span class="obs-error-codes__code">{{ failureLabel($any(code.key)) }}</span>
                   <ds-badge status="warning" size="sm">{{ code.value }} occ.</ds-badge>
                 </li>
               }
@@ -233,7 +233,7 @@
                  [class.obs-summary--danger]="getDlqStatus(channel) === 'critical'"
                  [class.obs-summary--success]="getDlqStatus(channel) === 'normal'">
               <div class="obs-summary__value">{{ getDlqSize(channel) }}</div>
-              <div class="obs-summary__label">{{ channel }}</div>
+              <div class="obs-summary__label">{{ channelName(channel) }}</div>
             </div>
           }
         </div>
@@ -268,7 +268,7 @@
                      [class.obs-quota--warning]="getQuotaUsage(channel)?.usagePercentage >= 75 && getQuotaUsage(channel)?.usagePercentage < 90"
                      [class.obs-quota--critical]="getQuotaUsage(channel)?.usagePercentage >= 90">
               <header class="obs-quota__head">
-                <span class="obs-quota__channel">{{ channel }}</span>
+                <span class="obs-quota__channel">{{ channelName(channel) }}</span>
                 <span class="obs-quota__pct">
                   {{ getQuotaUsage(channel)?.usagePercentage | number:'1.0-0' }}%
                 </span>

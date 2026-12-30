@@ -264,7 +264,25 @@ describe('MarketplaceComponent', () => {
     TestBed.resetTestingModule();
     api.settings.mockReturnValue(of({ verified: false, zones: [] }));
     api.verification.mockReturnValue(throwError(() => new Error('500')));
+    api.mandates.mockReturnValue(of([]));
     await start();
     expect(text()).toContain('pas encore vérifiée');
+  });
+
+  it('an agency that lost its verification keeps its mandates, without the market', async () => {
+    api.settings.mockReturnValue(of({ verified: false, zones: [] }));
+    api.verification.mockReturnValue(throwError(() => new Error('500')));
+    await start({ onglet: 'bourse' });
+    expect(text()).toContain('Vos mandats en cours restent ouverts');
+    expect(text()).toContain('Karima Saidi');
+    expect(text()).not.toContain('Demandes directes');
+    expect(api.market).not.toHaveBeenCalled();
+  });
+
+  it('shows the kind of property in words, never its code', async () => {
+    api.market.mockReturnValue(of([request(7, { propertyType: 'APARTMENT' })]));
+    await start();
+    expect(text()).toContain('Appartement à vendre');
+    expect(text()).not.toContain('APARTMENT');
   });
 });

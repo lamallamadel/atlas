@@ -333,9 +333,9 @@ describe('ObservabilityDashboardComponent', () => {
 
     expect(configs[0].data.labels).toEqual(['2024-01-01', '2024-01-02']);
     expect(configs[0].data.datasets.map(d => [d.label, d.data])).toEqual([
-      ['INVALID_NUMBER', [1, 0]],
-      ['TIMEOUT', [0, 1]],
-      ['REJECTED', [0, 1]]]);
+      ['Numéro non valable', [1, 0]],
+      ['Fournisseur sans réponse', [0, 1]],
+      ['Refusé par le fournisseur', [0, 1]]]);
   });
 
   it('should format date correctly', () => {

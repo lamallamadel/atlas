@@ -120,4 +120,30 @@ describe('KeyboardShortcutService', () => {
     }
     expect(seen).toBe(1);
   });
+
+  it('applique les réglages gardés : touche choisie et désactivation', () => {
+    const press = (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent('keydown', init);
+      Object.defineProperty(e, 'target', { value: document.body });
+      return service.handleKeyDown(e);
+    };
+    // Le navigateur envoie « k » en minuscule avec Ctrl.
+    expect(press({ key: 'k', ctrlKey: true })).toBe(true);
+    service.applySettings({ commandPaletteShortcut: 'Ctrl+p', navigateDossiersShortcut: 'g+a' });
+    expect(press({ key: 'k', ctrlKey: true })).toBe(false);
+    expect(press({ key: 'p', ctrlKey: true })).toBe(true);
+    // Touche déjà prise par les annonces : rien ne change.
+    expect(service.getAllShortcuts().filter(s => s.key === 'g+a')).toHaveLength(1);
+    expect(service.getAllShortcuts().some(s => s.key === 'g+d')).toBe(true);
+
+    service.applySettings({ keyboardShortcutsEnabled: false });
+    expect(press({ key: 'p', ctrlKey: true })).toBe(false);
+
+    // Paramètres par défaut restaurés : le serveur ne renvoie plus rien pour les raccourcis.
+    service.applySettings({ navigateAnnouncesShortcut: 'g+x' });
+    service.applySettings({ navigateAnnouncesShortcut: 'g+x', navigateDossiersShortcut: 'g+a' });
+    service.applySettings({});
+    expect(press({ key: 'k', ctrlKey: true })).toBe(true);
+    expect(service.getAllShortcuts().filter(s => ['g+a', 'g+d', 'g+x'].includes(s.key)).map(s => s.key).sort()).toEqual(['g+a', 'g+d']);
+  });
 });

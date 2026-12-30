@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { PAGE_LOADER, agencySheetUrl, clearSupport, supportSession } from '../services/support-access';
 import { NotificationService } from '../services/notification.service';
+import { serverText } from '../utils/server-text';
 import { DsToastService } from '../design-system/primitives/ds-toast/ds-toast.service';
 
 interface ProblemDetail {
@@ -167,13 +168,13 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
       }
 
       case 400: {
-        const badRequestMessage = problemDetail?.detail || 'Certaines informations ne sont pas valides. Vérifiez les champs signalés et réessayez.';
+        const badRequestMessage = serverText(problemDetail?.detail, 'Certaines informations ne sont pas valides. Vérifiez les champs signalés et réessayez.');
         this.notificationService.error(badRequestMessage, 'Fermer', undefined, false);
         break;
       }
 
       case 404: {
-        const notFoundMessage = problemDetail?.detail || 'Cet élément n’existe plus ou a été déplacé. Actualisez la page.';
+        const notFoundMessage = serverText(problemDetail?.detail, 'Cet élément n’existe plus ou a été déplacé. Actualisez la page.');
         this.notificationService.error(notFoundMessage, 'Fermer', undefined, false);
         break;
       }
@@ -183,7 +184,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
         // ne sert à rien, il faut recharger la dernière version.
         if (problemDetail?.detail) {
           this.notificationService.warning(
-            problemDetail.detail,
+            serverText(problemDetail.detail, 'Cette action n’est plus possible. Actualisez la page.'),
             'Réessayer',
             () => this.retryRequest(originalRequest, correlationId),
             false
@@ -200,7 +201,7 @@ export class CorrelationIdInterceptor implements HttpInterceptor {
       }
 
       case 500: {
-        const serverErrorMessage = problemDetail?.detail || SERVER_ERROR;
+        const serverErrorMessage = serverText(problemDetail?.detail, SERVER_ERROR);
         this.notificationService.error(
           serverErrorMessage,
           'Réessayer',

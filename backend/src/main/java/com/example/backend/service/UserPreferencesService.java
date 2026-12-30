@@ -130,7 +130,7 @@ public class UserPreferencesService {
             },
             "density": {
               "type": "string",
-              "enum": ["compact", "comfortable", "spacious"]
+              "enum": ["compact", "normal", "comfortable", "spacious"]
             }
           },
           "additionalProperties": true
@@ -189,7 +189,7 @@ public class UserPreferencesService {
             },
             "dateFormat": {
               "type": "string",
-              "enum": ["dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd"]
+              "enum": ["dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "d MMMM yyyy"]
             },
             "timeFormat": {
               "type": "string",
@@ -218,15 +218,21 @@ public class UserPreferencesService {
           "type": "object",
           "patternProperties": {
             "^[a-zA-Z0-9_]+$": {
-              "type": "object",
-              "properties": {
-                "keys": {
-                  "type": "array",
-                  "items": { "type": "string" }
-                },
-                "enabled": { "type": "boolean" }
-              },
-              "required": ["keys"]
+              "anyOf": [
+                { "type": "boolean" },
+                { "type": "string", "maxLength": 40 },
+                {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "enabled": { "type": "boolean" }
+                  },
+                  "required": ["keys"]
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -268,6 +274,7 @@ public class UserPreferencesService {
         validateCategory(category);
         validatePreferences(category, preferences);
 
+        userPreferencesRepository.lockByUserIdAndOrgId(userId, TenantContext.getOrgId());
         UserPreferencesEntity entity = ownRow(userId);
         Map<String, Object> all = new HashMap<>();
         if (entity.getPreferences() != null) {
@@ -516,9 +523,9 @@ public class UserPreferencesService {
         formats.put("locale", "fr");
         formats.put("dateFormat", "dd/MM/yyyy");
         formats.put("timeFormat", "HH:mm");
-        formats.put("timezone", "Europe/Paris");
-        formats.put("currency", "EUR");
-        formats.put("numberFormat", "1 234,56");
+        formats.put("timezone", "Africa/Casablanca");
+        formats.put("currency", "MAD");
+        formats.put("numberFormat", "fr-FR");
         defaults.put(CATEGORY_FORMATS, formats);
 
         Map<String, Object> shortcuts = new HashMap<>();

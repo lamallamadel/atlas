@@ -93,6 +93,8 @@ describe('CommandPaletteComponent', () => {
 
     await new Promise<void>((resolve) => setTimeout(resolve, 150));
     expect(component.commandInput()).toBeDefined();
+    // Ouverte sans rien taper : les pages et actions sont déjà là.
+    expect(component.filteredItems.length).toBeGreaterThan(0);
   });
 
   it('should filter commands based on search query', async () => {

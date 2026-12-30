@@ -5,6 +5,7 @@ export interface ActivityLike {
   type: string;
   content?: string | null;
   createdAt: string;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface ActivityView {
@@ -63,14 +64,14 @@ const FAILURES: Record<string, string> = {
   MEDIA_UNAVAILABLE: 'La pièce jointe n’est plus disponible.',
   ORG_SUSPENDED: 'Les envois de l’agence sont suspendus.',
 };
-const failure = (code: string) => FAILURES[code.trim()] ?? 'Le message n’est pas parti : réessayez ou appelez le client.';
+export const failureText = (code: string) => FAILURES[code.trim()] ?? 'Le message n’est pas parti : réessayez ou appelez le client.';
 
 /** Textes écrits en anglais par le serveur : [forme reconnue, titre (facultatif), détail]. */
 const RULES: [RegExp, (m: RegExpMatchArray) => { title?: string; text: string }][] = [
   [/^Status changed from null to/, () => ({ title: 'Dossier créé', text: '' })],
   [/^Status changed from (\w+) to (\w+)(?:: ([\s\S]+))?$/, m => ({ title: `Étape : ${status(m[1])} → ${status(m[2])}`, text: m[3] ?? '' })],
   [/^Outbound (\w+) message sent to (.+)$/, m => ({ title: `Message ${channel(m[1])} envoyé`, text: `À ${m[2]}` })],
-  [/^Outbound (\w+) message failed: (.+)$/, m => ({ title: `Message ${channel(m[1])} non envoyé`, text: failure(m[2]) })],
+  [/^Outbound (\w+) message failed: (.+)$/, m => ({ title: `Message ${channel(m[1])} non envoyé`, text: failureText(m[2]) })],
   [/^Appointment scheduled for (\S+)(?: at ([\s\S]+))?$/, m => ({ text: `${dateFr(m[1])}${m[2] ? `, ${m[2]}` : ''}` })],
   [/^Appointment completed at ([\s\S]+)$/, m => ({ text: m[1] === 'location not specified' ? '' : m[1] })],
   [/^Reminder strategy changed to (\w+)$/, () => ({ title: 'Rappels du rendez-vous modifiés', text: '' })],
@@ -81,10 +82,28 @@ const RULES: [RegExp, (m: RegExpMatchArray) => { title?: string; text: string }]
   [/^Consent \w+ for (\w+) via (\w+)/, m => ({ text: `${channel(m[2]).replace(/^./, c => c.toUpperCase())}, ${PURPOSE[m[1]] ?? m[1]}` })],
 ];
 
+/** Écrit par le client dans le formulaire du site : ne se modifie pas et ne s'efface pas. */
+export const isClientRequest = (a: Pick<ActivityLike, 'metadata'>): boolean => a.metadata?.['kind'] === 'CLIENT_REQUEST';
+
+/** Causes d'échec en quelques mots, pour un tableau ou une légende. */
+const FAILURE_LABEL: Record<string, string> = {
+  CONFIG_ERROR: 'Canal non relié', NO_PROVIDER: 'Canal non relié', INVALID_PROVIDER: 'Canal non relié',
+  PROVIDER_DISABLED: 'Canal désactivé', AUTH_FAILED: 'Identifiants refusés', INVALID_EMAIL: 'Adresse non valable',
+  INVALID_RECIPIENT: 'Destinataire non valable', MESSAGE_QUOTA_EXCEEDED: 'Quota atteint', QUOTA_EXCEEDED: 'Quota atteint',
+  RATE_LIMIT: 'Trop d’envois', SESSION_EXPIRED: 'Fenêtre de 24 h passée', MEDIA_UNAVAILABLE: 'Pièce jointe perdue',
+  ORG_SUSPENDED: 'Envois suspendus', INVALID_NUMBER: 'Numéro non valable', TIMEOUT: 'Fournisseur sans réponse', REJECTED: 'Refusé par le fournisseur',
+  RELAY_DENIED: 'Refusé par le fournisseur', AWS_THROTTLING: 'Trop d’envois',
+};
+/** Un code inconnu reste cité : deux causes différentes ne doivent pas se confondre. */
+export const failureLabel = (code: string): string => FAILURE_LABEL[code] ?? `Autre échec (${code})`;
+const CHANNEL_NAME: Record<string, string> = { ...CHANNEL, EMAIL: 'E-mail', PHONE: 'Téléphone', CHAT: 'Espace client', IN_APP: 'Alertes dans Atlas' };
+export const channelName = (code: string): string => CHANNEL_NAME[code] ?? code;
+
 /** Ce qu'on lit dans la chronologie : jamais un code ni une phrase en anglais. */
 export function activityView(a: ActivityLike): ActivityView {
   const category = CATEGORY[a.type] ?? (a.type.startsWith('APPOINTMENT') ? 'visit' : 'step');
   const view: ActivityView = { category, title: TITLE[a.type] ?? 'Événement', text: a.content ?? '', icon: ICON[category] };
+  if (isClientRequest(a)) return { ...view, category: 'msg', icon: ICON.msg, title: 'Demande du client' };
   for (const [pattern, read] of a.type === 'NOTE' ? [] : RULES) {
     const m = view.text.match(pattern);
     if (m) return { ...view, ...read(m) };

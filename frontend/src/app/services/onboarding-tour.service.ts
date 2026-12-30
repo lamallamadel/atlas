@@ -44,6 +44,9 @@ export class OnboardingTourService {
   private tourProgress: TourProgress = {};
   private tourStartTime: number | null = null;
   private syncInProgress = false;
+  private syncAgain = false;
+  /** Membre dont la progression gardée sur le serveur a été lue. */
+  private knownFor: string | null = null;
   private shepherdLoaded = false;
   private shepherdModule: any = null;
 
@@ -55,7 +58,7 @@ export class OnboardingTourService {
   ) {
     this.loadProgress();
     this.setupRouteListener();
-    this.syncWithBackend();
+    this.loadProgressFromBackend();
   }
 
   private loadProgress(): void {
@@ -73,7 +76,8 @@ export class OnboardingTourService {
   private saveProgress(): void {
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.tourProgress));
-      this.syncWithBackend();
+      // Jamais avant d'avoir lu le serveur : on y effacerait les visites déjà vues ailleurs.
+      this.loadProgressFromBackend(() => this.syncWithBackend());
     } catch (error) {
       console.error('Failed to save tour progress:', error);
     }
@@ -81,7 +85,11 @@ export class OnboardingTourService {
 
   private syncWithBackend(): void {
     // Accès support : lecture seule, la progression reste dans ce navigateur.
-    if (this.syncInProgress || supportSession()) {
+    if (supportSession()) {
+      return;
+    }
+    if (this.syncInProgress) {
+      this.syncAgain = true;
       return;
     }
 
@@ -100,12 +108,24 @@ export class OnboardingTourService {
       )
       .subscribe(() => {
         this.syncInProgress = false;
+        if (this.syncAgain) {
+          this.syncAgain = false;
+          this.syncWithBackend();
+        }
       });
   }
 
-  private loadProgressFromBackend(): void {
+  /**
+   * Lit la progression du serveur, puis appelle `then`. Une visite déjà vue ici ou sur un autre
+   * appareil reste vue ; sans réponse du serveur, `then` n'est pas appelé (pas de visite imposée).
+   */
+  private loadProgressFromBackend(then?: () => void): void {
     const userId = this.getUserId();
-    if (!userId) {
+    if (!userId || supportSession()) {
+      return;
+    }
+    if (this.knownFor === userId) {
+      then?.();
       return;
     }
 
@@ -113,14 +133,19 @@ export class OnboardingTourService {
       .pipe(
         catchError(error => {
           console.warn('Failed to load tour progress from backend:', error);
-          return of({});
+          return of(null);
         })
       )
       .subscribe(progress => {
-        if (progress && Object.keys(progress).length > 0) {
-          this.tourProgress = progress;
-          this.saveProgressLocally();
+        if (!progress) return;
+        this.knownFor = userId;
+        const local = this.tourProgress;
+        this.tourProgress = { ...local, ...progress };
+        for (const id of Object.keys(local)) {
+          if (!this.wasTourSeen(id)) this.tourProgress[id] = local[id];
         }
+        this.saveProgressLocally();
+        then?.();
       });
   }
 
@@ -237,10 +262,16 @@ export class OnboardingTourService {
 
   private checkAutoStartTour(url: string): void {
     if (url === '/dossiers/create' && !this.wasTourSeen('dossier-creation')) {
-      setTimeout(() => this.startDossierCreationTour(), 500);
+      this.autoStart('dossier-creation', () => this.startDossierCreationTour());
     } else if (url.match(/\/dossiers\/\d+/) && !this.wasTourSeen('dossier-detail')) {
-      setTimeout(() => this.startDossierDetailTour(), 500);
+      this.autoStart('dossier-detail', () => this.startDossierDetailTour());
     }
+  }
+
+  private autoStart(tourId: string, start: () => void): void {
+    this.loadProgressFromBackend(() => {
+      if (!this.wasTourSeen(tourId)) setTimeout(() => start(), 500);
+    });
   }
 
   /**
@@ -265,6 +296,7 @@ export class OnboardingTourService {
 
   resetAllTours(): void {
     this.tourProgress = {};
+    this.knownFor = this.getUserId();
     this.saveProgress();
     localStorage.removeItem(this.ANALYTICS_KEY);
   }

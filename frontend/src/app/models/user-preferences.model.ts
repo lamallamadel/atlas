@@ -57,7 +57,7 @@ export interface FormatPreferences {
 }
 
 export interface ShortcutPreferences {
-  [action: string]: string;
+  [setting: string]: string | boolean | undefined;
 }
 
 export interface PreferencesUpdateRequest {
@@ -99,8 +99,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     dateFormat: 'dd/MM/yyyy',
     timeFormat: 'HH:mm',
     numberFormat: 'fr-FR',
-    currency: 'EUR',
-    timezone: 'Europe/Paris',
+    currency: 'MAD',
+    timezone: 'Africa/Casablanca',
     firstDayOfWeek: 1
   },
   shortcuts: {}

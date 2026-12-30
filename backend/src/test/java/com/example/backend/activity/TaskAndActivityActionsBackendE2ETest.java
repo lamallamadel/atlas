@@ -219,4 +219,43 @@ class TaskAndActivityActionsBackendE2ETest extends BaseBackendE2ETest {
         call(delete(url), A, "agent-a", "AGENT", null).andExpect(status().isNoContent());
         assertThat(activities.findById(id)).isEmpty();
     }
+
+    @Test
+    void task_dueDateAndMember_areChanged_thenCleared() throws Exception {
+        Dossier mine = dossier(A);
+        entityManager.clear();
+        Long id =
+                id(
+                        call(
+                                        post("/api/v1/tasks"),
+                                        A,
+                                        "agent-a",
+                                        "AGENT",
+                                        Map.of(
+                                                "dossierId",
+                                                mine.getId(),
+                                                "title",
+                                                "Rappeler",
+                                                "priority",
+                                                "MEDIUM",
+                                                "assignedTo",
+                                                "agent-a",
+                                                "dueDate",
+                                                "2027-01-04T09:00:00"))
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.dueDate").value("2027-01-04T09:00:00")));
+        String url = "/api/v1/tasks/" + id;
+
+        // Une valeur absente ne change rien.
+        call(put(url), A, "agent-a", "AGENT", Map.of("title", "Rappeler lundi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDate").value("2027-01-04T09:00:00"))
+                .andExpect(jsonPath("$.assignedTo").value("agent-a"));
+        call(put(url), A, "agent-a", "AGENT", Map.of("clearDueDate", true, "assignedTo", ""))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(tasks.findById(id).orElseThrow().getDueDate()).isNull();
+        assertThat(tasks.findById(id).orElseThrow().getAssignedTo()).isNull();
+    }
 }

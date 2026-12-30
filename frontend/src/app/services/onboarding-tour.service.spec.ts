@@ -135,13 +135,35 @@ describe('OnboardingTourService', () => {
       expect(service.wasTourSeen('dossier-creation')).toBe(true);
     });
 
-    it('n’ouvre pas la visite de la fiche dossier si elle a été passée', () => {
+    const signIn = () => {
+      const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '');
+      localStorage.setItem('auth_token', `x.${b64({ sub: 'agent-9', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`);
+    };
+    const URL_9 = '/api/v1/user-preferences/agent-9/tour-progress';
+
+    it('n’ouvre pas une visite déjà passée sur un autre appareil, et n’efface rien sur le serveur', () => {
       vi.useFakeTimers();
+      signIn();
+      const http = TestBed.inject(HttpTestingController);
       const start = vi.spyOn(service, 'startDossierDetailTour').mockResolvedValue();
-      (service as any).tourProgress['dossier-detail'] = { completed: false, skipped: true };
       (service as any).checkAutoStartTour('/pro/dossiers/12');
       vi.advanceTimersByTime(600);
       expect(start).not.toHaveBeenCalled();
+      http.expectOne({ method: 'GET', url: URL_9 }).flush({ 'dossier-detail': { completed: false, skipped: true } });
+      vi.advanceTimersByTime(600);
+      expect(start).not.toHaveBeenCalled();
+      http.expectNone({ method: 'PUT', url: URL_9 });
+      vi.useRealTimers();
+    });
+
+    it('l’ouvre à un membre qui ne l’a jamais vue, une fois le serveur lu', () => {
+      vi.useFakeTimers();
+      signIn();
+      const start = vi.spyOn(service, 'startDossierDetailTour').mockResolvedValue();
+      (service as any).checkAutoStartTour('/pro/dossiers/12');
+      TestBed.inject(HttpTestingController).expectOne({ method: 'GET', url: URL_9 }).flush({});
+      vi.advanceTimersByTime(600);
+      expect(start).toHaveBeenCalledTimes(1);
       vi.useRealTimers();
     });
   });

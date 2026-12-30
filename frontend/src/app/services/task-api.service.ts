@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
 export enum TaskPriority {
   LOW = 'LOW',
@@ -9,7 +11,7 @@ export enum TaskPriority {
 }
 
 export enum TaskStatus {
-  PENDING = 'PENDING',
+  TODO = 'TODO',
   IN_PROGRESS = 'IN_PROGRESS',
   COMPLETED = 'COMPLETED'
 }
@@ -44,6 +46,8 @@ export interface TaskUpdateRequest {
   description?: string;
   assignedTo?: string;
   dueDate?: string;
+  /** Retire l'échéance (une date absente ne change rien). */
+  clearDueDate?: boolean;
   priority?: TaskPriority;
   status?: TaskStatus;
 }
@@ -86,12 +90,6 @@ export interface Page<T> {
   first: boolean;
   numberOfElements: number;
   empty: boolean;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
 }
 
 @Injectable({
@@ -138,11 +136,16 @@ export class TaskApiService {
   }
 
   create(request: TaskCreateRequest): Observable<TaskResponse> {
-    return this.http.post<TaskResponse>(this.apiUrl, request);
+    return this.http.post<TaskResponse>(this.apiUrl, request, this.shownByTheForm());
   }
 
   update(id: number, request: TaskUpdateRequest): Observable<TaskResponse> {
-    return this.http.patch<TaskResponse>(`${this.apiUrl}/${id}`, request);
+    return this.http.put<TaskResponse>(`${this.apiUrl}/${id}`, request, this.shownByTheForm());
+  }
+
+  /** Le formulaire dit lui-même pourquoi la tâche est refusée. */
+  private shownByTheForm() {
+    return { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
   }
 
   delete(id: number): Observable<void> {
@@ -155,9 +158,5 @@ export class TaskApiService {
 
   uncomplete(id: number): Observable<TaskResponse> {
     return this.http.post<TaskResponse>(`${this.apiUrl}/${id}/reopen`, {});
-  }
-
-  getUsers(): Observable<User[]> {
-    return this.http.get<User[]>('/api/v1/users');
   }
 }

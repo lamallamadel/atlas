@@ -225,7 +225,11 @@ public class PublicApiLeadService {
         note(
                 saved,
                 keyName,
-                (announce ? "Lead reçu par l'API" : "Lead saisi") + " (source : " + source + ")",
+                (announce ? "Lead reçu par l'API" : "Lead saisi")
+                        + " (source : "
+                        + source
+                        + ")"
+                        + (message == null ? "" : "\n" + message),
                 Map.of("event", "LEAD_CREATED", "source", source));
         recordConsent(saved.getId(), phone, email, consent, keyName);
         if (announce) {

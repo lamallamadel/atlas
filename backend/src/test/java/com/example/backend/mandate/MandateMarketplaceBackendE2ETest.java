@@ -473,6 +473,30 @@ class MandateMarketplaceBackendE2ETest extends BaseBackendE2ETest {
                 .isEqualTo("CRM_LISTED");
     }
 
+    @Test
+    void agencyNoLongerVerified_keepsItsMandates_butLeavesTheMarketplace() throws Exception {
+        Long mandateId =
+                accept(propose(openRequest(List.of("EXCLUSIVE")), A, "EXCLUSIVE"))
+                        .get("id")
+                        .asLong();
+        OrganizationEntity org = organizations.findByOrgId(A).orElseThrow();
+        org.setVerified(false);
+        organizations.save(org);
+        String mandate = "/api/v1/marketplace/mandates/" + mandateId;
+
+        mockMvc.perform(agent(get("/api/v1/marketplace/mandates"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(mandateId));
+        mockMvc.perform(agent(get(mandate), A)).andExpect(status().isOk());
+        mockMvc.perform(agent(get(mandate + "/offers"), A)).andExpect(status().isOk());
+        // Bourse et engagement d'un nouveau mandat : agence vérifiée seulement.
+        mockMvc.perform(agent(get("/api/v1/marketplace/requests"), A))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(agent(post(mandate + "/signed"), A)).andExpect(status().isForbidden());
+        // Une autre agence n'y gagne rien.
+        mockMvc.perform(agent(get(mandate), B)).andExpect(status().isNotFound());
+    }
+
     // ------------------------------------------------------------------ PB-5
 
     @Test

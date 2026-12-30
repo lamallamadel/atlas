@@ -626,6 +626,10 @@ describe('DossierDetailComponent', () => {
       component.appointments = [rdv(3, '2026-12-20T10:00:00', 'SCHEDULED'), rdv(2, '2026-12-17T15:00:00', 'SCHEDULED'), rdv(1, '2026-12-14T11:00:00', 'COMPLETED')];
       expect(component.upcomingAppointments.map(a => a.id)).toEqual([2, 3]);
       expect(component.pastAppointments.map(a => a.id)).toEqual([1]);
+      expect(component.pastAppointmentsTitle).toBe('Passés');
+      // Annulé d'avance : pas « passé ».
+      component.appointments = [rdv(4, '2099-03-01T10:00:00', 'CANCELLED')];
+      expect(component.pastAppointmentsTitle).toBe('Passés ou annulés');
     });
 
     it('la chronologie reçoit les messages du client, pas les nôtres', () => {

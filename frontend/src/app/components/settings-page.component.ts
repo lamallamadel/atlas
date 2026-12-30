@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { fadeIn } from '../animations/animations';
 import { FormBuilder, FormGroup, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { Subject } from 'rxjs';
+import { Observable, Subject, concat } from 'rxjs';
 import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { UserPreferencesService } from '../services/user-preferences.service';
 import { ThemeService } from '../services/theme.service';
@@ -52,6 +53,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   private themeService = inject(ThemeService);
   private notificationService = inject(NotificationService);
   private authService = inject(AuthService);
+  private keyboardShortcuts = inject(KeyboardShortcutService);
   private route = inject(ActivatedRoute, { optional: true });
 
   /**
@@ -186,8 +188,8 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       dateFormat: ['dd/MM/yyyy', Validators.required],
       timeFormat: ['HH:mm', Validators.required],
       numberFormat: ['fr-FR', Validators.required],
-      currency: ['EUR', Validators.required],
-      timezone: ['Europe/Paris', Validators.required],
+      currency: ['MAD', Validators.required],
+      timezone: ['Africa/Casablanca', Validators.required],
       firstDayOfWeek: [1, [Validators.required, Validators.min(0), Validators.max(6)]]
     });
 
@@ -229,8 +231,11 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (preferences) => {
+          // Relues du serveur : ce que le membre est en train de changer reste.
+          const pending = this.pendingChanges();
           this.populateFormValues(preferences);
           this.originalValues = this.getAllFormValues();
+          pending.forEach(({ form, values }) => form.patchValue(values));
           this.loading = false;
         },
         error: (error) => {
@@ -239,6 +244,18 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
           this.loading = false;
         }
       });
+  }
+
+  /** Champs changés à l'écran et pas encore enregistrés. */
+  private pendingChanges(): { form: FormGroup; saved: Record<string, unknown>; values: Record<string, unknown> }[] {
+    const forms: Record<string, FormGroup> = {
+      preferences: this.preferencesForm, notifications: this.notificationsForm,
+      appearance: this.appearanceForm, shortcuts: this.shortcutsForm,
+    };
+    return Object.entries(forms).map(([name, form]) => {
+      const saved = this.originalValues[name] ?? {};
+      return { form, saved, values: Object.fromEntries(Object.entries(form.value).filter(([key, value]) => key in saved && saved[key] !== value)) };
+    });
   }
 
   private populateFormValues(preferences: any): void {
@@ -273,9 +290,9 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
         dateFormat: preferences.formats?.dateFormat || 'dd/MM/yyyy',
         timeFormat: preferences.formats?.timeFormat || 'HH:mm',
         numberFormat: preferences.formats?.numberFormat || 'fr-FR',
-        currency: preferences.formats?.currency || 'EUR',
-        timezone: preferences.formats?.timezone || 'Europe/Paris',
-        firstDayOfWeek: preferences.formats?.firstDayOfWeek || 1
+        currency: preferences.formats?.currency || 'MAD',
+        timezone: preferences.formats?.timezone || 'Africa/Casablanca',
+        firstDayOfWeek: preferences.formats?.firstDayOfWeek ?? 1
       });
       
       this.previewTheme = this.appearanceForm.get('theme')?.value || 'light';
@@ -339,7 +356,8 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     this.saving = true;
     const allValues = this.getAllFormValues();
 
-    const saveOperations: Promise<any>[] = [];
+    // L'une après l'autre : en même temps, la dernière effaçait les autres.
+    const saveOperations: Observable<unknown>[] = [];
 
     const uiPrefs = {
       theme: allValues.appearance.theme,
@@ -349,7 +367,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       density: allValues.preferences.density,
       animationsEnabled: allValues.preferences.animationsEnabled
     };
-    saveOperations.push(this.userPreferencesService.updatePreferences('ui', uiPrefs).toPromise());
+    saveOperations.push(this.userPreferencesService.updatePreferences('ui', uiPrefs));
 
     const notificationPrefs = {
       emailEnabled: allValues.notifications.emailEnabled,
@@ -365,7 +383,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
         systemAlerts: allValues.notifications.systemAlerts
       }
     };
-    saveOperations.push(this.userPreferencesService.updatePreferences('notifications', notificationPrefs).toPromise());
+    saveOperations.push(this.userPreferencesService.updatePreferences('notifications', notificationPrefs));
 
     const formatPrefs = {
       dateFormat: allValues.appearance.dateFormat,
@@ -375,7 +393,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       timezone: allValues.appearance.timezone,
       firstDayOfWeek: allValues.appearance.firstDayOfWeek
     };
-    saveOperations.push(this.userPreferencesService.updatePreferences('formats', formatPrefs).toPromise());
+    saveOperations.push(this.userPreferencesService.updatePreferences('formats', formatPrefs));
 
     const shortcutPrefs = {
       keyboardShortcutsEnabled: allValues.shortcuts.keyboardShortcutsEnabled,
@@ -385,33 +403,27 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       navigateAnnouncesShortcut: allValues.shortcuts.navigateAnnouncesShortcut,
       navigateDossiersShortcut: allValues.shortcuts.navigateDossiersShortcut
     };
-    saveOperations.push(this.userPreferencesService.updatePreferences('shortcuts', shortcutPrefs).toPromise());
+    saveOperations.push(this.userPreferencesService.updatePreferences('shortcuts', shortcutPrefs));
 
-    if (this.isAdmin && this.integrationsForm) {
-      saveOperations.push(this.userPreferencesService.updatePreferences('integrations', allValues.integrations).toPromise());
-    }
-
-    if (this.isSuperAdmin && this.systemForm) {
-      saveOperations.push(this.userPreferencesService.updatePreferences('system', allValues.system).toPromise());
-    }
-
-    Promise.all(saveOperations)
-      .then(() => {
+    concat(...saveOperations).pipe(takeUntil(this.destroy$)).subscribe({
+      complete: () => {
         this.themeService.setTheme(allValues.appearance.theme);
+        this.keyboardShortcuts.applySettings(shortcutPrefs);
         this.originalValues = allValues;
         this.saving = false;
         this.notificationService.success('Préférences enregistrées avec succès');
-      })
-      .catch((error) => {
+      },
+      error: (error) => {
         console.error('Error saving preferences:', error);
         this.saving = false;
         this.notificationService.error('Erreur lors de l\'enregistrement des préférences');
-      });
+      }
+    });
   }
 
   onCancel(): void {
     if (this.hasUnsavedChanges()) {
-      this.populateFormValues(this.originalValues);
+      this.pendingChanges().forEach(({ form, saved }) => form.patchValue(saved));
       this.notificationService.info('Modifications annulées');
     }
   }

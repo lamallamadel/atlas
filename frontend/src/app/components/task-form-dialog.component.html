@@ -56,6 +56,7 @@
         prefixIcon="filter">
       </ds-select>
 
+      @if (error) { <p role="alert" class="ds-field__error" data-testid="task-error">{{ error }}</p> }
     </form>
   </ds-dialog-content>
 

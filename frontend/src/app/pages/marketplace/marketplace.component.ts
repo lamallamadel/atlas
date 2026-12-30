@@ -1,3 +1,4 @@
+import { categoryLabel } from '../../utils/annonce-referentials';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -70,11 +71,14 @@ export class MarketplaceComponent implements OnInit {
   readonly blocked = signal<{ title: string; text: string } | null>(null);
   /** Agence non vérifiée : chemin de vérification à la place de la bourse. */
   readonly verification = signal<AgencyVerification | null>(null);
+  /** Vérification retirée : l'agence garde ses mandats en cours, sans la bourse. */
+  readonly mandatesOnly = signal(false);
   readonly narrow = signal(false);
   /** Onglet d'arrivée sans rien dans l'adresse : ce qui attend une réponse d'abord. */
   private readonly home = signal<MarketTab>('bourse');
 
   readonly tab = computed<MarketTab>(() => {
+    if (this.mandatesOnly()) return 'mandats';
     const p = this.params();
     const asked = p.get('onglet') as MarketTab | null;
     if (asked && asked in ID_PARAM) return asked;
@@ -132,7 +136,8 @@ export class MarketplaceComponent implements OnInit {
   });
 
   /** Les nombres disent ce qui attend l'agence, pas le total. */
-  readonly tabs = computed<DsTab[]>(() => [
+  readonly tabs = computed<DsTab[]>(() => this.allTabs().filter(t => !this.mandatesOnly() || t.value === 'mandats'));
+  private readonly allTabs = computed<DsTab[]>(() => [
     { value: 'bourse', label: 'Bourse', badge: this.market().filter(awaitsAnswer).length || undefined },
     { value: 'directes', label: 'Demandes directes', badge: this.direct().filter(awaitsAnswer).length || undefined },
     { value: 'propositions', label: 'Mes propositions', badge: this.proposals().reduce((n, p) => n + (p.unread || 0), 0) || undefined },
@@ -160,7 +165,7 @@ export class MarketplaceComponent implements OnInit {
     effect(() => {
       const asked = this.askedId();
       const known = this.items().some(i => i.id === asked);
-      if (this.loading() || !this.settings()?.verified || this.failed() || !asked || known) return;
+      if (this.loading() || !(this.settings()?.verified || this.mandatesOnly()) || this.failed() || !asked || known) return;
       untracked(() => this.fetchMissing(this.tab(), asked));
     });
   }
@@ -179,7 +184,7 @@ export class MarketplaceComponent implements OnInit {
           this.loadLists();
           return;
         }
-        this.loading.set(false);
+        this.loadOwnMandates();
         // Chemin de vérification plutôt qu'un refus sec ; à défaut, le message d'origine.
         this.api.verification().subscribe({
           next: v => this.verification.set(v),
@@ -195,6 +200,13 @@ export class MarketplaceComponent implements OnInit {
           ? { title: 'Module non activé', text: 'La bourse aux mandats n’est pas activée pour votre agence.' }
           : { title: 'Bourse indisponible', text: serverMessage(err, 'Réessayez dans un instant.') });
       },
+    });
+  }
+
+  private loadOwnMandates(): void {
+    this.api.mandates().subscribe({
+      next: list => { this.mandates.set(list); this.mandatesOnly.set(list.length > 0); this.loading.set(false); },
+      error: () => { this.loading.set(false); this.failed.set(true); },
     });
   }
 
@@ -294,7 +306,7 @@ function proposalRow(p: AgencyProposal): Row {
 
 function mandateRow(m: MandateView): Row {
   const o = m.owner;
-  const place = o ? [o.propertyType, o.district || o.city].filter(Boolean).join(', ') : 'Mandat terminé';
+  const place = o ? [categoryLabel(o.propertyType), o.district || o.city].filter(Boolean).join(', ') : 'Mandat terminé';
   return {
     id: m.id, title: o?.name || `Mandat n° ${m.id}`, place, main: termsLabel(m),
     aside: `Fin le ${shortDay(m.endsAt)}`, tag: MANDATE_STATUS[m.status] ?? { label: m.status, status: 'neutral' },

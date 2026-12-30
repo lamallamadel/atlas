@@ -1,4 +1,5 @@
 import { SubscriptionBannerComponent } from '../../components/subscription-banner.component';
+import { UserPreferencesService } from '../../services/user-preferences.service';
 import { SupportBannerComponent } from '../../components/support-banner.component';
 import { Component, OnInit, OnDestroy, HostListener, computed, inject, signal } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
@@ -105,6 +106,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   /** Interroge le serveur dès sa création : pas créé pour un compte sans agence. */
   private notificationApiService = this.platformOnly ? null : inject(NotificationApiService);
   private keyboardShortcutService = inject(KeyboardShortcutService);
+  private userPreferences = this.platformOnly ? null : inject(UserPreferencesService);
   private onboardingTourService = inject(OnboardingTourService);
   private tourDefinitionService = inject(TourDefinitionService);
   private router = inject(Router);
@@ -178,6 +180,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!this.platformOnly) this.loadAgencyContext();
+    // Touches et activation choisies dans les préférences, sur chaque appareil.
+    if (this.userPreferences) this.subscriptions.add(this.userPreferences.getPreferences().subscribe(p => this.keyboardShortcutService.applySettings(p?.shortcuts)));
     this.subscriptions.add(
       this.isHandset$.subscribe(isHandset => {
         this.isHandset.set(isHandset);

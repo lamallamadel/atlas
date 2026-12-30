@@ -22,7 +22,7 @@ describe('TaskCardComponent', () => {
       id: 1,
       title: 'Test Task',
       priority: TaskPriority.MEDIUM,
-      status: TaskStatus.PENDING,
+      status: TaskStatus.TODO,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     });
@@ -55,7 +55,7 @@ describe('TaskCardComponent', () => {
       return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, hour, 59).toISOString();
     };
     const label = (dueDate: string) => {
-      fixture.componentRef.setInput('task', { ...component.task(), status: TaskStatus.PENDING, dueDate });
+      fixture.componentRef.setInput('task', { ...component.task(), status: TaskStatus.TODO, dueDate });
       return component.dueDateLabel;
     };
     expect(label(at(0, 23))).toBe("Aujourd'hui");
