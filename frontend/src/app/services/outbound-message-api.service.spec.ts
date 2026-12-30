@@ -134,7 +134,7 @@ describe('OutboundMessageApiService', () => {
         expect(response.attemptCount).toBe(2);
       });
 
-      const req = httpMock.expectOne('/api/v1/outbound-messages/1/retry');
+      const req = httpMock.expectOne('/api/v1/outbound/messages/1/retry');
       expect(req.request.method).toBe('POST');
       req.flush(mockResponse);
     });

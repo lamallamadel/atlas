@@ -18,7 +18,7 @@ const RECENT: RecentImport = {
 describe('RecentImportsDialogComponent (SF-03, EX-CRM-045)', () => {
   it('liste les imports récents et annule en un clic', async () => {
     const api = {
-      recent: vi.fn(() => of([RECENT])),
+      recent: vi.fn().mockReturnValueOnce(of([RECENT])).mockReturnValue(of([{ ...RECENT, cancelledAt: '2026-12-28T11:00:00' }])),
       cancel: vi.fn(() => of({ id: 9, contacts: 0, dossiers: 3, companies: 0, kept: ['Dossier n° 5 : il porte une pièce ou un rendez-vous à venir.'] }))
     };
     const toast = { success: vi.fn(), error: vi.fn() };
@@ -39,6 +39,8 @@ describe('RecentImportsDialogComponent (SF-03, EX-CRM-045)', () => {
     fixture.componentInstance.cancel(RECENT);
     fixture.detectChanges();
     expect(api.cancel).toHaveBeenCalledWith(9);
+    // L'heure d'annulation est relue sur le serveur.
+    expect(fixture.componentInstance.imports()[0].cancelledAt).toBe('2026-12-28T11:00:00');
     expect(toast.success).toHaveBeenCalledWith('Import annulé : 3 dossier(s) archivé(s).');
     expect(text(fixture.nativeElement)).toContain('Gardé : Dossier n° 5');
     expect(text(fixture.nativeElement)).not.toContain('Annuler l’import');

@@ -47,4 +47,10 @@ describe('TaskListComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('une case de la semaine ouvre une nouvelle tâche, pas une modification', () => {
+    const open = vi.spyOn((component as any).dialog, 'open').mockReturnValue({ closed: of(undefined) } as any);
+    component.onWeekGridCellClick({ date: new Date(2027, 0, 4), hour: 16 } as any);
+    expect((open.mock.calls[0][1] as any).data).toEqual({ dueDate: '2027-01-04T16:00:00' });
+  });
 });

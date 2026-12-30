@@ -24,6 +24,10 @@ export class KeyboardShortcutService {
   public preferences$: Observable<UserPreferences>;
   
   private shortcuts: Map<string, KeyboardShortcut> = new Map();
+  /** Raccourcis dont le membre choisit la touche, avec la touche du moment. */
+  private readonly chosenKeys: Record<string, string> = {
+    searchShortcut: '/', commandPaletteShortcut: 'Ctrl+K', navigateAnnouncesShortcut: 'g+a', navigateDossiersShortcut: 'g+d',
+  };
   private sequenceBuffer: string[] = [];
   private sequenceTimeout: any;
   
@@ -162,6 +166,34 @@ export class KeyboardShortcutService {
     });
   }
 
+  /**
+   * Applique les réglages gardés sur le serveur (*Paramètres → Préférences*) : activés ou non, et
+   * les touches choisies. Une touche déjà prise ou illisible est ignorée.
+   */
+  applySettings(settings: Record<string, unknown> | null | undefined): void {
+    if (!settings) return;
+    const current = this.getPreferences();
+    const flag = (name: keyof UserPreferences) => (typeof settings[name] === 'boolean' ? (settings[name] as boolean) : current[name]);
+    const next = { keyboardShortcutsEnabled: flag('keyboardShortcutsEnabled'), showShortcutHints: flag('showShortcutHints') };
+    if (next.keyboardShortcutsEnabled !== current.keyboardShortcutsEnabled || next.showShortcutHints !== current.showShortcutHints) {
+      this.savePreferences(next);
+    }
+    for (const name of Object.keys(this.chosenKeys)) {
+      const wanted = settings[name];
+      if (typeof wanted === 'string') this.rebind(name, wanted.trim());
+    }
+  }
+
+  private rebind(name: string, wanted: string): void {
+    const key = /^.\+.$/.test(wanted) ? wanted.toLowerCase() : wanted.replace(/\+(.)$/, (_, last: string) => `+${last.toUpperCase()}`);
+    const known = this.chosenKeys[name];
+    const shortcut = this.shortcuts.get(known);
+    if (!key || key === known || !shortcut || this.shortcuts.has(key)) return;
+    this.shortcuts.delete(known);
+    this.shortcuts.set(key, { ...shortcut, key, sequence: /^.\+.$/.test(key) });
+    this.chosenKeys[name] = key;
+  }
+
   registerShortcut(shortcut: KeyboardShortcut): void {
     this.shortcuts.set(shortcut.key, shortcut);
   }
@@ -245,7 +277,8 @@ export class KeyboardShortcutService {
     if (event.metaKey) parts.push('Meta');
     if (event.shiftKey && event.key.length > 1) parts.push('Shift');
     
-    parts.push(event.key);
+    // Avec Ctrl ou Alt, le navigateur envoie « k » : les raccourcis s'écrivent « Ctrl+K ».
+    parts.push(parts.length && event.key.length === 1 ? event.key.toUpperCase() : event.key);
     
     return parts.join('+');
   }

@@ -140,7 +140,7 @@ export class OutboundMessageApiService {
   }
 
   retry(id: number): Observable<OutboundMessageResponse> {
-    return this.http.post<OutboundMessageResponse>(`${this.apiUrl}/${id}/retry`, {});
+    return this.http.post<OutboundMessageResponse>(`/api/v1/outbound/messages/${id}/retry`, {});
   }
 
   /** Envois (WhatsApp, SMS, e-mail) d'un dossier, du plus récent au plus ancien. */

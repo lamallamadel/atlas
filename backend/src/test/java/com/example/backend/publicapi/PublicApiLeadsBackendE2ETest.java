@@ -130,7 +130,9 @@ class PublicApiLeadsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(history(id))
                 .anySatisfy(
                         a -> {
-                            assertThat(a.getContent()).contains("Lead reçu par l'API");
+                            assertThat(a.getContent())
+                                    .contains("Lead reçu par l'API")
+                                    .contains("Cherche un 3 pièces à Rabat");
                             assertThat(a.getCreatedBy()).isEqualTo("Clé d'API « Zapier »");
                         });
         mockMvc.perform(

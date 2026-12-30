@@ -446,7 +446,7 @@ public class WinLossService {
                                         e.getKey().isEmpty() ? null : e.getKey(),
                                         e.getKey().isEmpty()
                                                 ? "Sans raison indiquée"
-                                                : referentials.label(
+                                                : reasonLabel(
                                                         categories.get(e.getKey()), e.getKey()),
                                         e.getValue(),
                                         round(e.getValue() / (double) total, 3)))
@@ -457,6 +457,12 @@ public class WinLossService {
     }
 
     // --- Outils -------------------------------------------------------------------------------
+
+    /** Raison absente des listes de l'agence : jamais son code à l'écran. */
+    private String reasonLabel(String category, String code) {
+        String label = referentials.label(category, code);
+        return label == null || label.equals(code) ? "Raison hors liste" : label;
+    }
 
     private static boolean isWon(DossierOutcomeEntity o) {
         return DossierOutcomeEntity.WON.equals(o.getOutcome());

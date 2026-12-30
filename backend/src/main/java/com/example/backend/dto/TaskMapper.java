@@ -25,7 +25,9 @@ public class TaskMapper {
             entity.setDossierId(request.getDossierId());
         }
         if (request.getAssignedTo() != null) {
-            entity.setAssignedTo(request.getAssignedTo());
+            // Texte vide : plus personne.
+            entity.setAssignedTo(
+                    request.getAssignedTo().isBlank() ? null : request.getAssignedTo());
         }
         if (request.getTitle() != null) {
             entity.setTitle(request.getTitle());
@@ -35,6 +37,8 @@ public class TaskMapper {
         }
         if (request.getDueDate() != null) {
             entity.setDueDate(request.getDueDate());
+        } else if (Boolean.TRUE.equals(request.getClearDueDate())) {
+            entity.setDueDate(null);
         }
         if (request.getPriority() != null) {
             entity.setPriority(request.getPriority());

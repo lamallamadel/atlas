@@ -17,7 +17,7 @@ import { AuthService } from '../services/auth.service';
 import { isManagerOrAdmin } from '../services/agency-role';
 
 import { WriteActionDirective } from '../directives/write-action.directive';
-import { ActivityCategory, ActivityView, activityView, groupByDay, time } from '../utils/activity-view';
+import { ActivityCategory, ActivityView, activityView, groupByDay, isClientRequest, time } from '../utils/activity-view';
 import { serverMessage } from './annonce-publication-panel.component';
 
 /** Message reçu du client, ajouté à la chronologie (le serveur n'en fait pas une activité). */
@@ -53,8 +53,13 @@ export class ActivityTimelineComponent {
   private dsDialogService = inject(DsDialogService);
   private auth = inject(AuthService, { optional: true });
 
+  author(e: ActivityResponse): string {
+    return isClientRequest(e) ? 'Formulaire du site' : e.createdByName || e.createdBy;
+  }
+
   /** Modifier / supprimer une note : son auteur, un manager ou l'administrateur (règle de l'API). */
   canEdit(activity: ActivityResponse): boolean {
+    if (isClientRequest(activity)) return false;
     if (!this.auth) return true;
     return activity.createdBy === this.auth.getUserId() || isManagerOrAdmin(this.auth);
   }

@@ -5,6 +5,7 @@ import com.example.backend.dto.DossierCreateRequest;
 import com.example.backend.dto.DossierResponse;
 import com.example.backend.dto.PortalLeadRequest;
 import com.example.backend.entity.Annonce;
+import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.ConsentementChannel;
@@ -65,6 +66,7 @@ public class PublicLeadService {
     private final ApplicationEventPublisher events;
 
     private final SuspendedOrganizations suspended;
+    private final ActivityService activities;
 
     public PublicLeadService(
             AnnonceRepository annonceRepository,
@@ -73,7 +75,9 @@ public class PublicLeadService {
             ConsentementService consentementService,
             @Value("${atlas.portal.platform-org-id:ORG-001}") String platformOrgId,
             ApplicationEventPublisher events,
-            SuspendedOrganizations suspended) {
+            SuspendedOrganizations suspended,
+            ActivityService activities) {
+        this.activities = activities;
         this.suspended = suspended;
         this.events = events;
         this.annonceRepository = annonceRepository;
@@ -271,6 +275,15 @@ public class PublicLeadService {
                                     dossierRepository.save(d);
                                     dossierService.identityChanged(d);
                                 });
+            }
+            // Les notes du dossier sont à l'agent, qui les réécrit : les mots du client restent
+            // dans l'historique, sans pouvoir y être changés.
+            if (request.getMessage() != null && !request.getMessage().isBlank()) {
+                activities.logActivity(
+                        created.getId(),
+                        ActivityType.NOTE,
+                        request.getMessage().trim(),
+                        Map.of("kind", ActivityService.CLIENT_REQUEST, "source", source));
             }
             recordContactConsent(
                     created.getId(),

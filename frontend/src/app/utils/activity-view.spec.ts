@@ -1,4 +1,4 @@
-import { activityView, dayLabel, groupByDay } from './activity-view';
+import { activityView, dayLabel, groupByDay, channelName, failureLabel } from './activity-view';
 
 const view = (type: string, content = '') => activityView({ type, content, createdAt: '2026-12-14T11:20:00' });
 
@@ -29,5 +29,14 @@ describe('chronologie du dossier', () => {
     expect(dayLabel('2025-12-14T11:00:00', now)).toBe('Dimanche 14 décembre 2025');
     expect(groupByDay([{ createdAt: '2026-12-16T08:00:00' }, { createdAt: '2026-12-14T11:00:00' }, { createdAt: '2026-12-14T10:00:00' }], now).map(g => [g.day, g.items.length]))
       .toEqual([['Aujourd’hui', 1], ['Lundi 14 décembre', 2]]);
+  });
+
+  it('la demande écrite par le client se lit comme un message, pas comme une note', () => {
+    const v = activityView({ type: 'NOTE', content: 'Je cherche un T3', createdAt: '2026-12-30T10:00:00', metadata: { kind: 'CLIENT_REQUEST' } });
+    expect([v.category, v.title, v.text]).toEqual(['msg', 'Demande du client', 'Je cherche un T3']);
+  });
+
+  it('une cause d’échec se lit en français', () => {
+    expect([failureLabel('CONFIG_ERROR'), failureLabel('X_Y'), channelName('IN_APP')]).toEqual(['Canal non relié', 'Autre échec (X_Y)', 'Alertes dans Atlas']);
   });
 });

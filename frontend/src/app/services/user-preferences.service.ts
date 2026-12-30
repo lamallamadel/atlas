@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, Subject, interval, of, timer } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, interval, of, timer, throwError } from 'rxjs';
 import { tap, catchError, switchMap, takeUntil, filter, retry, shareReplay } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { OfflineService } from './offline.service';
@@ -278,6 +278,11 @@ export class UserPreferencesService implements OnDestroy {
       }),
       catchError(error => {
         console.error(`Error updating preferences for ${category}:`, error);
+        // Refusé par le serveur : le redemander ne servirait à rien, l'écran le dit.
+        if (error?.status >= 400 && error?.status < 500) {
+          this.loadFromServer();
+          return throwError(() => error);
+        }
         this.addPendingUpdate(category, values);
         return of({
           category,

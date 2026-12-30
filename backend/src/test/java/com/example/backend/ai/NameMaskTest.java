@@ -98,4 +98,22 @@ class NameMaskTest {
         letters.register("Karim Alami", "acheteur");
         assertThat(letters.mask("Karim Alami, 0612345678")).doesNotContainPattern("\\d");
     }
+
+    @Test
+    void aClientNamedAfterAnOrdinaryWordDoesNotHideTheQuestion() {
+        mask.register("Tâche Essai", NameMask.CLIENT);
+        mask.register("Agent Benjelloun", NameMask.CLIENT);
+        assertThat(mask.mask("Crée une tâche de rappel pour l'agent, un essai"))
+                .isEqualTo("Crée une tâche de rappel pour l'agent, un essai");
+        // Le nom complet, et la partie qui n'est pas un mot courant, restent masqués.
+        assertThat(mask.mask("Appelle Tâche Essai puis Benjelloun"))
+                .isEqualTo("Appelle [client 1] puis [client 2]");
+    }
+
+    @Test
+    void theFieldNamesOfAResultAreNeverMasked() {
+        mask.register("Karim Statutaire", NameMask.CLIENT);
+        assertThat(mask.mask("{\"statutaire\":\"Karim\"}"))
+                .isEqualTo("{\"statutaire\":\"[client 1]\"}");
+    }
 }

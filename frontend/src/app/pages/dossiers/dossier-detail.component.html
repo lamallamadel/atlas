@@ -216,9 +216,12 @@
                             <p class="dd-msg__body">{{ outboundText(o) }}</p>
                             @if (o.status === 'FAILED' || o.errorMessage) {
                               <p class="dd-error">
-                                {{ o.errorCode || 'Erreur' }} — {{ o.errorMessage || 'raison inconnue' }}
+                                {{ failureText(o.errorCode || '') }}
                                 @if (o.status !== 'SENT' && o.status !== 'DELIVERED') { · essai {{ o.attemptCount }}/{{ o.maxAttempts }} }
                               </p>
+                              @if (o.status === 'FAILED') {
+                                <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="refresh" [loading]="retryingOutbound === o.id" (dsClick)="retryOutbound(o)">Renvoyer</ds-button>
+                              }
                             }
                           </li>
                         }
@@ -295,7 +298,7 @@
             </ds-card>
             @if (pastAppointments.length) {
               <ds-card [pad]="true" elevation="xs">
-                <h2 class="dd-panel__title dd-panel__title--alone">Passés</h2>
+                <h2 class="dd-panel__title dd-panel__title--alone">{{ pastAppointmentsTitle }}</h2>
                 <ul class="dd-list" data-testid="dd-appointments-past">
                   @for (a of pastAppointments; track a.id) {
                     <li class="dd-msg">

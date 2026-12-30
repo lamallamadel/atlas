@@ -29,15 +29,42 @@ public final class NameMask {
                             + " (\\d{1,4}|[A-Z]{1,2})](\\((?=/))?",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-    /** Une partie de nom qui est aussi un mot courant ne désigne personne. */
+    /**
+     * Une partie de nom qui est aussi un mot courant ne désigne personne : sinon un seul client
+     * nommé « Tâche Essai » rendrait illisibles toutes les questions de l'agence. Le nom complet,
+     * lui, reste toujours masqué.
+     */
     private static final java.util.Set<String> COMMON =
             java.util.Set.of(
-                    "les", "des", "une", "mme", "monsieur", "madame", "client", "cliente", "dossier",
-                    "agence", "bien", "biens", "villa", "maison", "appartement", "terrain", "marche",
-                    "prix", "vente", "location", "visite", "rendez", "vous", "nom", "test", "pour",
-                    "avec", "sans", "dans", "sur", "rabat", "casablanca", "tanger", "marrakech",
-                    "agadir", "fes", "meknes", "maroc", "atlas", "immobilier", "nouveau", "nouvelle",
-                    "petit", "grand", "blanc", "noir", "jour", "matin", "soir", "ben", "bint", "abu");
+                    "abu", "accord", "achat", "acheter", "acheteur", "adresse", "agadir",
+                    "agence", "agent", "agents", "and", "annonce", "annonces", "appartement",
+                    "appel", "appeler", "atlas", "aujourd'hui", "avec", "bas", "ben", "bien",
+                    "biens", "bint", "blanc", "bon", "bonjour", "bonne", "budget", "bureau",
+                    "call", "casablanca", "chambre", "chambres", "cherche", "chez", "client",
+                    "cliente", "clients", "contact", "contacts", "cree", "creer", "cuisine",
+                    "dans", "date", "demain", "demande", "des", "dimanche", "donne",
+                    "dossier", "dossiers", "ecris", "elle", "elles", "email", "envoie",
+                    "essai", "est", "etage", "faire", "fait", "fes", "for", "gagne", "grand",
+                    "haut", "heure", "hier", "house", "ils", "immeuble", "immobilier",
+                    "information", "jeudi", "jour", "jours", "kenitra", "les", "leur",
+                    "lien", "liste", "local", "locataire", "location", "louer", "loyer",
+                    "lui", "lundi", "ma", "madame", "mail", "maison", "mandat", "marche",
+                    "mardi", "maroc", "marrakech", "matin", "meknes", "merci", "mercredi",
+                    "mes", "message", "messages", "metres", "midi", "mme", "moins", "mois",
+                    "mon", "monsieur", "montre", "name", "noir", "nom", "non", "note",
+                    "notes", "notre", "nouveau", "nouveaux", "nouvelle", "numero", "objet",
+                    "offre", "oui", "oujda", "par", "perdu", "petit", "photo", "photos",
+                    "planifie", "plus", "pour", "prenom", "prepare", "price", "prix",
+                    "programme", "projet", "propose", "proprietaire", "qualifie", "quartier",
+                    "que", "quel", "quelle", "qui", "quoi", "rabat", "rappel", "rappeler",
+                    "relance", "relancer", "rendez", "reponse", "reserve", "resume", "riad",
+                    "rue", "sa", "salon", "samedi", "sans", "semaine", "ses", "soir", "son",
+                    "sont", "statut", "studio", "sur", "surface", "tache", "taches",
+                    "tanger", "task", "telephone", "terrain", "terrasse", "test", "tetouan",
+                    "the", "titre", "today", "tomorrow", "total", "tous", "tout", "toute",
+                    "toutes", "trouve", "une", "vendeur", "vendre", "vendredi", "vente",
+                    "vers", "villa", "ville", "visit", "visite", "visites", "votre", "vous",
+                    "whatsapp", "with");
 
     private final boolean letters;
     private final Map<String, String> tokenByValue = new HashMap<>();
@@ -142,7 +169,10 @@ public final class NameMask {
         int from = 0;
         while (at >= 0) {
             int end = at + folded.length();
-            if (starts(low, at) && ends(low, end) && !insideToken(text, at)) {
+            if (starts(low, at)
+                    && ends(low, end)
+                    && !insideToken(text, at)
+                    && !isKey(text, at, end)) {
                 String found = text.substring(at, end);
                 b.append(text, from, at).append(token != null ? token : token(ownKind, found));
                 from = end;
@@ -163,6 +193,11 @@ public final class NameMask {
 
     private static boolean ends(String s, int end) {
         return end >= s.length() || !Character.isLetterOrDigit(s.charAt(end));
+    }
+
+    /** Nom d'un champ d'un résultat d'outil (« "agent": »), jamais une personne. */
+    private static boolean isKey(String s, int at, int end) {
+        return at > 0 && s.charAt(at - 1) == '"' && s.startsWith("\":", end);
     }
 
     private static boolean insideToken(String s, int at) {

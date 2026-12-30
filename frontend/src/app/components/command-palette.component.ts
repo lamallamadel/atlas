@@ -1,4 +1,4 @@
-import { Component, OnInit, ElementRef, OnDestroy, viewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, ElementRef, OnDestroy, viewChild, inject } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { SearchApiService, SearchResult } from '../services/search-api.service';
@@ -80,6 +80,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
   private currentRoute = '';
   private searchSubject = new Subject<string>();
   private destroy$ = new Subject<void>();
+  private cdr = inject(ChangeDetectorRef);
 
   constructor() {
     this.visible$ = this.keyboardShortcutService.commandPaletteVisible$;
@@ -91,13 +92,11 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
     this.watchRoute();
 
     this.visible$.pipe(takeUntil(this.destroy$)).subscribe(visible => {
-      const input = this.commandInput();
-      if (visible && input) {
-        setTimeout(() => {
-          input.nativeElement.focus();
-          this.updateFilteredItems();
-        }, 100);
-      } else if (!visible) {
+      if (visible) {
+        this.updateFilteredItems();
+        // Le champ n'existe qu'une fois la palette dessinée.
+        setTimeout(() => this.commandInput()?.nativeElement.focus(), 100);
+      } else {
         this.resetState();
       }
     });
@@ -332,6 +331,7 @@ export class CommandPaletteComponent implements OnInit, OnDestroy {
     ).subscribe(response => {
       this.isSearching = false;
       this.updateFilteredItems(response?.results || []);
+      this.cdr.markForCheck();
     });
   }
 

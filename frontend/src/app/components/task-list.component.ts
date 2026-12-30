@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DsDialogService } from '../design-system';
 import { TaskApiService, TaskResponse, TaskStatus, TaskPriority, TaskListParams } from '../services/task-api.service';
-import { TaskFormDialogComponent } from './task-form-dialog.component';
+import { TaskFormDialogComponent, localDateTime } from './task-form-dialog.component';
 import { ConfirmDeleteDialogComponent } from './confirm-delete-dialog.component';
 import { AuthService } from '../services/auth.service';
 import { cardStagger } from '../animations';
@@ -262,11 +262,7 @@ export class TaskListComponent implements OnInit {
     }
     const dialogRef = this.dialog.open(TaskFormDialogComponent, {
       width: '600px',
-      data: {
-        task: {
-          dueDate: d.toISOString(),
-        },
-      },
+      data: { dueDate: localDateTime(d) },
     });
 
     dialogRef.closed.subscribe((result) => {
@@ -491,7 +487,7 @@ export class TaskListComponent implements OnInit {
     switch (s) {
       case TaskStatus.COMPLETED: return 'Terminée';
       case TaskStatus.IN_PROGRESS: return 'En cours';
-      case TaskStatus.PENDING: return 'À faire';
+      case TaskStatus.TODO: return 'À faire';
       default: return String(s);
     }
   }

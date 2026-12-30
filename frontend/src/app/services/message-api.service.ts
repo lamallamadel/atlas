@@ -124,8 +124,4 @@ export class MessageApiService {
   create(request: MessageCreateRequest): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(this.apiUrl, request);
   }
-
-  retry(id: number): Observable<MessageResponse> {
-    return this.http.post<MessageResponse>(`${this.apiUrl}/${id}/retry`, {});
-  }
 }

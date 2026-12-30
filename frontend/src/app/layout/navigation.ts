@@ -136,7 +136,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'commercial',
-    label: 'Commercial Atlas Immobilier',
+    label: 'Commercial Atlas',
     items: [
       { id: 'demos', label: 'Demandes de démo', route: '/pro/b2b-demo', icon: 'building', hint: 'Demandes de démo reçues par la vitrine, jusqu’à la signature', keywords: ['b2b', 'démo', 'vitrine'], visible: (c) => c.hasB2bDemos },
     ],

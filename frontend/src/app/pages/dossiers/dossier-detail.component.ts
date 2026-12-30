@@ -36,7 +36,7 @@ import { DossierNotesComponent } from '../../components/dossier-workspace/dossie
 import { LastCallComponent } from '../../components/calls/last-call.component';
 import { CallLog } from '../../services/calls-api.service';
 import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
-import { dayLabel, statusLabel as statusName, time } from '../../utils/activity-view';
+import { dayLabel, statusLabel as statusName, time, failureText } from '../../utils/activity-view';
 import { initials } from '../../utils/people-view';
 import { agendaMessage } from '../../utils/agenda';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
@@ -251,6 +251,12 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   get pastAppointments(): AppointmentResponse[] {
     return this.appointments.filter(a => !this.isUpcoming(a));
+  }
+
+  /** Un rendez-vous annulé d'avance n'est pas « passé ». */
+  get pastAppointmentsTitle(): string {
+    const now = Date.now();
+    return this.pastAppointments.some(a => new Date(a.startTime).getTime() > now) ? 'Passés ou annulés' : 'Passés';
   }
 
   /** Prévu et pas encore commencé, ou prévu et à marquer terminé : encore à traiter. */
@@ -522,6 +528,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   emails: DossierEmail[] = [];
   loadingMessages = false;
   outboundMessages: DossierOutboundMessage[] = [];
+  retryingOutbound: number | null = null;
+  readonly failureText = failureText;
   loadingOutbound = false;
   appointments: AppointmentResponse[] = [];
   loadingAppointments = false;
@@ -1305,11 +1313,12 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       });
   }
 
-  retryWhatsAppMessage(message: MessageResponse): void {
-    if (message.deliveryStatus !== MessageDeliveryStatus.FAILED) return;
-    this.messageApiService.retry(message.id).subscribe({
-      next: (updated) => { this.toastService.info('Renvoi en cours...'); const idx = this.whatsappMessages.findIndex(m => m.id === message.id); if (idx !== -1) this.whatsappMessages[idx] = updated; },
-      error: (err: any) => this.toastService.error(err.error?.message || 'Échec renvoi')
+  /** Renvoie un envoi échoué ; le serveur le reprend tout de suite. */
+  retryOutbound(o: DossierOutboundMessage): void {
+    this.retryingOutbound = o.id;
+    this.outboundMessageApiService.retry(o.id).subscribe({
+      next: () => { this.retryingOutbound = null; this.toastService.info('Renvoi lancé.'); this.loadOutboundMessages(); },
+      error: () => { this.retryingOutbound = null; this.cdr.markForCheck(); },
     });
   }
 

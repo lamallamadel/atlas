@@ -218,7 +218,7 @@ public class MandateSignatureService {
     /** Signature de l'agent assigné (ou d'un responsable de l'agence) depuis son compte. */
     public MandateSignature agencySign(
             Long mandateId, boolean consent, String documentSha256, String ip, String userAgent) {
-        MandateEntity m = lifecycle.agencyMandateEntity(mandateId);
+        MandateEntity m = lifecycle.agencyMandateToSign(mandateId);
         requireSignable(m);
         if (!consent) {
             throw new ResponseStatusException(

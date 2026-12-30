@@ -34,7 +34,7 @@
                 <div class="tl-head">
                   <time class="tl-time" [attr.datetime]="e.createdAt">{{ time(e.createdAt) }}</time>
                   <strong class="tl-what">{{ e.view.title }}</strong>
-                  <span class="tl-who">{{ e.createdByName || e.createdBy }}</span>
+                  <span class="tl-who">{{ author(e) }}</span>
                   @if (e.visibility === ActivityVisibility.CLIENT_VISIBLE && !e.received) { <span class="tl-visible"><ds-icon name="users" [size]="12" aria-hidden="true"></ds-icon>Visible par le client</span> }
                 </div>
                 @if (e.type === ActivityType.NOTE && canEdit(e)) {

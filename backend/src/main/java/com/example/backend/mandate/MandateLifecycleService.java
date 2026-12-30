@@ -374,9 +374,13 @@ public class MandateLifecycleService {
                 .toList();
     }
 
+    /**
+     * Mandats de l'agence. Ils restent les siens si Atlas lui retire sa vérification : seuls la
+     * bourse, les propositions et la signature d'un mandat demandent d'être vérifiée.
+     */
     @Transactional(readOnly = true)
     public List<Mandate> agencyMandates() {
-        String agency = marketplace.requireVerifiedAgency();
+        String agency = marketplace.requireAgency();
         return mandates.findByAgencyOrgIdOrderByCreatedAtDesc(agency).stream()
                 // « Mes dossiers » : un agent restreint ne voit que les mandats qui lui sont
                 // confiés.
@@ -396,7 +400,7 @@ public class MandateLifecycleService {
     /** Signature (papier) déclarée par l'agence : le dossier passe « Mandat signé ». */
     @Transactional
     public Mandate markSigned(Long id) {
-        MandateEntity m = agencyMandateEntity(id);
+        MandateEntity m = agencyMandateToSign(id);
         if (!MandateEntity.MANDATE_PENDING_SIGNATURE.equals(m.getStatus())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -938,8 +942,14 @@ public class MandateLifecycleService {
                                                         "Mandat n°" + m.getId() + " terminé")));
     }
 
+    /** Engager un nouveau mandat demande une agence vérifiée ; suivre les siens, non. */
+    MandateEntity agencyMandateToSign(Long id) {
+        marketplace.requireVerifiedAgency();
+        return agencyMandateEntity(id);
+    }
+
     MandateEntity agencyMandateEntity(Long id) {
-        String agency = marketplace.requireVerifiedAgency();
+        String agency = marketplace.requireAgency();
         return mandates.findById(id)
                 .filter(m -> agency.equals(m.getAgencyOrgId()))
                 .filter(

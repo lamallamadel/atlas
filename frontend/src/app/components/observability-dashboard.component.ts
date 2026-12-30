@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, AfterViewInit, NgZone, inject, Injector, afterNextRender } from '@angular/core';
+import { channelName, failureLabel } from '../utils/activity-view';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { ReportingApiService, ObservabilityMetrics } from '../services/reporting-api.service';
 import { interval, Subject, EMPTY } from 'rxjs';
@@ -58,6 +59,8 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
 
   metrics: ObservabilityMetrics | null = null;
   channelNames: string[] = [];
+  readonly channelName = channelName;
+  readonly failureLabel = failureLabel;
   loading = false;
   error: string | null = null;
   autoRefresh = true;
@@ -127,7 +130,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
         header: 'Canal',
         cell: (row) => {
           const ch = String(row['channel'] ?? '');
-          return `<span class="ds-badge ds-badge--info ds-badge--sm ds-badge--no-dot">${this.escapeHtml(ch)}</span>`;
+          return `<span class="ds-badge ds-badge--info ds-badge--sm ds-badge--no-dot">${this.escapeHtml(channelName(ch))}</span>`;
         },
       },
       {
@@ -168,15 +171,15 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
         header: 'Canal',
         cell: (row) => {
           const ch = String(row['channel'] ?? '');
-          return `<span class="ds-badge ds-badge--info ds-badge--sm ds-badge--no-dot">${this.escapeHtml(ch)}</span>`;
+          return `<span class="ds-badge ds-badge--info ds-badge--sm ds-badge--no-dot">${this.escapeHtml(channelName(ch))}</span>`;
         },
       },
       {
         key: 'errorCode',
-        header: 'Code',
+        header: 'Cause',
         cell: (row) => {
           const c = String(row['errorCode'] ?? '');
-          return `<span class="ds-badge ds-badge--error ds-badge--sm ds-badge--no-dot">${this.escapeHtml(c)}</span>`;
+          return `<span class="ds-badge ds-badge--error ds-badge--sm ds-badge--no-dot">${this.escapeHtml(failureLabel(c))}</span>`;
         },
       },
       {
@@ -422,7 +425,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     );
 
     const datasets = channels.map((channel, idx) => ({
-      label: channel,
+      label: channelName(channel),
       data: this.queueDepthHistory.map(point => point.values[channel] || 0),
       borderColor: this.getChannelColor(idx),
       backgroundColor: this.getChannelColor(idx, 0.1),
@@ -496,7 +499,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     const config = {
       type: 'bar',
       data: {
-        labels: channels,
+        labels: channels.map(channelName),
         datasets: [
           {
             label: 'P50 (ms)',
@@ -571,7 +574,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     
     // Create stacked dataset for each error code
     const datasets = errorCodes.map((errorCode, idx) => ({
-      label: errorCode,
+      label: failureLabel(errorCode),
       data: labels.map(day => data.failureTrendByErrorCode?.[errorCode]?.[day] ?? 0),
       backgroundColor: this.getChannelColor(idx, 0.7),
       borderColor: this.getChannelColor(idx, 1),
@@ -633,7 +636,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     const config = {
       type: 'doughnut',
       data: {
-        labels: errorCodes,
+        labels: errorCodes.map(failureLabel),
         datasets: [{
           data: values,
           backgroundColor: errorCodes.map((_, idx) => this.getChannelColor(idx, 0.7)),
@@ -692,7 +695,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     const config = {
       type: 'bar',
       data: {
-        labels: channels,
+        labels: channels.map(channelName),
         datasets: [{
           label: 'DLQ Size',
           data: values,
@@ -782,7 +785,7 @@ export class ObservabilityDashboardComponent implements OnInit, OnDestroy, After
     const config = {
       type: 'bar',
       data: {
-        labels: channels,
+        labels: channels.map(channelName),
         datasets: [{
           label: 'Quota Usage (%)',
           data: usagePercentages,

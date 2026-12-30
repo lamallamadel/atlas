@@ -20,9 +20,20 @@ public class TaskUpdateRequest {
 
     private LocalDateTime dueDate;
 
+    /** Vrai : l'échéance est retirée (une date absente ne change rien). */
+    private Boolean clearDueDate;
+
     private TaskPriority priority;
 
     private TaskStatus status;
+
+    public Boolean getClearDueDate() {
+        return clearDueDate;
+    }
+
+    public void setClearDueDate(Boolean clearDueDate) {
+        this.clearDueDate = clearDueDate;
+    }
 
     public Long getDossierId() {
         return dossierId;

@@ -1,3 +1,17 @@
+# Changelog — defauts-vus-a-l-ecran-2026-12-30
+
+**Corrections trouvées en jouant les écrans un par un.**
+
+- *Tâches* : créer avec une échéance, modifier, retirer l'échéance (`clearDueDate`) et choisir un membre marchent ; une case de la vue Semaine ouvre une nouvelle tâche au jour choisi. Un refus se lit dans la fenêtre.
+- Message d'un visiteur du portail : gardé dans l'onglet Activité (« Demande du client »), sans pouvoir être modifié ni supprimé, même quand l'agent réécrit les notes. Même chose dans l'historique pour un lead reçu par l'API.
+- *Bourse aux mandats* : une agence dont la vérification est retirée garde ses mandats en cours et leurs offres ; la bourse, les propositions et la signature restent aux agences vérifiées.
+- Atlas IA ne masque plus les mots courants (« tâche », « agent », « essai ») portés par le nom d'un client ; les noms restent masqués.
+- La visite guidée ne revient plus à chaque connexion : la progression du serveur est lue avant d'être écrite.
+- *Préférences* : raccourcis gardés et appliqués (touches comprises), catégories enregistrées l'une après l'autre, dirham et heure du Maroc par défaut. Ctrl+K ouvre la palette, remplie dès l'ouverture.
+- *Envois et statuts* du dossier : cause de l'échec en français et bouton « Renvoyer ».
+- Plus de codes à l'écran (`OTP_INVALID`, `APARTMENT`, `IN_APP`, `CONFIG_ERROR`, raison hors liste) ; un rendez-vous annulé d'avance n'est plus sous « Passés » ; heure du serveur pour un import annulé.
+- Parcours 44. Aucune migration.
+
 # Changelog — suppression-compte-proprietaire-2026-12-29
 
 **Un propriétaire peut supprimer son compte** (SF-06, R-PROP-14).

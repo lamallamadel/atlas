@@ -1,4 +1,5 @@
 import { commissionLabel, madLabel } from '../services/mandate-api.service';
+import { categoryLabel } from './annonce-referentials';
 import type { DsBadgeStatus } from '../design-system';
 import type { AgencyProposal, AgencyRequest } from '../services/marketplace-api.service';
 
@@ -12,7 +13,7 @@ export interface Tag {
 
 /** « Appartement à vendre ». */
 export function propertyTitle(p: Pick<Property, 'objective' | 'propertyType'>): string {
-  return `${p.propertyType || 'Bien'} à ${p.objective === 'RENT' ? 'louer' : 'vendre'}`;
+  return `${categoryLabel(p.propertyType) || 'Bien'} à ${p.objective === 'RENT' ? 'louer' : 'vendre'}`;
 }
 
 /** « Malabata, Tanger · 92 m² · 3 pièces ». */

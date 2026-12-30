@@ -32,8 +32,7 @@ describe('WhatsappMessagingUiComponent', () => {
     const messageApiServiceSpy = {
       list: vi.fn().mockName('MessageApiService.list'),
       create: vi.fn().mockName('MessageApiService.create'),
-      getById: vi.fn().mockName('MessageApiService.getById'),
-      retry: vi.fn().mockName('MessageApiService.retry')};
+      getById: vi.fn().mockName('MessageApiService.getById')};
     const outboundMessageApiServiceSpy = {
       listTemplates: vi
         .fn()

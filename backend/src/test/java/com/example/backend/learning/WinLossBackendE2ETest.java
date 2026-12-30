@@ -192,6 +192,8 @@ class WinLossBackendE2ETest extends BaseBackendE2ETest {
         assertThat(r.lostReasons().get(r.lostReasons().size() - 1).label())
                 .isEqualTo("Sans raison indiquée");
         assertThat(r.wonReasons()).hasSize(1);
+        // Raison absente des listes de l'agence : jamais son code.
+        assertThat(r.wonReasons().get(0).label()).isEqualTo("Raison hors liste");
     }
 
     @Test

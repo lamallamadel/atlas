@@ -97,4 +97,25 @@ class UserPreferencesValidationTest {
                 .hasMessageContaining(field);
         verify(repository, never()).save(any());
     }
+
+    @Test
+    void lesReglagesDeRaccourcisDeLEcranSontAcceptes() {
+        saved(
+                "shortcuts",
+                Map.of("keyboardShortcutsEnabled", false, "commandPaletteShortcut", "Ctrl+K"));
+        saved("ui", Map.of("density", "normal"));
+        saved("formats", Map.of("dateFormat", "d MMMM yyyy", "numberFormat", "fr-FR"));
+    }
+
+    @Test
+    void unRaccourciDUnAutreTypeEstRefuse() {
+        refused("shortcuts", Map.of("keyboardShortcutsEnabled", 3), "keyboardShortcutsEnabled");
+    }
+
+    @Test
+    void lesFormatsParDefautSontCeuxDuMaroc() {
+        assertThat(service.getPreferencesByCategory("u", "formats"))
+                .containsEntry("currency", "MAD")
+                .containsEntry("timezone", "Africa/Casablanca");
+    }
 }

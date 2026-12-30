@@ -227,4 +227,60 @@ class DossierAssignmentBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$[*].userId", hasItem("agent-1")))
                 .andExpect(jsonPath("$[*].name", hasItem("Amine Agent")));
     }
+
+    @Test
+    void whatTheVisitorWroteStaysWhenTheAgentRewritesTheNotes() throws Exception {
+        PortalLeadRequest r = new PortalLeadRequest();
+        r.setName("Visiteur");
+        r.setPhone("+212600200044");
+        r.setRequestType("CONTACT");
+        r.setMessage("Je cherche un trois pièces à Malabata");
+        r.setConsent(true);
+        mockMvc.perform(
+                        post("/api/v1/portal/leads")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(r)))
+                .andExpect(status().isCreated());
+        long id =
+                dossierRepository.findAll().stream()
+                        .filter(d -> "+212600200044".equals(d.getLeadPhone()))
+                        .findFirst()
+                        .orElseThrow()
+                        .getId();
+        mockMvc.perform(
+                        org(patch("/api/v1/dossiers/{id}/notes", id))
+                                .with(manager)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"notes\":\"Ma note\"}"))
+                .andExpect(status().isOk());
+
+        String body =
+                mockMvc.perform(
+                                org(get("/api/v1/activities"))
+                                        .with(manager)
+                                        .param("dossierId", String.valueOf(id)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        com.fasterxml.jackson.databind.JsonNode request = null;
+        for (var a : objectMapper.readTree(body).get("content")) {
+            if ("CLIENT_REQUEST".equals(a.path("metadata").path("kind").asText())) {
+                request = a;
+            }
+        }
+        assertThat(request).isNotNull();
+        assertThat(request.get("content").asText())
+                .isEqualTo("Je cherche un trois pièces à Malabata");
+
+        // Personne ne le réécrit ni ne l'efface, manager compris.
+        String url = "/api/v1/activities/" + request.get("id").asLong();
+        mockMvc.perform(
+                        org(put(url))
+                                .with(manager)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"content\":\"Autre chose\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org(delete(url)).with(manager)).andExpect(status().isForbidden());
+    }
 }

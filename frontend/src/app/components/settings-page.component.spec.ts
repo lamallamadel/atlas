@@ -3,11 +3,12 @@ import {
   TestBed} from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, defer, map, of, throwError, timer } from 'rxjs';
 import { SettingsPageComponent } from './settings-page.component';
 import { UserPreferencesService } from '../services/user-preferences.service';
 import { ThemeService } from '../services/theme.service';
 import { NotificationService } from '../services/notification.service';
+import { KeyboardShortcutService } from '../services/keyboard-shortcut.service';
 import { AuthService } from '../services/auth.service';
 import { DEFAULT_PREFERENCES } from '../models/user-preferences.model';
 
@@ -222,5 +223,42 @@ describe('SettingsPageComponent', () => {
     expect(mockNotificationService.error).toHaveBeenCalledWith(
       'Erreur lors du chargement des préférences'
     );
+  });
+
+  it('enregistre les raccourcis, en dirhams et à l’heure du Maroc, sans catégorie que le serveur refuse', async () => {
+    mockUserPreferencesService.getPreferences.mockReturnValue(of({ ui: {}, formats: {}, shortcuts: {} }));
+    mockAuthService.getUserRoles.mockReturnValue(['ADMIN']);
+    const apply = vi.spyOn(TestBed.inject(KeyboardShortcutService), 'applySettings');
+    fixture.detectChanges();
+    component.shortcutsForm.patchValue({ keyboardShortcutsEnabled: false });
+    component.onSave();
+    await fixture.whenStable();
+    expect(mockNotificationService.success).toHaveBeenCalled();
+    const calls = mockUserPreferencesService.updatePreferences.mock.calls;
+    expect(calls.map((c: unknown[]) => c[0])).toEqual(['ui', 'notifications', 'formats', 'shortcuts']);
+    expect(calls[2][1]).toEqual(expect.objectContaining({ currency: 'MAD', timezone: 'Africa/Casablanca' }));
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ keyboardShortcutsEnabled: false }));
+  });
+
+  it('n’envoie la catégorie suivante qu’une fois la précédente gardée', async () => {
+    let running = 0;
+    let most = 0;
+    mockUserPreferencesService.updatePreferences.mockImplementation(() => defer(() => {
+      most = Math.max(most, ++running);
+      return timer(5).pipe(map(() => { running--; return { category: 'ui', preferences: {} }; }));
+    }));
+    fixture.detectChanges();
+    component.onSave();
+    await vi.waitFor(() => expect(mockNotificationService.success).toHaveBeenCalled());
+    expect(most).toBe(1);
+  });
+
+  it('une relecture du serveur n’efface pas un choix pas encore enregistré', () => {
+    const server = new BehaviorSubject<any>({ shortcuts: { keyboardShortcutsEnabled: true } });
+    mockUserPreferencesService.getPreferences.mockReturnValue(server);
+    fixture.detectChanges();
+    component.shortcutsForm.patchValue({ keyboardShortcutsEnabled: false });
+    server.next({ shortcuts: { keyboardShortcutsEnabled: true }, ui: {} });
+    expect(component.shortcutsForm.value.keyboardShortcutsEnabled).toBe(false);
   });
 });
