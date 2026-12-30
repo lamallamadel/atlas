@@ -15,7 +15,7 @@ import com.example.backend.service.OutboundMessageService;
 import com.example.backend.service.TeamDirectoryService;
 import com.example.backend.service.TeamSettingsService;
 import com.example.backend.service.WhatsAppSessionWindowService;
-import com.example.backend.service.WhatsAppTemplateService;
+import com.example.backend.whatsapptemplates.WhatsAppTemplateService;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import jakarta.persistence.EntityManager;
@@ -711,9 +711,7 @@ public class AssistantWhatsApp {
     }
 
     private boolean templateUsable(String org) {
-        return templateStatus(org)
-                .map(s -> s.equals("APPROVED") || s.equals("ACTIVE"))
-                .orElse(false);
+        return templateStatus(org).map("APPROVED"::equals).orElse(false);
     }
 
     private static String refusal(ResponseStatusException e) {

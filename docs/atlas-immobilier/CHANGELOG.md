@@ -1,3 +1,15 @@
+# Changelog — modeles-whatsapp-2026-12-30
+
+**Le module des modèles WhatsApp est refait, de la base à l'écran.**
+
+- Nouvelle page *Paramètres → Agence → Modèles WhatsApp* (administrateur et managers) : écrire en français ou en arabe avec des parties choisies dans une liste, voir le message tel que le client le lira, l'envoyer à Meta, suivre sa réponse. Les anciennes adresses y mènent. *Règles et modèles* devient *Règles des dossiers*.
+- Les modèles partent chez Meta avec le compte WhatsApp de l'agence. Avant, sans compte, Atlas les notait « en attente » alors que rien n'était parti. La réponse de Meta arrive par le webhook signé, une relecture chaque heure ou « Actualiser » ; l'administrateur et les managers sont prévenus.
+- Bibliothèque de modèles d'Atlas : relance, proposition de bien, avis après visite, salutation, suivi, demande de documents, confirmation et rappel de rendez-vous…
+- Dossier : une seule entrée, « Modèle », avec tous les modèles de l'agence et la raison quand l'un ne peut pas partir. Les quatre textes écrits en dur disparaissent. Hors des 24 h, la zone de saisie laisse place à la raison et au choix d'un modèle. « Accord WhatsApp : Accordé » devient « Le client accepte d'être contacté ».
+- Envois automatiques : WhatsApp seulement si le modèle est approuvé, sinon le canal suivant. Le rappel de rendez-vous part enfin avec sa langue et ses variables.
+- L'heure d'un message envoyé est de nouveau lisible dans la conversation.
+- Migration V266 : colonnes de `whatsapp_template` ; `template_variable` et `whatsapp_template_version` supprimées. Un modèle « actif » ou « en attente » jamais reçu par Meta redevient brouillon.
+
 # Changelog — planifier-documents-agent-2026-12-30
 
 - Rendez-vous et réunions : « Planifier » dit ce qui manque, juste au-dessus du bouton ; avant, il restait grisé sans raison ou affichait son refus hors de l'écran.

@@ -59,6 +59,7 @@ export function settingsGroups(manager: boolean, admin = false, referral = false
       links: [
         { path: 'agence', label: 'Informations', icon: 'building' },
         { path: 'equipe', label: 'Équipe', icon: 'users' },
+        { path: 'modeles-whatsapp', label: 'Modèles WhatsApp', icon: 'whatsapp' },
         { path: 'abonnement', label: 'Abonnement', icon: 'coin' },
         // Parrainage (SF-14) : seulement quand le module est allumé.
         ...(referral ? [{ path: 'parrainage', label: 'Parrainage', icon: 'megaphone' }] : []),

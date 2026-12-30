@@ -3,8 +3,7 @@ package com.example.backend.entity.enums;
 public enum TemplateCategory {
     MARKETING("marketing"),
     UTILITY("utility"),
-    AUTHENTICATION("authentication"),
-    TRANSACTIONAL("transactional");
+    AUTHENTICATION("authentication");
 
     private final String value;
 

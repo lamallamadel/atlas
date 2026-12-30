@@ -63,6 +63,11 @@ webhook non signé par Meta.
 
 ## 4. Enregistrer la configuration dans Atlas
 
+**Le plus simple :** *Paramètres → Intégrations → WhatsApp* (administrateur). Atlas vérifie le numéro
+chez Meta avant d'enregistrer. Renseignez aussi l'identifiant du compte WhatsApp Business
+(`<WABA_ID>`) : sans lui, les modèles ne peuvent pas partir. Les requêtes ci-dessous restent pour un
+dépannage.
+
 **En local** (`infra/docker-compose.local.yml`, base H2) : utiliser plutôt
 `infra/scripts/configure-whatsapp-h2.sql` dans la console H2 (<http://localhost:8083>, JDBC URL
 `jdbc:h2:tcp://localhost:1521/atlas`, utilisateur `sa`, mot de passe vide). L'organisation des
@@ -150,5 +155,7 @@ jeton** avec les autorisations `business_management`, `whatsapp_business_managem
 ## Après le test
 
 - Passer à un vrai numéro d'entreprise (vérification de l'entreprise par Meta).
-- Hors fenêtre de 24 h, une première proposition exige un **modèle de message** approuvé par
-  Meta : ce n'est pas encore géré par l'éditeur de proposition.
+- Pour écrire en premier : *Paramètres → Modèles WhatsApp*, écrire ou ajouter un modèle, « Envoyer à
+  Meta », attendre l'approbation (24 h au plus), puis « Modèle » dans la conversation du dossier. Dans
+  Meta, abonner aussi le webhook au champ **message_template_status_update** : l'approbation arrive
+  alors tout de suite, sinon Atlas relit l'état chaque heure.

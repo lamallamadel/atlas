@@ -370,7 +370,7 @@ class AssistantWhatsAppBackendE2ETest extends BaseBackendE2ETest {
                 .hasSameSizeAs(
                         WhatsAppTemplateCatalog.versions(AssistantWhatsApp.TEMPLATE)
                                 .get(0)
-                                .examples());
+                                .fields());
         verify(brain, never()).turn(any());
 
         // « Oui » : la page entière part, sans appel au modèle.

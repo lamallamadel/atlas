@@ -320,23 +320,25 @@ class DossierWhatsAppTemplateBackendE2ETest extends BaseBackendE2ETest {
         String path = "$[?(@.name=='%s' && @.language=='%s')].%s";
         options(null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(
                         jsonPath(path, FOLLOW_UP, "fr", "blockers[0]")
                                 .value(org.hamcrest.Matchers.empty()))
-                .andExpect(
-                        jsonPath(path, FOLLOW_UP, "ar", "blockers[0]")
-                                .value(
-                                        org.hamcrest.Matchers.hasItem(
-                                                org.hamcrest.Matchers.containsString(
-                                                        "approuvé par Meta"))))
                 .andExpect(
                         jsonPath(path, FOLLOW_UP, "fr", "text")
                                 .value(
                                         org.hamcrest.Matchers.hasItem(
                                                 org.hamcrest.Matchers.startsWith(
                                                         "Salam Salma, "))));
-        options(annonce.getId()).andExpect(jsonPath("$.length()").value(6));
+        // Avec un bien, la proposition et la relance d'Atlas sont montrées même sans être préparées.
+        options(annonce.getId())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(
+                        jsonPath(path, FOLLOW_UP, "ar", "blockers[0]")
+                                .value(
+                                        org.hamcrest.Matchers.hasItem(
+                                                org.hamcrest.Matchers.containsString(
+                                                        "approuvé par Meta"))));
         assertThat(sent()).isEmpty();
     }
 

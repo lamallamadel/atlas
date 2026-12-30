@@ -16,11 +16,11 @@
 
   <app-whatsapp-message-input
     class="input-area"
-    [templates]="getEnrichedTemplates()"
-    [disabled]="!consentGranted()"
+    [window]="window"
+    [refused]="!consentGranted()"
     [sending]="sending"
-    [isOnline]="isOnline"
-    [queuedMessagesCount]="queuedMessagesCount"
-    (sendMessage)="onSendMessage($event)">
+    [(text)]="draft"
+    (sendMessage)="onSendMessage($event)"
+    (chooseTemplate)="openTemplates()">
   </app-whatsapp-message-input>
 </div>

@@ -65,7 +65,7 @@ const TEMPLATE_LABEL: Record<string, string> = {
               <ds-button variant="ghost" size="sm" (dsClick)="prepareTemplate()" [disabled]="busy()">Préparer le modèle</ds-button>
             }
             @if (st.canPrepareTemplate && st.templateStatus === 'DRAFT') {
-              <a class="wa-link" routerLink="/pro/workflow-admin/templates">L’envoyer à Meta depuis Règles et modèles</a>
+              <a class="wa-link" routerLink="/pro/parametres/modeles-whatsapp">L’envoyer à Meta depuis Modèles WhatsApp</a>
             }
           </div>
         }

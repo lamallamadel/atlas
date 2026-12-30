@@ -31,7 +31,7 @@ import {
   PitchSendResult,
 } from '../services/annonce-buyer-matches-api.service';
 import { AnnonceMediaApiService } from '../services/annonce-media-api.service';
-import { WhatsAppReplyResponse, WhatsAppTemplateName } from '../services/dossier-whatsapp-api.service';
+import { WhatsAppReplyResponse } from '../services/dossier-whatsapp-api.service';
 import { roomLabel } from './annonce-vision-panel.component';
 import { WhatsappTemplateSenderComponent } from './whatsapp-template-sender.component';
 
@@ -118,7 +118,7 @@ export class AnnoncePitchComposerComponent implements OnInit, OnDestroy {
     return !!d && d.channel === 'WHATSAPP' && d.whatsappWindowOpen === false;
   });
 
-  readonly templateNames = computed<WhatsAppTemplateName[]>(() =>
+  readonly templateNames = computed<string[]>(() =>
     this.purpose() === 'FOLLOW_UP' ? ['client_follow_up'] : ['property_suggestion']);
 
   ngOnInit(): void {

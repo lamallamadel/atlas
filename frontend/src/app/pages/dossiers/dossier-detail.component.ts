@@ -19,7 +19,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DossierApiService, DossierResponse, DossierStatus, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
 import { ImportOrigin, ListingImportApiService, importOriginText } from '../../services/listing-import-api.service';
 import { PartiePrenanteApiService } from '../../services/partie-prenante-api.service';
-import { MessageApiService, MessageResponse, MessageChannel, MessageDirection, MessageDeliveryStatus } from '../../services/message-api.service';
+import { MessageApiService, MessageResponse, MessageChannel, MessageDirection } from '../../services/message-api.service';
 import { AppointmentApiService, AppointmentResponse, AppointmentStatus } from '../../services/appointment-api.service';
 import { ConsentementApiService, ConsentementResponse, ConsentementChannel, ConsentementStatus } from '../../services/consentement-api.service';
 import { AuditEventApiService, AuditEventResponse, AuditEntityType, AuditAction } from '../../services/audit-event-api.service';
@@ -70,8 +70,7 @@ import { DocumentListComponent } from '../../components/document-list.component'
 import { WhatsappMessagingContainerComponent } from '../../components/whatsapp-messaging-container.component';
 import { OutboundMessageApiService, DossierOutboundMessage } from '../../services/outbound-message-api.service';
 import { ConsentLinkApiService, ConsentLinkResponse, ConsentPurpose } from '../../services/consent-link-api.service';
-import { DossierWhatsAppApiService, WhatsAppReplyResponse } from '../../services/dossier-whatsapp-api.service';
-import { WhatsappTemplateDialogComponent } from '../../components/whatsapp-template-dialog.component';
+import { DossierWhatsAppApiService } from '../../services/dossier-whatsapp-api.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule, DatePipe } from '@angular/common';
 
@@ -96,14 +95,6 @@ export interface DiffChange {
   field: string;
   oldValue: any;
   newValue: any;
-}
-
-export interface WhatsAppTemplate {
-  id: string;
-  name: string;
-  content: string;
-  variables: string[];
-  description: string;
 }
 
 @Component({
@@ -351,9 +342,11 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     return rows;
   }
 
-  get whatsAppConsentLabel(): string {
+  /** Ce que le client accepte ; ce qui peut partir maintenant se lit au-dessus de la zone de saisie. */
+  get whatsAppConsentText(): string {
+    if (!this.canReplyOnWhatsApp()) return 'Le client refuse d’être contacté';
     const c = this.latestConsent(ConsentementChannel.WHATSAPP, 'TRANSACTIONNEL') ?? this.latestConsent(ConsentementChannel.WHATSAPP, 'MARKETING');
-    return c ? this.getConsentementStatusLabel(c.status) : 'Non renseigné';
+    return c?.status === ConsentementStatus.GRANTED ? 'Le client accepte d’être contacté' : 'Accord du client non renseigné';
   }
 
   /** Messages du client, ajoutés à la chronologie. */
@@ -570,23 +563,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   AuditEntityType = AuditEntityType;
   AuditAction = AuditAction;
 
-  whatsappMessages: MessageResponse[] = [];
-  loadingWhatsAppMessages = false;
-  selectedTemplate: WhatsAppTemplate | null = null;
-  templateVariables: Record<string, string> = {};
-  whatsappMessageContent = '';
-  sendingWhatsAppMessage = false;
-  whatsappConsentStatus: ConsentementStatus | null = null;
-  MessageDeliveryStatus = MessageDeliveryStatus;
 
-  whatsappTemplates: WhatsAppTemplate[] = [
-    { id: 'greeting', name: 'Salutation', content: 'Bonjour {{name}}, merci de votre intérêt pour notre propriété.', variables: ['name'], description: 'Message de bienvenue personnalisé' },
-    { id: 'appointment_confirmation', name: 'Confirmation de rendez-vous', content: 'Bonjour {{name}}, votre rendez-vous est confirmé pour le {{date}} à {{time}} au {{location}}.', variables: ['name', 'date', 'time', 'location'], description: 'Confirmation de rendez-vous avec détails' },
-    { id: 'followup', name: 'Suivi', content: 'Bonjour {{name}}, je reviens vers vous concernant le bien {{property}}. Êtes-vous toujours intéressé(e) ?', variables: ['name', 'property'], description: 'Message de suivi pour relancer le prospect' },
-    { id: 'document_request', name: 'Demande de documents', content: 'Bonjour {{name}}, pourriez-vous nous transmettre les documents suivants : {{documents}} ?', variables: ['name', 'documents'], description: 'Demande de documents au client' }
-  ];
-
-  readonly whatsappConversation = viewChild(WhatsappMessagingContainerComponent);
   readonly auditPaginator = viewChild<HTMLElement>('auditPaginator');
 
   showPartieForm = false;
@@ -854,7 +831,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
         this.sendingLink = false;
         this.toastService.success('Lien envoyé sur WhatsApp');
         this.loadOutboundMessages();
-        this.loadWhatsAppMessages();
       },
       error: (err: HttpErrorResponse) => { this.cdr.markForCheck();
         this.sendingLink = false;
@@ -871,7 +847,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   loadRelatedData(): void {
     this.loadMessages();
     this.loadSpaceMessages();
-    this.loadWhatsAppMessages();
     this.loadOutboundMessages();
     this.loadAppointments();
     this.loadConsentements();
@@ -1282,35 +1257,10 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  sendWhatsAppMessage(): void {
-    if (!this.dossier || !this.canSendWhatsAppMessage()) return;
-    if (!this.isWhatsAppConsentGranted()) { this.toastService.warning('Consentement WhatsApp requis'); return; }
-    this.sendingWhatsAppMessage = true;
-    this.messageApiService.create({ 
-      dossierId: this.dossier.id, 
-      channel: MessageChannel.WHATSAPP, 
-      direction: MessageDirection.OUTBOUND, 
-      content: this.whatsappMessageContent, 
-      timestamp: new Date().toISOString(),
-      templateId: this.selectedTemplate?.id, 
-      templateVariables: this.selectedTemplate ? this.templateVariables : undefined 
-    }).subscribe({
-      next: (m) => { this.toastService.success('Message WhatsApp envoyé'); this.whatsappMessages.push(m); this.resetWhatsAppForm(); this.sendingWhatsAppMessage = false; },
-      error: (err: any) => { this.toastService.error(err.error?.message || 'Échec envoi'); this.sendingWhatsAppMessage = false; }
-    });
-  }
-
-  /** Relance ou avis après visite : modèle approuvé par Meta, possible hors de la fenêtre de 24 h. */
-  openTemplateDialog(): void {
-    if (!this.dossier) return;
-    this.dsDialogService
-      .open<WhatsAppReplyResponse>(WhatsappTemplateDialogComponent, { width: '620px', data: { dossierId: this.dossier.id } })
-      .closed.subscribe(sent => {
-        if (!sent) return;
-        this.whatsappConversation()?.loadMessages();
-        this.loadMessages();
-        this.loadOutboundMessages();
-      });
+  /** Réponse ou modèle parti de la conversation : les autres vues des échanges se relisent. */
+  onWhatsAppSent(): void {
+    this.loadMessages();
+    this.loadOutboundMessages();
   }
 
   /** Renvoie un envoi échoué ; le serveur le reprend tout de suite. */
@@ -1325,19 +1275,6 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   formatDate(dateString: string): string { if (!dateString) return '—'; return new Date(dateString).toLocaleString('fr-FR'); }
   formatMessageTimestamp(ts: string): string { return new Date(ts).toLocaleString('fr-FR'); }
   truncateContent(c: string, max = 200): string { return c.length <= max ? c : c.substring(0, max) + '...'; }
-  isWhatsAppConsentGranted(): boolean { return this.consentements.find(c => c.channel === ConsentementChannel.WHATSAPP)?.status === ConsentementStatus.GRANTED; }
-  resetWhatsAppForm(): void { this.selectedTemplate = null; this.templateVariables = {}; this.whatsappMessageContent = ''; }
-  canSendWhatsAppMessage(): boolean { return !!this.whatsappMessageContent?.trim(); }
-
-  loadWhatsAppMessages(): void {
-    const dossierId = this.dossier?.id || parseInt(this.route.snapshot.paramMap.get('id') || '', 10);
-    if (isNaN(dossierId)) return;
-    this.loadingWhatsAppMessages = true;
-    this.messageApiService.list({ dossierId, channel: MessageChannel.WHATSAPP, size: 50, sort: 'timestamp,asc' }).subscribe({
-      next: (response) => { this.cdr.markForCheck(); this.whatsappMessages = response.content; this.loadingWhatsAppMessages = false; },
-      error: () => { this.cdr.markForCheck(); this.loadingWhatsAppMessages = false; }
-    });
-  }
 
   /** Agent changé depuis la carte « Agent » : on garde le reste du dossier affiché. */
   /** Libellé du statut dans l'en-tête (l'enum, projection du code de statut). */

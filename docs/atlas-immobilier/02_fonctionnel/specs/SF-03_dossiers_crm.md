@@ -281,7 +281,7 @@ Le client n'a pas d'état enregistré : il est actif s'il a au moins un compte n
 | `/pro/clients` | Clients et comptes | Les clients nés d'une affaire gagnée ou d'un mandat signé, et leurs comptes |
 | `/pro/campagnes`, `/pro/campagnes/:id` | Campagnes | Création (managers), contacts inscrits, chiffres, envoi de messages |
 | `/pro/relances` | Relances et visites | La liste du jour : nouveaux clients sans contact, tâches dues, réponses, clients silencieux depuis 3 jours, rendez-vous des 7 jours |
-| `/pro/workflow-admin` | Règles et modèles | Étapes et automatisations par type (admin) |
+| `/pro/workflow-admin` | Règles des dossiers | Étapes et automatisations par type (admin) |
 
 ## 10. Notifications
 
