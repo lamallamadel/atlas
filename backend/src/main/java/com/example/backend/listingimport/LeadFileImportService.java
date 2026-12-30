@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +88,7 @@ public class LeadFileImportService {
                 filename,
                 table,
                 h -> {
-                    LeadImportField f = LeadImportField.suggest(h);
+                    LeadImportField f = LeadImportField.suggest(h, table.headers());
                     return f == null ? null : f.name();
                 },
                 fields);
@@ -264,12 +263,7 @@ public class LeadFileImportService {
         String first = ImportTable.cell(row, map.get(LeadImportField.FIRST_NAME));
         String last = ImportTable.cell(row, map.get(LeadImportField.LAST_NAME));
         String name = ImportTable.cell(row, map.get(LeadImportField.NAME));
-        if (name == null) {
-            name = Stream.of(first, last).filter(v -> v != null).collect(Collectors.joining(" "));
-            if (name.isBlank()) {
-                name = null;
-            }
-        }
+        name = ListingImportValues.fullName(name, first, last);
         String phone = ImportTable.cell(row, map.get(LeadImportField.PHONE));
         String email = ImportTable.cell(row, map.get(LeadImportField.EMAIL));
         String origin = ImportTable.cell(row, map.get(LeadImportField.ORIGIN));

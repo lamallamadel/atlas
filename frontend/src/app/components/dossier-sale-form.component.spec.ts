@@ -53,6 +53,16 @@ describe('DossierSaleFormComponent', () => {
     expect(c.ready()).toBe(true);
   });
 
+  it('mandat sans annonce : le bien confié est déjà choisi, aucune annonce n’est envoyée', () => {
+    const f = create({ ...FORM, suggestedAnnonceId: null, listings: [], upcoming: [], suggestedPrice: 1_395_000, property: { title: 'Villa Marshan', city: 'Tanger' } });
+    expect(f.nativeElement.textContent).toContain('Villa Marshan');
+    expect(f.componentInstance.ready()).toBe(true);
+    f.componentInstance.conclude();
+    const req = http.expectOne(r => r.method === 'POST');
+    expect(req.request.body).toMatchObject({ annonceId: null, finalPrice: 1_395_000, withdrawListing: false });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('un bien hors d’Atlas : rien à retirer du portail', () => {
     const c = create({ ...FORM, suggestedAnnonceId: null, upcoming: [] }).componentInstance;
     c.price.set(1);

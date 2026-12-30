@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +57,7 @@ public class ContactImportService {
                 filename,
                 table,
                 h -> {
-                    ContactImportField f = ContactImportField.suggest(h);
+                    ContactImportField f = ContactImportField.suggest(h, table.headers());
                     return f == null ? null : f.name();
                 },
                 fields);
@@ -268,15 +267,13 @@ public class ContactImportService {
         String first = ImportTable.cell(row, map.get(ContactImportField.FIRST_NAME));
         String last = ImportTable.cell(row, map.get(ContactImportField.LAST_NAME));
         String name = ImportTable.cell(row, map.get(ContactImportField.NAME));
-        if (name == null) {
-            name = Stream.of(first, last).filter(v -> v != null).collect(Collectors.joining(" "));
-        }
+        name = ListingImportValues.fullName(name, first, last);
         String phone = ImportTable.cell(row, map.get(ContactImportField.PHONE));
         String email = ImportTable.cell(row, map.get(ContactImportField.EMAIL));
         String address = ImportTable.cell(row, map.get(ContactImportField.ADDRESS));
         String company = ImportTable.cell(row, map.get(ContactImportField.COMPANY));
         String companyIce = ImportTable.cell(row, map.get(ContactImportField.COMPANY_ICE));
-        if (name.isBlank()) {
+        if (name == null) {
             run.errors.add(new RowMessage(line, null, "Le nom manque."));
         } else if (email != null && !email.matches("[^@\\s]+@[^@\\s]+\\.\\w+")) {
             run.errors.add(new RowMessage(line, null, "Adresse e-mail non reconnue."));

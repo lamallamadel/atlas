@@ -15,6 +15,7 @@ import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.MandateOfferRepository;
 import com.example.backend.repository.MandateRepository;
+import com.example.backend.repository.PropertyRepository;
 import com.example.backend.service.AnnoncePublicationService;
 import com.example.backend.service.AnnonceService;
 import com.example.backend.service.AppointmentService;
@@ -69,6 +70,9 @@ public class DealSaleService {
             String currency,
             boolean online) {}
 
+    /** Bien confié qui n'a pas d'annonce en cours. */
+    public record EntrustedProperty(String title, String city) {}
+
     public record UpcomingVisit(Long id, LocalDateTime startTime, String location) {}
 
     /** Ce que l'écran propose avant de conclure ; {@code rental} : le prix est un loyer mensuel. */
@@ -78,12 +82,14 @@ public class DealSaleService {
             List<ListingOption> listings,
             List<UpcomingVisit> upcoming,
             /** Offre acceptée par le propriétaire (mandat), proposée comme prix final. */
-            BigDecimal suggestedPrice) {}
+            BigDecimal suggestedPrice,
+            EntrustedProperty property) {}
 
     private final DossierRepository dossiers;
     private final MandateRepository mandates;
     private final MandateOfferRepository offers;
     private final OpportunityRepository opportunities;
+    private final PropertyRepository properties;
     private final AnnonceRepository annonces;
     private final AnnonceDossierMatchRepository matches;
     private final AppointmentRepository appointments;
@@ -98,6 +104,7 @@ public class DealSaleService {
             MandateRepository mandates,
             MandateOfferRepository offers,
             OpportunityRepository opportunities,
+            PropertyRepository properties,
             AnnonceRepository annonces,
             AnnonceDossierMatchRepository matches,
             AppointmentRepository appointments,
@@ -110,6 +117,7 @@ public class DealSaleService {
         this.mandates = mandates;
         this.offers = offers;
         this.opportunities = opportunities;
+        this.properties = properties;
         this.annonces = annonces;
         this.matches = matches;
         this.appointments = appointments;
@@ -168,7 +176,8 @@ public class DealSaleService {
                 upcoming(dossierId).stream()
                         .map(a -> new UpcomingVisit(a.getId(), a.getStartTime(), a.getLocation()))
                         .toList(),
-                mandate ? acceptedOffer(d) : null);
+                mandate ? acceptedOffer(d) : null,
+                mandate && entrusted.isEmpty() ? entrustedProperty(d) : null);
     }
 
     private Optional<MandateEntity> mandateOf(Dossier d) {
@@ -178,15 +187,7 @@ public class DealSaleService {
 
     /** Annonces de l'agence pour le bien confié : du mandat Atlas, ou du bien saisi. */
     private List<Long> entrustedListings(Dossier d) {
-        Long propertyId =
-                mandateOf(d)
-                        .map(MandateEntity::getPropertyId)
-                        .or(
-                                () ->
-                                        Optional.ofNullable(d.getOpportunityId())
-                                                .flatMap(opportunities::findById)
-                                                .map(OpportunityEntity::getPropertyId))
-                        .orElse(null);
+        Long propertyId = entrustedPropertyId(d);
         if (propertyId == null) {
             return List.of();
         }
@@ -195,6 +196,24 @@ public class DealSaleService {
                 .sorted(Comparator.comparing(a -> status(a) != AnnonceStatus.PUBLISHED))
                 .map(Annonce::getId)
                 .toList();
+    }
+
+    private Long entrustedPropertyId(Dossier d) {
+        return mandateOf(d)
+                .map(MandateEntity::getPropertyId)
+                .or(
+                        () ->
+                                Optional.ofNullable(d.getOpportunityId())
+                                        .flatMap(opportunities::findById)
+                                        .map(OpportunityEntity::getPropertyId))
+                .orElse(null);
+    }
+
+    private EntrustedProperty entrustedProperty(Dossier d) {
+        return Optional.ofNullable(entrustedPropertyId(d))
+                .flatMap(properties::findById)
+                .map(p -> new EntrustedProperty(p.getTitle(), p.getCity()))
+                .orElse(null);
     }
 
     private BigDecimal acceptedOffer(Dossier d) {

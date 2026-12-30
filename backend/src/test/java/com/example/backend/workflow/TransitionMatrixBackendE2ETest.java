@@ -260,8 +260,13 @@ class TransitionMatrixBackendE2ETest extends BaseBackendE2ETest {
                 .as("pas d'historique après %s", c)
                 .isEqualTo(historyBefore);
         switch (c.kind()) {
-            case ROLE_DENIED -> assertThat(response).contains("roleAuthorizationError");
-            case MISSING_REQUIREMENT -> assertThat(response).contains(c.missing());
+            case ROLE_DENIED ->
+                    assertThat(response)
+                            .contains("roleAuthorizationError", "Votre rôle ne permet pas");
+            case MISSING_REQUIREMENT ->
+                    assertThat(response)
+                            .contains(c.missing())
+                            .doesNotContain("Workflow validation failed");
             case UNKNOWN_LOSS_REASON -> assertThat(response).contains("INVALID_LOSS_REASON");
             default -> {}
         }

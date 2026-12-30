@@ -14,10 +14,12 @@ export interface SaleForm {
   upcoming: { id: number; startTime: string; location: string | null }[];
   /** Mandat : dernière offre acceptée par le propriétaire. */
   suggestedPrice?: number | null;
+  /** Mandat : bien confié sans annonce en cours. */
+  property?: { title: string | null; city: string | null } | null;
 }
 
 export interface SaleRequest {
-  /** Vide : le bien n'est pas dans Atlas. */
+  /** Vide : pas d'annonce de l'agence pour ce bien. */
   annonceId: number | null;
   finalPrice: number;
   closedOn: string;

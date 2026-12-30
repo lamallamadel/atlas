@@ -113,10 +113,7 @@ public class WorkflowValidationService {
                     String.format("No workflow is defined for case type %s", caseType));
             errors.put(
                     "actionableMessage",
-                    String.format(
-                            "Aucun workflow n'est publié pour le type de dossier '%s'. "
-                                    + "Publiez-en un dans l'administration des workflows.",
-                            caseType));
+                    NO_WORKFLOW);
             reject(transition, errors, from, to, caseType);
         }
         DossierWorkflow workflow = resolved.get();
@@ -133,10 +130,7 @@ public class WorkflowValidationService {
             errors.put("allowedTransitions", allowed);
             errors.put(
                     "actionableMessage",
-                    String.format(
-                            "The status transition from '%s' to '%s' is not configured in your workflow. "
-                                    + "Please configure this transition in the workflow definition or choose from the allowed transitions: %s",
-                            from, to, String.join(", ", allowed)));
+                    NOT_IN_WORKFLOW);
             reject(transition, errors, from, to, caseType);
         }
 
@@ -160,9 +154,7 @@ public class WorkflowValidationService {
             workflowTransitionRepository.save(transition);
 
             throw new WorkflowValidationException(
-                    String.format(
-                            "Workflow validation failed for transition from %s to %s", from, to),
-                    validationErrors);
+                    refusal(validationErrors), validationErrors);
         }
 
         transition.setIsAllowed(true);
@@ -189,18 +181,14 @@ public class WorkflowValidationService {
                         .orElseThrow(
                                 () ->
                                         new WorkflowValidationException(
-                                                "No workflow is defined for case type " + caseType,
+                                                NO_WORKFLOW,
                                                 Map.of("transition", "No workflow")));
         DossierWorkflow.Transition rule =
                 workflow.transition(from, to)
                         .orElseThrow(
                                 () ->
                                         new WorkflowValidationException(
-                                                String.format(
-                                                        "Transition from %s to %s is not allowed"
-                                                                + " for case type %s",
-                                                        from, to, caseType),
-                                                Map.of(
+                                                NOT_IN_WORKFLOW, Map.of(
                                                         "transition",
                                                         "not allowed",
                                                         "allowedTransitions",
@@ -214,11 +202,33 @@ public class WorkflowValidationService {
         validateCustomConditions(dossier, definition, errors);
         if (!errors.isEmpty()) {
             throw new WorkflowValidationException(
-                    String.format(
-                            "Workflow validation failed for transition from %s to %s", from, to),
-                    errors);
+                    refusal(errors), errors);
         }
         return workflow;
+    }
+
+    private static final String NO_WORKFLOW =
+            "Aucune étape n'est définie pour ce type de dossier. Prévenez votre administrateur.";
+
+    private static final String NOT_IN_WORKFLOW =
+            "Ce dossier ne peut pas passer directement à cette étape.";
+
+    private static final String WRONG_ROLE = "Votre rôle ne permet pas de passer à cette étape.";
+
+    /** Ce que lit l'agent quand l'étape est refusée : la première chose à faire. */
+    private static String refusal(Map<String, Object> errors) {
+        if (errors.containsKey("roleAuthorizationError")) {
+            return WRONG_ROLE;
+        }
+        if (errors.get("requiredFieldsActionableMessages") instanceof List<?> l && !l.isEmpty()) {
+            return String.valueOf(l.get(0));
+        }
+        for (String key : List.of("preConditionActionableMessage", "actionableMessage")) {
+            if (errors.get(key) instanceof String text) {
+                return text;
+            }
+        }
+        return "Les règles de votre agence ne permettent pas encore cette étape.";
     }
 
     private void reject(
@@ -231,10 +241,7 @@ public class WorkflowValidationService {
         transition.setValidationErrorsJson(errors);
         workflowTransitionRepository.save(transition);
         throw new WorkflowValidationException(
-                String.format(
-                        "Invalid workflow transition from %s to %s for case type %s",
-                        from, to, caseType),
-                errors);
+                refusal(errors), errors);
     }
 
     /**
@@ -255,9 +262,7 @@ public class WorkflowValidationService {
             if (isBlankValue(fieldValue)) {
                 missingFields.add(fieldName);
                 actionableMessages.add(
-                        String.format(
-                                "Field '%s' is required for this transition. Please provide a valid value.",
-                                fieldName));
+                        requirementMessage(fieldName));
             }
         }
 
@@ -270,9 +275,7 @@ public class WorkflowValidationService {
                     if (isBlankValue(fieldValue)) {
                         missingFields.add(fieldName);
                         actionableMessages.add(
-                                String.format(
-                                        "Field '%s' is required for this transition. Please provide a valid value.",
-                                        fieldName));
+                                requirementMessage(fieldName));
                     }
                 }
             }
@@ -314,7 +317,7 @@ public class WorkflowValidationService {
                     };
             if (!satisfied) {
                 missing.add(requirement);
-                messages.add(requirementMessage(requirement, state.code()));
+                messages.add(requirementMessage(requirement));
             }
         }
         if (missing.isEmpty()) {
@@ -342,7 +345,7 @@ public class WorkflowValidationService {
                         .anyMatch(a -> a.getStatus() == AppointmentStatus.COMPLETED);
     }
 
-    private static String requirementMessage(String requirement, String state) {
+    private static String requirementMessage(String requirement) {
         return switch (requirement) {
             case "lossReason" -> "Indiquez la raison de la perte.";
             case "wonReason" -> "Indiquez la raison du gain.";
@@ -350,8 +353,7 @@ public class WorkflowValidationService {
             case REQUIRES_COMPLETED_APPOINTMENT ->
                     "Marquez d'abord un rendez-vous comme effectué sur ce dossier.";
             default ->
-                    String.format(
-                            "Le champ '%s' est requis pour passer en %s.", requirement, state);
+                    "Il manque une information exigée par votre agence pour cette étape.";
         };
     }
 
@@ -376,7 +378,7 @@ public class WorkflowValidationService {
             errors.put("roleAuthorizationError", "Authentication required for this transition");
             errors.put(
                     "roleActionableMessage",
-                    "You must be authenticated to perform this transition. Please log in and try again.");
+                    "Reconnectez-vous pour changer l'étape.");
             return;
         }
 
@@ -401,12 +403,7 @@ public class WorkflowValidationService {
                             toStatus, rule.allowedRoles()));
             errors.put(
                     "roleActionableMessage",
-                    String.format(
-                            "Only users with one of the roles %s can move dossiers to '%s' status. "
-                                    + "Your current roles are: %s. Please contact your administrator to request the appropriate role.",
-                            rule.allowedRoles(),
-                            toStatus,
-                            authorities.stream().map(GrantedAuthority::getAuthority).toList()));
+                    WRONG_ROLE);
         }
     }
 
@@ -443,8 +440,7 @@ public class WorkflowValidationService {
                             "At least one appointment is required for this transition");
                     errors.put(
                             "preConditionActionableMessage",
-                            "This transition requires scheduling at least one appointment with the client. "
-                                    + "Please create an appointment before proceeding.");
+                            requirementMessage(REQUIRES_APPOINTMENT));
                 }
             }
         }
@@ -466,8 +462,7 @@ public class WorkflowValidationService {
                             "preConditionError", "At least one completed appointment is required");
                     errors.put(
                             "preConditionActionableMessage",
-                            "This transition requires at least one completed appointment. "
-                                    + "Please ensure an appointment has been marked as COMPLETED.");
+                            requirementMessage(REQUIRES_COMPLETED_APPOINTMENT));
                 }
             }
         }

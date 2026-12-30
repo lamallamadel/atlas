@@ -195,7 +195,7 @@ export class MarketplaceMandateComponent {
     return [o?.address, o?.district, o?.city].filter(Boolean).join(', ');
   });
   readonly offerRows = computed(() => this.offers().map(o => ({
-    offer: o, amount: madLabel(o.amount), lines: offerLines(o), badge: offerStatusOf(o), withdrawable: canWithdrawOffer(o.status),
+    offer: o, amount: madLabel(o.amount), lines: offerLines(o), badge: offerStatusOf(o), withdrawable: this.mandate().status === 'MANDATE_ACTIVE' && canWithdrawOffer(o.status),
   })));
   readonly steps = computed(() => this.progress(this.mandate(), this.offers()));
 
@@ -232,11 +232,11 @@ export class MarketplaceMandateComponent {
     if (m.annonceStatus === 'PUBLISHED') steps.push({ label: 'Annonce en ligne', detail: '', state: 'done' });
     else if (this.live()) steps.push({ label: m.annonceId ? 'Annonce à publier' : 'Annonce à créer', detail: '', state: m.status === 'MANDATE_ACTIVE' ? 'now' : 'todo' });
     const accepted = offers.find(o => o.status === 'OFFER_ACCEPTED');
-    const countered = offers.find(o => o.status === 'OFFER_COUNTERED');
-    const pending = offers.find(o => o.status === 'OFFER_PENDING');
+    // De la plus récente à la plus ancienne : la dernière offre dit où en est la négociation.
+    const last = this.live() ? offers.find(o => o.status === 'OFFER_COUNTERED' || o.status === 'OFFER_PENDING') : undefined;
     if (accepted) steps.push({ label: 'Offre acceptée', detail: madLabel(accepted.amount), state: 'done' });
-    else if (countered) steps.push({ label: 'Le propriétaire propose un autre prix', detail: madLabel(countered.counterAmount), state: 'now' });
-    else if (pending) steps.push({ label: 'Offre en attente de réponse', detail: madLabel(pending.amount), state: 'now' });
+    else if (last?.status === 'OFFER_COUNTERED') steps.push({ label: 'Le propriétaire propose un autre prix', detail: madLabel(last.counterAmount), state: 'now' });
+    else if (last) steps.push({ label: 'Offre en attente de réponse', detail: madLabel(last.amount), state: 'now' });
     else if (this.live()) steps.push({ label: 'Pas encore d’offre', detail: '', state: 'todo' });
     if (!this.live()) steps.push({ label: this.endedLine(m), detail: m.endedAt ? longDay(m.endedAt) : '', state: 'done' });
     return steps;

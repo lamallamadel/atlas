@@ -110,6 +110,9 @@ public class MandateOfferService {
     @Transactional
     public List<MarketplaceViews.Offer> withdraw(Long mandateId, Long offerId) {
         MandateEntity m = lifecycle.agencyMandateEntity(mandateId);
+        if (!MandateEntity.MANDATE_ACTIVE.equals(m.getStatus())) {
+            throw MandateMarketplaceService.conflict("MANDATE_ENDED: ce mandat n'est plus en cours.");
+        }
         MandateOfferEntity o = offer(m, offerId);
         if (!MandateOfferEntity.isWithdrawable(o.getStatus())) {
             throw MandateMarketplaceService.conflict("OFFER_CLOSED: cette offre est déjà close.");

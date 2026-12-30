@@ -133,4 +133,31 @@ final class ListingImportValues {
             default -> "Bien";
         };
     }
+
+    /** En-tête « Nom » ou « Name » seul : nom complet, ou nom de famille à côté d'un prénom. */
+    static boolean isBareName(String header) {
+        String h = ListingImportField.normalize(header);
+        return "nom".equals(h) || "name".equals(h);
+    }
+
+    /**
+     * Nom complet d'une personne ; {@code null} s'il n'y a rien. Un prénom donné à part n'est jamais
+     * perdu : il est remis devant le nom, sauf s'il y figure déjà.
+     */
+    static String fullName(String name, String first, String last) {
+        if (name == null) {
+            String joined =
+                    java.util.stream.Stream.of(first, last)
+                            .filter(java.util.Objects::nonNull)
+                            .collect(java.util.stream.Collectors.joining(" "));
+            return joined.isBlank() ? null : joined;
+        }
+        if (first == null || last != null) {
+            return name;
+        }
+        String words = " " + ListingImportField.normalize(name) + " ";
+        return words.contains(" " + ListingImportField.normalize(first) + " ")
+                ? name
+                : first + " " + name;
+    }
 }

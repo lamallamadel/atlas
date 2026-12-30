@@ -274,7 +274,9 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(agent(get("/api/v1/dossiers/" + dossierId + "/sale"), A))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.suggestedPrice").value(1390000.0));
+                .andExpect(jsonPath("$.suggestedPrice").value(1390000.0))
+                .andExpect(jsonPath("$.listings.length()").value(0))
+                .andExpect(jsonPath("$.property.title").isNotEmpty());
         mockMvc.perform(agent(get("/api/v1/dossiers/" + dossierId + "/sale"), B))
                 .andExpect(status().isNotFound());
 
@@ -282,6 +284,12 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
         mockMvc.perform(owner(get("/api/v1/owner/mandates/" + mandateId)))
                 .andExpect(jsonPath("$.mandate.status").value("MANDATE_COMPLETED"))
                 .andExpect(jsonPath("$.offers[0].status").value("OFFER_WITHDRAWN"))
+                .andExpect(jsonPath("$.offers[1].status").value("OFFER_ACCEPTED"));
+
+        // Vente faite : l'offre acceptée ne se retire plus.
+        mockMvc.perform(agent(post(offersUrl(mandateId) + "/" + accepted + "/withdraw"), A))
+                .andExpect(status().isConflict());
+        mockMvc.perform(owner(get("/api/v1/owner/mandates/" + mandateId)))
                 .andExpect(jsonPath("$.offers[1].status").value("OFFER_ACCEPTED"));
 
         // La facture reprend le prix conclu : 2,5 % de 1 390 000 MAD, sans le ressaisir.

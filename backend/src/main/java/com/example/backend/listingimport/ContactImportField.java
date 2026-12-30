@@ -37,6 +37,21 @@ public enum ContactImportField {
         return label;
     }
 
+    /**
+     * À côté d'une colonne « Prénom », une colonne « Nom » est le nom de famille : la lire comme
+     * nom complet ferait perdre le prénom.
+     */
+    static ContactImportField suggest(String header, List<String> headers) {
+        ContactImportField f = suggest(header);
+        if (f == NAME
+                && ListingImportValues.isBareName(header)
+                && headers.stream().anyMatch(h -> suggest(h) == FIRST_NAME)
+                && headers.stream().noneMatch(h -> suggest(h) == LAST_NAME)) {
+            return LAST_NAME;
+        }
+        return f;
+    }
+
     static ContactImportField suggest(String header) {
         String h = ListingImportField.normalize(header);
         for (ContactImportField f : values()) {

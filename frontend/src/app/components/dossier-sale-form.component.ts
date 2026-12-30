@@ -13,6 +13,8 @@ import { PickerOption, RecordPickerComponent } from './deals/record-picker.compo
 
 /** Valeur du choix « le bien n'est pas dans Atlas ». */
 const ELSEWHERE = 0;
+/** Le bien confié par le propriétaire, sans annonce en cours. */
+const ENTRUSTED = -1;
 
 /**
  * « Gagné » d'un acheteur, d'un locataire ou d'un mandat : quel bien, à quel prix, quand. L'annonce encore en
@@ -32,6 +34,10 @@ const ELSEWHERE = 0;
           @for (l of listings(); track l.id) {
             <label class="sale__option"><input type="radio" name="saleListing" [checked]="listing() === l.id" (change)="choose(l)" />
               <span>{{ l.title || 'Annonce n° ' + l.id }}<span class="sale__muted">@if (l.city) { · {{ l.city }} }@if (l.price) { · affiché {{ l.price | number:'1.0-0' }} {{ l.currency || 'MAD' }} }</span></span></label>
+          }
+          @if (f.property; as p) {
+            <label class="sale__option"><input type="radio" name="saleListing" [checked]="listing() === entrusted" (change)="listing.set(entrusted)" />
+              <span>{{ p.title || 'Le bien confié' }}<span class="sale__muted">@if (p.city) { · {{ p.city }} } · bien confié, sans annonce en cours</span></span></label>
           }
           <label class="sale__option"><input type="radio" name="saleListing" [checked]="listing() === elsewhere" (change)="listing.set(elsewhere)" /><span>Le bien n’est pas dans Atlas</span></label>
           @if (searching()) {
@@ -101,6 +107,7 @@ export class DossierSaleFormComponent implements OnInit {
   private readonly annonces = inject(AnnonceApiService);
 
   readonly elsewhere = ELSEWHERE;
+  readonly entrusted = ENTRUSTED;
   readonly today = localDay(new Date());
   readonly form = signal<SaleForm | null>(null);
   readonly listings = signal<SaleListing[]>([]);
@@ -132,7 +139,7 @@ export class DossierSaleFormComponent implements OnInit {
       next: f => {
         this.form.set(f);
         this.listings.set(f.listings);
-        this.listing.set(f.suggestedAnnonceId);
+        this.listing.set(f.suggestedAnnonceId ?? (f.property ? ENTRUSTED : null));
         this.price.set(f.suggestedPrice ?? null);
       },
       error: err => this.error.set(serverMessage(err, 'Le formulaire n’a pas pu être chargé. Réessayez.')),
@@ -156,7 +163,7 @@ export class DossierSaleFormComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     this.api.conclude(this.dossierId(), {
-      annonceId: this.listing() || null,
+      annonceId: Number(this.listing()) > 0 ? this.listing() : null,
       finalPrice: Number(this.price()),
       closedOn: this.date(),
       wonReason: this.reason() || null,

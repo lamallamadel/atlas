@@ -220,6 +220,22 @@ describe('MarketplaceComponent', () => {
     expect(api.withdrawOffer).toHaveBeenCalledWith(9, 3);
   });
 
+  it('follows the latest offer, not an older counter-offer', async () => {
+    api.offers.mockReturnValue(of([{ ...OFFER, id: 4, amount: 1395000 }, { ...OFFER, status: 'OFFER_COUNTERED', counterAmount: 1395000 }]));
+    await start({ onglet: 'mandats' });
+    expect(text()).toContain('Offre en attente de réponse');
+    expect(text()).not.toContain('Le propriétaire propose un autre prix');
+  });
+
+  it('withdraws no offer once the mandate is over', async () => {
+    api.mandates.mockReturnValue(of([mandate(9, { status: 'MANDATE_COMPLETED', endedAt: '2026-12-17T10:00:00' })]));
+    api.offers.mockReturnValue(of([{ ...OFFER, status: 'OFFER_ACCEPTED' }]));
+    await start({ onglet: 'mandats', mandat: '9' });
+    const panel = child(MarketplaceMandateComponent);
+    expect(panel.offerRows().map(r => r.withdrawable)).toEqual([false]);
+    expect(button('Retirer')).toBeUndefined();
+  });
+
   it('asks why before ending a mandate', async () => {
     await start({ onglet: 'mandats' });
     button('Mettre fin au mandat')!.click();
