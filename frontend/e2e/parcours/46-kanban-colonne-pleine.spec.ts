@@ -1,0 +1,23 @@
+import { agenceNeuve, connecter, expect, test } from './support';
+
+/**
+ * Parcours 46 — Tableau des dossiers avec une colonne pleine : les cartes gardent leur taille et la
+ * colonne défile. Elles se tassaient jusqu'à n'être plus qu'un trait.
+ */
+test('Kanban : une colonne pleine défile, ses cartes restent lisibles', async ({ page, apiPour }) => {
+  const admin = agenceNeuve('PARC-KANBAN');
+  const api = apiPour(admin);
+  for (let i = 0; i < 14; i++) await api.nouveauLead(`Carte ${i}`, { leadPhone: `+2126000100${10 + i}` });
+
+  await connecter(page, admin);
+  await page.goto('/pro/dossiers');
+  await page.getByRole('button', { name: 'Kanban' }).or(page.getByRole('radio', { name: 'Kanban' })).first().click();
+  const colonne = page.getByLabel('Colonne Nouveau');
+  const cartes = colonne.getByRole('article');
+  await expect(cartes).toHaveCount(14);
+
+  const hauteurs = await cartes.evaluateAll((l) => l.map((e) => [e.clientHeight, e.scrollHeight]));
+  for (const [visible, contenu] of hauteurs) expect(visible, 'carte entière').toBeGreaterThanOrEqual(contenu);
+  await cartes.last().scrollIntoViewIfNeeded();
+  await expect(cartes.last()).toBeInViewport({ ratio: 0.9 });
+});

@@ -189,7 +189,7 @@ Les numéros de téléphone et e-mails des clients ne sont pas envoyés au modè
   relié). Dans la fenêtre de 24 h : la page entière ; sinon le modèle `atlas_ia_page` approuvé de
   l'agence (« Bonjour {{1}}, {{2}} est prêt dans Atlas IA : {{3}}. Ouvrir : {{4}} ou répondez… »),
   et la page entière dès que l'agent répond. `POST /api/v1/assistant/whatsapp/template`
-  (administrateur) crée ce modèle en brouillon ; il part chez Meta depuis Règles et modèles.
+  (administrateur) crée ce modèle en brouillon ; il part chez Meta depuis *Paramètres → Modèles WhatsApp*.
 - Envois par `OutboundMessageService` sans dossier (pas de consentement client en jeu), clés
   d'envoi propres à l'agence.
 

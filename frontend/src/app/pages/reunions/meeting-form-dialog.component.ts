@@ -88,10 +88,11 @@ function plusWeeks(day: string, weeks: number): string {
             </div>
           }
         }
-        @if (refusal(); as why) { <p class="mf-alert" role="alert">{{ why }}</p> }
         <button type="submit" hidden></button>
       </form>
     </ds-dialog-content>
+    <!-- Hors de la zone qui défile : un refus se voit sans descendre. -->
+    @if (refusal(); as why) { <p class="mf-alert" role="alert">{{ why }}</p> }
     <ds-dialog-actions align="end">
       <ds-button variant="ghost" [disabled]="saving()" (dsClick)="close()">Fermer</ds-button>
       <ds-button appWriteAction variant="marine" [loading]="saving()" [disabled]="saving()" (dsClick)="save()">{{ editing ? 'Enregistrer' : 'Planifier' }}</ds-button>
@@ -109,7 +110,7 @@ function plusWeeks(day: string, weeks: number): string {
     .mf-found li + li { border-top: 1px solid var(--ds-divider); }
     .mf-found button { width: 100%; min-height: 44px; padding: var(--ds-space-2) var(--ds-space-3); border: 0; background: none; color: var(--ds-text); font: inherit; text-align: start; cursor: pointer; }
     .mf-found button:hover { background: var(--ds-surface-2); }
-    .mf-alert { padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-error-hl); color: var(--ds-error); }
+    .mf-alert { flex: 0 0 auto; margin: 0 var(--ds-space-6) var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-error-hl); color: var(--ds-error); }
   `],
 })
 export class MeetingFormDialogComponent {

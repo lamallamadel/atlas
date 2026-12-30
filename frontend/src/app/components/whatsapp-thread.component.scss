@@ -71,8 +71,8 @@
 .ds-thread__msg--inbound .wa-bubble { background: var(--ds-surface-offset); color: var(--ds-text); border-bottom-left-radius: 4px; }
 .messages-list.ds-thread--whatsapp .ds-thread__msg--outbound .wa-text,
 .messages-list.ds-thread--whatsapp .ds-thread__msg--inbound .wa-text { margin: 0; padding: 0; max-width: none; background: transparent; color: inherit; font-size: inherit; white-space: pre-wrap; border: 0; border-radius: 0; box-shadow: none; }
-.wa-meta { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; }
-.wa-time { font-size: 11px; color: inherit; }
+.wa-bubble .wa-meta { color: inherit; display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.wa-meta .wa-time { font-size: 11px; color: inherit; }
 .wa-tick { color: inherit; }
 .wa-tick--read { color: inherit; }
 .wa-day { padding: 2px 10px; font-size: 11px; color: var(--ds-text-muted); }

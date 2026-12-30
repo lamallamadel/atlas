@@ -9,13 +9,12 @@ import com.example.backend.entity.enums.PartiePrenanteRole;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.PartiePrenanteRepository;
-import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.OutboundMessageService;
 import com.example.backend.util.TenantContext;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
+import com.example.backend.whatsapptemplates.AutomaticTemplates;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -57,7 +56,7 @@ public class ClosingReminderService {
     private final DossierRepository dossiers;
     private final PartiePrenanteRepository parties;
     private final OrganizationRepository organizations;
-    private final WhatsAppProviderConfigRepository whatsAppConfigs;
+    private final AutomaticTemplates templates;
     private final OutboundMessageService outbound;
     private final com.example.backend.branding.AgencyEmailLayout emailLayout;
     private final TransactionTemplate newTransaction;
@@ -67,7 +66,7 @@ public class ClosingReminderService {
             DossierRepository dossiers,
             PartiePrenanteRepository parties,
             OrganizationRepository organizations,
-            WhatsAppProviderConfigRepository whatsAppConfigs,
+            AutomaticTemplates templates,
             OutboundMessageService outbound,
             PlatformTransactionManager transactionManager,
             com.example.backend.branding.AgencyEmailLayout emailLayout) {
@@ -75,7 +74,7 @@ public class ClosingReminderService {
         this.dossiers = dossiers;
         this.parties = parties;
         this.organizations = organizations;
-        this.whatsAppConfigs = whatsAppConfigs;
+        this.templates = templates;
         this.outbound = outbound;
         this.emailLayout = emailLayout;
         this.newTransaction = new TransactionTemplate(transactionManager);
@@ -151,29 +150,20 @@ public class ClosingReminderService {
         String text = message(firstName, c.getLabel(), due, agency);
         String key = "closing_" + c.getId() + "_" + c.getDueDate() + "_" + today;
         try {
-            if (contact.get().phone() != null && whatsAppReady(d.getOrgId())) {
-                Map<String, Object> payload = new HashMap<>();
-                payload.put("language", "fr");
-                payload.put(
-                        "components",
-                        List.of(
-                                Map.of(
-                                        "type",
-                                        "body",
-                                        "parameters",
-                                        List.of(
-                                                text(firstName),
-                                                text(c.getLabel()),
-                                                text(due),
-                                                text(agency)))));
-                payload.put("body", text);
+            Optional<Map<String, Object>> whatsApp =
+                    templates.payload(
+                            d.getOrgId(),
+                            TEMPLATE,
+                            "fr",
+                            List.of(firstName, c.getLabel(), due, agency));
+            if (contact.get().phone() != null && whatsApp.isPresent()) {
                 outbound.createOutboundMessage(
                         d.getId(),
                         MessageChannel.WHATSAPP,
                         contact.get().phone(),
                         TEMPLATE,
                         null,
-                        payload,
+                        whatsApp.get(),
                         key,
                         ConsentementType.TRANSACTIONNEL);
             } else if (contact.get().email() != null) {
@@ -256,14 +246,4 @@ public class ClosingReminderService {
         return name.trim().split("\\s+")[0];
     }
 
-    private boolean whatsAppReady(String orgId) {
-        return whatsAppConfigs
-                .findByOrgId(orgId)
-                .map(c -> Boolean.TRUE.equals(c.getEnabled()))
-                .orElse(false);
-    }
-
-    private static Map<String, Object> text(String value) {
-        return Map.of("type", "text", "text", value == null ? "" : value);
-    }
 }

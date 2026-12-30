@@ -1,186 +1,96 @@
-import { Component, ElementRef, input, output, viewChild, inject } from '@angular/core';
-import { TemplateSelectionSheetComponent } from './template-selection-sheet.component';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, output, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import {
-  DsButtonComponent,
-  DsIconComponent,
-  DsInputComponent,
-  DsSkeletonComponent,
-  DsFilterChipComponent,
-  DsCardComponent,
-  DsDialogService
-} from '../design-system';
+import { DsButtonComponent, DsIconComponent } from '../design-system';
+import { WriteActionDirective } from '../directives/write-action.directive';
+import { WhatsAppWindow } from '../services/dossier-whatsapp-api.service';
 
-export interface WhatsAppTemplate {
-  id: string;
-  name: string;
-  content: string;
-  variables: string[];
-  description: string;
-}
-
-export interface MessageSendRequest {
-  content: string;
-  templateId?: string;
-  templateVariables?: Record<string, string>;
-}
-
+/**
+ * Écrire au client sur WhatsApp. Une réponse libre n'est possible que dans les 24 h après son
+ * dernier message : sinon la zone de saisie laisse place à la raison et au choix d'un modèle.
+ */
 @Component({
-    selector: 'app-whatsapp-message-input',
-    standalone: true,
-    templateUrl: './whatsapp-message-input.component.html',
-    styleUrls: ['./whatsapp-message-input.component.css'],
-    imports: [
-      CommonModule, 
-      FormsModule,
-      DsButtonComponent,
-      DsIconComponent,
-      DsInputComponent,
-      DsSkeletonComponent,
-      DsFilterChipComponent,
-      DsCardComponent
-    ]
+  selector: 'app-whatsapp-message-input',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, DsButtonComponent, DsIconComponent, WriteActionDirective],
+  template: `
+    @if (refused()) {
+      <p class="mi-why" role="status"><ds-icon name="alert-circle" [size]="16"></ds-icon> Le client a refusé d’être contacté sur WhatsApp.</p>
+    } @else if (window(); as w) {
+      @if (w.state === 'OPEN') {
+        @if (untilText(); as t) { <p class="mi-note">Réponse libre possible jusqu’à {{ t }}.</p> }
+        <div class="mi-row">
+          <ds-button appWriteAction variant="ghost" size="md" prefixIcon="folder" (dsClick)="chooseTemplate.emit()">Modèle</ds-button>
+          <textarea #box class="ds-field__input mi-text" aria-label="Message WhatsApp" placeholder="Écrivez votre message" rows="1" maxlength="4096"
+                    [(ngModel)]="text" [disabled]="sending()" (input)="grow()" (keydown.enter)="onEnter($any($event))"></textarea>
+          <ds-button appWriteAction variant="marine" size="md" prefixIcon="send" ariaLabel="Envoyer le message WhatsApp"
+                     [loading]="sending()" [disabled]="!canSend()" (dsClick)="send()">Envoyer</ds-button>
+        </div>
+      } @else {
+        <div class="mi-closed" data-testid="wa-closed">
+          <p class="mi-why"><ds-icon name="alert-circle" [size]="16"></ds-icon> {{ reason() }}</p>
+          @if (w.state !== 'NO_PHONE') {
+            <ds-button appWriteAction variant="marine" size="sm" prefixIcon="folder" (dsClick)="chooseTemplate.emit()">Choisir un modèle</ds-button>
+          }
+        </div>
+      }
+    }
+  `,
+  styles: [`
+    :host { display: block; padding: var(--ds-space-3); border-top: 1px solid var(--ds-divider); background: var(--ds-surface); }
+    .mi-row { display: flex; align-items: flex-end; gap: var(--ds-space-2); }
+    .mi-text { flex: 1; min-width: 0; min-height: 40px; max-height: 200px; padding: 9px 12px; resize: none; }
+    .mi-note { margin: 0 0 var(--ds-space-2); font-size: 13px; color: var(--ds-text-muted); }
+    .mi-why { margin: 0; display: flex; align-items: flex-start; gap: var(--ds-space-2); font-size: 14px; line-height: 1.45; color: var(--ds-text); }
+    .mi-why ds-icon { flex: 0 0 auto; margin-top: 2px; color: var(--ds-warning); }
+    .mi-closed { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-3); }
+    @media (max-width: 480px) {
+      .mi-row { flex-wrap: wrap; justify-content: space-between; }
+      .mi-text { order: -1; flex: 1 1 100%; font-size: 16px; }
+    }
+  `],
 })
 export class WhatsappMessageInputComponent {
-  private dsDialogService = inject(DsDialogService);
-
-  readonly templates = input<WhatsAppTemplate[]>([]);
-  readonly disabled = input(false);
+  readonly window = input<WhatsAppWindow | null>(null);
+  /** Le client a refusé ou retiré son accord. */
+  readonly refused = input(false);
   readonly sending = input(false);
-  readonly isOnline = input(true);
-  readonly queuedMessagesCount = input(0);
-  readonly sendMessage = output<MessageSendRequest>();
+  readonly text = model('');
+  readonly sendMessage = output<string>();
+  readonly chooseTemplate = output<void>();
 
-  readonly messageInput = viewChild<ElementRef<HTMLTextAreaElement>>('messageInput');
+  private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('box');
 
-  messageContent = '';
-  selectedTemplate: WhatsAppTemplate | null = null;
-  templateVariables: Record<string, string> = {};
+  readonly canSend = computed(() => !!this.text().trim() && !this.sending());
+  readonly untilText = computed(() => {
+    const until = this.window()?.until;
+    if (!until) return null;
+    const d = new Date(until);
+    const hour = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? hour : `demain ${hour}`;
+  });
+  readonly reason = computed(() => {
+    switch (this.window()?.state) {
+      case 'NOT_LINKED': return 'L’agence n’a pas encore relié son numéro WhatsApp : aucun message ne peut partir d’Atlas.';
+      case 'NO_PHONE': return 'Ce dossier n’a pas de numéro de téléphone.';
+      default: return 'Le client ne vous a pas écrit sur WhatsApp dans les dernières 24 h : WhatsApp n’accepte qu’un modèle.';
+    }
+  });
 
-  openTemplateSelector(): void {
-    const dialogRef = this.dsDialogService.open<any>(TemplateSelectionSheetComponent, {
-      panelClass: 'ds-dialog-panel--bottom-sheet',
-      data: { 
-        templates: this.templates(),
-        currentTemplate: this.selectedTemplate
-      }
-    });
-
-    dialogRef.closed.subscribe((result: { template: WhatsAppTemplate | null } | undefined) => {
-      if (result) {
-        this.onTemplateSelected(result.template);
-      }
-    });
+  grow(): void {
+    const el = this.box()?.nativeElement;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
   }
 
-  onTemplateSelected(template: WhatsAppTemplate | null): void {
-    this.selectedTemplate = template;
-    
-    if (template) {
-      this.templateVariables = {};
-      template.variables.forEach(variable => {
-        this.templateVariables[variable] = '';
-      });
-      this.updateMessagePreview();
-    } else {
-      this.messageContent = '';
-      this.templateVariables = {};
-    }
+  onEnter(event: KeyboardEvent): void {
+    if (event.shiftKey) return;
+    event.preventDefault();
+    this.send();
   }
 
-  onVariableChange(): void {
-    this.updateMessagePreview();
-  }
-
-  updateMessagePreview(): void {
-    if (!this.selectedTemplate) {
-      return;
-    }
-
-    let preview = this.selectedTemplate.content;
-    this.selectedTemplate.variables.forEach(variable => {
-      const value = this.templateVariables[variable] || `{{${variable}}}`;
-      preview = preview.replace(`{{${variable}}}`, value);
-    });
-    this.messageContent = preview;
-  }
-
-  autoGrow(event: Event): void {
-    const textarea = event.target as HTMLTextAreaElement;
-    textarea.style.height = 'auto';
-    textarea.style.height = textarea.scrollHeight + 'px';
-  }
-
-  onEnterKey(event: KeyboardEvent): void {
-    if (!event.shiftKey) {
-      event.preventDefault();
-      this.onSend();
-    }
-  }
-
-  onSend(): void {
-    if (!this.canSend()) {
-      return;
-    }
-
-    const request: MessageSendRequest = {
-      content: this.messageContent.trim(),
-      templateId: this.selectedTemplate?.id,
-      templateVariables: this.selectedTemplate ? this.templateVariables : undefined
-    };
-
-    this.sendMessage.emit(request);
-    this.reset();
-  }
-
-  canSend(): boolean {
-    if (!this.messageContent || this.messageContent.trim() === '') {
-      return false;
-    }
-
-    if (this.disabled() || this.sending()) {
-      return false;
-    }
-
-    if (this.selectedTemplate) {
-      const hasEmptyVariables = this.selectedTemplate.variables.some(
-        variable => !this.templateVariables[variable] || this.templateVariables[variable].trim() === ''
-      );
-      if (hasEmptyVariables) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  reset(): void {
-    this.messageContent = '';
-    this.selectedTemplate = null;
-    this.templateVariables = {};
-    
-    const messageInput = this.messageInput();
-    if (messageInput) {
-      const textarea = messageInput.nativeElement;
-      textarea.style.height = 'auto';
-      textarea.focus();
-    }
-  }
-
-  removeTemplate(): void {
-    this.selectedTemplate = null;
-    this.templateVariables = {};
-    this.messageContent = '';
-  }
-
-  getPlaceholder(): string {
-    if (this.disabled()) {
-      return 'Messagerie désactivée';
-    }
-    if (!this.isOnline()) {
-      return 'Hors ligne - Message sera mis en file d\'attente';
-    }
-    return 'Tapez un message...';
+  send(): void {
+    if (this.canSend()) this.sendMessage.emit(this.text().trim());
   }
 }

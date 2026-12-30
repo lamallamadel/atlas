@@ -4,6 +4,7 @@ import com.example.backend.dto.WhatsAppReplyRequest;
 import com.example.backend.dto.WhatsAppReplyResponse;
 import com.example.backend.dto.WhatsAppTemplateOption;
 import com.example.backend.dto.WhatsAppTemplateSendRequest;
+import com.example.backend.dto.WhatsAppWindow;
 import com.example.backend.service.DossierWhatsAppService;
 import com.example.backend.service.DossierWhatsAppTemplateService;
 
@@ -35,6 +36,13 @@ public class DossierWhatsAppController {
             DossierWhatsAppService service, DossierWhatsAppTemplateService templateService) {
         this.service = service;
         this.templateService = templateService;
+    }
+
+    @GetMapping("/window")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Réponse libre possible, modèle obligatoire, ou WhatsApp non relié")
+    public WhatsAppWindow window(@PathVariable Long dossierId) {
+        return service.window(dossierId);
     }
 
     @GetMapping("/templates")

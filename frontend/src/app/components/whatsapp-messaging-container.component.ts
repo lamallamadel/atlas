@@ -1,13 +1,14 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, inject, input } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, interval } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { MessageApiService, MessageResponse, MessageChannel } from '../services/message-api.service';
 import { WhatsappThreadComponent } from './whatsapp-thread.component';
 import { WhatsappMessageInputComponent } from './whatsapp-message-input.component';
-import { DsProgressBarComponent, DsToastService } from '../design-system';
-import { DossierWhatsAppApiService } from '../services/dossier-whatsapp-api.service';
-import { HttpErrorResponse } from '@angular/common/http';
+import { DsDialogService, DsProgressBarComponent, DsToastService } from '../design-system';
+import { DossierWhatsAppApiService, WhatsAppReplyResponse, WhatsAppWindow } from '../services/dossier-whatsapp-api.service';
+import { serverMessage } from './annonce-publication-panel.component';
+import { WhatsappTemplateDialogComponent } from './whatsapp-template-dialog.component';
 
 @Component({
   selector: 'app-whatsapp-messaging-container',
@@ -25,25 +26,28 @@ export class WhatsappMessagingContainerComponent implements OnInit, OnDestroy {
   private messageApiService = inject(MessageApiService);
   private toastService = inject(DsToastService);
   private whatsAppApi = inject(DossierWhatsAppApiService);
+  private dialogs = inject(DsDialogService);
   private cdr = inject(ChangeDetectorRef);
 
   readonly dossierId = input.required<number>();
   readonly consentGranted = input<boolean>(false);
-  readonly leadName = input<string>('');
-  readonly templates = input<any[]>([]);
+  /** Un message est parti : le dossier relit ses échanges. */
+  readonly sent = output<void>();
 
   messages: MessageResponse[] = [];
   isSyncing = false;
   loading = false;
   sending = false;
   isOnline = true;
-  queuedMessagesCount = 0;
+  window: WhatsAppWindow | null = null;
+  draft = '';
 
   private destroy$ = new Subject<void>();
 
   ngOnInit(): void {
     this.loadMessages();
-    
+    this.loadWindow();
+
     // Poll for new messages every 10 seconds
     interval(10000)
       .pipe(takeUntil(this.destroy$))
@@ -98,6 +102,8 @@ export class WhatsappMessagingContainerComponent implements OnInit, OnDestroy {
         
         if (newMessages.length > 0) {
           this.messages = [...newMessages, ...this.messages];
+          // Le client vient peut-être d'écrire : la réponse libre s'ouvre.
+          this.loadWindow();
         }
         this.isSyncing = false;
       },
@@ -112,7 +118,7 @@ export class WhatsappMessagingContainerComponent implements OnInit, OnDestroy {
   onMessageAction(event: any): void {
     // Basic implementation for message actions
     if (event.action === 'retry') {
-      this.onSendMessage(event.message);
+      this.onSendMessage(event.message?.content ?? '');
     }
   }
 
@@ -128,31 +134,42 @@ export class WhatsappMessagingContainerComponent implements OnInit, OnDestroy {
   private sorted: MessageResponse[] = [];
   private sortedFor: MessageResponse[] | null = null;
 
-  getEnrichedTemplates(): any[] {
-    return this.templates().map(t => ({
-      ...t,
-      content: t.content.replace('{{name}}', this.leadName())
-    }));
+  private loadWindow(): void {
+    this.whatsAppApi.window(this.dossierId()).subscribe({
+      next: (w) => { this.window = w; this.cdr.markForCheck(); },
+      error: () => undefined,
+    });
+  }
+
+  /** Modèles de l'agence, complétés pour ce client. */
+  openTemplates(): void {
+    this.dialogs
+      .open<WhatsAppReplyResponse>(WhatsappTemplateDialogComponent, { width: '620px', data: { dossierId: this.dossierId() } })
+      .closed.subscribe((r) => {
+        if (!r) return;
+        this.loadMessages();
+        this.sent.emit();
+      });
   }
 
   /** Envoi réel au client : file des messages sortants, puis rechargement du fil. */
-  onSendMessage(event: any): void {
-    const content = (event?.content ?? '').trim();
-    if (!content || this.sending) return;
+  onSendMessage(content: string): void {
+    if (!content.trim() || this.sending) return;
     this.sending = true;
-    this.whatsAppApi.reply(this.dossierId(), content).subscribe({
+    this.whatsAppApi.reply(this.dossierId(), content.trim()).subscribe({
       next: () => {
         this.cdr.markForCheck();
-        this.cdr.markForCheck();
         this.sending = false;
+        this.draft = '';
         this.toastService.success('Message envoyé à WhatsApp');
         this.loadMessages();
+        this.sent.emit();
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err: unknown) => {
         this.cdr.markForCheck();
         this.sending = false;
-        const detail = err?.error?.detail;
-        this.toastService.error(typeof detail === 'string' && detail ? detail : 'Échec de l\'envoi');
+        this.toastService.error(serverMessage(err, 'Le message n’est pas parti.'));
+        this.loadWindow();
       }
     });
   }

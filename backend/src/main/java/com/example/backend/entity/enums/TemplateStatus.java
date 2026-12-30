@@ -1,7 +1,6 @@
 package com.example.backend.entity.enums;
 
 public enum TemplateStatus {
-    ACTIVE("active"),
     INACTIVE("inactive"),
     PENDING("pending"),
     APPROVED("approved"),

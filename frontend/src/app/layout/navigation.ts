@@ -110,7 +110,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'administration',
     label: 'Administration',
     items: [
-      { id: 'regles', label: 'Règles et modèles', route: '/pro/workflow-admin', icon: 'refresh', hint: 'Étapes des dossiers et automatisations', keywords: ['workflows', 'automatisation', 'processus'], visible: admin },
+      { id: 'regles', label: 'Règles des dossiers', route: '/pro/workflow-admin', icon: 'refresh', hint: 'Étapes des dossiers et automatisations', keywords: ['workflows', 'automatisation', 'processus'], visible: admin },
       { id: 'comptabilite', label: 'Comptabilité', route: '/pro/comptabilite', icon: 'coin', hint: 'Demandes de facture à valider, factures à encaisser et envois au logiciel comptable', keywords: ['facturation', 'factures', 'honoraires', 'avoirs', 'règlements', 'odoo'], visible: (c) => c.admin && !c.superAdmin && c.feature('addon.integrations'), accountant: true },
       { id: 'envois', label: 'Suivi des envois', route: '/pro/observability', icon: 'send', hint: 'Messages en attente, délais de livraison, échecs et quotas', keywords: ['observabilité', 'monitoring', 'whatsapp', 'e-mails'], visible: admin },
     ],

@@ -3,6 +3,7 @@ package com.example.backend.service;
 import com.example.backend.dto.MessageCreateRequest;
 import com.example.backend.dto.MessageResponse;
 import com.example.backend.dto.WhatsAppReplyResponse;
+import com.example.backend.dto.WhatsAppWindow;
 import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.OutboundMessageEntity;
@@ -13,6 +14,7 @@ import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.entity.enums.MessageDirection;
 import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.util.TenantContext;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -41,31 +43,59 @@ public class DossierWhatsAppService {
     private final WhatsAppSessionWindowService sessionWindowService;
     private final OutboundMessageService outboundMessageService;
     private final MessageService messageService;
+    private final WhatsAppProviderConfigRepository configs;
 
     public DossierWhatsAppService(
             DossierRepository dossierRepository,
             ConsentementRepository consentementRepository,
             WhatsAppSessionWindowService sessionWindowService,
             OutboundMessageService outboundMessageService,
-            MessageService messageService) {
+            MessageService messageService,
+            WhatsAppProviderConfigRepository configs) {
         this.dossierRepository = dossierRepository;
         this.consentementRepository = consentementRepository;
         this.sessionWindowService = sessionWindowService;
         this.outboundMessageService = outboundMessageService;
         this.messageService = messageService;
+        this.configs = configs;
+    }
+
+    /** Ce que l'agent peut écrire maintenant : l'écran le dit avant qu'il tape son message. */
+    @Transactional(readOnly = true)
+    public WhatsAppWindow window(Long dossierId) {
+        Dossier dossier = requireDossier(dossierId);
+        String orgId = dossier.getOrgId();
+        String phone = dossier.getLeadPhone();
+        if (!configs.findByOrgId(orgId)
+                .map(c -> Boolean.TRUE.equals(c.getEnabled()))
+                .orElse(false)) {
+            return new WhatsAppWindow("NOT_LINKED", null);
+        }
+        if (phone == null || phone.isBlank()) {
+            return new WhatsAppWindow("NO_PHONE", null);
+        }
+        return sessionWindowService.isWithinSessionWindow(orgId, phone)
+                ? new WhatsAppWindow(
+                        "OPEN",
+                        sessionWindowService.getSessionWindowExpiry(orgId, phone).orElse(null))
+                : new WhatsAppWindow("TEMPLATE_ONLY", null);
+    }
+
+    private Dossier requireDossier(Long dossierId) {
+        String orgId = TenantContext.getOrgId();
+        return dossierRepository
+                .findById(dossierId)
+                .filter(d -> orgId != null && orgId.equals(d.getOrgId()))
+                .orElseThrow(
+                        () ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND, "Dossier introuvable."));
     }
 
     @Transactional
     public WhatsAppReplyResponse reply(Long dossierId, String rawMessage) {
         String orgId = TenantContext.getOrgId();
-        Dossier dossier =
-                dossierRepository
-                        .findById(dossierId)
-                        .filter(d -> orgId != null && orgId.equals(d.getOrgId()))
-                        .orElseThrow(
-                                () ->
-                                        new ResponseStatusException(
-                                                HttpStatus.NOT_FOUND, "Dossier introuvable."));
+        Dossier dossier = requireDossier(dossierId);
 
         String message = rawMessage == null ? "" : rawMessage.strip();
         if (message.isEmpty()) {
@@ -87,8 +117,9 @@ public class DossierWhatsAppService {
         if (!sessionWindowService.isWithinSessionWindow(orgId, phone)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Le client ne vous a pas écrit depuis plus de 24 h : WhatsApp n'accepte plus"
-                            + " de message libre. Envoyez-lui un modèle, ou appelez-le.");
+                    "Le client ne vous a pas écrit sur WhatsApp dans les dernières 24 h : WhatsApp"
+                            + " n'accepte pas de message libre. Envoyez-lui un modèle, ou"
+                            + " appelez-le.");
         }
 
         Map<String, Object> payload = new LinkedHashMap<>();

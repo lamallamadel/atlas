@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -5,6 +6,7 @@ import { vi } from 'vitest';
 
 import { AnnoncePitchComposerComponent, apiErrorMessage, engineLabel } from './annonce-pitch-composer.component';
 import { AnnonceBuyerMatchesApiService, BuyerMatch, PitchDraft, PitchPhoto } from '../services/annonce-buyer-matches-api.service';
+import { AuthService } from '../services/auth.service';
 import { AnnonceMediaApiService } from '../services/annonce-media-api.service';
 import { DossierWhatsAppApiService } from '../services/dossier-whatsapp-api.service';
 import { DsToastService } from '../design-system';
@@ -64,6 +66,8 @@ describe('AnnoncePitchComposerComponent', () => {
         { provide: DsToastService, useValue: toast },
         { provide: DossierWhatsAppApiService, useValue: whatsApp },
         { provide: AnnonceMediaApiService, useValue: mediaApi },
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === 'AGENT' } },
+        provideRouter([]),
       ],
     });
   });
@@ -96,7 +100,7 @@ describe('AnnoncePitchComposerComponent', () => {
   });
 
   it('hors fenêtre WhatsApp, le modèle approuvé part pour ce bien', () => {
-    whatsApp.templates.mockReturnValue(of([{ name: 'property_suggestion', language: 'fr', text: 'Bonjour Youssef', blockers: [] }]));
+    whatsApp.templates.mockReturnValue(of([{ id: 1, name: 'property_suggestion', title: 'Proposition d’un bien', category: 'MARKETING', status: 'APPROVED', language: 'fr', text: 'Bonjour Youssef', blockers: [] }]));
     const c = create(draft({ whatsappWindowOpen: false, blockers: ['24 h'] }));
     fixture.detectChanges();
     expect(whatsApp.templates).toHaveBeenCalledWith(10, 5);

@@ -15,7 +15,7 @@ test('admin : règles des dossiers personnalisées, publiées, actives, puis ret
 
   await connecter(page, admin);
   await page.goto('/pro/dashboard');
-  await page.getByRole('navigation').getByRole('link', { name: 'Règles et modèles' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Règles des dossiers' }).click();
   await expect(page.getByText('Les règles standard d’Atlas s’appliquent à ce type de dossier.')).toBeVisible();
   await page.getByRole('button', { name: 'Personnaliser les règles' }).click();
   await page.getByRole('group', { name: 'Affichage des règles' }).getByRole('button', { name: 'Liste' }).click();
