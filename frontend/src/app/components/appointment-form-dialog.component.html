@@ -106,32 +106,35 @@
       }
       <ds-textarea label="Notes" name="af-notes" [rows]="3" [ngModel]="notes()" (ngModelChange)="notes.set($event)"></ds-textarea>
     }
-
-    @if (refusal(); as why) {
-      <p class="af-alert" role="alert">{{ why }}</p>
-    }
-    @switch (asking()) {
-      @case ('HOURS') {
-        <div class="af-ask" role="alert">
-          <p>Cet horaire sort des heures de l’agence (lundi au samedi, 9 h à 19 h).</p>
-          <ds-button appWriteAction variant="marine" size="sm" (dsClick)="save(true)">Garder cet horaire</ds-button>
-        </div>
-      }
-      @case ('CANCEL') {
-        <div class="af-ask" role="alert">
-          <p>{{ data.block ? 'Ce créneau sera supprimé.' : 'Le créneau sera libéré. Le client ne sera pas prévenu automatiquement.' }}</p>
-          <ds-button appWriteAction variant="marine" size="sm" [disabled]="saving()" (dsClick)="cancel()">{{ data.block ? 'Oui, supprimer' : 'Oui, annuler le rendez-vous' }}</ds-button>
-        </div>
-      }
-    }
     <button type="submit" hidden></button>
   </form>
 </ds-dialog-content>
+
+<!-- Hors de la zone qui défile : un refus se voit sans descendre. -->
+<div class="af af-foot">
+  @if (refusal(); as why) {
+    <p class="af-alert" role="alert">{{ why }}</p>
+  }
+  @switch (asking()) {
+    @case ('HOURS') {
+      <div class="af-ask" role="alert">
+        <p>Cet horaire sort des heures de l’agence (lundi au samedi, 9 h à 19 h).</p>
+        <ds-button appWriteAction variant="marine" size="sm" (dsClick)="save(true)">Garder cet horaire</ds-button>
+      </div>
+    }
+    @case ('CANCEL') {
+      <div class="af-ask" role="alert">
+        <p>{{ data.block ? 'Ce créneau sera supprimé.' : 'Le créneau sera libéré. Le client ne sera pas prévenu automatiquement.' }}</p>
+        <ds-button appWriteAction variant="marine" size="sm" [disabled]="saving()" (dsClick)="cancel()">{{ data.block ? 'Oui, supprimer' : 'Oui, annuler le rendez-vous' }}</ds-button>
+      </div>
+    }
+  }
+</div>
 
 <ds-dialog-actions align="end">
   @if (canCancel && asking() !== 'CANCEL') {
     <ds-button class="af-cancel" appWriteAction variant="ghost" [disabled]="saving()" (dsClick)="refusal.set(null); asking.set('CANCEL')">{{ data.block ? 'Supprimer le créneau' : 'Annuler le rendez-vous' }}</ds-button>
   }
   <ds-button variant="ghost" (dsClick)="close()" [disabled]="saving()">Fermer</ds-button>
-  <ds-button appWriteAction variant="marine" [loading]="saving()" [disabled]="!canSave()" (dsClick)="save()">{{ editing ? 'Enregistrer' : personal() ? 'Bloquer ce créneau' : 'Planifier' }}</ds-button>
+  <ds-button appWriteAction variant="marine" [loading]="saving()" [disabled]="saving()" (dsClick)="save()">{{ editing ? 'Enregistrer' : personal() ? 'Bloquer ce créneau' : 'Planifier' }}</ds-button>
 </ds-dialog-actions>

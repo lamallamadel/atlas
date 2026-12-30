@@ -57,6 +57,16 @@ describe('MeetingFormDialogComponent', () => {
     expect(boxes).toEqual(['NadiaAbsent ce jour-là', 'ChefOccupé à cette heure']);
   });
 
+  it('« Planifier » sans titre : le refus se voit sans descendre', () => {
+    open();
+    vi.advanceTimersByTime(300);
+    availability();
+    click('Planifier');
+    const alerte = el().querySelector('[role=alert]')!;
+    expect(alerte.textContent).toContain('Donnez un titre');
+    expect(alerte.closest('ds-dialog-content')).toBeNull();
+  });
+
   it('demande les disponibilités une fois l’heure posée et oublie la réponse en retard', () => {
     const c = open();
     vi.advanceTimersByTime(300);

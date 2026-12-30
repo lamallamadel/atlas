@@ -1,3 +1,9 @@
+# Changelog — planifier-documents-agent-2026-12-30
+
+- Rendez-vous et réunions : « Planifier » dit ce qui manque, juste au-dessus du bouton ; avant, il restait grisé sans raison ou affichait son refus hors de l'écran.
+- Documents d'un dossier : « Sélectionner des fichiers » ouvre le choix de fichier, et les fichiers choisis ou déposés s'affichent et s'envoient.
+- Suivi du dossier : « Je prends ce dossier » ne dépasse plus de sa colonne.
+
 # Changelog — proprietaire-apres-vente-2026-12-30
 
 - Page du bien, côté propriétaire : après une vente ou une location conclue par un mandat, elle le dit et n'invite plus à republier ni à rédiger l'annonce. Aucune migration.
