@@ -11,12 +11,13 @@ import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ListingMapComponent } from '../../../components/listing-map/listing-map.component';
 import { featureLabel } from '../../../utils/annonce-referentials';
+import { PortalAssistantComponent } from '../assistant/portal-assistant.component';
 
 @Component({
     selector: 'app-annonce-detail',
     templateUrl: './annonce-detail.component.html',
     styleUrls: ['./annonce-detail.component.scss'],
-    imports: [RouterLink, FormsModule, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent, ListingMapComponent, MediaEmbedComponent]
+    imports: [RouterLink, FormsModule, DatePipe, DsBadgeComponent, TranslatePipe, VisitBookingPanelComponent, ListingMapComponent, MediaEmbedComponent, PortalAssistantComponent]
 })
 export class AnnonceDetailComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);

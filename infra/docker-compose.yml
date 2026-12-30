@@ -229,6 +229,8 @@ services:
       ATLAS_CONTACTS_ENABLED: ${ATLAS_CONTACTS_ENABLED:-false}
       # E-mail Gmail / Outlook (SF-17), avec les clients de l'agenda : coupé par défaut.
       ATLAS_MAIL_ENABLED: ${ATLAS_MAIL_ENABLED:-false}
+      # Assistant du portail (lot 1 sans IA) : coupé par défaut.
+      ATLAS_PORTAL_ASSISTANT_ENABLED: ${ATLAS_PORTAL_ASSISTANT_ENABLED:-false}
       # Domaine propre des agences : cible du CNAME, à régler sur le domaine d'Atlas une fois choisi.
       ATLAS_CUSTOM_DOMAINS_CNAME_TARGET: ${ATLAS_CUSTOM_DOMAINS_CNAME_TARGET:-}
       ATLAS_CUSTOM_DOMAINS_TLS_PROVIDER: ${ATLAS_CUSTOM_DOMAINS_TLS_PROVIDER:-none}

@@ -435,4 +435,93 @@ export const PORTAL_AR: Record<string, string> = {
   'Double vitrage': 'زجاج مزدوج',
   'Internet / fibre': 'إنترنت / ألياف',
   'Accès PMR': 'ولوج لذوي الإعاقة',
+
+  // ── Assistant du portail (lot 1, sans IA) : à relire par un locuteur natif
+  'Une question ? L’assistant répond': 'سؤال؟ المساعد يجيب',
+  'Fermer l’assistant': 'إغلاق المساعد',
+  'Assistant automatique, sans IA : il répond seulement avec ce qui est écrit sur les annonces. Rien n’est gardé tant que vous ne demandez pas à être recontacté(e).':
+    'مساعد آلي بدون ذكاء اصطناعي: يجيب فقط بما هو مكتوب في الإعلانات. لا يُحفظ أي شيء ما لم تطلب أن يتم التواصل معك.',
+  'Vous': 'أنت',
+  'Assistant': 'المساعد',
+  'Assistant Atlas': 'مساعد Atlas',
+  'Assistant de {agence}': 'مساعد {agence}',
+  'Questions sur cette annonce': 'أسئلة حول هذا الإعلان',
+  'Le prix': 'الثمن',
+  'Surface et pièces': 'المساحة والغرف',
+  'Le quartier': 'الحي',
+  'Les équipements': 'التجهيزات',
+  'Autres informations': 'معلومات أخرى',
+  'L’adresse exacte': 'العنوان الدقيق',
+  'Le prix est-il négociable ?': 'هل الثمن قابل للتفاوض؟',
+  'Être recontacté(e)': 'أريد أن يتم التواصل معي',
+  'Poser une autre question': 'طرح سؤال آخر',
+  'Chercher un autre bien': 'البحث عن عقار آخر',
+  'Chercher un bien': 'البحث عن عقار',
+  'Les étapes d’un achat': 'مراحل الشراء',
+  'Les étapes d’une location': 'مراحل الكراء',
+  'Vous cherchez à': 'تبحث عن',
+  'Budget maximum': 'الميزانية القصوى',
+  '2 pièces ou plus': 'غرفتان أو أكثر',
+  '3 pièces ou plus': '3 غرف أو أكثر',
+  '4 pièces ou plus': '4 غرف أو أكثر',
+  'Peu importe': 'لا يهم',
+  'Voir tous les résultats': 'عرض جميع النتائج',
+  'Recommencer la recherche': 'إعادة البحث',
+  'Autre chose': 'شيء آخر',
+  'Votre question': 'سؤالك',
+  'Envoyer': 'إرسال',
+  'Votre demande et cette conversation seront transmises à {annonceur}.': 'سيتم إرسال طلبك وهذه المحادثة إلى {annonceur}.',
+  'Un téléphone ou un e-mail suffit.': 'يكفي رقم هاتف أو بريد إلكتروني.',
+  'Envoi…': 'جارٍ الإرسال…',
+  'Transmettre ma demande': 'إرسال طلبي',
+  'son propriétaire': 'مالكه',
+  'Bonjour, je suis l’assistant automatique de {agence}, pas une personne. Je réponds d’après la fiche de cette annonce.':
+    'مرحباً، أنا المساعد الآلي لـ {agence}، ولست شخصاً. أجيب انطلاقاً من بطاقة هذا الإعلان.',
+  'Bonjour, je suis l’assistant automatique d’Atlas, pas une personne. Je réponds d’après la fiche de cette annonce, publiée par {annonceur}.':
+    'مرحباً، أنا المساعد الآلي لـ Atlas، ولست شخصاً. أجيب انطلاقاً من بطاقة هذا الإعلان الذي نشره {annonceur}.',
+  'Bonjour, je suis l’assistant automatique de {agence}, pas une personne. Je réponds seulement sur les annonces de {agence}.':
+    'مرحباً، أنا المساعد الآلي لـ {agence}، ولست شخصاً. أجيب فقط عن إعلانات {agence}.',
+  'Bonjour, je suis l’assistant automatique de {agence}, pas une personne. Je vous aide à trouver un bien parmi ses annonces.':
+    'مرحباً، أنا المساعد الآلي لـ {agence}، ولست شخصاً. أساعدك على إيجاد عقار من بين إعلاناتها.',
+  'Bonjour, je suis l’assistant automatique d’Atlas, pas une personne. Je vous aide à trouver un bien parmi les annonces publiées sur Atlas.':
+    'مرحباً، أنا المساعد الآلي لـ Atlas، ولست شخصاً. أساعدك على إيجاد عقار من بين الإعلانات المنشورة على Atlas.',
+  'En général : visite, accord sur le prix avec le vendeur, compromis de vente avec une avance, puis acte définitif chez le notaire une fois le financement obtenu. L’annonceur vous précise ce qui vaut pour son bien.':
+    'بشكل عام: زيارة، ثم الاتفاق على الثمن مع البائع، ثم وعد بالبيع مع تسبيق، ثم العقد النهائي لدى الموثق بعد الحصول على التمويل. يوضح لك المعلن ما ينطبق على عقاره.',
+  'En général : visite, dossier (pièce d’identité, justificatifs de revenus), contrat de bail, caution, puis remise des clés avec un état des lieux. L’annonceur vous précise ce qui vaut pour son bien.':
+    'بشكل عام: زيارة، ثم ملف (بطاقة التعريف، ما يثبت الدخل)، ثم عقد الكراء والضمانة، ثم تسليم المفاتيح مع محضر حالة العقار. يوضح لك المعلن ما ينطبق على عقاره.',
+  'J’ouvre la réservation en ligne : choisissez un créneau libre.': 'أفتح الحجز عبر الإنترنت: اختر موعداً متاحاً.',
+  'Les visites de cette annonce ne se réservent pas en ligne. Laissez vos coordonnées : l’annonceur vous propose un créneau.':
+    'لا يمكن حجز زيارة هذا الإعلان عبر الإنترنت. اترك معلومات الاتصال بك وسيقترح عليك المعلن موعداً.',
+  'Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.': 'بموافقتك، أرسل طلبك وهذه المحادثة إلى {annonceur}.',
+  'Je réponds seulement avec ce qui est écrit sur la fiche. Je peux transmettre votre question à {annonceur} si vous laissez vos coordonnées.':
+    'أجيب فقط بما هو مكتوب في البطاقة. يمكنني إرسال سؤالك إلى {annonceur} إذا تركت معلومات الاتصال بك.',
+  'Je réponds seulement avec ce qui est écrit sur les annonces. Ouvrez une annonce pour transmettre votre question à son annonceur.':
+    'أجيب فقط بما هو مكتوب في الإعلانات. افتح إعلاناً لإرسال سؤالك إلى صاحبه.',
+  'Vous cherchez à acheter ou à louer ?': 'هل تبحث عن الشراء أم الكراء؟',
+  'Dans quelle ville ?': 'في أي مدينة؟',
+  'Quel budget maximum ?': 'ما هي ميزانيتك القصوى؟',
+  'Combien de pièces ?': 'كم عدد الغرف؟',
+  '{n} annonce(s) correspondent. Les plus récentes :': '{n} إعلان(ات) مطابقة. الأحدث:',
+  'Aucune annonce ne correspond pour l’instant. Essayez un autre budget ou une autre ville.':
+    'لا يوجد إعلان مطابق حالياً. جرّب ميزانية أخرى أو مدينة أخرى.',
+  'La recherche n’a pas répondu. Réessayez dans un instant.': 'لم يستجب البحث. أعد المحاولة بعد لحظة.',
+  'C’est transmis à {annonceur}. Vous serez recontacté(e) par téléphone, WhatsApp ou e-mail.':
+    'تم الإرسال إلى {annonceur}. سيتم التواصل معك عبر الهاتف أو واتساب أو البريد الإلكتروني.',
+  'Prix affiché sur la fiche : {prix}.': 'الثمن المعروض في البطاقة: {prix}.',
+  'La fiche n’indique pas de prix.': 'لا تذكر البطاقة أي ثمن.',
+  '{n} m²': '{n} م²',
+  'D’après la fiche : {details}.': 'حسب البطاقة: {details}.',
+  'La fiche n’indique ni la surface ni le nombre de pièces.': 'لا تذكر البطاقة المساحة ولا عدد الغرف.',
+  'D’après la fiche, le bien est à {quartier}, {ville}.': 'حسب البطاقة، يوجد العقار في {quartier}، {ville}.',
+  'D’après la fiche, le bien est à {ville} ; le quartier n’est pas indiqué.': 'حسب البطاقة، يوجد العقار في {ville}؛ والحي غير مذكور.',
+  'La fiche n’indique pas le quartier.': 'لا تذكر البطاقة الحي.',
+  'L’adresse exacte est donnée par l’annonceur.': 'يقدّم المعلن العنوان الدقيق.',
+  'Équipements indiqués sur la fiche : {liste}.': 'التجهيزات المذكورة في البطاقة: {liste}.',
+  'La fiche n’indique pas d’équipements.': 'لا تذكر البطاقة أي تجهيزات.',
+  'Autres informations de la fiche : {liste}.': 'معلومات أخرى من البطاقة: {liste}.',
+  'La fiche ne donne pas d’autres informations.': 'لا تقدم البطاقة معلومات أخرى.',
+  'Je ne parle ni de remise ni de négociation : seul l’annonceur peut vous répondre sur le prix.':
+    'لا أتحدث عن التخفيض ولا عن التفاوض: المعلن وحده يمكنه أن يجيبك عن الثمن.',
+  'Je ne donne pas l’adresse exacte. L’annonceur vous la communique, par exemple pour la visite.':
+    'لا أقدّم العنوان الدقيق. يمنحك إياه المعلن، مثلاً عند الزيارة.',
 };
