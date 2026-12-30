@@ -1,14 +1,15 @@
 package com.example.backend.publicapi;
 
-import com.example.backend.billing.AgencySubscriptionRepository;
-import com.example.backend.billing.Plan;
+import com.example.backend.billing.AgencyPlan;
 import com.example.backend.entity.ApiKeyEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Limite de débit d'une clé d'API publique (SF-20, EX-API-014, D-API-03) : 60 requêtes par minute,
- * 600 pour le palier Réseau. L'administrateur peut la baisser pour une clé, jamais la dépasser.
+ * 600 à partir du niveau Premium (grille du 2026-12-29). L'administrateur peut la baisser pour une
+ * clé, jamais la dépasser. Les flux Mubawab et Avito passent aussi par une clé : une agence
+ * Essentiel, qui n'a pas l'API publique, garde ses 60 requêtes par minute pour eux.
  */
 @Component
 public class ApiKeyLimits {
@@ -16,21 +17,17 @@ public class ApiKeyLimits {
     public static final int STANDARD = 60;
     public static final int NETWORK = 600;
 
-    private final AgencySubscriptionRepository subscriptions;
+    private final AgencyPlan agencyPlan;
 
-    public ApiKeyLimits(AgencySubscriptionRepository subscriptions) {
-        this.subscriptions = subscriptions;
+    public ApiKeyLimits(AgencyPlan agencyPlan) {
+        this.agencyPlan = agencyPlan;
     }
 
     /** Plus haute limite qu'une clé de cette agence peut avoir. */
     @Transactional(readOnly = true)
     public int ceiling(String orgId) {
-        return subscriptions
-                        .findByOrgId(orgId)
-                        .map(s -> s.getPlan() == Plan.RESEAU)
-                        .orElse(false)
-                ? NETWORK
-                : STANDARD;
+        AgencyPlan.Effective plan = agencyPlan.fresh(orgId);
+        return plan.paid() && plan.limits().apiRequestsPerMinute() >= NETWORK ? NETWORK : STANDARD;
     }
 
     /**

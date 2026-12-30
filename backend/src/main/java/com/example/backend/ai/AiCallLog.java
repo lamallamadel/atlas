@@ -44,7 +44,10 @@ public class AiCallLog {
     }
 
     /** Écrit la mesure renvoyée par le brain ; un échec d'écriture ne gêne jamais la fonction. */
-    public void record(String orgId, String function, String fields, String usage) {
+    /**
+     * @param tier niveau d'IA demandé au brain ({@code AiTier.Level}), null avec la clé de l'agence
+     */
+    public void record(String orgId, String function, String fields, String tier, String usage) {
         if (orgId == null || function == null) {
             return;
         }
@@ -59,8 +62,9 @@ public class AiCallLog {
                             jdbc.update(
                                     "INSERT INTO ai_call_log (org_id, user_id, function_code,"
                                             + " provider, model, tokens_in, tokens_out,"
-                                            + " duration_ms, calls, succeeded, fields, created_at)"
-                                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                            + " duration_ms, calls, succeeded, fields, tier,"
+                                            + " created_at)"
+                                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                     orgId,
                                     CurrentUser.id().orElse(null),
                                     function,
@@ -72,6 +76,7 @@ public class AiCallLog {
                                     calls,
                                     u.path("ok").asBoolean(false),
                                     cut(fields, 500),
+                                    cut(tier, 16),
                                     DbTime.toDb(LocalDateTime.now())));
         } catch (Exception e) {
             log.warn("Appel d'IA non journalisé ({})", e.getClass().getSimpleName());

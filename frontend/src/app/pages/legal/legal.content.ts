@@ -119,7 +119,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       h2('Objet'),
       p(`Ces conditions régissent l’abonnement d’une agence immobilière ou d’un promoteur (« le client ») au logiciel Atlas Immobilier, fourni par ${RESPONSABLE} (« l’éditeur »).`),
       h2('Offres et prix'),
-      p('Trois offres sont proposées : Essentiel, Agence et Réseau. Elles donnent accès aux mêmes fonctions et diffèrent par le nombre d’utilisateurs inclus. Les prix en vigueur sont affichés hors taxes sur la page Tarifs. [Conditions de révision des prix, à compléter.]'),
+      p('Quatre offres sont proposées : Essentiel, Agence, Premium et Réseau. Le prix est fixé par utilisateur et par mois, multiplié par le nombre d’utilisateurs que le client choisit. Les offres diffèrent par leurs fonctions et leurs quotas, décrits sur la page Tarifs. Les prix en vigueur sont affichés hors taxes sur la page Tarifs. [Conditions de révision des prix, à compléter.]'),
       h2('Essai'),
       p('Chaque agence dispose d’un essai gratuit de 14 jours à partir de la création de son compte, sans moyen de paiement demandé.'),
       h2('Paiement et facturation'),

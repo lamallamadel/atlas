@@ -22,13 +22,13 @@
   <section class="bvn__section" aria-labelledby="bvn-plan">
     <h2 id="bvn-plan" class="bvn__h2">Après l’essai</h2>
     <p class="bvn__text">
-      Toutes les fonctions sont dans chaque palier : Essentiel, Agence ou Réseau. Seul le nombre
-      d’utilisateurs change.
+      Quatre niveaux, Essentiel, Agence, Premium et Réseau, avec un prix par utilisateur. Chaque
+      niveau ajoute des fonctions et des quotas au précédent.
     </p>
     @if (canChoosePlan()) {
-      <a class="bvn__res-link" routerLink="/pro/parametres/abonnement">Choisir un palier</a>
+      <a class="bvn__res-link" routerLink="/pro/parametres/abonnement">Choisir un niveau</a>
     } @else {
-      <p class="bvn__text bvn__text--muted">L’administrateur de l’agence choisit le palier.</p>
+      <p class="bvn__text bvn__text--muted">L’administrateur de l’agence choisit le niveau.</p>
     }
   </section>
 </div>

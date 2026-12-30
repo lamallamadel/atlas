@@ -61,7 +61,7 @@ public class InvoiceService {
         i.setStatus(InvoiceStatus.OPEN);
         i.setPlan(quote.plan());
         i.setBillingPeriod(quote.period());
-        i.setExtraUsers(quote.extraUsers());
+        i.setSeats(quote.seats());
         i.setPeriodStart(periodStart);
         i.setPeriodEnd(periodStart.plusMonths(quote.period().months()));
         i.setAmountHtCents(quote.htCents());

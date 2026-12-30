@@ -1,3 +1,14 @@
+# Changelog — grille-par-utilisateur-2026-12-30
+
+**Le prix d'Atlas se compte par utilisateur, en quatre niveaux** (SF-08, SF-02 ; décision du 2026-12-29).
+
+- Essentiel 119, Agence 189, Premium 249, Réseau 299 MAD HT par utilisateur et par mois ; −20 % en annuel. Page Tarifs (français et arabe), centre d'aide, CGV et Paramètres → Abonnement (nombre d'utilisateurs à choisir) suivent.
+- Quotas par utilisateur (`PlanLimits`) : messages WhatsApp, demandes à l'IA et débit de l'API appliqués ; les autres écrits, pas encore appliqués.
+- Modules réservés à un niveau (`PlanFeatures`) : 403 `PLAN_UPGRADE_REQUIRED` hors niveau. L'essai ouvre tout, avec les quotas Agence pour 3 utilisateurs.
+- Assistant IA : modèle avancé (Sonnet) en Premium et Réseau, dans la limite de la part avancée ; en-tête `X-LLM-Tier` vers le cerveau, niveau noté dans `ai_call_log.tier`.
+- Prix fondateur réservé aux 20 premières agences (compteur `founder_offer`).
+- Migration V265 : `seats` sur l'abonnement et la facture (agences existantes : utilisateurs inclus de l'ancien palier + utilisateurs en plus), table `founder_offer`, colonne `ai_call_log.tier`. À jouer avant de démarrer le serveur.
+
 # Changelog — suppression-compte-proprietaire-2026-12-29
 
 **Un propriétaire peut supprimer son compte** (SF-06, R-PROP-14).

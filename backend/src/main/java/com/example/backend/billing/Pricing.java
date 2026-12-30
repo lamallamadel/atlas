@@ -13,54 +13,43 @@ public final class Pricing {
     public record Quote(
             Plan plan,
             BillingPeriod period,
-            int extraUsers,
+            /** Utilisateurs payés. */
+            int seats,
             List<Line> lines,
             long htCents,
             long tvaCents,
             long ttcCents,
-            /** Équivalent mensuel hors taxes (le prix affiché sur les cartes de palier). */
+            /** Équivalent mensuel hors taxes de toute l'agence. */
             long monthlyHtCents,
             /** Remise du prix fondateur appliquée à cette période. */
             boolean founder) {}
 
-    public static Quote quote(Plan plan, BillingPeriod period, int extraUsers) {
-        return quote(plan, period, extraUsers, false);
+    public static Quote quote(Plan plan, BillingPeriod period, int seats) {
+        return quote(plan, period, seats, false);
     }
 
     /**
-     * {@code founder} : la période commence avant la fin des 12 mois du prix fondateur ; une ligne
-     * négative retire {@link Plan#FOUNDER_DISCOUNT_PERCENT} % du hors taxes, la TVA suit.
+     * Prix du niveau multiplié par le nombre d'utilisateurs (grille du 2026-12-29). {@code founder}
+     * : la période commence avant la fin des 12 mois du prix fondateur ; une ligne négative retire
+     * {@link Plan#FOUNDER_DISCOUNT_PERCENT} % du hors taxes, la TVA suit.
      */
-    public static Quote quote(Plan plan, BillingPeriod period, int extraUsers, boolean founder) {
-        if (extraUsers < 0 || extraUsers > Plan.MAX_EXTRA_USERS) {
+    public static Quote quote(Plan plan, BillingPeriod period, int seats, boolean founder) {
+        if (seats < 1 || seats > Plan.MAX_SEATS) {
             throw new IllegalArgumentException(
-                    "EXTRA_USERS_INVALID: entre 0 et "
-                            + Plan.MAX_EXTRA_USERS
-                            + " utilisateurs en plus.");
+                    "SEATS_INVALID: entre 1 et " + Plan.MAX_SEATS + " utilisateurs.");
         }
         int months = period.months();
         List<Line> lines = new ArrayList<>();
-        long planCents = discounted(plan.monthlyCents() * months, period);
+        long unit = plan.seatPeriodCents(period);
         lines.add(
                 new Line(
                         "Abonnement Atlas "
                                 + plan.label()
-                                + " ("
-                                + plan.includedUsers()
-                                + " utilisateurs), "
+                                + ", par utilisateur, "
                                 + periodLabel(period),
-                        1,
-                        planCents,
-                        planCents));
-        long extraUnit = discounted(Plan.EXTRA_USER_CENTS * months, period);
-        if (extraUsers > 0) {
-            lines.add(
-                    new Line(
-                            "Utilisateur supplémentaire, " + periodLabel(period),
-                            extraUsers,
-                            extraUnit,
-                            extraUnit * extraUsers));
-        }
+                        seats,
+                        unit,
+                        unit * seats));
         if (founder) {
             long subtotal = lines.stream().mapToLong(Line::totalCents).sum();
             long discount = Math.round(subtotal * Plan.FOUNDER_DISCOUNT_PERCENT / 100.0);
@@ -80,7 +69,7 @@ public final class Pricing {
         return new Quote(
                 plan,
                 period,
-                extraUsers,
+                seats,
                 List.copyOf(lines),
                 ht,
                 tva,
@@ -104,19 +93,13 @@ public final class Pricing {
         return new Quote(
                 quote.plan(),
                 quote.period(),
-                quote.extraUsers(),
+                quote.seats(),
                 List.copyOf(lines),
                 ht,
                 tva,
                 ht + tva,
                 Math.round((double) ht / quote.period().months()),
                 quote.founder());
-    }
-
-    static long discounted(long cents, BillingPeriod period) {
-        return period == BillingPeriod.ANNUAL
-                ? Math.round(cents * (100 - Plan.ANNUAL_DISCOUNT_PERCENT) / 100.0)
-                : cents;
     }
 
     static String periodLabel(BillingPeriod period) {

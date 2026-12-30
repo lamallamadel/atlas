@@ -29,8 +29,15 @@ public class AgencyInvoiceEntity {
     @Column(name = "billing_period")
     private BillingPeriod billingPeriod;
 
+    /**
+     * Ancien modèle par palier (avant le 2026-12-29) : n'est plus écrit, gardé pour l'historique.
+     */
     @Column(name = "extra_users")
     private int extraUsers;
+
+    /** Utilisateurs payés (grille par utilisateur du 2026-12-29). */
+    @Column(name = "seats")
+    private int seats;
 
     @Column(name = "period_start")
     private LocalDateTime periodStart;
@@ -145,6 +152,14 @@ public class AgencyInvoiceEntity {
 
     public void setExtraUsers(int extraUsers) {
         this.extraUsers = extraUsers;
+    }
+
+    public int getSeats() {
+        return seats;
+    }
+
+    public void setSeats(int seats) {
+        this.seats = seats;
     }
 
     public LocalDateTime getPeriodStart() {

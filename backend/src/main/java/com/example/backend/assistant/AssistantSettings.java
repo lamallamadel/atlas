@@ -1,12 +1,11 @@
 package com.example.backend.assistant;
 
-import com.example.backend.util.DbTime;
-import com.example.backend.llm.LlmProviderResolver;
-import com.example.backend.billing.AgencySubscriptionRepository;
-import com.example.backend.billing.SubscriptionStatus;
+import com.example.backend.billing.AgencyPlan;
 import com.example.backend.entity.OrganizationSettings;
+import com.example.backend.llm.LlmProviderResolver;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.security.AccessPolicy;
+import com.example.backend.util.DbTime;
 import com.example.backend.util.TenantContext;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -27,9 +26,10 @@ import org.springframework.web.server.ResponseStatusException;
  * Réglages d'Atlas IA pour l'agence : compétences activées (section {@code assistant.skills} de
  * {@code organization_settings}, toutes actives sans réglage) et messages du mois.
  *
- * <p>Le plafond de messages par mois vient de la configuration, par formule ({@code
- * atlas.assistant.monthly-messages.<FORMULE>}, {@code .trial} pour l'essai et l'accès offert) ; 0
- * ou absent veut dire sans limite. Il sera fixé une fois le coût d'une conversation mesuré.
+ * <p>Le plafond de messages par mois est le quota du niveau de l'agence, par utilisateur payé
+ * ({@link com.example.backend.billing.PlanLimits}) ; la configuration peut le remplacer par formule
+ * ({@code atlas.assistant.monthly-messages.<FORMULE>}, {@code .trial} pour l'essai et l'accès
+ * offert ; 0 = sans limite).
  */
 @Component
 public class AssistantSettings {
@@ -62,7 +62,7 @@ public class AssistantSettings {
     public record Usage(long used, Integer limit) {}
 
     private final OrganizationSettingsRepository settings;
-    private final AgencySubscriptionRepository subscriptions;
+    private final AgencyPlan agencyPlan;
     private final JdbcTemplate jdbc;
     private final Environment env;
     private final TransactionTemplate tx;
@@ -70,13 +70,13 @@ public class AssistantSettings {
 
     public AssistantSettings(
             OrganizationSettingsRepository settings,
-            AgencySubscriptionRepository subscriptions,
+            AgencyPlan agencyPlan,
             JdbcTemplate jdbc,
             Environment env,
             TransactionTemplate tx,
             LlmProviderResolver llmProviders) {
         this.settings = settings;
-        this.subscriptions = subscriptions;
+        this.agencyPlan = agencyPlan;
         this.jdbc = jdbc;
         this.env = env;
         this.tx = tx;
@@ -260,7 +260,8 @@ public class AssistantSettings {
     /** 429 {@code ASSISTANT_QUOTA_REACHED} quand l'agence a atteint son plafond du mois. */
     public void requireQuota() {
         String orgId = TenantContext.getOrgId();
-        // Une agence qui apporte sa propre clé paie sa consommation : pas de plafond d'Atlas (SF-29).
+        // Une agence qui apporte sa propre clé paie sa consommation : pas de plafond d'Atlas
+        // (SF-29).
         if (ownKey(orgId)) {
             return;
         }
@@ -287,18 +288,18 @@ public class AssistantSettings {
         return n == null ? 0 : n;
     }
 
+    /**
+     * Plafond du mois : la configuration si elle en donne un pour la formule ({@code 0} = sans
+     * limite), sinon le quota du niveau multiplié par les utilisateurs payés (grille du 2026-12-29
+     * : 100, 500, 1 500 ou 3 000 demandes par utilisateur).
+     */
     private Integer limit(String orgId) {
-        String key =
-                subscriptions
-                        .findByOrgId(orgId)
-                        .filter(
-                                s ->
-                                        s.getPlan() != null
-                                                && s.getStatus()
-                                                        != SubscriptionStatus.COMPLIMENTARY)
-                        .map(s -> s.getPlan().name())
-                        .orElse("trial");
+        AgencyPlan.Effective plan = agencyPlan.fresh(orgId);
+        String key = plan.paid() ? plan.plan().name() : "trial";
         Integer v = env.getProperty("atlas.assistant.monthly-messages." + key, Integer.class);
-        return v == null || v <= 0 ? null : v;
+        if (v != null) {
+            return v <= 0 ? null : v;
+        }
+        return plan.limits().aiRequests(plan.seats());
     }
 }

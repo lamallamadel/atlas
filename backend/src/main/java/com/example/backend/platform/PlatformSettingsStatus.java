@@ -148,17 +148,13 @@ public class PlatformSettingsStatus {
                         "DEMO_ORG",
                         !platformOrg.isBlank() && !platformOrg.equals("ORG-001"),
                         List.of("ATLAS_PLATFORM_ORG_ID")));
-        // Plafond de messages d'Atlas IA par formule : sans valeur, pas de limite (coût non
-        // mesuré).
+        // Plafond de messages d'Atlas IA : le quota du niveau par utilisateur (grille du
+        // 2026-12-29, PlanLimits) s'applique sans réglage ; ces clés ne servent qu'à le remplacer.
         List<String> quota =
-                java.util.stream.Stream.of("ESSENTIEL", "AGENCE", "RESEAU", "trial")
+                java.util.stream.Stream.of("ESSENTIEL", "AGENCE", "PREMIUM", "RESEAU", "trial")
                         .map(p -> "atlas.assistant.monthly-messages." + p)
                         .toList();
-        out.add(
-                new Setting(
-                        "ASSISTANT_QUOTA",
-                        quota.stream().allMatch(k -> env.getProperty(k, Integer.class, 0) > 0),
-                        quota));
+        out.add(new Setting("ASSISTANT_QUOTA", true, quota));
         // Sans texte d'annexe publié, aucune agence ne peut allumer l'IA (SF-27).
         out.add(
                 new Setting(

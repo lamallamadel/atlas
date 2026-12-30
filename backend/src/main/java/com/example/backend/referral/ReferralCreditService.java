@@ -15,10 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Mois offerts du parrainage client sur les factures de l'agence qui parraine (R-PAR-06) : une
- * ligne négative « Mois offert, parrainage de &lt;agence&gt; » par mois, d'un mois du palier au prix
- * que l'agence paie (prix fondateur et remise annuelle compris, sans les utilisateurs en plus), au
- * plus un par mois de la période facturée et {@code atlas.referral.credit-cap} sur 12 mois
- * glissants. Appelé par la facturation ; ne dépend d'aucun autre service du parrainage.
+ * ligne négative « Mois offert, parrainage de &lt;agence&gt; » par mois, d'un mois du palier au
+ * prix que l'agence paie (prix fondateur et remise annuelle compris, sans les utilisateurs en
+ * plus), au plus un par mois de la période facturée et {@code atlas.referral.credit-cap} sur 12
+ * mois glissants. Appelé par la facturation ; ne dépend d'aucun autre service du parrainage.
  */
 @Service
 public class ReferralCreditService {
@@ -63,9 +63,13 @@ public class ReferralCreditService {
         return LocalDateTime.now(clock);
     }
 
-    /** Montant d'un mois offert : un mois du palier au prix payé, hors utilisateurs en plus. */
-    public static long monthCreditCents(Plan plan, BillingPeriod period, boolean founder) {
-        return Pricing.quote(plan, period, 0, founder).monthlyHtCents();
+    /**
+     * Montant d'un mois offert : un mois de l'abonnement au prix payé, pour tous ses utilisateurs
+     * (grille par utilisateur du 2026-12-29 : il n'y a plus d'utilisateurs « en plus »).
+     */
+    public static long monthCreditCents(
+            Plan plan, BillingPeriod period, int seats, boolean founder) {
+        return Pricing.quote(plan, period, Math.max(1, seats), founder).monthlyHtCents();
     }
 
     @Transactional(readOnly = true)
@@ -92,13 +96,13 @@ public class ReferralCreditService {
         }
         List<ReferralRewardEntity> waiting = acquired(partner.get().getId());
         int room =
-                settings.creditCap()
-                        - appliedSince(partner.get().getId(), now().minusMonths(12));
+                settings.creditCap() - appliedSince(partner.get().getId(), now().minusMonths(12));
         int n = Math.min(waiting.size(), Math.min(quote.period().months(), Math.max(0, room)));
         if (n == 0) {
             return new Applied(quote, List.of(), List.of());
         }
-        long amount = monthCreditCents(quote.plan(), quote.period(), quote.founder());
+        long amount =
+                monthCreditCents(quote.plan(), quote.period(), quote.seats(), quote.founder());
         List<Pricing.Line> lines = new ArrayList<>();
         List<Long> ids = new ArrayList<>();
         List<Long> amounts = new ArrayList<>();
@@ -112,8 +116,8 @@ public class ReferralCreditService {
 
     /**
      * Paiement par carte : mois offerts déjà crédités sur le solde client Stripe (appliqués, sans
-     * facture Atlas) que la facture payée qui arrive consomme. Ils entrent dans son devis comme
-     * sur une facture par virement, au montant retenu quand ils ont été crédités.
+     * facture Atlas) que la facture payée qui arrive consomme. Ils entrent dans son devis comme sur
+     * une facture par virement, au montant retenu quand ils ont été crédités.
      */
     @Transactional(readOnly = true)
     public Applied creditedAwaitingInvoice(String orgId, Pricing.Quote quote) {

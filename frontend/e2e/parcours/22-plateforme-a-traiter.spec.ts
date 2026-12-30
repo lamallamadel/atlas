@@ -10,7 +10,7 @@ test('l’accueil de la plateforme montre un virement, puis l’oublie une fois 
   const api = apiPour(admin);
   const nom = `Agence ${admin.orgId}`;
   await api.send('PUT', '/api/v1/agency/identity', { name: nom, city: 'Tanger' });
-  await api.send('POST', '/api/v1/billing/subscription', { plan: 'ESSENTIEL', period: 'MONTHLY', extraUsers: 0, method: 'TRANSFER' });
+  await api.send('POST', '/api/v1/billing/subscription', { plan: 'ESSENTIEL', period: 'MONTHLY', seats: 1, method: 'TRANSFER' });
 
   const atlas = await (await browser.newContext()).newPage();
   await connecter(atlas, 'demo-superadmin');

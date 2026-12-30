@@ -29,7 +29,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService {
 
     /** Invitation envoyée par Keycloak : vérifier l'adresse, puis choisir un mot de passe. */
-    public static final List<String> INVITATION_ACTIONS = List.of("VERIFY_EMAIL", "UPDATE_PASSWORD");
+    public static final List<String> INVITATION_ACTIONS =
+            List.of("VERIFY_EMAIL", "UPDATE_PASSWORD");
 
     public static final String INVITED = "INVITED";
     public static final String EMAIL_NOT_SENT = "EMAIL_NOT_SENT";
@@ -87,8 +88,7 @@ public class UserService {
                         ? AgencyRole.AGENT
                         : AgencyRole.parse(request.getRole());
         if (role == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, AgencyRole.EXPECTED);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, AgencyRole.EXPECTED);
         }
         AccessPolicy.requireCanInvite(role);
 
@@ -108,8 +108,8 @@ public class UserService {
                         HttpStatus.CONFLICT,
                         "SEATS_FULL: votre abonnement comprend "
                                 + seats
-                                + " utilisateurs, tous attribués. Ajoutez un utilisateur ou passez au"
-                                + " palier supérieur dans Paramètres → Abonnement.");
+                                + " utilisateurs, tous attribués. Ajoutez un utilisateur dans"
+                                + " Paramètres → Abonnement.");
             }
         }
 

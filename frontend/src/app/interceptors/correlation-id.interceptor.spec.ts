@@ -334,6 +334,12 @@ describe('forbiddenMessage', () => {
       .toBe('Le module « Coopératives » n’est pas activé pour votre agence.');
   });
 
+  it('nomme le niveau qui inclut la fonction', () => {
+    expect(forbiddenMessage('PLAN_UPGRADE_REQUIRED: « Parcours » est inclus à partir du niveau Premium (module.journey). L\'administrateur change de niveau dans Paramètres → Abonnement.'))
+      .toBe('« Parcours » est inclus à partir du niveau Premium. L’administrateur peut changer de niveau dans Paramètres → Abonnement.');
+    expect(forbiddenMessage('PLAN_UPGRADE_REQUIRED')).toContain('pas incluse dans le niveau de votre agence');
+  });
+
   it('parle du rôle pour les autres refus', () => {
     expect(forbiddenMessage(undefined)).toContain('Votre rôle ne permet pas cette action');
     expect(forbiddenMessage('Forbidden')).toContain('Votre rôle ne permet pas cette action');

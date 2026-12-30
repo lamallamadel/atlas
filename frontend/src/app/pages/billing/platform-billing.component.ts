@@ -14,7 +14,7 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
 import { BillingApiService, PlatformRow, longDate, mad } from '../../services/billing-api.service';
 import { ACCESS_BADGES } from '../settings/subscription-settings.component';
 
-const PLAN_LABELS = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', RESEAU: 'Réseau' } as const;
+const PLAN_LABELS = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', PREMIUM: 'Premium', RESEAU: 'Réseau' } as const;
 
 /**
  * Plateforme : abonnements de toutes les agences. Les virements reçus se rapprochent ici (numéro

@@ -1,7 +1,7 @@
 # SF-08 Modules et paliers : ce que chaque agence peut utiliser, et à quel prix
 
 > **Type** : AS-IS  
-> **Statut** : Validé (décrit le code, prix fondateur et quotas par palier compris, livrés le 2026-12-14)  
+> **Statut** : En revue (grille par utilisateur du 2026-12-29, PR en brouillon ; la section quotas WhatsApp ci-dessous décrit l'ancienne grille par agence)  
 > **Source de vérité** : Oui (clés de modules, état par défaut, paliers commerciaux)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-14, sur `master` au commit `7a93ba0`  
@@ -68,22 +68,58 @@ Le catalogue réel est l'énumération `entitlement/Feature` (24 clés). Les cl�
 
 ## Paliers commerciaux (AS-IS)
 
-Un forfait mensuel par agence selon le nombre d'utilisateurs inclus, **toutes les fonctions comprises** : le palier ne change pas les modules. Montants hors taxes ; source : `billing/Plan.java`, affichés à l'identique sur `/biz/tarifs` et dans Paramètres, Abonnement.
+**Décision du 2026-12-29** : un prix **par utilisateur et par mois**, quelle que soit la taille de l'agence, en **quatre niveaux**. Tous les utilisateurs d'une agence sont au même niveau. L'assistant IA est dans tous les niveaux, avec un modèle plus capable à partir de Premium. Montants hors taxes ; source : `billing/Plan.java` (prix), `billing/PlanLimits.java` (quotas), `billing/PlanFeatures.java` (modules par niveau) ; affichés à l'identique sur `/biz/tarifs` et dans Paramètres → Abonnement. Grille complète : document « Nouvelle grille de prix » du 2026-12-29.
 
-| Palier | Prix mensuel HT | Utilisateurs inclus |
+| Niveau | Prix mensuel HT par utilisateur | En annuel, par mois |
 |---|---|---|
-| Essentiel | 690 MAD | 3 |
-| Agence | 1 290 MAD | 10 |
-| Réseau | 2 490 MAD | 30 |
+| Essentiel | 119 MAD | 95 MAD |
+| Agence | 189 MAD | 151 MAD |
+| Premium | 249 MAD | 199 MAD |
+| Réseau | 299 MAD | 239 MAD |
 
-- Utilisateur en plus : 99 MAD HT par mois, 50 au plus quel que soit le palier.
+- Le prix est multiplié par le nombre d'utilisateurs choisi (`agency_subscription.seats`, 1 à 999). Sans nombre envoyé, Atlas prend les membres actifs de l'agence.
 - Abonnement annuel : remise de 20 %. TVA : 20 %.
-- Essai : 14 jours (`atlas.billing.trial-days`), à l'inscription en libre-service.
+- Essai : 14 jours (`atlas.billing.trial-days`). Pendant l'essai, toutes les fonctions sont ouvertes (comme le promet la vitrine), avec les quotas du niveau Agence pour 3 utilisateurs.
 - Paiement par carte (Stripe) ou par virement sur facture.
+- **Migration** (`V265__Per_user_pricing.sql`) : une agence déjà abonnée garde son niveau et reçoit `seats` = utilisateurs inclus de son ancien palier (3, 10 ou 30) + utilisateurs en plus. Ses prochaines factures suivent le prix par utilisateur.
+
+### Quotas par utilisateur et par mois
+
+| | Essentiel | Agence | Premium | Réseau |
+|---|---|---|---|---|
+| Messages WhatsApp inclus | 50 | 100 | 150 | 200 |
+| Demandes à l'IA | 100 | 500 | 1 500 (dont 100 avancées) | 3 000 (dont 150 avancées) |
+| Stockage | 2 Go | 5 Go | 10 Go | 20 Go |
+| Mandats signés | 5 | 15 | 40 | 80 |
+| Dossiers actifs | 1 000 | 5 000 | 15 000 | 20 000 |
+| Annonces publiées | 50 | 200 | illimitées | illimitées |
+| Propositions bourse aux mandats | 3 | 10 | 25 | 50 |
+| Campagnes | 2 | 20 | illimitées | illimitées |
+| Rapports | 2 | 10 | 50 | 100 |
+| API (requêtes par minute, clés) | non incluse | 60, 2 clés | 600, 10 clés | 600, 25 clés |
+| Comptes e-mail branchés | 1 | 2 | 3 | 5 |
+
+**Appliqués par le code** : messages (`MessageQuotaService`, quota × utilisateurs), demandes à l'IA de l'assistant (`AssistantSettings`), part avancée (`llm/AiTier`, compte `ai_call_log.tier`), débit de l'API (`ApiKeyLimits` ; Essentiel garde 60 par minute pour les flux Mubawab et Avito). **Écrits mais pas encore appliqués** : stockage, mandats signés, dossiers, annonces par niveau, propositions, campagnes, rapports, nombre de clés d'API, comptes e-mail.
+
+### Modules par niveau
+
+`PlanFeatures` donne le niveau minimal d'un module. Hors niveau, l'API répond 403 `PLAN_UPGRADE_REQUIRED` avec la clé et le niveau à prendre.
+
+| À partir de | Modules |
+|---|---|
+| Agence | `module.visit_booking`, `module.closing`, `module.win_loss`, `module.next_actions`, `module.conversion_score`, `addon.public_api`, `addon.mcp` |
+| Premium | `module.journey`, `module.neuf` |
+| Réseau | `module.meeting` |
+
+Fonctions de la grille sans clé de module, donc **pas encore réservées à un niveau** : espace client, logo et couleurs, domaine propre, appels avec le numéro de l'agence, multi-agences, audit, applications privées, connecteurs HubSpot et autres.
+
+### Assistant IA par niveau
+
+Le backend envoie au cerveau l'en-tête `X-LLM-Tier` : `FAST` (modèle par défaut) pour Essentiel et Agence ; `ADVANCED` (Claude Sonnet, `anthropic_advanced_model`) pour l'assistant et les clauses en Premium et Réseau, tant que la part avancée du mois n'est pas épuisée ; `ADVANCED_DEEP` (même modèle, effort `high`) en Réseau. Le choix d'un modèle par l'agence ou le super-admin passe avant. La lecture des photos par l'IA demande le niveau Agence.
 
 ### Prix fondateur (décidé le 2026-12-14)
 
-- **Règle** : −50 % (`Plan.FOUNDER_DISCOUNT_PERCENT`) sur les 12 premiers mois payés (`Plan.FOUNDER_MONTHS`), pour toute agence qui choisit son offre pendant que l'offre est ouverte, sans limite du nombre d'agences. La remise s'ajoute à celle de l'abonnement annuel.
+- **Règle** : −50 % (`Plan.FOUNDER_DISCOUNT_PERCENT`) sur les 12 premiers mois payés (`Plan.FOUNDER_MONTHS`), pour les **20 premières agences** (`Plan.FOUNDER_MAX_AGENCIES`, décision du 2026-12-29) qui choisissent leur offre pendant que l'offre est ouverte. Le compteur `founder_offer` (V265) est pris sous verrou au premier choix. La remise s'ajoute à celle de l'abonnement annuel.
 - **Ouverture** : `atlas.billing.founder-offer.enabled` (variable `ATLAS_BILLING_FOUNDER_OFFER_ENABLED`, `true` par défaut). La fermer n'enlève rien aux agences qui en ont déjà le droit.
 - **Droit** : au premier choix d'offre, `agency_subscription.founder_until` = début de la première période payée (fin de l'essai) + 12 mois. Une agence qui a déjà une offre ou un prix fondateur n'en reçoit pas d'autre.
 - **Facturation** : une période qui commence avant `founder_until` porte une ligne « Prix fondateur −50 % (12 premiers mois) » négative sur le hors taxes ; la TVA suit (`Pricing.quote(…, founder)`). Par carte, le prix Stripe reste le prix public et un coupon Stripe de 50 % couvre les prélèvements mensuels restants, ou la première année.
@@ -91,6 +127,8 @@ Un forfait mensuel par agence selon le nombre d'utilisateurs inclus, **toutes le
 - **Migration** : `V196__Founder_price.sql` (colonne `founder_until`).
 
 ### Messages WhatsApp et SMS inclus (décidé et validé le 2026-12-14)
+
+> Depuis le 2026-12-29, le quota se compte **par utilisateur** (tableau « Quotas par utilisateur et par mois » ci-dessus) ; le tableau par palier qui suit est l'ancienne grille, gardé pour ses hypothèses de coût. Les règles de comptage, de packs et de blocage n'ont pas changé.
 
 **Décisions produit (2026-12-14)** : les messages envoyés aux clients et aux propriétaires sont inclus dans l'abonnement jusqu'à un quota mensuel, et deux façons d'envoyer coexistent (« Garder les deux ») :
 

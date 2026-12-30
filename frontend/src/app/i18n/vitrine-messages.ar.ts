@@ -5,7 +5,7 @@ import { VITRINE_RESSOURCES_AR } from './vitrine-ressources.ar';
  * Traductions arabes de la vitrine (/biz) : en-tête, pied de page et toutes les pages, sauf les
  * pages légales. Même principe que {@link PORTAL_AR} : la clé est le texte source français
  * exact, la valeur est en arabe standard moderne, chiffres occidentaux comme au Maroc. Les noms
- * Atlas Immobilier, WhatsApp, Mubawab, Avito et les noms des paliers (Essentiel, Agence, Réseau)
+ * Atlas Immobilier, WhatsApp, Mubawab, Avito et les noms des niveaux (Essentiel, Agence, Premium, Réseau)
  * restent en lettres latines. Les libellés de l'application pro (menus, boutons) restent en
  * français, entre isolateurs Unicode, puisque l'application n'est pas traduite.
  *
@@ -78,7 +78,7 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Voir toutes les fonctions': 'عرض جميع الميزات',
   'Ce que vous y gagnez': 'ما الذي تربحونه',
   'Moins de temps perdu, plus d\'affaires conclues': 'وقت ضائع أقل، وصفقات منجزة أكثر',
-  'Toutes ces fonctions sont incluses dans chaque palier.': 'جميع هذه الميزات مشمولة في كل باقة.',
+  'Le détail de chaque niveau, avec ses quotas, est sur la page Tarifs.': 'تفاصيل كل باقة، مع حصصها، في صفحة الأسعار.',
   'Aucun lead oublié': 'لا عميل محتمل منسي',
   'Chaque demande crée un dossier, attribué automatiquement à un agent, avec ses relances et ses rendez-vous.':
     'كل طلب يُنشئ ملفًا يُسنَد تلقائيًا إلى وكيل، مع تذكيراته ومواعيده.',
@@ -122,74 +122,114 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
     'أسعار بالدرهم دون احتساب الضرائب، وفاتورة بالدرهم، وأداء بالبطاقة أو بالتحويل البنكي.',
   'Tarification simple': 'تسعير بسيط',
   'Plans et tarifs': 'الباقات والأسعار',
-  'Toutes les fonctions dans chaque palier : choisissez selon la taille de votre équipe. Essai gratuit 14 jours · Sans engagement · Prix hors taxes.':
-    'جميع الميزات في كل باقة: اختاروا حسب حجم فريقكم. تجربة مجانية 14 يومًا · دون التزام · الأسعار دون احتساب الضرائب.',
+  'Un prix par utilisateur, quatre niveaux : chaque agence choisit son niveau et son nombre d’utilisateurs. Essai gratuit 14 jours · Sans engagement · Prix hors taxes.':
+    'سعر لكل مستخدم وأربع باقات: تختار كل وكالة باقتها وعدد مستخدميها. تجربة مجانية 14 يومًا · دون التزام · الأسعار دون احتساب الضرائب.',
   'Mensuel': 'شهري',
   'Annuel': 'سنوي',
   'Facturation annuelle': 'الفوترة السنوية',
   'Recommandé': 'الموصى به',
   'Sur devis': 'حسب عرض سعر خاص',
   '−20 %': 'خصم 20 %',
-  'HT par mois · 3 utilisateurs inclus': 'دون احتساب الضرائب شهريًا · 3 مستخدمين مشمولين',
-  'HT par mois · 10 utilisateurs inclus': 'دون احتساب الضرائب شهريًا · 10 مستخدمين مشمولين',
-  'HT par mois · 30 utilisateurs inclus': 'دون احتساب الضرائب شهريًا · 30 مستخدمًا مشمولًا',
-  '3 utilisateurs inclus': '3 مستخدمين مشمولين',
-  '10 utilisateurs inclus': '10 مستخدمين مشمولين',
-  '30 utilisateurs inclus': '30 مستخدمًا مشمولًا',
-  'Toutes les fonctions incluses': 'جميع الميزات مشمولة',
-  'WhatsApp Business dans le dossier client, pour toute l’équipe':
-    'WhatsApp Business داخل ملف العميل، للفريق كله',
-  'CRM, pipeline, relances et visites réservées en ligne':
-    'إدارة العملاء، مسار الملفات، التذكيرات، والزيارات المحجوزة عبر الإنترنت',
-  'Portail Atlas Immobilier et page de l’agence': 'بوابة Atlas Immobilier وصفحة الوكالة',
+  'HT par utilisateur et par mois': 'دون احتساب الضرائب، لكل مستخدم شهريًا',
+  'Pour gagner des clients et des biens': 'لكسب العملاء والعقارات',
+  'Pour les agences avec une équipe': 'للوكالات التي لديها فريق',
+  'Pour analyser finement et se démarquer': 'لتحليل أدق والتميّز',
+  'Pour les réseaux et plusieurs équipes': 'للشبكات وعدة فرق',
+  'CRM, relances, agenda et visites': 'CRM، التذكيرات، الأجندة والزيارات',
+  'Annonces sur le portail Atlas Immobilier': 'إعلانات على بوابة Atlas Immobilier',
+  'WhatsApp Business dans le dossier client': 'WhatsApp Business داخل ملف العميل',
+  'Assistant Atlas IA rapide': 'مساعد Atlas IA السريع',
+  '50 messages WhatsApp par utilisateur et par mois': '50 رسالة WhatsApp لكل مستخدم شهريًا',
+  'Tout Essentiel, plus :': 'كل ما في Essentiel، بالإضافة إلى:',
+  'Photos et pièces jointes lues par l’IA': 'صور ومرفقات يقرؤها الذكاء الاصطناعي',
+  'Espace client, logo et couleurs de l’agence': 'فضاء العميل، وشعار الوكالة وألوانها',
+  'Réservation de visites en ligne, compromis': 'حجز الزيارات عبر الإنترنت، والوعد بالبيع',
+  'Gagnés / perdus, accès API et webhooks': 'الملفات الرابحة والخاسرة، والولوج إلى API و webhooks',
+  '100 messages WhatsApp par utilisateur et par mois': '100 رسالة WhatsApp لكل مستخدم شهريًا',
+  'Tout Agence, plus :': 'كل ما في Agence، بالإضافة إلى:',
+  'IA avancée : un dossier entier, les clauses du compromis': 'ذكاء اصطناعي متقدم: ملف كامل، وبنود الوعد بالبيع',
+  'Programmes neufs et lots': 'المشاريع الجديدة والوحدات',
+  'Assistance prioritaire': 'دعم ذو أولوية',
+  '150 messages WhatsApp par utilisateur et par mois': '150 رسالة WhatsApp لكل مستخدم شهريًا',
+  'Tout Premium, plus :': 'كل ما في Premium، بالإضافة إلى:',
+  'IA avancée avec une réflexion plus poussée': 'ذكاء اصطناعي متقدم بتفكير أعمق',
+  'Applications de l’agence reliées à l’API': 'تطبيقات الوكالة المرتبطة بـ API',
+  'Interlocuteur dédié et mise en route accompagnée': 'محاور مخصص وانطلاقة بمرافقة',
+  '200 messages WhatsApp par utilisateur et par mois': '200 رسالة WhatsApp لكل مستخدم شهريًا',
   'ou demander une démo': 'أو اطلبوا عرضًا توضيحيًا',
   'Aucune commission sur vos ventes · Pas de frais d’installation · Facture en dirhams · Sans engagement':
     'لا عمولة على مبيعاتكم · لا رسوم تركيب · فاتورة بالدرهم · دون التزام',
   'Masquer le détail des fonctions': 'إخفاء تفاصيل الميزات',
-  'Toutes les fonctions sont incluses dans chaque palier ; seuls les utilisateurs inclus changent.':
-    'جميع الميزات مشمولة في كل باقة؛ ولا يتغير إلا عدد المستخدمين المشمولين.',
+  'Chaque niveau contient tout le niveau précédent. Les quotas se multiplient par le nombre d’utilisateurs.':
+    'تضم كل باقة كل ما في الباقة التي قبلها. وتتضاعف الحصص بعدد المستخدمين.',
   'Fonction': 'الميزة',
-  'Limites': 'الحدود',
+  'Prix et quotas': 'الأسعار والحصص',
   'Inclus': 'مشمول',
-  'Utilisateurs inclus': 'المستخدمون المشمولون',
-  'Utilisateur en plus': 'مستخدم إضافي',
-  '99 MAD HT / mois': '99 درهمًا دون احتساب الضرائب / شهريًا',
+  'Non inclus': 'غير مشمول',
+  'Prix par utilisateur et par mois': 'السعر لكل مستخدم شهريًا',
+  'Messages WhatsApp inclus, par utilisateur et par mois': 'رسائل WhatsApp المشمولة، لكل مستخدم شهريًا',
+  'Demandes à Atlas IA, par utilisateur et par mois': 'طلبات Atlas IA، لكل مستخدم شهريًا',
+  'Stockage des photos et documents, par utilisateur': 'تخزين الصور والوثائق، لكل مستخدم',
+  'Annonces en ligne, par utilisateur': 'الإعلانات المنشورة، لكل مستخدم',
+  'Propositions depuis la bourse aux mandats, par utilisateur et par mois': 'العروض المرسلة من سوق التفويضات، لكل مستخدم شهريًا',
+  'Campagnes actives': 'الحملات النشطة',
+  'Accès API': 'الولوج إلى API',
+  '119 MAD HT': '119 درهمًا دون احتساب الضرائب',
+  '189 MAD HT': '189 درهمًا دون احتساب الضرائب',
+  '249 MAD HT': '249 درهمًا دون احتساب الضرائب',
+  '299 MAD HT': '299 درهمًا دون احتساب الضرائب',
+  '1 500, dont 100 avancées': '1.500، منها 100 متقدمة',
+  '3 000, dont 150 avancées': '3.000، منها 150 متقدمة',
+  '2 Go': '2 جيغابايت',
+  '5 Go': '5 جيغابايت',
+  '10 Go': '10 جيغابايت',
+  '20 Go': '20 جيغابايت',
+  'Sans limite': 'دون حد',
+  '60 requêtes par minute': '60 طلبًا في الدقيقة',
+  '600 requêtes par minute': '600 طلب في الدقيقة',
   'À savoir': 'معلومات مفيدة',
-  'Utilisateurs en plus et paiement': 'المستخدمون الإضافيون والأداء',
-  'Utilisateur supplémentaire, sur tous les paliers': 'مستخدم إضافي، في جميع الباقات',
+  'Prix par utilisateur et paiement': 'السعر لكل مستخدم والأداء',
+  'Prix par utilisateur : le prix du niveau multiplié par vos utilisateurs, sans minimum':
+    'سعر لكل مستخدم: سعر الباقة مضروبًا في عدد مستخدميكم، دون حد أدنى',
+  'Par utilisateur': 'لكل مستخدم',
+  'Pack de 500 messages WhatsApp en plus, valable le mois où il est ajouté':
+    'حزمة إضافية من 500 رسالة WhatsApp، صالحة خلال الشهر الذي تُضاف فيه',
+  '250 MAD HT': '250 درهمًا دون احتساب الضرائب',
   'Abonnement annuel': 'اشتراك سنوي',
   'Prix fondateur': 'سعر المؤسسين',
-  'Moitié prix pendant vos 12 premiers mois, pour toutes les agences qui s’abonnent pendant l’offre de lancement.':
-    'نصف السعر خلال أول 12 شهرًا، لكل الوكالات التي تشترك خلال عرض الإطلاق.',
+  'Moitié prix pendant vos 12 premiers mois, pour les 20 premières agences qui s’abonnent.':
+    'نصف السعر خلال أول 12 شهرًا، لأول 20 وكالة تشترك.',
   'Prix fondateur les 12 premiers mois, puis': 'سعر المؤسسين خلال أول 12 شهرًا، ثم',
-  'Prix fondateur, pour toutes les agences qui s’abonnent pendant l’offre de lancement':
-    'سعر المؤسسين، لكل الوكالات التي تشترك خلال عرض الإطلاق',
+  'Prix fondateur, réservé aux 20 premières agences qui s’abonnent':
+    'سعر المؤسسين، مخصص لأول 20 وكالة تشترك',
   '−50 % pendant 12 mois': 'خصم 50 % خلال 12 شهرًا',
   'Comment fonctionne le prix fondateur ?': 'كيف يعمل سعر المؤسسين؟',
-  'Toute agence qui choisit son palier pendant l\'offre de lancement paie moitié prix pendant ses 12 premiers mois payés, à partir de la fin de l\'essai. Il n\'y a pas de nombre limité d\'agences. La remise s\'ajoute à celle de l\'abonnement annuel. Ensuite, le prix du palier s\'applique.':
-    'كل وكالة تختار باقتها خلال عرض الإطلاق تؤدي نصف السعر خلال أول 12 شهرًا مؤدّى عنها، ابتداءً من نهاية الفترة التجريبية. لا يوجد حد لعدد الوكالات. يُضاف هذا الخصم إلى خصم الاشتراك السنوي. بعد ذلك يُطبَّق سعر الباقة.',
+  'Les 20 premières agences qui choisissent leur niveau paient moitié prix pendant leurs 12 premiers mois payés, à partir de la fin de l\'essai. La remise s\'ajoute à celle de l\'abonnement annuel. Ensuite, le prix du niveau s\'applique. Une fois les 20 places prises, l\'offre se ferme.':
+    'تؤدي أول 20 وكالة تختار باقتها نصف السعر خلال أول 12 شهرًا مؤدّى عنها، ابتداءً من نهاية الفترة التجريبية. يُضاف هذا الخصم إلى خصم الاشتراك السنوي. بعد ذلك يُطبَّق سعر الباقة. وعند امتلاء الأماكن العشرين يُغلَق العرض.',
   'Paiement par carte bancaire ou par virement sur facture':
     'الأداء بالبطاقة البنكية أو بالتحويل بناءً على فاتورة',
   'Au choix': 'حسب اختياركم',
-  'Plus de 80 utilisateurs ou plusieurs agences': 'أكثر من 80 مستخدمًا أو عدة وكالات',
   'Nous contacter': 'اتصلوا بنا',
   'Foire aux questions': 'الأسئلة الشائعة',
   'Questions fréquentes': 'أسئلة متكررة',
   'Comment fonctionne la période d\'essai ?': 'كيف تعمل فترة التجربة؟',
-  'Vous avez 14 jours d\'essai gratuit, toutes fonctions comprises, sans carte bancaire. Choisissez votre palier avant la fin de l\'essai pour continuer sans interruption.':
-    'لديكم 14 يومًا من التجربة المجانية بجميع الميزات ودون بطاقة بنكية. اختاروا باقتكم قبل نهاية التجربة لتواصلوا دون انقطاع.',
+  'Vous avez 14 jours d\'essai gratuit, toutes fonctions comprises, sans carte bancaire. Choisissez votre niveau et votre nombre d\'utilisateurs avant la fin de l\'essai pour continuer sans interruption.':
+    'لديكم 14 يومًا من التجربة المجانية بجميع الميزات ودون بطاقة بنكية. اختاروا باقتكم وعدد مستخدميكم قبل نهاية التجربة لتواصلوا دون انقطاع.',
+  'Comment est calculé le prix ?': 'كيف يُحتسب السعر؟',
+  'Vous payez le prix du niveau multiplié par le nombre d\'utilisateurs de l\'agence. Par exemple, 5 utilisateurs en Agence paient 945 MAD HT par mois. Chaque niveau est ouvert à toutes les agences, quel que soit leur nombre d\'agents, et les quotas inclus se multiplient avec les utilisateurs.':
+    'تؤدون سعر الباقة مضروبًا في عدد مستخدمي الوكالة. مثلًا، 5 مستخدمين في Agence يؤدون 945 درهمًا دون احتساب الضرائب شهريًا. كل باقة مفتوحة لجميع الوكالات مهما كان عدد وكلائها، وتتضاعف الحصص المشمولة مع عدد المستخدمين.',
   'Que se passe-t-il si je ne paie pas à temps ?': 'ماذا يحدث إذا لم أؤدِّ في الوقت المحدد؟',
   'Vous gardez un accès complet pendant 7 jours après l\'échéance. Ensuite, l\'agence passe en lecture seule : vos données restent visibles, vos annonces en ligne et les demandes de vos clients continuent d\'arriver, mais rien ne peut être créé ni modifié avant le règlement.':
     'تحتفظون بولوج كامل لمدة 7 أيام بعد تاريخ الاستحقاق. بعد ذلك تنتقل الوكالة إلى وضع القراءة فقط: تبقى بياناتكم ظاهرة، وتبقى إعلاناتكم منشورة، وتستمر طلبات عملائكم في الوصول، لكن لا يمكن إنشاء أي شيء أو تعديله قبل الأداء.',
-  'Puis-je changer de palier en cours d\'abonnement ?': 'هل يمكنني تغيير الباقة أثناء الاشتراك؟',
-  'Oui, à tout moment depuis Paramètres → Abonnement. Le nouveau palier s\'applique à la prochaine échéance.':
-    'نعم، في أي وقت من \u2068Paramètres → Abonnement\u2069. وتُطبَّق الباقة الجديدة عند الاستحقاق القادم.',
+  'Puis-je changer de niveau ou d\'utilisateurs en cours d\'abonnement ?': 'هل يمكنني تغيير الباقة أو عدد المستخدمين أثناء الاشتراك؟',
+  'Oui, à tout moment depuis Paramètres → Abonnement. Le nouveau niveau ou le nouveau nombre d\'utilisateurs s\'applique à la prochaine échéance.':
+    'نعم، في أي وقت من \u2068Paramètres → Abonnement\u2069. وتُطبَّق الباقة الجديدة أو العدد الجديد للمستخدمين عند الاستحقاق القادم.',
   'Comment payer ?': 'كيف أؤدي؟',
   'Par carte bancaire (prélèvement automatique à chaque échéance) ou par virement : une facture en dirhams, TVA comprise, vous est envoyée avant chaque échéance avec le RIB d\'Atlas.':
     'بالبطاقة البنكية (اقتطاع تلقائي عند كل استحقاق) أو بالتحويل البنكي: تصلكم قبل كل استحقاق فاتورة بالدرهم، شاملة للضريبة على القيمة المضافة، مع رقم الحساب البنكي لـ Atlas.',
   'Proposez-vous des tarifs pour les groupes et réseaux ?': 'هل لديكم أسعار للمجموعات والشبكات؟',
-  'Le palier Réseau couvre 30 utilisateurs, et chaque utilisateur en plus coûte 99 MAD HT par mois. Au-delà, ou pour plusieurs agences, contactez notre équipe.':
-    'تشمل باقة Réseau 30 مستخدمًا، وكل مستخدم إضافي يكلّف 99 درهمًا دون احتساب الضرائب شهريًا. لما يتجاوز ذلك، أو لعدة وكالات، تواصلوا مع فريقنا.',
+  'Le prix reste par utilisateur, sans plafond : un réseau prend le niveau qu\'il veut pour tous ses utilisateurs. Pour plusieurs agences dans un même compte, contactez notre équipe.':
+    'يبقى السعر لكل مستخدم ودون سقف: تختار الشبكة الباقة التي تريدها لجميع مستخدميها. ولعدة وكالات في حساب واحد، تواصلوا مع فريقنا.',
   'Quel est le délai de mise en service ?': 'ما هي مدة التشغيل؟',
   'Votre espace est opérationnel en moins de 24h. Notre équipe vous accompagne lors de la mise en route.':
     'يصبح فضاؤكم جاهزًا في أقل من 24 ساعة، ويرافقكم فريقنا عند الانطلاق.',
@@ -233,8 +273,8 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
     'استيراد العملاء المحتملين والإعلانات من Excel أو CSV',
   'Fiche dossier : projet du client, échanges et biens qui lui correspondent':
     'بطاقة الملف: مشروع العميل، والمراسلات، والعقارات التي تناسبه',
-  'Appels notés dans le dossier, et appels avec le numéro de l’agence':
-    'مكالمات تُسجَّل في الملف، ومكالمات برقم الوكالة',
+  'Appels notés dans le dossier': 'مكالمات تُسجَّل في الملف',
+  'Appels avec le numéro de l’agence': 'مكالمات برقم الوكالة',
   'Création d’une annonce en cinq étapes, liste avec aperçu ou cartes':
     'إنشاء الإعلان في خمس مراحل، وعرض في قائمة مع معاينة أو في بطاقات',
   'Logo et couleurs de l’agence sur sa page, ses e-mails et ses documents':
@@ -314,6 +354,7 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Je ne sais pas encore': 'لا أعرف بعد',
   'Palier Essentiel': 'باقة Essentiel',
   'Palier Agence': 'باقة Agence',
+  'Palier Premium': 'باقة Premium',
   'Palier Réseau': 'باقة Réseau',
   'Cette annonce n\'est plus disponible.': 'هذا الإعلان لم يعد متاحًا.',
   'Votre demande n\'a pas pu être envoyée. Réessayez dans un instant.':
@@ -478,8 +519,8 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Formation : la journée type d’un agent': 'التكوين: يوم نموذجي للوكيل',
   'Ce que vous verrez chaque jour': 'ما سترونه كل يوم',
   'Tout ce que fait Atlas Immobilier': 'كل ما يقدّمه Atlas Immobilier',
-  'Toutes ces fonctions sont incluses dans chaque offre, de l’Essentiel au Réseau : seul le nombre d’utilisateurs change.':
-    'جميع هذه الميزات مشمولة في كل باقة، من Essentiel إلى Réseau: لا يتغير سوى عدد المستخدمين.',
+  'Les fonctions d’Atlas Immobilier, de l’Essentiel au Réseau : la page Tarifs dit à partir de quel niveau chacune est incluse.': 
+    'ميزات Atlas Immobilier، من Essentiel إلى Réseau: تبيّن صفحة الأسعار ابتداءً من أي باقة تُشمل كل ميزة.',
   'Catégories de fonctions': 'فئات الميزات',
   'Pour aller plus loin': 'للمزيد',
   'Voyez-les sur vos propres cas': 'شاهدوها على حالاتكم الفعلية',
@@ -504,8 +545,8 @@ export const VITRINE_PAGES_AR: Record<string, string> = {
   'Pages légales en arabe : elles restent en français tant que leur texte n’est pas validé.':
     'الصفحات القانونية بالعربية: تبقى بالفرنسية إلى أن يُعتمد نصها.',
   'Application mobile publiée dans les stores.': 'تطبيق الهاتف منشورًا في متاجر التطبيقات.',
-  'Toutes les fonctions d’Atlas Immobilier, incluses dans chaque offre : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données.':
-    'جميع ميزات Atlas Immobilier، مشمولة في كل باقة: الملفات والمتابعات، وWhatsApp، وسوق التفويضات، والفريق، وقيادة الوكالة، وتصدير البيانات.',
+  'Les fonctions d’Atlas Immobilier : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données, avec leur niveau sur la page Tarifs.': 
+    'ميزات Atlas Immobilier: الملفات والمتابعات، وWhatsApp، وسوق التفويضات، والفريق، وقيادة الوكالة وتصدير البيانات، مع باقة كل ميزة في صفحة الأسعار.',
   'Le pipeline des dossiers': 'مسار الملفات',
   'Chaque demande devient un dossier qui avance d’étape en étape, de Nouveau à Gagné.':
     'كل طلب يتحول إلى ملف يتقدم من مرحلة إلى أخرى، من «جديد» إلى «ناجح».',
