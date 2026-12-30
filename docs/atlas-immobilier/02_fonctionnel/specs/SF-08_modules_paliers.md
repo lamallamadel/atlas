@@ -81,7 +81,7 @@ Le catalogue réel est l'énumération `entitlement/Feature` (24 clés). Les cl�
 - Abonnement annuel : remise de 20 %. TVA : 20 %.
 - Essai : 14 jours (`atlas.billing.trial-days`). Pendant l'essai, toutes les fonctions sont ouvertes (comme le promet la vitrine), avec les quotas du niveau Agence pour 3 utilisateurs.
 - Paiement par carte (Stripe) ou par virement sur facture.
-- **Migration** (`V265__Per_user_pricing.sql`) : une agence déjà abonnée garde son niveau et reçoit `seats` = utilisateurs inclus de son ancien palier (3, 10 ou 30) + utilisateurs en plus. Ses prochaines factures suivent le prix par utilisateur.
+- **Migration** (`V265__Per_user_pricing.sql`) : colonne `seats`, sans conversion des anciens paliers, puisque l'offre n'était pas encore en ligne et qu'aucune agence n'était abonnée (Adel, 2026-12-30).
 
 ### Quotas par utilisateur et par mois
 

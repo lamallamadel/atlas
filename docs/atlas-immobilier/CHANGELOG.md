@@ -7,7 +7,7 @@
 - Modules réservés à un niveau (`PlanFeatures`) : 403 `PLAN_UPGRADE_REQUIRED` hors niveau. L'essai ouvre tout, avec les quotas Agence pour 3 utilisateurs.
 - Assistant IA : modèle avancé (Sonnet) en Premium et Réseau, dans la limite de la part avancée ; en-tête `X-LLM-Tier` vers le cerveau, niveau noté dans `ai_call_log.tier`.
 - Prix fondateur réservé aux 20 premières agences (compteur `founder_offer`).
-- Migration V265 : `seats` sur l'abonnement et la facture (agences existantes : utilisateurs inclus de l'ancien palier + utilisateurs en plus), table `founder_offer`, colonne `ai_call_log.tier`. À jouer avant de démarrer le serveur.
+- Migration V265 : `seats` sur l'abonnement et la facture (aucune agence abonnée à convertir), table `founder_offer`, colonne `ai_call_log.tier`. À jouer avant de démarrer le serveur.
 
 # Changelog — suppression-compte-proprietaire-2026-12-29
 

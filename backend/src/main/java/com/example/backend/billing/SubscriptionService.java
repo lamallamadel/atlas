@@ -896,8 +896,7 @@ public class SubscriptionService {
             log.warn("Paiement Stripe de {} sans offre dans les métadonnées", orgId);
             return;
         }
-        // Pages de paiement ouvertes avant la grille par utilisateur : pas de « seats », l'agence
-        // garde son nombre d'utilisateurs, au moins un.
+        // Métadonnées sans « seats » valide : l'agence garde son nombre d'utilisateurs, au moins un.
         int seats = parseInt(metadata.get("seats"));
         if (seats < 1) {
             seats = Math.max(1, s.getSeats());
