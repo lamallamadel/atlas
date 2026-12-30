@@ -89,6 +89,9 @@
     gap: 8px;
     min-height: 80px;
 
+    /* Une colonne pleine défile : ses cartes gardent leur hauteur, elles ne s'écrasent pas. */
+    > * { flex-shrink: 0; }
+
     &.cdk-drop-list-dragging .dsk-card:not(.cdk-drag-placeholder) {
       transition: transform 200ms cubic-bezier(0.25, 0.8, 0.25, 1);
     }

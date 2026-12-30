@@ -66,6 +66,17 @@ public class WhatsAppWebhookController {
         this.providerConfigRepository = repository;
     }
 
+    private com.example.backend.whatsapptemplates.WhatsAppTemplateService templateService;
+    private com.example.backend.repository.WhatsAppTemplateRepository templateRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTemplates(
+            com.example.backend.whatsapptemplates.WhatsAppTemplateService service,
+            com.example.backend.repository.WhatsAppTemplateRepository repository) {
+        this.templateService = service;
+        this.templateRepository = repository;
+    }
+
     @GetMapping("/inbound")
     public ResponseEntity<String> verifyWebhook(
             @RequestParam("hub.mode") String mode,
@@ -137,12 +148,70 @@ public class WhatsAppWebhookController {
                     objectMapper.readValue(payload, WhatsAppWebhookPayload.class);
 
             messageProcessingService.processInboundMessage(webhookPayload, orgId);
+            for (TemplateEvent event : templateEvents(payload)) {
+                if (templateService != null) {
+                    templateService.onMetaDecision(
+                            orgId, event.id(), event.event(), event.category(), event.reason());
+                }
+            }
 
             return ResponseEntity.ok("OK");
         } catch (Exception e) {
             log.error("Error processing WhatsApp inbound webhook for orgId={}", orgId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /** Décision de Meta sur un modèle de message ({@code message_template_status_update}). */
+    private record TemplateEvent(
+            String account, String id, String event, String category, String reason) {}
+
+    private java.util.List<TemplateEvent> templateEvents(String payload) {
+        java.util.List<TemplateEvent> found = new java.util.ArrayList<>();
+        try {
+            for (com.fasterxml.jackson.databind.JsonNode entry :
+                    objectMapper.readTree(payload).path("entry")) {
+                for (com.fasterxml.jackson.databind.JsonNode change : entry.path("changes")) {
+                    com.fasterxml.jackson.databind.JsonNode value = change.path("value");
+                    if ("message_template_status_update".equals(change.path("field").asText())
+                            && value.hasNonNull("message_template_id")) {
+                        found.add(
+                                new TemplateEvent(
+                                        entry.path("id").asText(),
+                                        value.path("message_template_id").asText(),
+                                        value.path("event").asText(null),
+                                        value.path("message_template_category").asText(null),
+                                        value.path("reason").asText(null)));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Unreadable WhatsApp template event");
+        }
+        return found;
+    }
+
+    /**
+     * Cet événement ne porte pas de numéro : l'agence est celle du compte WhatsApp Business qui
+     * possède ce modèle. La signature est ensuite vérifiée avec la clé de cette agence.
+     */
+    private String orgFromTemplateEvent(String payload) {
+        if (templateRepository == null) {
+            return null;
+        }
+        for (TemplateEvent event : templateEvents(payload)) {
+            for (com.example.backend.entity.WhatsAppTemplate t :
+                    templateRepository.findByWhatsAppTemplateId(event.id())) {
+                if (providerConfigRepository
+                        .findByOrgId(t.getOrgId())
+                        .filter(c -> Boolean.TRUE.equals(c.getEnabled()))
+                        .filter(c -> event.account().equals(c.getBusinessAccountId()))
+                        .isPresent()) {
+                    return t.getOrgId();
+                }
+            }
+        }
+        return null;
     }
 
     /** phone_number_id du premier changement du webhook, ou null. */
@@ -174,7 +243,7 @@ public class WhatsAppWebhookController {
         }
         String phoneNumberId = phoneNumberIdOf(payload);
         if (phoneNumberId == null) {
-            return null;
+            return orgFromTemplateEvent(payload);
         }
         try {
             return providerConfigRepository

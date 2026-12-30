@@ -126,11 +126,8 @@ public class CampaignMessageService {
                 reason = "Même numéro qu'un autre contact de la campagne.";
             } else {
                 WhatsAppTemplateOption option =
-                        templates.options(dossier.getId(), null).stream()
-                                .filter(o -> WhatsAppTemplateCatalog.FOLLOW_UP.equals(o.name()))
-                                .filter(o -> language.equals(o.language()))
-                                .findFirst()
-                                .orElseThrow();
+                        templates.option(
+                                dossier.getId(), WhatsAppTemplateCatalog.FOLLOW_UP, language);
                 reason = option.blockers().isEmpty() ? null : option.blockers().get(0);
                 if (reason == null) {
                     ready.add(dossier.getId());

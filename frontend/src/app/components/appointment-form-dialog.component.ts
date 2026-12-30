@@ -145,11 +145,19 @@ export class AppointmentFormDialogComponent implements OnInit {
   /** Question posée avant d'aller plus loin : horaire inhabituel, annulation, suppression. */
   readonly asking = signal<'HOURS' | 'CANCEL' | null>(null);
 
-  readonly canSave = computed(() => {
-    if (this.saving() || !this.day() || !this.time()) return false;
-    if (this.personal()) return !!this.title().trim() && !!this.endDay() && !!this.endTime();
-    return this.editing || !!this.data.dossierId || !!this.client();
+  /** Ce qui manque pour enregistrer : dit au clic, le bouton ne reste jamais grisé sans raison. */
+  readonly missing = computed<string | null>(() => {
+    if (this.personal()) {
+      if (!this.title().trim()) return 'Donnez un titre à ce créneau.';
+    } else if (this.choosesKind && !this.client()) {
+      return this.query().trim()
+        ? 'Cliquez sur le client dans la liste proposée sous son nom.'
+        : 'Choisissez un client : tapez son nom ou son téléphone, puis cliquez sur lui dans la liste.';
+    }
+    if (!this.day() || !this.time()) return 'Choisissez une date et une heure.';
+    return this.personal() && (!this.endDay() || !this.endTime()) ? 'Choisissez la fin du créneau.' : null;
   });
+  readonly canSave = computed(() => !this.saving() && !this.missing());
   /** Annuler vaut pour un rendez-vous encore prévu ; supprimer, pour un créneau personnel. */
   readonly canCancel = !!this.data.block
     || (!!this.data.appointment && !this.past && this.data.appointment.status !== AppointmentStatus.CANCELLED);
@@ -236,6 +244,7 @@ export class AppointmentFormDialogComponent implements OnInit {
 
   choose(c: Client | null): void {
     this.client.set(c);
+    this.touched();
     this.clientEmail.set(!!c?.email?.trim());
     if (!c?.email?.trim()) this.inviteClient.set(false);
     this.query.set('');
@@ -253,7 +262,13 @@ export class AppointmentFormDialogComponent implements OnInit {
   }
 
   save(confirmOutsideHours = false): void {
-    if (!this.canSave()) return;
+    if (this.saving()) return;
+    const missing = this.missing();
+    if (missing) {
+      this.asking.set(null);
+      this.refusal.set(missing);
+      return;
+    }
     const start = `${this.day()}T${this.time()}`;
     if (this.personal()) {
       const body = { title: this.title().trim(), startTime: `${start}:00`, endTime: `${this.endDay()}T${this.endTime()}:00` };

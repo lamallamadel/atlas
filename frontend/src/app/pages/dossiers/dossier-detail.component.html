@@ -78,7 +78,7 @@
                 <dl class="sv-facts">
                   <div><dt>Téléphone</dt><dd>{{ dossier.leadPhone || 'Non renseigné' }}</dd></div>
                   <div><dt>Vient de</dt><dd>{{ sourceLabel(dossier) ?? 'Non renseigné' }}</dd></div>
-                  <div><dt>Accord WhatsApp</dt><dd>{{ whatsAppConsentLabel }}</dd></div>
+                  <div><dt>WhatsApp</dt><dd>{{ whatsAppConsentText }}</dd></div>
                 </dl>
                 <app-dossier-assignee-card [dossier]="dossier" (changed)="onAssigneeChanged($event)"></app-dossier-assignee-card>
                 <app-last-call [calls]="calls"></app-last-call>
@@ -136,9 +136,7 @@
                       <span class="wa-avatar" aria-hidden="true">{{ initials(dossier.leadName || dossier.leadPhone) }}</span>
                       <div class="wa-who">
                         <span class="wa-name">{{ dossier.leadName || dossier.leadPhone || 'Client' }}</span>
-                        <span class="wa-state" [class.wa-state--ok]="whatsAppConsentLabel === 'Accordé'" [class.wa-state--off]="!canReplyOnWhatsApp()">
-                          WhatsApp · {{ !canReplyOnWhatsApp() ? 'accord refusé ou retiré' : whatsAppConsentLabel === 'Accordé' ? 'accord noté' : 'accord non renseigné' }}
-                        </span>
+                        <span class="wa-state" [class.wa-state--off]="!canReplyOnWhatsApp()">{{ whatsAppConsentText }}</span>
                       </div>
                     </div>
                     @if (!canReplyOnWhatsApp()) {
@@ -151,15 +149,8 @@
                       class="dd-whatsapp"
                       [dossierId]="dossier.id"
                       [consentGranted]="canReplyOnWhatsApp()"
-                      [leadName]="dossier.leadName || ''"
-                      [templates]="whatsappTemplates">
+                      (sent)="onWhatsAppSent()">
                     </app-whatsapp-messaging-container>
-                    @if (canReplyOnWhatsApp()) {
-                      <div class="wa-foot">
-                        <span class="dd-muted">Réponse libre pendant 24 h après son dernier message ; ensuite, seulement un modèle.</span>
-                        <ds-button appWriteAction variant="ghost" size="sm" prefixIcon="whatsapp" (dsClick)="openTemplateDialog()">Envoyer un modèle</ds-button>
-                      </div>
-                    }
                   </div>
                 }
                 @case ('emails') {

@@ -1,9 +1,10 @@
 package com.example.backend.entity;
 
 import com.example.backend.entity.enums.TemplateCategory;
+import com.example.backend.entity.enums.TemplateSource;
 import com.example.backend.entity.enums.TemplateStatus;
 import jakarta.persistence.*;
-import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.hibernate.annotations.Filter;
@@ -11,6 +12,11 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+/**
+ * Modèle de message WhatsApp d'une agence, dans une langue. {@code components} et {@code variables}
+ * sont ceux que Meta a reçus ; {@code draft} garde le texte retouché d'un modèle approuvé jusqu'à
+ * son envoi : l'ancien reste en service en attendant.
+ */
 @Entity
 @Table(
         name = "whatsapp_template",
@@ -24,8 +30,16 @@ public class WhatsAppTemplate extends BaseEntity {
     @Column(name = "id", updatable = false, nullable = false)
     private Long id;
 
+    /** Nom technique chez Meta, calculé par Atlas. */
     @Column(name = "name", nullable = false, length = 512)
     private String name;
+
+    @Column(name = "title", nullable = false, length = 120)
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source", nullable = false, length = 20)
+    private TemplateSource source = TemplateSource.AGENCY;
 
     @Column(name = "language", nullable = false, length = 10)
     private String language;
@@ -38,6 +52,7 @@ public class WhatsAppTemplate extends BaseEntity {
     @Column(name = "status", nullable = false, length = 50)
     private TemplateStatus status;
 
+    /** Identifiant chez Meta ; null tant que rien n'est parti. */
     @Column(name = "whatsapp_template_id", length = 255)
     private String whatsAppTemplateId;
 
@@ -45,31 +60,26 @@ public class WhatsAppTemplate extends BaseEntity {
     @Column(name = "components", columnDefinition = "jsonb")
     private List<Map<String, Object>> components;
 
-    @OneToMany(
-            mappedBy = "template",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true,
-            fetch = FetchType.LAZY)
-    private List<TemplateVariable> variables = new ArrayList<>();
+    /** Codes {@code TemplateField}, dans l'ordre de {{1}}, {{2}}… */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "variables", columnDefinition = "jsonb")
+    private List<String> variables;
 
-    @Column(name = "description", columnDefinition = "TEXT")
-    private String description;
+    /** {@code {"text": …}} : texte retouché, pas encore envoyé à Meta. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "draft", columnDefinition = "jsonb")
+    private Map<String, Object> draft;
 
+    /** Code du refus donné par Meta. */
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
-    @Column(name = "current_version", nullable = false)
-    private Integer currentVersion = 1;
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
 
-    @OneToMany(
-            mappedBy = "template",
-            cascade = CascadeType.ALL,
-            orphanRemoval = true,
-            fetch = FetchType.LAZY)
-    private List<WhatsAppTemplateVersion> versions = new ArrayList<>();
-
-    @Column(name = "meta_submission_id", length = 255)
-    private String metaSubmissionId;
+    /** Dernière réponse de Meta sur ce modèle. */
+    @Column(name = "checked_at")
+    private LocalDateTime checkedAt;
 
     public Long getId() {
         return id;
@@ -85,6 +95,22 @@ public class WhatsAppTemplate extends BaseEntity {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public TemplateSource getSource() {
+        return source;
+    }
+
+    public void setSource(TemplateSource source) {
+        this.source = source;
     }
 
     public String getLanguage() {
@@ -127,20 +153,20 @@ public class WhatsAppTemplate extends BaseEntity {
         this.components = components;
     }
 
-    public List<TemplateVariable> getVariables() {
+    public List<String> getVariables() {
         return variables;
     }
 
-    public void setVariables(List<TemplateVariable> variables) {
+    public void setVariables(List<String> variables) {
         this.variables = variables;
     }
 
-    public String getDescription() {
-        return description;
+    public Map<String, Object> getDraft() {
+        return draft;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
+    public void setDraft(Map<String, Object> draft) {
+        this.draft = draft;
     }
 
     public String getRejectionReason() {
@@ -151,37 +177,19 @@ public class WhatsAppTemplate extends BaseEntity {
         this.rejectionReason = rejectionReason;
     }
 
-    public void addVariable(TemplateVariable variable) {
-        variables.add(variable);
-        variable.setTemplate(this);
+    public LocalDateTime getSubmittedAt() {
+        return submittedAt;
     }
 
-    public void removeVariable(TemplateVariable variable) {
-        variables.remove(variable);
-        variable.setTemplate(null);
+    public void setSubmittedAt(LocalDateTime submittedAt) {
+        this.submittedAt = submittedAt;
     }
 
-    public Integer getCurrentVersion() {
-        return currentVersion;
+    public LocalDateTime getCheckedAt() {
+        return checkedAt;
     }
 
-    public void setCurrentVersion(Integer currentVersion) {
-        this.currentVersion = currentVersion;
-    }
-
-    public List<WhatsAppTemplateVersion> getVersions() {
-        return versions;
-    }
-
-    public void setVersions(List<WhatsAppTemplateVersion> versions) {
-        this.versions = versions;
-    }
-
-    public String getMetaSubmissionId() {
-        return metaSubmissionId;
-    }
-
-    public void setMetaSubmissionId(String metaSubmissionId) {
-        this.metaSubmissionId = metaSubmissionId;
+    public void setCheckedAt(LocalDateTime checkedAt) {
+        this.checkedAt = checkedAt;
     }
 }

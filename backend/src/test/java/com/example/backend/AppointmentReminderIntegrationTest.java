@@ -39,6 +39,11 @@ class AppointmentReminderIntegrationTest {
     @Autowired private OutboundMessageRepository outboundMessageRepository;
     @Autowired private ConsentementRepository consentementRepository;
 
+    @Autowired
+    private com.example.backend.repository.WhatsAppProviderConfigRepository whatsAppConfigs;
+
+    @Autowired private com.example.backend.support.WhatsAppTemplates approvedTemplates;
+
     private Dossier testDossier;
 
     @BeforeEach
@@ -71,6 +76,7 @@ class AppointmentReminderIntegrationTest {
     @Test
     void testSchedulerCreatesOutboundMessageForUpcomingAppointment() {
         // Arrange
+        linkWhatsApp();
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime tomorrow = now.plusHours(24);
 
@@ -83,6 +89,8 @@ class AppointmentReminderIntegrationTest {
         appointment.setLocation("Appartement Paris 15e");
         appointment.setAssignedTo("Agent Test");
         appointment.setReminderSent(false);
+        // Un autre code sur le rendez-vous ne change pas le modèle WhatsApp, seul vérifié.
+        appointment.setTemplateCode("un_autre_rappel");
         appointmentRepository.save(appointment);
 
         // Act
@@ -103,9 +111,45 @@ class AppointmentReminderIntegrationTest {
         assertThat(msg.getTo()).isEqualTo("+33612345678");
         assertThat(msg.getPayloadJson()).isNotNull();
         String body = (String) msg.getPayloadJson().get("body");
-        assertThat(body).contains("Jean Dupont");
-        assertThat(body).contains("Appartement Paris 15e");
-        assertThat(body).contains("Agent Test");
+        assertThat(body).contains("Bonjour Jean,", "Appartement Paris 15e");
+        assertThat(body).as("jamais l'identifiant du membre").doesNotContain("Agent Test");
+        assertThat(body).doesNotContain("{{");
+        // Meta refuse un envoi sans la langue et les valeurs du modèle approuvé.
+        assertThat(msg.getTemplateCode()).isEqualTo("appointment_reminder");
+        assertThat(msg.getPayloadJson().get("language")).isEqualTo("fr");
+        List<?> components = (List<?>) msg.getPayloadJson().get("components");
+        assertThat((List<?>) ((Map<?, ?>) components.get(0)).get("parameters")).hasSize(5);
+    }
+
+    @Test
+    void withoutAnApprovedTemplateNoWhatsAppReminderLeaves() {
+        LocalDateTime tomorrow = LocalDateTime.now().plusHours(24);
+        AppointmentEntity appointment = new AppointmentEntity();
+        appointment.setOrgId("org-test");
+        appointment.setDossier(testDossier);
+        appointment.setStartTime(tomorrow);
+        appointment.setEndTime(tomorrow.plusHours(1));
+        appointment.setStatus(AppointmentStatus.SCHEDULED);
+        appointment.setReminderSent(false);
+        appointmentRepository.save(appointment);
+
+        scheduler.processUpcomingAppointments();
+
+        assertThat(outboundMessageRepository.findAll())
+                .noneMatch(m -> m.getChannel() == MessageChannel.WHATSAPP);
+    }
+
+    private void linkWhatsApp() {
+        com.example.backend.entity.WhatsAppProviderConfig c =
+                new com.example.backend.entity.WhatsAppProviderConfig();
+        c.setOrgId("org-test");
+        c.setPhoneNumberId("pn-rappel");
+        c.setApiKeyEncrypted("k");
+        c.setApiSecretEncrypted("s");
+        c.setWebhookSecretEncrypted("w");
+        c.setEnabled(true);
+        whatsAppConfigs.save(c);
+        approvedTemplates.approve("org-test", "appointment_reminder");
     }
 
     @Test

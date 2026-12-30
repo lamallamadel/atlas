@@ -1,6 +1,8 @@
 import { Component, input, output, inject, signal, computed } from '@angular/core';
 import { HttpEventType } from '@angular/common/http';
 import { DocumentApiService, DocumentCategory, DocumentResponse } from '../services/document-api.service';
+import { WriteActionDirective } from '../directives/write-action.directive';
+import { serverText } from '../utils/server-text';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { 
@@ -30,6 +32,7 @@ export interface UploadProgress {
     imports: [
       CommonModule,
       FormsModule, 
+      WriteActionDirective,
       DsButtonComponent,
       DsIconComponent,
       DsSelectComponent,
@@ -44,7 +47,7 @@ export class DocumentUploadComponent {
   readonly dossierId = input.required<number>();
   readonly uploadComplete = output<DocumentResponse>();
 
-  selectedFiles: File[] = [];
+  readonly selectedFiles = signal<File[]>([]);
   uploadProgressMap = signal<Map<string, UploadProgress>>(new Map());
   isDragging = false;
   selectedCategory: DocumentCategory = DocumentCategory.OTHER;
@@ -61,25 +64,26 @@ export class DocumentUploadComponent {
     return Array.from(this.uploadProgressMap().values()).some(p => p.uploading);
   });
 
-  hasSelectedFiles = computed(() => this.selectedFiles.length > 0);
+  hasSelectedFiles = computed(() => this.selectedFiles().length > 0);
 
   getUploadProgressArray = computed(() => {
     return Array.from(this.uploadProgressMap().values());
   });
 
-  onFileSelected(event: any): void {
-    const files: FileList = event.target.files;
-    this.addFiles(files);
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.addFiles(input.files ?? []);
+    // Le même fichier, retiré puis choisi de nouveau, doit revenir dans la liste.
+    input.value = '';
   }
 
   private addFiles(files: FileList | File[]): void {
-    for (let i = 0; i < files.length; i++) {
-      this.selectedFiles.push(files[i]);
-    }
+    const added = Array.from(files);
+    this.selectedFiles.update(list => [...list, ...added]);
   }
 
   removeFile(index: number): void {
-    this.selectedFiles.splice(index, 1);
+    this.selectedFiles.update(list => list.filter((_, i) => i !== index));
   }
 
   onDragOver(event: DragEvent): void {
@@ -105,8 +109,8 @@ export class DocumentUploadComponent {
   }
 
   uploadFiles(): void {
-    const filesToUpload = [...this.selectedFiles];
-    this.selectedFiles = [];
+    const filesToUpload = this.selectedFiles();
+    this.selectedFiles.set([]);
 
     filesToUpload.forEach(file => {
       const progressKey = `${file.name}-${file.size}-${Date.now()}`;
@@ -136,16 +140,16 @@ export class DocumentUploadComponent {
                 response 
               });
               this.uploadComplete.emit(response);
-              this.toastService.success(`Document "${file.name}" téléchargé avec succès`);
+              this.toastService.success(`Document "${file.name}" ajouté`);
             }
           },
           error: (err) => {
             this.updateProgress(progressKey, { 
               ...progress, 
               uploading: false, 
-              error: err.error?.message || 'Échec du téléchargement' 
+              error: serverText(err.error?.detail, 'L’envoi a échoué. Réessayez dans un instant.') 
             });
-            this.toastService.error(`Erreur lors du téléchargement de "${file.name}"`);
+            this.toastService.error(`« ${file.name} » n’a pas pu être envoyé`);
           }
         });
     });

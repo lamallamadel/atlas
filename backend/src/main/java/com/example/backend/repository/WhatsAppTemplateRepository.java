@@ -2,52 +2,33 @@ package com.example.backend.repository;
 
 import com.example.backend.entity.WhatsAppTemplate;
 import com.example.backend.entity.enums.TemplateStatus;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+/** Toujours avec l'agence : le webhook et les tâches de fond lisent sans filtre d'agence. */
 @Repository
 public interface WhatsAppTemplateRepository extends JpaRepository<WhatsAppTemplate, Long> {
 
-    List<WhatsAppTemplate> findByStatusOrderByNameAsc(TemplateStatus status);
+    Optional<WhatsAppTemplate> findByOrgIdAndNameAndLanguage(
+            String orgId, String name, String language);
 
-    List<WhatsAppTemplate> findByStatusInOrderByNameAsc(List<TemplateStatus> statuses);
+    boolean existsByOrgIdAndName(String orgId, String name);
 
-    Optional<WhatsAppTemplate> findByNameAndLanguage(String name, String language);
+    List<WhatsAppTemplate> findByOrgIdOrderByTitleAscLanguageDesc(String orgId);
 
-    Optional<WhatsAppTemplate> findByWhatsAppTemplateId(String whatsAppTemplateId);
+    List<WhatsAppTemplate> findByWhatsAppTemplateId(String whatsAppTemplateId);
 
-    Optional<WhatsAppTemplate> findByMetaSubmissionId(String metaSubmissionId);
+    /** Verrouille le modèle : deux clics sur « Envoyer à Meta » ne l'envoient qu'une fois. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM WhatsAppTemplate t WHERE t.id = :id AND t.orgId = :orgId")
+    Optional<WhatsAppTemplate> lock(@Param("id") Long id, @Param("orgId") String orgId);
 
-    boolean existsByNameAndLanguage(String name, String language);
-
-    @Query("SELECT t FROM WhatsAppTemplate t WHERE t.orgId = :orgId ORDER BY t.createdAt DESC")
-    List<WhatsAppTemplate> findAllByOrgId(@Param("orgId") String orgId);
-
-    @Query(
-            "SELECT t FROM WhatsAppTemplate t WHERE t.orgId = :orgId AND t.status = :status ORDER BY t.name ASC")
-    List<WhatsAppTemplate> findByOrgIdAndStatus(
-            @Param("orgId") String orgId, @Param("status") TemplateStatus status);
-
-    List<WhatsAppTemplate> findByLanguageOrderByNameAsc(String language);
-
-    List<WhatsAppTemplate> findByCategoryOrderByNameAsc(
-            com.example.backend.entity.enums.TemplateCategory category);
-
-    @Query(
-            "SELECT t FROM WhatsAppTemplate t WHERE "
-                    + "(:category IS NULL OR t.category = :category) AND "
-                    + "(:status IS NULL OR t.status = :status) AND "
-                    + "(:language IS NULL OR t.language = :language) AND "
-                    + "(:searchTerm IS NULL OR LOWER(t.name) LIKE LOWER(CONCAT('%', :searchTerm, '%')) OR "
-                    + "LOWER(t.description) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) "
-                    + "ORDER BY t.createdAt DESC")
-    List<WhatsAppTemplate> searchTemplates(
-            @Param("category") com.example.backend.entity.enums.TemplateCategory category,
-            @Param("status") TemplateStatus status,
-            @Param("language") String language,
-            @Param("searchTerm") String searchTerm);
+    @Query("SELECT DISTINCT t.orgId FROM WhatsAppTemplate t WHERE t.status = :status")
+    List<String> orgsWith(@Param("status") TemplateStatus status);
 }

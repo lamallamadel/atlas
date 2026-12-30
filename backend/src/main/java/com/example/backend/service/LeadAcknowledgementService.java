@@ -11,8 +11,7 @@ import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
-import com.example.backend.repository.WhatsAppProviderConfigRepository;
-import java.util.HashMap;
+import com.example.backend.whatsapptemplates.AutomaticTemplates;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -50,7 +49,7 @@ public class LeadAcknowledgementService {
     private final OrganizationRepository organizations;
     private final DossierRepository dossiers;
     private final AnnonceRepository annonces;
-    private final WhatsAppProviderConfigRepository whatsAppConfigs;
+    private final AutomaticTemplates templates;
     private final EntitlementService entitlements;
     private final OutboundMessageService outbound;
     private final com.example.backend.branding.AgencyEmailLayout emailLayout;
@@ -61,7 +60,7 @@ public class LeadAcknowledgementService {
             OrganizationRepository organizations,
             DossierRepository dossiers,
             AnnonceRepository annonces,
-            WhatsAppProviderConfigRepository whatsAppConfigs,
+            AutomaticTemplates templates,
             EntitlementService entitlements,
             OutboundMessageService outbound,
             OrgScope orgScope,
@@ -70,7 +69,7 @@ public class LeadAcknowledgementService {
         this.organizations = organizations;
         this.dossiers = dossiers;
         this.annonces = annonces;
-        this.whatsAppConfigs = whatsAppConfigs;
+        this.templates = templates;
         this.entitlements = entitlements;
         this.outbound = outbound;
         this.emailLayout = emailLayout;
@@ -117,28 +116,20 @@ public class LeadAcknowledgementService {
         String text = message(firstName, subject, agency);
         String key = "lead_ack_" + dossier.getId();
 
-        if (dossier.getLeadPhone() != null && whatsAppReady(dossier.getOrgId())) {
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("language", "fr");
-            payload.put(
-                    "components",
-                    List.of(
-                            Map.of(
-                                    "type",
-                                    "body",
-                                    "parameters",
-                                    List.of(
-                                            textParam(firstName),
-                                            textParam(subject != null ? subject : "votre projet"),
-                                            textParam(agency)))));
-            payload.put("body", text);
+        java.util.Optional<Map<String, Object>> payload =
+                templates.payload(
+                        dossier.getOrgId(),
+                        TEMPLATE,
+                        "fr",
+                        List.of(firstName, subject != null ? subject : "votre projet", agency));
+        if (dossier.getLeadPhone() != null && payload.isPresent()) {
             outbound.createOutboundMessage(
                     dossier.getId(),
                     MessageChannel.WHATSAPP,
                     dossier.getLeadPhone(),
                     TEMPLATE,
                     null,
-                    payload,
+                    payload.get(),
                     key,
                     ConsentementType.TRANSACTIONNEL);
         } else if (dossier.getLeadEmail() != null) {
@@ -152,13 +143,6 @@ public class LeadAcknowledgementService {
                     key,
                     ConsentementType.TRANSACTIONNEL);
         }
-    }
-
-    private boolean whatsAppReady(String orgId) {
-        return whatsAppConfigs
-                .findByOrgId(orgId)
-                .map(c -> Boolean.TRUE.equals(c.getEnabled()))
-                .orElse(false);
     }
 
     static String message(String firstName, String subject, String agency) {
@@ -179,7 +163,4 @@ public class LeadAcknowledgementService {
         return leadName.trim().split("\\s+")[0];
     }
 
-    private static Map<String, Object> textParam(String value) {
-        return Map.of("type", "text", "text", value);
-    }
 }

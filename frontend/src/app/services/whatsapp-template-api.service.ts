@@ -1,165 +1,99 @@
-import { Injectable } from '@angular/core';
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
-import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../environments/environment';
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
-export interface WhatsAppTemplateResponse {
+export type TemplateStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAUSED' | 'INACTIVE';
+export type TemplateUse = 'UTILITY' | 'MARKETING';
+
+/** Modèle dans une langue ; ses parties variables sont nommées : `{{CLIENT_FIRST_NAME}}`. */
+export interface WhatsAppTemplateView {
   id: number;
-  orgId: string;
   name: string;
-  language: string;
+  title: string;
+  source: 'ATLAS' | 'AGENCY';
+  language: 'fr' | 'ar';
   category: string;
-  status: string;
-  whatsAppTemplateId?: string;
-  components: any[];
-  variables?: TemplateVariable[];
-  description?: string;
-  rejectionReason?: string;
-  currentVersion: number;
-  metaSubmissionId?: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy?: string;
-  updatedBy?: string;
+  status: TemplateStatus;
+  text: string | null;
+  /** Texte retouché, pas encore envoyé : l'ancien reste en service. */
+  draft: string | null;
+  automatic: boolean;
+  sentToMeta: boolean;
+  rejectionReason: string | null;
+  submittedAt: string | null;
+  checkedAt: string | null;
+  updatedAt: string | null;
 }
 
-export interface TemplateVariable {
-  id: number;
-  variableName: string;
-  componentType: string;
-  position: number;
-  exampleValue?: string;
-  description?: string;
-  isRequired: boolean;
-}
+export interface TemplateField { code: string; label: string; exampleFr: string; exampleAr: string }
 
-export interface WhatsAppTemplateRequest {
+export interface TemplateLibraryEntry {
   name: string;
-  language: string;
+  title: string;
   category: string;
-  components: any[];
-  variables?: TemplateVariableRequest[];
-  description?: string;
+  languages: string[];
+  text: string;
+  automatic: boolean;
 }
 
-export interface TemplateVariableRequest {
-  variableName: string;
-  componentType: string;
-  position: number;
-  exampleValue?: string;
-  description?: string;
-  isRequired?: boolean;
+export interface TemplatesOverview {
+  connection: 'READY' | 'NOT_CONNECTED' | 'ACCOUNT_ID_MISSING';
+  templates: WhatsAppTemplateView[];
+  library: TemplateLibraryEntry[];
+  /** Toutes les parties connues ; `offered` : celles que l'agence peut choisir. */
+  fields: (TemplateField & { offered: boolean })[];
 }
 
-export interface TemplateVersionResponse {
-  id: number;
-  templateId: number;
-  versionNumber: number;
-  components: any[];
-  variablesSnapshot: any[];
-  description?: string;
-  changeSummary?: string;
-  isActive: boolean;
-  createdAt: string;
-  createdBy?: string;
+export interface TemplateWrite {
+  title: string;
+  category: string;
+  language: string;
+  text: string;
+  translationOf?: number | null;
 }
 
-export interface TemplateVersionRequest {
-  changeSummary: string;
-}
-
-@Injectable({
-  providedIn: 'root'
-})
+/** Modèles WhatsApp de l'agence (administrateur et managers). Les écrans disent les refus eux-mêmes. */
+@Injectable({ providedIn: 'root' })
 export class WhatsAppTemplateApiService {
-  private apiUrl = `${environment.apiBaseUrl}/whatsapp/templates`;
+  private readonly http = inject(HttpClient);
+  private readonly url = '/api/whatsapp/templates';
+  private readonly options = { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
 
-  constructor(private http: HttpClient) { }
-
-  getAllTemplates(status?: string): Observable<WhatsAppTemplateResponse[]> {
-    let params = new HttpParams();
-    if (status) {
-      params = params.set('status', status);
-    }
-    return this.http.get<WhatsAppTemplateResponse[]>(this.apiUrl, { params });
+  overview(): Observable<TemplatesOverview> {
+    return this.http.get<TemplatesOverview>(this.url, this.options);
   }
 
-  getActiveTemplates(): Observable<WhatsAppTemplateResponse[]> {
-    return this.http.get<WhatsAppTemplateResponse[]>(`${this.apiUrl}/active`);
+  create(body: TemplateWrite): Observable<WhatsAppTemplateView> {
+    return this.http.post<WhatsAppTemplateView>(this.url, body, this.options);
   }
 
-  getTemplateById(id: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.get<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}`);
+  /** Ajoute un modèle de la bibliothèque, en brouillon dans chaque langue. */
+  prepare(name: string): Observable<WhatsAppTemplateView[]> {
+    return this.http.post<WhatsAppTemplateView[]>(`${this.url}/prepare`, { name }, this.options);
   }
 
-  searchTemplates(filters: {
-    category?: string;
-    status?: string;
-    language?: string;
-    searchTerm?: string;
-  }): Observable<WhatsAppTemplateResponse[]> {
-    let params = new HttpParams();
-    if (filters.category) params = params.set('category', filters.category);
-    if (filters.status) params = params.set('status', filters.status);
-    if (filters.language) params = params.set('language', filters.language);
-    if (filters.searchTerm) params = params.set('searchTerm', filters.searchTerm);
-
-    return this.http.get<WhatsAppTemplateResponse[]>(`${this.apiUrl}/search`, { params });
+  update(id: number, body: TemplateWrite): Observable<WhatsAppTemplateView> {
+    return this.http.put<WhatsAppTemplateView>(`${this.url}/${id}`, body, this.options);
   }
 
-  /** Brouillons d'un modèle fourni par Atlas, dans chaque langue ; rien n'est envoyé à Meta. */
-  prepareTemplate(name: string): Observable<WhatsAppTemplateResponse[]> {
-    return this.http.post<WhatsAppTemplateResponse[]>(`${this.apiUrl}/prepare`, { name }, {
-      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
-    });
+  submit(id: number): Observable<WhatsAppTemplateView> {
+    return this.http.post<WhatsAppTemplateView>(`${this.url}/${id}/submit`, {}, this.options);
   }
 
-  createTemplate(request: WhatsAppTemplateRequest): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(this.apiUrl, request);
+  refresh(): Observable<TemplatesOverview> {
+    return this.http.post<TemplatesOverview>(`${this.url}/refresh`, {}, this.options);
   }
 
-  updateTemplate(id: number, request: WhatsAppTemplateRequest): Observable<WhatsAppTemplateResponse> {
-    return this.http.put<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}`, request);
+  withdraw(id: number): Observable<WhatsAppTemplateView> {
+    return this.http.post<WhatsAppTemplateView>(`${this.url}/${id}/withdraw`, {}, this.options);
   }
 
-  deleteTemplate(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  restore(id: number): Observable<WhatsAppTemplateView> {
+    return this.http.post<WhatsAppTemplateView>(`${this.url}/${id}/restore`, {}, this.options);
   }
 
-  submitForApproval(id: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/submit-for-approval`, {});
-  }
-
-  pollApprovalStatus(id: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/poll-status`, {});
-  }
-
-  activateTemplate(id: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/activate`, {});
-  }
-
-  deactivateTemplate(id: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/deactivate`, {});
-  }
-
-  pauseTemplate(id: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/pause`, {});
-  }
-
-  createNewVersion(id: number, request: TemplateVersionRequest): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/versions`, request);
-  }
-
-  getTemplateVersions(id: number): Observable<TemplateVersionResponse[]> {
-    return this.http.get<TemplateVersionResponse[]>(`${this.apiUrl}/${id}/versions`);
-  }
-
-  getTemplateVersion(id: number, versionNumber: number): Observable<TemplateVersionResponse> {
-    return this.http.get<TemplateVersionResponse>(`${this.apiUrl}/${id}/versions/${versionNumber}`);
-  }
-
-  activateVersion(id: number, versionNumber: number): Observable<WhatsAppTemplateResponse> {
-    return this.http.post<WhatsAppTemplateResponse>(`${this.apiUrl}/${id}/versions/${versionNumber}/activate`, {});
+  remove(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`, this.options);
   }
 }

@@ -92,7 +92,7 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
         mockMvc.perform(as(get("/api/v1/integrations"), "u-man", "MANAGER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.whatsapp.state").value("NOT_CONFIGURED"))
-                .andExpect(jsonPath("$.whatsapp.templates[0].name").value("lead_acknowledgement"))
+                .andExpect(jsonPath("$.whatsapp.templates[0].name").value("client_follow_up"))
                 .andExpect(jsonPath("$.whatsapp.templates[0].status").value("MISSING"))
                 .andExpect(jsonPath("$.mubawab.state").value("OFF"))
                 .andExpect(jsonPath("$.mubawab.url").doesNotExist())
@@ -133,9 +133,9 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(w.get("sent7d").asLong()).isEqualTo(2);
         assertThat(w.get("failed7d").asLong()).isEqualTo(1);
         assertThat(w.get("lastReceivedAt").isNull()).isFalse();
-        assertThat(w.get("templates").get(1).get("status").asText()).isEqualTo("APPROVED");
-        assertThat(w.get("templates").get(2).get("status").asText()).isEqualTo("PENDING");
-        assertThat(w.get("templates").get(3).get("status").asText()).isEqualTo("REJECTED");
+        assertThat(state(w, "visit_booking_confirmation", "fr")).isEqualTo("APPROVED");
+        assertThat(state(w, "visit_booking_confirmation", "ar")).isEqualTo("PENDING");
+        assertThat(state(w, "closing_condition_reminder", "fr")).isEqualTo("REJECTED");
 
         // Plus d'échecs que de réussites : en erreur.
         send(OutboundMessageStatus.FAILED);
@@ -335,6 +335,15 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isUnauthorized());
     }
 
+    private static String state(JsonNode whatsapp, String name, String language) {
+        for (JsonNode t : whatsapp.get("templates")) {
+            if (name.equals(t.get("name").asText()) && language.equals(t.get("language").asText())) {
+                return t.get("status").asText();
+            }
+        }
+        return null;
+    }
+
     private void template(String name, String language, TemplateStatus status) {
         WhatsAppTemplate t = new WhatsAppTemplate();
         t.setOrgId(ORG);
@@ -342,7 +351,7 @@ class IntegrationsBackendE2ETest extends BaseBackendE2ETest {
         t.setLanguage(language);
         t.setCategory(TemplateCategory.UTILITY);
         t.setStatus(status);
-        t.setCurrentVersion(1);
+        t.setTitle(name);
         templateIds.add(templates.save(t).getId());
     }
 

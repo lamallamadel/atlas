@@ -4,21 +4,20 @@ import { DsDialogContentComponent, DsDialogHeaderComponent } from '../design-sys
 import { WhatsAppReplyResponse } from '../services/dossier-whatsapp-api.service';
 import { WhatsappTemplateSenderComponent } from './whatsapp-template-sender.component';
 
-/** « Envoyer un modèle » de la conversation WhatsApp du dossier. */
+/** « Modèle » de la conversation WhatsApp : les modèles de l'agence, complétés pour ce client. */
 @Component({
   selector: 'app-whatsapp-template-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DsDialogHeaderComponent, DsDialogContentComponent, WhatsappTemplateSenderComponent],
   template: `
-    <ds-dialog-header (close)="ref.close()">Envoyer un modèle WhatsApp</ds-dialog-header>
+    <ds-dialog-header (close)="ref.close()">Choisir un modèle</ds-dialog-header>
     <ds-dialog-content>
-      <app-whatsapp-template-sender [dossierId]="data.dossierId" [names]="names" (sent)="ref.close($event)"></app-whatsapp-template-sender>
+      <app-whatsapp-template-sender [dossierId]="data.dossierId" (sent)="ref.close($event)" (leave)="ref.close()"></app-whatsapp-template-sender>
     </ds-dialog-content>
   `,
 })
 export class WhatsappTemplateDialogComponent {
   readonly data = inject<{ dossierId: number }>(DIALOG_DATA);
   readonly ref = inject<DialogRef<WhatsAppReplyResponse>>(DialogRef);
-  readonly names = ['client_follow_up', 'visit_feedback'] as ('client_follow_up' | 'visit_feedback')[];
 }

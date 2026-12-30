@@ -1,33 +1,17 @@
 <div class="pro-page ds-form-stack">
   <ds-page-header
     eyebrow="Administration"
-    titleBefore="Règles et"
-    titleAccent="modèles"
-    description="Les passages de statut permis dans vos dossiers, et les modèles de messages WhatsApp.">
+    titleBefore="Règles des"
+    titleAccent="dossiers"
+    description="Les passages de statut permis dans vos dossiers, qui peut les faire et ce qu’ils demandent.">
   </ds-page-header>
 
   <ds-card class="workflow-admin-card" [pad]="false" [elevation]="'sm'">
     <div class="workflow-admin-card-body">
-      <div class="workflow-admin-tabs-nav">
-        <ds-tabs [tabs]="tabs" [activeTab]="activeTab" (tabChange)="activeTab = $event"></ds-tabs>
-      </div>
       <div class="tab-viewport">
-        @if (activeTab === 'rules') {
-          <div class="tab-content">
-            <app-workflow-rules></app-workflow-rules>
-          </div>
-        }
-        @if (activeTab === 'whatsapp') {
-          <div class="tab-content">
-            <p class="tab-description">
-              Gérez les modèles de messages WhatsApp de votre organisation. Les modèles doivent être approuvés par WhatsApp avant utilisation.
-            </p>
-            <a class="ds-btn ds-btn--marine ds-btn--md" style="display: inline-flex; text-decoration: none;" routerLink="/pro/workflow-admin/templates">
-              <ds-icon name="whatsapp" [size]="16" />
-              Gérer les modèles
-            </a>
-          </div>
-        }
+        <div class="tab-content">
+          <app-workflow-rules></app-workflow-rules>
+        </div>
       </div>
     </div>
   </ds-card>

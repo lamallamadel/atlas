@@ -12,7 +12,6 @@ import com.example.backend.entity.WhatsAppTemplate;
 import com.example.backend.entity.enums.TemplateCategory;
 import com.example.backend.entity.enums.TemplateStatus;
 import com.example.backend.repository.WhatsAppTemplateRepository;
-import com.example.backend.service.WhatsAppTemplateValidationService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -30,7 +29,6 @@ class WhatsAppTemplateCatalogBackendE2ETest extends BaseBackendE2ETest {
     private static final String CLOSING = "closing_condition_reminder";
 
     @Autowired private WhatsAppTemplateRepository templates;
-    @Autowired private WhatsAppTemplateValidationService validation;
     @Autowired private EntityManager entityManager;
 
     private ResultActions prepare(String org, String role, String name) throws Exception {
@@ -47,16 +45,15 @@ class WhatsAppTemplateCatalogBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private List<WhatsAppTemplate> of(String org) {
-        return templates.findAllByOrgId(org);
+        return templates.findByOrgIdOrderByTitleAscLanguageDesc(org);
     }
 
     @Test
     void everyTextIsAcceptableToMeta() {
         for (WhatsAppTemplateCatalog.Entry e : WhatsAppTemplateCatalog.ENTRIES) {
-            validation.validateTemplateFormat(e.draft("https://atlas.test"));
             assertThat(Pattern.compile("\\{\\{\\d+}}").matcher(e.text()).results().count())
                     .as(e.name() + " " + e.language())
-                    .isEqualTo(e.examples().size());
+                    .isEqualTo(e.fields().size());
             assertThat(e.text()).doesNotStartWith("{{").doesNotMatch("(?s).*}}[\\s\\p{Punct}]*$");
         }
     }
@@ -76,7 +73,7 @@ class WhatsAppTemplateCatalogBackendE2ETest extends BaseBackendE2ETest {
                 .allSatisfy(
                         t -> {
                             assertThat(t.getStatus()).isEqualTo(TemplateStatus.DRAFT);
-                            assertThat(t.getMetaSubmissionId()).isNull();
+                            assertThat(t.getWhatsAppTemplateId()).isNull();
                             assertThat(t.getComponents().toString()).contains("/visite/exemple");
                         });
     }
@@ -89,23 +86,20 @@ class WhatsAppTemplateCatalogBackendE2ETest extends BaseBackendE2ETest {
         mine.setLanguage("fr");
         mine.setCategory(TemplateCategory.UTILITY);
         mine.setStatus(TemplateStatus.APPROVED);
-        mine.setDescription("Le mien");
-        mine.setCurrentVersion(1);
+        mine.setTitle("Le mien");
         Long id = templates.save(mine).getId();
 
         prepare(ORG, "ADMIN", VISIT).andExpect(status().isOk());
 
         WhatsAppTemplate after = templates.findById(id).orElseThrow();
         assertThat(after.getStatus()).isEqualTo(TemplateStatus.APPROVED);
-        assertThat(after.getDescription()).isEqualTo("Le mien");
+        assertThat(after.getTitle()).isEqualTo("Le mien");
         assertThat(of(ORG)).extracting(WhatsAppTemplate::getLanguage).containsOnlyOnce("fr", "ar");
     }
 
     @Test
-    void onlyTheAdminPrepares_andOnlyKnownTemplates() throws Exception {
-        for (String role : List.of("MANAGER", "AGENT")) {
-            prepare(ORG, role, CLOSING).andExpect(status().isForbidden());
-        }
+    void agentsDoNotPrepare_andOnlyKnownTemplates() throws Exception {
+        prepare(ORG, "AGENT", CLOSING).andExpect(status().isForbidden());
         prepare(ORG, "ADMIN", "inconnu").andExpect(status().isBadRequest());
         assertThat(of(ORG)).isEmpty();
     }

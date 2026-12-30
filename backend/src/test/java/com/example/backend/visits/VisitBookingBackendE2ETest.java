@@ -74,6 +74,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private VisitConfirmationService confirmations;
     @Autowired private OrgScope orgScope;
     @Autowired private WhatsAppProviderConfigRepository whatsAppConfigs;
+    @Autowired private com.example.backend.support.WhatsAppTemplates approvedTemplates;
     @Autowired private AppointmentService appointmentService;
 
     @BeforeEach
@@ -485,6 +486,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
         c.setWebhookSecretEncrypted("w");
         c.setEnabled(true);
         whatsAppConfigs.save(c);
+        approvedTemplates.approve(ORG, VisitConfirmationService.TEMPLATE);
     }
 
     /** Un envoi doit remplir exactement les variables du modèle fourni dans sa langue. */
@@ -497,7 +499,7 @@ class VisitBookingBackendE2ETest extends BaseBackendE2ETest {
                                 .filter(e -> e.language().equals(language))
                                 .findFirst()
                                 .orElseThrow()
-                                .examples());
+                                .fields());
     }
 
     @Test
