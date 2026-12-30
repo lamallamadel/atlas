@@ -372,6 +372,7 @@ public class PublicLeadService {
                     case "LOT_RESERVED" -> "Lot réservé en ligne";
                     case "DEMO" -> "Demande de démo";
                     case "CONTACT" -> "Message depuis le site";
+                    case "ASSISTANT" -> "Conversation avec l'assistant du portail";
                     default -> "Demande d'information";
                 };
         StringBuilder sb = new StringBuilder("[").append(label).append("]");

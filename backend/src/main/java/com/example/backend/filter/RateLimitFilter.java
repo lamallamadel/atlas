@@ -186,14 +186,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /**
      * Formulaires publics sans compte qui créent quelque chose chez une agence ou envoient un
-     * message (SMS, e-mail) : demande de contact, signalement, réservation de visite, alerte,
-     * inscription d'un propriétaire, demande d'ouverture d'agence.
+     * message (SMS, e-mail) : demande de contact, passage de main de l'assistant du portail,
+     * signalement, réservation de visite, alerte, inscription d'un propriétaire, demande
+     * d'ouverture d'agence.
      */
     static boolean isPortalForm(String method, String path) {
         if (!"POST".equalsIgnoreCase(method)) {
             return false;
         }
         return path.equals("/api/v1/portal/leads")
+                || path.equals("/api/v1/portal/assistant/handoff")
                 || path.matches("^/api/v1/portal/annonces/[^/]+/(reports|visits)/?$")
                 || path.equals("/api/v1/portal/alerts")
                 || path.equals("/api/v1/portal/agency-requests")

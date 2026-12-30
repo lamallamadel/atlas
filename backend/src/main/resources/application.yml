@@ -231,6 +231,11 @@ atlas:
   # Alertes WhatsApp du portail, sans compte (numéro + critères + consentement, loi 09-08).
   # Modèle « utilitaire » Meta : {{1}} dans le corps (le texte de l'alerte), un bouton « lien »
   # <site>/alertes/{{1}} (le jeton de gestion). Vide = aucun envoi (sauf journaux en développement).
+  # Assistant du portail (spec des agents, lot 1 sans IA) : fenêtre de conversation sur les fiches
+  # et la recherche du portail. Coupé tant que la conversation n'est pas ajoutée à la déclaration
+  # CNDP d'Atlas et que les textes ne sont pas relus.
+  portal-assistant:
+    enabled: ${ATLAS_PORTAL_ASSISTANT_ENABLED:false}
   portal:
     # Organisation de l'équipe Atlas : demandes de démo, alertes et codes envoyés au nom
     # d'Atlas, organisation d'un super-administrateur sans org_id. Sur le serveur : BAYTEO
