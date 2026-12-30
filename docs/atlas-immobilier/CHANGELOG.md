@@ -1,3 +1,8 @@
+# Changelog — dependances-ecrans-2026-12-30
+
+- Écrans : mises à jour mineures de l'agenda (FullCalendar), des graphiques (Chart.js, D3), des alertes en direct (STOMP) et de zone.js.
+- Outils de test et de mesure : Playwright, Lighthouse 13 et Lighthouse CI. Rien de neuf dans le site livré.
+
 # Changelog — kanban-cartes-2026-12-30
 
 - Tableau des dossiers : dans une colonne pleine, les cartes gardent leur taille et la colonne défile. Elles se tassaient jusqu'à n'être plus qu'un trait. Parcours 46.
