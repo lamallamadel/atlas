@@ -259,6 +259,7 @@ public class WorkflowSimulationService {
                     Map.entry("annonceId", "annonce liée"),
                     Map.entry("appointment", "rendez-vous planifié"),
                     Map.entry("completedAppointment", "rendez-vous réalisé"),
+                    Map.entry("startedAppointment", "rendez-vous commencé"),
                     Map.entry("lossReason", "raison de la perte"),
                     Map.entry("wonReason", "raison du gain"));
 

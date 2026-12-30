@@ -1,3 +1,10 @@
+# Changelog — trois-details-2026-12-30
+
+- Ligne des étapes d'un dossier : une étape sautée se lit « non faite », plus « passée » (`steps[].reached`, lu dans l'historique).
+- Démo : « Démo réalisée » est refusée avant l'heure du rendez-vous (EX-DEM-013, exigence `startedAppointment`).
+- Import de sociétés : un doublon propose « Autre société : créer une fiche ».
+- Aucune migration.
+
 # Changelog — atlas-ia-noms-partiels-2026-12-30
 
 **Atlas IA retrouve un client dont le nom est tapé en partie ou à l'envers.**

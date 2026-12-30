@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -177,6 +178,17 @@ class B2bDemoPipelineBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPOINTMENT"));
 
+        // Pas avant l'heure de la démo.
+        move(id, agent, "{\"statusCode\":\"B2B_DONE\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$.properties.validationErrors.missingRequiredFields[0]")
+                                .value("startedAppointment"));
+        AppointmentEntity demo = appointmentRepository.findByDossier_Id(id).get(0);
+        demo.setStartTime(LocalDateTime.now().minusMinutes(30));
+        demo.setEndTime(LocalDateTime.now().plusMinutes(30));
+        entityManager.flush();
+        entityManager.clear();
         move(id, agent, "{\"statusCode\":\"B2B_DONE\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusCode").value("B2B_DONE"));

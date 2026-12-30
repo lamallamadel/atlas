@@ -130,6 +130,8 @@ export interface DossierStep {
   statusCode: string;
   label: string;
   stage: 'OPEN' | 'WON';
+  /** Faux : le dossier a sauté cette étape. */
+  reached?: boolean;
 }
 
 /** Changement de statut par code (ADR 0004). */

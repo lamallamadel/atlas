@@ -205,7 +205,7 @@ class TransitionMatrixBackendE2ETest extends BaseBackendE2ETest {
                                         ? "RAISON_INCONNUE"
                                         : lossReason(c.caseType()));
                 case "appointment" -> appointmentFor(dossier, AppointmentStatus.SCHEDULED);
-                case "completedAppointment" -> appointmentFor(dossier, AppointmentStatus.COMPLETED);
+                case "startedAppointment", "completedAppointment" -> appointmentFor(dossier, AppointmentStatus.COMPLETED);
                 default ->
                         throw new AssertionError(
                                 "Exigence non gérée par la matrice : "

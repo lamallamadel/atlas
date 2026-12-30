@@ -11,6 +11,7 @@ import com.example.backend.dto.DossierTransitionsResponse;
 import com.example.backend.dto.PartiePrenanteCreateRequest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.DossierStatusHistory;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.observability.MetricsService;
@@ -26,6 +27,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -640,6 +642,7 @@ public class DossierService {
                                 needsApproval(w, current, target)));
             }
         }
+        Set<String> reached = reachedCodes(dossier, current);
         return new DossierTransitionsResponse(
                 caseType,
                 current,
@@ -654,8 +657,28 @@ public class DossierService {
                                                 st.code(),
                                                 statusCodeValidationService.label(
                                                         "CASE_STATUS", st.code()),
-                                                st.stage().name()))
+                                                st.stage().name(),
+                                                reached.isEmpty() || reached.contains(st.code())))
                         .toList());
+    }
+
+    /** Statuts par lesquels le dossier est passé ; vide quand son historique ne le dit pas. */
+    private Set<String> reachedCodes(Dossier dossier, String current) {
+        Set<String> codes = new HashSet<>();
+        for (DossierStatusHistory h :
+                transitionService.historyOf(dossier)) {
+            if (h.getToCode() == null) {
+                return Set.of();
+            }
+            codes.add(h.getToCode());
+            if (h.getFromCode() != null) {
+                codes.add(h.getFromCode());
+            }
+        }
+        if (!codes.isEmpty()) {
+            codes.add(current);
+        }
+        return codes;
     }
 
     /** Action groupée : un passage soumis à validation se demande dossier par dossier. */

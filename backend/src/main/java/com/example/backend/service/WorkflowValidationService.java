@@ -313,6 +313,7 @@ public class WorkflowValidationService {
                     switch (requirement) {
                         case REQUIRES_APPOINTMENT -> hasActiveAppointment(dossier);
                         case REQUIRES_COMPLETED_APPOINTMENT -> hasCompletedAppointment(dossier);
+                        case REQUIRES_STARTED_APPOINTMENT -> hasStartedAppointment(dossier);
                         default -> !isBlankValue(getFieldValue(dossier, requirement));
                     };
             if (!satisfied) {
@@ -330,6 +331,22 @@ public class WorkflowValidationService {
 
     /** Exigence d'état : au moins un rendez-vous marqué effectué (ex. visite faite). */
     static final String REQUIRES_COMPLETED_APPOINTMENT = "completedAppointment";
+
+    /** Exigence d'état : l'heure d'un rendez-vous tenu ou prévu est arrivée (ex. démo réalisée). */
+    static final String REQUIRES_STARTED_APPOINTMENT = "startedAppointment";
+
+    private boolean hasStartedAppointment(Dossier dossier) {
+        List<AppointmentEntity> appointments = dossier.getAppointments();
+        LocalDateTime now = LocalDateTime.now();
+        return appointments != null
+                && appointments.stream()
+                        .filter(a -> !AppointmentStatus.NOT_HELD.contains(a.getStatus()))
+                        .anyMatch(
+                                a ->
+                                        a.getStatus() == AppointmentStatus.COMPLETED
+                                                || (a.getStartTime() != null
+                                                        && !a.getStartTime().isAfter(now)));
+    }
 
     private boolean hasActiveAppointment(Dossier dossier) {
         List<AppointmentEntity> appointments = dossier.getAppointments();
@@ -350,6 +367,8 @@ public class WorkflowValidationService {
             case "lossReason" -> "Indiquez la raison de la perte.";
             case "wonReason" -> "Indiquez la raison du gain.";
             case REQUIRES_APPOINTMENT -> "Planifiez d'abord un rendez-vous sur ce dossier.";
+            case REQUIRES_STARTED_APPOINTMENT ->
+                    "Cette étape attend l'heure du rendez-vous prévu sur ce dossier.";
             case REQUIRES_COMPLETED_APPOINTMENT ->
                     "Marquez d'abord un rendez-vous comme effectué sur ce dossier.";
             default ->
