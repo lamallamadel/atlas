@@ -77,7 +77,7 @@ export function transitionErrorMessage(err: unknown): string {
                   </button>
                 } @else {
                   <span class="st-bar" aria-hidden="true"></span>
-                  <span class="st-name">{{ p.label }}@if (p.done) { <span class="st-sr"> (passée)</span> }</span>
+                  <span class="st-name">{{ p.label }}@if (p.done) { <span class="st-sr"> (passée)</span> } @else if (p.skipped) { <span> (non faite)</span> }</span>
                 }
               </li>
             }
@@ -226,7 +226,7 @@ export class DossierStatusCardComponent {
     const list = s?.steps ?? [];
     const current = list.findIndex(x => x.statusCode === s?.statusCode);
     const moves = this.pending() || this.sale() ? [] : s?.transitions ?? [];
-    return list.map((x, i) => ({ ...x, now: i === current, done: i < current, move: moves.find(t => t.statusCode === x.statusCode) ?? null }));
+    return list.map((x, i) => ({ ...x, now: i === current, done: i < current && x.reached !== false, skipped: i < current && x.reached === false, move: moves.find(t => t.statusCode === x.statusCode) ?? null }));
   });
   /** L'étape en cours est sur la ligne (un dossier perdu n'y est plus). */
   readonly onLine = computed(() => this.steps().some(x => x.now));
@@ -255,6 +255,7 @@ export class DossierStatusCardComponent {
 
   readonly hints = computed(() => (this.pending() ? [] : this.state()?.transitions ?? []).flatMap(t => [
     ...(t.requires.includes('appointment') ? [`${t.label} : nécessite un rendez-vous planifié`] : []),
+    ...(t.requires.includes('startedAppointment') ? [`${t.label} : possible à partir de l’heure du rendez-vous`] : []),
     ...(t.requires.includes('completedAppointment') ? [`${t.label} : nécessite un rendez-vous marqué effectué`] : []),
     ...(t.needsApproval ? [`${t.label} : validé par un manager avant de s’appliquer`] : []),
   ]));

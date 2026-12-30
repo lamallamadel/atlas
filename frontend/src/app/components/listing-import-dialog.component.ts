@@ -384,7 +384,7 @@ export class ListingImportDialogComponent {
       { value: 'COMPLETE', label: 'Compléter la fiche' },
       { value: 'IGNORE', label: 'Ignorer la ligne' },
       ...(this.canReplace ? [{ value: 'REPLACE', label: 'Remplacer les valeurs' }] : []),
-      { value: 'CREATE', label: 'Autre personne : créer une fiche' }
+      { value: 'CREATE', label: this.kind === 'companies' ? 'Autre société : créer une fiche' : 'Autre personne : créer une fiche' }
     ];
   }
 

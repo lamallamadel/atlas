@@ -124,6 +124,17 @@ class DemoAgencyBackendE2ETest extends BaseBackendE2ETest {
         entityManager.flush();
         entityManager.clear();
         move(id, "B2B_SCHEDULED");
+        // L'heure de la démo est arrivée.
+        dossiers.findById(id)
+                .orElseThrow()
+                .getAppointments()
+                .forEach(
+                        a -> {
+                            a.setStartTime(java.time.LocalDateTime.now().minusMinutes(30));
+                            a.setEndTime(java.time.LocalDateTime.now().plusMinutes(30));
+                        });
+        entityManager.flush();
+        entityManager.clear();
         move(id, "B2B_DONE");
     }
 

@@ -90,6 +90,19 @@ describe('DossierStatusCardComponent', () => {
     expect(actions).toContain('Passer à Démo planifiée →');
   });
 
+  it('une étape sautée se lit « non faite », pas « passée »', () => {
+    const fixture = TestBed.createComponent(DossierStatusCardComponent);
+    fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'B2B_WON' });
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/dossiers/7/transitions').flush({
+      ...TRANSITIONS, statusCode: 'B2B_WON', statusLabel: 'Gagnée', stage: 'WON', transitions: [],
+      steps: TRANSITIONS.steps!.map(s => ({ ...s, reached: s.statusCode !== 'B2B_SCHEDULED' })),
+    });
+    fixture.detectChanges();
+    const steps = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('ol[aria-label="Étapes du dossier"] > li')];
+    expect(steps.map(li => text(li).trim())).toEqual(['Nouvelle demande (passée)', 'Qualifiée (passée)', 'Démo planifiée (non faite)', 'Gagnée']);
+  });
+
   it('dossier perdu : la raison de ne plus avancer est visible, aucune étape en cours', () => {
     const fixture = TestBed.createComponent(DossierStatusCardComponent);
     fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'B2B_LOST' });

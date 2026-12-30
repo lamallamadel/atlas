@@ -279,6 +279,7 @@ describe('ListingImportDialogComponent', () => {
     fixture.detectChanges();
     expect(text(fixture.nativeElement)).toContain('Ligne 2 : Contact « Nadia »');
     expect(component.rowModeOptions().map(o => o.value)).toEqual(['COMPLETE', 'IGNORE', 'CREATE']);
+    expect(component.rowModeOptions().at(-1)!.label).toBe('Autre personne : créer une fiche');
     component.chooseRowMode(2, 'IGNORE');
     expect(api.simulate).toHaveBeenLastCalledWith(file, 'contacts', expect.objectContaining({ rowModes: { 2: 'IGNORE' } }));
   });

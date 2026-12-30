@@ -134,7 +134,12 @@ public final class DossierWorkflowCatalog {
                     new State(B2B_NEW, Stage.OPEN, FunnelStep.NEW, List.of()),
                     new State(B2B_QUALIFIED, Stage.OPEN, FunnelStep.QUALIFICATION, List.of()),
                     new State(B2B_SCHEDULED, Stage.OPEN, FunnelStep.VISIT, List.of("appointment")),
-                    new State(B2B_DONE, Stage.OPEN, FunnelStep.OFFER, List.of()),
+                    // Pas avant l'heure du rendez-vous (EX-DEM-013).
+                    new State(
+                            B2B_DONE,
+                            Stage.OPEN,
+                            FunnelStep.OFFER,
+                            List.of("startedAppointment")),
                     new State(B2B_WON, Stage.WON, FunnelStep.CLOSING, List.of()),
                     new State(B2B_LOST, Stage.LOST, FunnelStep.CLOSING, List.of("lossReason")));
 

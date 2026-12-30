@@ -48,6 +48,24 @@ class DossierWorkspaceBackendE2ETest extends BaseBackendE2ETest {
         return objectMapper.readTree(body).path("id").asLong();
     }
 
+    /** Une étape sautée n'est pas une étape faite. */
+    @Test
+    void transitionsTellTheStepsTheDossierNeverReached() throws Exception {
+        long id = dossier("CRM_LEAD_BUY");
+        mockMvc.perform(
+                        as(
+                                patch("/api/v1/dossiers/" + id + "/status")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"statusCode\":\"CRM_QUALIFIED\"}"),
+                                ORG))
+                .andExpect(status().isOk());
+        mockMvc.perform(as(get("/api/v1/dossiers/" + id + "/transitions"), ORG))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[0].reached").value(true))
+                .andExpect(jsonPath("$.steps[1].reached").value(false))
+                .andExpect(jsonPath("$.steps[2].reached").value(true));
+    }
+
     @Test
     void transitionsGiveTheStepsOfTheCaseTypeInOrder_withoutTheLostOne() throws Exception {
         mockMvc.perform(

@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -251,5 +252,11 @@ public class DossierStatusTransitionService {
 
     public boolean isTerminalState(DossierStatus status) {
         return status == DossierStatus.WON || status == DossierStatus.LOST;
+    }
+
+    /** Passages enregistrés du dossier. */
+    @Transactional(readOnly = true)
+    public List<DossierStatusHistory> historyOf(Dossier dossier) {
+        return historyRepository.findByOrgIdAndDossierId(dossier.getOrgId(), dossier.getId());
     }
 }
