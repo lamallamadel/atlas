@@ -66,11 +66,11 @@ describe('Paramètres — menu des rubriques', () => {
     expect(settingsGroups(false)[1].links.map((l) => l.path)).toEqual(['integrations', 'mcp']);
     const manager = settingsGroups(true);
     expect(manager.map((g) => g.label)).toEqual(['Compte', 'Agence', 'Plateforme']);
-    expect(manager[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'abonnement']);
+    expect(manager[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'modeles-whatsapp', 'abonnement']);
     expect(manager[2].links.map((l) => l.path)).toEqual(['integrations', 'mcp']);
     // Accès API (palier Réseau) : clés et webhooks, réservé à l'administrateur.
     const admin = settingsGroups(true, true);
-    expect(admin[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'abonnement', 'export']);
+    expect(admin[1].links.map((l) => l.path)).toEqual(['agence', 'equipe', 'modeles-whatsapp', 'abonnement', 'export']);
     expect(admin[2].links.map((l) => [l.path, l.label])).toEqual([
       ['integrations', 'Intégrations'], ['mcp', 'MCP et IA'], ['api', 'Accès API'], ['applications', 'Applications'],
     ]);
@@ -118,7 +118,7 @@ describe('Paramètres — menu des rubriques', () => {
     expect(text(el.querySelector('.set-section__desc')!)).toContain('Votre identité.');
     const current = el.querySelector('a[aria-current="page"]')!;
     expect(text(current as HTMLElement)).toContain('Profil');
-    expect(el.querySelectorAll('.set-nav__link').length).toBe(11);
+    expect(el.querySelectorAll('.set-nav__link').length).toBe(12);
   });
 
   it('ne montre pas l’agence à un agent', async () => {

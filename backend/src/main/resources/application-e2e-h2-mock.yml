@@ -114,6 +114,12 @@ atlas:
       rib: "000 000 0000000000000000 00"
 
 # Parcours 17 : faux Twilio local (e2e/parcours/faux-twilio.ts, port 8098).
+# Faux Meta du parcours 45 (faux-meta.ts) : modèles WhatsApp. Jamais le vrai Meta en parcours.
+whatsapp:
+  cloud:
+    api:
+      base-url: ${WHATSAPP_API_BASE_URL:http://localhost:8093}
+
 twilio:
   api:
     base-url: http://localhost:8098/2010-04-01

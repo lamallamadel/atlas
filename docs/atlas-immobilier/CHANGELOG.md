@@ -3,6 +3,28 @@
 - Écrans : mises à jour mineures de l'agenda (FullCalendar), des graphiques (Chart.js, D3), des alertes en direct (STOMP) et de zone.js.
 - Outils de test et de mesure : Playwright, Lighthouse 13 et Lighthouse CI. Rien de neuf dans le site livré.
 
+# Changelog — kanban-cartes-2026-12-30
+
+- Tableau des dossiers : dans une colonne pleine, les cartes gardent leur taille et la colonne défile. Elles se tassaient jusqu'à n'être plus qu'un trait. Parcours 46.
+
+# Changelog — modeles-whatsapp-2026-12-30
+
+**Le module des modèles WhatsApp est refait, de la base à l'écran.**
+
+- Nouvelle page *Paramètres → Agence → Modèles WhatsApp* (administrateur et managers) : écrire en français ou en arabe avec des parties choisies dans une liste, voir le message tel que le client le lira, l'envoyer à Meta, suivre sa réponse. Les anciennes adresses y mènent. *Règles et modèles* devient *Règles des dossiers*.
+- Les modèles partent chez Meta avec le compte WhatsApp de l'agence. Avant, sans compte, Atlas les notait « en attente » alors que rien n'était parti. La réponse de Meta arrive par le webhook signé, une relecture chaque heure ou « Actualiser » ; l'administrateur et les managers sont prévenus.
+- Bibliothèque de modèles d'Atlas : relance, proposition de bien, avis après visite, salutation, suivi, demande de documents, confirmation et rappel de rendez-vous…
+- Dossier : une seule entrée, « Modèle », avec tous les modèles de l'agence et la raison quand l'un ne peut pas partir. Les quatre textes écrits en dur disparaissent. Hors des 24 h, la zone de saisie laisse place à la raison et au choix d'un modèle. « Accord WhatsApp : Accordé » devient « Le client accepte d'être contacté ».
+- Envois automatiques : WhatsApp seulement si le modèle est approuvé, sinon le canal suivant. Le rappel de rendez-vous part enfin avec sa langue et ses variables.
+- L'heure d'un message envoyé est de nouveau lisible dans la conversation.
+- Migration V266 : colonnes de `whatsapp_template` ; `template_variable` et `whatsapp_template_version` supprimées. Un modèle « actif » ou « en attente » jamais reçu par Meta redevient brouillon.
+
+# Changelog — planifier-documents-agent-2026-12-30
+
+- Rendez-vous et réunions : « Planifier » dit ce qui manque, juste au-dessus du bouton ; avant, il restait grisé sans raison ou affichait son refus hors de l'écran.
+- Documents d'un dossier : « Sélectionner des fichiers » ouvre le choix de fichier, et les fichiers choisis ou déposés s'affichent et s'envoient.
+- Suivi du dossier : « Je prends ce dossier » ne dépasse plus de sa colonne.
+
 # Changelog — proprietaire-apres-vente-2026-12-30
 
 - Page du bien, côté propriétaire : après une vente ou une location conclue par un mandat, elle le dit et n'invite plus à republier ni à rédiger l'annonce. Aucune migration.

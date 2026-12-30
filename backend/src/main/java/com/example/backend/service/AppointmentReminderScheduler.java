@@ -10,6 +10,7 @@ import com.example.backend.learning.NoShowModel;
 import com.example.backend.repository.AppointmentRepository;
 import com.example.backend.repository.AppointmentReminderMetricsRepository;
 import com.example.backend.util.TenantContext;
+import com.example.backend.whatsapptemplates.AutomaticTemplates;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
@@ -42,12 +43,11 @@ public class AppointmentReminderScheduler {
     private final AppointmentRepository appointmentRepository;
     private final OutboundMessageService outboundMessageService;
     private final ActivityService activityService;
-    private final TemplateInterpolationService templateInterpolationService;
     private final ConversationStateManager conversationStateManager;
     private final NoShowModel noShowModel;
     private final AppointmentReminderMetricsService metricsService;
     private final AppointmentReminderMetricsRepository metricsRepository;
-    private final WhatsAppTemplateService whatsAppTemplateService;
+    private final AutomaticTemplates whatsAppTemplates;
 
     @Value("${appointment.reminder.enabled:true}")
     private boolean remindersEnabled;
@@ -62,21 +62,19 @@ public class AppointmentReminderScheduler {
             AppointmentRepository appointmentRepository,
             OutboundMessageService outboundMessageService,
             ActivityService activityService,
-            TemplateInterpolationService templateInterpolationService,
             ConversationStateManager conversationStateManager,
             NoShowModel noShowModel,
             AppointmentReminderMetricsService metricsService,
             AppointmentReminderMetricsRepository metricsRepository,
-            WhatsAppTemplateService whatsAppTemplateService) {
+            AutomaticTemplates whatsAppTemplates) {
         this.appointmentRepository = appointmentRepository;
         this.outboundMessageService = outboundMessageService;
         this.activityService = activityService;
-        this.templateInterpolationService = templateInterpolationService;
         this.conversationStateManager = conversationStateManager;
         this.noShowModel = noShowModel;
         this.metricsService = metricsService;
         this.metricsRepository = metricsRepository;
-        this.whatsAppTemplateService = whatsAppTemplateService;
+        this.whatsAppTemplates = whatsAppTemplates;
     }
 
     private com.example.backend.branding.AgencyEmailLayout emailLayout;
@@ -87,14 +85,44 @@ public class AppointmentReminderScheduler {
         this.emailLayout = emailLayout;
     }
 
+    private static final String NO_WHATSAPP =
+            "WhatsApp not linked, or reminder template not approved by Meta";
+
+    /**
+     * Contenu du rappel ; null si WhatsApp n'est pas possible (numéro non relié, ou modèle « Rappel
+     * de rendez-vous » pas encore approuvé par Meta dans la langue du client) : canal suivant.
+     */
     private Map<String, Object> reminderPayload(
-            AppointmentEntity appointment, MessageChannel channel, String content) {
+            AppointmentEntity appointment, MessageChannel channel, Map<String, String> variables) {
+        if (channel == MessageChannel.WHATSAPP) {
+            String locale = appointment.getDossier().getLocale();
+            return whatsAppTemplates
+                    .payload(
+                            appointment.getDossier().getOrgId(),
+                            DEFAULT_TEMPLATE_CODE,
+                            locale != null && locale.toLowerCase(Locale.ROOT).startsWith("ar")
+                                    ? "ar"
+                                    : "fr",
+                            List.of(
+                                    firstName(variables.get("clientName")),
+                                    variables.get("dateStr"),
+                                    variables.get("timeStr"),
+                                    variables.get("location"),
+                                    variables.get("agentName")))
+                    .orElse(null);
+        }
+        String content = buildFallbackMessage(variables);
         if (channel == MessageChannel.EMAIL && emailLayout != null) {
             return emailLayout.payload(appointment.getDossier().getOrgId(), content);
         }
         Map<String, Object> payload = new HashMap<>();
         payload.put("body", content);
         return payload;
+    }
+
+    private static String firstName(String name) {
+        String first = PropertyPitchService.firstName(name);
+        return first == null ? "Madame, Monsieur" : first;
     }
 
     @Scheduled(cron = "${appointment.reminder.cron:0 0/15 * * * ?}")
@@ -207,7 +235,6 @@ public class AppointmentReminderScheduler {
 
             Long dossierId = appointment.getDossier().getId();
             List<String> channels = getReminderChannels(appointment);
-            String templateCode = getTemplateCode(appointment);
 
             Map<String, String> templateVariables = buildTemplateVariables(appointment);
 
@@ -249,19 +276,13 @@ public class AppointmentReminderScheduler {
                         dossierLocale = "fr_FR";
                     }
 
-                    String messageContent;
-                    if (channel == MessageChannel.WHATSAPP) {
-                        messageContent =
-                                getLocalizedTemplateContent(
-                                        templateCode, dossierLocale, templateVariables);
-                    } else if (DEFAULT_TEMPLATE_CODE.equals(templateCode)) {
-                        messageContent = buildFallbackMessage(templateVariables);
-                    } else {
-                        messageContent = interpolateTemplate(templateCode, templateVariables);
-                    }
-
+                    String templateCode = templateCode(appointment, channel);
                     Map<String, Object> payload =
-                            reminderPayload(appointment, channel, messageContent);
+                            reminderPayload(appointment, channel, templateVariables);
+                    if (payload == null) {
+                        failureReasons.add(NO_WHATSAPP);
+                        continue;
+                    }
 
                     outboundMessageService.createOutboundMessage(
                             dossierId,
@@ -355,6 +376,13 @@ public class AppointmentReminderScheduler {
         return new ArrayList<>(channels);
     }
 
+    /** Par WhatsApp, un seul modèle de rappel : celui dont l'approbation est vérifiée. */
+    private String templateCode(AppointmentEntity appointment, MessageChannel channel) {
+        return channel == MessageChannel.WHATSAPP
+                ? DEFAULT_TEMPLATE_CODE
+                : getTemplateCode(appointment);
+    }
+
     private String getTemplateCode(AppointmentEntity appointment) {
         String templateCode = appointment.getTemplateCode();
         if (templateCode == null || templateCode.trim().isEmpty()) {
@@ -379,8 +407,9 @@ public class AppointmentReminderScheduler {
         }
 
         String agentName =
-                appointment.getAssignedTo() != null
-                        ? appointment.getAssignedTo()
+                appointment.getDossier().getAssignedToName() != null
+                                && !appointment.getDossier().getAssignedToName().isBlank()
+                        ? appointment.getDossier().getAssignedToName()
                         : getLocalizedAgentName(dossierLocale);
         // Rendez-vous à distance (SF-16) : le rappel donne le lien Meet ou Teams pour lieu.
         String location =
@@ -486,72 +515,6 @@ public class AppointmentReminderScheduler {
             case "de_de" -> "Terminerinnerung";
             default -> "Rappel de rendez-vous";
         };
-    }
-
-    private String getLocalizedTemplateContent(
-            String templateCode, String locale, Map<String, String> variables) {
-        try {
-            com.example.backend.entity.WhatsAppTemplate template =
-                    whatsAppTemplateService.getLocalizedTemplate(templateCode, locale);
-
-            if (template != null && template.getComponents() != null) {
-                return extractBodyFromTemplate(template, variables);
-            }
-        } catch (Exception e) {
-            logger.warn(
-                    "Failed to get localized template '{}' for locale '{}': {}. Using fallback message.",
-                    templateCode,
-                    locale,
-                    e.getMessage());
-        }
-
-        return buildFallbackMessage(variables);
-    }
-
-    private String extractBodyFromTemplate(
-            com.example.backend.entity.WhatsAppTemplate template, Map<String, String> variables) {
-        if (template.getComponents() == null) {
-            return buildFallbackMessage(variables);
-        }
-
-        for (Map<String, Object> component : template.getComponents()) {
-            String type = (String) component.get("type");
-            if ("BODY".equalsIgnoreCase(type)) {
-                String bodyText = (String) component.get("text");
-                if (bodyText != null) {
-                    return replaceTemplateVariables(bodyText, variables);
-                }
-            }
-        }
-
-        return buildFallbackMessage(variables);
-    }
-
-    private String replaceTemplateVariables(String text, Map<String, String> variables) {
-        if (text == null || variables == null) {
-            return text;
-        }
-
-        String result = text;
-        for (Map.Entry<String, String> entry : variables.entrySet()) {
-            String placeholder = "{{" + entry.getKey() + "}}";
-            String value = entry.getValue() != null ? entry.getValue() : "";
-            result = result.replace(placeholder, value);
-        }
-
-        return result;
-    }
-
-    private String interpolateTemplate(String templateCode, Map<String, String> variables) {
-        try {
-            return templateInterpolationService.interpolateTemplate(templateCode, variables);
-        } catch (Exception e) {
-            logger.warn(
-                    "Failed to interpolate template '{}': {}. Using fallback message.",
-                    templateCode,
-                    e.getMessage());
-            return buildFallbackMessage(variables);
-        }
     }
 
     private String buildFallbackMessage(Map<String, String> variables) {
@@ -715,8 +678,7 @@ public class AppointmentReminderScheduler {
 
         Long dossierId = appointment.getDossier().getId();
         List<String> channels = getReminderChannels(appointment);
-        String templateCode = getTemplateCode(appointment);
-        
+
         Map<String, String> templateVariables = buildTemplateVariables(appointment);
         templateVariables.put("urgency", "urgent");
 
@@ -747,10 +709,13 @@ public class AppointmentReminderScheduler {
             }
 
             try {
-                String messageContent = interpolateTemplate(templateCode, templateVariables);
-                
+                String templateCode = templateCode(appointment, channel);
                 Map<String, Object> payload =
-                        reminderPayload(appointment, channel, messageContent);
+                        reminderPayload(appointment, channel, templateVariables);
+                if (payload == null) {
+                    failureReasons.add(NO_WHATSAPP);
+                    continue;
+                }
 
                 outboundMessageService.createOutboundMessage(
                         dossierId,

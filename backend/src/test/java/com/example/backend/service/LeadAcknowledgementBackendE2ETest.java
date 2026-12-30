@@ -46,6 +46,7 @@ class LeadAcknowledgementBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private DossierRepository dossiers;
     @Autowired private OutboundMessageRepository outbound;
     @Autowired private WhatsAppProviderConfigRepository whatsAppConfigs;
+    @Autowired private com.example.backend.support.WhatsAppTemplates approvedTemplates;
     @Autowired private EntitlementService entitlements;
     @Autowired private LeadAcknowledgementService acknowledgement;
 
@@ -112,6 +113,7 @@ class LeadAcknowledgementBackendE2ETest extends BaseBackendE2ETest {
     void whatsAppAgency_sendsTheApprovedTemplateWithNameListingAndAgency() throws Exception {
         organization(AGENCY, OrganizationEntity.TYPE_AGENCY, "Agence du Détroit");
         whatsApp(AGENCY);
+        approvedTemplates.approve(AGENCY, LeadAcknowledgementService.TEMPLATE);
         Dossier d = submitLead("+212611220001", null);
 
         acknowledgement.acknowledge(new PortalLeadCreatedEvent(d.getId(), AGENCY));
@@ -126,8 +128,8 @@ class LeadAcknowledgementBackendE2ETest extends BaseBackendE2ETest {
         assertThat(m.getPayloadJson().get("language")).isEqualTo("fr");
         assertThat(m.getPayloadJson().get("body").toString())
                 .isEqualTo(
-                        "Bonjour Yasmine, Agence du Détroit a bien reçu votre demande concernant"
-                                + " « Appartement Malabata ». Un conseiller vous recontacte"
+                        "Bonjour Yasmine, votre demande concernant « Appartement Malabata » est bien"
+                                + " arrivée chez Agence du Détroit. Un conseiller vous recontacte"
                                 + " rapidement.");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> components =
@@ -139,7 +141,20 @@ class LeadAcknowledgementBackendE2ETest extends BaseBackendE2ETest {
                 .hasSameSizeAs(
                         WhatsAppTemplateCatalog.versions(LeadAcknowledgementService.TEMPLATE)
                                 .get(0)
-                                .examples());
+                                .fields());
+    }
+
+    /** Sans modèle approuvé, Meta refuserait le message : il part par e-mail. */
+    @Test
+    void whatsAppLinkedButTemplateNotApproved_fallsBackToEmail() throws Exception {
+        organization(AGENCY, OrganizationEntity.TYPE_AGENCY, "Agence du Détroit");
+        whatsApp(AGENCY);
+        Dossier d = submitLead("+212611220009", "yasmine@example.ma");
+        acknowledgement.acknowledge(new PortalLeadCreatedEvent(d.getId(), AGENCY));
+        assertThat(sent(d))
+                .singleElement()
+                .extracting(OutboundMessageEntity::getChannel)
+                .isEqualTo(MessageChannel.EMAIL);
     }
 
     @Test

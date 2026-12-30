@@ -9,14 +9,14 @@ import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.EmailProviderConfigRepository;
 import com.example.backend.repository.OrganizationRepository;
-import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.NotificationService;
 import com.example.backend.service.OutboundMessageService;
 import com.example.backend.visits.VisitBookingService.VisitBookedEvent;
 import com.example.backend.visits.VisitBookingService.VisitCancelledEvent;
-import java.util.HashMap;
+import com.example.backend.whatsapptemplates.AutomaticTemplates;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,7 +50,7 @@ public class VisitConfirmationService {
     private final DossierRepository dossiers;
     private final AnnonceRepository annonces;
     private final OrganizationRepository organizations;
-    private final WhatsAppProviderConfigRepository whatsAppConfigs;
+    private final AutomaticTemplates templates;
     private final EmailProviderConfigRepository emailConfigs;
     private final OutboundMessageService outbound;
     private final com.example.backend.branding.AgencyEmailLayout emailLayout;
@@ -64,7 +64,7 @@ public class VisitConfirmationService {
             DossierRepository dossiers,
             AnnonceRepository annonces,
             OrganizationRepository organizations,
-            WhatsAppProviderConfigRepository whatsAppConfigs,
+            AutomaticTemplates templates,
             EmailProviderConfigRepository emailConfigs,
             OutboundMessageService outbound,
             NotificationService notifications,
@@ -76,7 +76,7 @@ public class VisitConfirmationService {
         this.dossiers = dossiers;
         this.annonces = annonces;
         this.organizations = organizations;
-        this.whatsAppConfigs = whatsAppConfigs;
+        this.templates = templates;
         this.emailConfigs = emailConfigs;
         this.outbound = outbound;
         this.emailLayout = emailLayout;
@@ -164,30 +164,20 @@ public class VisitConfirmationService {
             String text) {
         String key = "visit_booking_" + b.getId();
         try {
-            if (b.getPhone() != null && whatsAppReady(b.getOrgId())) {
-                Map<String, Object> payload = new HashMap<>();
-                payload.put("language", lang);
-                payload.put(
-                        "components",
-                        List.of(
-                                Map.of(
-                                        "type",
-                                        "body",
-                                        "parameters",
-                                        List.of(
-                                                param(firstName),
-                                                param(title),
-                                                param(when),
-                                                param(agency),
-                                                param(link)))));
-                payload.put("body", text);
+            Optional<Map<String, Object>> whatsApp =
+                    templates.payload(
+                            b.getOrgId(),
+                            TEMPLATE,
+                            lang,
+                            List.of(firstName, title, when, agency, link));
+            if (b.getPhone() != null && whatsApp.isPresent()) {
                 outbound.createOutboundMessage(
                         d.getId(),
                         MessageChannel.WHATSAPP,
                         b.getPhone(),
                         TEMPLATE,
                         null,
-                        payload,
+                        whatsApp.get(),
                         key,
                         ConsentementType.TRANSACTIONNEL);
             } else if (d.getLeadEmail() != null) {
@@ -233,7 +223,7 @@ public class VisitConfirmationService {
 
     /** L'agence peut envoyer la confirmation à ce visiteur : sinon, ne rien lui promettre. */
     boolean canConfirm(VisitBookingEntity b, String email) {
-        if (b.getPhone() != null && whatsAppReady(b.getOrgId())) {
+        if (b.getPhone() != null && templates.ready(b.getOrgId(), TEMPLATE, b.getLang())) {
             return true;
         }
         return email != null
@@ -243,14 +233,4 @@ public class VisitConfirmationService {
                         .orElse(false);
     }
 
-    private boolean whatsAppReady(String orgId) {
-        return whatsAppConfigs
-                .findByOrgId(orgId)
-                .map(c -> Boolean.TRUE.equals(c.getEnabled()))
-                .orElse(false);
-    }
-
-    private static Map<String, Object> param(String value) {
-        return Map.of("type", "text", "text", value);
-    }
 }

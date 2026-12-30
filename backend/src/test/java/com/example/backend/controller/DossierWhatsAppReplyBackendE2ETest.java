@@ -1,6 +1,7 @@
 package com.example.backend.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,6 +12,7 @@ import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.OutboundMessageEntity;
+import com.example.backend.entity.WhatsAppProviderConfig;
 import com.example.backend.entity.enums.ConsentementChannel;
 import com.example.backend.entity.enums.ConsentementStatus;
 import com.example.backend.entity.enums.ConsentementType;
@@ -20,6 +22,7 @@ import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.MessageRepository;
 import com.example.backend.repository.OutboundMessageRepository;
+import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import com.example.backend.service.WhatsAppSessionWindowService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -44,6 +47,8 @@ class DossierWhatsAppReplyBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private OutboundMessageRepository outboundRepository;
     @Autowired private MessageRepository messageRepository;
     @Autowired private WhatsAppSessionWindowService sessionWindowService;
+
+    @Autowired private WhatsAppProviderConfigRepository configs;
 
     private Dossier dossier;
 
@@ -71,6 +76,43 @@ class DossierWhatsAppReplyBackendE2ETest extends BaseBackendE2ETest {
         c.setCreatedAt(LocalDateTime.now());
         c.setUpdatedAt(LocalDateTime.now());
         consentementRepository.save(c);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions window(String org) throws Exception {
+        return mockMvc.perform(
+                withTenantHeaders(
+                        get("/api/v1/dossiers/" + dossier.getId() + "/whatsapp/window"), org));
+    }
+
+    private void linkWhatsApp() {
+        WhatsAppProviderConfig c = new WhatsAppProviderConfig();
+        c.setOrgId(ORG1);
+        c.setApiKeyEncrypted("jeton");
+        c.setApiSecretEncrypted("secret");
+        c.setWebhookSecretEncrypted("verification");
+        c.setPhoneNumberId("pn-fenetre");
+        c.setEnabled(true);
+        configs.save(c);
+    }
+
+    @Test
+    void fenetre_dit_ce_que_l_agent_peut_ecrire() throws Exception {
+        window(ORG1).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("NOT_LINKED"));
+
+        linkWhatsApp();
+        window(ORG1)
+                .andExpect(jsonPath("$.state").value("TEMPLATE_ONLY"))
+                .andExpect(jsonPath("$.until").doesNotExist());
+
+        sessionWindowService.updateSessionWindow(ORG1, PHONE, LocalDateTime.now().minusHours(1));
+        window(ORG1)
+                .andExpect(jsonPath("$.state").value("OPEN"))
+                .andExpect(jsonPath("$.until").exists());
+    }
+
+    @Test
+    void fenetre_d_une_autre_agence_introuvable() throws Exception {
+        window("ORG2").andExpect(status().isNotFound());
     }
 
     @Test

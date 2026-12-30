@@ -1,27 +1,31 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { DsToastService } from '../design-system';
+import { AuthService } from '../services/auth.service';
 import { DossierWhatsAppApiService, WhatsAppTemplateOption } from '../services/dossier-whatsapp-api.service';
 import { WhatsappTemplateSenderComponent } from './whatsapp-template-sender.component';
 
-const OPTIONS: WhatsAppTemplateOption[] = [
-  { name: 'client_follow_up', language: 'fr', text: 'Bonjour Salma, votre projet ?', blockers: [] },
-  { name: 'client_follow_up', language: 'ar', text: 'مرحبا سلمى', blockers: ['Ce modèle n\'est pas encore approuvé par Meta.'] },
-  { name: 'visit_feedback', language: 'fr', text: null, blockers: ['Aucune visite passée d\'un bien dans ce dossier.'] },
+const o = (p: Partial<WhatsAppTemplateOption>): WhatsAppTemplateOption => ({
+  id: 1, name: 'client_follow_up', title: 'Relance d’un client', language: 'fr', category: 'MARKETING', status: 'APPROVED',
+  text: 'Bonjour Salma, votre projet ?', blockers: [], ...p,
+});
+const OPTIONS = [
+  o({}),
+  o({ id: 2, language: 'ar', text: 'مرحبا سلمى', status: 'PENDING', blockers: ['Ce modèle n’est pas encore approuvé par Meta.'] }),
+  o({ id: 3, name: 'papiers', title: 'Papiers à fournir', status: 'DRAFT', text: null, blockers: ['Aucun rendez-vous prévu.'] }),
 ];
 
 describe('WhatsappTemplateSenderComponent', () => {
   const api = { templates: vi.fn(), sendTemplate: vi.fn() };
   const toast = { success: vi.fn(), error: vi.fn() };
+  let role = 'AGENT';
 
   function create() {
     const fixture = TestBed.createComponent(WhatsappTemplateSenderComponent);
     fixture.componentRef.setInput('dossierId', 7);
-    fixture.componentRef.setInput('names', ['client_follow_up', 'visit_feedback']);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     return { fixture, c: fixture.componentInstance, el, button: () => el.querySelector('.ts-actions button') as HTMLButtonElement };
@@ -29,18 +33,29 @@ describe('WhatsappTemplateSenderComponent', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    role = 'AGENT';
     api.templates.mockReturnValue(of(OPTIONS));
     TestBed.configureTestingModule({
       imports: [WhatsappTemplateSenderComponent],
       providers: [
-        provideHttpClient(), provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { hasRole: (r: string) => r === role } },
         { provide: DossierWhatsAppApiService, useValue: api },
         { provide: DsToastService, useValue: toast },
       ],
     });
   });
 
-  it('montre le texte complété et l’envoie', () => {
+  it('range les modèles de l’agence : prêts d’abord, les autres avec leur raison', () => {
+    const { el } = create();
+    const groups = Array.from(el.querySelectorAll('fieldset.ts-group'));
+    expect(groups.map((g) => g.querySelector('legend')!.textContent)).toEqual(['Prêts à envoyer', 'Pas encore disponibles']);
+    expect(groups[0].textContent).toContain('Relance d’un client');
+    expect(groups[1].textContent).toContain('Papiers à fournir');
+    expect(groups[1].textContent).toContain('Aucun rendez-vous prévu.');
+  });
+
+  it('montre le texte complété du premier modèle prêt et l’envoie', () => {
     const { c, el, button } = create();
     expect(el.querySelector('[data-testid="wa-template-text"]')!.textContent).toContain('Bonjour Salma');
     const sent = vi.fn();
@@ -62,12 +77,19 @@ describe('WhatsappTemplateSenderComponent', () => {
     expect(api.sendTemplate).not.toHaveBeenCalled();
   });
 
-  it('sans visite passée : pas de texte, la raison est dite', () => {
+  it('donnée manquante : pas de texte, la raison est dite', () => {
     const { fixture, c, el } = create();
-    c.name.set('visit_feedback');
+    c.pick(c.choices()[1]);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="wa-template-text"]')).toBeNull();
-    expect(el.textContent).toContain('Aucune visite passée');
+    expect(el.querySelector('[data-testid="wa-template-blockers"]')!.textContent).toContain('Aucun rendez-vous prévu');
+  });
+
+  it('sans modèle, dit à l’agent à qui le demander et mène le manager à la page', () => {
+    api.templates.mockReturnValue(of([]));
+    expect(create().el.textContent).toContain('L’administrateur ou un manager les écrit');
+    role = 'MANAGER';
+    expect(create().el.querySelector('a')!.getAttribute('href')).toBe('/pro/parametres/modeles-whatsapp');
   });
 
   it('dit le refus du serveur, et propose de relire en cas de panne', () => {

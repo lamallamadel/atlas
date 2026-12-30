@@ -97,6 +97,21 @@ describe('AppointmentFormDialogComponent', () => {
     expect(api.create.mock.calls[0][0].dossierId).toBe(12);
   });
 
+  it('« Planifier » dit ce qui manque, hors de la zone qui défile', () => {
+    const c = open({});
+    click('Planifier');
+    const alerte = el().querySelector('[role=alert]')!;
+    expect(alerte.textContent).toContain('Choisissez un client');
+    expect(alerte.closest('ds-dialog-content')).toBeNull();
+    c.query.set('kar');
+    click('Planifier');
+    expect(text()).toContain('Cliquez sur le client dans la liste');
+    c.kind.set('PERSONAL');
+    click('Planifier');
+    expect(text()).toContain('Donnez un titre');
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
   it('un refus reste dans le formulaire, la saisie aussi', () => {
     api.create.mockReturnValue(refuse('AGENDA_CONFLICT: ce créneau est déjà pris.'));
     const c = open({ dossierId: 3 });

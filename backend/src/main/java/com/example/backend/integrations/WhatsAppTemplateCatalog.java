@@ -2,59 +2,62 @@ package com.example.backend.integrations;
 
 import com.example.backend.entity.WhatsAppTemplate;
 import com.example.backend.entity.enums.TemplateCategory;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.example.backend.entity.enums.TemplateSource;
+import com.example.backend.whatsapptemplates.TemplateField;
+import com.example.backend.whatsapptemplates.TemplateText;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
- * Modèles WhatsApp dont Atlas se sert : messages automatiques, et messages que l'agent envoie
- * depuis le dossier quand la fenêtre de 24 h est fermée ({@code DossierWhatsAppTemplateService}).
- * Le nombre et l'ordre des variables sont ceux des envois : Meta refuse un message qui en a une de
- * plus ou de moins. Un texte ne commence ni ne finit par une variable (Meta le refuse aussi).
+ * Bibliothèque de modèles WhatsApp fournie par Atlas : messages automatiques, et messages que
+ * l'agent envoie depuis le dossier. L'agence les relit, les adapte et les envoie à Meta.
+ *
+ * <p>Un modèle {@link #AUTOMATIC} part tout seul avec des valeurs calculées par son envoi : l'agence
+ * retouche le texte, mais ses parties variables restent les mêmes, dans le même ordre.
  */
 public final class WhatsAppTemplateCatalog {
-
-    /** Remplacé par l'adresse d'Atlas dans les exemples montrés à Meta. */
-    private static final String BASE = "{atlas}";
 
     public static final String FOLLOW_UP = "client_follow_up";
     public static final String PROPERTY = "property_suggestion";
     public static final String VISIT_FEEDBACK = "visit_feedback";
+    public static final String REMINDER = "appointment_reminder";
 
+    public static final Set<String> AUTOMATIC =
+            Set.of(
+                    "lead_acknowledgement",
+                    "visit_booking_confirmation",
+                    "closing_condition_reminder",
+                    "atlas_ia_page",
+                    REMINDER);
+
+    /**
+     * @param label titre lisible, le même dans chaque langue
+     * @param source texte avec ses parties nommées
+     */
     public record Entry(
-            String name,
-            String label,
-            String language,
-            TemplateCategory category,
-            String text,
-            List<String> examples) {
+            String name, String label, String language, TemplateCategory category, String source) {
 
-        /** Message lié à une demande ou à un dossier en cours (ni relance ni proposition). */
-        Entry(String name, String label, String language, String text, List<String> examples) {
-            this(name, label, language, TemplateCategory.UTILITY, text, examples);
+        public List<TemplateField> fields() {
+            return TemplateText.parse(source).fields();
+        }
+
+        /** Texte numéroté, celui que Meta reçoit. */
+        public String text() {
+            return TemplateText.parse(source).body();
         }
 
         /** Brouillon prêt à enregistrer. */
         public WhatsAppTemplate draft(String publicBaseUrl) {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("type", "BODY");
-            body.put("text", text);
-            body.put(
-                    "example",
-                    Map.of(
-                            "body_text",
-                            List.of(
-                                    examples.stream()
-                                            .map(e -> e.replace(BASE, publicBaseUrl))
-                                            .toList())));
+            TemplateText text = TemplateText.parse(source);
             WhatsAppTemplate t = new WhatsAppTemplate();
             t.setName(name);
+            t.setTitle(label);
+            t.setSource(TemplateSource.ATLAS);
             t.setLanguage(language);
             t.setCategory(category);
-            t.setDescription(label);
-            t.setComponents(new ArrayList<>(List.of(body)));
+            t.setComponents(text.components(language, publicBaseUrl));
+            t.setVariables(text.codes());
             return t;
         }
     }
@@ -62,150 +65,188 @@ public final class WhatsAppTemplateCatalog {
     public static final List<Entry> ENTRIES =
             List.of(
                     new Entry(
-                            "lead_acknowledgement",
-                            "Accusé de réception d'un contact",
+                            "client_follow_up",
+                            "Relance d'un client",
                             "fr",
-                            "Bonjour {{1}}, votre demande concernant « {{2}} » est bien arrivée"
-                                    + " chez {{3}}. Un conseiller vous recontacte rapidement.",
-                            List.of(
-                                    "Yasmine",
-                                    "Appartement 3 pièces à Tanger",
-                                    "Agence du Détroit")),
+                            TemplateCategory.MARKETING,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, vous nous aviez contactés au sujet de « "
+                                    + "{{PROJECT}} ». Votre projet est-il toujours d'actualité ? Répondez à ce "
+                                    + "message et {{AGENT_NAME}}, de {{AGENCY_NAME}}, reprendra contact avec vous. "
+                                    + "Si vous ne souhaitez plus être contacté, dites-le-nous simplement."),
                     new Entry(
-                            "visit_booking_confirmation",
-                            "Confirmation de visite réservée",
-                            "fr",
-                            "Bonjour {{1}}, votre visite de « {{2}} » est confirmée le {{3}} avec"
-                                    + " {{4}}. Pour l'annuler : {{5}} (lien personnel).",
-                            List.of(
-                                    "Yasmine",
-                                    "Appartement 3 pièces à Tanger",
-                                    "lundi 11 janvier à 10h00",
-                                    "Agence du Détroit",
-                                    BASE + "/visite/exemple")),
-                    new Entry(
-                            "visit_booking_confirmation",
-                            "Confirmation de visite réservée (arabe)",
+                            "client_follow_up",
+                            "Relance d'un client",
                             "ar",
-                            "مرحبا {{1}}، تم تأكيد زيارتكم لـ « {{2}} » يوم {{3}} مع {{4}}. لإلغاء"
-                                    + " الموعد: {{5}} (رابط شخصي).",
-                            List.of(
-                                    "ياسمين",
-                                    "شقة من ثلاث غرف في طنجة",
-                                    "الاثنين 11 يناير، 10:00",
-                                    "Agence du Détroit",
-                                    BASE + "/visite/exemple")),
+                            TemplateCategory.MARKETING,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، سبق أن تواصلتم معنا بخصوص « {{PROJECT}} ». هل "
+                                    + "ما زال مشروعكم قائما؟ أجيبوا على هذه الرسالة وسيتواصل معكم {{AGENT_NAME}} "
+                                    + "من {{AGENCY_NAME}}. إذا كنتم لا ترغبون في تلقي رسائلنا، يكفي أن تخبرونا "
+                                    + "بذلك."),
+                    new Entry(
+                            "property_suggestion",
+                            "Proposition d'un bien",
+                            "fr",
+                            TemplateCategory.MARKETING,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, un bien peut correspondre à votre recherche "
+                                    + ": « {{PROPERTY_TITLE}} », à {{PROPERTY_CITY}}, au prix de "
+                                    + "{{PROPERTY_PRICE}}. Voir l'annonce : {{PROPERTY_LINK}}\nSouhaitez-vous le "
+                                    + "visiter ? Répondez à ce message. Si vous ne souhaitez plus recevoir de "
+                                    + "propositions, dites-le-nous simplement."),
+                    new Entry(
+                            "property_suggestion",
+                            "Proposition d'un bien",
+                            "ar",
+                            TemplateCategory.MARKETING,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، لدينا عقار قد يناسب بحثكم: « "
+                                    + "{{PROPERTY_TITLE}} » في {{PROPERTY_CITY}} بسعر {{PROPERTY_PRICE}}. لمشاهدة "
+                                    + "الإعلان: {{PROPERTY_LINK}}\nهل ترغبون في زيارته؟ أجيبوا على هذه الرسالة. "
+                                    + "إذا كنتم لا ترغبون في تلقي عروضنا، يكفي أن تخبرونا بذلك."),
+                    new Entry(
+                            "visit_feedback",
+                            "Avis après une visite",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, vous avez visité « {{LAST_VISIT_PROPERTY}} » "
+                                    + "le {{LAST_VISIT_DATE}} avec {{AGENCY_NAME}}. Qu'en avez-vous pensé ? "
+                                    + "Répondez à ce message : ce qui vous a plu, ce qui vous a gêné. Votre retour "
+                                    + "nous aide à mieux cibler la suite de votre recherche."),
+                    new Entry(
+                            "visit_feedback",
+                            "Avis après une visite",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، لقد زرتم « {{LAST_VISIT_PROPERTY}} » يوم "
+                                    + "{{LAST_VISIT_DATE}} مع {{AGENCY_NAME}}. ما رأيكم؟ أجيبوا على هذه الرسالة "
+                                    + "وأخبرونا بما أعجبكم وما لم يعجبكم. رأيكم يساعدنا على توجيه بحثكم بشكل أفضل."),
+                    new Entry(
+                            "client_greeting",
+                            "Premier contact",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, je suis {{AGENT_NAME}}, de {{AGENCY_NAME}}. "
+                                    + "J'ai bien reçu votre demande au sujet de « {{PROJECT}} ». Quand puis-je "
+                                    + "vous appeler ? Répondez simplement à ce message."),
+                    new Entry(
+                            "client_greeting",
+                            "Premier contact",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، أنا {{AGENT_NAME}} من {{AGENCY_NAME}}. توصلت "
+                                    + "بطلبكم بخصوص « {{PROJECT}} ». متى يمكنني الاتصال بكم؟ أجيبوا على هذه "
+                                    + "الرسالة."),
+                    new Entry(
+                            "appointment_confirmation",
+                            "Confirmation de rendez-vous",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, votre rendez-vous avec {{AGENCY_NAME}} est "
+                                    + "fixé le {{VISIT_DATE}} à {{VISIT_TIME}}. Lieu : {{VISIT_PLACE}}. Si vous "
+                                    + "avez un empêchement, répondez à ce message."),
+                    new Entry(
+                            "appointment_confirmation",
+                            "Confirmation de rendez-vous",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، تم تحديد موعدكم مع {{AGENCY_NAME}} يوم "
+                                    + "{{VISIT_DATE}} على الساعة {{VISIT_TIME}}. المكان: {{VISIT_PLACE}}. إذا تعذر "
+                                    + "عليكم الحضور، أجيبوا على هذه الرسالة."),
+                    new Entry(
+                            "case_follow_up",
+                            "Suivi du dossier",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, je reviens vers vous au sujet de votre "
+                                    + "demande pour « {{PROJECT}} ». Avez-vous des questions ou un changement à me "
+                                    + "signaler ? {{AGENT_NAME}}, de {{AGENCY_NAME}}, reste à votre disposition."),
+                    new Entry(
+                            "case_follow_up",
+                            "Suivi du dossier",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، أعود إليكم بخصوص طلبكم حول « {{PROJECT}} ». هل "
+                                    + "لديكم أسئلة أو أي تغيير؟ {{AGENT_NAME}} من {{AGENCY_NAME}} رهن إشارتكم."),
+                    new Entry(
+                            "documents_request",
+                            "Demande de documents",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, pour avancer sur votre dossier « {{PROJECT}} "
+                                    + "», il nous manque des documents. Répondez à ce message : {{AGENT_NAME}}, de "
+                                    + "{{AGENCY_NAME}}, vous dira lesquels envoyer."),
+                    new Entry(
+                            "documents_request",
+                            "Demande de documents",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، لمتابعة ملفكم « {{PROJECT}} » تنقصنا بعض "
+                                    + "الوثائق. أجيبوا على هذه الرسالة وسيخبركم {{AGENT_NAME}} من {{AGENCY_NAME}} "
+                                    + "بالوثائق المطلوبة."),
+                    new Entry(
+                            "appointment_reminder",
+                            "Rappel de rendez-vous",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, nous vous rappelons votre rendez-vous du "
+                                    + "{{VISIT_DATE}} à {{VISIT_TIME}}. Lieu : {{VISIT_PLACE}}. {{AGENT_NAME}} "
+                                    + "vous y attend. Répondez OUI pour confirmer, REPORTER ou ANNULER."),
+                    new Entry(
+                            "appointment_reminder",
+                            "Rappel de rendez-vous",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، نذكركم بموعدكم يوم {{VISIT_DATE}} على الساعة "
+                                    + "{{VISIT_TIME}}. المكان: {{VISIT_PLACE}}. {{AGENT_NAME}} في انتظاركم. أجيبوا "
+                                    + "OUI للتأكيد أو REPORTER للتأجيل أو ANNULER للإلغاء."),
+                    new Entry(
+                            "lead_acknowledgement",
+                            "Accusé de réception d'une demande",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, votre demande concernant « {{PROJECT}} » est "
+                                    + "bien arrivée chez {{AGENCY_NAME}}. Un conseiller vous recontacte rapidement."),
+                    new Entry(
+                            "visit_booking_confirmation",
+                            "Confirmation de visite réservée en ligne",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, votre visite de « {{PROPERTY_TITLE}} » est "
+                                    + "confirmée le {{BOOKING_WHEN}} avec {{AGENCY_NAME}}. Pour l'annuler : "
+                                    + "{{BOOKING_LINK}} (lien personnel)."),
+                    new Entry(
+                            "visit_booking_confirmation",
+                            "Confirmation de visite réservée en ligne",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، تم تأكيد زيارتكم لـ « {{PROPERTY_TITLE}} » يوم "
+                                    + "{{BOOKING_WHEN}} مع {{AGENCY_NAME}}. لإلغاء الموعد: {{BOOKING_LINK}} (رابط "
+                                    + "شخصي)."),
                     new Entry(
                             "closing_condition_reminder",
                             "Rappel avant une échéance de signature",
                             "fr",
-                            "Bonjour {{1}}, rappel : « {{2}} » est attendu pour le {{3}}. Si c'est"
-                                    + " déjà fait, répondez simplement à ce message. L'équipe de"
-                                    + " {{4}} vous remercie.",
-                            List.of(
-                                    "Karim",
-                                    "Obtention du prêt immobilier",
-                                    "9 décembre 2026",
-                                    "Agence du Détroit")),
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, rappel : « {{CLOSING_STEP}} » est attendu "
+                                    + "pour le {{CLOSING_DATE}}. Si c'est déjà fait, répondez simplement à ce "
+                                    + "message. L'équipe de {{AGENCY_NAME}} vous remercie."),
                     new Entry(
                             "atlas_ia_page",
-                            "Atlas IA : brief, visites et relances par WhatsApp",
+                            "Atlas IA : brief, visites et relances de l'équipe",
                             "fr",
-                            "Bonjour {{1}}, {{2}} est prêt dans Atlas IA : {{3}}. Ouvrir : {{4}} ou"
-                                    + " répondez à ce message pour le recevoir ici.",
-                            List.of(
-                                    "Nadia",
-                                    "votre brief du matin",
-                                    "3 relances et 2 visites aujourd'hui",
-                                    BASE + "/pro/assistant")),
-                    new Entry(
-                            FOLLOW_UP,
-                            "Relance d'un client",
-                            "fr",
-                            TemplateCategory.MARKETING,
-                            "Bonjour {{1}}, vous nous aviez contactés au sujet de « {{2}} ». Votre"
-                                    + " projet est-il toujours d'actualité ? Répondez à ce message"
-                                    + " et {{3}}, de {{4}}, reprendra contact avec vous. Si vous ne"
-                                    + " souhaitez plus être contacté, dites-le-nous simplement.",
-                            List.of(
-                                    "Yasmine",
-                                    "Appartement 3 pièces à Tanger",
-                                    "Karim",
-                                    "Agence du Détroit")),
-                    new Entry(
-                            FOLLOW_UP,
-                            "Relance d'un client (arabe)",
-                            "ar",
-                            TemplateCategory.MARKETING,
-                            "مرحبا {{1}}، سبق أن تواصلتم معنا بخصوص « {{2}} ». هل ما زال مشروعكم"
-                                    + " قائما؟ أجيبوا على هذه الرسالة وسيتواصل معكم {{3}} من {{4}}."
-                                    + " إذا كنتم لا ترغبون في تلقي رسائلنا، يكفي أن تخبرونا بذلك.",
-                            List.of(
-                                    "ياسمين",
-                                    "شقة من ثلاث غرف في طنجة",
-                                    "كريم",
-                                    "Agence du Détroit")),
-                    new Entry(
-                            PROPERTY,
-                            "Proposition d'un bien",
-                            "fr",
-                            TemplateCategory.MARKETING,
-                            "Bonjour {{1}}, un bien peut correspondre à votre recherche : « {{2}}"
-                                + " », à {{3}}, au prix de {{4}}. Voir l'annonce : {{5}}\n"
-                                + "Souhaitez-vous le visiter ? Répondez à ce message. Si vous ne"
-                                + " souhaitez plus recevoir de propositions, dites-le-nous"
-                                + " simplement.",
-                            List.of(
-                                    "Yasmine",
-                                    "Appartement 3 pièces avec terrasse",
-                                    "Tanger",
-                                    "1 250 000 MAD",
-                                    BASE + "/annonces/1")),
-                    new Entry(
-                            PROPERTY,
-                            "Proposition d'un bien (arabe)",
-                            "ar",
-                            TemplateCategory.MARKETING,
-                            "مرحبا {{1}}، لدينا عقار قد يناسب بحثكم: « {{2}} » في {{3}} بسعر {{4}}."
-                                    + " لمشاهدة الإعلان: {{5}}\n"
-                                    + "هل ترغبون في زيارته؟ أجيبوا على هذه الرسالة. إذا كنتم لا"
-                                    + " ترغبون في تلقي عروضنا، يكفي أن تخبرونا بذلك.",
-                            List.of(
-                                    "ياسمين",
-                                    "شقة من ثلاث غرف مع شرفة",
-                                    "طنجة",
-                                    "1 250 000 درهم",
-                                    BASE + "/annonces/1")),
-                    new Entry(
-                            VISIT_FEEDBACK,
-                            "Avis après une visite",
-                            "fr",
-                            "Bonjour {{1}}, vous avez visité « {{2}} » le {{3}} avec {{4}}. Qu'en"
-                                + " avez-vous pensé ? Répondez à ce message : ce qui vous a plu, ce"
-                                + " qui vous a gêné. Votre retour nous aide à mieux cibler la suite"
-                                + " de votre recherche.",
-                            List.of(
-                                    "Yasmine",
-                                    "Appartement 3 pièces à Tanger",
-                                    "lundi 11 janvier",
-                                    "Agence du Détroit")),
-                    new Entry(
-                            VISIT_FEEDBACK,
-                            "Avis après une visite (arabe)",
-                            "ar",
-                            "مرحبا {{1}}، لقد زرتم « {{2}} » يوم {{3}} مع {{4}}. ما رأيكم؟ أجيبوا"
-                                    + " على هذه الرسالة وأخبرونا بما أعجبكم وما لم يعجبكم. رأيكم"
-                                    + " يساعدنا على توجيه بحثكم بشكل أفضل.",
-                            List.of(
-                                    "ياسمين",
-                                    "شقة من ثلاث غرف في طنجة",
-                                    "الاثنين 11 يناير",
-                                    "Agence du Détroit")));
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{MEMBER_NAME}}, {{PAGE_TITLE}} est prêt dans Atlas IA : "
+                                    + "{{PAGE_SUMMARY}}. Ouvrir : {{PAGE_LINK}} ou répondez à ce message pour le "
+                                    + "recevoir ici."));
 
     private WhatsAppTemplateCatalog() {}
 
-    /** Les versions d'un modèle, une par langue ; vide si Atlas ne s'en sert pas. */
+    /** Les versions d'un modèle, une par langue ; vide si Atlas ne le fournit pas. */
     public static List<Entry> versions(String name) {
         return ENTRIES.stream().filter(e -> e.name().equals(name)).toList();
+    }
+
+    public static Optional<Entry> find(String name, String language) {
+        return ENTRIES.stream()
+                .filter(e -> e.name().equals(name) && e.language().equals(language))
+                .findFirst();
     }
 }

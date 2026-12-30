@@ -55,6 +55,7 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private TaskRepository tasks;
     @Autowired private DataSource dataSource;
     @Autowired private WhatsAppProviderConfigRepository whatsAppConfigs;
+    @Autowired private com.example.backend.support.WhatsAppTemplates approvedTemplates;
     @Autowired private OutboundMessageRepository outbound;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private com.example.backend.support.AgencyStates agencyStates;
@@ -227,6 +228,7 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
         c.setWebhookSecretEncrypted("w");
         c.setEnabled(true);
         whatsAppConfigs.save(c);
+        approvedTemplates.approve(ORG, ClosingReminderService.TEMPLATE);
     }
 
     /** Un envoi doit remplir exactement les variables du modèle fourni dans sa langue. */
@@ -239,7 +241,7 @@ class ClosingBackendE2ETest extends BaseBackendE2ETest {
                                 .filter(e -> e.language().equals(language))
                                 .findFirst()
                                 .orElseThrow()
-                                .examples());
+                                .fields());
     }
 
     @Test

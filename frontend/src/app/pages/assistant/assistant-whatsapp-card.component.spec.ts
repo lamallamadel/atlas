@@ -64,6 +64,6 @@ describe('AssistantWhatsAppCardComponent', () => {
     prep.click();
     fixture.detectChanges();
     expect(el().textContent).toContain('en brouillon, à envoyer à Meta');
-    expect(el().querySelector<HTMLAnchorElement>('a[href="/pro/workflow-admin/templates"]')).not.toBeNull();
+    expect(el().querySelector<HTMLAnchorElement>('a[href="/pro/parametres/modeles-whatsapp"]')).not.toBeNull();
   });
 });

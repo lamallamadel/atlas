@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
-/** L'écran « Règles et modèles » affiche lui-même les refus (validation, dossiers bloqués). */
+/** L'écran « Règles des dossiers » affiche lui-même les refus (validation, dossiers bloqués). */
 const silent = () => ({ context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
 import { Observable } from 'rxjs';
 

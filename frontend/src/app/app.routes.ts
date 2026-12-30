@@ -238,6 +238,16 @@ export const routes: Routes = [
             }
           },
           {
+            path: 'modeles-whatsapp',
+            loadComponent: () => import('./pages/settings/whatsapp-templates-settings.component').then(m => m.WhatsappTemplatesSettingsComponent),
+            canActivate: [RoleGuard],
+            data: {
+              roles: ['ADMIN', 'MANAGER'],
+              title: 'Modèles WhatsApp',
+              description: 'Les messages que l’agence peut envoyer sans attendre que le client écrive. Meta les relit une fois ; vos agents les choisissent ensuite depuis le dossier.'
+            }
+          },
+          {
             path: 'export',
             loadComponent: () => import('./pages/settings/export-donnees-settings.component').then(m => m.ExportDonneesSettingsComponent),
             canActivate: [RoleGuard],
@@ -363,10 +373,12 @@ export const routes: Routes = [
         loadChildren: () => import('./pages/dossiers/dossiers.routes').then(m => m.DOSSIERS_ROUTES),
         data: { animation: 'DossiersPage' }
       },
+      // Anciennes adresses des modèles WhatsApp.
+      { path: 'workflow-admin/templates', redirectTo: 'parametres/modeles-whatsapp', pathMatch: 'prefix' },
       {
         path: 'workflow-admin',
         loadChildren: () => import('./pages/workflow-admin/workflow-admin.routes').then(m => m.WORKFLOW_ADMIN_ROUTES),
-        // Règles et modèles : configuration des étapes et automatisations, administrateurs seulement.
+        // Règles des dossiers : configuration des étapes et automatisations, administrateurs seulement.
         canActivate: [RoleGuard],
         data: { animation: 'WorkflowAdminPage', roles: ['ADMIN', 'SUPER_ADMIN'] }
       }

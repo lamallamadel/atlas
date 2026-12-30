@@ -46,8 +46,8 @@ export const UNASSIGNED = '__unassigned__';
     </div>
   `,
   styles: [`
-    .asg { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
-    .asg ds-select { flex: 0 1 200px; min-width: 150px; }
+    .asg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+    .asg ds-select { flex: 1 1 150px; max-width: 200px; min-width: 0; }
     .asg-title { color: var(--ds-text-muted); }
     .asg-name--none { color: var(--ds-text-muted); font-style: italic; }
   `],

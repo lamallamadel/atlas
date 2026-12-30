@@ -3,7 +3,7 @@ import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { IntegrationsSettingsComponent, templateBadge } from './integrations-settings.component';
+import { IntegrationsSettingsComponent } from './integrations-settings.component';
 import { FeedIntegration, Integrations, sinceLabel } from '../../services/integrations-api.service';
 import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -63,9 +63,7 @@ describe('Paramètres — intégrations', () => {
     const el = (await create(MANAGER, 'MANAGER', W)).nativeElement as HTMLElement;
     expect(text(el)).toContain('Connecté');
     expect(text(el)).toContain('Numéro •••• 2922 · 12 messages envoyés et 1 échec sur 7 jours · dernier message reçu il y a 2 h');
-    expect(text(el)).toContain('Approuvé par Meta');
-    expect(text(el)).toContain('En attente chez Meta');
-    expect(text(el)).toContain('À créer');
+    expect(text(el)).toContain('1 modèle d’Atlas prêt à partir.');
   });
 
   it('propose à l’administrateur de connecter WhatsApp, sans afficher « Connecté »', async () => {
@@ -76,32 +74,15 @@ describe('Paramètres — intégrations', () => {
     expect(link.textContent!.trim()).toBe('Connecter WhatsApp Business');
   });
 
-  it('prépare le brouillon d’un modèle manquant, puis propose de l’envoyer à Meta', async () => {
-    const fixture = await create(MANAGER, 'ADMIN', W);
-    const el = fixture.nativeElement as HTMLElement;
-    const buttons = Array.from(el.querySelectorAll('.in-templates button')) as HTMLButtonElement[];
-    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Préparer le brouillon : Rappel avant une échéance de signature']);
-    buttons[0].click();
-    const req = http.expectOne('/api/whatsapp/templates/prepare');
-    expect(req.request.body).toEqual({ name: 'closing_condition_reminder' });
-    req.flush([]);
-    const [first, second, third] = MANAGER.whatsapp!.templates;
-    http.expectOne('/api/v1/integrations').flush({
-      ...MANAGER, whatsapp: { ...MANAGER.whatsapp!, templates: [first, second, { ...third, status: 'DRAFT', id: 9 }] },
-    });
-    fixture.detectChanges();
-    expect(el.querySelector('.in-templates button')).toBeNull();
-    expect(el.querySelector('.in-templates a')!.getAttribute('href')).toBe('/pro/workflow-admin/templates/9');
-  });
-
-  it('ne propose pas à un manager de préparer un modèle', async () => {
+  it('résume les modèles et mène à leur page, sans les gérer ici', async () => {
     const el = (await create(MANAGER, 'MANAGER', W)).nativeElement as HTMLElement;
-    expect(el.querySelector('.in-templates button, .in-templates a')).toBeNull();
+    expect(text(el)).toContain('prêt');
+    expect(Array.from(el.querySelectorAll('a.in-link')).map((a) => a.textContent!.trim())).toEqual(['Ouvrir les modèles WhatsApp']);
   });
 
   it('renvoie un manager vers l’administrateur pour les clés', async () => {
     const el = (await create(MANAGER, 'MANAGER', W)).nativeElement as HTMLElement;
-    expect(el.querySelector('a.in-link')).toBeNull();
+    expect(text(el)).not.toContain('Gérer la configuration');
     expect(text(el)).toContain('L’administrateur de l’agence configure la connexion');
   });
 
@@ -221,9 +202,7 @@ describe('Paramètres — intégrations', () => {
     expect(text(el)).toContain('Cette intégration n’existe pas ou ne vous est pas proposée.');
   });
 
-  it('donne un libellé aux statuts de modèle et aux délais', () => {
-    expect(templateBadge('REJECTED').label).toBe('Refusé par Meta');
-    expect(templateBadge('DRAFT').label).toBe('Brouillon');
+  it('donne un libellé aux délais', () => {
     const now = new Date('2026-12-03T12:00:00');
     expect(sinceLabel(null, now)).toBeNull();
     expect(sinceLabel('2026-12-03T11:59:40', now)).toBe('à l’instant');

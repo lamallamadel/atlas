@@ -1,5 +1,7 @@
 .af p { margin: 0; }
 .af [hidden] { display: none; }
+.af-foot { flex: 0 0 auto; display: grid; gap: var(--ds-space-2); padding: 0 var(--ds-space-6) var(--ds-space-3); }
+.af-foot:not(:has(*)) { display: none; }
 .af-hint { font-size: 13px; color: var(--ds-text-muted); }
 .af-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--ds-space-3); align-items: end; }
 .af-client, .af-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); }
