@@ -112,7 +112,7 @@ import { OwnerPropertyDialogComponent } from './owner-property-dialog.component'
                 @if (annonce()?.moderationNote; as note) {
                   <div class="op-note" role="status"><strong>Message d'Atlas :</strong> {{ note }}</div>
                 }
-                @if (blockers().length && annonce()?.status !== 'PUBLISHED') {
+                @if (blockers().length && annonce()?.status !== 'PUBLISHED' && !concluded()) {
                   <div>
                     <p class="op-subtitle">Avant de publier</p>
                     <ul class="op-blockers">
@@ -256,6 +256,10 @@ export class OwnerPropertyComponent implements OnInit, OnDestroy {
   /** Mandat en cours (à signer ou actif) sur la dernière demande. */
   readonly liveMandate = computed(() =>
     this.mandateRequest()?.mandates.find(m => m.status === 'MANDATE_PENDING_SIGNATURE' || m.status === 'MANDATE_ACTIVE') ?? null);
+  /** Vente ou location conclue par le mandat de la dernière demande. */
+  readonly concluded = computed(() =>
+    this.liveMandate() ? null : this.mandateRequest()?.mandates.find(m => m.status === 'MANDATE_COMPLETED') ?? null);
+  readonly rental = computed(() => this.property()?.transactionType === 'RENT');
   readonly verification = computed(() => VERIFICATION_STATUS[this.property()?.verificationStatus ?? 'NONE'] ?? VERIFICATION_STATUS['NONE']);
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -293,6 +297,11 @@ export class OwnerPropertyComponent implements OnInit, OnDestroy {
 
   statusText(): string {
     const a = this.annonce();
+    if (this.concluded() && a?.status !== 'PUBLISHED' && a?.moderationStatus !== 'MOD_PENDING') {
+      return this.rental()
+        ? 'Location conclue : votre annonce n’est plus sur le portail. Publiez-la de nouveau quand le bien sera libre.'
+        : 'Vente conclue : votre annonce n’est plus sur le portail. Publiez-la de nouveau seulement si la vente n’aboutit pas.';
+    }
     if (!a) return 'Rédigez l’annonce et ajoutez 3 photos, puis publiez.';
     if (a.status === 'PUBLISHED') return 'Votre annonce est visible sur le portail. Les contacts arrivent dans votre espace.';
     if (a.moderationStatus === 'MOD_PENDING') return 'Atlas vérifie votre annonce, en général sous 4 heures ouvrées.';
@@ -302,12 +311,15 @@ export class OwnerPropertyComponent implements OnInit, OnDestroy {
   }
 
   requestStatus(r: OwnerRequest) {
+    if (this.concluded()) return { label: this.rental() ? 'Location conclue' : 'Vente conclue', status: 'success' as const };
     return REQUEST_STATUS[r.status] ?? { label: r.status, status: 'neutral' as const };
   }
 
   requestSummary(r: OwnerRequest): string {
     const live = r.mandates.find(m => m.status === 'MANDATE_PENDING_SIGNATURE' || m.status === 'MANDATE_ACTIVE');
     if (live) return `Confié à ${live.agencyName} (${MANDATE_TYPE_LABELS[live.mandateType]?.toLowerCase() ?? live.mandateType}).`;
+    const done = this.concluded();
+    if (done) return `Mandat avec ${done.agencyName} terminé.`;
     const n = r.proposals.length;
     if (r.status !== 'MREQ_OPEN') return n ? `${n} proposition${n > 1 ? 's' : ''} reçue${n > 1 ? 's' : ''}.` : 'Aucune proposition.';
     return n ? `${n} proposition${n > 1 ? 's' : ''} à comparer.` : (r.visibility === 'MREQ_DIRECT' ? `En attente de ${r.targetAgencyName}.` : 'En attente des agences.');

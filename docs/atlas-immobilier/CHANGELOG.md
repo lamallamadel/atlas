@@ -1,3 +1,7 @@
+# Changelog — proprietaire-apres-vente-2026-12-30
+
+- Page du bien, côté propriétaire : après une vente ou une location conclue par un mandat, elle le dit et n'invite plus à republier ni à rédiger l'annonce. Aucune migration.
+
 # Changelog — trois-details-2026-12-30
 
 - Ligne des étapes d'un dossier : une étape sautée se lit « non faite », plus « passée » (`steps[].reached`, lu dans l'historique).
