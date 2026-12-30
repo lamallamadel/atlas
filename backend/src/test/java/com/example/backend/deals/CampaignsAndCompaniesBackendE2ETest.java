@@ -165,6 +165,79 @@ class CampaignsAndCompaniesBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    /**
+     * Canal et objectif d'une campagne (V267). Les autres cas d'une écriture sont déjà tenus : rôle
+     * et autre agence par les tests de cette classe, lecture seule par {@code
+     * BillingBackendE2ETest} (règle commune à toutes les écritures) ; les campagnes n'ont pas de
+     * module à désactiver.
+     */
+    @Test
+    void aCampaign_keepsItsChannelAndItsGoal() throws Exception {
+        String full =
+                "{\"name\":\"Portes ouvertes Malabata\",\"channel\":\"EVENT\","
+                        + "\"goalMetric\":\"LEADS\",\"goalTarget\":40}";
+        long campaign =
+                id(
+                        manager(post("/api/v1/campaigns"), full)
+                                .andExpect(jsonPath("$.channel").value("EVENT"))
+                                .andExpect(jsonPath("$.goalMetric").value("LEADS"))
+                                .andExpect(jsonPath("$.goalTarget").value(40)));
+        // Relu par un agent, sur la fiche et dans la liste.
+        agent(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.channel").value("EVENT"))
+                .andExpect(jsonPath("$.goalMetric").value("LEADS"))
+                .andExpect(jsonPath("$.goalTarget").value(40));
+        agent(get("/api/v1/campaigns").param("q", "malabata"), null)
+                .andExpect(jsonPath("$.content[0].channel").value("EVENT"))
+                .andExpect(jsonPath("$.content[0].goalTarget").value(40));
+
+        // Un canal inconnu, un objectif à moitié rempli ou nul : refusés, rien n'est écrit.
+        for (String wrong :
+                new String[] {
+                    "\"channel\":\"FAX\"",
+                    "\"goalMetric\":\"OPENED\",\"goalTarget\":5",
+                    "\"goalMetric\":\"WON\"",
+                    "\"goalTarget\":5",
+                    "\"goalMetric\":\"WON\",\"goalTarget\":0"
+                }) {
+            manager(put("/api/v1/campaigns/" + campaign), "{\"name\":\"Autre nom\"," + wrong + "}")
+                    .andExpect(status().isBadRequest());
+            manager(post("/api/v1/campaigns"), "{\"name\":\"Refusée\"," + wrong + "}")
+                    .andExpect(status().isBadRequest());
+        }
+        agent(put("/api/v1/campaigns/" + campaign), full.replace("EVENT", "WEB"))
+                .andExpect(status().isForbidden());
+        manager(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.name").value("Portes ouvertes Malabata"))
+                .andExpect(jsonPath("$.channel").value("EVENT"))
+                .andExpect(jsonPath("$.goalMetric").value("LEADS"))
+                .andExpect(jsonPath("$.goalTarget").value(40));
+        manager(get("/api/v1/campaigns").param("q", "Refusée"), null)
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        // L'enregistrement remplace tout : changer l'objectif, puis le retirer avec le canal.
+        manager(
+                        put("/api/v1/campaigns/" + campaign),
+                        "{\"name\":\"Portes ouvertes Malabata\",\"channel\":\"SOCIAL_MEDIA\","
+                                + "\"goalMetric\":\"WON\",\"goalTarget\":6}")
+                .andExpect(status().isOk());
+        manager(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.channel").value("SOCIAL_MEDIA"))
+                .andExpect(jsonPath("$.goalMetric").value("WON"))
+                .andExpect(jsonPath("$.goalTarget").value(6));
+        manager(put("/api/v1/campaigns/" + campaign), "{\"name\":\"Portes ouvertes Malabata\"}")
+                .andExpect(status().isOk());
+        manager(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.channel").isEmpty())
+                .andExpect(jsonPath("$.goalMetric").isEmpty())
+                .andExpect(jsonPath("$.goalTarget").isEmpty());
+
+        // Une campagne créée comme avant, sans canal ni objectif, reste acceptée.
+        manager(get("/api/v1/campaigns/" + campaign()), null)
+                .andExpect(jsonPath("$.channel").isEmpty())
+                .andExpect(jsonPath("$.goalMetric").isEmpty());
+    }
+
     @Test
     void aCompany_groupsItsContacts_andItsIceIsUnique() throws Exception {
         long company =

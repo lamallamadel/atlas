@@ -2,14 +2,17 @@ package com.example.backend.deals;
 
 import com.example.backend.deals.PeopleService.ContactView;
 import com.example.backend.deals.PeopleService.PageView;
+import com.example.backend.people.CampaignChannel;
 import com.example.backend.people.CampaignContactEntity;
 import com.example.backend.people.CampaignContactRepository;
 import com.example.backend.people.CampaignEntity;
+import com.example.backend.people.CampaignGoalMetric;
 import com.example.backend.people.CampaignRepository;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.security.AccessPolicy;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
@@ -32,14 +35,27 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CampaignService {
 
+    /**
+     * @param channel canal par lequel la campagne est menée, facultatif
+     * @param goalMetric chiffre visé par l'objectif ; va avec {@code goalTarget}, ou reste vide
+     * @param goalTarget nombre à atteindre, à partir de 1
+     */
     public record CampaignRequest(
-            @NotBlank @Size(max = 255) String name, LocalDate startsOn, LocalDate endsOn) {}
+            @NotBlank @Size(max = 255) String name,
+            LocalDate startsOn,
+            LocalDate endsOn,
+            CampaignChannel channel,
+            CampaignGoalMetric goalMetric,
+            @Min(1) Integer goalTarget) {}
 
     public record CampaignView(
             Long id,
             String name,
             LocalDate startsOn,
             LocalDate endsOn,
+            CampaignChannel channel,
+            CampaignGoalMetric goalMetric,
+            Integer goalTarget,
             long leads,
             long qualified,
             long won) {}
@@ -133,9 +149,17 @@ public class CampaignService {
                 && request.endsOn().isBefore(request.startsOn())) {
             throw new IllegalArgumentException("La fin précède le début de la campagne.");
         }
+        if (request.goalMetric() == null && request.goalTarget() != null) {
+            throw new IllegalArgumentException("Choisissez le chiffre visé par l'objectif.");
+        }
+        if (request.goalMetric() != null && request.goalTarget() == null) {
+            throw new IllegalArgumentException("Indiquez le nombre à atteindre, à partir de 1.");
+        }
         c.setName(request.name().strip());
         c.setStartsOn(request.startsOn());
         c.setEndsOn(request.endsOn());
+        c.setChannel(request.channel());
+        c.setGoal(request.goalMetric(), request.goalTarget());
         return views(List.of(campaigns.saveAndFlush(c))).get(0);
     }
 
@@ -162,6 +186,9 @@ public class CampaignService {
                                     c.getName(),
                                     c.getStartsOn(),
                                     c.getEndsOn(),
+                                    c.getChannel(),
+                                    c.getGoalMetric(),
+                                    c.getGoalTarget(),
                                     f == null ? 0 : f.getLeads(),
                                     f == null ? 0 : f.getQualified(),
                                     f == null ? 0 : f.getWon());

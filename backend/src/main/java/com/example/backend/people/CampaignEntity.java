@@ -4,6 +4,8 @@ import com.example.backend.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -32,6 +34,21 @@ public class CampaignEntity extends BaseEntity {
     @Column(name = "ends_on")
     private LocalDate endsOn;
 
+    /** Canal par lequel la campagne est menée ; vide pour une campagne d'avant V267. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "channel", length = 32)
+    private CampaignChannel channel;
+
+    /**
+     * Objectif : le chiffre visé et le nombre à atteindre, tous deux renseignés ou tous deux vides.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "goal_metric", length = 16)
+    private CampaignGoalMetric goalMetric;
+
+    @Column(name = "goal_target")
+    private Integer goalTarget;
+
     public Long getId() {
         return id;
     }
@@ -58,5 +75,27 @@ public class CampaignEntity extends BaseEntity {
 
     public void setEndsOn(LocalDate endsOn) {
         this.endsOn = endsOn;
+    }
+
+    public CampaignChannel getChannel() {
+        return channel;
+    }
+
+    public void setChannel(CampaignChannel channel) {
+        this.channel = channel;
+    }
+
+    public CampaignGoalMetric getGoalMetric() {
+        return goalMetric;
+    }
+
+    public Integer getGoalTarget() {
+        return goalTarget;
+    }
+
+    /** Pose l'objectif, ou le retire quand les deux valeurs sont vides. */
+    public void setGoal(CampaignGoalMetric metric, Integer target) {
+        this.goalMetric = metric;
+        this.goalTarget = target;
     }
 }

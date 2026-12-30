@@ -52,7 +52,7 @@ Lecture approchée : une colonne ajoutée par une instruction inhabituelle peut 
 | `billing_party` | V211 | — | oui | id, org_id, kind, legal_name, address_line, city, country, ice, tax_id, rc_number, rc_court, email, phone, created_at, updated_at, created_by, updated_by |
 | `calendar_busy_block` | V186 | V208, V240 | oui | id, org_id, user_id, start_at, end_at, created_at, updated_at, created_by, updated_by, integration_connection_id |
 | `calendar_event_link` | V186 | V208, V240, V260 | oui | id, org_id, appointment_id, meeting_id, external_id, content_hash, created_at, updated_at, created_by, updated_by, integration_connection_id |
-| `campaign` | V225 | — | oui | id, org_id, name, starts_on, ends_on, created_at, updated_at, created_by, updated_by |
+| `campaign` | V225 | V267 | oui | id, org_id, name, starts_on, ends_on, created_at, updated_at, created_by, updated_by, channel, goal_metric, goal_target |
 | `campaign_contact` | V225 | — | oui | id, org_id, campaign_id, contact_id, created_at, updated_at, created_by, updated_by |
 | `client_appointment_request` | V115 | V181 | oui | id, org_id, dossier_id, proposed_start_time, proposed_end_time, preferred_location, notes, status, agent_response, appointment_id, responded_at, responded_by, created_at, task_id |
 | `client_auth_token` | V115 | V181, V227, V229, V236 | oui | id, token, org_id, dossier_id, expires_at, used_at, created_at, revoked_at, last_used_at, channel, created_by, token_encrypted, contact_id, co_holder |
