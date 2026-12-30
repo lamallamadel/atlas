@@ -1,7 +1,7 @@
 import { agenceNeuve, choisir, connecter, expect, sansViolationAxe, test } from './support';
 
 /**
- * Parcours 8 — Admin d'une agence neuve (hors démo) : essai → offre annuelle Essentiel + 1 utilisateur
+ * Parcours 8 — Admin d'une agence neuve (hors démo) : essai → offre annuelle Essentiel pour 2 utilisateurs
  * → facture à régler par virement (RIB affiché) → l'équipe Atlas marque le virement reçu →
  * l'agence est active jusqu'à la fin de la période facturée.
  */
@@ -15,13 +15,14 @@ test('admin : essai → offre → virement → paiement marqué par la plateform
   await sansViolationAxe(page, 'main');
 
   await choisir(abonnement, 'Durée de l’abonnement', 'Annuel −20 %');
-  await choisir(abonnement, 'Palier', 'Essentiel', false);
-  await abonnement.getByRole('button', { name: 'Un utilisateur de plus' }).click();
-  await expect(abonnement.getByRole('spinbutton', { name: 'Utilisateurs en plus' })).toHaveValue('1');
-  // (690 × 12 + 99 × 12) × 0,8 = 7 574,40 HT ; prix fondateur −50 % → 3 787,20 ; TVA 20 % → 4 544,64 TTC
+  await choisir(abonnement, 'Niveau', 'Essentiel', false);
+  const utilisateurs = abonnement.getByRole('spinbutton', { name: 'Nombre d’utilisateurs' });
+  await utilisateurs.fill('2');
+  await expect(utilisateurs).toHaveValue('2');
+  // Grille par utilisateur : 95 × 12 × 2 = 2 280 HT ; prix fondateur −50 % → 1 140 ; TVA 20 % → 1 368 TTC
   await expect(abonnement).toContainText('Prix fondateur −50 %');
-  await expect(abonnement).toContainText('3 787,20 MAD');
-  await expect(abonnement).toContainText('4 544,64 MAD TTC');
+  await expect(abonnement).toContainText('1 140 MAD');
+  await expect(abonnement).toContainText('1 368 MAD TTC');
   await abonnement.getByRole('button', { name: 'Recevoir la facture' }).click();
 
   const facture = abonnement.getByRole('heading', { name: /^Facture ATL-\d{4}-\d{5} à régler$/ });
@@ -32,9 +33,9 @@ test('admin : essai → offre → virement → paiement marqué par la plateform
     .toContainText('À payer');
 
   const avant = await api.get('/api/v1/billing/subscription');
-  expect(avant).toMatchObject({ state: 'TRIAL', plan: 'ESSENTIEL', period: 'ANNUAL', method: 'TRANSFER', extraUsers: 1, seats: 4 });
+  expect(avant).toMatchObject({ state: 'TRIAL', plan: 'ESSENTIEL', period: 'ANNUAL', method: 'TRANSFER', seats: 2 });
   const ouverte = (await api.get('/api/v1/billing/invoices')).find((f: any) => f.number === numero);
-  expect(ouverte).toMatchObject({ status: 'OPEN', amountTtcCents: 454464, method: 'TRANSFER' });
+  expect(ouverte).toMatchObject({ status: 'OPEN', amountTtcCents: 136800, method: 'TRANSFER' });
 
   // L'agence ne peut pas se déclarer payée elle-même.
   expect((await api.raw('POST', `/api/v1/admin/billing/invoices/${ouverte.id}/paid`, {})).status()).toBe(403);

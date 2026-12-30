@@ -30,9 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Back-office du parrainage (SF-14, super-administrateur) : attributions, partenaires,
- * récompenses et versements. Aucun argent ne part d'ici : un versement est préparé, puis marqué
- * payé une fois le virement fait à la main, avec sa référence.
+ * Back-office du parrainage (SF-14, super-administrateur) : attributions, partenaires, récompenses
+ * et versements. Aucun argent ne part d'ici : un versement est préparé, puis marqué payé une fois
+ * le virement fait à la main, avec sa référence.
  */
 @Service
 public class ReferralAdminService {
@@ -291,7 +291,8 @@ public class ReferralAdminService {
                 d.source() == null ? Referral.AttributionSource.DECLARATION : d.source();
         if (source != Referral.AttributionSource.DECLARATION
                 && source != Referral.AttributionSource.RECLAMATION) {
-            throw bad("SOURCE_INVALID: une saisie manuelle est une déclaration ou une réclamation.");
+            throw bad(
+                    "SOURCE_INVALID: une saisie manuelle est une déclaration ou une réclamation.");
         }
         String proof = ReferralService.trim(d.proof(), 2000);
         if (proof == null) {
@@ -468,20 +469,25 @@ public class ReferralAdminService {
                             .map(AgencySubscriptionEntity::getPlan);
             r.setType(Referral.RewardType.AVOIR);
             r.setPlan(plan.map(Plan::name).orElse(null));
-            r.setAmountHtCents(plan.map(Plan::monthlyCents).orElse(0L));
+            r.setAmountHtCents(
+                    Optional.ofNullable(partner.getOrgId())
+                            .flatMap(subscriptions::findByOrgId)
+                            .filter(sub -> sub.getPlan() != null)
+                            .map(ReferralAdminService::monthHtCents)
+                            .orElse(0L));
         } else {
-            Plan plan =
+            AgencySubscriptionEntity referred =
                     Optional.ofNullable(a.getReferredOrgId())
                             .flatMap(subscriptions::findByOrgId)
-                            .map(AgencySubscriptionEntity::getPlan)
+                            .filter(sub -> sub.getPlan() != null)
                             .orElseThrow(
                                     () ->
                                             conflict(
                                                     "NO_PLAN: l'agence filleule n'a pas d'offre"
                                                             + " payée."));
             r.setType(Referral.RewardType.PRIME);
-            r.setPlan(plan.name());
-            r.setAmountHtCents(plan.monthlyCents());
+            r.setPlan(referred.getPlan().name());
+            r.setAmountHtCents(monthHtCents(referred));
         }
         rewards.save(r);
         a.setValidatedBy(actor);
@@ -586,7 +592,8 @@ public class ReferralAdminService {
             throw bad("FIELDS_REQUIRED: raison sociale et statut sont obligatoires.");
         }
         if (c.legalStatus() == Referral.LegalStatus.PARTICULIER) {
-            throw bad("STATUS_NOT_ACCEPTED: un particulier sans statut ne peut pas être partenaire.");
+            throw bad(
+                    "STATUS_NOT_ACCEPTED: un particulier sans statut ne peut pas être partenaire.");
         }
         ReferralPartnerEntity p = new ReferralPartnerEntity();
         p.setType(Referral.PartnerType.PARTENAIRE);
@@ -629,13 +636,15 @@ public class ReferralAdminService {
         boolean client = p.getType() == Referral.PartnerType.CLIENT;
         boolean allowed =
                 switch (to) {
-                    case ACTIF -> !client && from == Referral.PartnerStatus.CANDIDAT
-                            || from == Referral.PartnerStatus.SUSPENDU;
+                    case ACTIF ->
+                            !client && from == Referral.PartnerStatus.CANDIDAT
+                                    || from == Referral.PartnerStatus.SUSPENDU;
                     case REFUSE -> !client && from == Referral.PartnerStatus.CANDIDAT;
                     case SUSPENDU -> from == Referral.PartnerStatus.ACTIF;
-                    case CLOS -> !client
-                            && (from == Referral.PartnerStatus.ACTIF
-                                    || from == Referral.PartnerStatus.SUSPENDU);
+                    case CLOS ->
+                            !client
+                                    && (from == Referral.PartnerStatus.ACTIF
+                                            || from == Referral.PartnerStatus.SUSPENDU);
                     case CANDIDAT -> false;
                 };
         if (!allowed) {
@@ -716,8 +725,7 @@ public class ReferralAdminService {
                                 rewardRow(
                                         r,
                                         names.computeIfAbsent(
-                                                r.getPartnerId(),
-                                                attributionService::partnerName)))
+                                                r.getPartnerId(), attributionService::partnerName)))
                 .toList();
     }
 
@@ -740,8 +748,8 @@ public class ReferralAdminService {
     }
 
     /**
-     * Reprise d'une récompense (résiliation ou remboursement dans les {@code clawback-days}
-     * jours). Une prime déjà versée est déduite du prochain versement.
+     * Reprise d'une récompense (résiliation ou remboursement dans les {@code clawback-days} jours).
+     * Une prime déjà versée est déduite du prochain versement.
      */
     @Transactional
     public RewardRow reclaim(Long id, ReasonRequest body) {
@@ -768,7 +776,8 @@ public class ReferralAdminService {
                             + " plus être repris.");
         }
         if (r.getAcquiredAt() != null
-                && r.getAcquiredAt().isBefore(LocalDateTime.now().minusDays(settings.clawbackDays()))) {
+                && r.getAcquiredAt()
+                        .isBefore(LocalDateTime.now().minusDays(settings.clawbackDays()))) {
             throw conflict(
                     "CLAWBACK_TOO_LATE: la récompense est acquise depuis plus de "
                             + settings.clawbackDays()
@@ -911,9 +920,9 @@ public class ReferralAdminService {
     }
 
     /**
-     * Versement préparé passé sous le seuil après une reprise : il est supprimé et ses primes
-     * (et déductions) libérées, pour être reprises au prochain trimestre préparé ; la ligne
-     * unique (partenaire, trimestre) ne bloque plus une nouvelle préparation.
+     * Versement préparé passé sous le seuil après une reprise : il est supprimé et ses primes (et
+     * déductions) libérées, pour être reprises au prochain trimestre préparé ; la ligne unique
+     * (partenaire, trimestre) ne bloque plus une nouvelle préparation.
      */
     private void dissolve(ReferralPayoutEntity payout) {
         for (ReferralRewardEntity other : rewards.findByPayoutId(payout.getId())) {
@@ -934,7 +943,9 @@ public class ReferralAdminService {
         List<ReferralPayoutEntity> list =
                 quarter == null || quarter.isBlank()
                         ? payouts.findAll().stream()
-                                .sorted(Comparator.comparing(ReferralPayoutEntity::getId).reversed())
+                                .sorted(
+                                        Comparator.comparing(ReferralPayoutEntity::getId)
+                                                .reversed())
                                 .toList()
                         : payouts.findByQuarterOrderByIdAsc(normalizeQuarter(quarter));
         return list.stream().map(this::payoutRow).toList();
@@ -1054,7 +1065,8 @@ public class ReferralAdminService {
                                                 "PAYOUT_NOT_FOUND: versement introuvable."));
         String reference = body == null ? null : ReferralService.trim(body.reference(), 100);
         if (reference == null || body.paidOn() == null) {
-            throw bad("FIELDS_REQUIRED: référence de la facture du partenaire et date du virement.");
+            throw bad(
+                    "FIELDS_REQUIRED: référence de la facture du partenaire et date du virement.");
         }
         if (p.getStatus() != Referral.PayoutStatus.PREPARE) {
             throw conflict("ALREADY_PAID: ce versement est déjà marqué payé.");
@@ -1142,5 +1154,10 @@ public class ReferralAdminService {
 
     private static ResponseStatusException conflict(String message) {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    }
+
+    /** Un mois de l'abonnement au prix public : prix par utilisateur × utilisateurs payés. */
+    static long monthHtCents(AgencySubscriptionEntity s) {
+        return s.getPlan().seatMonthlyCents() * Math.max(1, s.getSeats());
     }
 }

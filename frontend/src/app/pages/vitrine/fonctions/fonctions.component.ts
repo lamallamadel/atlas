@@ -36,7 +36,7 @@ export class FonctionsComponent {
   constructor() {
     vitrinePageMeta(() => ({
       title: 'Fonctions',
-      description: 'Toutes les fonctions d’Atlas Immobilier, incluses dans chaque offre : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données.',
+      description: 'Les fonctions d’Atlas Immobilier : dossiers et relances, WhatsApp, bourse aux mandats, équipe, pilotage et export des données, avec leur niveau sur la page Tarifs.',
     }));
   }
 

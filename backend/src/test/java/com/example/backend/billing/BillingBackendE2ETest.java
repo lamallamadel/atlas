@@ -45,12 +45,15 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private StripeClient stripeClient;
     @Autowired private SubscriptionService service;
     @Autowired private BillingSettings billingSettings;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate founderCounter;
 
     private HttpServer stripe;
     private final List<String> stripeRequests = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() throws Exception {
+        // Places du prix fondateur : toutes libres au début de chaque test.
+        founderCounter.update("UPDATE founder_offer SET granted = 0 WHERE id = 1");
         OrganizationEntity o = new OrganizationEntity();
         o.setOrgId(ORG);
         o.setOrgType(OrganizationEntity.TYPE_AGENCY);
@@ -130,11 +133,13 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.state").value("TRIAL"))
                 .andExpect(jsonPath("$.plan").doesNotExist())
                 .andExpect(jsonPath("$.plans[0].plan").value("ESSENTIEL"))
-                .andExpect(jsonPath("$.plans[0].monthlyHtCents").value(69000))
-                .andExpect(jsonPath("$.plans[0].annualMonthlyHtCents").value(55200))
-                .andExpect(jsonPath("$.plans[1].includedUsers").value(10))
-                .andExpect(jsonPath("$.plans[2].monthlyHtCents").value(249000))
-                .andExpect(jsonPath("$.extraUserMonthlyHtCents").value(9900))
+                .andExpect(jsonPath("$.plans[0].seatMonthlyHtCents").value(11900))
+                .andExpect(jsonPath("$.plans[0].seatAnnualMonthlyHtCents").value(9500))
+                .andExpect(jsonPath("$.plans[0].limits.messagesPerSeat").value(50))
+                .andExpect(jsonPath("$.plans[2].plan").value("PREMIUM"))
+                .andExpect(jsonPath("$.plans[2].seatMonthlyHtCents").value(24900))
+                .andExpect(jsonPath("$.plans[3].seatMonthlyHtCents").value(29900))
+                .andExpect(jsonPath("$.plans.length()").value(4))
                 .andExpect(jsonPath("$.cardAvailable").value(true))
                 .andExpect(jsonPath("$.transferAvailable").value(true))
                 .andExpect(jsonPath("$.canManage").value(true));
@@ -164,20 +169,21 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         json(
                         post("/api/v1/billing/subscription"),
                         "ADMIN",
-                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"extraUsers\":2,\"method\":\"TRANSFER\"}")
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":12,\"method\":\"TRANSFER\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.checkoutUrl").doesNotExist())
                 .andExpect(jsonPath("$.view.plan").value("AGENCE"))
                 .andExpect(jsonPath("$.view.seats").value(12))
                 .andExpect(jsonPath("$.view.state").value("TRIAL"))
-                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(178_560))
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(272_160))
                 .andExpect(jsonPath("$.view.transfer.rib").value("000 000 0000000000000000 00"));
 
         AgencyInvoiceEntity invoice = invoices.findByOrgIdAndStatus(ORG, InvoiceStatus.OPEN).get(0);
         assertThat(invoice.getNumber()).matches("ATL-\\d{4}-\\d{5}");
         assertThat(invoice.getPeriodStart()).isEqualTo(sub().getTrialEndsAt());
         assertThat(invoice.getDueAt()).isEqualTo(sub().getTrialEndsAt());
-        assertThat(invoice.getAmountHtCents()).isEqualTo(148_800);
+        assertThat(invoice.getAmountHtCents()).isEqualTo(226_800); // 12 × 189 MAD
+        assertThat(invoice.getSeats()).isEqualTo(12);
         assertThat(invoice.getCustomerIce()).isEqualTo("001234567000089");
         // Offre fondateur fermée : prix public, pas de prix fondateur posé.
         assertThat(sub().getFounderUntil()).isNull();
@@ -193,11 +199,12 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                 .contains("Facture " + invoice.getNumber())
                 .contains("Atlas Test SARL")
                 .contains("001234567000089")
-                .contains("Utilisateur supplémentaire")
-                .contains("1 488,00 MAD")
-                .contains("297,60 MAD")
-                .contains("1 785,60 MAD")
-                .contains("mille sept cent quatre-vingt-cinq dirhams et soixante centimes")
+                .contains("Abonnement Atlas Agence, par utilisateur, 1 mois")
+                .contains("189,00 MAD")
+                .contains("2 268,00 MAD")
+                .contains("453,60 MAD")
+                .contains("2 721,60 MAD")
+                .contains("deux mille sept cent vingt et un dirhams et soixante centimes")
                 .contains("000 000 0000000000000000 00")
                 .contains("Motif du virement");
         // Une autre agence ne lit pas la facture.
@@ -232,6 +239,50 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void theFounderPriceIsReservedToTheFirstTwentyAgencies() throws Exception {
+        billingSettings.setFounderOfferOpen(true);
+        founderCounter.update("UPDATE founder_offer SET granted = 19 WHERE id = 1");
+        as(get("/api/v1/billing/subscription"), "ADMIN")
+                .andExpect(jsonPath("$.founderOfferOpen").value(true))
+                .andExpect(jsonPath("$.founderPlacesLeft").value(1));
+
+        // La 20e agence a la dernière place.
+        json(
+                        post("/api/v1/billing/subscription"),
+                        "ADMIN",
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":12,\"method\":\"TRANSFER\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(136_080))
+                .andExpect(jsonPath("$.view.founderPlacesLeft").value(0));
+        assertThat(sub().getFounderUntil()).isNotNull();
+        assertThat(
+                        founderCounter.queryForObject(
+                                "SELECT granted FROM founder_offer WHERE id = 1", Integer.class))
+                .isEqualTo(20);
+
+        // Une autre agence, une fois les 20 places prises : prix public.
+        AgencySubscriptionEntity s = sub();
+        s.setFounderUntil(null);
+        s.setPlan(null);
+        subscriptions.saveAndFlush(s);
+        invoices.findByOrgIdAndStatus(ORG, InvoiceStatus.OPEN)
+                .forEach(
+                        i -> {
+                            i.setStatus(InvoiceStatus.VOID);
+                            invoices.saveAndFlush(i);
+                        });
+        as(get("/api/v1/billing/subscription"), "ADMIN")
+                .andExpect(jsonPath("$.founderOfferOpen").value(false));
+        json(
+                        post("/api/v1/billing/subscription"),
+                        "ADMIN",
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":12,\"method\":\"TRANSFER\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(272_160));
+        assertThat(sub().getFounderUntil()).isNull();
+    }
+
+    @Test
     void theFounderPriceHalvesTheFirstTwelveMonthsByTransferAndByCard() throws Exception {
         billingSettings.setFounderOfferOpen(true);
         as(get("/api/v1/billing/subscription"), "ADMIN")
@@ -243,14 +294,14 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         json(
                         post("/api/v1/billing/subscription"),
                         "ADMIN",
-                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"extraUsers\":2,\"method\":\"TRANSFER\"}")
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":12,\"method\":\"TRANSFER\"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(89_280))
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(136_080))
                 .andExpect(jsonPath("$.view.founderOfferOpen").value(false))
                 .andExpect(jsonPath("$.view.founderUntil").exists());
         assertThat(sub().getFounderUntil()).isEqualTo(sub().getTrialEndsAt().plusMonths(12));
         AgencyInvoiceEntity invoice = invoices.findByOrgIdAndStatus(ORG, InvoiceStatus.OPEN).get(0);
-        assertThat(invoice.getAmountHtCents()).isEqualTo(74_400);
+        assertThat(invoice.getAmountHtCents()).isEqualTo(113_400); // 12 × 189 ÷ 2
         String html =
                 as(get("/api/v1/billing/invoices/" + invoice.getId()), "ADMIN")
                         .andReturn()
@@ -262,7 +313,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         json(
                         post("/api/v1/billing/subscription"),
                         "ADMIN",
-                        "{\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"method\":\"CARD\"}")
+                        "{\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"seats\":10,\"method\":\"CARD\"}")
                 .andExpect(status().isOk());
         assertThat(stripeRequests.stream().filter(r -> r.startsWith("/v1/coupons")).findFirst())
                 .hasValueSatisfying(
@@ -278,7 +329,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                 .hasValueSatisfying(
                         r ->
                                 assertThat(r)
-                                        .contains("line_items[0][price_data][unit_amount]=298800")
+                                        .contains("line_items[0][price_data][unit_amount]=358800")
                                         .contains("discounts[0][coupon]=co_fondateur1"));
 
         // Après les 12 mois : prix public, et le prix fondateur n'est pas reposé.
@@ -288,9 +339,9 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         json(
                         post("/api/v1/billing/subscription"),
                         "ADMIN",
-                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"extraUsers\":2,\"method\":\"TRANSFER\"}")
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":12,\"method\":\"TRANSFER\"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(178_560));
+                .andExpect(jsonPath("$.view.openInvoice.amountTtcCents").value(272_160));
         assertThat(sub().getFounderUntil()).isBefore(LocalDateTime.now());
     }
 
@@ -320,7 +371,8 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.view.state").value("READ_ONLY"));
         AgencyInvoiceEntity invoice = invoices.findByOrgIdAndStatus(ORG, InvoiceStatus.OPEN).get(0);
-        assertThat(invoice.getAmountHtCents()).isEqualTo(662_400);
+        // Sans nombre d'utilisateurs : les membres actifs, ici un seul (95 MAD × 12).
+        assertThat(invoice.getAmountHtCents()).isEqualTo(114_000);
         assertThat(invoice.getPeriodEnd()).isEqualTo(invoice.getPeriodStart().plusMonths(12));
         platform(
                         post("/api/v1/admin/billing/invoices/" + invoice.getId() + "/paid")
@@ -388,7 +440,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                 json(
                                 post("/api/v1/billing/subscription"),
                                 "ADMIN",
-                                "{\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"method\":\"CARD\"}")
+                                "{\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"seats\":10,\"method\":\"CARD\"}")
                         .andExpect(status().isOk())
                         .andExpect(
                                 jsonPath("$.checkoutUrl")
@@ -406,7 +458,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                 .contains("mode=subscription")
                 .contains("customer=cus_test1")
                 .contains("line_items[0][price_data][currency]=mad")
-                .contains("line_items[0][price_data][unit_amount]=298800")
+                .contains("line_items[0][price_data][unit_amount]=358800")
                 .contains("line_items[0][price_data][recurring][interval]=month")
                 .contains("subscription_data[trial_end]=")
                 .contains("metadata[org_id]=" + ORG)
@@ -421,7 +473,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
                                 + "\",\"customer\":\"cus_test1\",\"subscription\":\"sub_test1\","
                                 + "\"metadata\":{\"org_id\":\""
                                 + ORG
-                                + "\",\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"extra_users\":\"0\"}}}}")
+                                + "\",\"plan\":\"RESEAU\",\"period\":\"MONTHLY\",\"seats\":\"10\"}}}}")
                 .andExpect(status().isOk());
         assertThat(sub().getPlan()).isEqualTo(Plan.RESEAU);
         assertThat(sub().getPaymentMethod()).isEqualTo(PaymentMethod.CARD);
@@ -431,7 +483,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         long end = start + 30L * 86400;
         String paid =
                 "{\"type\":\"invoice.paid\",\"data\":{\"object\":{\"id\":\"in_test1\",\"subscription\":\"sub_test1\","
-                        + "\"amount_paid\":298800,\"lines\":{\"data\":[{\"period\":{\"start\":"
+                        + "\"amount_paid\":358800,\"lines\":{\"data\":[{\"period\":{\"start\":"
                         + start
                         + ",\"end\":"
                         + end
@@ -441,7 +493,7 @@ class BillingBackendE2ETest extends BaseBackendE2ETest {
         List<AgencyInvoiceEntity> paidInvoices =
                 invoices.findByOrgIdAndStatus(ORG, InvoiceStatus.PAID);
         assertThat(paidInvoices).hasSize(1);
-        assertThat(paidInvoices.get(0).getAmountTtcCents()).isEqualTo(298_800);
+        assertThat(paidInvoices.get(0).getAmountTtcCents()).isEqualTo(358_800);
         assertThat(sub().getPaidUntil())
                 .isEqualTo(
                         LocalDateTime.ofInstant(

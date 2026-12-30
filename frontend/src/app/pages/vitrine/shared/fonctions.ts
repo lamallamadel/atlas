@@ -6,7 +6,9 @@ import { CaptureKey } from './captures';
  * les deux pages.
  *
  * Règle : uniquement des fonctions présentes dans le code et qui ne dépendent pas des services d'IA
- * (brain). Toutes sont incluses dans chaque palier ; seules les limites changent.
+ * (brain). Depuis la grille par utilisateur du 2026-12-29, chaque ligne a un niveau minimal : la
+ * page Tarifs le donne (`TarifsComponent.ROW_LEVEL`, même répartition que `PlanFeatures` côté
+ * serveur) ; une ligne absente de cette table est dans tous les niveaux.
  * Laissés de côté tant qu'ils ne sont pas vérifiés : darija et photos, plafond d'annonces, doublons,
  * rapprochement acheteurs-biens, score. Revue du 2026-12-23 (SFD et master) : les suggestions
  * d'action sont retirées (mode « mesuré, non affiché » par défaut, NextActionService) ; Atlas IA, MCP,
@@ -43,7 +45,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     id: 'dossiers',
     title: 'Contacts et dossiers',
     intro: 'Chaque demande devient un dossier qui avance d’étape en étape, avec ses relances et ses visites.',
-    rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads et des annonces depuis Excel ou CSV', 'Fiche dossier : projet du client, échanges et biens qui lui correspondent', 'Appels notés dans le dossier, et appels avec le numéro de l’agence'],
+    rows: ['Dossiers clients, pipeline et fil d’activité', 'Recherche, tâches et relances', 'Agenda, rendez-vous et export vers votre agenda', 'Réservation de visites en ligne', 'Accusé de réception automatique des contacts', 'Import des leads et des annonces depuis Excel ou CSV', 'Fiche dossier : projet du client, échanges et biens qui lui correspondent', 'Appels notés dans le dossier', 'Appels avec le numéro de l’agence'],
     capture: 'pipeline',
     help: [
       { label: 'Suivre un dossier, du premier contact à la signature', route: '/biz/aide/suivre-un-dossier' },

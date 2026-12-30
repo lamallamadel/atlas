@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
+import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, DsToastService } from '../../design-system';
 import type { DsBadgeStatus } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import {
@@ -38,18 +38,30 @@ const INVOICE_BADGES: Record<InvoiceRow['status'], Badge> = {
   VOID: { status: 'neutral', label: 'Annulée' },
 };
 
-const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', RESEAU: 'Réseau' };
+const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', PREMIUM: 'Premium', RESEAU: 'Réseau' };
+
+/** Garde contre une faute de frappe (serveur : `Plan.MAX_SEATS`) ; aucun plafond n'est décidé. */
+export const MAX_SEATS = 999;
+
+/** Ce qui distingue un niveau, en une ligne (grille du 2026-12-29). */
+export const PLAN_SUMMARIES: Record<PlanCode, string> = {
+  ESSENTIEL: 'CRM, annonces, WhatsApp, bourse aux mandats, signature et IA rapide',
+  AGENCE: 'En plus : photos lues par l’IA, espace client, logo et couleurs, gagnés et perdus, API',
+  PREMIUM: 'En plus : IA avancée, domaine propre, parcours par agent, programmes neufs',
+  RESEAU: 'En plus : plusieurs agences, visio d’équipe, applications privées, journal d’audit',
+};
 
 /**
- * Paramètres → Agence → Abonnement (lot 5) : état de l'essai ou de l'abonnement, choix du palier
- * (Essentiel, Agence, Réseau), au mois ou à l'année, utilisateurs en plus, paiement par carte
- * (Stripe) ou par virement, factures. L'administrateur choisit ; les managers consultent.
+ * Paramètres → Agence → Abonnement (lot 5) : état de l'essai ou de l'abonnement, choix du niveau
+ * (Essentiel, Agence, Premium, Réseau, grille par utilisateur du 2026-12-29) et du nombre
+ * d'utilisateurs, au mois ou à l'année, paiement par carte (Stripe) ou par virement, factures.
+ * L'administrateur choisit ; les managers consultent.
  */
 @Component({
   selector: 'app-subscription-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, DsSkeletonComponent],
+  imports: [FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent],
   template: `
     @if (loading()) {
       <ds-card [pad]="true" elevation="xs"><ds-skeleton variant="text" width="60%"></ds-skeleton><ds-skeleton variant="text" width="40%"></ds-skeleton></ds-card>
@@ -84,7 +96,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
           @if (detail(); as d) { <p class="sb-muted">{{ d }}</p> }
           <dl class="sb-facts">
             @if (v.plan) {
-              <div><dt>Palier</dt><dd>{{ planLabel(v.plan) }} · {{ v.period === 'ANNUAL' ? 'annuel' : 'mensuel' }}</dd></div>
+              <div><dt>Niveau</dt><dd>{{ planLabel(v.plan) }} · {{ v.period === 'ANNUAL' ? 'annuel' : 'mensuel' }}</dd></div>
               <div><dt>Paiement</dt><dd>{{ v.method === 'CARD' ? 'Carte bancaire' : 'Virement sur facture' }}</dd></div>
             }
             @if (v.seats !== null || v.members !== null) {
@@ -151,7 +163,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
               <h3 class="sb-title">{{ v.plan ? 'Changer d’offre' : 'Choisir votre offre' }}</h3>
             </div>
             <p class="sb-muted">
-              Toutes les fonctions sont comprises dans chaque palier ; seul le nombre d’utilisateurs change. Prix hors taxes, TVA de {{ v.tvaPercent }} % en plus.
+              Prix par utilisateur et par mois : vous payez le prix du niveau multiplié par vos utilisateurs. Les niveaux diffèrent par leurs fonctions et leurs quotas. Prix hors taxes, TVA de {{ v.tvaPercent }} % en plus.
               @if (v.plan) { Un changement s’applique à la prochaine échéance. }
             </p>
             @if (founder()) {
@@ -171,29 +183,31 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
             </fieldset>
 
             <fieldset class="sb-plans">
-              <legend class="sr-only">Palier</legend>
+              <legend class="sr-only">Niveau</legend>
               @for (p of v.plans; track p.plan) {
                 <label class="sb-plan" [class.sb-plan--on]="plan() === p.plan">
                   <input type="radio" name="plan" class="sr-only" [value]="p.plan" [checked]="plan() === p.plan" (change)="plan.set(p.plan)">
                   @if (p.plan === 'AGENCE') { <span class="sb-plan__tag">Recommandé</span> }
                   <span class="sb-plan__name">{{ p.label }}</span>
-                  <span class="sb-plan__price">{{ money(period() === 'ANNUAL' ? p.annualMonthlyHtCents : p.monthlyHtCents) }}</span>
-                  <span class="sb-plan__unit">HT par mois</span>
-                  <span class="sb-plan__users"><ds-icon name="users" [size]="16"></ds-icon>{{ p.includedUsers }} utilisateurs inclus</span>
-                  @if (period() === 'ANNUAL') { <span class="sb-plan__note">soit {{ money(p.annualHtCents) }} HT par an</span> }
-                  @if (v.plan === p.plan) { <span class="sb-plan__note">Votre palier actuel</span> }
+                  <span class="sb-plan__price">{{ money(period() === 'ANNUAL' ? p.seatAnnualMonthlyHtCents : p.seatMonthlyHtCents) }}</span>
+                  <span class="sb-plan__unit">HT par utilisateur et par mois</span>
+                  <span class="sb-plan__users">{{ summary(p.plan) }}</span>
+                  <span class="sb-plan__note">{{ p.limits.messagesPerSeat }} messages WhatsApp et {{ p.limits.aiRequestsPerSeat }} demandes à l’IA par utilisateur et par mois</span>
+                  @if (v.plan === p.plan) { <span class="sb-plan__note">Votre niveau actuel</span> }
                 </label>
               }
             </fieldset>
 
             <div class="sb-extra">
-              <label class="sb-label" for="sb-extra-users">Utilisateurs en plus</label>
+              <label class="sb-label" for="sb-seats">Nombre d’utilisateurs</label>
               <div class="sb-stepper">
-                <ds-button variant="ghost" size="sm" [ariaLabel]="'Un utilisateur de moins'" [disabled]="extra() <= 0" (dsClick)="setExtra(extra() - 1)">−</ds-button>
-                <input id="sb-extra-users" class="sb-number" type="number" inputmode="numeric" min="0" max="50" [ngModel]="extra()" name="extra" (ngModelChange)="setExtra($event)" aria-describedby="sb-extra-help">
-                <ds-button variant="ghost" size="sm" [ariaLabel]="'Un utilisateur de plus'" [disabled]="extra() >= 50" (dsClick)="setExtra(extra() + 1)">+</ds-button>
+                <ds-button variant="ghost" size="sm" [ariaLabel]="'Un utilisateur de moins'" [disabled]="seats() <= 1" (dsClick)="setSeats(seats() - 1)">−</ds-button>
+                <input id="sb-seats" class="sb-number" type="number" inputmode="numeric" min="1" [attr.max]="maxSeats" [ngModel]="seats()" name="seats" (ngModelChange)="setSeats($event)" aria-describedby="sb-seats-help">
+                <ds-button variant="ghost" size="sm" [ariaLabel]="'Un utilisateur de plus'" [disabled]="seats() >= maxSeats" (dsClick)="setSeats(seats() + 1)">+</ds-button>
               </div>
-              <p id="sb-extra-help" class="sb-muted">{{ money(v.extraUserMonthlyHtCents) }} HT par utilisateur et par mois. Total : {{ seatsChosen() }} utilisateurs.</p>
+              @if (offer(); as o) {
+                <p id="sb-seats-help" class="sb-muted">{{ seats() }} × {{ money(period() === 'ANNUAL' ? o.seatAnnualMonthlyHtCents : o.seatMonthlyHtCents) }} HT par mois. Chaque utilisateur actif de l’agence compte.</p>
+              }
               @if (tooFew(); as n) {
                 <p class="sb-error" role="alert">Votre agence compte {{ n }} membres actifs : choisissez au moins {{ n }} utilisateurs, ou désactivez des comptes dans Équipe.</p>
               }
@@ -307,7 +321,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
     .sb-seg--on { background: var(--ds-surface); color: var(--ds-text); box-shadow: var(--ds-shadow-sm); }
     .sb-save { font-size: var(--ds-text-xs); color: var(--ds-success); }
     .sb-founder { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--ds-success-hl); color: var(--ds-success); font-size: var(--ds-text-sm); }
-    .sb-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); }
+    .sb-plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-3); }
     .sb-plan { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-5) var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); cursor: pointer; }
     .sb-plan:hover { border-color: var(--ds-text-muted); }
     .sb-plan:focus-within { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
@@ -343,6 +357,7 @@ const PLAN_LABELS: Record<PlanCode, string> = { ESSENTIEL: 'Essentiel', AGENCE: 
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     :host-context([data-theme='dark']) .sb-plan--on, :host-context(.dark-theme) .sb-plan--on,
     :host-context([data-theme='dark']) .sb-method--on, :host-context(.dark-theme) .sb-method--on { border-color: var(--ds-marine-light); }
+    @media (max-width: 1100px) { .sb-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 760px) { .sb-plans { grid-template-columns: minmax(0, 1fr); } }
   `],
 })
@@ -362,7 +377,8 @@ export class SubscriptionSettingsComponent implements OnDestroy {
   readonly invoices = signal<InvoiceRow[]>([]);
   readonly plan = signal<PlanCode>('AGENCE');
   readonly period = signal<BillingPeriod>('MONTHLY');
-  readonly extra = signal(0);
+  readonly seats = signal(1);
+  readonly maxSeats = MAX_SEATS;
   readonly method = signal<PaymentMethod | null>(null);
   readonly busy = signal<'choose' | 'cancel' | 'resume' | null>(null);
   readonly error = signal<string | null>(null);
@@ -375,14 +391,14 @@ export class SubscriptionSettingsComponent implements OnDestroy {
   readonly badge = computed(() => ACCESS_BADGES[this.view()?.state ?? 'TRIAL']);
 
   readonly offer = computed<PlanOffer | undefined>(() => this.view()?.plans.find((p) => p.plan === this.plan()));
-  readonly seatsChosen = computed(() => (this.offer()?.includedUsers ?? 0) + this.extra());
+  readonly seatsChosen = computed(() => this.seats());
 
   readonly total = computed(() => {
     const v = this.view();
     const o = this.offer();
     if (!v || !o) return null;
     const founderPercent = founderApplies(v) ? (v.founderDiscountPercent ?? 0) : 0;
-    return quote(o, this.period(), this.extra(), v.extraUserMonthlyHtCents, v.annualDiscountPercent, v.tvaPercent, founderPercent);
+    return quote(o, this.period(), this.seats(), v.tvaPercent, founderPercent);
   });
 
   readonly founder = computed(() => {
@@ -440,7 +456,7 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     const v = this.view();
     if (!v) return '';
     if (v.seats !== null && v.members !== null) return `${v.members} sur ${v.seats}`;
-    if (v.seats !== null) return `${v.seats} au plus`;
+    if (v.seats !== null) return `${v.seats} payés`;
     return `${v.members} membres actifs`;
   });
 
@@ -495,14 +511,15 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     this.view.set(v);
     if (v.plan) this.plan.set(v.plan);
     if (v.period) this.period.set(v.period);
-    this.extra.set(v.extraUsers ?? 0);
+    // Utilisateurs payés, sinon les membres actifs : personne n'est laissé dehors.
+    this.seats.set(Math.max(1, v.seats ?? v.members ?? 1));
     const method = v.method ?? (v.transferAvailable ? 'TRANSFER' : v.cardAvailable ? 'CARD' : null);
     this.method.set(method === 'CARD' && !v.cardAvailable ? (v.transferAvailable ? 'TRANSFER' : null) : method);
   }
 
-  setExtra(value: number | string | null): void {
+  setSeats(value: number | string | null): void {
     const n = Math.round(Number(value));
-    this.extra.set(Number.isFinite(n) ? Math.min(50, Math.max(0, n)) : 0);
+    this.seats.set(Number.isFinite(n) ? Math.min(MAX_SEATS, Math.max(1, n)) : 1);
   }
 
   submit(): void {
@@ -510,7 +527,7 @@ export class SubscriptionSettingsComponent implements OnDestroy {
     if (!this.canSubmit() || !m || this.busy()) return;
     this.busy.set('choose');
     this.error.set(null);
-    this.api.choose({ plan: this.plan(), period: this.period(), extraUsers: this.extra(), method: m }).subscribe({
+    this.api.choose({ plan: this.plan(), period: this.period(), seats: this.seats(), method: m }).subscribe({
       next: (res) => {
         if (res.checkoutUrl) {
           window.location.assign(res.checkoutUrl);
@@ -598,6 +615,7 @@ export class SubscriptionSettingsComponent implements OnDestroy {
 
   invoiceBadge(i: InvoiceRow): Badge { return INVOICE_BADGES[i.status]; }
   planLabel(p: PlanCode): string { return PLAN_LABELS[p]; }
+  summary(p: PlanCode): string { return PLAN_SUMMARIES[p]; }
   money(cents: number): string { return mad(cents); }
   date(iso: string | null): string { return longDate(iso); }
   shortDate(iso: string): string { return new Date(iso).toLocaleDateString('fr-FR'); }

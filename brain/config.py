@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     anthropic_vision_model: str = ""  # vide = anthropic_model (Claude Haiku 5.5 lit les images)
     # Profondeur de réflexion du modèle : low, medium, high. "low" suffit pour extraire et mettre en forme.
     anthropic_effort: str = "low"
+    # IA avancée des niveaux Premium et Réseau (grille du 2026-12-29), demandée par le serveur Atlas
+    # (en-tête X-LLM-Tier) ; vide = IA rapide pour tous.
+    anthropic_advanced_model: str = "claude-sonnet-5-6"
+    anthropic_deep_effort: str = "high"  # Réseau : réflexion plus poussée
 
     # LLM distant de développement (Cerebras, API compatible OpenAI). Coupé par défaut.
     # Données fictives seulement : Cerebras ne publie pas où il traite les requêtes.

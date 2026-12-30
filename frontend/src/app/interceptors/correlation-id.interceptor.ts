@@ -25,6 +25,15 @@ const SERVER_ERROR = 'Un problème est survenu de notre côté. Vos données son
 
 /** 403 : module coupé pour l'agence (FEATURE_DISABLED, nommé par le serveur) ou rôle insuffisant. */
 export function forbiddenMessage(detail?: string | null): string {
+  // Module hors du niveau de l'agence (grille par utilisateur du 2026-12-29).
+  if (detail?.startsWith('PLAN_UPGRADE_REQUIRED')) {
+    const name = /« (.+?) »/.exec(detail)?.[1];
+    const level = /à partir du niveau (\S+)/.exec(detail)?.[1];
+    if (name && level) {
+      return `« ${name} » est inclus à partir du niveau ${level}. L’administrateur peut changer de niveau dans Paramètres → Abonnement.`;
+    }
+    return 'Cette fonction n’est pas incluse dans le niveau de votre agence. L’administrateur peut changer de niveau dans Paramètres → Abonnement.';
+  }
   const module = detail?.startsWith('FEATURE_DISABLED') ? /« (.+?) »/.exec(detail)?.[1] : null;
   if (module) {
     return `Le module « ${module} » n’est pas activé pour votre agence.`;

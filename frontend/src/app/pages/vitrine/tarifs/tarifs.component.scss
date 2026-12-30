@@ -44,3 +44,9 @@
   background: var(--ds-success-hl); color: var(--ds-success); font-size: var(--ds-text-sm);
 }
 .tf-founder-note { margin-top: var(--ds-space-1); font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+
+/* Quatre niveaux (grille par utilisateur du 2026-12-29) : quatre cartes sur une ligne en grand écran. */
+.at-pricing-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--ds-space-4); }
+.at-pricing-card { padding: var(--ds-space-6); }
+.tf-plan-desc { margin: var(--ds-space-2) 0 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+.tf-compare-table td span[aria-label='Non inclus'] { color: var(--ds-text-muted); }

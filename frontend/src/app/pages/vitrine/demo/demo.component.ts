@@ -70,11 +70,12 @@ export class DemoComponent {
     { value: '30+', label: '30+ personnes' }
   ]);
 
-  /** Les paliers de la page Tarifs (Essentiel, Agence, Réseau), et non plus les anciens noms. */
+  /** Les niveaux de la page Tarifs (Essentiel, Agence, Premium, Réseau ; grille du 2026-12-29). */
   readonly desiredPlans = translatedOptions(this.i18n, [
     { value: '', label: 'Je ne sais pas encore' },
     { value: 'essentiel', label: 'Palier Essentiel' },
     { value: 'agence', label: 'Palier Agence' },
+    { value: 'premium', label: 'Palier Premium' },
     { value: 'reseau', label: 'Palier Réseau' }
   ]);
 
