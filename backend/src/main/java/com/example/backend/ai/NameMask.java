@@ -29,6 +29,13 @@ public final class NameMask {
                             + " (\\d{1,4}|[A-Z]{1,2})](\\((?=/))?",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+    /** Même repère de personne écrit deux fois de suite. */
+    private static final Pattern REPEATED =
+            Pattern.compile("(\\[(?:client|membre) (?:\\d{1,4}|[A-Z]{1,2})])(?:[ \\t]+\\1)+");
+
+    private static final String NOT_IN_NAME = "[^\\p{L}\\p{M}'-]+";
+    private static final int MAX_NAME_WORDS = 8;
+
     /**
      * Une partie de nom qui est aussi un mot courant ne désigne personne : sinon un seul client
      * nommé « Tâche Essai » rendrait illisibles toutes les questions de l'agence. Le nom complet,
@@ -101,7 +108,7 @@ public final class NameMask {
         }
         String token = token(kind, clean);
         names.put(folded, token);
-        String[] words = folded.split("[^\\p{L}\\p{M}'-]+");
+        String[] words = folded.split(NOT_IN_NAME);
         if (words.length > 1) {
             for (String w : words) {
                 if (w.length() >= 3 && !COMMON.contains(w)) {
@@ -150,10 +157,39 @@ public final class NameMask {
         for (String n : known) {
             out = swap(out, n, names.get(n), null);
         }
+        for (String n : known) {
+            for (String piece : pieces(n)) {
+                out = swap(out, piece, names.get(n), null);
+            }
+        }
         for (Map.Entry<String, String> p : new ArrayList<>(parts.entrySet())) {
             // « Karim » porté par deux clients reste ambigu : son propre repère.
             String token = p.getValue() == null ? null : names.get(p.getValue());
             out = swap(out, p.getKey(), token, CLIENT);
+        }
+        // « Bennani Fatima » : une seule personne, un seul repère.
+        return REPEATED.matcher(out).replaceAll("$1");
+    }
+
+    /**
+     * Morceaux de plusieurs mots d'un nom, du plus long au plus court : « Fatima Zahra » pour «
+     * Fatima Zahra Bennani ». Remplacés mot à mot, ils rendraient le nom complet deux fois et la
+     * recherche ne trouverait plus personne. Un morceau compte s'il porte un mot propre à ce nom.
+     */
+    private List<String> pieces(String folded) {
+        String[] words = folded.split(" ");
+        int count = Math.min(words.length, MAX_NAME_WORDS);
+        List<String> out = new ArrayList<>();
+        for (int size = count - 1; size >= 2; size--) {
+            for (int from = 0; from + size <= count; from++) {
+                String piece = String.join(" ", List.of(words).subList(from, from + size));
+                for (String w : piece.split(NOT_IN_NAME)) {
+                    if (folded.equals(parts.get(w))) {
+                        out.add(piece);
+                        break;
+                    }
+                }
+            }
         }
         return out;
     }

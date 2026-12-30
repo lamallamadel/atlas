@@ -116,4 +116,34 @@ class NameMaskTest {
         assertThat(mask.mask("{\"statutaire\":\"Karim\"}"))
                 .isEqualTo("{\"statutaire\":\"[client 1]\"}");
     }
+
+    /** Un nom tapé en partie, ou à l'envers, vaut un seul repère : la recherche le retrouve. */
+    @Test
+    void aPartialOrReversedNameIsOneToken() {
+        NameMask mask = NameMask.numbered();
+        mask.register("Fatima Zahra Bennani", NameMask.CLIENT);
+        mask.register("Karim El Amrani", NameMask.CLIENT);
+        mask.register("Parcours Assistant 1798629830199 MJ2K", NameMask.CLIENT);
+
+        assertThat(mask.mask("Où en est Fatima Zahra ?")).isEqualTo("Où en est [client 1] ?");
+        assertThat(mask.mask("Bennani Fatima Zahra")).isEqualTo("[client 1]");
+        assertThat(mask.mask("le dossier de El Amrani")).isEqualTo("le dossier de [client 2]");
+        assertThat(mask.mask("Amrani Karim")).isEqualTo("[client 2]");
+        assertThat(mask.mask("« Parcours Assistant 1798629830199 »")).isEqualTo("« [client 3] »");
+        assertThat(mask.mask("Karim et Fatima")).isEqualTo("[client 2] et [client 1]");
+        assertThat(mask.unmask(mask.mask("Fatima Zahra"))).isEqualTo("Fatima Zahra Bennani");
+    }
+
+    /** Un morceau de nom porté par deux clients ne désigne ni l'un ni l'autre. */
+    @Test
+    void aPartSharedByTwoClientsStaysAsTyped() {
+        NameMask mask = NameMask.numbered();
+        mask.register("Fatima Zahra Bennani", NameMask.CLIENT);
+        mask.register("Fatima Zahra Idrissi", NameMask.CLIENT);
+
+        String masked = mask.mask("Où en est Fatima Zahra ?");
+        assertThat(masked).doesNotContain("Fatima").doesNotContain("Zahra");
+        assertThat(mask.unmask(masked)).isEqualTo("Où en est Fatima Zahra ?");
+        assertThat(mask.unmask(mask.mask("Zahra Idrissi"))).isEqualTo("Fatima Zahra Idrissi");
+    }
 }
