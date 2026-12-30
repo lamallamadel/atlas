@@ -85,7 +85,6 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   previewSampleDate = new Date();
   
   private originalValues: any = {};
-  private loaded = false;
   
   languages: DsSelectOption[] = [
     { value: 'fr', label: 'Français' },
@@ -232,11 +231,11 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (preferences) => {
-          // Relue par la synchronisation : ce que le membre est en train de changer reste.
-          if (this.loaded && this.hasUnsavedChanges()) return;
-          this.loaded = true;
+          // Relues du serveur : ce que le membre est en train de changer reste.
+          const pending = this.pendingChanges();
           this.populateFormValues(preferences);
           this.originalValues = this.getAllFormValues();
+          pending.forEach(({ form, values }) => form.patchValue(values));
           this.loading = false;
         },
         error: (error) => {
@@ -245,6 +244,18 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
           this.loading = false;
         }
       });
+  }
+
+  /** Champs changés à l'écran et pas encore enregistrés. */
+  private pendingChanges(): { form: FormGroup; saved: Record<string, unknown>; values: Record<string, unknown> }[] {
+    const forms: Record<string, FormGroup> = {
+      preferences: this.preferencesForm, notifications: this.notificationsForm,
+      appearance: this.appearanceForm, shortcuts: this.shortcutsForm,
+    };
+    return Object.entries(forms).map(([name, form]) => {
+      const saved = this.originalValues[name] ?? {};
+      return { form, saved, values: Object.fromEntries(Object.entries(form.value).filter(([key, value]) => key in saved && saved[key] !== value)) };
+    });
   }
 
   private populateFormValues(preferences: any): void {
@@ -412,7 +423,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
 
   onCancel(): void {
     if (this.hasUnsavedChanges()) {
-      this.populateFormValues(this.originalValues);
+      this.pendingChanges().forEach(({ form, saved }) => form.patchValue(saved));
       this.notificationService.info('Modifications annulées');
     }
   }

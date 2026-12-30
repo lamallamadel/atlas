@@ -14,7 +14,7 @@ test('agent : tâche avec échéance, créée puis modifiée', async ({ page, ap
   await creation.getByLabel('Échéance').fill('2027-03-01');
   await sansViolationAxe(page, '[role="dialog"]');
   await creation.getByRole('button', { name: 'Créer' }).click();
-  await expect(page.getByText('Tâche créée')).toBeVisible();
+  await expect(page.getByText('Tâche créée', { exact: true })).toBeVisible();
   await expect(creation).toBeHidden();
 
   const api = apiPour('demo-detroit-agent1');
@@ -31,7 +31,7 @@ test('agent : tâche avec échéance, créée puis modifiée', async ({ page, ap
   await edition.getByLabel('Titre').fill(`${titre} (acte)`);
   await edition.getByLabel('Échéance').fill('2027-03-02');
   await edition.getByRole('button', { name: 'Mettre à jour' }).click();
-  await expect(page.getByText('Tâche mise à jour')).toBeVisible();
+  await expect(page.getByText('Tâche mise à jour', { exact: true })).toBeVisible();
   expect(await tache()).toEqual(expect.objectContaining({ title: `${titre} (acte)`, dueDate: '2027-03-02T09:00:00' }));
 });
 
@@ -56,6 +56,8 @@ test('agent : le message du visiteur reste quand les notes changent', async ({ p
 });
 
 test('agent : ses préférences sont enregistrées', async ({ page, apiPour }) => {
+  const api = apiPour('demo-detroit-agent1');
+  await api.send('PUT', '/api/v1/user/preferences/shortcuts', { preferences: { keyboardShortcutsEnabled: true } });
   await connecter(page, 'demo-detroit-agent1');
   await page.goto('/pro/parametres/preferences');
   const raccourcis = page.getByRole('checkbox', { name: 'Activer les raccourcis clavier' });
@@ -63,8 +65,7 @@ test('agent : ses préférences sont enregistrées', async ({ page, apiPour }) =
   await raccourcis.press('Space');
   await expect(raccourcis).not.toBeChecked();
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
-  await expect(page.getByText('Préférences enregistrées avec succès')).toBeVisible();
-  const api = apiPour('demo-detroit-agent1');
+  await expect(page.getByText('Préférences enregistrées avec succès', { exact: true })).toBeVisible();
   expect((await api.get('/api/v1/user/preferences')).shortcuts.keyboardShortcutsEnabled).toBe(false);
 
   await page.reload();

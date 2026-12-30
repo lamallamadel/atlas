@@ -258,7 +258,19 @@ describe('SettingsPageComponent', () => {
     mockUserPreferencesService.getPreferences.mockReturnValue(server);
     fixture.detectChanges();
     component.shortcutsForm.patchValue({ keyboardShortcutsEnabled: false });
-    server.next({ shortcuts: { keyboardShortcutsEnabled: true }, ui: {} });
-    expect(component.shortcutsForm.value.keyboardShortcutsEnabled).toBe(false);
+    server.next({ shortcuts: { keyboardShortcutsEnabled: true, searchShortcut: 's' }, formats: { currency: 'EUR' } });
+    expect(component.shortcutsForm.value).toEqual(expect.objectContaining({ keyboardShortcutsEnabled: false, searchShortcut: 's' }));
+    // Le reste suit le serveur : un enregistrement ne le remet pas aux valeurs par défaut.
+    expect(component.appearanceForm.value.currency).toBe('EUR');
+    expect(component.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('« Annuler » remet aussi le thème et la devise', () => {
+    fixture.detectChanges();
+    const before = component.appearanceForm.value;
+    component.appearanceForm.patchValue({ currency: 'USD', theme: 'dark' });
+    component.onCancel();
+    expect(component.appearanceForm.value).toEqual(before);
+    expect(component.hasUnsavedChanges()).toBe(false);
   });
 });

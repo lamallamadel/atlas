@@ -25,9 +25,10 @@ export class KeyboardShortcutService {
   
   private shortcuts: Map<string, KeyboardShortcut> = new Map();
   /** Raccourcis dont le membre choisit la touche, avec la touche du moment. */
-  private readonly chosenKeys: Record<string, string> = {
+  private readonly defaultKeys: Record<string, string> = {
     searchShortcut: '/', commandPaletteShortcut: 'Ctrl+K', navigateAnnouncesShortcut: 'g+a', navigateDossiersShortcut: 'g+d',
   };
+  private readonly chosenKeys: Record<string, string> = { ...this.defaultKeys };
   private sequenceBuffer: string[] = [];
   private sequenceTimeout: any;
   
@@ -168,19 +169,22 @@ export class KeyboardShortcutService {
 
   /**
    * Applique les réglages gardés sur le serveur (*Paramètres → Préférences*) : activés ou non, et
-   * les touches choisies. Une touche déjà prise ou illisible est ignorée.
+   * les touches choisies. Ce qui manque revient à sa valeur d'origine ; une touche déjà prise ou
+   * illisible est ignorée.
    */
   applySettings(settings: Record<string, unknown> | null | undefined): void {
     if (!settings) return;
     const current = this.getPreferences();
-    const flag = (name: keyof UserPreferences) => (typeof settings[name] === 'boolean' ? (settings[name] as boolean) : current[name]);
+    const flag = (name: keyof UserPreferences) => (typeof settings[name] === 'boolean' ? (settings[name] as boolean) : true);
     const next = { keyboardShortcutsEnabled: flag('keyboardShortcutsEnabled'), showShortcutHints: flag('showShortcutHints') };
     if (next.keyboardShortcutsEnabled !== current.keyboardShortcutsEnabled || next.showShortcutHints !== current.showShortcutHints) {
       this.savePreferences(next);
     }
-    for (const name of Object.keys(this.chosenKeys)) {
+    // Deux passages : une touche peut être encore prise par un raccourci qui change après elle.
+    const names = Object.keys(this.chosenKeys);
+    for (const name of [...names, ...names]) {
       const wanted = settings[name];
-      if (typeof wanted === 'string') this.rebind(name, wanted.trim());
+      this.rebind(name, typeof wanted === 'string' && wanted.trim() ? wanted.trim() : this.defaultKeys[name]);
     }
   }
 

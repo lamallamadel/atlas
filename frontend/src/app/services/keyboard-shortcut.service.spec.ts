@@ -138,5 +138,12 @@ describe('KeyboardShortcutService', () => {
 
     service.applySettings({ keyboardShortcutsEnabled: false });
     expect(press({ key: 'p', ctrlKey: true })).toBe(false);
+
+    // Paramètres par défaut restaurés : le serveur ne renvoie plus rien pour les raccourcis.
+    service.applySettings({ navigateAnnouncesShortcut: 'g+x' });
+    service.applySettings({ navigateAnnouncesShortcut: 'g+x', navigateDossiersShortcut: 'g+a' });
+    service.applySettings({});
+    expect(press({ key: 'k', ctrlKey: true })).toBe(true);
+    expect(service.getAllShortcuts().filter(s => ['g+a', 'g+d', 'g+x'].includes(s.key)).map(s => s.key).sort()).toEqual(['g+a', 'g+d']);
   });
 });
