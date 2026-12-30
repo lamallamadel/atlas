@@ -62,6 +62,21 @@ public enum LeadImportField {
         return label;
     }
 
+    /**
+     * À côté d'une colonne « Prénom », une colonne « Nom » est le nom de famille : la lire comme
+     * nom complet ferait perdre le prénom.
+     */
+    static LeadImportField suggest(String header, List<String> headers) {
+        LeadImportField f = suggest(header);
+        if (f == NAME
+                && ListingImportValues.isBareName(header)
+                && headers.stream().anyMatch(h -> suggest(h) == FIRST_NAME)
+                && headers.stream().noneMatch(h -> suggest(h) == LAST_NAME)) {
+            return LAST_NAME;
+        }
+        return f;
+    }
+
     static LeadImportField suggest(String header) {
         String h = ListingImportField.normalize(header);
         if (h.isEmpty()) {

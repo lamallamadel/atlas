@@ -136,11 +136,16 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private void lead(long dossierId, String code, String name, String email, String phone) {
+        lead(PLATFORM, dossierId, code, name, email, phone);
+    }
+
+    private void lead(
+            String org, long dossierId, String code, String name, String email, String phone) {
         jdbc.update(
                 "INSERT INTO lead (id, org_id, name, email, phone, created_at, updated_at) VALUES"
                         + " (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 dossierId,
-                PLATFORM,
+                org,
                 name,
                 email,
                 phone);
@@ -149,7 +154,7 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                         + " created_at, updated_at) VALUES (?, ?, ?, 'CRM_LEAD_B2B_DEMO', 'NEW',"
                         + " 'B2B_NEW', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 dossierId,
-                PLATFORM,
+                org,
                 dossierId);
         attributionService.recordLead(
                 new ReferralLeadSubmitted(dossierId, code, true, null, name, email, phone));
@@ -593,6 +598,44 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
         assertThat(a.getStatus()).isEqualTo(Referral.AttributionStatus.REJETEE);
         assertThat(a.getReason()).isEqualTo("Même entreprise");
         assertThat(a.getSignals()).contains("MEME_TELEPHONE").contains("MEME_DOMAINE");
+    }
+
+    @Test
+    void anAgencyCreatedFromAReferredDemo_isLinkedToItsReferrer_withALongerTrial()
+            throws Exception {
+        long demo = 990701L;
+        // La démo gagnée se lit dans l'organisation de l'équipe Atlas.
+        lead("ORG-001", demo, parrainCode(), "Karim Filleul", "karim@filleul.ma", "+212611000701");
+        jdbc.update(
+                "UPDATE dossier SET status = 'WON', status_code = 'B2B_WON' WHERE id = ?", demo);
+        String orgId =
+                read(platformJson(
+                                        post("/api/v1/admin/agencies"),
+                                        "{\"name\":\"Agence Filleule\",\"city\":\"Tanger\","
+                                                + "\"adminFirstName\":\"Karim\","
+                                                + "\"adminLastName\":\"Filleul\","
+                                                + "\"adminEmail\":\"karim@filleul.ma\","
+                                                + "\"demoDossierId\":"
+                                                + demo
+                                                + "}")
+                                .andExpect(status().isCreated()))
+                        .get("orgId")
+                        .asText();
+        entityManager.flush();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT referred_org_id FROM referral_attribution WHERE dossier_id"
+                                        + " = ?",
+                                String.class,
+                                demo))
+                .isEqualTo(orgId);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT trial_ends_at FROM agency_subscription WHERE org_id = ?",
+                                java.sql.Timestamp.class,
+                                orgId)
+                                .toLocalDateTime())
+                .isAfter(LocalDateTime.now().plusDays(29));
     }
 
     @Test

@@ -1,3 +1,14 @@
+# Changelog — six-defauts-parcours-2026-12-30
+
+**Corrections trouvées en jouant à l'écran les imports, le mandat et le parrainage.**
+
+- Import de leads et de contacts : à côté d'une colonne « Prénom », « Nom » est lu comme nom de famille ; un prénom donné à part n'est jamais perdu.
+- Parrainage : une agence créée depuis une démo recommandée est rattachée à son parrain dès sa création, avec l'essai de 30 jours (R-PAR-11).
+- Mandat terminé : une offre ne se retire plus (409 `MANDATE_ENDED`). Le suivi affiche la dernière offre, plus une contre-proposition dépassée.
+- Changement d'étape refusé : un seul message, en français.
+- « Gagné » d'un mandat sans annonce en cours : le bien confié est proposé et déjà choisi.
+- Aucune migration.
+
 # Changelog — defauts-vus-a-l-ecran-2026-12-30
 
 **Corrections trouvées en jouant les écrans un par un.**

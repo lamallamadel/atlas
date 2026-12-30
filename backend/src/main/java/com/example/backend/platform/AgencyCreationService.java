@@ -4,6 +4,7 @@ import com.example.backend.billing.SubscriptionService;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.OrganizationSettings;
 import com.example.backend.mandate.OrgScope;
+import com.example.backend.referral.ReferralAttributionService;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.OrganizationSettingsRepository;
 import com.example.backend.service.ReferentialSeedingService;
@@ -57,6 +58,7 @@ public class AgencyCreationService {
     private final AgencyRequestService requests;
     private final AgencyAdminDirectory directory;
     private final DemoAgencyService demos;
+    private final ReferralAttributionService referrals;
     private final OrgScope orgScope;
     private final EntityManager entityManager;
 
@@ -68,6 +70,7 @@ public class AgencyCreationService {
             AgencyRequestService requests,
             AgencyAdminDirectory directory,
             DemoAgencyService demos,
+            ReferralAttributionService referrals,
             OrgScope orgScope,
             EntityManager entityManager) {
         this.organizations = organizations;
@@ -77,6 +80,7 @@ public class AgencyCreationService {
         this.requests = requests;
         this.directory = directory;
         this.demos = demos;
+        this.referrals = referrals;
         this.orgScope = orgScope;
         this.entityManager = entityManager;
     }
@@ -133,6 +137,10 @@ public class AgencyCreationService {
                     settings.save(s);
                 });
         subscriptions.openTrial(orgId);
+        if (demoProfile != null) {
+            // Agence recommandée : son essai est plus long (R-PAR-11).
+            referrals.linkDemo(in.demoDossierId(), orgId);
+        }
         if (request != null) {
             requests.accepted(request, orgId);
         }

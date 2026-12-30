@@ -6,6 +6,7 @@ import com.example.backend.entity.enums.AnnonceType;
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ListingImportValuesTest {
@@ -78,5 +79,25 @@ class ListingImportValuesTest {
         ImportTable bom = ImportFileReader.read("a.csv", utf8Bom);
         assertThat(bom.headers()).containsExactly("Titre", "Ville");
         assertThat(bom.rows().get(0).get(0)).isEqualTo("Résidence Anfa");
+    }
+
+    @Test
+    void aFirstNameColumnMakesNomTheFamilyName() {
+        List<String> both = List.of("Prénom", "Nom", "Téléphone");
+        assertThat(LeadImportField.suggest("Nom", both)).isEqualTo(LeadImportField.LAST_NAME);
+        assertThat(ContactImportField.suggest("Nom", both)).isEqualTo(ContactImportField.LAST_NAME);
+        assertThat(LeadImportField.suggest("Nom complet", both)).isEqualTo(LeadImportField.NAME);
+        List<String> alone = List.of("Nom", "Téléphone");
+        assertThat(LeadImportField.suggest("Nom", alone)).isEqualTo(LeadImportField.NAME);
+        assertThat(ContactImportField.suggest("Nom", alone)).isEqualTo(ContactImportField.NAME);
+    }
+
+    @Test
+    void aFirstNameGivenApartIsNeverLost() {
+        assertThat(ListingImportValues.fullName(null, "Amal", "Tazi")).isEqualTo("Amal Tazi");
+        assertThat(ListingImportValues.fullName("Tazi", "Amal", null)).isEqualTo("Amal Tazi");
+        assertThat(ListingImportValues.fullName("Amal Tazi", "Amal", null)).isEqualTo("Amal Tazi");
+        assertThat(ListingImportValues.fullName("Alami", "Al", null)).isEqualTo("Al Alami");
+        assertThat(ListingImportValues.fullName(null, null, null)).isNull();
     }
 }

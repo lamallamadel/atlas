@@ -472,6 +472,16 @@ public class ReferralAttributionService {
         return attributions.save(a);
     }
 
+    /** L'agence créée depuis une démo est rattachée au parrainage de cette demande, s'il y en a un. */
+    @Transactional
+    public void linkDemo(Long dossierId, String orgId) {
+        attributions.findByDossierId(dossierId).stream()
+                .filter(a -> a.getStatus() == Referral.AttributionStatus.EN_ATTENTE)
+                .filter(a -> a.getReferredOrgId() == null)
+                .findFirst()
+                .ifPresent(a -> link(a, orgId));
+    }
+
     private void extendTrial(OrganizationEntity org) {
         LocalDateTime start = org.getCreatedAt() != null ? org.getCreatedAt() : now();
         LocalDateTime referralTrial = start.plusDays(settings.refereeTrialDays());

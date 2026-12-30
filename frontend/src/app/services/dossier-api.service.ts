@@ -300,9 +300,9 @@ export class DossierApiService {
     return this.http.get<DossierTransitions>(`${this.apiUrl}/${id}/transitions`);
   }
 
-  /** Change le statut par code ; le serveur valide la transition et ses exigences. */
+  /** Change le statut par code ; le serveur valide la transition, l'écran dit lui-même un refus. */
   changeStatus(id: number, change: DossierStatusChange): Observable<DossierResponse | StatusChangeRequestView> {
-    return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, change);
+    return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, change, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   patchLead(id: number, leadName: string, leadPhone: string): Observable<DossierResponse> {
