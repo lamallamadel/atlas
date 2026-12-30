@@ -1,3 +1,11 @@
+# Changelog — atlas-ia-noms-partiels-2026-12-30
+
+**Atlas IA retrouve un client dont le nom est tapé en partie ou à l'envers.**
+
+- « Fatima Zahra » pour « Fatima Zahra Bennani », « El Amrani », « Amrani Karim » : le nom masqué donne un seul repère, donc une recherche juste. Avant, le nom complet revenait deux fois et rien n'était trouvé.
+- Un morceau porté par deux clients reste cherché tel qu'il est tapé.
+- C'était la cause des échecs au premier essai des parcours 26 et 32. Aucune migration.
+
 # Changelog — six-defauts-parcours-2026-12-30
 
 **Corrections trouvées en jouant à l'écran les imports, le mandat et le parrainage.**
