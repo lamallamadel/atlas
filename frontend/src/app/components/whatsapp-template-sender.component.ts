@@ -33,7 +33,7 @@ interface Choice { name: string; title: string; versions: WhatsAppTemplateOption
       @if (!anyReady()) {
         <p class="ts-empty" data-testid="wa-template-none">
           {{ choices().length > 1 ? 'Aucun modèle ne peut partir pour l’instant : choisissez-en un pour voir ce qui manque.'
-            : choices().length ? 'Ce modèle ne peut pas partir pour l’instant.' : 'L’agence n’a pas encore de modèle.' }}
+            : choices().length ? 'Ce modèle ne peut pas partir pour l’instant.' : 'L’agence n’a pas encore de modèle à envoyer depuis un dossier.' }}
           @if (manager()) {
             <a routerLink="/pro/parametres/modeles-whatsapp" (click)="leave.emit()">Ouvrir les modèles WhatsApp</a>
           } @else if (!choices().length) {
