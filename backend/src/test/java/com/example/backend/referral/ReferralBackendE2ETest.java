@@ -277,18 +277,18 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                         PARRAIN,
                         "ADMIN",
                         post("/api/v1/billing/subscription"),
-                        "{\"plan\":\"ESSENTIEL\",\"period\":\"ANNUAL\",\"method\":\"TRANSFER\"}")
+                        "{\"plan\":\"ESSENTIEL\",\"period\":\"ANNUAL\",\"seats\":1,\"method\":\"TRANSFER\"}")
                 .andExpect(status().is2xxSuccessful());
         AgencyInvoiceEntity invoice =
                 invoices.findByOrgIdAndStatus(PARRAIN, InvoiceStatus.OPEN).get(0);
         long credit =
                 ReferralCreditService.monthCreditCents(
-                        com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, false);
+                        com.example.backend.billing.Plan.ESSENTIEL, BillingPeriod.ANNUAL, 1, false);
         long annual =
                 com.example.backend.billing.Pricing.quote(
                                 com.example.backend.billing.Plan.ESSENTIEL,
                                 BillingPeriod.ANNUAL,
-                                0,
+                                1,
                                 false)
                         .htCents();
         assertThat(invoice.getAmountHtCents()).isEqualTo(annual - credit);
@@ -475,12 +475,13 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                     com.example.backend.billing.Pricing.quote(
                             com.example.backend.billing.Plan.ESSENTIEL,
                             BillingPeriod.MONTHLY,
-                            0,
+                            1,
                             false);
             long creditHt =
                     ReferralCreditService.monthCreditCents(
                             com.example.backend.billing.Plan.ESSENTIEL,
                             BillingPeriod.MONTHLY,
+                            1,
                             false);
 
             // Brouillon de renouvellement : le mois offert part sur le solde client Stripe.
@@ -549,7 +550,7 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                         FILLEULE,
                         "ADMIN",
                         post("/api/v1/billing/subscription"),
-                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"method\":\"TRANSFER\"}")
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":6,\"method\":\"TRANSFER\"}")
                 .andExpect(status().is2xxSuccessful());
         paid(FILLEULE, BillingPeriod.MONTHLY);
         paid(FILLEULE, BillingPeriod.MONTHLY);
@@ -771,7 +772,7 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
                         FILLEULE,
                         "ADMIN",
                         post("/api/v1/billing/subscription"),
-                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"method\":\"TRANSFER\"}")
+                        "{\"plan\":\"AGENCE\",\"period\":\"MONTHLY\",\"seats\":6,\"method\":\"TRANSFER\"}")
                 .andExpect(status().is2xxSuccessful());
         paid(FILLEULE, BillingPeriod.MONTHLY);
         paid(FILLEULE, BillingPeriod.MONTHLY);
@@ -781,7 +782,7 @@ class ReferralBackendE2ETest extends BaseBackendE2ETest {
         ReferralRewardEntity prime = rewards.findByAttributionId(a.getId()).orElseThrow();
         assertThat(prime.getType()).isEqualTo(Referral.RewardType.PRIME);
         assertThat(prime.getAmountHtCents())
-                .isEqualTo(com.example.backend.billing.Plan.AGENCE.monthlyCents());
+                .isEqualTo(6 * com.example.backend.billing.Plan.AGENCE.seatMonthlyCents());
 
         String quarter = currentQuarter();
         platformJson(post("/api/v1/admin/referral/payouts"), "{\"trimestre\":\"2027\"}")

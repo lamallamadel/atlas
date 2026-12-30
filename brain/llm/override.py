@@ -48,6 +48,11 @@ _allowed: contextvars.ContextVar[bool] = contextvars.ContextVar("llm_allowed", d
 _usage: contextvars.ContextVar["dict | None"] = contextvars.ContextVar("llm_usage", default=None)
 USAGE_HEADER = b"x-llm-usage"
 
+# Niveau d'intelligence demandé par le serveur Atlas selon le niveau de l'agence (grille du
+# 2026-12-29) : FAST, ADVANCED ou ADVANCED_DEEP. Jamais envoyé avec la clé d'une agence.
+TIERS = {"FAST", "ADVANCED", "ADVANCED_DEEP"}
+_tier: contextvars.ContextVar[str] = contextvars.ContextVar("llm_tier", default="FAST")
+
 
 class LlmOverrideError(Exception):
     """Sélection refusée (fournisseur inconnu, adresse interdite). Le message ne contient pas la clé."""
@@ -116,6 +121,15 @@ def openai_model(default: str) -> str:
     if ov is not None and ov.provider in OPENAI_FAMILY:
         return ov.model_or(default)
     return default
+
+
+def tier() -> str:
+    """Niveau d'intelligence de la requête ; FAST sans en-tête ou avec une valeur inconnue."""
+    return _tier.get()
+
+
+def set_tier(value: str):
+    return _tier.set(value if value in TIERS else "FAST")
 
 
 def allowed() -> bool:
@@ -302,6 +316,7 @@ class LlmOverrideMiddleware:
         usage: dict = {}
         usage_token = _usage.set(usage)
         allowed_token = _allowed.set(headers.get("x-llm-allowed") == "1")
+        tier_token = set_tier((headers.get("x-llm-tier") or "").strip().upper())
 
         async def send_with_failure(message):
             if message["type"] == "http.response.start" and (failure.get("code") or usage):
@@ -314,6 +329,7 @@ class LlmOverrideMiddleware:
         try:
             await self.app(scope, receive, send_with_failure)
         finally:
+            _tier.reset(tier_token)
             _allowed.reset(allowed_token)
             _usage.reset(usage_token)
             _failure.reset(failure_token)

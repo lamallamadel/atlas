@@ -29,8 +29,15 @@ public class AgencySubscriptionEntity {
     @Column(name = "billing_period")
     private BillingPeriod billingPeriod;
 
+    /**
+     * Ancien modèle par palier (avant le 2026-12-29) : n'est plus écrit, gardé pour l'historique.
+     */
     @Column(name = "extra_users")
     private int extraUsers;
+
+    /** Utilisateurs payés (grille par utilisateur du 2026-12-29). */
+    @Column(name = "seats")
+    private int seats;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method")
@@ -55,8 +62,9 @@ public class AgencySubscriptionEntity {
     private String lastNotice;
 
     /**
-     * Fin du prix fondateur : les périodes qui commencent avant cette date sont à moitié prix. Posée
-     * au premier choix d'offre tant que l'offre fondateur est ouverte, jamais reposée ensuite.
+     * Fin du prix fondateur : les périodes qui commencent avant cette date sont à moitié prix.
+     * Posée au premier choix d'offre tant que l'offre fondateur est ouverte, jamais reposée
+     * ensuite.
      */
     @Column(name = "founder_until")
     private LocalDateTime founderUntil;
@@ -120,6 +128,14 @@ public class AgencySubscriptionEntity {
 
     public void setExtraUsers(int extraUsers) {
         this.extraUsers = extraUsers;
+    }
+
+    public int getSeats() {
+        return seats;
+    }
+
+    public void setSeats(int seats) {
+        this.seats = seats;
     }
 
     public PaymentMethod getPaymentMethod() {

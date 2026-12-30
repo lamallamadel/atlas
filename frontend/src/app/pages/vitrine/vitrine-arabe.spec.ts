@@ -160,13 +160,14 @@ describe('Vitrine en arabe', () => {
     expect(missing).toEqual([]);
   });
 
-  it('affiche la page Tarifs en arabe, prix groupés par un point', () => {
+  it('affiche la page Tarifs en arabe, prix par utilisateur', () => {
     setup();
     const fixture = TestBed.createComponent(TarifsComponent);
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('الباقات والأسعار');
-    expect(text).toContain('1.290');
+    expect(text).toContain('189');
+    expect(text).toContain('94,50');
     expect(text).toContain('درهم');
     expect(text).toContain('Essentiel');
     expect(text).not.toContain('Plans et tarifs');
@@ -187,7 +188,7 @@ describe('Vitrine en arabe', () => {
   it('garde les valeurs envoyées quand les libellés du formulaire de démo sont en arabe', () => {
     setup();
     const demo = TestBed.createComponent(DemoComponent).componentInstance;
-    expect(demo.desiredPlans().map(o => o.value)).toEqual(['', 'essentiel', 'agence', 'reseau']);
+    expect(demo.desiredPlans().map(o => o.value)).toEqual(['', 'essentiel', 'agence', 'premium', 'reseau']);
     expect(demo.desiredPlans()[1].label).toBe('باقة Essentiel');
     expect(demo.actorTypes().find(o => o.value === 'autre')!.label).toBe('نشاط آخر');
   });
@@ -198,7 +199,7 @@ describe('Vitrine en arabe', () => {
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Plans et tarifs');
-    expect(text).toContain('1\u00a0290');
+    expect(text).toContain('189 MAD');
     expect(document.documentElement.getAttribute('dir')).toBe('ltr');
   });
 });

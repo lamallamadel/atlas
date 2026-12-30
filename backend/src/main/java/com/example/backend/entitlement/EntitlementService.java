@@ -1,5 +1,8 @@
 package com.example.backend.entitlement;
 
+import com.example.backend.billing.AgencyPlan;
+import com.example.backend.billing.Plan;
+import com.example.backend.billing.PlanFeatures;
 import com.example.backend.entity.FeatureFlagEntity;
 import com.example.backend.repository.FeatureFlagRepository;
 import com.example.backend.util.TenantContext;
@@ -12,10 +15,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
  * (décision du 14/12/2026 : Coop habitat et API publique masqués au lancement) ; le super-admin
  * l'active ou le désactive au cas par cas. Le socle {@code core.*} est toujours actif.
  *
+ * <p>Un module doit aussi être inclus dans le niveau de l'agence ({@link PlanFeatures}, grille du
+ * 2026-12-29) : allumé mais hors de son niveau, il reste coupé, avec un message qui dit à partir de
+ * quel niveau il est inclus.
+ *
  * <p>Lu à chaque requête protégée : gardé en mémoire {@value #TTL_SECONDS} secondes par instance.
  */
 @Service
@@ -35,8 +43,18 @@ public class EntitlementService {
     static final long TTL_SECONDS = 30;
 
     /** État d'un module pour une agence. */
+    /**
+     * @param minimumPlan niveau à partir duquel le module est inclus ; null = tous les niveaux
+     * @param includedInPlan inclus dans le niveau de l'agence
+     */
     public record FeatureStatus(
-            String key, String label, boolean enabled, boolean core, boolean enforced) {}
+            String key,
+            String label,
+            boolean enabled,
+            boolean core,
+            boolean enforced,
+            Plan minimumPlan,
+            boolean includedInPlan) {}
 
     private record Cached(Map<String, Boolean> flags, Instant until) {}
 
@@ -44,10 +62,22 @@ public class EntitlementService {
     private final Set<String> offByDefault;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
+    /**
+     * Null dans les tests unitaires qui ne regardent que les réglages : aucun contrôle de niveau.
+     */
+    private final AgencyPlan agencyPlan;
+
+    public EntitlementService(FeatureFlagRepository repository, String offByDefault) {
+        this(repository, offByDefault, null);
+    }
+
+    @Autowired
     public EntitlementService(
             FeatureFlagRepository repository,
-            @Value("${atlas.features.off-by-default:}") String offByDefault) {
+            @Value("${atlas.features.off-by-default:}") String offByDefault,
+            AgencyPlan agencyPlan) {
         this.repository = repository;
+        this.agencyPlan = agencyPlan;
         this.offByDefault =
                 Arrays.stream(offByDefault.split(","))
                         .map(String::trim)
@@ -65,7 +95,20 @@ public class EntitlementService {
         if (feature.core() || orgId == null || orgId.isBlank()) {
             return true;
         }
+        return switchedOn(orgId, feature) && includedInPlan(orgId, feature);
+    }
+
+    /** Réglage de l'agence (ou défaut), sans regarder son niveau. */
+    private boolean switchedOn(String orgId, Feature feature) {
         return flags(orgId).getOrDefault(feature.key(), enabledByDefault(feature));
+    }
+
+    /** Le module est dans le niveau de l'agence. */
+    public boolean includedInPlan(String orgId, Feature feature) {
+        if (feature.core() || agencyPlan == null || orgId == null || orgId.isBlank()) {
+            return true;
+        }
+        return PlanFeatures.includes(agencyPlan.of(orgId).plan(), feature);
     }
 
     /** Lève {@link FeatureDisabledException} si l'agence courante n'a pas ce module. */
@@ -80,8 +123,15 @@ public class EntitlementService {
      */
     @Transactional(readOnly = true)
     public void require(String orgId, Feature feature) {
-        if (!isEnabled(orgId, feature)) {
+        if (feature.core() || orgId == null || orgId.isBlank()) {
+            return;
+        }
+        if (!switchedOn(orgId, feature)) {
             throw new FeatureDisabledException(feature);
+        }
+        if (!includedInPlan(orgId, feature)) {
+            throw FeatureDisabledException.notInPlan(
+                    feature, PlanFeatures.minimum(feature).orElse(null));
         }
     }
 
@@ -92,7 +142,13 @@ public class EntitlementService {
         for (Feature f : Feature.values()) {
             result.add(
                     new FeatureStatus(
-                            f.key(), f.label(), isEnabled(orgId, f), f.core(), f.enforced()));
+                            f.key(),
+                            f.label(),
+                            isEnabled(orgId, f),
+                            f.core(),
+                            f.enforced(),
+                            PlanFeatures.minimum(f).orElse(null),
+                            includedInPlan(orgId, f)));
         }
         return result;
     }

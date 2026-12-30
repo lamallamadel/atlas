@@ -1,14 +1,13 @@
 package com.example.backend.messagequota;
 
-import com.example.backend.billing.AgencySubscriptionEntity;
-import com.example.backend.billing.AgencySubscriptionRepository;
+import com.example.backend.billing.AgencyPlan;
 import com.example.backend.billing.Plan;
+import com.example.backend.billing.PlanLimits;
 import com.example.backend.mandate.AgencyAlert;
 import com.example.backend.repository.SmsProviderConfigRepository;
 import com.example.backend.repository.WhatsAppProviderConfigRepository;
 import java.time.Clock;
 import java.time.YearMonth;
-import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,8 +24,9 @@ import org.springframework.web.server.ResponseStatusException;
  * envoient par un compte d'Atlas ({@link MessageBillingMode#ATLAS}).
  *
  * <ul>
- *   <li>Quota mensuel par palier : 300 (Essentiel), 800 (Agence), 2 000 (Réseau) ; pendant l'essai,
- *       celui d'Essentiel.
+ *   <li>Quota mensuel par utilisateur payé, mis en commun dans l'agence (grille du 2026-12-29) : 50
+ *       (Essentiel), 100 (Agence), 150 (Premium), 200 (Réseau) ; pendant l'essai, celui du niveau
+ *       et des utilisateurs de l'essai ({@link AgencyPlan}).
  *   <li>Comptent : les messages WhatsApp à modèle (1 unité) et les SMS (10 unités). Les réponses
  *       libres dans la fenêtre de 24 h ne comptent pas.
  *   <li>Au-delà du quota et des packs du mois, les envois à modèle et les SMS sont refusés jusqu'au
@@ -52,9 +52,6 @@ public class MessageQuotaService {
     public static final int WARN_PERCENT = 80;
     public static final int MAX_PACKS_AT_ONCE = 20;
 
-    static final Map<Plan, Integer> INCLUDED =
-            Map.of(Plan.ESSENTIEL, 300, Plan.AGENCE, 800, Plan.RESEAU, 2_000);
-
     public record Status(
             String period,
             MessageBillingMode whatsappMode,
@@ -62,6 +59,8 @@ public class MessageQuotaService {
             /** Au moins un canal passe par Atlas : le quota s'applique. */
             boolean counted,
             Plan plan,
+            /** Utilisateurs qui comptent pour le quota. */
+            int seats,
             int includedUnits,
             int packUnits,
             int usedUnits,
@@ -71,7 +70,7 @@ public class MessageQuotaService {
             long packPriceHtCents) {}
 
     private final MessageQuotaUsageRepository usages;
-    private final AgencySubscriptionRepository subscriptions;
+    private final AgencyPlan agencyPlan;
     private final WhatsAppProviderConfigRepository whatsappConfigs;
     private final SmsProviderConfigRepository smsConfigs;
     private final ApplicationEventPublisher events;
@@ -79,30 +78,31 @@ public class MessageQuotaService {
 
     public MessageQuotaService(
             MessageQuotaUsageRepository usages,
-            AgencySubscriptionRepository subscriptions,
+            AgencyPlan agencyPlan,
             WhatsAppProviderConfigRepository whatsappConfigs,
             SmsProviderConfigRepository smsConfigs,
             ApplicationEventPublisher events,
             Optional<Clock> clock) {
         this.usages = usages;
-        this.subscriptions = subscriptions;
+        this.agencyPlan = agencyPlan;
         this.whatsappConfigs = whatsappConfigs;
         this.smsConfigs = smsConfigs;
         this.events = events;
         this.clock = clock.orElse(Clock.systemDefaultZone());
     }
 
-    /** Quota du palier ; sans palier (essai), celui d'Essentiel. */
-    public static int included(Plan plan) {
-        return INCLUDED.get(plan == null ? Plan.ESSENTIEL : plan);
+    /** Messages inclus par mois pour un niveau et un nombre d'utilisateurs. */
+    public static int included(Plan plan, int seats) {
+        return PlanLimits.of(plan).messages(seats);
+    }
+
+    private int included(String orgId) {
+        AgencyPlan.Effective e = agencyPlan.fresh(orgId);
+        return e.limits().messages(e.seats());
     }
 
     String period() {
         return YearMonth.now(clock).toString();
-    }
-
-    private Plan plan(String orgId) {
-        return subscriptions.findByOrgId(orgId).map(AgencySubscriptionEntity::getPlan).orElse(null);
     }
 
     /** L'envoi de {@code units} unités tient dans le quota et les packs du mois. */
@@ -111,7 +111,7 @@ public class MessageQuotaService {
         Optional<MessageQuotaUsageEntity> u = usages.findByOrgIdAndPeriod(orgId, period());
         int used = u.map(MessageQuotaUsageEntity::getUsedUnits).orElse(0);
         int packs = u.map(MessageQuotaUsageEntity::getPackUnits).orElse(0);
-        return used + units <= included(plan(orgId)) + packs;
+        return used + units <= included(orgId) + packs;
     }
 
     /** Compte un envoi réussi ; alerte l'agence à 80 % puis à 100 % de son quota du mois. */
@@ -119,7 +119,7 @@ public class MessageQuotaService {
     public void record(String orgId, int units) {
         MessageQuotaUsageEntity u = lockOrCreate(orgId);
         u.setUsedUnits(u.getUsedUnits() + units);
-        int total = included(plan(orgId)) + u.getPackUnits();
+        int total = included(orgId) + u.getPackUnits();
         int level = alertLevel(u.getUsedUnits(), total);
         if (level > u.getAlertLevel()) {
             u.setAlertLevel(level);
@@ -189,7 +189,7 @@ public class MessageQuotaService {
         }
         MessageQuotaUsageEntity u = lockOrCreate(orgId);
         u.setPackUnits(u.getPackUnits() + count * PACK_UNITS);
-        int total = included(plan(orgId)) + u.getPackUnits();
+        int total = included(orgId) + u.getPackUnits();
         // De nouvelles unités : les alertes pourront repartir.
         u.setAlertLevel(alertLevel(u.getUsedUnits(), total) < 100 ? 0 : 100);
         usages.save(u);
@@ -224,17 +224,18 @@ public class MessageQuotaService {
     public Status status(String orgId) {
         MessageBillingMode wa = mode(whatsappConfigs.billingModes(orgId));
         MessageBillingMode sms = mode(smsConfigs.billingModes(orgId));
-        Plan plan = plan(orgId);
+        AgencyPlan.Effective plan = agencyPlan.fresh(orgId);
         Optional<MessageQuotaUsageEntity> u = usages.findByOrgIdAndPeriod(orgId, period());
         int used = u.map(MessageQuotaUsageEntity::getUsedUnits).orElse(0);
         int packs = u.map(MessageQuotaUsageEntity::getPackUnits).orElse(0);
-        int included = included(plan);
+        int included = plan.limits().messages(plan.seats());
         return new Status(
                 period(),
                 wa,
                 sms,
                 wa == MessageBillingMode.ATLAS || sms == MessageBillingMode.ATLAS,
-                plan,
+                plan.paid() ? plan.plan() : null,
+                plan.seats(),
                 included,
                 packs,
                 used,

@@ -35,11 +35,27 @@ def enabled() -> bool:
 
 
 def model_name() -> str:
-    """Modèle Claude de la requête : celui de la sélection, sinon celui du serveur."""
+    """Modèle Claude de la requête.
+
+    IA avancée demandée par le serveur Atlas (niveaux Premium et Réseau) : le modèle avancé, même
+    quand la plateforme a choisi un modèle, car le serveur n'envoie jamais de niveau avec la clé
+    d'une agence. Sinon celui de la sélection, sinon celui du serveur (IA rapide).
+    """
     ov = llm_override.current()
+    if llm_override.tier() != "FAST" and settings.anthropic_advanced_model and (
+        ov is None or ov.provider == "anthropic"
+    ):
+        return settings.anthropic_advanced_model
     if ov is not None and ov.provider == "anthropic":
         return ov.model_or(settings.anthropic_model)
     return settings.anthropic_model
+
+
+def effort() -> str:
+    """Effort demandé à Claude : plus poussé pour l'IA avancée du niveau Réseau."""
+    if llm_override.tier() == "ADVANCED_DEEP":
+        return settings.anthropic_deep_effort
+    return settings.anthropic_effort
 
 
 def image_block(image_url: str | None, image_b64: str | None, content_type: str) -> dict:
@@ -77,7 +93,7 @@ async def json_completion(
         messages=[{"role": "user", "content": content}],
         output_config={
             # Modèle choisi par l'agence : tous n'acceptent pas « effort ».
-            **({} if llm_override.current() else {"effort": settings.anthropic_effort}),
+            **({} if llm_override.current() else {"effort": effort()}),
             "format": {"type": "json_schema", "schema": schema},
         },
         **kwargs,

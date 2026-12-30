@@ -273,14 +273,16 @@ class AssistantHomeBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
-    void usageCountsTheAgencysMessagesOfTheMonth_noLimitByDefault() throws Exception {
+    void usageCountsTheAgencysMessagesOfTheMonth_limitFollowsTheGrid() throws Exception {
+        // An agency without a subscription row is not billed here: Réseau, 30 users, 3 000
+        // requests each (PlanLimits).
         model("Bonjour.");
         send(as(post("/api/v1/assistant/messages"), A, "nadia", "AGENT"), Map.of("text", "Bonjour"))
                 .andExpect(status().isOk());
         mockMvc.perform(as(get("/api/v1/assistant/usage"), A, "omar", "AGENT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.used").value(1))
-                .andExpect(jsonPath("$.limit").doesNotExist());
+                .andExpect(jsonPath("$.limit").value(90_000));
         mockMvc.perform(as(get("/api/v1/assistant/usage"), B, "omar", "AGENT"))
                 .andExpect(jsonPath("$.used").value(0));
     }

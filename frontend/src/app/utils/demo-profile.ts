@@ -9,10 +9,11 @@ export const ACTOR_LABELS: Record<string, string> = {
   autre: 'Autre',
 };
 
-/** Paliers proposés dans le formulaire de démo. */
+/** Niveaux proposés dans le formulaire de démo. */
 const PLAN_LABELS: Record<string, string> = {
   essentiel: 'Essentiel',
   agence: 'Agence',
+  premium: 'Premium',
   reseau: 'Réseau',
 };
 

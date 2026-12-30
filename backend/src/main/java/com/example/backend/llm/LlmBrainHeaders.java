@@ -25,21 +25,36 @@ public class LlmBrainHeaders {
     static final String ALLOWED = "X-LLM-Allowed";
     static final String FUNCTION = "X-LLM-Function";
     static final String FIELDS = "X-LLM-Fields";
+    static final String TIER = "X-LLM-Tier";
 
     private final LlmProviderResolver resolver;
     private final LlmFailureAlerts alerts;
     private final AiSettings settings;
     private final AiCallLog calls;
 
+    /** Null dans les tests qui ne regardent que le fournisseur : IA rapide, photos permises. */
+    private final AiTier tiers;
+
     public LlmBrainHeaders(
             LlmProviderResolver resolver,
             LlmFailureAlerts alerts,
             AiSettings settings,
             AiCallLog calls) {
+        this(resolver, alerts, settings, calls, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public LlmBrainHeaders(
+            LlmProviderResolver resolver,
+            LlmFailureAlerts alerts,
+            AiSettings settings,
+            AiCallLog calls,
+            AiTier tiers) {
         this.resolver = resolver;
         this.alerts = alerts;
         this.settings = settings;
         this.calls = calls;
+        this.tiers = tiers;
     }
 
     /**
@@ -58,6 +73,7 @@ public class LlmBrainHeaders {
                                         org,
                                         request.getHeaders().getFirst(FUNCTION),
                                         request.getHeaders().getFirst(FIELDS),
+                                        request.getHeaders().getFirst(TIER),
                                         usage);
                             }
                             String code = response.getHeaders().getFirst(FAILURE);
@@ -78,6 +94,10 @@ public class LlmBrainHeaders {
         if (!state.generative() || (function == AiFunction.PHOTOS && !state.files())) {
             return false;
         }
+        // Lecture des photos : à partir du niveau Agence (grille du 2026-12-29).
+        if (function == AiFunction.PHOTOS && tiers != null && !tiers.readsFiles(orgId)) {
+            return false;
+        }
         Optional<LlmSelection> selection = resolver.resolve(orgId, state.region());
         if (selection.isEmpty() && state.region() == AiSettings.Region.EUROPE) {
             return false;
@@ -86,6 +106,10 @@ public class LlmBrainHeaders {
         headers.set(FUNCTION, function.name());
         if (!fields.isEmpty()) {
             headers.set(FIELDS, String.join(",", fields));
+        }
+        // Niveau d'intelligence : seulement sur les moteurs d'Atlas, jamais sur la clé de l'agence.
+        if (tiers != null && selection.map(s -> !s.ownedByAgency()).orElse(true)) {
+            headers.set(TIER, tiers.levelFor(orgId, function).name());
         }
         selection.ifPresent(
                 s -> {

@@ -27,9 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Abonnement des agences (lot 5) : essai de 14 jours, offre par paliers (Essentiel, Agence,
- * Réseau), paiement par carte (Stripe) ou par virement sur facture, délai de grâce puis lecture
- * seule. L'agence ne perd jamais ses données, et ses annonces restent en ligne.
+ * Abonnement des agences (lot 5) : essai de 14 jours, offre par utilisateur en quatre niveaux
+ * (Essentiel, Agence, Premium, Réseau ; grille du 2026-12-29), paiement par carte (Stripe) ou par
+ * virement sur facture, délai de grâce puis lecture seule. L'agence ne perd jamais ses données, et
+ * ses annonces restent en ligne.
  */
 @Service
 public class SubscriptionService {
@@ -39,13 +40,13 @@ public class SubscriptionService {
     /** Stripe exige une fin d'essai au moins 48 h après la création de la page de paiement. */
     static final long STRIPE_MIN_TRIAL_HOURS = 49;
 
+    /** Un niveau tel que l'écran Abonnement le présente : prix par utilisateur et quotas. */
     public record PlanOffer(
             Plan plan,
             String label,
-            int includedUsers,
-            long monthlyHtCents,
-            long annualMonthlyHtCents,
-            long annualHtCents) {}
+            long seatMonthlyHtCents,
+            long seatAnnualMonthlyHtCents,
+            PlanLimits limits) {}
 
     public record OpenInvoice(
             Long id,
@@ -80,8 +81,8 @@ public class SubscriptionService {
             SubscriptionAccess.State state,
             Plan plan,
             BillingPeriod period,
-            int extraUsers,
             PaymentMethod method,
+            /** Utilisateurs payés ; null sans offre ou avec un accès offert. */
             Integer seats,
             Integer members,
             LocalDateTime trialEndsAt,
@@ -95,7 +96,6 @@ public class SubscriptionService {
             boolean transferAvailable,
             boolean canManage,
             List<PlanOffer> plans,
-            long extraUserMonthlyHtCents,
             int annualDiscountPercent,
             int tvaPercent,
             int graceDays,
@@ -103,10 +103,12 @@ public class SubscriptionService {
             boolean founderOfferOpen,
             /** Fin du prix fondateur de l'agence, null si elle n'y a pas droit. */
             LocalDateTime founderUntil,
-            int founderDiscountPercent) {}
+            int founderDiscountPercent,
+            /** Places du prix fondateur encore libres, sur {@link Plan#FOUNDER_MAX_AGENCIES}. */
+            int founderPlacesLeft) {}
 
-    public record Choice(
-            Plan plan, BillingPeriod period, Integer extraUsers, PaymentMethod method) {}
+    /** Choix d'une offre : niveau, durée, nombre d'utilisateurs payés, moyen de paiement. */
+    public record Choice(Plan plan, BillingPeriod period, Integer seats, PaymentMethod method) {}
 
     /** Réponse au choix d'une offre : écran à jour, ou page de paiement Stripe à ouvrir. */
     public record ChoiceResult(View view, String checkoutUrl) {}
@@ -134,6 +136,8 @@ public class SubscriptionService {
     private final BillingSettings settings;
     private final ApplicationEventPublisher events;
     private final ReferralCreditService referralCredits;
+    private final FounderOffer founderOffer;
+    private final AgencyPlan agencyPlan;
     private final java.time.Clock clock;
 
     public SubscriptionService(
@@ -147,6 +151,8 @@ public class SubscriptionService {
             BillingSettings settings,
             ApplicationEventPublisher events,
             ReferralCreditService referralCredits,
+            FounderOffer founderOffer,
+            AgencyPlan agencyPlan,
             Optional<java.time.Clock> clock) {
         this.subscriptions = subscriptions;
         this.invoices = invoices;
@@ -158,6 +164,8 @@ public class SubscriptionService {
         this.settings = settings;
         this.events = events;
         this.referralCredits = referralCredits;
+        this.founderOffer = founderOffer;
+        this.agencyPlan = agencyPlan;
         this.clock = clock.orElse(java.time.Clock.systemDefaultZone());
     }
 
@@ -234,7 +242,7 @@ public class SubscriptionService {
                         s ->
                                 s.getStatus() != SubscriptionStatus.COMPLIMENTARY
                                         && s.getPlan() != null)
-                .map(s -> s.getPlan().includedUsers() + s.getExtraUsers())
+                .map(AgencySubscriptionEntity::getSeats)
                 .orElse(null);
     }
 
@@ -341,15 +349,15 @@ public class SubscriptionService {
         BillingSettings.Bank bank = settings.bank();
         boolean showTransfer =
                 bank.configured() && open != null && open.method() == PaymentMethod.TRANSFER;
+        int places = founderOffer.placesLeft();
         return new View(
                 a.state(),
                 s.getPlan(),
                 s.getBillingPeriod(),
-                s.getExtraUsers(),
                 s.getPaymentMethod(),
                 s.getPlan() == null || s.getStatus() == SubscriptionStatus.COMPLIMENTARY
                         ? null
-                        : s.getPlan().includedUsers() + s.getExtraUsers(),
+                        : s.getSeats(),
                 members,
                 s.getTrialEndsAt(),
                 s.getPaidUntil(),
@@ -365,13 +373,18 @@ public class SubscriptionService {
                 bank.configured(),
                 AccessPolicy.isAdmin(),
                 offers(),
-                Plan.EXTRA_USER_CENTS,
                 Plan.ANNUAL_DISCOUNT_PERCENT,
                 Plan.TVA_PERCENT,
                 settings.graceDays(),
-                settings.founderOfferOpen() && s.getFounderUntil() == null,
+                founderOfferOpenFor(s, places),
                 s.getFounderUntil(),
-                Plan.FOUNDER_DISCOUNT_PERCENT);
+                Plan.FOUNDER_DISCOUNT_PERCENT,
+                places);
+    }
+
+    /** Choisir maintenant donnerait le prix fondateur à cette agence. */
+    private boolean founderOfferOpenFor(AgencySubscriptionEntity s, int placesLeft) {
+        return settings.founderOfferOpen() && s.getFounderUntil() == null && placesLeft > 0;
     }
 
     /** La période qui commence à {@code start} est au prix fondateur. */
@@ -400,11 +413,14 @@ public class SubscriptionService {
 
     /**
      * Premier choix d'offre pendant l'offre fondateur : 12 mois à moitié prix à partir de la
-     * première période payée. Une agence qui a déjà eu une offre, ou déjà un prix fondateur, n'en
-     * reçoit pas d'autre.
+     * première période payée, tant qu'il reste une des {@link Plan#FOUNDER_MAX_AGENCIES} places.
+     * Une agence qui a déjà eu une offre, ou déjà un prix fondateur, n'en reçoit pas d'autre.
      */
     private void grantFounderIfOpen(AgencySubscriptionEntity s) {
-        if (settings.founderOfferOpen() && s.getFounderUntil() == null && s.getPlan() == null) {
+        if (settings.founderOfferOpen()
+                && s.getFounderUntil() == null
+                && s.getPlan() == null
+                && founderOffer.take()) {
             s.setFounderUntil(nextPeriodStart(s).plusMonths(Plan.FOUNDER_MONTHS));
             subscriptions.save(s);
         }
@@ -413,16 +429,13 @@ public class SubscriptionService {
     static List<PlanOffer> offers() {
         return Arrays.stream(Plan.values())
                 .map(
-                        p -> {
-                            Pricing.Quote annual = Pricing.quote(p, BillingPeriod.ANNUAL, 0);
-                            return new PlanOffer(
-                                    p,
-                                    p.label(),
-                                    p.includedUsers(),
-                                    p.monthlyCents(),
-                                    annual.monthlyHtCents(),
-                                    annual.htCents());
-                        })
+                        p ->
+                                new PlanOffer(
+                                        p,
+                                        p.label(),
+                                        p.seatMonthlyCents(),
+                                        p.seatAnnualMonthlyCents(),
+                                        PlanLimits.of(p)))
                 .toList();
     }
 
@@ -470,12 +483,13 @@ public class SubscriptionService {
                 || choice.method() == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "CHOICE_INCOMPLETE: choisissez un palier, une durée et un moyen de paiement.");
+                    "CHOICE_INCOMPLETE: choisissez un niveau, une durée et un moyen de paiement.");
         }
-        int extra = choice.extraUsers() == null ? 0 : choice.extraUsers();
+        // Sans nombre d'utilisateurs : les membres actifs de l'agence, au moins un.
+        int seats = choice.seats() != null ? choice.seats() : activeMembers(orgId);
         Pricing.Quote quote;
         try {
-            quote = Pricing.quote(choice.plan(), choice.period(), extra);
+            quote = Pricing.quote(choice.plan(), choice.period(), seats);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
@@ -485,11 +499,23 @@ public class SubscriptionService {
                     HttpStatus.CONFLICT,
                     "COMPLIMENTARY: l'accès de votre agence est offert, rien à payer.");
         }
-        requireSeats(orgId, choice.plan().includedUsers() + extra);
+        requireSeats(orgId, seats);
         grantFounderIfOpen(s);
         return choice.method() == PaymentMethod.CARD
                 ? chooseCard(s, quote)
                 : chooseTransfer(s, quote);
+    }
+
+    private int activeMembers(String orgId) {
+        try {
+            TeamDirectoryService.Team t = team.team(orgId);
+            if (t.authoritative()) {
+                return Math.max(1, t.members().size());
+            }
+        } catch (RuntimeException e) {
+            log.debug("Annuaire indisponible, un utilisateur par défaut : {}", e.getMessage());
+        }
+        return 1;
     }
 
     private void requireSeats(String orgId, int seats) {
@@ -500,8 +526,7 @@ public class SubscriptionService {
                         HttpStatus.CONFLICT,
                         "SEATS_TOO_FEW: votre agence compte "
                                 + t.members().size()
-                                + " membres actifs. Choisissez un palier ou des utilisateurs en plus pour"
-                                + " au moins "
+                                + " membres actifs. Choisissez au moins "
                                 + t.members().size()
                                 + " utilisateurs, ou désactivez des comptes dans Équipe.");
             }
@@ -544,7 +569,10 @@ public class SubscriptionService {
         }
         Pricing.Quote base =
                 Pricing.quote(
-                        s.getPlan(), s.getBillingPeriod(), s.getExtraUsers(), founderAt(s, start));
+                        s.getPlan(),
+                        s.getBillingPeriod(),
+                        Math.max(1, s.getSeats()),
+                        founderAt(s, start));
         // Mois offerts du parrainage (SF-14) : lignes négatives, TVA recalculée.
         ReferralCreditService.Applied credits = referralCredits.forInvoice(s.getOrgId(), base);
         Pricing.Quote quote = credits.quote();
@@ -604,14 +632,15 @@ public class SubscriptionService {
                 "Atlas "
                         + quote.plan().label()
                         + " — "
-                        + (quote.plan().includedUsers() + quote.extraUsers())
-                        + " utilisateurs (TTC)");
+                        + quote.seats()
+                        + (quote.seats() > 1 ? " utilisateurs" : " utilisateur")
+                        + " (TTC)");
         Map<String, String> metadata =
                 Map.of(
                         "org_id", s.getOrgId(),
                         "plan", quote.plan().name(),
                         "period", quote.period().name(),
-                        "extra_users", String.valueOf(quote.extraUsers()));
+                        "seats", String.valueOf(quote.seats()));
         metadata.forEach(
                 (k, v) -> {
                     p.put("metadata[" + k + "]", v);
@@ -647,8 +676,10 @@ public class SubscriptionService {
     private void apply(AgencySubscriptionEntity s, Pricing.Quote quote, PaymentMethod method) {
         s.setPlan(quote.plan());
         s.setBillingPeriod(quote.period());
-        s.setExtraUsers(quote.extraUsers());
+        s.setSeats(quote.seats());
+        s.setExtraUsers(0);
         s.setPaymentMethod(method);
+        agencyPlan.forget(s.getOrgId());
     }
 
     private void stopStripeRenewal(AgencySubscriptionEntity s) {
@@ -865,14 +896,18 @@ public class SubscriptionService {
             log.warn("Paiement Stripe de {} sans offre dans les métadonnées", orgId);
             return;
         }
-        int extra = parseInt(metadata.get("extra_users"));
+        // Métadonnées sans « seats » valide : l'agence garde son nombre d'utilisateurs, au moins un.
+        int seats = parseInt(metadata.get("seats"));
+        if (seats < 1) {
+            seats = Math.max(1, s.getSeats());
+        }
         String previous = s.getStripeSubscriptionId();
         if (previous != null && !previous.equals(subscriptionId)) {
             // Changement d'offre : l'ancien abonnement s'arrête à la fin de sa période.
             stripe.setCancelAtPeriodEnd(previous, true);
         }
         voidOpenInvoices(orgId);
-        apply(s, Pricing.quote(plan, period, extra), PaymentMethod.CARD);
+        apply(s, Pricing.quote(plan, period, Math.min(seats, Plan.MAX_SEATS)), PaymentMethod.CARD);
         s.setStripeCustomerId(customerId != null ? customerId : s.getStripeCustomerId());
         s.setStripeSubscriptionId(subscriptionId);
         s.setCancelAtPeriodEnd(false);
@@ -905,7 +940,7 @@ public class SubscriptionService {
                 Pricing.quote(
                         s.getPlan(),
                         s.getBillingPeriod(),
-                        s.getExtraUsers(),
+                        Math.max(1, s.getSeats()),
                         founderAt(s, periodStart));
         ReferralCreditService.Applied credits = referralCredits.forInvoice(s.getOrgId(), base);
         long creditTtc = base.ttcCents() - credits.quote().ttcCents();
@@ -944,7 +979,7 @@ public class SubscriptionService {
                 Pricing.quote(
                         s.getPlan(),
                         s.getBillingPeriod(),
-                        s.getExtraUsers(),
+                        Math.max(1, s.getSeats()),
                         founderAt(s, periodStart));
         // Mois offerts crédités sur le solde Stripe au brouillon : cette facture les consomme.
         ReferralCreditService.Applied credited =

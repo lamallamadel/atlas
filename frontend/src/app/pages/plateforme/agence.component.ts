@@ -23,7 +23,7 @@ const ACCESS: Record<AccessState, { label: string; badge: DsBadgeStatus }> = {
   READ_ONLY: { label: 'Lecture seule', badge: 'error' },
   COMPLIMENTARY: { label: 'Accès offert', badge: 'success' },
 };
-const PLANS = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', RESEAU: 'Réseau' } as const;
+const PLANS = { ESSENTIEL: 'Essentiel', AGENCE: 'Agence', PREMIUM: 'Premium', RESEAU: 'Réseau' } as const;
 const VERIFICATION = { NONE: 'Pas demandée', PENDING: 'En attente', REJECTED: 'Refusée', VERIFIED: 'Vérifiée' } as const;
 
 /**

@@ -30,7 +30,7 @@ export const AIDE: Collection = {
               'Aucune carte bancaire demandée pour commencer.',
             ),
             h2('Après l’essai'),
-            p('L’administrateur choisit l’offre dans Paramètres → Abonnement : Essentiel, Agence ou Réseau. Les trois offres donnent accès aux mêmes fonctions ; seul le nombre d’utilisateurs inclus change.'),
+            p('L’administrateur choisit l’offre et le nombre d’utilisateurs dans Paramètres → Abonnement : Essentiel, Agence, Premium ou Réseau. Le prix est fixé par utilisateur et par mois ; chaque offre ajoute des fonctions et des quotas à la précédente, comme le détaille la page Tarifs.'),
             tip('Commencez par compléter Paramètres → Informations (nom, ville, coordonnées de l’agence) : ces informations servent à votre page publique et à la bourse aux mandats.'),
           ],
         },

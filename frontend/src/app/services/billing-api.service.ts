@@ -3,20 +3,43 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 
-export type PlanCode = 'ESSENTIEL' | 'AGENCE' | 'RESEAU';
+/** Les quatre niveaux de la grille par utilisateur (décision du 2026-12-29). */
+export type PlanCode = 'ESSENTIEL' | 'AGENCE' | 'PREMIUM' | 'RESEAU';
 export type BillingPeriod = 'MONTHLY' | 'ANNUAL';
 export type PaymentMethod = 'CARD' | 'TRANSFER';
 export type AccessState = 'TRIAL' | 'ACTIVE' | 'PAYMENT_DUE' | 'READ_ONLY' | 'COMPLIMENTARY';
 export type InvoiceStatus = 'OPEN' | 'PAID' | 'VOID';
 
+/** Quotas d'un niveau (serveur : `PlanLimits`) ; « par siège » = multiplié par les utilisateurs payés. */
+export interface PlanLimits {
+  messagesPerSeat: number;
+  aiRequestsPerSeat: number;
+  advancedAiRequestsPerSeat: number;
+  deeperAiThinking: boolean;
+  aiReadsFiles: boolean;
+  storageGbPerSeat: number;
+  signedMandatesPerSeat: number;
+  activeDossiersPerSeat: number;
+  /** -1 : sans limite. */
+  listingsPerSeat: number;
+  marketplaceProposalsPerSeat: number;
+  /** -1 : sans limite. */
+  activeCampaigns: number;
+  scheduledReports: number;
+  /** 0 : pas d'API publique. */
+  apiRequestsPerMinute: number;
+  apiKeys: number;
+  mailAccountsPerSeat: number;
+}
+
+/** Un niveau : prix par utilisateur et par mois, hors taxes. */
 export interface PlanOffer {
   plan: PlanCode;
   label: string;
-  includedUsers: number;
-  monthlyHtCents: number;
-  /** Équivalent mensuel de l'abonnement annuel (remise comprise). */
-  annualMonthlyHtCents: number;
-  annualHtCents: number;
+  seatMonthlyHtCents: number;
+  /** Prix par utilisateur et par mois en annuel (95, 151, 199 et 239 MAD). */
+  seatAnnualMonthlyHtCents: number;
+  limits: PlanLimits;
 }
 
 export interface OpenInvoice {
@@ -39,8 +62,8 @@ export interface SubscriptionView {
   state: AccessState;
   plan: PlanCode | null;
   period: BillingPeriod | null;
-  extraUsers: number;
   method: PaymentMethod | null;
+  /** Utilisateurs payés. */
   seats: number | null;
   members: number | null;
   trialEndsAt: string;
@@ -54,7 +77,6 @@ export interface SubscriptionView {
   transferAvailable: boolean;
   canManage: boolean;
   plans: PlanOffer[];
-  extraUserMonthlyHtCents: number;
   annualDiscountPercent: number;
   tvaPercent: number;
   graceDays: number;
@@ -63,6 +85,8 @@ export interface SubscriptionView {
   /** Fin du prix fondateur de l'agence (absent si elle n'y a pas droit). */
   founderUntil?: string | null;
   founderDiscountPercent?: number;
+  /** Places du prix fondateur encore libres (20 au total). */
+  founderPlacesLeft?: number;
 }
 
 export interface BillingStatus {
@@ -91,7 +115,8 @@ export interface InvoiceRow {
 export interface Choice {
   plan: PlanCode;
   period: BillingPeriod;
-  extraUsers: number;
+  /** Utilisateurs payés : au moins les membres actifs de l'agence. */
+  seats: number;
   method: PaymentMethod;
 }
 
@@ -121,6 +146,8 @@ export interface MessageQuotaStatus {
   smsMode: 'AGENCY' | 'ATLAS' | null;
   counted: boolean;
   plan: PlanCode | null;
+  /** Utilisateurs qui comptent pour le quota (50 à 200 messages chacun selon le niveau). */
+  seats?: number;
   includedUnits: number;
   packUnits: number;
   usedUnits: number;
@@ -195,20 +222,21 @@ export function mad(cents: number): string {
     .replace(/\u202f/g, '\u00a0') + '\u00a0MAD';
 }
 
-/** Prix d'une sélection : HT, TVA, TTC et équivalent mensuel HT. */
+/**
+ * Prix d'une sélection : prix du niveau par utilisateur × utilisateurs (grille du 2026-12-29).
+ * HT, TVA, TTC et équivalent mensuel HT ; même calcul que le serveur (`Pricing`).
+ */
 export function quote(
   offer: PlanOffer,
   period: BillingPeriod,
-  extraUsers: number,
-  extraMonthlyCents: number,
-  discountPercent: number,
+  seats: number,
   tvaPercent: number,
   founderPercent = 0,
 ): { ht: number; tva: number; ttc: number; monthlyHt: number; founderDiscount: number } {
   const months = period === 'ANNUAL' ? 12 : 1;
-  const discount = (c: number) => (period === 'ANNUAL' ? Math.round((c * (100 - discountPercent)) / 100) : c);
-  const subtotal = discount(offer.monthlyHtCents * months) + discount(extraMonthlyCents * months) * extraUsers;
-  // Prix fondateur : même calcul que le serveur (`Pricing`), une remise sur le hors taxes.
+  const unit = (period === 'ANNUAL' ? offer.seatAnnualMonthlyHtCents : offer.seatMonthlyHtCents) * months;
+  const subtotal = unit * Math.max(1, seats);
+  // Prix fondateur : une remise sur le hors taxes.
   const founderDiscount = Math.round((subtotal * founderPercent) / 100);
   const ht = subtotal - founderDiscount;
   const tva = Math.round((ht * tvaPercent) / 100);
