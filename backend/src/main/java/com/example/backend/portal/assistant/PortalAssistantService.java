@@ -1,5 +1,7 @@
 package com.example.backend.portal.assistant;
 
+import com.example.backend.agents.AgentKey;
+import com.example.backend.agents.AgentsService;
 import com.example.backend.branding.AgencyBrand;
 import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.dto.PortalLeadRequest;
@@ -107,26 +109,40 @@ public class PortalAssistantService {
     private final CustomDomainService domains;
     private final AgencyBrandService brands;
     private final PublicLeadService leads;
+    private final AgentsService agents;
 
     public PortalAssistantService(
             PortalAssistantSettings settings,
             CustomDomainService domains,
             AgencyBrandService brands,
-            PublicLeadService leads) {
+            PublicLeadService leads,
+            AgentsService agents) {
         this.settings = settings;
         this.domains = domains;
         this.brands = brands;
         this.leads = leads;
+        this.agents = agents;
     }
 
+    /**
+     * La propriété du serveur reste le coupe-circuit général. Sur le domaine d'une agence, la
+     * fenêtre n'apparaît que si son administrateur a allumé l'assistant du portail et que rien ne
+     * l'arrête (module, forfait, lecture seule, suspension : SF-33, EX-AGT-008, 120 et 122). Sur le
+     * portail commun, l'équipe Atlas pilote l'assistant (lot 6).
+     */
     @Transactional(readOnly = true)
     public AssistantConfig config(String host) {
         if (!settings.enabled()) {
             return AssistantConfig.off();
         }
-        return agencyOfDomain(host)
-                .map(b -> new AssistantConfig(true, MODE_AGENCY, false, b.key(), b.name()))
-                .orElseGet(() -> new AssistantConfig(true, MODE_ATLAS, false, null, null));
+        Optional<AgencyBrand> agency = agencyOfDomain(host);
+        if (agency.isEmpty()) {
+            return new AssistantConfig(true, MODE_ATLAS, false, null, null);
+        }
+        AgencyBrand b = agency.get();
+        return agents.running(b.orgId(), AgentKey.PORTAL)
+                ? new AssistantConfig(true, MODE_AGENCY, false, b.key(), b.name())
+                : AssistantConfig.off();
     }
 
     /**

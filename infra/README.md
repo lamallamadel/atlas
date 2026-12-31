@@ -46,7 +46,7 @@ docker compose up -d
 docker compose ps
 ```
 
-**Modules coupés par défaut :** si `ATLAS_FEATURES_OFF_BY_DEFAULT` est défini sur le serveur, il remplace la liste d'`application.yml` au lieu de la compléter. Avant de déployer Atlas Meeting, y ajouter `module.meeting` (valeur : `module.coop_habitat,module.meeting`), sinon le module s'ouvre à toutes les agences.
+**Modules coupés par défaut :** si `ATLAS_FEATURES_OFF_BY_DEFAULT` est défini sur le serveur, il remplace la liste d'`application.yml` au lieu de la compléter. Avant de déployer Atlas Meeting, y ajouter `module.meeting`, et avant de déployer l'écran Agents IA (SF-33, lot 1), y ajouter les quatre clés des agents IA (valeur : `module.coop_habitat,module.meeting,module.agent.portal,module.agent.follow_up,module.agent.valuation,module.agent.syndication`), sinon ces modules s'ouvrent à toutes les agences. Un agent IA dont le module est ouvert reste éteint tant que l'administrateur de l'agence ne l'allume pas.
 
 ### Développement local
 
