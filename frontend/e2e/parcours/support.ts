@@ -249,9 +249,16 @@ export async function deposer(page: Page, carte: Locator, colonne: Locator): Pro
   let cible = await centre(colonne);
   if (cible.x < tableau.left + 40 || cible.x > droite - 40) {
     await page.mouse.move(cible.x > tableau.x ? droite - 12 : tableau.left + 12, depart.y, { steps: 12 });
-    await expect(colonne).toBeInViewport({ ratio: 0.9 });
+    // Seule la position de côté compte : une colonne peut dépasser le bas de la fenêtre.
+    await expect.poll(async () => {
+      const b = (await colonne.boundingBox())!;
+      return b.x >= tableau.left && b.x + b.width <= droite;
+    }, { message: 'la colonne visée défile jusque dans le tableau' }).toBe(true);
+    // Quitter le bord arrête le défilement ; la colonne est relue une fois immobile.
+    cible = await centre(colonne);
+    await page.mouse.move(cible.x, depart.y, { steps: 6 });
     cible = await centre(colonne);
   }
-  await page.mouse.move(cible.x, cible.top + Math.min(100, cible.height / 2), { steps: 12 });
+  await page.mouse.move(cible.x, cible.top + Math.min(60, cible.height / 2), { steps: 12 });
   await page.mouse.up();
 }
