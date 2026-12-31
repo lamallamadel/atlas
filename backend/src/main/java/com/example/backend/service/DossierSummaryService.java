@@ -8,6 +8,7 @@ import com.example.backend.dto.DossierSummaryResponse.Subject;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.TaskStatus;
+import com.example.backend.util.TenantContext;
 import com.example.backend.workflow.DossierStatusCodes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -140,7 +141,8 @@ public class DossierSummaryService {
 
     /**
      * Bien confié de chaque mandat : l'annonce du dossier d'abord (le prix affiché), sinon le bien
-     * du mandat signé sur Atlas (le prix attendu par le propriétaire).
+     * du mandat signé sur Atlas (le prix attendu par le propriétaire), sinon le bien de l'affaire
+     * quand l'agence l'a saisi elle-même (mandat papier, accord verbal).
      */
     private Map<Long, Good> goods(Collection<Row> rows) {
         Map<Long, Good> goods = new HashMap<>();
@@ -207,22 +209,46 @@ public class DossierSummaryService {
         for (Object[] m : signed) {
             propertyOfDossier.put((Long) m[0], (Long) m[1]);
         }
-        if (propertyOfDossier.isEmpty()) {
+
+        // Bien confié hors d'Atlas (mandat papier, accord verbal) : aucun mandat signé, le bien
+        // est celui de l'affaire du dossier. Il ne se lit que si cette agence l'a saisi.
+        Map<Long, Long> entrustedOfDossier = new HashMap<>();
+        Set<Long> unsigned = new LinkedHashSet<>(withoutAnnonce);
+        unsigned.removeAll(propertyOfDossier.keySet());
+        if (!unsigned.isEmpty()) {
+            List<Object[]> entrusted =
+                    entityManager
+                            .createQuery(
+                                    "SELECT d.id, o.propertyId FROM Dossier d, OpportunityEntity o"
+                                            + " WHERE d.id IN :ids AND o.id = d.opportunityId"
+                                            + " AND o.orgId = d.orgId AND o.propertyId IS NOT NULL",
+                                    Object[].class)
+                            .setParameter("ids", unsigned)
+                            .getResultList();
+            for (Object[] e : entrusted) {
+                entrustedOfDossier.put((Long) e[0], (Long) e[1]);
+            }
+        }
+        if (propertyOfDossier.isEmpty() && entrustedOfDossier.isEmpty()) {
             return goods;
         }
 
+        Set<Long> propertyIds = new LinkedHashSet<>(propertyOfDossier.values());
+        propertyIds.addAll(entrustedOfDossier.values());
         Map<Long, Good> byProperty = new HashMap<>();
+        Map<Long, String> enteredBy = new HashMap<>();
         List<Object[]> properties =
                 entityManager
                         .createQuery(
                                 "SELECT p.id, p.title, p.propertyType, p.surface, p.rooms,"
                                         + " p.city, p.district, p.expectedPrice, p.currency,"
-                                        + " p.transactionType"
+                                        + " p.transactionType, p.enteredByOrgId"
                                         + " FROM PropertyEntity p WHERE p.id IN :ids",
                                 Object[].class)
-                        .setParameter("ids", new LinkedHashSet<>(propertyOfDossier.values()))
+                        .setParameter("ids", propertyIds)
                         .getResultList();
         for (Object[] p : properties) {
+            enteredBy.put((Long) p[0], (String) p[10]);
             byProperty.put(
                     (Long) p[0],
                     new Good(
@@ -241,6 +267,14 @@ public class DossierSummaryService {
                 (dossierId, propertyId) -> {
                     Good good = byProperty.get(propertyId);
                     if (good != null) {
+                        goods.put(dossierId, good);
+                    }
+                });
+        String orgId = TenantContext.getOrgId();
+        entrustedOfDossier.forEach(
+                (dossierId, propertyId) -> {
+                    Good good = byProperty.get(propertyId);
+                    if (good != null && orgId != null && orgId.equals(enteredBy.get(propertyId))) {
                         goods.put(dossierId, good);
                     }
                 });

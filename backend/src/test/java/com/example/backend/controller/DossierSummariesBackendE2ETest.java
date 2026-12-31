@@ -342,6 +342,53 @@ class DossierSummariesBackendE2ETest extends BaseBackendE2ETest {
         assertThat(sale.get("subject").has("address")).isFalse();
     }
 
+    @Test
+    void un_bien_confie_hors_atlas_montre_le_bien_saisi_par_l_agence() throws Exception {
+        Annonce flat = annonce("Appartement Iberia", AnnonceType.SALE, "1150000");
+        String url = "/api/v1/annonces/" + flat.getId() + "/entrustment";
+        mockMvc.perform(
+                        org(put(url))
+                                .with(amine)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"origin\":\"PAPER\"}"))
+                .andExpect(status().isOk());
+        long id =
+                objectMapper
+                        .readTree(
+                                mockMvc.perform(org(get(url)).with(amine))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .get("dossierId")
+                        .asLong();
+        // Ni annonce sur le dossier, ni mandat signé : le bien est celui de l'affaire.
+        assertThat(dossierRepository.findById(id).orElseThrow().getAnnonceId()).isNull();
+
+        JsonNode paper = summaries(amine, id).get(id);
+
+        assertThat(paper.get("caseType").asText()).isEqualTo("CRM_MANDATE_SALE");
+        assertThat(paper.get("subject").get("kind").asText()).isEqualTo("PROPERTY");
+        assertThat(paper.get("subject").get("title").asText()).isEqualTo("Appartement Iberia");
+        assertThat(paper.get("amount").get("kind").asText()).isEqualTo("LISTED_PRICE");
+        assertThat(paper.get("amount").get("value").decimalValue()).isEqualByComparingTo("1150000");
+        assertThat(paper.get("subject").has("address")).isFalse();
+
+        // Sans mandat signé, seul un bien saisi par cette agence se lit (R-CRM-08).
+        Long propertyId = annonceRepository.findById(flat.getId()).orElseThrow().getPropertyId();
+        // La colonne ne se modifie pas par l'entité : écriture directe.
+        entityManager
+                .createNativeQuery("UPDATE property SET entered_by_org_id = :org WHERE id = :id")
+                .setParameter("org", OTHER)
+                .setParameter("id", propertyId)
+                .executeUpdate();
+
+        JsonNode hidden = summaries(amine, id).get(id);
+
+        assertThat(hidden.get("subject").isNull()).isTrue();
+        assertThat(hidden.get("amount").isNull()).isTrue();
+    }
+
     private void mandate(String agency, Long propertyId, Long dossierId, long proposal) {
         LocalDateTime now = LocalDateTime.now();
         MandateEntity m = new MandateEntity();
