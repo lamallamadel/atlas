@@ -64,6 +64,12 @@ public class DossierController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.example.backend.service.DossierSummaryService dossierSummaryService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.service.DossierCaseTypeService dossierCaseTypeService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.service.DossierMandateSheetService dossierMandateSheetService;
+
     public DossierController(
             DossierService dossierService,
             com.example.backend.service.DossierMatchingService dossierMatchingService,
@@ -431,6 +437,30 @@ public class DossierController {
             @Valid @RequestBody DossierLeadPatchRequest request) {
         DossierResponse response = dossierService.patchLead(id, request);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id:\\d+}/mandate-sheet")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Fiche d'un dossier de mandat",
+            description = "Le bien confié, le mandat et sa diffusion (annonces, visites, offres).")
+    public com.example.backend.service.DossierMandateSheetService.Sheet mandateSheet(
+            @PathVariable Long id) {
+        return dossierMandateSheetService.sheet(id);
+    }
+
+    public record CaseTypeBody(String caseType) {}
+
+    @PostMapping("/{id:\\d+}/case-type")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Préciser le projet d'un dossier Prospect",
+            description =
+                    "Le dossier devient un dossier d'achat (CRM_LEAD_BUY) ou de location"
+                            + " (CRM_LEAD_RENT), à la même étape. Tout autre changement de type"
+                            + " est refusé.")
+    public DossierResponse specifyCaseType(@PathVariable Long id, @RequestBody CaseTypeBody body) {
+        return dossierCaseTypeService.specify(id, body == null ? null : body.caseType());
     }
 
     public record NotesBody(
