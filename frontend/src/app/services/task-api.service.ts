@@ -35,6 +35,8 @@ export interface TaskResponse {
 
 export interface TaskCreateRequest {
   title: string;
+  /** Dossier auquel la tâche se rattache : elle devient sa prochaine action. */
+  dossierId?: number;
   description?: string;
   assignedTo?: string;
   dueDate?: string;

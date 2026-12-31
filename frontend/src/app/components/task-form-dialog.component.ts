@@ -12,6 +12,8 @@ export interface TaskFormData {
   task?: TaskResponse;
   /** Jour et heure choisis dans la vue semaine, pour une nouvelle tâche. */
   dueDate?: string;
+  /** Dossier d'où la tâche est créée (fiche du dossier). */
+  dossierId?: number;
 }
 
 /** Heure d'une échéance dont on n'a choisi que le jour. */
@@ -120,7 +122,7 @@ export class TaskFormDialogComponent implements OnInit {
         })
       : this.taskApiService.create({
           title: v.title, description: v.description || undefined, assignedTo: v.assignedTo || undefined,
-          dueDate, priority: v.priority
+          dueDate, priority: v.priority, dossierId: this.data?.dossierId
         });
     save.subscribe({
       next: task => this.dialogRef.close(task),

@@ -490,13 +490,23 @@ ds-card.collab-notes-card > .ds-card {
 .dd-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .dd-title .dd-name { min-width: 0; overflow-wrap: anywhere; }
 .dd-back { padding: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); text-decoration: none; }
-.dd-meta { margin: 6px 0 0; max-width: 72ch; font-size: 14px; color: var(--ds-text-muted); }
+.dd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; max-width: 72ch; font-size: 14px; color: var(--ds-text-muted); }
+/* Joindre le client depuis l'en-tête. */
+.dd-reach { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dd-reach__link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); color: var(--ds-text); font-size: 13px; font-weight: 600; text-decoration: none; }
+.dd-reach__link:hover { border-color: var(--ds-marine); }
+.dd-reach__link:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+/* Chiffre clé du type, à droite du nom. */
+.dd-fig { margin: 0; padding-top: 32px; text-align: end; }
+.dd-fig dt { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ds-text-muted); }
+.dd-fig dd { margin: 2px 0 0; font-family: var(--ds-font-display); font-size: clamp(20px, 1vw + 14px, 26px); font-weight: 500; line-height: 1.2; color: var(--ds-text); }
+.dd-fig__unit { font-family: var(--ds-font-body); font-size: 13px; font-weight: 400; color: var(--ds-text-muted); }
 .dd-back:hover { color: var(--ds-marine); }
 .dd-back:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
 .dd-end { margin-inline-start: auto; }
 .dd-center { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-/* Sans suggestion ni score, rien ne prend de place. */
-app-dossier-next-actions:empty, app-dossier-conversion-score:empty { display: none; }
+/* Sans score, rien ne prend de place. */
+app-dossier-conversion-score:empty { display: none; }
 
 /* Suivi : le client | les échanges | les biens. */
 .sv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -546,6 +556,7 @@ app-dossier-next-actions:empty, app-dossier-conversion-score:empty { display: no
   .dd-name { flex: 1 1 60%; }
   .dd-title { align-items: flex-start; }
   .dd-end { margin-inline-start: 0; }
+  .dd-fig { padding-top: 0; text-align: start; }
 }
 
 /* Cartes de la fiche, comme dans le design system : sur-titre, titre en Playfair. */

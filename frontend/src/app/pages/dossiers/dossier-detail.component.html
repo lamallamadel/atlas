@@ -18,8 +18,24 @@
           @if (titleKind) { <ds-type-mark [icon]="type.icon" [tone]="type.tone" size="lg" /> }
           <h1 class="dd-name">@if (titleKind) { {{ titleKind }}<em class="dd-name__em"> {{ titleName }}</em> } @else { {{ titleName }} }</h1>
         </div>
-        @if (dossier) { <p class="dd-meta">{{ headMeta }}</p> }
+        @if (dossier) {
+          <p class="dd-meta">@if (headRole) { <ds-badge status="neutral" size="sm" [showDot]="false">{{ headRole }}</ds-badge> }<span>{{ headMeta }}</span></p>
+          @if (telHref || whatsAppHref || mailHref) {
+            <!-- Joindre le client sans quitter l'en-tête (SF-03 EX-CRM-053). -->
+            <div class="dd-reach" role="group" aria-label="Joindre le client">
+              @if (telHref) { <a class="dd-reach__link" [href]="telHref" (click)="noteCall()"><ds-icon name="phone" [size]="16" aria-hidden="true"></ds-icon>Appeler</a> }
+              @if (whatsAppHref) { <a class="dd-reach__link" [href]="whatsAppHref" target="_blank" rel="noopener"><ds-icon name="whatsapp" [size]="16" aria-hidden="true"></ds-icon>WhatsApp</a> }
+              @if (mailHref) { <a class="dd-reach__link" [href]="mailHref"><ds-icon name="mail" [size]="16" aria-hidden="true"></ds-icon>E-mail</a> }
+            </div>
+          }
+        }
       </div>
+      @if (keyFigure; as figure) {
+        <dl class="dd-fig" data-testid="dd-key-figure">
+          <dt>{{ figure.label }}</dt>
+          <dd>{{ figure.amount }}@if (figure.perMonth) { <span class="dd-fig__unit"> par mois</span> }</dd>
+        </dl>
+      }
       @if (dossier && closed && canArchive) {
         <ds-button class="dd-end" appWriteAction variant="ghost" size="md" prefixIcon="folder" (dsClick)="confirmArchive()">Archiver</ds-button>
       }
@@ -48,33 +64,28 @@
         }
         <!-- Démo gagnée : proposer de créer l'agence (SF-04, EX-DEM-026). -->
         <app-demo-agency-card [dossier]="dossier"></app-demo-agency-card>
-        <app-dossier-next-actions [dossierId]="dossier.id"></app-dossier-next-actions>
         <!-- Chances de conclure : modèle commun, affiché seulement si l'agence l'a choisi (phase 5). -->
         <app-dossier-conversion-score [dossierId]="dossier.id"></app-dossier-conversion-score>
         <!-- Téléphone : une colonne à la fois. -->
         <div class="sv-switch" role="group" aria-label="Partie affichée">
           <ds-filter-chip [active]="pane === 'echanges'" (toggled)="pane = 'echanges'">Échanges</ds-filter-chip>
-          @if (seeksProperty) { <ds-filter-chip [active]="pane === 'biens'" (toggled)="pane = 'biens'">Biens</ds-filter-chip> }
-          <ds-filter-chip [active]="pane === 'client'" (toggled)="pane = 'client'">Client</ds-filter-chip>
+          @if (rightPaneLabel) { <ds-filter-chip [active]="pane === 'biens'" (toggled)="pane = 'biens'">{{ rightPaneLabel }}</ds-filter-chip> }
+          <ds-filter-chip [active]="pane === 'client'" (toggled)="pane = 'client'">{{ type.role }}</ds-filter-chip>
         </div>
-        <div class="sv" [class.sv--two]="!seeksProperty" [attr.data-pane]="pane">
+        <div class="sv" [class.sv--two]="!rightPaneLabel" [attr.data-pane]="rightPaneLabel || pane !== 'biens' ? pane : 'client'">
           <div class="sv-col sv-client">
+            <!-- Une seule carte : la prochaine échéance planifiée, puis les suggestions (SF-03 EX-CRM-056). -->
+            <app-dossier-next-actions [dossierId]="dossier.id" [next]="summary?.next ?? null" [note]="nextNote" [closed]="closed"
+              (task)="openTaskDialog()" (appointment)="openAppointmentDialog()" (done)="completeNextTask($event)" (open)="selectTab('rendezvous')"></app-dossier-next-actions>
+            @if (canSpecifyType) {
+              <app-dossier-type-choice [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (changed)="onTypeSpecified($event)"></app-dossier-type-choice>
+            }
             @if (seeksProperty) {
               <app-dossier-project [dossierId]="dossier.id" (criteriaChange)="criteria = $event"></app-dossier-project>
             }
-            <ds-card [pad]="true" elevation="xs">
-              <section aria-labelledby="sv-visit">
-                <h2 class="sv-title" id="sv-visit">Prochain rendez-vous</h2>
-                @if (upcomingAppointments[0]; as next) {
-                  <p class="sv-strong">{{ appointmentWhen(next) }}</p>
-                  @if (next.location) { <p class="dd-muted">{{ next.location }}</p> }
-                  @if (next.notes) { <p class="dd-muted">{{ next.notes }}</p> }
-                } @else {
-                  <p class="dd-muted">{{ seeksProperty ? 'Aucun. Choisissez un bien, puis «\u00a0Visite\u00a0».' : 'Aucun.' }}</p>
-                  <ds-button appWriteAction class="sv-under" variant="ghost" size="sm" prefixIcon="plus" (dsClick)="openAppointmentDialog()">Nouveau rendez-vous</ds-button>
-                }
-              </section>
-            </ds-card>
+            @if (isMandate) {
+              <app-dossier-mandate [sheet]="mandateSheet" [failed]="mandateSheetFailed" [type]="type"></app-dossier-mandate>
+            }
             <ds-card [pad]="true" elevation="xs">
               <section aria-labelledby="sv-contact">
                 <h2 class="sv-title" id="sv-contact">Contact</h2>
@@ -233,6 +244,9 @@
           @if (seeksProperty) {
             <app-dossier-properties class="sv-col sv-goods" [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" [clientPhone]="dossier.leadPhone ?? null" [criteria]="criteria"
               (visitPlanned)="loadAppointments(); refreshStatus()" (sent)="loadOutboundMessages()"></app-dossier-properties>
+          }
+          @if (isMandate) {
+            <app-dossier-mandate-clients class="sv-col sv-goods" [sheet]="mandateSheet" [type]="type"></app-dossier-mandate-clients>
           }
         </div>
       }
@@ -519,7 +533,7 @@
       }
 
       @if (activeTab === 'espace') {
-        <app-dossier-client-space [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
+        <app-dossier-client-space [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" [documentsTab]="type.documentsTab" (unreadChange)="setClientSpaceUnread($event)"></app-dossier-client-space>
       }
 
       @if (activeTab === 'ia') {
