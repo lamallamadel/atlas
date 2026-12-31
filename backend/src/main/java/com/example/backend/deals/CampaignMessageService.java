@@ -4,11 +4,13 @@ import com.example.backend.dto.WhatsAppTemplateOption;
 import com.example.backend.dto.WhatsAppTemplateSendRequest;
 import com.example.backend.entity.Dossier;
 import com.example.backend.integrations.WhatsAppTemplateCatalog;
+import com.example.backend.people.CampaignSendEntity;
+import com.example.backend.people.CampaignSendRepository;
 import com.example.backend.people.ContactEntity;
 import com.example.backend.people.ContactRepository;
 import com.example.backend.people.PhoneNumbers;
-import com.example.backend.repository.DossierRepository;
 import com.example.backend.service.DossierWhatsAppTemplateService;
+import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,7 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Relance WhatsApp des contacts d'une campagne. Chaque message part du dossier de la personne par
  * {@link DossierWhatsAppTemplateService} : mêmes contrôles (accord marketing confirmé, modèle
  * approuvé, une relance par jour), même trace dans le dossier. Sans transaction d'ensemble : un
- * envoi qui échoue n'annule pas les autres.
+ * envoi qui échoue n'annule pas les autres. Chaque relance laisse une ligne dans l'historique de la
+ * campagne.
  */
 @Service
 public class CampaignMessageService {
@@ -48,20 +51,20 @@ public class CampaignMessageService {
 
     private final CampaignService campaigns;
     private final ContactRepository contacts;
-    private final DossierRepository dossiers;
-    private final DealConversionService conversion;
+    private final CampaignConsents consents;
+    private final CampaignSendRepository sends;
     private final DossierWhatsAppTemplateService templates;
 
     public CampaignMessageService(
             CampaignService campaigns,
             ContactRepository contacts,
-            DossierRepository dossiers,
-            DealConversionService conversion,
+            CampaignConsents consents,
+            CampaignSendRepository sends,
             DossierWhatsAppTemplateService templates) {
         this.campaigns = campaigns;
         this.contacts = contacts;
-        this.dossiers = dossiers;
-        this.conversion = conversion;
+        this.consents = consents;
+        this.sends = sends;
         this.templates = templates;
     }
 
@@ -92,7 +95,25 @@ public class CampaignMessageService {
                         .warn("Relance de campagne refusée pour le dossier {}", dossierId, ex);
             }
         }
-        return new SendResult(sent, e.dossierIds().size() - sent);
+        int failed = e.dossierIds().size() - sent;
+        sends.save(
+                new CampaignSendEntity(
+                        TenantContext.getOrgId(),
+                        campaignId,
+                        language,
+                        sent,
+                        failed,
+                        CurrentUser.displayName().orElse(null)));
+        return new SendResult(sent, failed);
+    }
+
+    /** Relances déjà envoyées, la plus récente d'abord. */
+    public List<CampaignService.SendView> sends(Long campaignId) {
+        CampaignService.requireManager();
+        campaigns.require(campaignId);
+        return sends.findTop20ByCampaignIdOrderByCreatedAtDescIdDesc(campaignId).stream()
+                .map(CampaignService.SendView::of)
+                .toList();
     }
 
     private Evaluation evaluate(Long campaignId, String language) {
@@ -117,7 +138,7 @@ public class CampaignMessageService {
         Set<String> phones = new HashSet<>();
         String example = null;
         for (ContactEntity contact : found) {
-            Dossier dossier = dossierOf(org, contact.getId());
+            Dossier dossier = consents.dossierOf(org, contact.getId());
             String reason;
             if (dossier == null) {
                 reason = "Aucun dossier dont il est le client principal.";
@@ -146,14 +167,6 @@ public class CampaignMessageService {
         return new Evaluation(
                 new Audience((int) found.getTotalElements(), ready.size(), example, reasons),
                 ready);
-    }
-
-    /** Dossier le plus récent où la personne est le client, pas le notaire ou la banque. */
-    private Dossier dossierOf(String org, Long contactId) {
-        return dossiers.findByContact(org, contactId).stream()
-                .filter(d -> contactId.equals(conversion.personOf(d)))
-                .findFirst()
-                .orElse(null);
     }
 
     private static String phone(Dossier d) {

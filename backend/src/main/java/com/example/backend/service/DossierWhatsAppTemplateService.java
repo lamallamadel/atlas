@@ -357,6 +357,11 @@ public class DossierWhatsAppTemplateService {
 
     // ---------- vérifications ----------
 
+    /** Le client de ce dossier a confirmé son accord pour recevoir des propositions. */
+    public boolean marketingConfirmed(Long dossierId) {
+        return consentProblem(dossierId, ConsentementType.MARKETING) == null;
+    }
+
     private String consentProblem(Long dossierId, ConsentementType type) {
         List<ConsentementEntity> found =
                 consents.findByDossierIdAndChannelAndConsentTypeOrderByUpdatedAtDesc(

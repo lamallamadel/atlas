@@ -55,6 +55,9 @@ export { TimelineComponent }         from './patterns/timeline/timeline.componen
 export { KanbanColumnComponent }     from './patterns/kanban-column/kanban-column.component';
 export { WeekGridComponent }         from './patterns/week-grid/week-grid.component';
 export { StageStepperComponent }     from './patterns/stage-stepper/stage-stepper.component';
+export { DsChoiceCardsComponent }    from './patterns/choice-cards/choice-cards.component';
+export { DsGaugeComponent }          from './patterns/gauge/gauge.component';
+export { DsFactListComponent, DsFactDirective } from './patterns/fact-list/fact-list.component';
 export { CallControlComponent }      from './patterns/call-control/call-control.component';
 export { ParticipantTileComponent }  from './patterns/participant-tile/participant-tile.component';
 export { CallStageComponent }        from './patterns/call-stage/call-stage.component';
@@ -65,3 +68,4 @@ export type { DsKanbanCard, DsKanbanColumn, DsKanbanDropEvent } from './patterns
 export type { WeekGridEvent, WeekGridEventType, WeekGridClickEvent } from './patterns/week-grid/week-grid.component';
 export type { DsTimelineEvent } from './patterns/timeline/timeline.component';
 export type { DsStage } from './patterns/stage-stepper/stage-stepper.component';
+export type { DsChoice } from './patterns/choice-cards/choice-cards.component';

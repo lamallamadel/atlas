@@ -49,6 +49,10 @@ public class CampaignEntity extends BaseEntity {
     @Column(name = "goal_target")
     private Integer goalTarget;
 
+    /** Budget prévu, en dirhams entiers ; seuls les managers et l'administrateur le lisent. */
+    @Column(name = "budget")
+    private Integer budget;
+
     public Long getId() {
         return id;
     }
@@ -97,5 +101,13 @@ public class CampaignEntity extends BaseEntity {
     public void setGoal(CampaignGoalMetric metric, Integer target) {
         this.goalMetric = metric;
         this.goalTarget = target;
+    }
+
+    public Integer getBudget() {
+        return budget;
+    }
+
+    public void setBudget(Integer budget) {
+        this.budget = budget;
     }
 }

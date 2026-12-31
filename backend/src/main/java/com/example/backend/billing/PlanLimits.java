@@ -9,9 +9,10 @@ import java.util.Map;
  *
  * <p>Appliqués dans le code : messages WhatsApp et SMS ({@code MessageQuotaService}), demandes à
  * Atlas IA et demandes avancées ({@code AssistantSettings}, {@code LlmBrainHeaders}), débit et
- * nombre de clés d'API ({@code ApiKeyLimits}). Les autres sont décidés et écrits ici, sans contrôle
- * encore : stockage, mandats signés, dossiers, annonces, propositions de la bourse, campagnes,
- * rapports programmés, comptes de messagerie reliés.
+ * nombre de clés d'API ({@code ApiKeyLimits}), campagnes en cours ou à venir ({@code
+ * CampaignService}). Les autres sont décidés et écrits ici, sans contrôle encore : stockage,
+ * mandats signés, dossiers, annonces, propositions de la bourse, rapports programmés, comptes de
+ * messagerie reliés.
  */
 public record PlanLimits(
         /** Messages WhatsApp à modèle par mois et par siège (un SMS compte 10). */
@@ -30,7 +31,7 @@ public record PlanLimits(
         /** Annonces en ligne par siège ; -1 = sans limite. */
         int listingsPerSeat,
         int marketplaceProposalsPerSeat,
-        /** Campagnes actives pour l'agence ; -1 = sans limite. */
+        /** Campagnes en cours ou à venir pour l'agence ; -1 = sans limite. */
         int activeCampaigns,
         int scheduledReports,
         /** Requêtes par minute et par clé d'API ; 0 = pas d'API publique. */

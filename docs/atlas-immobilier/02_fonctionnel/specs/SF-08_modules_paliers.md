@@ -99,7 +99,7 @@ Le catalogue réel est l'énumération `entitlement/Feature` (24 clés). Les cl�
 | API (requêtes par minute, clés) | non incluse | 60, 2 clés | 600, 10 clés | 600, 25 clés |
 | Comptes e-mail branchés | 1 | 2 | 3 | 5 |
 
-**Appliqués par le code** : messages (`MessageQuotaService`, quota × utilisateurs), demandes à l'IA de l'assistant (`AssistantSettings`), part avancée (`llm/AiTier`, compte `ai_call_log.tier`), débit de l'API (`ApiKeyLimits` ; Essentiel garde 60 par minute pour les flux Mubawab et Avito). **Écrits mais pas encore appliqués** : stockage, mandats signés, dossiers, annonces par niveau, propositions, campagnes, rapports, nombre de clés d'API, comptes e-mail.
+**Appliqués par le code** : messages (`MessageQuotaService`, quota × utilisateurs), demandes à l'IA de l'assistant (`AssistantSettings`), part avancée (`llm/AiTier`, compte `ai_call_log.tier`), débit de l'API (`ApiKeyLimits` ; Essentiel garde 60 par minute pour les flux Mubawab et Avito), campagnes en cours ou à venir (`CampaignService` : la création, ou la réouverture d'une campagne terminée, est refusée par un 409 `CAMPAIGN_LIMIT` ; les campagnes terminées ne comptent pas). **Écrits mais pas encore appliqués** : stockage, mandats signés, dossiers, annonces par niveau, propositions, rapports, nombre de clés d'API, comptes e-mail.
 
 ### Modules par niveau
 
